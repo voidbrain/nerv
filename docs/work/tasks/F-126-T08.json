@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-126-T08",
+  "parent": "F-126",
+  "title": "Night run: gauntlet all on inkling-2-mini for the main-model comparison",
+  "goal": "Every model pack has a inkling-2-mini result with the same limits as gemma4:26b (8,192 context, 4,096-token cap), so the owner compares it with gemma4:26b and gemma4:12b on one table",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-11-28 in chat: \"queue both\" (Inkling 2 Mini and Qwen3.8 27B); planned for the 2026-11-30 night (~/nerv-nights/night5)",
+    "Model inkling-2-mini:26b-a5b-nvfp4 from the Ollama library (Thinking Machines, Apache 2.0, released 2026-11-20; 26.4B MoE, about 5B active). It needs Ollama v0.40.17 or newer (v0.40.16 installed on 2026-11-28): the owner updates Ollama first, else the run is skipped and moved to a later night",
+    "In a night model plan on a quiet Mac, from a development worktree at origin/main with node_modules installed, never ~/.nerv-app; OUT is a new private directory outside any checkout; the night profile (8,192 context, 4,096-token cap, thinking only if ollama show lists it) is written in OUT and added under evals/gauntlet/profiles in the morning PR",
+    "node tools/gauntlet.mjs all --fresh --profile=<night profile> --allow-models --execute --out-dir=$OUT/f-126-t08 (without --allow-expensive); at most about 135 min of suite time",
+    "`all` records validating reports in the worktree's evals/gauntlet/ledger.json; that change goes into a reviewed PR the next morning (check:gauntlet-ledger passes), never pushed overnight",
+    "A inkling-2-mini column is added to the comparison table in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md and summarised in F-126 for F-126-T03, including the Italian packs"
+  ],
+  "dependsOn": [
+    "F-126-T02"
+  ],
+  "resources": [
+    "evals/gauntlet/ledger.json",
+    "docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md",
+    "docs/work/records/F-126.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Local models only; no paid route, prompts are neutral fixtures, raw reports stay private on their base.",
+  "validation": [
+    "npm run check:gauntlet-ledger",
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A model run needs a quiet Mac and the owner's night plan; a material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h",
+    "basis": "Estimated 2026-11-28: up to about 2 h 15 min of model time overnight, then the ledger PR and a table column. Not a measurement.",
+    "reviewed": "2026-11-28",
+    "agentHours": 0.75,
+    "baselineAgentHours": 0.75,
+    "estimateAgentHours": 0.75
+  },
+  "prs": [
+    {
+      "pr": 892
+    }
+  ]
+}

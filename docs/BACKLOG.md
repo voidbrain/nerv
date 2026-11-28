@@ -49,7 +49,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 321.25 h agent + 25 h owner across 343 open steps of 68 features and 57 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 322.75 h agent + 25 h owner across 345 open steps of 68 features and 57 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4219,7 +4219,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 3.75 h agent + 0.25 h owner | — | [F-154-T05](#f-154-t05), [F-155-T01](#f-155-t01), [F-156-T01](#f-156-t01), [F-156-T02](#f-156-t02) | 🤖 | — | 🤔 |
+| 🔴 Open | 🔹 P3 | 🔴 Large | 5.25 h agent + 0.25 h owner | — | [F-154-T05](#f-154-t05), [F-155-T01](#f-155-t01), [F-156-T01](#f-156-t01), [F-156-T02](#f-156-t02) | 🤖 | — | 🤔 |
 
 🧑 **→** F-126-T03: confirm gemma4:26b as the main model or go back to gemma4:12b, after the [quality report](evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md).
 
@@ -4233,13 +4233,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who | PRs |
 |---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-126-t02"></a>F-126-T02 — Rerun the gemma4:12b quality evidence with gemma4:26b | 2.5 h | 0 h | 1 h | Planned | — | [F-126-T03](#f-126-t03), [F-126-T05](#f-126-t05), [F-126-T06](#f-126-t06), [F-126-T07](#f-126-t07) | 🤖 | [PR #751](https://github.com/voidbrain/nerv/pull/751) |
+| 🟢 Small | <a id="f-126-t02"></a>F-126-T02 — Rerun the gemma4:12b quality evidence with gemma4:26b | 2.5 h | 0 h | 1 h | Planned | — | [F-126-T03](#f-126-t03), [F-126-T05](#f-126-t05), [F-126-T06](#f-126-t06), [F-126-T07](#f-126-t07), [F-126-T08](#f-126-t08), [F-126-T09](#f-126-t09) | 🤖 | [PR #751](https://github.com/voidbrain/nerv/pull/751) |
 | 🟢 Small | <a id="f-126-t05"></a>F-126-T05 — Night rerun: the six cad-3d cases gemma4:26b has not finished | 0.5 h | 0 h | 0.5 h | Planned | [F-126-T02](#f-126-t02) | [F-126-T03](#f-126-t03) | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-126-t06"></a>F-126-T06 — Night run: gemma4:26b with a larger reply cap and without thinking on coding, embedded and cad-3d | 0.75 h | 0 h | 0.75 h | Planned | [F-126-T02](#f-126-t02) | [F-126-T03](#f-126-t03), [F-154-T05](#f-154-t05) | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-126-t07"></a>F-126-T07 — Night run: gauntlet all on gemma4:12b for the main-model comparison | 0.75 h | 0 h | 0.75 h | Planned | [F-126-T02](#f-126-t02) | [F-126-T03](#f-126-t03), [F-154-T05](#f-154-t05), [F-155-T01](#f-155-t01), [F-156-T01](#f-156-t01), [F-156-T02](#f-156-t02) | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-126-t03"></a>F-126-T03 — Owner decides whether to switch the chat model to gemma4:26b | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-126-T02](#f-126-t02), [F-126-T05](#f-126-t05), [F-126-T06](#f-126-t06), [F-126-T07](#f-126-t07) | [F-126-T04](#f-126-t04) | ⏳ 🤔 | [PR #751](https://github.com/voidbrain/nerv/pull/751) |
 | 🟢 Small | <a id="f-126-t04"></a>F-126-T04 — Switch the configured chat model to gemma4:26b | 0.75 h | 0 h | 0.75 h | Planned | [F-126-T03](#f-126-t03) | — | ⏳ 🤖 | [PR #751](https://github.com/voidbrain/nerv/pull/751) |
-| 🟡 Medium | **Total** | 6.75 h (6 of 7 steps) | 0 h (0 of 7 steps recorded) | 3.75 h agent + 0.25 h owner | 1 of 7 completed | | | | |
+| 🟢 Small | <a id="f-126-t08"></a>F-126-T08 — Night run: gauntlet all on inkling-2-mini for the main-model comparison | 0.75 h | 0 h | 0.75 h | Planned | [F-126-T02](#f-126-t02) | — | ⏳ 🤖 | [PR #892](https://github.com/voidbrain/nerv/pull/892) |
+| 🟢 Small | <a id="f-126-t09"></a>F-126-T09 — Night run: gauntlet all on qwen3.8-27b for the main-model comparison | 0.75 h | 0 h | 0.75 h | Planned | [F-126-T02](#f-126-t02) | — | ⏳ 🤖 | [PR #892](https://github.com/voidbrain/nerv/pull/892) |
+| 🔴 Large | **Total** | 8.25 h (8 of 9 steps) | 0 h (0 of 9 steps recorded) | 5.25 h agent + 0.25 h owner | 1 of 9 completed | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -4256,7 +4258,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-126-T01: [PR #751](https://github.com/voidbrain/nerv/pull/751); [PR #761](https://github.com/voidbrain/nerv/pull/761) speed benchmark tool and gemma4:12b vs gemma4:26b run · F-126-T02: [PR #751](https://github.com/voidbrain/nerv/pull/751) · F-126-T03: [PR #751](https://github.com/voidbrain/nerv/pull/751) · F-126-T04: [PR #751](https://github.com/voidbrain/nerv/pull/751). Owner benchmark 2026-11-25 (by hand); opened in [PR #751](https://github.com/voidbrain/nerv/pull/751); F-126-T01 speed benchmark in [2026-11-25-f126-t01-speed-benchmark.md](evaluations/2026-11-25-f126-t01-speed-benchmark.md); [#761](https://github.com/voidbrain/nerv/pull/761); [F-126-T02 Gauntlet report](evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md); [#863](https://github.com/voidbrain/nerv/pull/863); [#867](https://github.com/voidbrain/nerv/pull/867) |
+| PR / evidence | Steps: F-126-T01: [PR #751](https://github.com/voidbrain/nerv/pull/751); [PR #761](https://github.com/voidbrain/nerv/pull/761) speed benchmark tool and gemma4:12b vs gemma4:26b run · F-126-T02: [PR #751](https://github.com/voidbrain/nerv/pull/751) · F-126-T03: [PR #751](https://github.com/voidbrain/nerv/pull/751) · F-126-T04: [PR #751](https://github.com/voidbrain/nerv/pull/751) · F-126-T08: [PR #892](https://github.com/voidbrain/nerv/pull/892) · F-126-T09: [PR #892](https://github.com/voidbrain/nerv/pull/892). [#892](https://github.com/voidbrain/nerv/pull/892) (F-126-T08/T09 plan); Owner benchmark 2026-11-25 (by hand); opened in [PR #751](https://github.com/voidbrain/nerv/pull/751); F-126-T01 speed benchmark in [2026-11-25-f126-t01-speed-benchmark.md](evaluations/2026-11-25-f126-t01-speed-benchmark.md); [#761](https://github.com/voidbrain/nerv/pull/761); [F-126-T02 Gauntlet report](evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md); [#863](https://github.com/voidbrain/nerv/pull/863); [#867](https://github.com/voidbrain/nerv/pull/867) |
 | Opened | 2026-11-25 |
 | Verification | Unit/integration: 2026-11-25 `test/speed-benchmark.test.mjs` passed (2/2); local benchmark run recorded in `docs/evaluations/2026-11-25-f126-t01-speed-benchmark.md`. Gauntlet 2026-11-26/27 (real local models): recorded in `docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md` and `evals/gauntlet/ledger.json`; placement probes and 6 cad-3d cases pending. |
 | Reviewed | 2026-11-27 |
