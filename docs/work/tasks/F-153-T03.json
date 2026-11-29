@@ -4,7 +4,7 @@
   "parent": "F-153",
   "title": "Night: run the evaluation on gemma4:26b and record the report",
   "goal": "A report says whether the skill beats the baseline on the held-out cases, in Italian and English",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-11-27 in chat: \"ok\" to starting the first real skills, a Grover check for \"controlla se è richiesta un'altra dose\"; read-only.",
     "A real-model run needs the owner's yes and a night model plan on a quiet Mac, from a development worktree at origin/main with node_modules installed, never ~/.nerv-app; OUT is a new private directory; the evaluation uses a throwaway NERV home, never ~/.nerv",
@@ -38,5 +38,11 @@
     "agentHours": 0.5,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
-  }
+  },
+  "prs": [
+    {
+      "pr": 893,
+      "note": "night 2026-11-29"
+    }
+  ]
 }
