@@ -4,7 +4,7 @@
   "parent": "F-126",
   "title": "Night run: gemma4:26b with a larger reply cap and without thinking on coding, embedded and cad-3d",
   "goal": "The owner sees whether gemma4:26b loses to gemma4:12b on coding, embedded and cad-3d because of the reply cap and thinking, not the model",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-11-27: \"Keep 26b, test more\". On 2026-11-27 gemma4:26b used the whole reply on 3 of 4 coding cases (3,072 tokens) and stopped cad-3d on its first case at 2,048 tokens; the per-case time is now 120 s (180 s for these runner packs, F-120-T19)",
     "Two profiles next to evals/gauntlet/profiles/gemma4-26b.json: gemma4-26b-out4096.json (maxOutputTokens 4096, thinking on) and gemma4-26b-nothink.json (2,048 tokens, think false); `node tools/gauntlet.mjs model-plan --pack=<pack> --profile=<profile>` accepts both for coding, embedded and cad-3d",

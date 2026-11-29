@@ -4,7 +4,7 @@
   "parent": "F-126",
   "title": "Night run: gauntlet all on gemma4:12b for the main-model comparison",
   "goal": "Every model pack has a gemma4:12b result from the same release and limits as gemma4:26b, so the owner chooses the main model on one comparison",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-11-27: \"Keep 26b, test more\"; planned as the 2026-11-29 night in gauntlet-protocol docs/NIGHTS.md (\"gauntlet all on gemma4:12b\")",
     "In a night model plan on a quiet Mac (no owner use of the local model), from a development worktree at origin/main with node_modules installed, never ~/.nerv-app; OUT is a new private directory outside any checkout",
