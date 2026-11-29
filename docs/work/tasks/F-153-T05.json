@@ -12,7 +12,8 @@
   ],
   "dependsOn": [
     "F-153-T03",
-    "F-153-T04"
+    "F-153-T04",
+    "F-153-T06"
   ],
   "resources": [
     "docs/acceptance/**",
