@@ -4,7 +4,7 @@
   "parent": "F-126",
   "title": "Night run: gauntlet all on inkling-2-mini for the main-model comparison",
   "goal": "Every model pack has a inkling-2-mini result with the same limits as gemma4:26b (8,192 context, 4,096-token cap), so the owner compares it with gemma4:26b and gemma4:12b on one table",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-11-28 in chat: \"queue both\" (Inkling 2 Mini and Qwen3.8 27B); planned for the 2026-11-30 night (~/nerv-nights/night5)",
     "Model inkling-2-mini:26b-a5b-nvfp4 from the Ollama library (Thinking Machines, Apache 2.0, released 2026-11-20; 26.4B MoE, about 5B active). It needs Ollama v0.40.17 or newer (v0.40.16 installed on 2026-11-28): the owner updates Ollama first, else the run is skipped and moved to a later night",
@@ -45,6 +45,10 @@
   "prs": [
     {
       "pr": 892
+    },
+    {
+      "pr": 894,
+      "note": "night 2026-11-30"
     }
   ]
 }
