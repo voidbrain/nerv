@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 0 | 0 | 0 |
+| **This week** | 1 | 0 | 0 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 68 | 57 |
+| **Open** | 69 | 57 |
 | **Require Human 🧑** | 19 | 25 |
 
 ### Require Human 🧑
@@ -49,7 +49,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 323.75 h agent + 25 h owner across 346 open steps of 68 features and 57 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 327.25 h agent + 25.25 h owner across 349 open steps of 69 features and 57 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3984,6 +3984,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
+
+</details>
+
+---
+### <a id="f-161"></a>[✨ F-161](#top)
+
+**Choose models from the dashboard: grouped by category, filter, sort by name or strength**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3.5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-161-T01 — Model catalogue API: category, size, capabilities and strength (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-11-30 in chat: in the model menus, group or filter models by category (general, coding, ...) and order them alphabetically or by the most powerful, with a select that filters. Today the role and pilot models are set only with `nerv models set ...` and `nerv pilots ...`; the dashboard has no model menu. |
+| **Reproduce** | `src/cli-help.ts`: `models set misato MODEL`, `models set casper MODEL`, `models set consultant MODEL` (or `off`); no model choice in `web/src`. |
+| **Check** | An API lists the local and cloud models with a category (coding, general, vision, embedding: from the name and Ollama capabilities, the owner can override), size, capabilities and a strength score from the gauntlet ledger where the model has results; a Settings panel sets Misato, Casper, the Consultant and each pilot with the 🧱 bricks filterable select (groups, type-to-filter, sort A to Z or strongest first), through the same validation as the CLI; the owner checks it on the Mac and the phone. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-161-t01"></a>F-161-T01 — Model catalogue API: category, size, capabilities and strength | 1.5 h | 0 h | 1.5 h | Planned | — | [F-161-T02](#f-161-t02) | [PR #895](https://github.com/voidbrain/nerv/pull/895) plan |
+| 🟡 Medium | <a id="f-161-t02"></a>F-161-T02 — Settings panel: role and pilot models with the filterable select | 2 h | 0 h | 2 h | Planned | [F-161-T01](#f-161-t01) | [F-161-T03](#f-161-t03) | [PR #895](https://github.com/voidbrain/nerv/pull/895) plan |
+| 🟢 Small | <a id="f-161-t03"></a>F-161-T03 — Owner: try the model menus on the Mac and the phone | — | 0 h | 0.25 h owner | Planned | [F-161-T02](#f-161-t02) | — | [PR #895](https://github.com/voidbrain/nerv/pull/895) plan |
+| 🟡 Medium | **Total** | 3.5 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 3.5 h agent + 0.25 h owner | 0 of 3 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-161.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-161-T01: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan · F-161-T02: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan · F-161-T03: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan. Plan: [#895](https://github.com/voidbrain/nerv/pull/895) |
+| Opened | 2026-11-30 |
+| Verification | Pending |
+| Reviewed | 2026-11-30 |
 
 </details>
 
