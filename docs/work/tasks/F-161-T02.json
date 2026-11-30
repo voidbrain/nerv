@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-161-T02",
+  "parent": "F-161",
+  "title": "Settings panel: role and pilot models with the filterable select",
+  "goal": "The owner sets each role's and pilot's model from the dashboard",
+  "status": "planned",
+  "acceptance": [
+    "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; one select per role (Misato, Casper, Consultant) and per pilot, using bricks bx-combobox (bricks:F-018-T02) with groups by category, type-to-filter and a sort switch (A to Z, strongest first)",
+    "A change goes through the same validation as `nerv models set` and `nerv pilots`; a model Ollama does not have is refused with a plain message",
+    "A test across the panel and the API (the join); Italian and English labels"
+  ],
+  "dependsOn": [
+    "F-161-T01"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-11-30 at agent speed. Not a measurement.",
+    "reviewed": "2026-11-30",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  }
+}
