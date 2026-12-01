@@ -320,6 +320,8 @@ export interface StoreApi {
   setHealthThresholds?(thresholds: unknown): HealthThresholds | Promise<HealthThresholds>;
   scheduleSettings?(): { brief: string; timeZone: string } | Promise<{ brief: string; timeZone: string }>;
   setBriefSchedule?(brief: unknown): { brief: string; timeZone: string } | Promise<{ brief: string; timeZone: string }>;
+  languageSettings?(): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
+  setLanguage?(language: unknown): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   genericPilot?(): Pilot | Promise<Pilot>;
   changePilotModel?(id: string, model: string): Promise<Pilot[]>;
   addPilot?(entry: Pilot): Promise<Pilot[]>;

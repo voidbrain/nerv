@@ -82,6 +82,7 @@ import {
   readToken,
   rotateCredential,
   setBase,
+  setLanguage,
   setting,
   setEvaJobUser,
 } from './config.ts';
@@ -1279,6 +1280,16 @@ export async function tryRunCliCommand(
       );
     } else {
       throw new Error('Usage: update-policy <on|off|status> [--channel main] [--target BASE-ID]');
+    }
+  } else if (command === 'config') {
+    const [action, key, value, ...rest] = args;
+    if (action === 'get' && key === 'language' && value === undefined) {
+      console.log(readConfig(home).language);
+    } else if (action === 'set' && key === 'language' && value !== undefined && !rest.length) {
+      const { now } = setLanguage(home, value);
+      console.log(`Language set to ${now} (${now === 'it' ? 'Italian' : 'English'}).`);
+    } else {
+      throw new Error('Usage: config get language | config set language it|en');
     }
   } else {
     return false;

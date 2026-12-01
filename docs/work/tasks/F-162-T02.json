@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-162-T02",
+  "parent": "F-162",
+  "title": "Dashboard Settings Language panel wired to PUT /api/settings/language",
+  "goal": "The owner can switch and persist the service default language (Italian or English) from Settings on /full",
+  "status": "implemented",
+  "acceptance": [
+    "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; theme tokens only",
+    "LanguagePanel on /full reads GET /api/settings/language, persists through PUT /api/settings/language, switches the active UI language immediately, and survives a fresh sign-in",
+    "Italian and English labels in web/src/i18n.ts; end-to-end join test in test/language-panel.browser.mjs passing axe across themes/modes and 320 px phone width"
+  ],
+  "dependsOn": [
+    "F-162-T01"
+  ],
+  "resources": [
+    "web/src/language-panel.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/i18n.ts",
+    "test/language-panel.browser.mjs",
+    "evals/suite.json",
+    "docs/work/records/F-162.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "testing"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-01 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-01",
+    "agentHours": 0.75,
+    "baselineAgentHours": 0.75,
+    "estimateAgentHours": 0.75
+  },
+  "prs": []
+}

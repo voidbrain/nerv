@@ -597,6 +597,24 @@ export function setSchedule(
   readConfig(home);
   return { previous, now: readSchedule(home) };
 }
+export type LanguageCode = 'it' | 'en';
+export function validateLanguage(value: unknown): LanguageCode {
+  if (value !== 'it' && value !== 'en') throw new Error('Invalid language: use it or en.');
+  return value;
+}
+/** F-162: persists the owner's configured language (`it` or `en`) in config.json, keeping every other field. */
+export function setLanguage(home: string, value: unknown): { previous: LanguageCode; now: LanguageCode } {
+  const language = validateLanguage(value);
+  const previous = readConfig(home).language;
+  const path = join(home, 'config.json');
+  const current = existsSync(path)
+    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
+    : { ...defaults };
+  writeFileSync(path, JSON.stringify({ ...current, language }, null, 2) + '\n', { mode: 0o600 });
+  chmodSync(path, 0o600);
+  readConfig(home);
+  return { previous, now: language };
+}
 export function initialize(home: string, base?: Base, fresh = false): void {
   if (fresh && existsSync(home) && readdirSync(home).length)
     throw new Error('Fresh initialization needs a new empty data directory.');

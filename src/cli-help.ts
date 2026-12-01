@@ -302,6 +302,12 @@ export const HELP_GROUPS: HelpGroup[] = [
         usage: ['init [--base ID --name "Name"] [--no-model-setup] [--fresh]'],
       },
       { name: 'base', args: '[ID "Name" | pubkey]', about: "This base's identity" },
+      {
+        name: 'config',
+        args: 'get language | set language it|en',
+        about: "Read or change this base's settings (language)",
+        usage: ['config get language', 'config set language it|en'],
+      },
       { name: 'key', args: 'init [--out PATH]', about: 'Create the root key' },
       { name: 'root-migration', args: 'plan|apply|status', about: 'Move to a replacement root key' },
       { name: 'credentials', args: 'rotate admin|telegram|cloud', about: 'Rotate a secret' },

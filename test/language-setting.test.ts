@@ -48,36 +48,40 @@ test('F-162-T01: validateLanguage and setLanguage persist it/en, preserve other 
   }
 });
 
-test('F-162-T01: CLI nerv config get|set language reads, writes, and refuses bad keys or values', { timeout: 30000 }, async () => {
-  const home = mkdtempSync(join(tmpdir(), 'nerv-lang-cli-'));
-  const cli = cliIn(home);
-  try {
-    assert.equal((await cli('init', '--no-model-setup')).status, 0);
-    const before = await cli('config', 'get', 'language');
-    assert.equal(before.status, 0, before.stderr);
-    assert.equal(before.stdout.trim(), 'en');
+test(
+  'F-162-T01: CLI nerv config get|set language reads, writes, and refuses bad keys or values',
+  { timeout: 30000 },
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-lang-cli-'));
+    const cli = cliIn(home);
+    try {
+      assert.equal((await cli('init', '--no-model-setup')).status, 0);
+      const before = await cli('config', 'get', 'language');
+      assert.equal(before.status, 0, before.stderr);
+      assert.equal(before.stdout.trim(), 'en');
 
-    const setIt = await cli('config', 'set', 'language', 'it');
-    assert.equal(setIt.status, 0, setIt.stderr);
-    assert.match(setIt.stdout, /it/i);
-    assert.equal(readConfig(home).language, 'it');
+      const setIt = await cli('config', 'set', 'language', 'it');
+      assert.equal(setIt.status, 0, setIt.stderr);
+      assert.match(setIt.stdout, /it/i);
+      assert.equal(readConfig(home).language, 'it');
 
-    const after = await cli('config', 'get', 'language');
-    assert.equal(after.status, 0);
-    assert.equal(after.stdout.trim(), 'it');
+      const after = await cli('config', 'get', 'language');
+      assert.equal(after.status, 0);
+      assert.equal(after.stdout.trim(), 'it');
 
-    const badVal = await cli('config', 'set', 'language', 'fr');
-    assert.notEqual(badVal.status, 0);
-    assert.match(badVal.stderr, /Invalid language: use it or en/);
-    assert.equal(readConfig(home).language, 'it', 'bad value does not overwrite config');
+      const badVal = await cli('config', 'set', 'language', 'fr');
+      assert.notEqual(badVal.status, 0);
+      assert.match(badVal.stderr, /Invalid language: use it or en/);
+      assert.equal(readConfig(home).language, 'it', 'bad value does not overwrite config');
 
-    const badKey = await cli('config', 'set', 'unknown', 'it');
-    assert.notEqual(badKey.status, 0);
-    assert.match(badKey.stderr, /Usage: config/);
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
-});
+      const badKey = await cli('config', 'set', 'unknown', 'it');
+      assert.notEqual(badKey.status, 0);
+      assert.match(badKey.stderr, /Usage: config/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
 
 test(
   'F-162-T01: GET/PUT /api/settings/language validates, persists to config.json, and updates GET /api/status live',
