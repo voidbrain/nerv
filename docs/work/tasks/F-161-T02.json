@@ -49,6 +49,10 @@
     {
       "pr": 895,
       "note": "plan"
+    },
+    {
+      "pr": 898,
+      "note": "dashboard Models panel with filterable, grouped, sortable combobox"
     }
   ]
 }

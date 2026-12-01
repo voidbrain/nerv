@@ -45,6 +45,10 @@
     {
       "pr": 895,
       "note": "plan"
+    },
+    {
+      "pr": 898,
+      "note": "model catalogue API, config category overrides, gauntlet strength"
     }
   ]
 }
