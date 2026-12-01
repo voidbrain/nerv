@@ -1,4 +1,3 @@
-// @ts-check
 // A fake coordinator checkout for the F-150 tests: a git repository with .solution.json, an order file and the
 // contract-faithful fake reorder job (reorder-job.mjs), plus a bare remote a PR branch can be pushed to. The home
 // helper writes the config.json key the service reads (`solution.checkout`). Neutral invented data.
@@ -19,11 +18,7 @@ The owner's order of work, top = next.
 <!-- order:end -->
 `;
 
-/**
- * @param {string[]} args
- * @param {string} [cwd]
- */
-const git = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' });
+const git = (args: string[], cwd?: string) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' });
 
 /** A fresh fake coordinator checkout with a bare `origin` remote; the caller removes `root` when done. */
 export function makeFakeCoordinator() {
@@ -49,22 +44,14 @@ export function makeFakeCoordinator() {
   return { root, checkout, remote, orderFile: join(checkout, 'docs/solution-order.md') };
 }
 
-/**
- * A NERV home whose config.json names the coordinator checkout.
- * @param {string} root
- * @param {string} checkout
- */
-export function writeSolutionHome(root, checkout) {
+/** A NERV home whose config.json names the coordinator checkout. */
+export function writeSolutionHome(root: string, checkout: string): string {
   const home = join(root, 'home');
   mkdirSync(home, { recursive: true });
   writeFileSync(join(home, 'config.json'), JSON.stringify({ solution: { checkout } }));
   return home;
 }
 
-/**
- * @param {string} remote
- * @param {string} branch
- */
-export function remoteHasBranch(remote, branch) {
+export function remoteHasBranch(remote: string, branch: string): boolean {
   return git(['ls-remote', '--heads', remote, branch]).trim() !== '';
 }

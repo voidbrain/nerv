@@ -26,7 +26,7 @@ import {
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import type { OwnerAction } from '../src/runtime-api.ts';
-import { makeFakeCoordinator, ORDER_TEXT, remoteHasBranch, writeSolutionHome } from './fixtures/solution-order.mjs';
+import { makeFakeCoordinator, ORDER_TEXT, remoteHasBranch, writeSolutionHome } from './fixtures/solution-order.ts';
 
 const BASE = 'a'.repeat(64);
 const REFS = ['alpha:F-001', 'beta:F-002', 'alpha:F-003'];
@@ -284,8 +284,8 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
     assert.equal(worktrees.trim().split('\n').length, 1);
     const branches = execFileSync('git', ['-C', fake.checkout, 'branch', '--list', 'reorder/*'], { encoding: 'utf8' });
     assert.equal(branches.trim(), '');
-    // The pushed branch carries exactly the proposed content.
-    const pushed = execFileSync('git', ['-C', fake.checkout, 'show', `${result.branch}:docs/solution-order.md`], {
+    // The pushed branch carries exactly the proposed content (the local branch is gone; the remote ref remains).
+    const pushed = execFileSync('git', ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.md`], {
       encoding: 'utf8',
     });
     assert.equal(pushed, nextContent);

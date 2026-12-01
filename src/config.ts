@@ -30,6 +30,7 @@ import { validatePrintsConfig, type PrintsConfig } from './print-transfer.ts';
 import { validatePersonas, type PersonaConfig } from './persona.ts';
 import { validateBrowserConfig, type BrowserConfig } from './browser-control.ts';
 import { validateAppWorkflowConfig, type AppWorkflowConfig } from './app-workflow.ts';
+import { validateSolutionConfig, type SolutionConfig } from './solution-order-job.ts';
 import { validateVapidSubject } from './push.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
@@ -64,6 +65,8 @@ export interface Config {
   browser?: BrowserConfig;
   /** F-094-T02: folders app workflows may open from and save to. */
   appWorkflow?: AppWorkflowConfig;
+  /** F-150: the coordinator checkout the solution-order reorder job runs against. */
+  solution?: SolutionConfig;
   /** B-128: the address a phone opens for pairing QR codes, when this machine's tailnet name is not the one. */
   phone?: { url: string };
 }
@@ -156,6 +159,7 @@ export function readConfig(home: string): Config {
   if ('packs' in raw) config.packs = validatePacksConfig(raw.packs);
   if ('browser' in raw) config.browser = validateBrowserConfig(raw.browser);
   if ('appWorkflow' in raw) config.appWorkflow = validateAppWorkflowConfig(raw.appWorkflow);
+  if ('solution' in raw) config.solution = validateSolutionConfig(raw.solution);
   if ('phone' in raw) config.phone = validatePhone(raw.phone);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;

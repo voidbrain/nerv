@@ -6,6 +6,8 @@ import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
 import { pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
+import { openReorderPr } from './solution-order-job.ts';
+import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
 import type { GmailClient } from './gmail.ts';
@@ -167,6 +169,8 @@ export const builtinTools: Tool[] = [
   { name: 'fpv.wiring_answer', effect: 'read' },
   // F-084-T03: pushing a coding-job branch and opening a PR is Orange behind owner approval.
   { name: 'coding.push_pr', effect: 'write-external' },
+  // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
+  { name: 'solution.reorder_pr', effect: 'write-external' },
   // F-087-T03: opening Bambu Connect on the owner's desktop. Owner decision 2026-11-24 (F-121): always the owner's
   // card (Blue), whatever Casper or the Scrolls say.
   { name: 'bambu.handoff', effect: 'write-external', owner: true },
@@ -254,6 +258,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'desktop.record': 'agency',
   'desktop.replay': 'agency',
   'coding.push_pr': 'agency',
+  'solution.reorder_pr': 'agency',
   'bambu.handoff': 'agency',
   'browser.click': 'browser',
 };
@@ -580,6 +585,13 @@ const rawToolDocs: ToolDoc[] = [
     args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "remote"?: string}',
   },
   {
+    name: 'solution.reorder_pr',
+    effect: 'write-external',
+    about:
+      'Opens the coordinator solution-order reorder PR behind Orange owner approval: re-validates the proposed order against the base the card loaded, commits it in a temporary worktree and pushes; never merges.',
+    args: '{"refs": string[], "base": string, "deps"?: {ref: string[]}}',
+  },
+  {
     name: 'bambu.handoff',
     effect: 'write-external',
     about:
@@ -727,6 +739,16 @@ function browserConfig(backend: ReminderBackend) {
 function browserDriverFor(backend: ReminderBackend, port: number): BrowserAdapterDriver {
   return (backend.browserDriver ?? liveBrowserDriver)(port);
 }
+/** F-150: the coordinator checkout the reorder job runs against (config.json `solution.checkout`). */
+function solutionCheckout(backend: ReminderBackend): string {
+  const checkout = backend.home ? readConfig(backend.home).solution?.checkout : undefined;
+  if (!checkout)
+    throw new Error(
+      'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
+    );
+  return checkout;
+}
+
 function desktopOf(backend: ReminderBackend): { desktop: DesktopControl; home: string } {
   if (!backend.desktop || !backend.home) throw new Error('Desktop control is not available on this base.');
   return { desktop: backend.desktop, home: backend.home };
@@ -1405,6 +1427,11 @@ function executeRaw(
         },
         backend.codingPrOpener,
       );
+    }
+    case 'solution.reorder_pr': {
+      only(args, ['refs', 'base', 'deps']);
+      const { refs, base, deps } = parseReorderRequest(args);
+      return openReorderPr({ checkout: solutionCheckout(backend), refs, base, deps, opener: backend.codingPrOpener });
     }
     case 'bambu.handoff': {
       only(args, [
