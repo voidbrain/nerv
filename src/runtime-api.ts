@@ -9,6 +9,7 @@ import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.t
 import type { SortieEvent } from './events.ts';
 import { factKey, type Episode, type Fact } from './memory.ts';
 import type { Recalled, Step } from './misato.ts';
+import type { ModelCatalogue } from './model-catalogue-types.ts';
 import type { ModelChange, ModelSetup } from './model-setup.ts';
 import type { UsageRecord } from './model-usage.ts';
 import { MODEL_TIMEOUT_MS, type Ask, type Reply } from './model.ts';
@@ -300,6 +301,8 @@ export interface StoreApi {
   onResumed?(listener: (reply: ChatReply) => void): void;
   reloadModels?(): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   modelSetup?(): Promise<ModelSetup>;
+  /** F-161-T01: local and cloud models with category, parameter size, capabilities and gauntlet strength. */
+  modelCatalogue?(): Promise<ModelCatalogue>;
   /** F-021-T05: the MCP tools granted on this base now, and the suspended ones, for the dashboard's tool list. */
   externalTools?(): Promise<ExternalTools>;
   /** F-045/F-051: the pilot roster for the dashboard (config.json pilots, read now). */

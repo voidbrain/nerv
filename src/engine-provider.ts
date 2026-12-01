@@ -28,6 +28,9 @@ export interface EngineModel {
   digest?: string;
   size?: number;
   parameters?: string;
+  family?: string;
+  families?: string[];
+  capabilities?: string[];
 }
 
 export interface EngineProbeResult {
@@ -373,21 +376,45 @@ export const ollamaProvider: EngineProvider = {
         };
       }
       const body = (await response.json()) as {
-        models?: { name?: unknown; digest?: unknown; size?: unknown; details?: { parameter_size?: unknown } }[];
+        models?: {
+          name?: unknown;
+          digest?: unknown;
+          size?: unknown;
+          capabilities?: unknown;
+          details?: { parameter_size?: unknown; family?: unknown; families?: unknown };
+        }[];
       };
       const models: EngineModel[] = (body.models ?? [])
         .filter(
-          (m): m is { name: string; digest?: unknown; size?: unknown; details?: { parameter_size?: unknown } } =>
-            typeof m.name === 'string' && m.name.length > 0 && m.name.length <= 200,
+          (
+            m,
+          ): m is {
+            name: string;
+            digest?: unknown;
+            size?: unknown;
+            capabilities?: unknown;
+            details?: { parameter_size?: unknown; family?: unknown; families?: unknown };
+          } => typeof m.name === 'string' && m.name.length > 0 && m.name.length <= 200,
         )
-        .map((m) => ({
-          name: m.name,
-          ...(typeof m.digest === 'string' && /^(?:sha256:)?[a-f0-9]{64}$/i.test(m.digest)
-            ? { digest: m.digest.replace(/^sha256:/i, '').toLowerCase() }
-            : {}),
-          ...(typeof m.size === 'number' ? { size: m.size } : {}),
-          ...(typeof m.details?.parameter_size === 'string' ? { parameters: m.details.parameter_size } : {}),
-        }));
+        .map((m) => {
+          const families = Array.isArray(m.details?.families)
+            ? m.details.families.filter((f): f is string => typeof f === 'string' && f.length > 0)
+            : [];
+          const capabilities = Array.isArray(m.capabilities)
+            ? m.capabilities.filter((c): c is string => typeof c === 'string' && c.length > 0)
+            : [];
+          return {
+            name: m.name,
+            ...(typeof m.digest === 'string' && /^(?:sha256:)?[a-f0-9]{64}$/i.test(m.digest)
+              ? { digest: m.digest.replace(/^sha256:/i, '').toLowerCase() }
+              : {}),
+            ...(typeof m.size === 'number' ? { size: m.size } : {}),
+            ...(typeof m.details?.parameter_size === 'string' ? { parameters: m.details.parameter_size } : {}),
+            ...(typeof m.details?.family === 'string' && m.details.family ? { family: m.details.family } : {}),
+            ...(families.length ? { families } : {}),
+            ...(capabilities.length ? { capabilities } : {}),
+          };
+        });
       return { id: instance.id, provider: 'ollama', locality: instance.locality, url: root, reachable: true, models };
     } catch {
       return {

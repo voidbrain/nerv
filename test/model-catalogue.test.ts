@@ -38,10 +38,10 @@ test('F-161-T01: classifyModelCategory applies owner overrides, coding names/fam
     category: 'coding',
     source: 'inferred',
   });
-  assert.deepEqual(
-    classifyModelCategory({ name: 'cobalt:8b', family: 'synth-coder', capabilities: ['completion'] }),
-    { category: 'coding', source: 'inferred' },
-  );
+  assert.deepEqual(classifyModelCategory({ name: 'cobalt:8b', family: 'synth-coder', capabilities: ['completion'] }), {
+    category: 'coding',
+    source: 'inferred',
+  });
   assert.deepEqual(
     classifyModelCategory({ name: 'cobalt-alt:8b', families: ['base', 'devstral-v2'], capabilities: ['completion'] }),
     { category: 'coding', source: 'inferred' },
@@ -55,10 +55,7 @@ test('F-161-T01: classifyModelCategory applies owner overrides, coding names/fam
     source: 'inferred',
   });
   assert.deepEqual(
-    classifyModelCategory(
-      { name: 'aurora:14b', capabilities: ['completion'] },
-      { 'aurora:14b': 'coding' },
-    ),
+    classifyModelCategory({ name: 'aurora:14b', capabilities: ['completion'] }, { 'aurora:14b': 'coding' }),
     { category: 'coding', source: 'override' },
   );
   assert.deepEqual(
