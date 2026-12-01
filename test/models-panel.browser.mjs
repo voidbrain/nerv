@@ -1,0 +1,380 @@
+// @ts-check
+// F-161-T02: Settings panel for role and pilot models end to end in Chrome (run `npm run build` first).
+// Joins ModelsPanel -> GET /api/models/catalogue -> PUT /api/models -> PATCH /api/pilots/:id/model -> Runtime -> config.json
+// against a fake Ollama server and an invented gauntlet ledger. Covers grouping by category, type-to-filter,
+// sorting (A-Z / strongest first), validation refusal when Ollama lacks a model, Italian & English labels,
+// axe in simple/eva x dark/light (closed and open), and 320 px phone width. Neutral invented data only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { makeServer } from '../src/server.ts';
+import { Runtime } from '../src/runtime.ts';
+import { readConfig } from '../src/config.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const AXE = axeRun('nerv-models-panel');
+const NO_FINDINGS = { violations: [], undecided: [] };
+const SELECT = { lang: 0, theme: 1, mode: 2 };
+
+async function choose(evaluate, index, value) {
+  await evaluate(
+    `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
+  );
+  await new Promise((done) => setTimeout(done, 100));
+}
+
+test(
+  'F-161-T02 join: Models panel groups, filters, sorts strongest first, saves roles and pilots, refuses missing models, passes axe and mobile width',
+  { timeout: 180000 },
+  async () => {
+    const digestAlpha = '1'.repeat(64);
+    const digestCoderBig = '2'.repeat(64);
+    const digestCoderSmall = '3'.repeat(64);
+    const digestVision = '4'.repeat(64);
+    let dropSmallCoder = false;
+
+    const ollama = createServer((req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/api/tags') {
+        const models = [
+          {
+            name: 'aurora:12b',
+            digest: 'sha256:' + digestAlpha,
+            size: 7_000_000_000,
+            details: { parameter_size: '12B', family: 'aurora' },
+          },
+          {
+            name: 'z-coder:27b',
+            digest: 'sha256:' + digestCoderBig,
+            size: 16_000_000_000,
+            details: { parameter_size: '27B', family: 'coder' },
+          },
+          ...(!dropSmallCoder
+            ? [
+                {
+                  name: 'a-coder:7b',
+                  digest: 'sha256:' + digestCoderSmall,
+                  size: 4_500_000_000,
+                  details: { parameter_size: '7B', family: 'coder' },
+                },
+              ]
+            : []),
+          {
+            name: 'prism-vl:8b',
+            digest: 'sha256:' + digestVision,
+            size: 5_000_000_000,
+            details: { parameter_size: '8B', family: 'prism' },
+          },
+        ];
+        res.end(JSON.stringify({ models }));
+        return;
+      }
+      if (req.url === '/api/show' && req.method === 'POST') {
+        let raw = '';
+        req.on('data', (c) => (raw += c));
+        req.on('end', () => {
+          const { model } = JSON.parse(raw);
+          if (model === 'prism-vl:8b') {
+            res.end(JSON.stringify({ capabilities: ['completion', 'vision'] }));
+          } else {
+            res.end(JSON.stringify({ capabilities: ['completion', 'tools'] }));
+          }
+        });
+        return;
+      }
+      res.writeHead(404).end('{}');
+    });
+    await new Promise((done) => ollama.listen(0, '127.0.0.1', () => done(undefined)));
+    const ollamaUrl = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (ollama.address()).port}`;
+
+    const root = mkdtempSync(join(tmpdir(), 'nerv-f161-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-f161-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+
+    const ledgerPath = join(home, 'ledger.json');
+    writeFileSync(
+      ledgerPath,
+      JSON.stringify({
+        schemaVersion: 2,
+        entries: [
+          // z-coder:27b has 100% (2/2), a-coder:7b has 50% (1/2)
+          {
+            pack: 'coding',
+            case: 'c1',
+            profileHash: 'p1',
+            status: 'passed',
+            finished: '2026-12-01T00:00:00Z',
+            modelDigest: digestCoderBig,
+          },
+          {
+            pack: 'coding',
+            case: 'c2',
+            profileHash: 'p1',
+            status: 'passed',
+            finished: '2026-12-01T00:01:00Z',
+            modelDigest: digestCoderBig,
+          },
+          {
+            pack: 'coding',
+            case: 'c1',
+            profileHash: 'p2',
+            status: 'passed',
+            finished: '2026-12-01T00:00:00Z',
+            modelDigest: digestCoderSmall,
+          },
+          {
+            pack: 'coding',
+            case: 'c2',
+            profileHash: 'p2',
+            status: 'failed',
+            finished: '2026-12-01T00:01:00Z',
+            modelDigest: digestCoderSmall,
+          },
+        ],
+      }),
+    );
+
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: {
+          local: { baseUrl: ollamaUrl + '/v1', model: 'aurora:12b' },
+          cloud: { provider: 'anthropic', enabled: true, model: 'cloud-orbit-1' },
+          roles: {
+            misato: { route: 'local', model: 'aurora:12b' },
+            casper: { model: 'aurora:12b' },
+            consultant: { model: 'a-coder:7b' },
+          },
+        },
+        pilots: [
+          {
+            id: 'printer',
+            name: 'Print Master',
+            domain: '3D printing',
+            keywords: ['filament'],
+            model: 'aurora:12b',
+            stage: 'prototype',
+          },
+        ],
+      }),
+    );
+
+    const prevLedger = process.env.NERV_GAUNTLET_LEDGER;
+    process.env.NERV_GAUNTLET_LEDGER = ledgerPath;
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    runtime.setPilots(() => readConfig(home).pilots ?? []);
+    await runtime.ready();
+
+    const token = 'm'.repeat(32);
+    const server = makeServer(runtime, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await until(
+          `!!document.querySelector('nerv-models-panel [data-pilot="printer"] input[role="combobox"]')`,
+          30000,
+        );
+        await choose(evaluate, SELECT.theme, 'simple');
+
+        assert.equal(await evaluate(`document.querySelector('nerv-models-panel h2').textContent.trim()`), 'Models');
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').value`),
+          'aurora:12b',
+        );
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').value`),
+          'aurora:12b',
+        );
+
+        // Open pilot combobox -> groups by category -> filter for "coder" -> sort A-Z vs Strongest.
+        await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').focus()`);
+        await until(
+          `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] [role="option"]').length === 4`,
+          5000,
+        );
+        const headings = await evaluate(
+          `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .group-head')].map(n => n.textContent.trim())`,
+        );
+        assert.deepEqual(headings, ['Coding', 'General', 'Vision']);
+
+        // Filter for "coder"
+        await evaluate(`(() => {
+          const el = document.querySelector('nerv-models-panel [data-pilot="printer"] input');
+          el.value = 'coder';
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        await until(
+          `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] [role="option"]').length === 2`,
+          5000,
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .opt-label')].map(n => n.textContent.trim())`,
+          ),
+          ['a-coder:7b', 'z-coder:27b'],
+          'default A-Z puts a-coder before z-coder',
+        );
+
+        // Sort strongest first: z-coder:27b (100%) comes before a-coder:7b (50%)
+        await evaluate(`document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .sort-btn')[1].click()`);
+        await until(
+          `document.querySelector('nerv-models-panel [data-pilot="printer"] .opt-label')?.textContent.trim() === 'z-coder:27b'`,
+          5000,
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .opt-label')].map(n => n.textContent.trim())`,
+          ),
+          ['z-coder:27b', 'a-coder:7b'],
+        );
+
+        // Pick z-coder:27b for pilot printer -> persists in config.json via PATCH /api/pilots/printer/model
+        await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] [role="option"]').click()`);
+        await until(
+          `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.'`,
+          10000,
+        );
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').value`),
+          'z-coder:27b',
+        );
+        assert.equal(readConfig(home).pilots?.find((p) => p.id === 'printer')?.model, 'z-coder:27b');
+
+        // Change Misato to z-coder:27b -> persists via PUT /api/models
+        await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').focus()`);
+        await until(
+          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 5`,
+          5000,
+        );
+        await evaluate(`(() => {
+          const opt = [...document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]')].find(n => n.textContent.includes('z-coder:27b'));
+          opt.click();
+        })()`);
+        await until(
+          `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.' && !document.querySelector('nerv-models-panel [data-role="misato"] input').disabled`,
+          10000,
+        );
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').value`),
+          'z-coder:27b',
+        );
+        assert.equal(readConfig(home).models.roles?.misato?.model, 'z-coder:27b');
+
+        // Turn Consultant off -> removes roles.consultant
+        await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
+        await until(
+          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 5`,
+          5000,
+        );
+        await evaluate(`(() => {
+          const opt = [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.trim() === 'Off');
+          opt.click();
+        })()`);
+        await until(
+          `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.' && !document.querySelector('nerv-models-panel [data-role="consultant"] input').disabled`,
+          10000,
+        );
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').value`),
+          'Off',
+        );
+        assert.equal(readConfig(home).models.roles?.consultant, undefined);
+
+        // Refusal join: Ollama drops a-coder:7b before Casper picks it -> server refuses with plain message, panel shows it and snaps back
+        await evaluate(`document.querySelector('nerv-models-panel [data-role="casper"] input').focus()`);
+        await until(
+          `document.querySelectorAll('nerv-models-panel [data-role="casper"] [role="option"]').length === 4`,
+          5000,
+        );
+        dropSmallCoder = true;
+        await evaluate(`(() => {
+          const opt = [...document.querySelectorAll('nerv-models-panel [data-role="casper"] [role="option"]')].find(n => n.textContent.includes('a-coder:7b'));
+          opt.click();
+        })()`);
+        await until(`!!document.querySelector('nerv-models-panel [role="alert"]')`, 10000);
+        await until(`!document.querySelector('nerv-models-panel [data-role="casper"] input').disabled`, 10000);
+        const alertText = await evaluate(
+          `document.querySelector('nerv-models-panel [role="alert"]').textContent.trim()`,
+        );
+        assert.match(alertText, /Ollama has no model "a-coder:7b"/);
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-role="casper"] input').value`),
+          'aurora:12b',
+          'refused choice snaps combobox back to the real configured model',
+        );
+        assert.equal(readConfig(home).models.roles?.casper?.model, 'aurora:12b', 'failed choice never writes config');
+
+        // Axe in all 4 Theme x Mode combinations (with combobox open too) + Italian + 320px phone width
+        await evaluate(AXE_SOURCE);
+        for (const theme of ['simple', 'eva']) {
+          for (const mode of ['dark', 'light']) {
+            await choose(evaluate, SELECT.theme, theme);
+            await choose(evaluate, SELECT.mode, mode);
+            await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').focus()`);
+            await new Promise((done) => setTimeout(done, 100));
+            assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe ${theme} · ${mode} (open)`);
+          }
+        }
+
+        await choose(evaluate, SELECT.lang, 'it');
+        await choose(evaluate, SELECT.theme, 'simple');
+        assert.equal(await evaluate(`document.querySelector('nerv-models-panel h2').textContent.trim()`), 'Modelli');
+        await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').focus()`);
+        await until(
+          `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .group-head').length >= 1`,
+          5000,
+        );
+        const itHeadings = await evaluate(
+          `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .group-head')].map(n => n.textContent.trim())`,
+        );
+        assert.ok(itHeadings.includes('Programmazione'), `Italian Coding heading: ${itHeadings.join(', ')}`);
+        assert.equal(
+          await evaluate(
+            `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .sort-btn')[1].textContent.trim()`,
+          ),
+          'Più forte',
+        );
+
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 320,
+          height: 800,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await new Promise((done) => setTimeout(done, 200));
+        assert.equal(
+          await evaluate('document.documentElement.scrollWidth <= 320'),
+          true,
+          'no horizontal scroll at 320 px',
+        );
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe at phone width');
+
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      if (prevLedger === undefined) delete process.env.NERV_GAUNTLET_LEDGER;
+      else process.env.NERV_GAUNTLET_LEDGER = prevLedger;
+      await new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      });
+      await new Promise((done) => {
+        ollama.close(done);
+        ollama.closeAllConnections();
+      });
+      await runtime.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);

@@ -4,7 +4,7 @@
   "parent": "F-161",
   "title": "Settings panel: role and pilot models with the filterable select",
   "goal": "The owner sets each role's and pilot's model from the dashboard",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; one select per role (Misato, Casper, Consultant) and per pilot, using bricks bx-combobox (bricks:F-018-T02) with groups by category, type-to-filter and a sort switch (A to Z, strongest first)",
     "A change goes through the same validation as `nerv models set` and `nerv pilots`; a model Ollama does not have is refused with a plain message",
@@ -49,6 +49,10 @@
     {
       "pr": 895,
       "note": "plan"
+    },
+    {
+      "pr": 898,
+      "note": "dashboard Models panel with filterable, grouped, sortable combobox"
     }
   ]
 }

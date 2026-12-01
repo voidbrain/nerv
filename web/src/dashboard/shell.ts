@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
+import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
 import { SignIn } from '../sign-in.ts';
@@ -42,7 +43,7 @@ const ACCENT_KEY = {
  */
 @Component({
   selector: 'nerv-dashboard',
-  imports: [RouterLink, SignIn, Panel, Stat, LiveIndexCard, ModulesPanel],
+  imports: [RouterLink, SignIn, Panel, Stat, LiveIndexCard, ModelsPanel, ModulesPanel],
   host: { class: 'dash', '[style]': 'theme.tokens()', '[attr.data-theme]': 'theme.choice().theme' },
   template: `
     <header class="dash-head">
@@ -128,6 +129,7 @@ const ACCENT_KEY = {
         @if (modules.shown('coordinator')) {
           <nerv-live-index-card />
         }
+        <nerv-models-panel />
         <nerv-modules-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
           <p class="meta">
@@ -215,6 +217,7 @@ const ACCENT_KEY = {
     }
     main {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 16px;
       padding: 0;
       max-width: none;

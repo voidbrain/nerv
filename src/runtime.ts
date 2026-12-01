@@ -1130,6 +1130,9 @@ export class Runtime implements StoreApi {
   async modelSetup(): Promise<ModelSetup> {
     return this.routesController.modelSetup();
   }
+  async modelCatalogue() {
+    return this.routesController.modelCatalogue();
+  }
   /** The base's generic pilot in the most restrictive EVA its stage allows (F-045-T02). */
   genericPilot(): Pilot {
     return this.pilotsController.genericPilot();

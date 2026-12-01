@@ -3996,7 +3996,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟡 Medium | 3.5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-161-T01 — Model catalogue API: category, size, capabilities and strength (Planned).
+💻 **→** Next: F-161-T01 — Model catalogue API: category, size, capabilities and strength (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4008,8 +4008,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
 |---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-161-t01"></a>F-161-T01 — Model catalogue API: category, size, capabilities and strength | 1.5 h | 0 h | 1.5 h | Planned | — | [F-161-T02](#f-161-t02) | [PR #895](https://github.com/voidbrain/nerv/pull/895) plan |
-| 🟡 Medium | <a id="f-161-t02"></a>F-161-T02 — Settings panel: role and pilot models with the filterable select | 2 h | 0 h | 2 h | Planned | [F-161-T01](#f-161-t01) | [F-161-T03](#f-161-t03) | [PR #895](https://github.com/voidbrain/nerv/pull/895) plan |
+| 🟡 Medium | <a id="f-161-t01"></a>F-161-T01 — Model catalogue API: category, size, capabilities and strength | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-161-T02](#f-161-t02) | [PR #895](https://github.com/voidbrain/nerv/pull/895) plan; [PR #898](https://github.com/voidbrain/nerv/pull/898) model catalogue API, config category overrides, gauntlet strength |
+| 🟡 Medium | <a id="f-161-t02"></a>F-161-T02 — Settings panel: role and pilot models with the filterable select | 2 h | 0 h | 2 h | Implemented; verification pending | [F-161-T01](#f-161-t01) | [F-161-T03](#f-161-t03) | [PR #895](https://github.com/voidbrain/nerv/pull/895) plan; [PR #898](https://github.com/voidbrain/nerv/pull/898) dashboard Models panel with filterable, grouped, sortable combobox |
 | 🟢 Small | <a id="f-161-t03"></a>F-161-T03 — Owner: try the model menus on the Mac and the phone | — | 0 h | 0.25 h owner | Planned | [F-161-T02](#f-161-t02) | — | [PR #895](https://github.com/voidbrain/nerv/pull/895) plan |
 | 🟡 Medium | **Total** | 3.5 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 3.5 h agent + 0.25 h owner | 0 of 3 completed | | | |
 
@@ -4020,10 +4020,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-161-T01: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan · F-161-T02: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan · F-161-T03: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan. Plan: [#895](https://github.com/voidbrain/nerv/pull/895) |
+| PR / evidence | Steps: F-161-T01: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan; [PR #898](https://github.com/voidbrain/nerv/pull/898) model catalogue API, config category overrides, gauntlet strength · F-161-T02: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan; [PR #898](https://github.com/voidbrain/nerv/pull/898) dashboard Models panel with filterable, grouped, sortable combobox · F-161-T03: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan. Plan: [#895](https://github.com/voidbrain/nerv/pull/895); F-161-T01 and F-161-T02: [#898](https://github.com/voidbrain/nerv/pull/898) (`test/model-catalogue.test.ts` committed failing first, `test/models-panel.browser.mjs`) |
 | Opened | 2026-11-30 |
-| Verification | Pending |
-| Reviewed | 2026-11-30 |
+| Verification | Unit/integration + browser (Chrome, axe, 320 px) · 2026-12-01 · F-161-T01 and F-161-T02 verified; owner check F-161-T03 pending |
+| Reviewed | 2026-12-01 |
 
 </details>
 

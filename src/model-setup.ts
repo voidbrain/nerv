@@ -13,6 +13,9 @@ export interface LocalModel {
   digest?: string;
   size?: number;
   parameters?: string;
+  family?: string;
+  families?: string[];
+  capabilities?: string[];
 }
 export interface Detected {
   reachable: boolean;

@@ -64,6 +64,8 @@ export interface ModelConcurrency {
   default?: number;
   perModel?: Record<string, number>;
 }
+export type ModelCategory = 'general' | 'coding' | 'vision' | 'embedding';
+export const MODEL_CATEGORIES = ['general', 'coding', 'vision', 'embedding'] as const;
 export interface Models {
   local?: LocalRoute;
   cloud?: CloudRoute;
@@ -71,6 +73,8 @@ export interface Models {
   engines?: EngineInstance[];
   remote?: RemoteInferenceConfig;
   concurrency?: ModelConcurrency;
+  /** F-161: owner category overrides by model name (general, coding, vision, embedding). */
+  categories?: Record<string, ModelCategory>;
 }
 export interface Ask {
   prompt: string;
@@ -234,9 +238,11 @@ export function validateModels(value: unknown): Models {
     !v ||
     typeof v !== 'object' ||
     Array.isArray(v) ||
-    Object.keys(v).some((k) => !['local', 'cloud', 'roles', 'engines', 'remote', 'concurrency'].includes(k))
+    Object.keys(v).some(
+      (k) => !['local', 'cloud', 'roles', 'engines', 'remote', 'concurrency', 'categories'].includes(k),
+    )
   )
-    throw new Error('Invalid models: use local, cloud, roles, engines, remote and concurrency.');
+    throw new Error('Invalid models: use local, cloud, roles, engines, remote, concurrency and categories.');
   const out: Models = {};
   if (v.local !== undefined) {
     const l = v.local as Record<string, unknown>;
@@ -374,6 +380,27 @@ export function validateModels(value: unknown): Models {
       concurrency.perModel = validated;
     }
     out.concurrency = concurrency;
+  }
+  if (v.categories !== undefined) {
+    const raw = v.categories as Record<string, unknown>;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+      throw new Error(
+        `Invalid models.categories: expected an object mapping model name to ${MODEL_CATEGORIES.join(', ')}.`,
+      );
+    const categories: Record<string, ModelCategory> = {};
+    for (const [modelName, cat] of Object.entries(raw)) {
+      if (
+        !modelName ||
+        modelName.length > 200 ||
+        typeof cat !== 'string' ||
+        !MODEL_CATEGORIES.includes(cat as ModelCategory)
+      )
+        throw new Error(
+          `Invalid models.categories: model names <= 200 chars and category one of ${MODEL_CATEGORIES.join(', ')}.`,
+        );
+      categories[modelName] = cat as ModelCategory;
+    }
+    out.categories = categories;
   }
   return out;
 }
