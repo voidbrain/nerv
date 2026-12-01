@@ -2298,7 +2298,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-153-t02"></a>F-153-T02 — Evaluation runner: the same requests with and without the skill on the local model | 0.75 h | 0 h | 0.75 h | Implemented; verification pending | — | [F-153-T03](#f-153-t03) | 🤖 | — |
 | 🟢 Small | <a id="f-153-t03"></a>F-153-T03 — Night: run the evaluation on gemma4:26b and record the report | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [F-153-T02](#f-153-t02) | [F-153-T04](#f-153-t04), [F-153-T05](#f-153-t05), [F-153-T06](#f-153-t06) | 🤖 | [PR #893](https://github.com/voidbrain/nerv/pull/893) night 2026-11-29 |
 | 🟢 Small | <a id="f-153-t04"></a>F-153-T04 — The skill applies at run time for its trigger phrases | 0.75 h | 0 h | 0.75 h | Implemented; verification pending | [F-146-T03](#f-146-t03), [F-153-T03](#f-153-t03) | [F-153-T05](#f-153-t05) | 🤖 | — |
-| 🟢 Small | <a id="f-153-t06"></a>F-153-T06 — Revise the grover-dose instructions (1.2.0) and rerun the evaluation in a night | 1 h | 0 h | 1 h | Planned | [F-153-T03](#f-153-t03) | [F-153-T05](#f-153-t05) | ⏳ 🤖 | [PR #893](https://github.com/voidbrain/nerv/pull/893) night 2026-11-29 |
+| 🟢 Small | <a id="f-153-t06"></a>F-153-T06 — Revise the grover-dose instructions (1.2.0) and rerun the evaluation in a night | 1 h | 0 h | 1 h | Planned | [F-153-T03](#f-153-t03) | [F-153-T05](#f-153-t05) | ⏳ 🤖 | [PR #893](https://github.com/voidbrain/nerv/pull/893) night 2026-11-29; [PR #899](https://github.com/voidbrain/nerv/pull/899) grover-dose 1.2.0 package (ready for night rerun) |
 | 🟢 Small | <a id="f-153-t05"></a>F-153-T05 — Owner: grant the reads, stage the skill, try it on the real tent, promote or retire | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-153-T03](#f-153-t03), [F-153-T04](#f-153-t04), [F-153-T06](#f-153-t06) | — | ⏳ 🧑‍🔧 | — |
 | 🟡 Medium | **Total** | 4 h | 0 h (0 of 6 steps recorded) | 4 h agent + 0.25 h owner | 0 of 6 completed | | | | |
 
@@ -2309,10 +2309,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-153-T03: [PR #893](https://github.com/voidbrain/nerv/pull/893) night 2026-11-29 · F-153-T06: [PR #893](https://github.com/voidbrain/nerv/pull/893) night 2026-11-29. [#893](https://github.com/voidbrain/nerv/pull/893) (night 2026-11-29); Pending; [#867](https://github.com/voidbrain/nerv/pull/867); [#870](https://github.com/voidbrain/nerv/pull/870) |
+| PR / evidence | Steps: F-153-T03: [PR #893](https://github.com/voidbrain/nerv/pull/893) night 2026-11-29 · F-153-T06: [PR #893](https://github.com/voidbrain/nerv/pull/893) night 2026-11-29; [PR #899](https://github.com/voidbrain/nerv/pull/899) grover-dose 1.2.0 package (ready for night rerun). [#899](https://github.com/voidbrain/nerv/pull/899) (1.2.0 package); [#893](https://github.com/voidbrain/nerv/pull/893) (night 2026-11-29); [#867](https://github.com/voidbrain/nerv/pull/867); [#870](https://github.com/voidbrain/nerv/pull/870) |
 | Opened | 2026-11-27 |
-| Verification | Unit: 2026-11-27 `node --test test/skill-grover-dose.test.mjs` passed (8/8), no model. Real-model evaluation 2026-11-29 (F-153-T03): 12b 10/11, 26b 6/11, reports private on the Mac. |
-| Reviewed | 2026-11-27 |
+| Verification | Unit: 2026-12-01 `node --test test/skill-grover-dose.test.mjs` passed (1.2.0 package, suite and fixtures unchanged), no model. Real-model evaluation 2026-11-29 (F-153-T03, 1.1.0): 12b 10/11, 26b 6/11; 1.2.0 night rerun pending (Claude's night queue). |
+| Reviewed | 2026-12-01 |
 
 </details>
 

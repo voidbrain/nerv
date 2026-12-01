@@ -42,6 +42,10 @@
     {
       "pr": 893,
       "note": "night 2026-11-29"
+    },
+    {
+      "pr": 899,
+      "note": "grover-dose 1.2.0 package (ready for night rerun)"
     }
   ]
 }
