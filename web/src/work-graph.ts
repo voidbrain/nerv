@@ -439,7 +439,7 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    /* F-160-T04: Eva skill tree skin — distinct shapes, borders, and tokens for locked / available / done / blocked. */
+    /* Eva skill tree skin — distinct shapes, borders, and tokens for locked / available / done / blocked. */
     .wg-root[data-skin='eva-skill-tree'] .wg-node-box {
       border-radius: 2px;
     }
