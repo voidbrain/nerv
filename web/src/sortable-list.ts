@@ -1,4 +1,14 @@
-import { Component, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import { fillTemplate, moveItem } from './sortable-list-layout.ts';
 
 /**

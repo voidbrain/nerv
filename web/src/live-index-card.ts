@@ -440,8 +440,13 @@ export class LiveIndexCard {
   protected readonly saveStale = signal(false);
   protected readonly prUrl = signal('');
   protected readonly orderSetupHint = '"solution": {"checkout": "/path/to/coordinator"}';
-  private pending: { sortieId: string; actionId: string; approvalId: string; refs: readonly string[]; after: number } | null =
-    null;
+  private pending: {
+    sortieId: string;
+    actionId: string;
+    approvalId: string;
+    refs: readonly string[];
+    after: number;
+  } | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
@@ -508,7 +513,7 @@ export class LiveIndexCard {
 
   constructor() {
     void this.read();
-    const timer = setInterval(() => void this.refresh(), READ_EVERY_MS);
+    const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
       this.stopPolling();
@@ -535,10 +540,13 @@ export class LiveIndexCard {
     void this.readGraph();
   }
 
-  protected async refresh(): Promise<void> {
+  /** Refresh reads the current tab; the periodic read (force false) never discards unsaved moves or a waiting card. */
+  protected async refresh(force = true): Promise<void> {
     await this.read();
     if (this.tab() === 'graph') await this.readGraph();
-    if (this.tab() === 'order' && this.saveState() !== 'waiting') await this.readOrder();
+    const settled =
+      this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
+    if (this.tab() === 'order' && (force || settled)) await this.readOrder();
   }
 
   protected async read(): Promise<void> {

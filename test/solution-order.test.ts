@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
   isStaleOrderMessage,
@@ -285,9 +284,13 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
     const branches = execFileSync('git', ['-C', fake.checkout, 'branch', '--list', 'reorder/*'], { encoding: 'utf8' });
     assert.equal(branches.trim(), '');
     // The pushed branch carries exactly the proposed content (the local branch is gone; the remote ref remains).
-    const pushed = execFileSync('git', ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.md`], {
-      encoding: 'utf8',
-    });
+    const pushed = execFileSync(
+      'git',
+      ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.md`],
+      {
+        encoding: 'utf8',
+      },
+    );
     assert.equal(pushed, nextContent);
   });
 

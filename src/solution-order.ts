@@ -12,9 +12,7 @@ export interface OrderRef {
 }
 
 export type SolutionOrderView =
-  | { state: 'ready'; refs: OrderRef[]; base: string }
-  | { state: 'not-set-up' }
-  | { state: 'failed'; reason: string };
+  { state: 'ready'; refs: OrderRef[]; base: string } | { state: 'not-set-up' } | { state: 'failed'; reason: string };
 
 export interface ReorderMove {
   ref: string;
@@ -50,8 +48,11 @@ export function readOrderShowAnswer(value: unknown): { refs: OrderRef[]; base: s
   const a = value as Record<string, unknown> | null;
   if (!a || typeof a !== 'object') throw new Error('the reorder job sent no order');
   if (a.ok !== true)
-    throw new Error(typeof a.message === 'string' && a.message ? a.message.slice(0, 300) : 'the reorder job refused the order read');
-  if (typeof a.base !== 'string' || !/^[a-f0-9]{64}$/.test(a.base)) throw new Error('the reorder job sent no order base');
+    throw new Error(
+      typeof a.message === 'string' && a.message ? a.message.slice(0, 300) : 'the reorder job refused the order read',
+    );
+  if (typeof a.base !== 'string' || !/^[a-f0-9]{64}$/.test(a.base))
+    throw new Error('the reorder job sent no order base');
   if (!Array.isArray(a.refs)) throw new Error('the reorder job sent no order list');
   const refs = a.refs.map((r) => {
     const item = r as Record<string, unknown>;
@@ -65,7 +66,9 @@ export function readOrderShowAnswer(value: unknown): { refs: OrderRef[]; base: s
 /** A propose answer checked against the contract: the rewrite with its title and moves, or the refusal message. */
 export function readOrderProposeAnswer(
   value: unknown,
-): { ok: true; content: string; title: string | null; moves: ReorderMove[]; base: string } | { ok: false; message: string } {
+):
+  | { ok: true; content: string; title: string | null; moves: ReorderMove[]; base: string }
+  | { ok: false; message: string } {
   const a = value as Record<string, unknown> | null;
   if (!a || typeof a !== 'object') throw new Error('the reorder job sent no proposal');
   if (a.ok === false) {
@@ -103,12 +106,18 @@ export function orderDepsFromGraph(
 /** The card's propose/executor arguments, validated: distinct refs, the loaded base, and optional dependency edges. */
 export function parseReorderRequest(value: unknown): ReorderRequest {
   const v = value as Record<string, unknown> | null;
-  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !['refs', 'base', 'deps'].includes(k)))
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Array.isArray(v) ||
+    Object.keys(v).some((k) => !['refs', 'base', 'deps'].includes(k))
+  )
     throw new Error('A reorder takes refs, base and optional deps.');
   if (!Array.isArray(v.refs) || v.refs.length === 0 || v.refs.length > MAX_ITEMS || !v.refs.every(isRef))
-    throw new Error(`refs must be 1 to ${MAX_ITEMS} references such as repo:F-001 or repo:F-001-T01.`);
+    throw new Error(`refs must be 1 to ${MAX_ITEMS} references of the form repo:ID (a record or a step).`);
   if (new Set(v.refs).size !== v.refs.length) throw new Error('refs must not repeat a reference.');
-  if (typeof v.base !== 'string' || !/^[a-f0-9]{64}$/.test(v.base)) throw new Error('base must be the loaded order base.');
+  if (typeof v.base !== 'string' || !/^[a-f0-9]{64}$/.test(v.base))
+    throw new Error('base must be the loaded order base.');
   const deps: Record<string, string[]> = {};
   if (v.deps !== undefined) {
     const d = v.deps as Record<string, unknown>;
@@ -149,7 +158,11 @@ export function reorderOutcome(
       const message = typeof payload.error === 'string' && payload.error ? payload.error : 'the reorder failed';
       return { state: 'failed', message, stale: isStaleOrderMessage(message) };
     }
-    if (approvalId && payload.approvalId === approvalId && (e.kind === 'approval.reject' || e.kind === 'approval.expired'))
+    if (
+      approvalId &&
+      payload.approvalId === approvalId &&
+      (e.kind === 'approval.reject' || e.kind === 'approval.expired')
+    )
       return { state: e.kind === 'approval.reject' ? 'rejected' : 'expired' };
   }
   return { state: 'waiting' };

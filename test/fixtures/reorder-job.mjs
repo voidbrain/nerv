@@ -1,3 +1,4 @@
+// @ts-check
 // A fake of the coordinator's reorder job (the contract of its tools/reorder.mjs, F-025-T03 + F-026-T05) for NERV's
 // tests: `show` prints {ok, refs:[{ref,note}], base}; `propose` prints {ok, content, title, moves, base} or
 // {ok:false, message} and exits 1 on a refusal. Read-only on git, like the real job. Neutral invented data.
@@ -10,31 +11,52 @@ const END = '<!-- order:end -->';
 const ITEM = /^(\d+)\. ([a-z][a-z0-9-]*:[BF]-\d{3}(?:-T\d{2})?)(?: — (.+))?$/;
 const REF = /^[a-z][a-z0-9-]*:[BF]-\d{3}(?:-T\d{2})?$/;
 
+/**
+ * @param {string[]} argv
+ * @returns {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string} | null}
+ */
 function options(argv) {
   const [command, ...rest] = argv;
   if (command !== 'show' && command !== 'propose') return null;
-  const o = { command, checkout: process.cwd(), refs: null, base: null };
+  const o =
+    /** @type {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string}} */ ({
+      command,
+      checkout: process.cwd(),
+      refs: null,
+      refsFile: '',
+      base: null,
+      depsFile: '',
+    });
   for (let i = 0; i < rest.length; i++) {
-    if (rest[i] === '--checkout' && rest[i + 1] !== undefined) o.checkout = resolve(rest[++i]);
-    else if (rest[i] === '--refs' && rest[i + 1] !== undefined) o.refs = rest[++i].split(',').map((s) => s.trim());
-    else if (rest[i] === '--refs-file' && rest[i + 1] !== undefined) o.refsFile = resolve(rest[++i]);
-    else if (rest[i] === '--base' && rest[i + 1] !== undefined) o.base = rest[++i];
-    else if (rest[i] === '--deps-file' && rest[i + 1] !== undefined) o.depsFile = resolve(rest[++i]);
+    const value = rest[i + 1];
+    if (value === undefined) return null;
+    if (rest[i] === '--checkout') o.checkout = resolve(value);
+    else if (rest[i] === '--refs') o.refs = value.split(',').map((s) => s.trim());
+    else if (rest[i] === '--refs-file') o.refsFile = resolve(value);
+    else if (rest[i] === '--base') o.base = value;
+    else if (rest[i] === '--deps-file') o.depsFile = resolve(value);
     else return null;
+    i++;
   }
   return o;
 }
 
 const o = options(process.argv.slice(2));
 if (!o) {
-  console.error('Usage: node tools/reorder.mjs (show | propose) [--checkout <dir>] [--refs-file <path>] [--base <hash>] [--deps-file <path>]');
+  console.error(
+    'Usage: node tools/reorder.mjs (show | propose) [--checkout <dir>] [--refs-file <path>] [--base <hash>] [--deps-file <path>]',
+  );
   process.exit(2);
 }
 const manifest = JSON.parse(readFileSync(resolve(o.checkout, '.solution.json'), 'utf8'));
-const content = readFileSync(resolve(o.checkout, manifest.order ?? 'docs/solution-order.md'), 'utf8').replace(/\r\n/g, '\n');
+const content = readFileSync(resolve(o.checkout, manifest.order ?? 'docs/solution-order.md'), 'utf8').replace(
+  /\r\n/g,
+  '\n',
+);
 const start = content.indexOf(START) + START.length;
 const end = content.indexOf(END);
 const block = content.slice(start, end);
+/** @type {{ref: string, note: string}[]} */
 const items = [];
 for (const line of block.split('\n').map((l) => l.trim())) {
   if (!line) continue;
@@ -47,6 +69,10 @@ for (const line of block.split('\n').map((l) => l.trim())) {
 }
 const base = createHash('sha256').update(block).digest('hex');
 const repos = [manifest.id ?? 'solution', ...(manifest.repositories ?? []).map((r) => r.id)];
+/**
+ * @param {string} message
+ * @returns {never}
+ */
 const fail = (message) => {
   console.log(JSON.stringify({ ok: false, message }));
   process.exit(1);
@@ -67,7 +93,8 @@ const current = new Map(items.map((i) => [i.ref, i]));
 const seen = new Set();
 for (const ref of refs) {
   if (!REF.test(ref)) fail(`${ref}: write <repo>:<B-/F-ID> or <repo>:<STEP-ID>`);
-  if (!repos.includes(ref.slice(0, ref.indexOf(':')))) fail(`unknown repository ${ref.slice(0, ref.indexOf(':'))} in ${ref}`);
+  if (!repos.includes(ref.slice(0, ref.indexOf(':'))))
+    fail(`unknown repository ${ref.slice(0, ref.indexOf(':'))} in ${ref}`);
   if (seen.has(ref)) fail(`${ref} listed twice in the proposed order`);
   seen.add(ref);
   if (!current.has(ref)) fail(`unknown item ${ref} in the proposed order`);
@@ -78,11 +105,13 @@ const was = new Map(items.map((i, k) => [i.ref, k]));
 for (const [a, bs] of Object.entries(dependsOn))
   for (const b of Array.isArray(bs) ? bs : []) {
     if (!pos.has(a) || !pos.has(b) || !was.has(a) || !was.has(b)) continue;
-    const before = Math.sign(was.get(a) - was.get(b));
-    const after = Math.sign(pos.get(a) - pos.get(b));
+    const before = Math.sign((was.get(a) ?? 0) - (was.get(b) ?? 0));
+    const after = Math.sign((pos.get(a) ?? 0) - (pos.get(b) ?? 0));
     if (before !== 0 && after !== 0 && before !== after) fail(`${a} depends on ${b}`);
   }
-const lines = refs.map((ref, i) => `${i + 1}. ${ref}${current.get(ref).note ? ` — ${current.get(ref).note}` : ''}`);
+const lines = refs.map(
+  (ref, i) => `${i + 1}. ${ref}${current.get(ref)?.note ? ` — ${current.get(ref)?.note}` : ''}`,
+);
 const next = `${content.slice(0, start)}\n${lines.join('\n')}\n${content.slice(end)}`;
 const moves = refs
   .map((ref, i) => ({ ref, from: items.findIndex((x) => x.ref === ref) + 1, to: i + 1 }))

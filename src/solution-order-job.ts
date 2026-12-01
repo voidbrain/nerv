@@ -138,7 +138,7 @@ export function openReorderPr(
         branch,
         baseBranch,
         title: proposal.title,
-        body: `Reorder of the solution order, approved by the owner on the NERV live index card (F-150).\nMoves: ${proposal.moves.map((m) => `${m.ref} ${m.from}→${m.to}`).join(', ')}`,
+        body: `Reorder of the solution order, approved by the owner on the NERV live index card.\nMoves: ${proposal.moves.map((m) => `${m.ref} ${m.from}→${m.to}`).join(', ')}`,
       },
       options.opener,
     );
