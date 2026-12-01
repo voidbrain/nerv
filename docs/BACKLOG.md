@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 1 | 0 | 0 | 0 |
+| **This week** | 2 | 0 | 0 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 69 | 57 |
+| **Open** | 70 | 57 |
 | **Require Human 🧑** | 19 | 25 |
 
 ### Require Human 🧑
@@ -49,7 +49,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 327.25 h agent + 25.25 h owner across 349 open steps of 69 features and 57 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 328.75 h agent + 25.25 h owner across 351 open steps of 70 features and 57 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4023,6 +4023,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | PR / evidence | Steps: F-161-T01: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan; [PR #898](https://github.com/voidbrain/nerv/pull/898) model catalogue API, config category overrides, gauntlet strength · F-161-T02: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan; [PR #898](https://github.com/voidbrain/nerv/pull/898) dashboard Models panel with filterable, grouped, sortable combobox · F-161-T03: [PR #895](https://github.com/voidbrain/nerv/pull/895) plan. Plan: [#895](https://github.com/voidbrain/nerv/pull/895); F-161-T01 and F-161-T02: [#898](https://github.com/voidbrain/nerv/pull/898) (`test/model-catalogue.test.ts` committed failing first, `test/models-panel.browser.mjs`) |
 | Opened | 2026-11-30 |
 | Verification | Unit/integration + browser (Chrome, axe, 320 px) · 2026-12-01 · F-161-T01 and F-161-T02 verified; owner check F-161-T03 pending |
+| Reviewed | 2026-12-01 |
+
+</details>
+
+---
+### <a id="f-162"></a>[✨ F-162](#top)
+
+**Language setting: CLI (`nerv config set language`) and dashboard Settings choice**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-162-T01 — CLI and API language setting (nerv config get&#124;set language and GET/PUT /api/settings/language) (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Today `language` (`it` or `en`) lives in `config.json` with no CLI command (`nerv config set language it` does not exist) and no persisted Settings choice in the dashboard (the header selector changes only the current tab). |
+| **Reproduce** | Running `nerv config set language it` fails as an unknown command; switching language in the dashboard header does not persist across reloads or update `config.json`. |
+| **Check** | `nerv config get language` and `nerv config set language it\|en` read and persist `language` in `config.json` (preserving other keys, refusing invalid values); `GET`/`PUT /api/settings/language` reads and persists it and updates `GET /api/status` live without a restart; the `/full` Settings Language panel (`nerv-language-panel`) saves through `PUT /api/settings/language`, updates the live UI, survives reload, passes axe in all themes/modes and fits 320 px phone width. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-162-t01"></a>F-162-T01 — CLI and API language setting (nerv config get&#124;set language and GET/PUT /api/settings/language) | 0.75 h | 0 h | 0.75 h | Implemented; verification pending | — | [F-162-T02](#f-162-t02) | [PR #900](https://github.com/voidbrain/nerv/pull/900) CLI nerv config get&#124;set language and GET/PUT /api/settings/language |
+| 🟢 Small | <a id="f-162-t02"></a>F-162-T02 — Dashboard Settings Language panel wired to PUT /api/settings/language | 0.75 h | 0 h | 0.75 h | Implemented; verification pending | [F-162-T01](#f-162-t01) | — | [PR #900](https://github.com/voidbrain/nerv/pull/900) dashboard Settings Language panel |
+| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-162.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-162-T01: [PR #900](https://github.com/voidbrain/nerv/pull/900) CLI nerv config get&#124;set language and GET/PUT /api/settings/language · F-162-T02: [PR #900](https://github.com/voidbrain/nerv/pull/900) dashboard Settings Language panel. [#900](https://github.com/voidbrain/nerv/pull/900) (`test/language-setting.test.ts` committed failing first, `test/language-panel.browser.mjs`) |
+| Opened | 2026-12-01 |
+| Verification | Unit/integration + browser (Chrome, axe, 320 px) · 2026-12-01 · F-162-T01 and F-162-T02 verified |
 | Reviewed | 2026-12-01 |
 
 </details>

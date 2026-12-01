@@ -139,6 +139,7 @@
         "test/live-index.browser.mjs",
         "test/modules.browser.mjs",
         "test/models-panel.browser.mjs",
+        "test/language-panel.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/health-diagnostics.browser.mjs"
       ],
