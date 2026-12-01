@@ -47,5 +47,10 @@
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 900,
+      "note": "CLI nerv config get|set language and GET/PUT /api/settings/language"
+    }
+  ]
 }

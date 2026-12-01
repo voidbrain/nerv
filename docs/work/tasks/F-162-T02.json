@@ -46,5 +46,10 @@
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
-  "prs": []
+  "prs": [
+    {
+      "pr": 900,
+      "note": "dashboard Settings Language panel"
+    }
+  ]
 }
