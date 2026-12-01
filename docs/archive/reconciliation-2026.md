@@ -707,3 +707,7 @@ PRs #864, #865, #863, #866 and #862 merged on green CI. #866 closed archived B-1
 ## 2026-11-27 — main `f50f48a`
 
 PR #867 merged on green CI; its changes are recorded in F-120, F-126, F-146, F-149 and F-153. It added the Grover dose skill and owner-approved model steps; no model ran for the PR.
+
+## 2026-12-01 — harness v10.26.0
+
+PR [#897](https://github.com/voidbrain/nerv/pull/897) reconciles `project-harness` to v10.26.0 (from v10.24.3: optional step `runner` field in work-items/parallel-work/steps, `behaviour.mjs` B-127, `solution-profile.md` F-110) and sets `template.path` to `../project-harness`.
