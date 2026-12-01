@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-11-26T19:42:30.897Z",
+  "reviewed": "2026-12-01T09:11:56.352Z",
   "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
     "AGENTS.md": "a29a4567826c5f5635cc75bf2ff7c019b8b71eaae6a24ee42180c4fc390dc137",
@@ -14,13 +14,13 @@
     "docs/agents/maintenance.md": "32c077eeab35a9bbe769ea4afa93454ca15631b398794b0bc423591e62f0cbe9",
     "docs/agents/mcp.md": "06efbb58a50f9236506ca0afa9a79bb1d42c12ca380a29ed0254bf0a537f860d",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work.md": "96360fce39201c947b0c829f33b9178aba7aafd36e2551604b83e0e8d227ed3f",
+    "docs/agents/parallel-work.md": "b5de7ecdca952e62d3f0895dd140f9e7296c938466c67a1d074a872495307fc7",
     "docs/agents/procedures.md": "87005b2c20ae21d25ae91d49b1f066ddadab70c4b6ea0f03de88d7c2d6648cc7",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "20edef109354858933477c5284ff91a16179a3aad85346fd1bb44b4e80bdb195",
     "docs/agents/skills-discovery.md": "ad322a2b93f2dc1b8f27d0b052248d57c050ca852077589ba889447577357057",
     "docs/agents/skills.md": "7da9fc43bd0886b06580cc15b9a45e47d097c6fa7fca627bf7ed0f0202a409a1",
-    "docs/agents/solution-profile.md": "8f9e16e860303bb2d9517e717c74d3fde556c7efdc99d1d072ce39c4d9a01737",
+    "docs/agents/solution-profile.md": "7ac865182577d6e145d0757dbc2f73ad096bb3f21578148ec48bda840791fdb8",
     "docs/agents/task-context.md": "c689f02b9571ff747a4866d71690bb01afd7e6654dea640a1ce1c66e7c0fa204",
     "docs/agents/work-usage-launch.md": "3225858b8b840322d2bb073f30659c376826eea3d1f772df8582fb37eef74465",
     "docs/agents/work-usage.md": "9a4c574e6cd2b0af3ddd1cb5a70560dc84c962c991d42567b7829b9a25cae3be",
@@ -36,15 +36,15 @@
     "docs/backlog/ownership.md": "d2d39a4e2a56fb7a18c5cce2fe5490282a9c89c947574746bacd71f1040c457f",
     "docs/backlog/records.md": "d7b02554622b29436241c941b42fcefb7b0ec1a104fb5eceb2ad9dadfc14b814",
     "docs/backlog/review.md": "ef87c07f91c8bf43b56d200dc3ab5d32326fcc35d13733e99a0da2cf5c094d2a",
-    "docs/backlog/steps.md": "98705e1e90b5a908a6a6cc666bf64fbdae82020a2a80cf8d11906ebb19108c8c",
+    "docs/backlog/steps.md": "dc48183dc193b489c4e097effdef61c20f223c49aa11539a2a1d6e33379e747f",
     "tools/task-claims.mjs": "f22fa98ed34d2914b3c5572353f8352a2a84a77b81e30316575f4b7d7aa17272",
     "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
-    "tools/work-items.mjs": "e5c668687039afd52e1e9ce533c2755304909855ef05de5d971e06a0c7339bc0",
+    "tools/work-items.mjs": "c522770983008bff7679ff210e8e007bfae3f365c1289dad226ed12e32508223",
     "tools/work-usage.mjs": "780c9ca35d2057e6ac86ca1f6168a8e315622919215dc317ae6238e875bcf023"
   },
   "measurements": {
-    "samples": 24,
-    "latestAt": "2026-11-26T14:12:44.483Z",
+    "samples": 25,
+    "latestAt": "2026-12-01T09:11:54.837Z",
     "operations": {
       "adoption": {
         "samples": 0,
@@ -70,25 +70,25 @@
         }
       },
       "reconciliation": {
-        "samples": 24,
+        "samples": 25,
         "durationMs": {
-          "observed": 24,
+          "observed": 25,
           "missing": 0,
-          "median": 291594.5
+          "median": 286950
         },
         "conflicts": {
-          "observed": 11,
+          "observed": 12,
           "missing": 13,
           "median": 0
         },
         "unnecessaryPrompts": {
           "observed": 7,
-          "missing": 17,
+          "missing": 18,
           "median": 0
         },
         "repeatedContextLoads": {
           "observed": 7,
-          "missing": 17,
+          "missing": 18,
           "median": 0
         }
       }
@@ -122,6 +122,12 @@
       "kind": "none",
       "disposition": "no-change",
       "evidence": "2026-11-26: reconcile from 10.24.2 to project-harness v10.24.3 (B-130): docs/agents/solution-profile.md copied byte-identical from the tag (check-harness --strict matched v10.24.3); no NERV rule or tool change needed."
+    },
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": "tools/work-items.mjs",
+      "evidence": "2026-12-01: reconcile from 10.24.3 to project-harness v10.26.0: copied tools/work-items.mjs, tools/behaviour.mjs, docs/agents/parallel-work.md and docs/agents/solution-profile.md byte-identically from tag v10.26.0; merged the optional step runner bullet into adapted docs/backlog/steps.md; updated template.path to ../project-harness; coordinator-only files skipped. check-harness --strict, check:fast and check:maintenance pass."
     }
   ]
 }

@@ -1,9 +1,9 @@
 {
   "template": {
-    "path": "../harness-template",
+    "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "10.24.3",
+  "version": "10.26.0",
   "stacks": [
     "core",
     "angular"
