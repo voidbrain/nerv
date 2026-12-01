@@ -710,4 +710,4 @@ PR #867 merged on green CI; its changes are recorded in F-120, F-126, F-146, F-1
 
 ## 2026-12-01 — harness v10.26.0
 
-Reconciling `project-harness v10.26.0` (from v10.24.3: optional step `runner` field in work-items/parallel-work/steps, `behaviour.mjs` B-127, `solution-profile.md` F-110) and setting `template.path` to `../project-harness`.
+PR [#897](https://github.com/voidbrain/nerv/pull/897) reconciles `project-harness` to v10.26.0 (from v10.24.3: optional step `runner` field in work-items/parallel-work/steps, `behaviour.mjs` B-127, `solution-profile.md` F-110) and sets `template.path` to `../project-harness`.
