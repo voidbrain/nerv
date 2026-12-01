@@ -2,6 +2,7 @@ import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import { readConfig, readModelKey } from './config.ts';
 import { ONLINE_MS } from './kaji-link.ts';
 import { MODEL_TIMEOUT_MS, type Ask, type Reply, type RouteName } from './model.ts';
+import { buildModelCatalogue, type ModelCatalogue } from './model-catalogue.ts';
 import {
   detectOllama,
   ollamaUrlOf,
@@ -49,6 +50,18 @@ export class RuntimeRoutes {
       cloudKey = false;
     }
     return { models, cloudKey, ollama: await detectOllama(ollamaUrlOf(models)) };
+  }
+
+  async modelCatalogue(): Promise<ModelCatalogue> {
+    if (!this.host.home) throw new Error('Model catalogue needs the data home.');
+    const models = readConfig(this.host.home).models;
+    let cloudKey: boolean;
+    try {
+      cloudKey = !!readModelKey(this.host.home);
+    } catch {
+      cloudKey = false;
+    }
+    return buildModelCatalogue(models, cloudKey);
   }
 
   async changeModels(change: ModelChange) {

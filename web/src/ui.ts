@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+export { Combobox, type ComboboxOption, type ComboboxSort } from './combobox.ts';
 
 /**
  * F-130-T01: the thin component layer the dashboard sections build on. 🧱 Bricks (@voidbrain/bricks) is meant to

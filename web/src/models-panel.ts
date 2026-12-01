@@ -1,0 +1,419 @@
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import {
+  strengthRank,
+  type CatalogueModel,
+  type ModelCatalogue,
+  type ModelCategory,
+} from '../../src/model-catalogue-types.ts';
+import { Language } from './language.ts';
+import { RequestError, Session } from './session.ts';
+import { ThemeService } from './theme.ts';
+import { Combobox, Panel, type ComboboxOption, type ComboboxSort } from './ui.ts';
+
+interface PilotRow {
+  readonly id: string;
+  readonly name: string;
+  readonly domain: string;
+  readonly model: string;
+  readonly retired?: boolean;
+}
+
+const CONSULTANT_OFF = '__off__';
+
+function modelHint(model: CatalogueModel, cloudOffLabel?: string): string | undefined {
+  const parts: string[] = [];
+  if (model.parameters) parts.push(model.parameters);
+  if (model.strength) {
+    const pct = Math.round(model.strength.passRate * 100);
+    parts.push(`${pct}% (${model.strength.passed}/${model.strength.total})`);
+  }
+  if (cloudOffLabel) parts.push(cloudOffLabel);
+  return parts.length ? parts.join(' · ') : undefined;
+}
+
+/**
+ * F-161-T02: Settings panel for role models (Misato, Casper, Consultant) and specialist pilots.
+ * Uses the grouped, filterable, sortable combobox over GET /api/models/catalogue, PUT /api/models,
+ * and PATCH /api/pilots/:id/model (same validation as `nerv models set` and `nerv pilots`).
+ */
+@Component({
+  selector: 'nerv-models-panel',
+  imports: [Panel, Combobox],
+  template: `
+    @if (available()) {
+      <nerv-panel [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
+        <span panel-meta class="meta">
+          @if (statusText(); as st) {
+            <span role="status">{{ st }}</span>
+          }
+        </span>
+        <p class="meta">{{ t().mdlHint }}</p>
+        @if (!loaded()) {
+          <p class="meta">{{ t().mdlLoading }}</p>
+        } @else {
+          @if (ollamaWarning(); as warn) {
+            <p role="alert" class="warn">{{ t().mdlOllamaDown }} {{ warn }}</p>
+          }
+          @if (problem(); as err) {
+            <p role="alert" class="warn">{{ t().mdlFailed }} {{ err }}</p>
+          }
+          <div class="sections">
+            <section class="group-block" [attr.aria-label]="t().mdlRoles">
+              <h3>{{ t().mdlRoles }}</h3>
+              <div class="menus">
+                <div class="menu-row" data-role="misato">
+                  <nerv-combobox
+                    [label]="t().mdlMisato"
+                    [options]="misatoOptions()"
+                    [(value)]="misatoSelected"
+                    [(sort)]="sort"
+                    [disabled]="busy() !== ''"
+                    [placeholder]="t().mdlFilterPlaceholder"
+                    [emptyText]="t().mdlEmpty"
+                    [sortLabel]="t().mdlSortLabel"
+                    [sortAlphaLabel]="t().mdlSortAlpha"
+                    [sortRankLabel]="t().mdlSortStrongest"
+                    [clearLabel]="t().mdlClearFilter"
+                    (chosen)="setMisato($event)"
+                  />
+                </div>
+                <div class="menu-row" data-role="casper">
+                  <nerv-combobox
+                    [label]="t().mdlCasper"
+                    [options]="casperOptions()"
+                    [(value)]="casperSelected"
+                    [(sort)]="sort"
+                    [disabled]="busy() !== ''"
+                    [placeholder]="t().mdlFilterPlaceholder"
+                    [emptyText]="t().mdlEmpty"
+                    [sortLabel]="t().mdlSortLabel"
+                    [sortAlphaLabel]="t().mdlSortAlpha"
+                    [sortRankLabel]="t().mdlSortStrongest"
+                    [clearLabel]="t().mdlClearFilter"
+                    (chosen)="setCasper($event)"
+                  />
+                </div>
+                <div class="menu-row" data-role="consultant">
+                  <nerv-combobox
+                    [label]="t().mdlConsultant"
+                    [options]="consultantOptions()"
+                    [(value)]="consultantSelected"
+                    [(sort)]="sort"
+                    [disabled]="busy() !== ''"
+                    [placeholder]="t().mdlFilterPlaceholder"
+                    [emptyText]="t().mdlEmpty"
+                    [sortLabel]="t().mdlSortLabel"
+                    [sortAlphaLabel]="t().mdlSortAlpha"
+                    [sortRankLabel]="t().mdlSortStrongest"
+                    [clearLabel]="t().mdlClearFilter"
+                    (chosen)="setConsultant($event)"
+                  />
+                </div>
+              </div>
+            </section>
+            <section class="group-block" [attr.aria-label]="t().mdlPilots">
+              <h3>{{ t().mdlPilots }}</h3>
+              @if (pilots().length) {
+                <div class="menus">
+                  @for (p of pilots(); track p.id) {
+                    <div class="menu-row" [attr.data-pilot]="p.id">
+                      <nerv-combobox
+                        [label]="pilotLabel(p)"
+                        [options]="pilotOptionsFor(p.model)"
+                        [value]="pilotSelected()[p.id] ?? p.model"
+                        (valueChange)="onPilotLocalValue(p.id, $event)"
+                        [(sort)]="sort"
+                        [disabled]="busy() !== ''"
+                        [placeholder]="t().mdlFilterPlaceholder"
+                        [emptyText]="t().mdlEmpty"
+                        [sortLabel]="t().mdlSortLabel"
+                        [sortAlphaLabel]="t().mdlSortAlpha"
+                        [sortRankLabel]="t().mdlSortStrongest"
+                        [clearLabel]="t().mdlClearFilter"
+                        (chosen)="setPilotModel(p.id, $event)"
+                      />
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="meta">{{ t().mdlNoPilots }}</p>
+              }
+            </section>
+          </div>
+        }
+      </nerv-panel>
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+    .meta {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .warn {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: var(--warn);
+      overflow-wrap: anywhere;
+    }
+    .sections {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: 16px;
+      min-width: 0;
+    }
+    .group-block {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      align-content: start;
+      min-width: 0;
+    }
+    h3 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .menus {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      min-width: 0;
+    }
+    .menu-row {
+      min-width: 0;
+    }
+  `,
+})
+export class ModelsPanel {
+  private readonly session = inject(Session);
+  private readonly theme = inject(ThemeService);
+  protected readonly t = inject(Language).t;
+  protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
+
+  protected readonly available = signal(true);
+  protected readonly loaded = signal(false);
+  protected readonly catalogue = signal<ModelCatalogue | null>(null);
+  protected readonly pilots = signal<PilotRow[]>([]);
+  protected readonly sort = signal<ComboboxSort>('alpha');
+  protected readonly busy = signal('');
+  protected readonly problem = signal('');
+  protected readonly saved = signal(false);
+
+  protected readonly ollamaWarning = computed(() => {
+    const cat = this.catalogue();
+    return cat && !cat.ollama.reachable ? (cat.ollama.error ?? cat.ollama.url) : '';
+  });
+
+  protected readonly statusText = computed(() => {
+    const t = this.t();
+    if (this.busy()) return t.mdlSaving;
+    if (this.saved()) return t.mdlSaved;
+    return '';
+  });
+
+  protected readonly misatoValue = computed(() => {
+    const m = this.catalogue()?.roles.misato;
+    return m ? `${m.route}:${m.model}` : '';
+  });
+
+  protected readonly casperValue = computed(() => this.catalogue()?.roles.casper?.model ?? '');
+
+  protected readonly consultantValue = computed(() => this.catalogue()?.roles.consultant?.model ?? CONSULTANT_OFF);
+
+  protected readonly misatoSelected = linkedSignal(() => this.misatoValue());
+  protected readonly casperSelected = linkedSignal(() => this.casperValue());
+  protected readonly consultantSelected = linkedSignal(() => this.consultantValue());
+  protected readonly pilotSelected = linkedSignal<Record<string, string>>(() =>
+    Object.fromEntries(this.pilots().map((p) => [p.id, p.model])),
+  );
+
+  protected readonly localOptions = computed<ComboboxOption[]>(() => {
+    const cat = this.catalogue();
+    if (!cat) return [];
+    return cat.models
+      .filter((m) => m.route === 'local')
+      .map((m) => ({
+        value: m.name,
+        label: m.name,
+        group: this.categoryLabel(m.category),
+        rank: strengthRank(m),
+        hint: modelHint(m),
+      }));
+  });
+
+  protected readonly misatoOptions = computed<ComboboxOption[]>(() => {
+    const cat = this.catalogue();
+    if (!cat) return [];
+    const t = this.t();
+    const opts: ComboboxOption[] = cat.models.map((m) => {
+      const isCloud = m.route === 'cloud';
+      const cloudOff = isCloud && !cat.cloud.enabled;
+      return {
+        value: `${m.route}:${m.name}`,
+        label: m.name,
+        group: isCloud ? t.mdlCatCloud : this.categoryLabel(m.category),
+        rank: strengthRank(m),
+        hint: modelHint(m, cloudOff ? t.mdlCloudOff : undefined),
+        disabled: cloudOff,
+      };
+    });
+    const current = this.misatoValue();
+    if (current && !opts.some((o) => o.value === current)) {
+      const colon = current.indexOf(':');
+      opts.unshift({ value: current, label: colon >= 0 ? current.slice(colon + 1) : current });
+    }
+    return opts;
+  });
+
+  protected readonly casperOptions = computed<ComboboxOption[]>(() => this.withFallback(this.casperValue()));
+
+  protected readonly consultantOptions = computed<ComboboxOption[]>(() => {
+    const current = this.consultantValue();
+    const opts: ComboboxOption[] = [{ value: CONSULTANT_OFF, label: this.t().mdlConsultantOff }];
+    opts.push(...this.localOptions());
+    if (current && current !== CONSULTANT_OFF && !opts.some((o) => o.value === current)) {
+      opts.push({ value: current, label: current });
+    }
+    return opts;
+  });
+
+  constructor() {
+    void this.load();
+  }
+
+  protected pilotLabel(pilot: PilotRow): string {
+    const base = pilot.domain ? `${pilot.name} (${pilot.domain})` : pilot.name;
+    return pilot.retired ? `${base} · ${this.t().mdlRetired}` : base;
+  }
+
+  protected pilotOptionsFor(currentModel: string): ComboboxOption[] {
+    return this.withFallback(currentModel);
+  }
+
+  protected onPilotLocalValue(pilotId: string, model: string): void {
+    this.pilotSelected.update((prev) => ({ ...prev, [pilotId]: model }));
+  }
+
+  protected async setMisato(encoded: string): Promise<void> {
+    const colon = encoded.indexOf(':');
+    const route = colon >= 0 ? (encoded.slice(0, colon) as 'local' | 'cloud') : 'local';
+    const model = colon >= 0 ? encoded.slice(colon + 1) : encoded;
+    await this.saveModels('misato', { misato: { route, model } });
+  }
+
+  protected async setCasper(model: string): Promise<void> {
+    await this.saveModels('casper', { casper: { model } });
+  }
+
+  protected async setConsultant(model: string): Promise<void> {
+    await this.saveModels('consultant', { consultant: model === CONSULTANT_OFF ? null : { model } });
+  }
+
+  protected async setPilotModel(pilotId: string, model: string): Promise<void> {
+    this.busy.set('pilot:' + pilotId);
+    this.problem.set('');
+    this.saved.set(false);
+    try {
+      const res = (await this.session.request(`pilots/${encodeURIComponent(pilotId)}/model`, {
+        method: 'PATCH',
+        body: JSON.stringify({ model }),
+      })) as { pilots: PilotRow[] };
+      this.pilots.set(res.pilots);
+      this.saved.set(true);
+    } catch (e) {
+      this.problem.set(e instanceof Error ? e.message : 'Request failed');
+      await this.refreshPilots();
+      this.pilotSelected.set(Object.fromEntries(this.pilots().map((p) => [p.id, p.model])));
+    } finally {
+      this.busy.set('');
+    }
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const [cat, pilotRes] = await Promise.all([
+        this.session.request('models/catalogue') as Promise<ModelCatalogue>,
+        this.session.request('pilots').catch(() => ({ pilots: [] })) as Promise<{ pilots?: PilotRow[] }>,
+      ]);
+      this.catalogue.set(cat);
+      this.pilots.set(pilotRes.pilots ?? []);
+      this.available.set(true);
+      this.loaded.set(true);
+    } catch (e) {
+      if (e instanceof RequestError && e.status === 503) {
+        this.available.set(false);
+      } else {
+        this.problem.set(e instanceof Error ? e.message : 'Request failed');
+        this.loaded.set(true);
+      }
+    }
+  }
+
+  private async saveModels(key: string, body: Record<string, unknown>): Promise<void> {
+    this.busy.set(key);
+    this.problem.set('');
+    this.saved.set(false);
+    try {
+      await this.session.request('models', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      });
+      this.saved.set(true);
+    } catch (e) {
+      this.problem.set(e instanceof Error ? e.message : 'Request failed');
+    } finally {
+      await this.refreshCatalogue();
+      this.misatoSelected.set(this.misatoValue());
+      this.casperSelected.set(this.casperValue());
+      this.consultantSelected.set(this.consultantValue());
+      this.busy.set('');
+    }
+  }
+
+  private async refreshCatalogue(): Promise<void> {
+    try {
+      this.catalogue.set((await this.session.request('models/catalogue')) as ModelCatalogue);
+    } catch {
+      // Keep the last known catalogue if refresh fails.
+    }
+  }
+
+  private async refreshPilots(): Promise<void> {
+    try {
+      const res = (await this.session.request('pilots')) as { pilots?: PilotRow[] };
+      this.pilots.set(res.pilots ?? []);
+    } catch {
+      // Keep the last known pilots if refresh fails.
+    }
+  }
+
+  private withFallback(current: string): ComboboxOption[] {
+    const opts = [...this.localOptions()];
+    if (current && !opts.some((o) => o.value === current)) {
+      opts.unshift({ value: current, label: current });
+    }
+    return opts;
+  }
+
+  private categoryLabel(category: ModelCategory): string {
+    const t = this.t();
+    switch (category) {
+      case 'coding':
+        return t.mdlCatCoding;
+      case 'vision':
+        return t.mdlCatVision;
+      case 'embedding':
+        return t.mdlCatEmbedding;
+      default:
+        return t.mdlCatGeneral;
+    }
+  }
+}

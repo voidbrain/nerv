@@ -926,6 +926,12 @@ export function makeServer(
         const flag = action === 'pin' || action === 'unpin' ? 'pinned' : 'retired';
         const on = action === 'pin' || action === 'retire';
         reply(200, { pilots: await store.setPilotFlag(id!, flag, on) });
+      } else if (req.method === 'GET' && path === '/api/models/catalogue') {
+        if (!store.modelCatalogue) {
+          reply(503, { error: 'Model catalogue unavailable.' });
+          return;
+        }
+        reply(200, await store.modelCatalogue());
       } else if (req.method === 'GET' && path === '/api/models') {
         if (!store.modelSetup) {
           reply(503, { error: 'Model setup unavailable.' });
