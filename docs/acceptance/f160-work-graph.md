@@ -1,42 +1,34 @@
-# F-160: the work graph on the Work across projects card
+# F-160-T05 Owner Check — Workshop Work Graph & Eva Skill Tree
 
-Owner steps for [F-160](https://github.com/voidbrain/nerv/blob/backlog-views/docs/BACKLOG.md#f-160) (step F-160-T05). Run on the owner's Mac (NERV-01) after the update that carries F-160-T01 to T04, with the coordinator's live index running (coordinator:F-024-T07). Steps 1 to 4 are planned: the commands and screens are final once T02 to T04 land, and those steps correct this page where they differ.
+Steps for the owner (`🧑`) to verify 🚦 coordinator:F-026 + 𖣂 nerv:F-160 on NERV-01 and phone after updating both services.
 
-## 1. The installed service has the graph
+## Prerequisites
 
-```bash
-nerv update
-curl -sS http://127.0.0.1:7380/mcp -o /dev/null -w '%{http_code}\n'
-```
+1. Update coordinator on NERV-01 and restart the live index service:
+   ```bash
+   git -C ~/Projects/NERV/coordinator pull --ff-only
+   launchctl kickstart -k gui/$(id -u)/io.voidbrain.coordinator-index
+   ```
+2. Grant the new read-only `work_graph` MCP tool in NERV:
+   ```bash
+   nerv tools grant coordinator/work_graph
+   ```
+3. Open the full dashboard (`nerv open full`) on the Mac and on the phone.
 
-Expected: the update finishes; the second line is an HTTP status (any: the index answered).
+## Checks
 
-## 2. The plain graph
-
-Open the full dashboard, the "Work across projects" card, then the Graph view.
-
-Expected: lanes by who acts; one chain of steps marked "critical" with its hours; the other steps showing their slack in hours; each step linked to its file. The lane switch regroups by repository.
-
-## 3. The Eva skill tree
-
-Set Theme to Eva, then back to Simple.
-
-Expected: in Eva the same graph reads as a skill tree, locked, available and done steps told apart by shape and word, not by colour alone; in Simple the plain look returns.
-
-## 4. One drag, one refusal
-
-Drag a step past an independent step in its lane and approve the card.
-
-Expected: a PR link in voidbrain/coordinator that changes only `docs/solution-order.md`. Do not merge it unless you want the new order.
-
-Then drag a step past one it depends on.
-
-Expected: the step snaps back and the card says which step depends on which.
-
-## 5. Phone width
-
-Make the window phone-narrow, or open the card on the phone.
-
-Expected: the text list replaces the drawing.
-
-Record the result in F-160 Verification.
+1. **Coordinator live screen (`http://127.0.0.1:7380/`):**
+   - Expected: a text-only **Critical path** section lists the longest open chain with total hours, followed by an open steps table with lane, remaining hours, slack, and source links at commit.
+2. **NERV Workshop plain look (Simple theme):**
+   - On the **Work across projects** card, click **Workshop · graph**.
+   - Switch **Lanes** between **By who acts** and **By project**.
+   - Filter by **Project** (e.g., `nerv`) and pick a **Goal** to verify the **Time to reach goal** summary (open steps, agent hours, owner hours, critical path).
+   - Click a node and verify the detail panel shows its remaining estimate, recorded actual hours (on a done prerequisite), `Depends on` / `Unlocks` chips, and a working GitHub **Source** link at commit.
+3. **Eva skill-tree skin:**
+   - Switch Theme to **EVA** (check both **Dark** and **Light** modes).
+   - Expected: the Workshop tab reads **Workshop · skill tree** and nodes show distinct SVG shapes, borders, and state words (**Unlocked**, **Ready**, **Sealed**, **Blocked**). Switch back to **Simple** and confirm the plain look returns.
+4. **Phone width:**
+   - Open `/full` on the phone (320–430 px) and switch to **Workshop**.
+   - Expected: the text list appears automatically instead of the wide SVG drawing, with zero horizontal overflow.
+5. **Drag reorder note:**
+   - In-lane drag reorder (`F-160-T03`, `coordinator:F-026-T05`) waits on the write-path decision (`F-150-T01` / `coordinator:F-025-T02`) and is not part of this first drop.

@@ -63,11 +63,12 @@ import {
   loadExternalTools,
   mcpServerHealth,
   readLiveIndex,
+  readLiveIndexGraph,
   readModules,
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
-import type { LiveIndexView } from './live-index.ts';
+import type { LiveIndexGraphQuery, LiveIndexGraphView, LiveIndexView } from './live-index.ts';
 import {
   remoteOutcomeText,
   type ActReply,
@@ -667,6 +668,9 @@ export class Runtime implements StoreApi {
   }
   liveIndex(): Promise<LiveIndexView> {
     return readLiveIndex({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+  liveIndexGraph(query?: LiveIndexGraphQuery): Promise<LiveIndexGraphView> {
+    return readLiveIndexGraph({ home: this.home, toolsProcess: () => this.toolsProcess() }, query);
   }
   private externalCache?: ExternalToolsCache;
   /**
