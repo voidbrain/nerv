@@ -4,7 +4,7 @@
   "parent": "F-160",
   "title": "Eva skill tree skin: finishing a step unlocks what depends on it",
   "goal": "In the Eva theme the graph reads as a skill tree; the Simple theme keeps the plain look",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Each node has a state shown by shape and word as well as colour: locked (a prerequisite is open), available (all prerequisites done), done; a done step \"unlocks\" its dependents on the next refresh, with a short transition that reduced motion removes",
     "Only the Eva theme gets the skin; Simple keeps the plain look; every colour is a var(--…) token and the AA contrast test still passes on all combinations; no new literal colour",
@@ -39,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "A consumer skin through the component's node slot and CSS parts, from existing Eva tokens; a new token or shared component updates the style guide in the same change. Estimated 2026-11-27. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 3,
+    "estimate": "0 h remaining",
+    "basis": "A consumer skin through the component's node slot and CSS parts, from existing Eva tokens; a new token or shared component updates the style guide in the same change. Estimated 2026-11-27. Not a measurement. 2026-12-01: implemented Eva skill-tree skin (data-skin=eva-skill-tree) with distinct shapes/words/tokens, reduced motion, docs/STYLE-GUIDE.md update, docs/acceptance/f160-work-graph.md, and Chrome axe/theme test.",
+    "reviewed": "2026-12-01",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
@@ -50,6 +50,9 @@
     {
       "pr": 886,
       "note": "plan"
+    },
+    {
+      "pr": 901
     }
   ]
 }

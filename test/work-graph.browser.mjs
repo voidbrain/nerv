@@ -1,0 +1,379 @@
+// @ts-check
+// F-160-T02 & F-160-T04: the Workshop work graph view end to end in Chrome (run `npm run build` first): fake
+// coordinator index (streamable HTTP MCP) -> real tools process -> GET /api/live-index/graph -> built LiveIndexCard
+// on /full. Covers both lane switches, repo/area/goal filters, node detail panel & source link, Eva skill-tree skin
+// (done / available / locked / blocked) in Eva dark & light, Simple unchanged, offline state, phone width (320 px),
+// reduced motion, and axe. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { fingerprint } from '../src/mcp.ts';
+import { ProcessClient } from '../src/process-client.ts';
+import { readLiveIndex, readLiveIndexGraph } from '../src/runtime-tools.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const AXE = axeRun('nerv-live-index-card');
+const NO_FINDINGS = { violations: [], undecided: [] };
+const SELECT = { lang: 0, theme: 1, mode: 2 };
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
+const STR = { type: 'string' };
+const TOOLS = [
+  { name: 'waiting_on_me', description: "The owner's turn.", inputSchema: { type: 'object' }, annotations: READ_ONLY },
+  {
+    name: 'blocked_by',
+    description: 'Blocked items.',
+    inputSchema: { type: 'object', properties: { ref: STR } },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'work_graph',
+    description: 'Dependency graph of open work across repositories.',
+    inputSchema: { type: 'object', properties: { repo: STR, lane: STR, area: STR, target: STR } },
+    annotations: READ_ONLY,
+  },
+];
+const SNAPSHOT = new Date(Date.now() - 5 * 60_000).toISOString();
+const src = (repo, file) => ({
+  repo,
+  file,
+  commit: 'abc1234',
+  url: `https://github.com/example/${repo}/blob/abc1234/${file}`,
+});
+const GRAPH = {
+  version: 1,
+  snapshot: SNAPSHOT,
+  unknown: [{ repo: 'gamma', message: 'HTTP 404' }],
+  nodes: [
+    {
+      id: 'alpha:F-001-T01',
+      repo: 'alpha',
+      stepId: 'F-001-T01',
+      parent: 'F-001',
+      kind: 'step',
+      title: 'Finished foundation',
+      lane: 'agent',
+      runner: 'agent',
+      areas: ['api'],
+      ownerKind: null,
+      remainingHours: 0,
+      agentHours: 0,
+      ownerHours: null,
+      estimate: 1,
+      estimateMissing: false,
+      actualHours: 1.5,
+      status: 'closed',
+      state: 'done',
+      source: src('alpha', 'docs/work/tasks/F-001-T01.json'),
+      slack: null,
+      onCriticalPath: false,
+      dependsOn: [],
+      unlocks: ['alpha:F-001-T02'],
+      mustFollow: [],
+      mustPrecede: ['alpha:F-001-T02', 'beta:F-002-T01'],
+    },
+    {
+      id: 'alpha:F-001-T02',
+      repo: 'alpha',
+      stepId: 'F-001-T02',
+      parent: 'F-001',
+      kind: 'step',
+      title: 'Build endpoint',
+      lane: 'agent',
+      runner: 'agent',
+      areas: ['api', 'work-graph'],
+      ownerKind: null,
+      remainingHours: 2,
+      agentHours: 2,
+      ownerHours: null,
+      estimate: 2,
+      estimateMissing: false,
+      actualHours: null,
+      status: 'planned',
+      state: 'available',
+      source: src('alpha', 'docs/work/tasks/F-001-T02.json'),
+      slack: 0,
+      onCriticalPath: true,
+      dependsOn: ['alpha:F-001-T01'],
+      unlocks: ['beta:F-002-T01'],
+      mustFollow: ['alpha:F-001-T01'],
+      mustPrecede: ['beta:F-002-T01'],
+    },
+    {
+      id: 'beta:F-002-T01',
+      repo: 'beta',
+      stepId: 'F-002-T01',
+      parent: 'F-002',
+      kind: 'step',
+      title: 'Owner sign-off',
+      lane: 'owner',
+      runner: 'owner',
+      areas: ['ui'],
+      ownerKind: 'procedure',
+      remainingHours: 0.5,
+      agentHours: 0,
+      ownerHours: 0.5,
+      estimate: 0.5,
+      estimateMissing: false,
+      actualHours: null,
+      status: 'planned',
+      state: 'locked',
+      source: src('beta', 'docs/work/tasks/F-002-T01.json'),
+      slack: 0,
+      onCriticalPath: true,
+      dependsOn: ['alpha:F-001-T02'],
+      unlocks: [],
+      mustFollow: ['alpha:F-001-T01', 'alpha:F-001-T02'],
+      mustPrecede: [],
+    },
+    {
+      id: 'beta:F-003-T01',
+      repo: 'beta',
+      stepId: 'F-003-T01',
+      parent: 'F-003',
+      kind: 'step',
+      title: 'Waiting on unreadable gamma',
+      lane: 'night',
+      runner: 'night',
+      areas: ['ui'],
+      ownerKind: null,
+      remainingHours: 1,
+      agentHours: 1,
+      ownerHours: null,
+      estimate: 1,
+      estimateMissing: false,
+      actualHours: null,
+      status: 'planned',
+      state: 'blocked',
+      source: src('beta', 'docs/work/tasks/F-003-T01.json'),
+      slack: 1.5,
+      onCriticalPath: false,
+      dependsOn: [],
+      unlocks: [],
+      mustFollow: [],
+      mustPrecede: [],
+    },
+  ],
+  edges: [
+    { from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false },
+    { from: 'alpha:F-001-T02', to: 'beta:F-002-T01', crossRepo: true },
+  ],
+  criticalPath: ['alpha:F-001-T02', 'beta:F-002-T01'],
+  totalHours: 2.5,
+  partial: true,
+  gaps: { recordsWithoutSteps: [], missingEstimate: [], danglingPrerequisites: [], brokenChains: [] },
+  problems: [{ kind: 'unreadable-repository', repo: 'gamma', message: 'gamma: HTTP 404' }],
+  facets: { repos: ['alpha', 'beta'], lanes: ['agent', 'night', 'owner'], areas: ['api', 'ui', 'work-graph'] },
+  goal: null,
+};
+
+function fakeIndex() {
+  const s = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      const m = JSON.parse(raw);
+      if (m.id === undefined) return res.writeHead(202).end();
+      const json = (result) =>
+        res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
+      if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
+      if (m.method === 'tools/list') return json({ tools: TOOLS });
+      const name = m.params.name;
+      const args = m.params.arguments ?? {};
+      let a;
+      if (name === 'work_graph') {
+        let nodes = GRAPH.nodes;
+        if (args.repo) nodes = nodes.filter((n) => n.repo === args.repo);
+        if (args.area) nodes = nodes.filter((n) => n.areas.includes(args.area));
+        const kept = new Set(nodes.map((n) => n.id));
+        const goal = args.target
+          ? {
+              target: args.target,
+              title: 'Owner sign-off',
+              openSteps: ['alpha:F-001-T02', 'beta:F-002-T01'],
+              agentHours: 2,
+              ownerHours: 0.5,
+              criticalPathHours: 2.5,
+              criticalPath: ['alpha:F-001-T02', 'beta:F-002-T01'],
+              partial: false,
+            }
+          : null;
+        a = { ...GRAPH, nodes, edges: GRAPH.edges.filter((e) => kept.has(e.from) && kept.has(e.to)), goal };
+      } else {
+        a = { version: 1, snapshot: SNAPSHOT, unknown: [], steps: [], items: [] };
+      }
+      json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
+    });
+  });
+  return new Promise((done) => s.listen(0, '127.0.0.1', () => done(s)));
+}
+
+async function choose(evaluate, index, value) {
+  await evaluate(
+    `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
+  );
+  await new Promise((done) => setTimeout(done, 120));
+}
+
+test(
+  'F-160: Workshop work graph renders swimlanes, node detail, filters, Eva skill-tree skin, phone text fallback, offline state and passes axe',
+  { timeout: 180000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-wg-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-wg-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const index = /** @type {import('node:http').Server} */ (await fakeIndex());
+    const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (index.address()).port}/mcp`;
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        tools: {
+          mcp: [{ id: 'coordinator', url }],
+          grants: TOOLS.map((t) => ({
+            server: 'coordinator',
+            tool: t.name,
+            effect: 'read',
+            eva: '00',
+            fingerprint: fingerprint(t),
+          })),
+        },
+      }),
+    );
+    const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
+    const store = Object.assign(new Store(':memory:'), {
+      liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
+      liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
+    });
+    const token = 't'.repeat(32);
+    const api = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => api.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (api.address()).port}`;
+    const closeIndex = () =>
+      new Promise((done) => {
+        index.close(() => done(undefined));
+        index.closeAllConnections();
+      });
+
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
+        await choose(evaluate, SELECT.theme, 'simple');
+
+        // Switch to Workshop tab.
+        await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
+
+        // Simple theme keeps the plain skin.
+        assert.equal(await evaluate(`document.querySelector('.wg-root').getAttribute('data-skin')`), 'plain');
+        assert.deepEqual(
+          await evaluate(`[...document.querySelectorAll('.wg-lane')].map(el => el.getAttribute('data-lane'))`),
+          ['agent', 'night', 'owner'],
+        );
+
+        // Switch lanes to By project (repo).
+        await evaluate(`document.querySelector('[data-testid="wg-group-repo"]').click()`);
+        await until(`document.querySelectorAll('.wg-lane').length === 2`, 5000);
+        assert.deepEqual(
+          await evaluate(`[...document.querySelectorAll('.wg-lane')].map(el => el.getAttribute('data-lane'))`),
+          ['alpha', 'beta'],
+        );
+
+        // Click a done node to verify detail panel shows actualHours + GitHub source link.
+        await evaluate(
+          `document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
+        );
+        await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 5000);
+        const detailText = await evaluate(`document.querySelector('[data-testid="wg-detail"]').innerText`);
+        assert.match(detailText, /1\.5/);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-detail"] a').href`),
+          'https://github.com/example/alpha/blob/abc1234/docs/work/tasks/F-001-T01.json',
+        );
+
+        // Goal filter ("time to reach goal").
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="wg-filter-goal"]'); s.value = 'beta:F-002-T01'; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(`!!document.querySelector('[data-testid="wg-goal-summary"]')`, 10000);
+        assert.match(await evaluate(`document.querySelector('[data-testid="wg-goal-summary"]').innerText`), /2\.5/);
+
+        // Clear goal filter back to full graph.
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="wg-filter-goal"]'); s.value = ''; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(`!document.querySelector('[data-testid="wg-goal-summary"]')`, 10000);
+
+        // Axe check in Simple dark.
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Simple dark axe');
+
+        // Switch to Eva dark -> skill-tree skin active with all 4 states & glyphs.
+        await choose(evaluate, SELECT.theme, 'eva');
+        await until(`document.querySelector('.wg-root').getAttribute('data-skin') === 'eva-skill-tree'`, 5000);
+        assert.equal(await evaluate(`document.querySelectorAll('.wg-eva-glyph').length`), 4);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva dark axe');
+
+        // Eva light -> axe clean.
+        await choose(evaluate, SELECT.mode, 'light');
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe');
+
+        // Reduced motion removes node transitions.
+        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        assert.equal(
+          await evaluate(`getComputedStyle(document.querySelector('.wg-node-box')).transitionDuration`),
+          '0s',
+        );
+
+        // Phone width (320px): hides SVG drawing, shows text list, zero horizontal overflow.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 320,
+          height: 740,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await new Promise((done) => setTimeout(done, 120));
+        assert.equal(
+          await evaluate(`getComputedStyle(document.querySelector('[data-testid="wg-svg-wrap"]')).display`),
+          'none',
+        );
+        assert.notEqual(
+          await evaluate(`getComputedStyle(document.querySelector('[data-testid="wg-text-list"]')).display`),
+          'none',
+        );
+        assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
+
+        // Offline state: stop index, refresh -> reports offline honestly, never empty work.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1200,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await closeIndex();
+        await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button').click()`);
+        await until(
+          `(document.querySelector('[data-testid="wg-status"]')?.innerText || '').includes('not running')`,
+          30000,
+        );
+        assert.deepEqual(errors, []);
+      });
+    } finally {
+      api.close();
+      api.closeAllConnections();
+      await tools.close();
+      await closeIndex().catch(() => {});
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);

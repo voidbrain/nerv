@@ -596,6 +596,36 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndex());
+      } else if (req.method === 'GET' && path === '/api/live-index/graph') {
+        const allowed = new Set(['repo', 'lane', 'area', 'target']);
+        const query: import('./live-index.ts').LiveIndexGraphQuery = {};
+        const label = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+        const ref = /^[a-z][a-z0-9-]*:[A-Z]+-\d+(?:-T\d+)?$/;
+        for (const [k, v] of url.searchParams.entries()) {
+          if (!allowed.has(k)) {
+            reply(400, { error: `Unknown work graph query parameter: ${k}.` });
+            return;
+          }
+          if (!v) continue;
+          if (k === 'target') {
+            if (!ref.test(v)) {
+              reply(400, { error: 'target must be repo:ID.' });
+              return;
+            }
+            query.target = v;
+          } else {
+            if (!label.test(v) || v.length > 40) {
+              reply(400, { error: `${k} must be a lowercase kebab label (up to 40 chars).` });
+              return;
+            }
+            query[k as 'repo' | 'lane' | 'area'] = v;
+          }
+        }
+        if (!store.liveIndexGraph) {
+          reply(404, { error: 'Work graph unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexGraph(query));
       } else if (req.method === 'GET' && path === '/api/batteries') {
         if (url.search) throw new Error('Unknown batteries query.');
         reply(200, { items: store.batteryCards ? await store.batteryCards() : [] });

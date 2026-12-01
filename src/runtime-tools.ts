@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readConfig } from './config.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
-import { readLiveIndexAnswer, type LiveIndexView } from './live-index.ts';
+import {
+  readLiveIndexAnswer,
+  readWorkGraphAnswer,
+  type LiveIndexGraphQuery,
+  type LiveIndexGraphView,
+  type LiveIndexView,
+} from './live-index.ts';
 import { listModules, type ModuleRow, type ServerListing } from './modules.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
@@ -267,6 +273,57 @@ export async function readLiveIndex(options: {
     };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The index could not be read.').slice(0, 300);
+    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
+  }
+}
+
+/** F-160-T01: reads the coordinator's `work_graph` MCP tool through its read grant, with optional Workshop filters. */
+export async function readLiveIndexGraph(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  query: LiveIndexGraphQuery = {},
+): Promise<LiveIndexGraphView> {
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'work_graph');
+  if (server?.off) return { state: 'off' };
+  if (!server || !grant) {
+    const commands = [
+      ...(server ? [] : [`nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL}`]),
+      `nerv tools grant ${LIVE_INDEX_SERVER}/work_graph`,
+    ];
+    return { state: 'not-set-up', commands };
+  }
+  if (!isHttpServer(server)) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is not registered by its URL` };
+  if (grant.effect !== 'read')
+    return {
+      state: 'failed',
+      reason: `work_graph is granted as ${grant.effect}; the Workshop reads only tools granted as a read (nerv tools revoke, then nerv tools grant)`,
+    };
+  const screen = new URL('/', server.url).href;
+  const args: Record<string, string> = {};
+  if (query.repo) args.repo = query.repo;
+  if (query.lane) args.lane = query.lane;
+  if (query.area) args.area = query.area;
+  if (query.target) args.target = query.target;
+  try {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'work_graph', args, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+      error?: string;
+      structured?: unknown;
+    };
+    if (out.error) throw new Error(out.error);
+    if (out.structured === undefined) throw new Error('work_graph sent no structured answer');
+    const parsed = readWorkGraphAnswer(out.structured);
+    const { snapshot, unknown, ...graph } = parsed;
+    return { state: 'ready', screen, snapshot, unknown, graph };
+  } catch (e) {
+    const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
     return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
   }
 }
