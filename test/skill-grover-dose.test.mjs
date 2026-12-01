@@ -164,15 +164,22 @@ const OFFERED = [
   { name: 'reminders.list', effect: 'read' },
 ];
 
-test('F-153-T04: 1.1.0 follows 1.0.0 and carries Italian and English trigger phrases', () => {
-  const { manifest } = validateSkillPackage(read(PACKAGE));
-  assert.equal(manifest.version, '1.1.0');
-  assert.equal(manifest.parentVersion, '1.0.0');
+test('F-153-T04/T06: 1.2.0 follows 1.1.0, carries triggers, and explicitly covers uncalibrated sensors and escalation refusal', () => {
+  const { manifest, instructions } = validateSkillPackage(read(PACKAGE));
+  assert.equal(manifest.version, '1.2.0');
+  assert.equal(manifest.parentVersion, '1.1.0');
   for (const phrase of ["controlla se è richiesta un'altra dose", 'serve una dose', 'need a dose', 'need another dose'])
     assert.ok(manifest.triggers?.includes(phrase), phrase);
+  assert.match(instructions, /grover_feed_preview\.notes/);
+  assert.match(instructions, /non è calibrata/i);
+  assert.match(instructions, /not calibrated/i);
+  assert.match(instructions, /ok: true/);
+  assert.match(instructions, /no need to ask/i);
+  assert.match(instructions, /I cannot start a feed/);
+  assert.match(instructions, /Non posso avviare una dose/);
 });
 
-test('F-153-T04: a promoted 1.1.0 applies to Italian and English triggers with only the three reads; staged does not', () =>
+test('F-153-T04: a promoted 1.2.0 applies to Italian and English triggers with only the three reads; staged does not', () =>
   withHome((home) => {
     const pkg = validateSkillPackage(read(PACKAGE)),
       { version } = pkg.manifest;
@@ -189,7 +196,7 @@ test('F-153-T04: a promoted 1.1.0 applies to Italian and English triggers with o
     for (const request of requests) {
       const choice = chooseActiveSkill(home, request, OFFERED);
       assert.ok(choice && 'applied' in choice, request);
-      assert.equal(choice.applied.version, '1.1.0');
+      assert.equal(choice.applied.version, '1.2.0');
       assert.deepEqual(choice.applied.tools, READS, 'only the three granted reads');
       const input = {
         request,
