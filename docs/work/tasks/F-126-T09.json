@@ -4,7 +4,7 @@
   "parent": "F-126",
   "title": "Night run: gauntlet all on qwen3.8-27b for the main-model comparison",
   "goal": "Every model pack has a qwen3.8-27b result with the same limits as gemma4:26b (8,192 context, 4,096-token cap), so the owner compares it with gemma4:26b and gemma4:12b on one table",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-11-28 in chat: \"queue both\" (Inkling 2 Mini and Qwen3.8 27B); planned for the 2026-11-30 night (~/nerv-nights/night5)",
     "Model hf.co/bartowski/Qwen3.8-27B-GGUF:Q4_K_M (community quantization of the dense Qwen3.8 27B, about 17 GB), downloaded 2026-11-28",
@@ -50,6 +50,10 @@
     {
       "pr": 894,
       "note": "night 2026-11-30"
+    },
+    {
+      "pr": 896,
+      "note": "night 2026-12-01"
     }
   ]
 }
