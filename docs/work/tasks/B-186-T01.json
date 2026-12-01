@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-186-T01",
+  "parent": "B-186",
+  "title": "Overlay the combobox popup: failing browser test, then absolute positioning",
+  "goal": "Opening a filterable select overlays its popup without moving anything else on the page",
+  "status": "ready",
+  "acceptance": [
+    "A browser test committed first fails without the fix: an element below the combobox keeps its bounding box when the popup opens, the popup paints above following content at control width, the keyboard path keeps focus in the input with aria-activedescendant, axe clean",
+    "The popup is position:absolute under the control, control-width, elevation from an existing var(--…) token; the max-height scroll and the ARIA combobox contract stay; the mirror stays swap-ready for bricks BxCombobox",
+    "No layout shift of anything else; npm run test:browser passes"
+  ],
+  "resources": [
+    "web/src/combobox.ts",
+    "test/combobox-popover.browser.mjs",
+    "evals/suite.json",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/B-186.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "npm run test:browser",
+    "npm run test:coverage && node tools/coverage-table.mjs --check"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed: one positioning change, a browser test and the record. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "dependsOn": [],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}
