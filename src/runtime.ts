@@ -18,7 +18,15 @@ import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { Reminder, ReminderInput, InboxEntry, InboxPage } from './store.ts';
 import type { RouteHealth } from './route-health.ts';
 import type { ModelChange, ModelSetup } from './model-setup.ts';
-import { ownerLanguage, readConfig, setHealthThresholds as persistHealthThresholds, setSchedule } from './config.ts';
+import {
+  ownerLanguage,
+  readConfig,
+  setHealthThresholds as persistHealthThresholds,
+  setLanguage as persistLanguage,
+  setSchedule,
+  validateLanguage,
+  type LanguageCode,
+} from './config.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
 import type { WorkerLink } from './worker-link.ts';
@@ -1041,6 +1049,16 @@ export class Runtime implements StoreApi {
     if (this.home) setSchedule(this.home, { brief });
     else this.memoryBriefAt = brief;
     return { brief, timeZone };
+  }
+  private memoryLanguage?: LanguageCode;
+  languageSettings(): { language: LanguageCode } {
+    return { language: this.home ? readConfig(this.home).language : (this.memoryLanguage ?? 'en') };
+  }
+  setLanguage(language: unknown): { language: LanguageCode } {
+    const valid = validateLanguage(language);
+    if (this.home) persistLanguage(this.home, valid);
+    else this.memoryLanguage = valid;
+    return { language: valid };
   }
   async bases() {
     return this.basesController.bases();

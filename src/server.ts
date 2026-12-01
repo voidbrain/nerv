@@ -891,6 +891,28 @@ export function makeServer(
         } catch (e) {
           reply(400, { error: (e as Error).message });
         }
+      } else if (req.method === 'GET' && path === '/api/settings/language') {
+        if (!store.languageSettings) {
+          reply(503, { error: 'Language settings unavailable.' });
+          return;
+        }
+        reply(200, await store.languageSettings());
+      } else if (req.method === 'PUT' && path === '/api/settings/language') {
+        if (!store.setLanguage) {
+          reply(503, { error: 'Language settings unavailable.' });
+          return;
+        }
+        const b = await body(req);
+        if (Object.keys(b).length !== 1 || !('language' in b)) {
+          reply(400, { error: 'Give only {"language": "it" | "en"}.' });
+          return;
+        }
+        try {
+          const res = await store.setLanguage(b.language);
+          reply(200, { ok: true, ...res });
+        } catch (e) {
+          reply(400, { error: (e as Error).message });
+        }
       } else if (req.method === 'POST' && path === '/api/pilots') {
         if (!store.addPilot) {
           reply(503, { error: 'Pilot setup unavailable.' });
@@ -1244,17 +1266,23 @@ export function makeServer(
         reply(200, await store.modelUsage(before, limit));
       } else if (req.method === 'GET' && path === '/api/status') {
         statusPollCount += 1;
+        const language = store.languageSettings
+          ? (await store.languageSettings()).language
+          : (options.language ?? 'en');
         reply(200, {
           name: 'NERV Agency',
           mode: 'local-core',
           ...(options.base ? { base: options.base } : {}),
           ...(await store.health()),
           update: await statusUpdate(),
-          language: options.language ?? 'en',
+          language,
           timeZone: options.timeZone ?? 'Europe/Rome',
           ...(options.native ? { runtimeId: options.native.auth.runtimeId, home: options.native.auth.home } : {}),
         });
-      } else if (req.method === 'GET' && path === '/api/doctor')
+      } else if (req.method === 'GET' && path === '/api/doctor') {
+        const language = store.languageSettings
+          ? (await store.languageSettings()).language
+          : (options.language ?? 'en');
         reply(200, {
           name: 'NERV Agency',
           mode: 'local-core',
@@ -1264,11 +1292,11 @@ export function makeServer(
           ...(await store.doctor()),
           update: await statusUpdate(),
           remoteWorkers: 'not implemented',
-          language: options.language ?? 'en',
+          language,
           timeZone: options.timeZone ?? 'Europe/Rome',
           ...(options.native ? { runtimeId: options.native.auth.runtimeId, home: options.native.auth.home } : {}),
         });
-      else if (req.method === 'GET' && /^\/api\/photos\/([a-f0-9-]+)$/.test(path)) {
+      } else if (req.method === 'GET' && /^\/api\/photos\/([a-f0-9-]+)$/.test(path)) {
         const photoId = /^\/api\/photos\/([a-f0-9-]+)$/.exec(path)![1]!;
         const photos = (store as StoreApi & { photos?: PhotoStore }).photos;
         const found = photos?.get(photoId);
