@@ -74,3 +74,213 @@ export function liveIndexAgeMinutes(snapshot: string | null, now: number): numbe
   if (!snapshot) return null;
   return Math.max(0, Math.floor((now - Date.parse(snapshot)) / 60_000));
 }
+
+export type WorkGraphNodeState = 'done' | 'available' | 'locked' | 'blocked';
+
+export interface WorkGraphNode {
+  id: string;
+  repo: string;
+  stepId: string;
+  parent: string | null;
+  kind: 'step' | 'record';
+  title: string;
+  lane: string;
+  runner: string | null;
+  areas: string[];
+  ownerKind: string | null;
+  remainingHours: number | null;
+  agentHours: number | null;
+  ownerHours: number | null;
+  estimate: number | null;
+  estimateMissing: boolean;
+  actualHours: number | null;
+  status: string;
+  state: WorkGraphNodeState;
+  source: { repo: string; file: string | null; commit: string | null; url: string | null };
+  slack: number | null;
+  onCriticalPath: boolean;
+  dependsOn: string[];
+  unlocks: string[];
+  mustFollow: string[];
+  mustPrecede: string[];
+}
+
+export interface WorkGraphEdge {
+  from: string;
+  to: string;
+  crossRepo: boolean;
+}
+
+export interface WorkGraphProblem {
+  kind: string;
+  repo?: string;
+  from?: string;
+  target?: string;
+  nodes?: string[];
+  message: string;
+}
+
+export interface WorkGraphGaps {
+  recordsWithoutSteps: string[];
+  missingEstimate: string[];
+  danglingPrerequisites: { from: string; target: string }[];
+  brokenChains: { from: string; target: string; reason: string }[];
+}
+
+export interface WorkGraphGoal {
+  target: string;
+  title: string;
+  openSteps: string[];
+  agentHours: number;
+  ownerHours: number;
+  criticalPathHours: number;
+  criticalPath: string[];
+  partial: boolean;
+}
+
+export interface WorkGraphData {
+  nodes: WorkGraphNode[];
+  edges: WorkGraphEdge[];
+  criticalPath: string[];
+  totalHours: number;
+  partial: boolean;
+  gaps: WorkGraphGaps;
+  problems: WorkGraphProblem[];
+  facets: { repos: string[]; lanes: string[]; areas: string[] };
+  goal: WorkGraphGoal | null;
+}
+
+export interface LiveIndexGraphQuery {
+  repo?: string;
+  lane?: string;
+  area?: string;
+  target?: string;
+}
+
+export type LiveIndexGraphView =
+  | {
+      state: 'ready';
+      screen: string;
+      snapshot: string | null;
+      unknown: { repo: string; reason: string }[];
+      graph: WorkGraphData;
+    }
+  | { state: 'not-set-up'; commands: string[] }
+  | { state: 'off' }
+  | { state: 'offline'; screen: string; reason: string }
+  | { state: 'failed'; reason: string };
+
+const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const strList = (v: unknown, max: number): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, max)) : [];
+const nodeState = (v: unknown): WorkGraphNodeState =>
+  v === 'done' || v === 'available' || v === 'locked' || v === 'blocked' ? v : 'locked';
+
+/** F-160-T01: parses and validates a coordinator `work_graph` structured answer (contract version 1). */
+export function readWorkGraphAnswer(value: unknown): {
+  snapshot: string | null;
+  unknown: { repo: string; reason: string }[];
+} & WorkGraphData {
+  const a = value as Record<string, unknown> | null;
+  if (!a || typeof a !== 'object' || typeof a.version !== 'number') throw new Error('not a work graph answer');
+  if (a.version !== VERSION)
+    throw new Error(`the index answers contract version ${a.version}; this NERV reads version ${VERSION}`);
+  const rawNodes = Array.isArray(a.nodes) ? (a.nodes as Record<string, unknown>[]) : [];
+  const rawEdges = Array.isArray(a.edges) ? (a.edges as Record<string, unknown>[]) : [];
+  const rawProblems = Array.isArray(a.problems) ? (a.problems as Record<string, unknown>[]) : [];
+  const rawGaps = (a.gaps && typeof a.gaps === 'object' ? a.gaps : {}) as Record<string, unknown>;
+  const rawFacets = (a.facets && typeof a.facets === 'object' ? a.facets : {}) as Record<string, unknown>;
+  const rawGoal = a.goal && typeof a.goal === 'object' ? (a.goal as Record<string, unknown>) : null;
+  return {
+    snapshot: typeof a.snapshot === 'string' && !Number.isNaN(Date.parse(a.snapshot)) ? a.snapshot : null,
+    unknown: (Array.isArray(a.unknown) ? (a.unknown as Record<string, unknown>[]) : []).map((u) => ({
+      repo: text(u?.repo, 60),
+      reason: text(u?.message ?? u?.reason, 300),
+    })),
+    nodes: rawNodes
+      .filter((n) => n && typeof n.id === 'string' && typeof n.repo === 'string')
+      .map((n) => {
+        const s = (n.source && typeof n.source === 'object' ? n.source : {}) as Record<string, unknown>;
+        return {
+          id: text(n.id, 120),
+          repo: text(n.repo, 60),
+          stepId: text(n.stepId ?? String(n.id).split(':')[1] ?? '', 40),
+          parent: typeof n.parent === 'string' ? text(n.parent, 40) : null,
+          kind: n.kind === 'record' ? 'record' : 'step',
+          title: text(n.title, 300),
+          lane: text(n.lane, 40) || 'agent',
+          runner: typeof n.runner === 'string' ? text(n.runner, 40) : null,
+          areas: strList(n.areas, 40),
+          ownerKind: typeof n.ownerKind === 'string' ? text(n.ownerKind, 20) : null,
+          remainingHours: numOrNull(n.remainingHours),
+          agentHours: numOrNull(n.agentHours),
+          ownerHours: numOrNull(n.ownerHours),
+          estimate: numOrNull(n.estimate),
+          estimateMissing: Boolean(n.estimateMissing),
+          actualHours: numOrNull(n.actualHours),
+          status: text(n.status, 40),
+          state: nodeState(n.state),
+          source: {
+            repo: text(s.repo ?? n.repo, 60),
+            file: typeof s.file === 'string' ? text(s.file, 200) : null,
+            commit: typeof s.commit === 'string' ? text(s.commit, 64) : null,
+            url: link(s.url),
+          },
+          slack: numOrNull(n.slack),
+          onCriticalPath: Boolean(n.onCriticalPath),
+          dependsOn: strList(n.dependsOn, 120),
+          unlocks: strList(n.unlocks, 120),
+          mustFollow: strList(n.mustFollow, 120),
+          mustPrecede: strList(n.mustPrecede, 120),
+        };
+      }),
+    edges: rawEdges
+      .filter((e) => e && typeof e.from === 'string' && typeof e.to === 'string')
+      .map((e) => ({ from: text(e.from, 120), to: text(e.to, 120), crossRepo: Boolean(e.crossRepo) })),
+    criticalPath: strList(a.criticalPath, 120),
+    totalHours: numOrNull(a.totalHours) ?? 0,
+    partial: Boolean(a.partial),
+    gaps: {
+      recordsWithoutSteps: strList(rawGaps.recordsWithoutSteps, 120),
+      missingEstimate: strList(rawGaps.missingEstimate, 120),
+      danglingPrerequisites: Array.isArray(rawGaps.danglingPrerequisites)
+        ? (rawGaps.danglingPrerequisites as Record<string, unknown>[]).map((d) => ({
+            from: text(d?.from, 120),
+            target: text(d?.target, 120),
+          }))
+        : [],
+      brokenChains: Array.isArray(rawGaps.brokenChains)
+        ? (rawGaps.brokenChains as Record<string, unknown>[]).map((b) => ({
+            from: text(b?.from, 120),
+            target: text(b?.target, 120),
+            reason: text(b?.reason, 80),
+          }))
+        : [],
+    },
+    problems: rawProblems.map((p) => ({
+      kind: text(p?.kind, 60),
+      ...(typeof p?.repo === 'string' ? { repo: text(p.repo, 60) } : {}),
+      ...(typeof p?.from === 'string' ? { from: text(p.from, 120) } : {}),
+      ...(typeof p?.target === 'string' ? { target: text(p.target, 120) } : {}),
+      ...(Array.isArray(p?.nodes) ? { nodes: strList(p.nodes, 120) } : {}),
+      message: text(p?.message, 300),
+    })),
+    facets: {
+      repos: strList(rawFacets.repos, 60),
+      lanes: strList(rawFacets.lanes, 40),
+      areas: strList(rawFacets.areas, 40),
+    },
+    goal: rawGoal
+      ? {
+          target: text(rawGoal.target, 120),
+          title: text(rawGoal.title, 300),
+          openSteps: strList(rawGoal.openSteps, 120),
+          agentHours: numOrNull(rawGoal.agentHours) ?? 0,
+          ownerHours: numOrNull(rawGoal.ownerHours) ?? 0,
+          criticalPathHours: numOrNull(rawGoal.criticalPathHours) ?? 0,
+          criticalPath: strList(rawGoal.criticalPath, 120),
+          partial: Boolean(rawGoal.partial),
+        }
+      : null,
+  };
+}

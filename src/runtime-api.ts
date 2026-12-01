@@ -167,6 +167,10 @@ export interface StoreApi {
   setModule?(id: string, on: boolean): Promise<import('./modules.ts').ModuleRow[]>;
   /** F-147: the coordinator's live index, read through its granted MCP read tools. */
   liveIndex?(): Promise<import('./live-index.ts').LiveIndexView>;
+  /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */
+  liveIndexGraph?(
+    query?: import('./live-index.ts').LiveIndexGraphQuery,
+  ): Promise<import('./live-index.ts').LiveIndexGraphView>;
   /** B-168: the owner's configured language (`config.language`), for replies to requests with no language signal. */
   language?(): 'it' | 'en';
   selectExecution?(

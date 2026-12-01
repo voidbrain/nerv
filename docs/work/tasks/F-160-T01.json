@@ -4,7 +4,7 @@
   "parent": "F-160",
   "title": "Read the work graph from the coordinator's index, across the API and the service",
   "goal": "NERV serves the coordinator's work graph, or says the index is unreachable",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The `work_graph` tool joins the coordinator server's read grants (read-only, a writing tool still refused); `GET /api/live-index/graph` returns the payload with its snapshot time and source links, or an unreachable answer that is never shown as no work",
     "A test across the CLI grants, the service and the API with a fake index, committed failing first: a graph with a critical path, a problem entry, the index stopped",
@@ -38,10 +38,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "One more read grant and one more API answer next to the live index's; the reading code and the tools process already carry structuredContent. Estimated 2026-11-27. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 2,
+    "estimate": "0 h remaining",
+    "basis": "One more read grant and one more API answer next to the live index's; the reading code and the tools process already carry structuredContent. Estimated 2026-11-27. Not a measurement. 2026-12-01: implemented work_graph read grant + GET /api/live-index/graph + remote-mcp.md + failing-first join test test/work-graph.test.ts.",
+    "reviewed": "2026-12-01",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

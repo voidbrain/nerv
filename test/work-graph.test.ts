@@ -8,10 +8,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
-import { readWorkGraphAnswer, type LiveIndexGraphView } from '../src/live-index.ts';
-import { readLiveIndexGraph } from '../src/runtime-tools.ts';
-import { ProcessClient } from '../src/process-client.ts';
-import { Store } from '../src/store.ts';
+import { readWorkGraphAnswer, type LiveIndexGraphView, type WorkGraphNode } from '../src/live-index.ts';
+import { Runtime } from '../src/runtime.ts';
 import { layoutWorkGraph } from '../web/src/work-graph-layout.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
@@ -124,7 +122,7 @@ const SAMPLE_GRAPH = {
       mustFollow: ['alpha:F-001-T01', 'alpha:F-001-T02'],
       mustPrecede: [],
     },
-  ],
+  ] satisfies WorkGraphNode[],
   edges: [
     { from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false },
     { from: 'alpha:F-001-T02', to: 'beta:F-002-T01', crossRepo: true },
@@ -183,7 +181,15 @@ async function fakeIndex() {
   });
   await new Promise<void>((done) => s.listen(0, '127.0.0.1', done));
   const { port } = s.address() as { port: number };
-  return { url: `http://127.0.0.1:${port}/mcp`, calls, close: () => new Promise<void>((done) => s.close(() => done())) };
+  return {
+    url: `http://127.0.0.1:${port}/mcp`,
+    calls,
+    close: () =>
+      new Promise<void>((done) => {
+        s.close(() => done());
+        s.closeAllConnections();
+      }),
+  };
 }
 
 function runCli(home: string, ...args: string[]): Promise<{ status: number; stdout: string; stderr: string }> {
@@ -214,34 +220,23 @@ test('F-160-T01: readWorkGraphAnswer parses contract v1, drops unsafe links and 
 test('F-160-T01: CLI read grant + tools process + GET /api/live-index/graph across the join', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-wg-'));
   const idx = await fakeIndex();
-  const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
-  const store = new Store(':memory:');
-  const { server } = makeServer(
-    {
-      ...store,
-      list: () => store.list(),
-      pendingReminders: () => store.pendingReminders(),
-      inboxPage: (a, l, id) => store.inboxPage(a, l, id),
-      reminderPage: (b, l) => store.reminderPage(b, l),
-      inboxHistory: (b, l) => store.inboxHistory(b, l),
-      dashboardHistory: (s) => store.dashboardHistory(s),
-      add: (t, d, n, o) => store.add(t, d, n, o),
-      update: (i, p) => store.update(i, p),
-      cancel: (i) => store.cancel(i),
-      liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
-    },
-    { token: 'tok', home },
-  );
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const { port } = server.address() as { port: number };
-  const get = async (qs = '') => {
-    const r = await fetch(`http://127.0.0.1:${port}/api/live-index/graph${qs}`, {
-      headers: { authorization: 'Bearer tok' },
-    });
-    return { status: r.status, body: (await r.json()) as LiveIndexGraphView | { error: string } };
-  };
-
+  let r: Runtime | undefined;
+  let server: Server | undefined;
   try {
+    assert.equal((await runCli(home, 'init')).status, 0);
+    r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    await r.ready();
+    const tok = 't'.repeat(32);
+    server = makeServer(r, tok);
+    await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as { port: number };
+    const get = async (qs = '') => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/live-index/graph${qs}`, {
+        headers: { authorization: 'Bearer ' + tok },
+      });
+      return { status: res.status, body: (await res.json()) as LiveIndexGraphView | { error: string } };
+    };
+
     // 1. Not set up yet -> returns exact commands to run.
     const before = await get();
     assert.equal(before.status, 200);
@@ -260,11 +255,16 @@ test('F-160-T01: CLI read grant + tools process + GET /api/live-index/graph acro
     assert.equal(rv.snapshot, SNAPSHOT);
     assert.deepEqual(rv.graph.criticalPath, ['alpha:F-001-T02', 'beta:F-002-T01']);
     assert.equal(rv.graph.problems[0]!.repo, 'gamma');
-    assert.equal(rv.graph.nodes[1]!.source.url, 'https://github.com/example/alpha/blob/abc1234/docs/work/tasks/F-001-T02.json');
+    assert.equal(
+      rv.graph.nodes[1]!.source.url,
+      'https://github.com/example/alpha/blob/abc1234/docs/work/tasks/F-001-T02.json',
+    );
 
     const filtered = await get('?repo=alpha');
     assert.equal(filtered.status, 200);
-    assert.ok((filtered.body as Extract<LiveIndexGraphView, { state: 'ready' }>).graph.nodes.every((n) => n.repo === 'alpha'));
+    assert.ok(
+      (filtered.body as Extract<LiveIndexGraphView, { state: 'ready' }>).graph.nodes.every((n) => n.repo === 'alpha'),
+    );
 
     // Unknown query param rejected.
     assert.equal((await get('?bogus=1')).status, 400);
@@ -275,10 +275,12 @@ test('F-160-T01: CLI read grant + tools process + GET /api/live-index/graph acro
     assert.equal(down.status, 200);
     assert.equal((down.body as LiveIndexGraphView).state, 'offline');
   } finally {
-    await new Promise<void>((done) => server.close(() => done()));
-    tools.stop();
+    if (server) {
+      server.close();
+      server.closeAllConnections();
+    }
+    await r?.close();
     await idx.close().catch(() => {});
-    store.close();
     rmSync(home, { recursive: true, force: true });
   }
 });

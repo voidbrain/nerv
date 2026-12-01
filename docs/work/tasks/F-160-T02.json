@@ -4,7 +4,7 @@
   "parent": "F-160",
   "title": "The plain graph on the Work across projects card",
   "goal": "The card shows the dependency graph in swimlanes with the critical path and slack; a node opens its record",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The card has a Graph view beside the existing list, with a switch for lanes by who acts or per repository; critical path and slack as the component draws them; a node click opens a panel with the record or step, its estimate and recorded actual hours, and the source link at its commit",
     "Labels in both voices and both languages the card already has; tokens only; narrow width shows the text list",
@@ -39,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "One card section that places bx-work-graph on data the API already serves; read docs/STYLE-GUIDE.md and docs/agents/angular.md first. Estimated 2026-11-27. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 2.5,
+    "estimate": "0 h remaining",
+    "basis": "One card section that places bx-work-graph on data the API already serves; read docs/STYLE-GUIDE.md and docs/agents/angular.md first. Estimated 2026-11-27. Not a measurement. 2026-12-01: implemented Workshop plain work graph view in web/src/work-graph.ts, web/src/work-graph-layout.ts and web/src/live-index-card.ts (mirroring bricks bx-work-graph contract until F-130-T18) with Chrome join test test/work-graph.browser.mjs.",
+    "reviewed": "2026-12-01",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5
   },
