@@ -15,7 +15,7 @@ import { parseReorderRequest } from '../src/solution-order.ts';
 import { proposeSolutionOrder, readSolutionOrder } from '../src/solution-order-job.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { makeFakeCoordinator, ORDER_TEXT, writeSolutionHome } from './fixtures/solution-order.mjs';
+import { makeFakeCoordinator, ORDER_TEXT, writeSolutionHome } from './fixtures/solution-order.ts';
 
 const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -79,7 +79,7 @@ test(
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
         await page('Page.navigate', { url: origin + '/full#code=' + login.code });
-        await until(`document.querySelectorAll('nerv-live-index-card [data-key]').length === 2`, 30000);
+        await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-order"]')`, 30000);
         await evaluate(click('[data-testid="li-tab-order"]'));
         await until(`document.querySelectorAll('nerv-sortable-list li[data-item-id]').length === 3`, 30000);
         assert.deepEqual(await evaluate(rows()), ['alpha:F-001', 'beta:F-002', 'alpha:F-003']);
