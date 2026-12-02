@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+/** A fake agent binary: records its argv, cwd and environment, prints `stdout`, then exits or sleeps. */
+const fakeAgent = (stdout: string, opts: { exit?: number; sleepMs?: number } = {}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-fake-agent-'));
+  dirs.push(dir);
+  const bin = join(dir, 'agent');
+  const record = join(dir, 'record.json');
+  writeFileSync(
+    bin,
+    `#!/usr/bin/env node
+require('node:fs').writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env: process.env }));
+process.stdout.write(${JSON.stringify(stdout)});
+setTimeout(() => process.exit(${opts.exit ?? 0}), ${opts.sleepMs ?? 0});
+`,
+  );
+  chmodSync(bin, 0o755);
+  const work = mkdtempSync(join(tmpdir(), 'nerv-fake-worktree-'));
+  dirs.push(work);
+  return {
+    bin,
+    work,
+    recorded: () =>
+      JSON.parse(readFileSync(record, 'utf8')) as { argv: string[]; cwd: string; env: Record<string, string> },
+  };
+};
+
+describe('F-090-T06 coding agent adapters', () => {
+  it('builds the exact command lines of the design, never a permission bypass', () => {
+    const claude = buildAgentCommand('claude', { prompt: 'do X', worktree: '/w', model: 'opus', maxBudgetUsd: 2 });
+    assert.deepEqual(claude.args, [
+      '-p',
+      'do X',
+      '--output-format',
+      'json',
+      '--permission-mode',
+      'acceptEdits',
+      '--max-budget-usd',
+      '2',
+      '--model',
+      'opus',
+    ]);
+    const codex = buildAgentCommand('codex', { prompt: 'do X', worktree: '/w' });
+    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', 'do X']);
+    const opencode = buildAgentCommand('opencode', { prompt: 'do X', worktree: '/w', model: 'qwen3-coder:30b' });
+    assert.deepEqual(opencode.args, ['run', '--model', 'ollama/qwen3-coder:30b', 'do X']);
+    for (const c of [claude, codex, opencode])
+      assert.ok(!c.args.some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), c.args.join(' '));
+    assert.throws(() => buildAgentCommand('opencode', { prompt: 'x', worktree: '/w' }), /model/);
+  });
+
+  it('reads result, tokens, cost and session from Claude JSON', () => {
+    const out = parseAgentOutput(
+      'claude',
+      JSON.stringify({
+        type: 'result',
+        is_error: false,
+        result: 'Done: 3 tests pass',
+        session_id: 's-1',
+        total_cost_usd: 0.42,
+        usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5 },
+      }),
+    );
+    assert.deepEqual(out, { ok: true, text: 'Done: 3 tests pass', tokens: 125, costUsd: 0.42, sessionId: 's-1' });
+    assert.equal(
+      parseAgentOutput('claude', JSON.stringify({ type: 'result', is_error: true, result: 'limit' })).ok,
+      false,
+    );
+  });
+
+  it('reads the last message and summed usage from the Codex event stream; cost unknown', () => {
+    const lines = [
+      { type: 'item.completed', item: { type: 'agent_message', text: 'first' } },
+      { type: 'turn.completed', usage: { input_tokens: 10, output_tokens: 5 } },
+      { type: 'item.completed', item: { type: 'agent_message', text: 'final answer' } },
+      { type: 'turn.completed', usage: { input_tokens: 7, output_tokens: 3 } },
+    ];
+    const out = parseAgentOutput('codex', lines.map((l) => JSON.stringify(l)).join('\n') + '\nnot json\n');
+    assert.deepEqual(out, { ok: true, text: 'final answer', tokens: 25, costUsd: null, sessionId: null });
+  });
+
+  it('keeps OpenCode text as the result, local cost 0', () => {
+    assert.deepEqual(parseAgentOutput('opencode', 'patched and tested\n'), {
+      ok: true,
+      text: 'patched and tested',
+      tokens: 0,
+      costUsd: 0,
+      sessionId: null,
+    });
+  });
+
+  it('passes only allowlisted environment variables', () => {
+    const env = scrubAgentEnv({
+      PATH: '/bin',
+      HOME: '/h',
+      LANG: 'it_IT.UTF-8',
+      NERV_TOKEN: 'secret',
+      GH_TOKEN: 'x',
+      ANTHROPIC_API_KEY: 'k',
+      OPENAI_API_KEY: 'k',
+    });
+    assert.deepEqual(env, { PATH: '/bin', HOME: '/h', LANG: 'it_IT.UTF-8' });
+  });
+
+  it('runs the agent in the worktree with a scrubbed environment and maps the result', async () => {
+    const fake = fakeAgent(
+      JSON.stringify({
+        type: 'result',
+        is_error: false,
+        result: 'ok',
+        session_id: 's',
+        total_cost_usd: 0.1,
+        usage: { input_tokens: 3, output_tokens: 4 },
+      }),
+    );
+    const run = createAgentRunner('claude', {
+      bin: fake.bin,
+      maxBudgetUsd: 2,
+      timeoutMs: 10000,
+      env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
+    });
+    const out = await run(fake.work, 'fix it', new AbortController().signal);
+    assert.deepEqual(out, { testPassed: true, testSummary: 'ok', tokens: 7, costUsd: 0.1 });
+    const rec = fake.recorded();
+    assert.equal(rec.cwd, (await import('node:fs')).realpathSync(fake.work));
+    assert.equal(rec.argv[1], 'fix it');
+    assert.equal(rec.env.NERV_SECRET, undefined);
+  });
+
+  it('reports a non-zero exit as not passed with the output tail', async () => {
+    const fake = fakeAgent('compile error in x.ts', { exit: 2 });
+    const out = await createAgentRunner('opencode', { bin: fake.bin, model: 'm', timeoutMs: 10000 })(
+      fake.work,
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(out.testPassed, false);
+    assert.match(out.testSummary, /exit 2.*compile error/s);
+  });
+
+  it('stops on timeout and on cancel', async () => {
+    const slow = fakeAgent('', { sleepMs: 30000 });
+    const t0 = Date.now();
+    await assert.rejects(
+      createAgentRunner('opencode', { bin: slow.bin, model: 'm', timeoutMs: 300 })(
+        slow.work,
+        'p',
+        new AbortController().signal,
+      ),
+      /timed out after 300 ms/,
+    );
+    const ac = new AbortController();
+    const p = createAgentRunner('opencode', { bin: slow.bin, model: 'm', timeoutMs: 60000 })(slow.work, 'p', ac.signal);
+    setTimeout(() => ac.abort(), 200);
+    await assert.rejects(p, /cancelled/);
+    assert.ok(Date.now() - t0 < 10000);
+  });
+
+  it('names a missing binary as a setup error', async () => {
+    await assert.rejects(
+      createAgentRunner('opencode', { bin: '/nonexistent/opencode', model: 'm', timeoutMs: 1000 })(
+        '/tmp',
+        'p',
+        new AbortController().signal,
+      ),
+      /setup: opencode is not installed or not on PATH \(\/nonexistent\/opencode\)/,
+    );
+  });
+});
