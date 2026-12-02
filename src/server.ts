@@ -1042,7 +1042,8 @@ export function makeServer(
           (consultant !== undefined &&
             consultant !== null &&
             (typeof consultant !== 'object' ||
-              Object.keys(consultant).some((k) => k !== 'model') ||
+              Object.keys(consultant).some((k) => !['route', 'model'].includes(k)) ||
+              (consultant.route !== undefined && !['local', 'cloud'].includes(consultant.route as string)) ||
               !str(consultant.model))) ||
           (misato !== undefined &&
             (typeof misato !== 'object' ||
@@ -1063,7 +1064,7 @@ export function makeServer(
               (cloud.model !== undefined && !str(cloud.model))))
         )
           throw new Error(
-            'Give misato {route, model?}, casper {model}, consultant {model} or null, cloud {enabled, model?}, and/or warm {keepAlive (1m to 24h), alwaysLoaded}.',
+            'Give misato {route, model?}, casper {model}, consultant {route?, model} or null, cloud {enabled, model?}, and/or warm {keepAlive (1m to 24h), alwaysLoaded}.',
           );
         const result = await store.changeModels(b as ModelChange);
         reply(result.error ? 400 : 200, result);

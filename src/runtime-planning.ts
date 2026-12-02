@@ -278,7 +278,10 @@ export class RuntimePlanning {
                     ? { tainted: sortieTainted, privacy: sortieTainted ? 'local-only' : 'any' }
                     : {}),
                 }
-              : {}),
+              : // F-154-T02: a tainted sortie never reaches a cloud consultant; the brain refuses it before any call.
+                sortieTainted
+                ? { tainted: true }
+                : {}),
             ...(named.length ? { bases: named } : {}),
             ...(offered.length ? { tools: offered } : {}),
           },

@@ -66,7 +66,7 @@ test('models.remote validates base-ID endpoints, per-base data grants and servin
   );
 });
 
-test('privacy classes: local-only and owner-bases never route to cloud; casper and consultant stay local-only', () => {
+test('privacy classes: local-only and owner-bases never route to cloud; casper stays local-only', () => {
   const cloudOnly = { cloud: { provider: 'anthropic' as const, model: 'claude-opus-5-5', enabled: true } };
   assert.throws(() => selectRoute({ prompt: 'x', privacy: 'local-only', route: 'cloud' }, cloudOnly, true), ModelError);
   assert.throws(
@@ -85,9 +85,11 @@ test('privacy classes: local-only and owner-bases never route to cloud; casper a
   assert.equal(withPrivacy.roles?.misato?.privacy, 'owner-bases');
   assert.throws(() => validateModels({ roles: { misato: { route: 'local', privacy: 'public' } } }), /privacy/);
   assert.throws(() => validateModels({ roles: { casper: { model: 'gemma', privacy: 'owner-bases' } } }), /local route/);
+  // F-154 changed the requirement (owner 2026-11-27): the consultant has its own route (local by default), but still
+  // no privacy class of its own; an unknown key is refused by the route-and-model rule.
   assert.throws(
     () => validateModels({ roles: { consultant: { model: 'gemma', privacy: 'owner-bases' } } }),
-    /local model/,
+    /route local or cloud/,
   );
 });
 

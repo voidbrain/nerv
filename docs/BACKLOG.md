@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 333.5 h agent + 26.75 h owner across 367 open steps of 70 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 328.5 h agent + 26.75 h owner across 367 open steps of 70 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4437,6 +4437,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-154"></a>[✨ F-154](#top)
+
+**Per-role routes and models: Misato and the Consultant on local or cloud, each with its own model**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | [F-126-T06](#f-126-t06), [F-126-T07](#f-126-t07) | [F-155-T01](#f-155-t01), [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01), [F-158-T01](#f-158-t01) | 🤖 | — | — |
+
+💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-11-27 ("yep"), to be built after the 12b/26b night evaluations ([F-126-T06](work/records/F-126.md), [F-126-T07](work/records/F-126.md)). Today only Misato may use cloud (`roles.misato.route`), the Consultant is local-only by design (`roles.consultant` has a model, no route), one `models.cloud.model` (default claude-opus-5-5) serves all, and there is no automatic fallback. Wanted: each role (Misato, Consultant) local or cloud with its own model: a local Ollama model, or a cloud Claude model chosen among Haiku 5.5, Sonnet 5.5 and Opus 5.5. Casper stays local always (it sees the action arguments); that rule is kept and tested. Owner addition 2026-11-27: each route also carries its model parameters ([F-154-T05](work/records/F-154.md)): for cloud Claude models the effort level (low, medium, high, xhigh, max; defaults Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high), no temperature or top_p because current Claude models no longer accept them; for local Ollama models thinking on or off, reply cap (num_predict), context size and temperature where the model honours it; defaults from the Gauntlet nights (F-126-T06, F-126-T07), each parameter with its reason. |
+| **Reproduce** | `nerv models` shows one cloud model for every role; `nerv models set consultant MODEL` accepts only a local model; a role cannot be cloud with its own model. |
+| **Check** | Roles accept route and model per role for Misato and Consultant; the three cloud models are selectable by name; Casper refuses a cloud route with a clear error; the Consultant on cloud sends only what its stated rule allows (F-154-T02 names it, F-156 enforces it); no silent fallback between routes; Italian consultant cases pass on the chosen routes; each parameter has a recorded reason and an evidence-based default, and a cloud route refuses temperature and top_p; tests came first. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-154-t01"></a>F-154-T01 — Test first: roles take a route and a model each; Casper stays local | 1.25 h | 0 h | 0 h | Implemented; verification pending | — | [F-154-T02](#f-154-t02), [F-154-T05](#f-154-t05), [F-155-T01](#f-155-t01) |
+| 🟢 Small | <a id="f-154-t02"></a>F-154-T02 — Resolve each role to its own route at run time; state what the Consultant may send | 1.5 h | 0 h | 0 h | Implemented; verification pending | [F-154-T01](#f-154-t01) | [F-154-T03](#f-154-t03), [F-154-T04](#f-154-t04), [F-158-T01](#f-158-t01) |
+| 🟢 Small | <a id="f-154-t03"></a>F-154-T03 — Choose roles and cloud models from the CLI and the dashboard picker | 1 h | 0 h | 0 h | Implemented; verification pending | [F-154-T02](#f-154-t02) | [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01) |
+| 🟢 Small | <a id="f-154-t05"></a>F-154-T05 — Per-route model parameters, each with its reason and an evidence-based default | 1.25 h | 0 h | 0 h | Implemented; verification pending | [F-154-T01](#f-154-t01), [F-126-T06](#f-126-t06), [F-126-T07](#f-126-t07) | — |
+| 🟢 Small | <a id="f-154-t04"></a>F-154-T04 — Italian cases for the Consultant and cloud-routed chat | 1 h | 0 h | 1 h | Planned | [F-154-T02](#f-154-t02) | — |
+| 🟢 Small | **Total** | 6 h | 0 h (0 of 5 steps recorded) | 1 h | 0 of 5 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-154.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) ; T01/T02/T03/T05: [#916](https://github.com/voidbrain/nerv/pull/916) |
+| Opened | 2026-11-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
 ### <a id="f-156"></a>[✨ F-156](#top)
 
 **Cloud budget and privacy: a monthly € limit NERV enforces, and what may be sent to the cloud**
@@ -4472,48 +4514,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-156-T01: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T02: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T03: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T04: [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T05: [PR #914](https://github.com/voidbrain/nerv/pull/914) plan. [#914](https://github.com/voidbrain/nerv/pull/914) (plan); Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) |
-| Opened | 2026-11-27 |
-| Verification | Pending |
-| Reviewed | 2026-11-27 |
-
-</details>
-
----
-### <a id="f-154"></a>[✨ F-154](#top)
-
-**Per-role routes and models: Misato and the Consultant on local or cloud, each with its own model**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 6 h | [F-126-T06](#f-126-t06), [F-126-T07](#f-126-t07) | [F-155-T01](#f-155-t01), [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01), [F-158-T01](#f-158-t01) | 🤖 | — | — |
-
-💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
-
-| | |
-|---|---|
-| **Issue** | Owner decision 2026-11-27 ("yep"), to be built after the 12b/26b night evaluations ([F-126-T06](work/records/F-126.md), [F-126-T07](work/records/F-126.md)). Today only Misato may use cloud (`roles.misato.route`), the Consultant is local-only by design (`roles.consultant` has a model, no route), one `models.cloud.model` (default claude-opus-5-5) serves all, and there is no automatic fallback. Wanted: each role (Misato, Consultant) local or cloud with its own model: a local Ollama model, or a cloud Claude model chosen among Haiku 5.5, Sonnet 5.5 and Opus 5.5. Casper stays local always (it sees the action arguments); that rule is kept and tested. Owner addition 2026-11-27: each route also carries its model parameters ([F-154-T05](work/records/F-154.md)): for cloud Claude models the effort level (low, medium, high, xhigh, max; defaults Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high), no temperature or top_p because current Claude models no longer accept them; for local Ollama models thinking on or off, reply cap (num_predict), context size and temperature where the model honours it; defaults from the Gauntlet nights (F-126-T06, F-126-T07), each parameter with its reason. |
-| **Reproduce** | `nerv models` shows one cloud model for every role; `nerv models set consultant MODEL` accepts only a local model; a role cannot be cloud with its own model. |
-| **Check** | Roles accept route and model per role for Misato and Consultant; the three cloud models are selectable by name; Casper refuses a cloud route with a clear error; the Consultant on cloud sends only what its stated rule allows (F-154-T02 names it, F-156 enforces it); no silent fallback between routes; Italian consultant cases pass on the chosen routes; each parameter has a recorded reason and an evidence-based default, and a cloud route refuses temperature and top_p; tests came first. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-154-t01"></a>F-154-T01 — Test first: roles take a route and a model each; Casper stays local | 1.25 h | 0 h | 1.25 h | Planned | — | [F-154-T02](#f-154-t02), [F-154-T05](#f-154-t05), [F-155-T01](#f-155-t01) |
-| 🟡 Medium | <a id="f-154-t02"></a>F-154-T02 — Resolve each role to its own route at run time; state what the Consultant may send | 1.5 h | 0 h | 1.5 h | Planned | [F-154-T01](#f-154-t01) | [F-154-T03](#f-154-t03), [F-154-T04](#f-154-t04), [F-158-T01](#f-158-t01) |
-| 🟢 Small | <a id="f-154-t03"></a>F-154-T03 — Choose roles and cloud models from the CLI and the dashboard picker | 1 h | 0 h | 1 h | Planned | [F-154-T02](#f-154-t02) | [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01) |
-| 🟢 Small | <a id="f-154-t04"></a>F-154-T04 — Italian cases for the Consultant and cloud-routed chat | 1 h | 0 h | 1 h | Planned | [F-154-T02](#f-154-t02) | — |
-| 🟡 Medium | <a id="f-154-t05"></a>F-154-T05 — Per-route model parameters, each with its reason and an evidence-based default | 1.25 h | 0 h | 1.25 h | Planned | [F-154-T01](#f-154-t01), [F-126-T06](#f-126-t06), [F-126-T07](#f-126-t07) | — |
-| 🔴 Large | **Total** | 6 h | 0 h (0 of 5 steps recorded) | 6 h | 0 of 5 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-154.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) |
 | Opened | 2026-11-27 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |

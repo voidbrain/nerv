@@ -104,8 +104,8 @@ export const HELP_GROUPS: HelpGroup[] = [
         args: '[set|cloud|key]',
         about: 'Which model plays each role',
         usage: [
-          'models | models set misato MODEL | models set misato cloud [MODEL]',
-          'models set casper MODEL | models set consultant MODEL|off',
+          'models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus]',
+          'models set casper MODEL | models set consultant off',
           'models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
         ],
       },

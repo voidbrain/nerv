@@ -4,7 +4,7 @@
   "parent": "F-154",
   "title": "Per-route model parameters, each with its reason and an evidence-based default",
   "goal": "Each role route carries only the parameters its engine accepts, and every parameter has a recorded reason and a default from Gauntlet evidence",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Cloud Claude models: effort level low, medium, high, xhigh or max (defaults: Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high); temperature and top_p are not accepted by current Claude models, so config validation refuses them for a cloud route and the picker never shows them (test first)",
     "Local Ollama models: thinking on or off, reply cap (num_predict), context size (num_ctx), temperature where the model honours it; unset means the engine default",
@@ -43,9 +43,9 @@
   "effort": {
     "size": "medium",
     "estimate": "1.25 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 1.25,
+    "basis": "Estimated 2026-11-27 from the planned code paths. No actual: a continuation session cannot tell when the step started.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0,
     "baselineAgentHours": 1.25,
     "estimateAgentHours": 1.25
   }
