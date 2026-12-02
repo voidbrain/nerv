@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-090-T07",
+  "parent": "F-090",
+  "title": "Coding job as an EVA job: approval card, ledger, per-model budget, resume",
+  "goal": "A coding job starts only after the owner approves and leaves a ledger trail",
+  "status": "planned",
+  "acceptance": [
+    "Starting a job shows an approval card (repo, step, agent, model, limits); on approval an EVA job runs the adapter in a fresh worktree; result, tokens and cost go to the ledger; the per-model concurrency budget (src/model-budget.ts) applies; a session limit hands the job to the F-090-T04 resume path",
+    "A join test across the gate, the job runner and the adapter (fake binary)"
+  ],
+  "dependsOn": [
+    "F-090-T06"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/decisions/**",
+    "docs/work/records/F-090.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm test",
+    "npm run check:fast; final applicable CI"
+  ],
+  "escalation": [
+    "A change of gate class, data leaving the base, or a material effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 906,
+      "note": "plan"
+    }
+  ]
+}

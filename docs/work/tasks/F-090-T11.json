@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-090-T11",
+  "parent": "F-090",
+  "title": "Job view data: PR status, checks, comments, diff, changed docs and file tree",
+  "goal": "The dashboard can show what a job changed",
+  "status": "planned",
+  "acceptance": [
+    "A read API per job: PR number and state, checks, review comments, the diff, changed Markdown rendered as HTML (sanitised), and the worktree file tree; GitHub read through the owner's gh login, read-only",
+    "Tests with a fake gh"
+  ],
+  "dependsOn": [
+    "F-090-T07"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/decisions/**",
+    "docs/work/records/F-090.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm test",
+    "npm run check:fast; final applicable CI"
+  ],
+  "escalation": [
+    "A change of gate class, data leaving the base, or a material effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 906,
+      "note": "plan"
+    }
+  ]
+}
