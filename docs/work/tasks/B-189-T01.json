@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-189-T01",
+  "parent": "B-189",
+  "title": "Let the whole-solution work_graph structured answer ride one tools reply",
+  "goal": "The Workshop reads the coordinator's ~1.6 MB whole-solution work_graph answer (841 nodes, cross-repo edges included) instead of 'work_graph sent no structured answer', by raising only the tools structured-reply bound to 4 MiB",
+  "status": "implemented",
+  "acceptance": [
+    "A join test committed first fails without the fix: a fake coordinator serving the ~1.6 MB structured answer through the real tools process and GET /api/live-index/graph returns state ready with all 841 nodes and the cross-repo edges, not 'work_graph sent no structured answer'",
+    "A browser test committed first fails without the fix: the Workshop renders 841 nodes, passes axe and falls back to the text list at 320 px with no horizontal overflow",
+    "Only the tools reply bound is raised (MAX_TOOL_REPLY_BYTES = 4 MiB); requests, the browser/worker WebSockets and the brain/nervous replies keep MAX_FRAME_BYTES (65536); the coordinator is untouched and both tests pass without edit"
+  ],
+  "resources": [
+    "src/rpc.ts",
+    "src/tools-process.ts",
+    "src/process-client.ts",
+    "test/fixtures/big-work-graph.ts",
+    "test/work-graph.test.ts",
+    "test/work-graph.browser.mjs",
+    "docs/work/records/B-189.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": ["bounded-edit", "regression-design"],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "node --test test/work-graph.browser.mjs",
+    "npm run test:coverage && node tools/coverage-table.mjs --check"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-02 at agent speed: live measurement, one shared fixture, a join and a browser test, a three-line bound raise and the record. Not a measurement. 2026-12-02: failing tests committed first (7ae2bd7b), then the tools-only 4 MiB reply bound (429c2ec3); both pass without edit. No actual: a fresh session cannot tell when the step started.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [],
+  "privacy": "Neutral invented fixtures only; the live coordinator read was read-only and no personal data, tokens or private reports are in Git.",
+  "escalation": ["A material scope or effort increase goes to the owner"],
+  "prs": []
+}

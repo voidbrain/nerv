@@ -30,6 +30,7 @@ import { validatePrintsConfig, type PrintsConfig } from './print-transfer.ts';
 import { validatePersonas, type PersonaConfig } from './persona.ts';
 import { validateBrowserConfig, type BrowserConfig } from './browser-control.ts';
 import { validateAppWorkflowConfig, type AppWorkflowConfig } from './app-workflow.ts';
+import { validateSolutionConfig, type SolutionConfig } from './solution-order-job.ts';
 import { validateVapidSubject } from './push.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
@@ -46,6 +47,8 @@ export interface Config {
   /** B-134: the VAPID subject Web Push sends (default: the project URL). */
   push?: { subject: string };
   kaji?: { root: string; rootBinding?: true; offers?: string[]; seats?: Record<string, 'shadow' | 'veto' | 'off'> };
+  /** F-090-T07: repositories a coding job may run in (each in its own worktree). */
+  codingRepos?: { id: string; localPath: string; defaultBranch: string }[];
   pilots?: Pilot[];
   tools?: ToolsConfig;
   watch?: WatchConfig;
@@ -64,6 +67,8 @@ export interface Config {
   browser?: BrowserConfig;
   /** F-094-T02: folders app workflows may open from and save to. */
   appWorkflow?: AppWorkflowConfig;
+  /** F-150: the coordinator checkout the solution-order reorder job runs against. */
+  solution?: SolutionConfig;
   /** B-128: the address a phone opens for pairing QR codes, when this machine's tailnet name is not the one. */
   phone?: { url: string };
 }
@@ -156,6 +161,7 @@ export function readConfig(home: string): Config {
   if ('packs' in raw) config.packs = validatePacksConfig(raw.packs);
   if ('browser' in raw) config.browser = validateBrowserConfig(raw.browser);
   if ('appWorkflow' in raw) config.appWorkflow = validateAppWorkflowConfig(raw.appWorkflow);
+  if ('solution' in raw) config.solution = validateSolutionConfig(raw.solution);
   if ('phone' in raw) config.phone = validatePhone(raw.phone);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;
@@ -233,6 +239,25 @@ export function readConfig(home: string): Config {
         ? { seats: k.seats as Record<string, 'shadow' | 'veto' | 'off'> }
         : {}),
     };
+  }
+  if ('codingRepos' in raw) {
+    const list = raw.codingRepos;
+    const ok = (r: unknown): r is { id: string; localPath: string; defaultBranch: string } =>
+      !!r &&
+      typeof r === 'object' &&
+      !Array.isArray(r) &&
+      Object.keys(r).every((k) => k === 'id' || k === 'localPath' || k === 'defaultBranch') &&
+      typeof (r as Record<string, unknown>).id === 'string' &&
+      /^[a-z0-9][a-z0-9-]{0,39}$/.test((r as Record<string, string>).id) &&
+      typeof (r as Record<string, unknown>).localPath === 'string' &&
+      (r as Record<string, string>).localPath.startsWith('/') &&
+      typeof (r as Record<string, unknown>).defaultBranch === 'string' &&
+      /^[A-Za-z0-9._/-]{1,100}$/.test((r as Record<string, string>).defaultBranch);
+    if (!Array.isArray(list) || !list.every(ok) || new Set(list.map((r) => r.id)).size !== list.length)
+      throw new Error(
+        'Invalid codingRepos: a list of {"id": short lowercase name, "localPath": absolute path, "defaultBranch": "main"} with unique ids.',
+      );
+    config.codingRepos = list.map((r) => ({ id: r.id, localPath: r.localPath, defaultBranch: r.defaultBranch }));
   }
   if ('brief' in raw) {
     const b = raw.brief as Record<string, unknown>;

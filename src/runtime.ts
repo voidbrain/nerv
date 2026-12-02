@@ -69,6 +69,8 @@ import {
 } from './runtime-tools.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import type { LiveIndexGraphQuery, LiveIndexGraphView, LiveIndexView } from './live-index.ts';
+import { proposeSolutionOrder, readSolutionOrder } from './solution-order-job.ts';
+import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import {
   remoteOutcomeText,
   type ActReply,
@@ -671,6 +673,20 @@ export class Runtime implements StoreApi {
   }
   liveIndexGraph(query?: LiveIndexGraphQuery): Promise<LiveIndexGraphView> {
     return readLiveIndexGraph({ home: this.home, toolsProcess: () => this.toolsProcess() }, query);
+  }
+  /** F-150: the solution order, read by the coordinator's reorder job on config.json `solution.checkout`. */
+  async liveIndexOrder(): Promise<SolutionOrderView> {
+    const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
+    return checkout ? readSolutionOrder({ checkout }) : { state: 'not-set-up' };
+  }
+  async proposeOrder(input: unknown): Promise<OrderProposal> {
+    const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
+    if (!checkout)
+      throw new Error(
+        'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
+      );
+    const { refs, base, deps } = parseReorderRequest(input);
+    return proposeSolutionOrder({ checkout, refs, base, deps });
   }
   private externalCache?: ExternalToolsCache;
   /**

@@ -11,6 +11,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer, type LiveIndexGraphView, type WorkGraphNode } from '../src/live-index.ts';
 import { Runtime } from '../src/runtime.ts';
 import { layoutWorkGraph } from '../web/src/work-graph-layout.ts';
+import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
 const LABEL = { type: 'string' };
@@ -300,4 +301,94 @@ test('F-160-T02: layoutWorkGraph places nodes deterministically in swimlanes and
     byRepo.lanes.map((l) => l.id),
     ['alpha', 'beta'],
   );
+});
+
+// B-189: the whole-solution answer (~1.6 MB, 841 nodes) is far past the old ~31 KB structured cap, so the tools
+// process dropped it and the Workshop read "work_graph sent no structured answer". Across the real join (CLI read
+// grant -> tools process -> GET /api/live-index/graph) the oversized structured answer must arrive whole, cross-repo
+// edges included, so the Workshop renders the graph instead of erroring.
+test('B-189: a ~1.6 MB whole-solution work_graph answer rides one tools reply and the Workshop reads it', async () => {
+  const big = makeBigGraph();
+  const bigBytes = Buffer.byteLength(JSON.stringify(big));
+  assert.ok(bigBytes > 1_500_000, `the fixture is whole-solution scale (${bigBytes} bytes)`);
+  assert.equal(big.nodes.length, BIG_NODE_COUNT);
+  const home = mkdtempSync(join(tmpdir(), 'nerv-wg-big-'));
+  const calls: { name: string; args: Record<string, unknown> }[] = [];
+  const body = (req: IncomingMessage) =>
+    new Promise<string>((done) => {
+      let raw = '';
+      req.on('data', (d) => (raw += d)).on('end', () => done(raw));
+    });
+  const idx: Server = createServer((req, res) => {
+    void (async () => {
+      if (req.url !== '/mcp' || req.method !== 'POST') {
+        res.statusCode = 404;
+        return res.end();
+      }
+      const m = JSON.parse(await body(req)) as {
+        id?: number;
+        method: string;
+        params?: { name?: string; arguments?: Record<string, unknown> };
+      };
+      if (m.id === undefined) {
+        res.statusCode = 202;
+        return res.end();
+      }
+      const json = (result: unknown) => {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
+      };
+      if (m.method === 'initialize')
+        return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'index' } });
+      if (m.method === 'tools/list') return json({ tools: TOOLS });
+      calls.push({ name: m.params!.name!, args: m.params!.arguments ?? {} });
+      // The coordinator sends the answer as text and as structuredContent; the card reads the structured one whole.
+      json({ content: [{ type: 'text', text: JSON.stringify(big) }], structuredContent: big });
+    })();
+  });
+  await new Promise<void>((done) => idx.listen(0, '127.0.0.1', done));
+  const idxUrl = `http://127.0.0.1:${(idx.address() as { port: number }).port}/mcp`;
+  let r: Runtime | undefined;
+  let server: Server | undefined;
+  try {
+    assert.equal((await runCli(home, 'init')).status, 0);
+    r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    await r.ready();
+    const tok = 't'.repeat(32);
+    server = makeServer(r, tok);
+    await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as { port: number };
+    assert.equal((await runCli(home, 'tools', 'add', 'coordinator', idxUrl)).status, 0);
+    assert.equal((await runCli(home, 'tools', 'grant', 'coordinator/work_graph')).status, 0);
+
+    const res = await fetch(`http://127.0.0.1:${port}/api/live-index/graph`, {
+      headers: { authorization: 'Bearer ' + tok },
+    });
+    assert.equal(res.status, 200);
+    const view = (await res.json()) as LiveIndexGraphView;
+    assert.equal(view.state, 'ready', JSON.stringify(view).slice(0, 300));
+    if (view.state !== 'ready') return;
+    assert.equal(view.graph.nodes.length, BIG_NODE_COUNT, 'every node arrives, none dropped');
+    assert.equal(view.graph.edges.length, big.edges.length, 'every edge arrives');
+    assert.equal(
+      view.graph.edges.filter((e) => e.crossRepo).length,
+      big.edges.filter((e) => e.crossRepo).length,
+      'cross-repo edges survive (a per-repo fan-out would drop them)',
+    );
+    assert.ok(
+      calls.some((c) => c.name === 'work_graph'),
+      'the tools process called work_graph',
+    );
+  } finally {
+    if (server) {
+      server.close();
+      server.closeAllConnections();
+    }
+    await r?.close();
+    await new Promise<void>((done) => {
+      idx.close(() => done());
+      idx.closeAllConnections();
+    });
+    rmSync(home, { recursive: true, force: true });
+  }
 });

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-163-T01",
+  "parent": "F-163",
+  "title": "PWA base fallback and base switcher",
+  "goal": "The phone keeps working when its base is off",
+  "status": "planned",
+  "acceptance": [
+    "Owner request 2026-12-02.",
+    "The installed PWA knows the known bases (the Kaji registry order), tries the configured base first and falls back to the first reachable base when its base is off, saying which base it is on",
+    "The base switcher lists the known bases and switches explicitly; the owner's choice is remembered per device",
+    "Pairing across bases is kept safe: the phone may only see what the target base's pairing already allows",
+    "A committed failing browser test first (two invented bases, one off); no real model runs"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-163.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "accessibility",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed; the Kaji registry and the dashboard shell are read for the plan. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  }
+}
