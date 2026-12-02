@@ -4,7 +4,7 @@
   "parent": "F-090",
   "title": "Agent adapters: claude, codex and opencode runners with fake binaries",
   "goal": "NERV can run each coding agent headless and read its result",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A committed failing test first with fake agent binaries: argv built exactly as the design says, output parsed into tests passed, summary, tokens and cost; timeout and cancel kill the process tree; a missing binary or login is a named setup error",
     "Binds the CodingJobAgentRunner of src/coding-job.ts; no real agent is run in tests"
@@ -44,6 +44,9 @@
     {
       "pr": 906,
       "note": "plan"
+    },
+    {
+      "pr": 907
     }
   ]
 }
