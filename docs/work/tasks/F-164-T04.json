@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-164-T04",
+  "parent": "F-164",
+  "title": "Select several steps on the graph and prioritise them",
+  "goal": "The owner picks steps across rows and columns and asks to prioritise them in one go",
+  "status": "planned",
+  "acceptance": [
+    "Click and keyboard multi-select, a visible selection, \"prioritise these\" producing the same reorder proposal and Orange card as the Order tab; refuses an order that contradicts a dependency, in plain words"
+  ],
+  "dependsOn": [
+    "F-164-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "prs": [
+    {
+      "pr": 925,
+      "note": "plan"
+    }
+  ]
+}
