@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-196-T01",
+  "parent": "B-196",
+  "title": "PR commands find gh in known tool folders; a missing gh is a plain message",
+  "goal": "An approved reorder or coding-job PR opens from a service whose PATH lacks Homebrew",
+  "status": "implemented",
+  "acceptance": [
+    "A committed failing test first; the fix never edits that test to pass",
+    "gh found in a known tool folder missing from PATH; a missing gh gives a plain setup message, never ENOENT"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "src/action-failure.ts",
+    "test/coding-job.test.ts",
+    "docs/work/records/B-196.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "node --test test/coding-job.test.ts"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0.75,
+    "baselineAgentHours": 0.75,
+    "estimateAgentHours": 0.75
+  }
+}

@@ -67,27 +67,39 @@ export interface CodingJobPushResult {
   prUrl: string;
 }
 
+/** B-196: where the GitHub CLI and git usually live when a service manager's PATH does not list them. */
+export const TOOL_DIRS: readonly string[] = ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin'];
+
 /**
- * B-192: the environment for git and gh commands NERV runs for PRs: NERV's own node directory first on PATH, so a
- * repository hook that runs `node` (the harness push guard) works under a service manager whose PATH has no node.
+ * B-192, B-196: the environment for git and gh commands NERV runs for PRs: NERV's own node directory first on PATH, so a
+ * repository hook that runs `node` (the harness push guard) works under a service manager whose PATH has no node, and
+ * the known tool folders that exist after it, so `gh` is found when the service's PATH lacks Homebrew.
  */
-export function gitCommandEnv(): NodeJS.ProcessEnv {
-  const path = process.env.PATH;
-  return { ...process.env, PATH: path ? dirname(process.execPath) + delimiter + path : dirname(process.execPath) };
+export function gitCommandEnv(toolDirs: readonly string[] = TOOL_DIRS): NodeJS.ProcessEnv {
+  const listed = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
+  const extra = toolDirs.filter((d) => !listed.includes(d) && existsSync(d));
+  return { ...process.env, PATH: [dirname(process.execPath), ...listed, ...extra].join(delimiter) };
 }
 
-function defaultPrOpener(opts: {
-  worktreePath: string;
-  branch: string;
-  baseBranch: string;
-  title: string;
-  body: string;
-}): string {
-  return execFileSync(
-    'gh',
-    ['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title, '--body', opts.body],
-    { cwd: opts.worktreePath, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env: gitCommandEnv() },
-  ).trim();
+/** B-196: what the owner reads when the GitHub CLI cannot be found. */
+export const GH_MISSING =
+  'The GitHub CLI (gh) is not installed or not found on this Mac, so the pull request could not be opened.';
+
+/** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
+export function defaultPrOpener(
+  opts: { worktreePath: string; branch: string; baseBranch: string; title: string; body: string },
+  toolDirs: readonly string[] = TOOL_DIRS,
+): string {
+  try {
+    return execFileSync(
+      'gh',
+      ['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title, '--body', opts.body],
+      { cwd: opts.worktreePath, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env: gitCommandEnv(toolDirs) },
+    ).trim();
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
+    throw e;
+  }
 }
 
 /**
