@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-090-T08",
+  "parent": "F-090",
+  "title": "Start a coding job from chat and the CLI",
+  "goal": "The owner starts a job in Italian or English",
+  "status": "planned",
+  "acceptance": [
+    "CLI `nerv job start <repo> <step-id> --agent claude|codex|opencode [--model M]`; chat phrases such as \"fai F-153-T06 con opencode\" and \"start F-153-T06 with codex\" become the same approval card; an ambiguous phrase asks, never guesses",
+    "Tests with Italian and English phrases"
+  ],
+  "dependsOn": [
+    "F-090-T07"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/decisions/**",
+    "docs/work/records/F-090.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm test",
+    "npm run check:fast; final applicable CI"
+  ],
+  "escalation": [
+    "A change of gate class, data leaving the base, or a material effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  }
+}
