@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-164-T12",
+  "parent": "F-164",
+  "title": "Assignment, parallel queues, Parked and \"I'm on it\"",
+  "goal": "Work runs in parallel without the owner splitting it by project",
+  "status": "planned",
+  "acceptance": [
+    "Assign to claude, codex, gemini or opencode-local; otherwise a runner proposed from evidence that waits for the owner's OK",
+    "N queues (one setting); never two jobs in one repository except docs-only steps; a step waiting on a prerequisite in another queue shows it and its queue takes the next ready step; Add to new queue and Move to queue N; Parked excluded from queues and prioritising, dependents shown blocked, unpark returns as not ranked; queues and Parked in the coordinator's order file through the reorder PR"
+  ],
+  "dependsOn": [
+    "F-164-T04"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 4,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 4
+  }
+}
