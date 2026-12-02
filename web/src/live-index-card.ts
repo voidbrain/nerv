@@ -1,8 +1,15 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { liveIndexAgeMinutes, type LiveIndexGraphView, type LiveIndexView } from '../../src/live-index.ts';
+import {
+  orderDepsFromGraph,
+  reorderOutcome,
+  type OrderProposal,
+  type SolutionOrderView,
+} from '../../src/solution-order.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
+import { SortableList, type SortableItem } from './sortable-list.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
@@ -14,11 +21,12 @@ const READ_EVERY_MS = 5 * 60_000;
 /**
  * F-147 & F-160: the coordinator's live index on the dashboard: the owner's turn across every project (List view),
  * and the Workshop dependency graph in swimlanes with critical path, slack, filters, and Eva skill-tree skin
- * (`GET /api/live-index` and `GET /api/live-index/graph`).
+ * (`GET /api/live-index` and `GET /api/live-index/graph`). F-150: the Order view reorders the solution order in the
+ * mirrored bricks sortable list; Save proposes it and opens the reorder PR behind the owner's Orange approval card.
  */
 @Component({
   selector: 'nerv-live-index-card',
-  imports: [Panel, WorkGraphView],
+  imports: [Panel, WorkGraphView, SortableList],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
       <span panel-meta class="meta">
@@ -51,6 +59,17 @@ const READ_EVERY_MS = 5 * 60_000;
           (click)="switchTab('graph')"
         >
           {{ eva() ? t().wgTabGraphEva : t().wgTabGraph }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.active]="tab() === 'order'"
+          [attr.aria-selected]="tab() === 'order'"
+          data-testid="li-tab-order"
+          (click)="switchTab('order')"
+        >
+          {{ t().liTabOrder }}
         </button>
       </div>
 
@@ -113,7 +132,7 @@ const READ_EVERY_MS = 5 * 60_000;
             }
           </ul>
         }
-      } @else {
+      } @else if (tab() === 'graph') {
         <div role="status" aria-live="polite" data-testid="wg-status">
           @switch (graphView()?.state) {
             @case (undefined) {
@@ -209,6 +228,59 @@ const READ_EVERY_MS = 5 * 60_000;
             (groupByChange)="groupBy.set($event)"
           />
         }
+      } @else {
+        <div role="status" aria-live="polite" data-testid="li-order-status">
+          @switch (orderView()?.state) {
+            @case (undefined) {
+              <p class="meta">{{ orderProblem() || t().liOrderLoading }}</p>
+            }
+            @case ('failed') {
+              <p class="warn">{{ t().liOrderFailed }} {{ orderReason() }}</p>
+            }
+            @case ('not-set-up') {
+              <p>{{ t().liOrderNotSetUp }}</p>
+              <pre><code>{{ orderSetupHint }}</code></pre>
+            }
+          }
+          @if (saveState() === 'saving') {
+            <p class="meta">{{ t().liOrderSaving }}</p>
+          }
+          @if (saveState() === 'waiting') {
+            <p class="meta">{{ t().liOrderWaiting }}</p>
+          }
+          @if (saveState() === 'done') {
+            <p>
+              <a data-testid="li-order-pr" [href]="prUrl()" target="_blank" rel="noopener">{{ t().liOrderPr }}</a>
+            </p>
+          }
+          @if (saveState() === 'error') {
+            <p class="warn">{{ saveStale() ? t().liOrderStale : saveMessage() }}</p>
+          }
+        </div>
+        @if (orderReady()) {
+          <nerv-sortable-list
+            [items]="orderItems()"
+            [label]="t().liOrderListLabel"
+            [reorderLabel]="t().soReorder"
+            [moveUpLabel]="t().soMoveUp"
+            [moveDownLabel]="t().soMoveDown"
+            [instructions]="t().soInstructions"
+            [grabbedText]="t().soGrabbed"
+            [movedText]="t().soMoved"
+            [droppedText]="t().soDropped"
+            [cancelledText]="t().soCancelled"
+            (orderChange)="onOrderChange($event)"
+          />
+          <button
+            type="button"
+            class="save"
+            data-testid="li-order-save"
+            [disabled]="saveDisabled()"
+            (click)="saveOrder()"
+          >
+            {{ t().liOrderSave }}
+          </button>
+        }
       }
     </nerv-panel>
   `,
@@ -257,6 +329,15 @@ const READ_EVERY_MS = 5 * 60_000;
       color: var(--brand-fg);
       border-color: var(--accent);
       font-weight: 600;
+    }
+    .save {
+      margin-top: 8px;
+      padding: 4px 12px;
+      cursor: pointer;
+    }
+    .save:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
     .wg-filters {
       display: flex;
@@ -343,10 +424,30 @@ export class LiveIndexCard {
   private readonly theme = inject(ThemeService);
   protected readonly t = inject(Language).t;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
-  protected readonly tab = signal<'list' | 'graph'>('list');
+  protected readonly tab = signal<'list' | 'graph' | 'order'>('list');
   protected readonly groupBy = signal<WorkGraphGroupBy>('lane');
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
+  protected readonly orderView = signal<SolutionOrderView | null>(null);
+  protected readonly orderProblem = signal('');
+  protected readonly orderReading = signal(false);
+  protected readonly order = signal<readonly string[]>([]);
+  /** The order Save compares against: what was loaded, or what the last approved PR carried. */
+  protected readonly orderBaseline = signal<readonly string[]>([]);
+  protected readonly orderBase = signal('');
+  protected readonly saveState = signal<'idle' | 'saving' | 'waiting' | 'done' | 'error'>('idle');
+  protected readonly saveMessage = signal('');
+  protected readonly saveStale = signal(false);
+  protected readonly prUrl = signal('');
+  protected readonly orderSetupHint = '"solution": {"checkout": "/path/to/coordinator"}';
+  private pending: {
+    sortieId: string;
+    actionId: string;
+    approvalId: string;
+    refs: readonly string[];
+    after: number;
+  } | null = null;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
   protected readonly filterArea = signal('');
@@ -389,11 +490,34 @@ export class LiveIndexCard {
     const v = this.graphView();
     return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
   });
+  protected readonly orderReady = computed(() => {
+    const v = this.orderView();
+    return v?.state === 'ready' ? v : null;
+  });
+  protected readonly orderReason = computed(() => {
+    const v = this.orderView();
+    return v && 'reason' in v ? v.reason : '';
+  });
+  protected readonly orderItems = computed<SortableItem[]>(() =>
+    (this.orderReady()?.refs ?? []).map((r) => ({ id: r.ref, label: r.ref, ...(r.note ? { detail: r.note } : {}) })),
+  );
+  protected readonly saveDisabled = computed(() => {
+    const state = this.saveState();
+    return (
+      !this.orderReady() ||
+      this.order().join('\u0000') === this.orderBaseline().join('\u0000') ||
+      state === 'saving' ||
+      state === 'waiting'
+    );
+  });
 
   constructor() {
     void this.read();
-    const timer = setInterval(() => void this.refresh(), READ_EVERY_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      this.stopPolling();
+    });
   }
 
   protected kind(ownerKind: string): string {
@@ -401,9 +525,10 @@ export class LiveIndexCard {
     return ownerKind === 'decision' ? t.liDecision : ownerKind === 'both' ? t.liBoth : t.liProcedure;
   }
 
-  protected switchTab(next: 'list' | 'graph'): void {
+  protected switchTab(next: 'list' | 'graph' | 'order'): void {
     this.tab.set(next);
     if (next === 'graph' && !this.graphView()) void this.readGraph();
+    if (next === 'order' && !this.orderView()) void this.readOrder();
   }
 
   protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', ev: Event): void {
@@ -415,9 +540,13 @@ export class LiveIndexCard {
     void this.readGraph();
   }
 
-  protected async refresh(): Promise<void> {
+  /** Refresh reads the current tab; the periodic read (force false) never discards unsaved moves or a waiting card. */
+  protected async refresh(force = true): Promise<void> {
     await this.read();
     if (this.tab() === 'graph') await this.readGraph();
+    const settled =
+      this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
+    if (this.tab() === 'order' && (force || settled)) await this.readOrder();
   }
 
   protected async read(): Promise<void> {
@@ -457,6 +586,149 @@ export class LiveIndexCard {
       this.graphProblem.set(e instanceof Error ? e.message : 'Request failed');
     } finally {
       this.graphReading.set(false);
+    }
+  }
+
+  protected async readOrder(): Promise<void> {
+    if (this.orderReading()) return;
+    this.orderReading.set(true);
+    try {
+      const v = (await this.session.request('live-index/order')) as SolutionOrderView;
+      this.orderView.set(v);
+      this.orderProblem.set('');
+      if (v.state === 'ready') {
+        const ids = v.refs.map((r) => r.ref);
+        this.order.set(ids);
+        this.orderBaseline.set(ids);
+        this.orderBase.set(v.base);
+      }
+    } catch (e) {
+      this.orderView.set(null);
+      this.orderProblem.set(e instanceof Error ? e.message : 'Request failed');
+    } finally {
+      this.orderReading.set(false);
+    }
+  }
+
+  protected onOrderChange(ids: readonly string[]): void {
+    this.order.set(ids);
+    if (this.saveState() === 'done' || this.saveState() === 'error') {
+      this.saveState.set('idle');
+      this.saveMessage.set('');
+      this.prUrl.set('');
+    }
+  }
+
+  /** F-150 decision (b): propose against the loaded base, then open the PR behind the owner's Orange card. */
+  protected async saveOrder(): Promise<void> {
+    if (this.saveDisabled()) return;
+    const refs = [...this.order()];
+    const base = this.orderBase();
+    this.saveState.set('saving');
+    this.saveMessage.set('');
+    this.saveStale.set(false);
+    this.prUrl.set('');
+    try {
+      const deps = await this.depsForOrder(refs);
+      const proposal = (await this.session.request('live-index/order/propose', {
+        method: 'POST',
+        body: JSON.stringify({ refs, base, deps }),
+      })) as OrderProposal;
+      if (!proposal.ok) {
+        this.failSave(proposal.message, proposal.stale);
+        return;
+      }
+      const act = (await this.session.request('actions', {
+        method: 'POST',
+        body: JSON.stringify({
+          request: proposal.title ?? 'Reorder the solution order',
+          tool: 'solution.reorder_pr',
+          args: { refs, base, deps },
+          stage: 'production',
+        }),
+      })) as {
+        outcome: string;
+        sortieId: string;
+        actionId: string;
+        approvalId?: string;
+        reason?: string;
+        result?: { prUrl?: string };
+      };
+      if (act.outcome === 'grant' && typeof act.result?.prUrl === 'string') {
+        this.finishSave(act.result.prUrl, refs);
+        return;
+      }
+      if (act.outcome === 'approval' && act.approvalId) {
+        this.pending = { sortieId: act.sortieId, actionId: act.actionId, approvalId: act.approvalId, refs, after: 0 };
+        this.saveState.set('waiting');
+        this.startPolling();
+        return;
+      }
+      this.failSave(act.reason ?? 'the reorder was refused', false);
+    } catch (e) {
+      this.failSave(e instanceof Error ? e.message : 'Request failed', false);
+    }
+  }
+
+  /** The dependency edges the job checks, from an unfiltered work_graph read; without one the job keeps its no-edges behaviour. */
+  private async depsForOrder(refs: readonly string[]): Promise<Record<string, string[]>> {
+    try {
+      const g = (await this.session.request('live-index/graph')) as LiveIndexGraphView;
+      return g.state === 'ready' ? orderDepsFromGraph(g.graph.nodes, refs) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private failSave(message: string, stale: boolean): void {
+    this.stopPolling();
+    this.pending = null;
+    this.saveState.set('error');
+    this.saveStale.set(stale);
+    this.saveMessage.set(message);
+    if (stale) void this.readOrder();
+  }
+
+  private finishSave(prUrl: string, refs: readonly string[]): void {
+    this.stopPolling();
+    this.pending = null;
+    this.prUrl.set(prUrl);
+    this.orderBaseline.set(refs);
+    this.saveState.set('done');
+  }
+
+  private startPolling(): void {
+    this.stopPolling();
+    this.pollTimer = setInterval(() => void this.pollOutcome(), 3000);
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer !== null) clearInterval(this.pollTimer);
+    this.pollTimer = null;
+  }
+
+  private async pollOutcome(): Promise<void> {
+    const p = this.pending;
+    if (!p || this.saveState() !== 'waiting') return;
+    try {
+      const events = (await this.session.request(`sorties/${p.sortieId}/events?after=${p.after}`)) as {
+        sequence: number;
+        kind: string;
+        actionId: string | null;
+        payload: unknown;
+      }[];
+      if (events.length) p.after = Math.max(...events.map((e) => e.sequence));
+      const outcome = reorderOutcome(events, p.actionId, p.approvalId);
+      if (outcome.state === 'done') this.finishSave(outcome.prUrl, p.refs);
+      else if (outcome.state === 'failed') this.failSave(outcome.message, outcome.stale);
+      else if (outcome.state === 'rejected' || outcome.state === 'expired') {
+        this.stopPolling();
+        this.pending = null;
+        this.saveState.set('error');
+        this.saveMessage.set(outcome.state === 'rejected' ? this.t().liOrderRejected : this.t().liOrderExpired);
+      }
+    } catch {
+      /* A failed poll keeps the card waiting; the next one retries. */
     }
   }
 }
