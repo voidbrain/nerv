@@ -12,7 +12,15 @@ export const MAX_CHILD_REQUESTS = 32;
 const STDERR_TAIL_CHARS = 4000;
 const STDERR_TAIL_LINES = 8;
 import { randomUUID } from 'node:crypto';
-import { MAX_FRAME_BYTES, READY, validateParams, authorize, type Method, RpcFault } from './rpc.ts';
+import {
+  MAX_FRAME_BYTES,
+  MAX_TOOL_REPLY_BYTES,
+  READY,
+  validateParams,
+  authorize,
+  type Method,
+  RpcFault,
+} from './rpc.ts';
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
@@ -94,7 +102,9 @@ export class ProcessClient {
       if (!pending) return;
       clearTimeout(pending.timer);
       this.pending.delete(reply.id);
-      if (Buffer.byteLength(JSON.stringify(reply)) > MAX_FRAME_BYTES) {
+      // B-188: a tools reply may carry a whole structured MCP answer (~1.6 MB work_graph); other roles keep the frame.
+      const replyBound = this.role === 'tools' ? MAX_TOOL_REPLY_BYTES : MAX_FRAME_BYTES;
+      if (Buffer.byteLength(JSON.stringify(reply)) > replyBound) {
         pending.reject(new RpcFault(-32005, 'Child response exceeds IPC bound.'));
         return;
       }

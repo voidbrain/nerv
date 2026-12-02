@@ -2,6 +2,15 @@ import { Ajv } from 'ajv';
 import { methodSchemas, type Method } from './rpc-schemas.ts';
 export { methodSchemas, type Method };
 export const MAX_FRAME_BYTES = 65536;
+/**
+ * B-188: a `tools.call` reply carries the tool's whole structured answer beside its cut text. The coordinator's
+ * `work_graph` for the whole solution is ~1.6 MB at 841 nodes (measured 770 KB of structuredContent on 2026-12-02),
+ * far past the 64 KiB frame, so the tools child's reply bound is raised to 4 MiB. Only tools replies use it: every
+ * request, the browser and worker WebSockets, and the brain/nervous replies keep MAX_FRAME_BYTES. The bound is still
+ * finite and the bytes transient (parsed, served over HTTP, freed); the tools queue holds at most MAX_CHILD_REQUESTS
+ * calls, and the live-index card reads one graph at a time, so a large reply is never multiplied without limit.
+ */
+export const MAX_TOOL_REPLY_BYTES = 4 * 1024 * 1024;
 export const MAX_RPC_CONNECTIONS = 16,
   MAX_RPC_INFLIGHT = 4;
 export interface RpcError {
