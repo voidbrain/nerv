@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 8 | 1 | 11 | 4 |
+| **This week** | 8 | 1 | 12 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 75 | 64 |
+| **Open** | 75 | 65 |
 | **Require Human 🧑** | 18 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 366.25 h agent + 27.75 h owner across 395 open steps of 75 features and 64 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 367 h agent + 27.75 h owner across 396 open steps of 75 features and 65 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5700,6 +5700,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-196"></a>[🐞 B-196](#top)
+
+**An approved reorder fails with "spawnSync gh ENOENT": the service cannot find the GitHub CLI**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: merge on green CI; then the owner re-checks a reorder from the Order tab.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-02 23:32, after B-192: the owner's two approved reorders failed with `spawnSync gh ENOENT` (the sorties' events). The launchd service's PATH has no `/opt/homebrew/bin`, so `gh pr create` is not found; B-192 only put NERV's own node first on PATH. |
+| **Reproduce** | Run the service with a PATH without Homebrew's folder and approve a reorder from the Order tab. |
+| **Check** | PR commands find `gh` (and git) in the known tool folders (`/opt/homebrew/bin`, `/usr/local/bin`, Linuxbrew) when the PATH lacks them; a missing `gh` is a plain setup message ("install the GitHub CLI and sign in"), never ENOENT; a test committed first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-196-t01"></a>B-196-T01 — PR commands find gh in known tool folders; a missing gh is a plain message | 0.75 h | 0 h | 0.75 h | Implemented; verification pending |
+| 🟢 Small | **Total** | 0.75 h | 0 h (0 of 1 steps recorded) | 0.75 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-196.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner report via the coordinator, 2026-12-03; follows [B-192](work/records/B-192.md); [#939](https://github.com/voidbrain/nerv/pull/939) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
 
 </details>
 
