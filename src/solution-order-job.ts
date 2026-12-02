@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import { pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
+import { gitCommandEnv, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
 import {
   isStaleOrderMessage,
   readOrderProposeAnswer,
@@ -104,7 +104,12 @@ export interface ReorderPrResult {
 }
 
 const git = (args: string[]) =>
-  execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
+  execFileSync('git', args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 60_000,
+    env: gitCommandEnv(),
+  });
 
 /**
  * Opens the reorder PR: re-validates the proposal at run time (the base may have changed since the card loaded it),

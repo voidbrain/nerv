@@ -4,7 +4,7 @@
   "parent": "B-192",
   "title": "A reorder PR cannot be pushed from the service: the coordinator push guard hook finds no node",
   "goal": "Git commands NERV runs for PRs (reorder, coding.push_pr, harness jobs) see NERV's own node (process.execPath's directory) first on PATH, so repository hooks run; a hook that still refuses is shown as its reason.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A committed failing test first; the fix never edits that test to pass",
     "The join test runs a push through a pre-push hook that calls `node`, with a PATH that lacks it"
