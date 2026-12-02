@@ -9,7 +9,8 @@ import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
 import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
-import { Panel, Stat } from '../ui.ts';
+import { BxStat } from '@voidbrain/bricks/components';
+import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
 
 /**
@@ -44,7 +45,7 @@ const ACCENT_KEY = {
  */
 @Component({
   selector: 'nerv-dashboard',
-  imports: [RouterLink, SignIn, Panel, Stat, LiveIndexCard, LanguagePanel, ModelsPanel, ModulesPanel],
+  imports: [RouterLink, SignIn, Panel, BxStat, LiveIndexCard, LanguagePanel, ModelsPanel, ModulesPanel],
   host: { class: 'dash', '[style]': 'theme.tokens()', '[attr.data-theme]': 'theme.choice().theme' },
   template: `
     <header class="dash-head">
@@ -95,9 +96,9 @@ const ACCENT_KEY = {
           <p role="alert" class="problem">{{ text }}</p>
         }
         <section class="glance" [attr.aria-label]="t().glance">
-          <nerv-stat [label]="t().needsYou" [value]="'' + feed.approvals().length" [detail]="t().needsYouDetail" />
-          <nerv-stat [label]="t().healthLabel" [value]="health()" [detail]="t().healthDetail" />
-          <nerv-stat [label]="t().reminders" [value]="pending()" [detail]="t().remindersDetail" />
+          <bx-stat [label]="t().needsYou" [value]="'' + feed.approvals().length" [detail]="t().needsYouDetail" />
+          <bx-stat [label]="t().healthLabel" [value]="health()" [detail]="t().healthDetail" />
+          <bx-stat [label]="t().reminders" [value]="pending()" [detail]="t().remindersDetail" />
         </section>
         <div class="cols">
           <nerv-panel [heading]="t().sortiesTitle" headingId="dash-sorties">
@@ -154,6 +155,16 @@ const ACCENT_KEY = {
       color: var(--text);
       font-family: system-ui, sans-serif;
       padding: 16px;
+    }
+    /* Bricks stat drawn with the workspace tokens, so it looks as the old nerv-stat did. */
+    bx-stat {
+      --bx-stat-bg: var(--panel2);
+      --bx-stat-fg: var(--text);
+      --bx-stat-muted: var(--muted);
+      --bx-stat-border: var(--border);
+      --bx-stat-padding: 10px 12px;
+      --bx-stat-radius: 6px;
+      --bx-line-height-tight: normal;
     }
     .dash-head {
       display: flex;
