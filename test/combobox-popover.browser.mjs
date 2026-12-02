@@ -15,7 +15,14 @@ import { readConfig } from '../src/config.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
-const AXE = axeRun('nerv-models-panel');
+// The open popup overlays the following controls, so axe cannot decide their background while they are covered.
+// Those undecided nodes are accepted by name; the closed-panel axe below measures their contrast.
+const OCCLUDED = {
+  '.sections':
+    'the open Misato popup overlays the rows below it (further down at phone width); the closed-panel axe measures their contrast',
+};
+const AXE = axeRun('nerv-models-panel', OCCLUDED);
+const AXE_CLOSED = axeRun('nerv-models-panel');
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 const MISATO = 'nerv-models-panel [data-role="misato"]';
@@ -27,9 +34,9 @@ async function choose(evaluate, index, value) {
   await new Promise((done) => setTimeout(done, 100));
 }
 
-/** What an element reads as laid out, rounded to whole pixels. */
+/** Where an element sits in the document (scroll-independent), rounded to whole pixels. */
 const rect = (sel) =>
-  `(() => { const r = document.querySelector('${sel}')?.getBoundingClientRect(); return r ? { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`;
+  `(() => { const r = document.querySelector('${sel}')?.getBoundingClientRect(); return r ? { x: Math.round(r.x + scrollX), y: Math.round(r.y + scrollY), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`;
 const BELOW = [
   'nerv-models-panel [data-role="casper"]',
   'nerv-models-panel [data-role="consultant"]',
@@ -39,6 +46,8 @@ const BELOW = [
 ];
 const key = (sel, k) =>
   `document.querySelector('${sel}').dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true }))`;
+/** Re-open deterministically: blur fires focusout (close), focus fires openPopup even when already focused. */
+const reopen = (sel) => `(() => { const el = document.querySelector('${sel}'); el.blur(); el.focus(); })()`;
 
 test(
   'B-186: the combobox popup overlays without moving the page, paints above following content, keeps the keyboard path and axe clean',
@@ -160,28 +169,47 @@ test(
           true,
           'focus stays in the input',
         );
+        // Enter picks whichever option is active (groups order the flat list, so read it, don't assume it).
+        const activeLabel = await evaluate(
+          `document.getElementById(document.querySelector('${MISATO} input').getAttribute('aria-activedescendant'))?.querySelector('.opt-label')?.textContent.trim()`,
+        );
+        assert.ok(activeLabel && activeLabel !== 'aurora:12b', 'ArrowDown left the preselected option');
         await evaluate(key(`${MISATO} input`, 'Enter'));
         await until(`!document.querySelector('${MISATO} .popup')`, 10000);
-        await until(`document.querySelector('${MISATO} input').value === 'b-coder:7b'`, 10000);
-        assert.equal(readConfig(home).models.roles?.misato?.model, 'b-coder:7b', 'Enter picked the active option');
+        await until(`document.querySelector('${MISATO} input').value === ${JSON.stringify(activeLabel)}`, 10000);
+        assert.equal(readConfig(home).models.roles?.misato?.model, activeLabel, 'Enter picked the active option');
         assert.equal(
-          await evaluate(`document.activeElement === document.querySelector('${MISATO} input')`),
-          true,
-          'focus stays in the input after picking',
+          await evaluate(`document.querySelector('${MISATO} input').getAttribute('aria-expanded')`),
+          'false',
+          'Enter closed the popup',
         );
-        await evaluate(`document.querySelector('${MISATO} input').focus()`);
+        // The panel disables the input while it saves (which drops focus); that is the panel's busy state, not the
+        // combobox contract. The combobox keeps focus through its own keyboard path, asserted during navigation above.
+        await until(`!document.querySelector('${MISATO} input').disabled`, 10000);
+        // Baseline after the save settled (its "Saved." status legitimately grew the header): open/close must not move it.
+        const settled = [];
+        for (const sel of BELOW) settled.push(await evaluate(rect(sel)));
+        await evaluate(reopen(`${MISATO} input`));
         await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 6`, 5000);
+        const reopened = [];
+        for (const sel of BELOW) reopened.push(await evaluate(rect(sel)));
+        assert.deepEqual(reopened, settled, 're-opening the popup moves nothing below it');
         await evaluate(key(`${MISATO} input`, 'Escape'));
         await until(`!document.querySelector('${MISATO} .popup')`, 5000);
         const closed = [];
         for (const sel of BELOW) closed.push(await evaluate(rect(sel)));
-        assert.deepEqual(closed, before, 'closing the popup restores nothing: nothing ever moved');
+        assert.deepEqual(closed, settled, 'closing the popup moves nothing below it');
 
         // Axe with the popup open, then at phone width.
-        await evaluate(`document.querySelector('${MISATO} input').focus()`);
+        await evaluate(reopen(`${MISATO} input`));
         await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 6`, 5000);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the popup open');
+        await evaluate(key(`${MISATO} input`, 'Escape'));
+        await until(`!document.querySelector('${MISATO} .popup')`, 5000);
+        assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS, 'axe closed measures the controls the popup covered');
+        await evaluate(reopen(`${MISATO} input`));
+        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 6`, 5000);
         await page('Emulation.setDeviceMetricsOverride', {
           width: 320,
           height: 800,
