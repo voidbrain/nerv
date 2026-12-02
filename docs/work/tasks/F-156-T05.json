@@ -4,7 +4,7 @@
   "parent": "F-156",
   "title": "Reminders category, and action arguments follow their action category",
   "goal": "A reminder text or an action detail reaches the cloud only when its own category is allowed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-02 in chat: a category for reminders (\"yes\"), and for Misato action arguments option 2: each follows its own category (reminder text = reminders, grover.* = Grover, other actions = tool results, tainted ones = tainted)",
     "A committed failing test first; the new category is denied by default and listed by nerv models cloud categories; deliberate change of the expected category list in test/cloud-privacy.test.ts",
