@@ -2,7 +2,6 @@
   "version": 1,
   "id": "B-189-T01",
   "parent": "B-189",
-<<<<<<< HEAD
   "title": "Let the whole-solution work_graph structured answer ride one tools reply",
   "goal": "The Workshop reads the coordinator's ~1.6 MB whole-solution work_graph answer (841 nodes, cross-repo edges included) instead of 'work_graph sent no structured answer', by raising only the tools structured-reply bound to 4 MiB",
   "status": "implemented",
@@ -18,26 +17,11 @@
     "test/fixtures/big-work-graph.ts",
     "test/work-graph.test.ts",
     "test/work-graph.browser.mjs",
-=======
-  "title": "Wait for the saved value before asserting it",
-  "goal": "The B-186 browser test no longer races the asynchronous save",
-  "status": "implemented",
-  "acceptance": [
-    "The failing evidence is the CI runs named in the record (the race does not reproduce on a fast machine, so no local failing test can be committed first)",
-    "The assertion is unchanged; only a bounded wait for the saved value is added before it"
-  ],
-  "resources": [
-    "test/**",
->>>>>>> origin/main
     "docs/work/records/B-189.md",
     "generated:backlog-views"
   ],
-  "capabilities": [
-    "bounded-edit",
-    "regression-design"
-  ],
+  "capabilities": ["bounded-edit", "regression-design"],
   "validation": [
-<<<<<<< HEAD
     "npm run check:fast",
     "npm test",
     "npm run build",
@@ -55,35 +39,6 @@
   },
   "dependsOn": [],
   "privacy": "Neutral invented fixtures only; the live coordinator read was read-only and no personal data, tokens or private reports are in Git.",
-=======
-    "npm run build",
-    "npm run check:fast",
-    "node --test test/mobile-viewport.browser.mjs"
-  ],
-  "effort": {
-    "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 0.25,
-    "baselineAgentHours": 0.25,
-    "estimateAgentHours": 0.25
-  },
-  "dependsOn": [],
-  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
->>>>>>> origin/main
-  "escalation": [
-    "A material scope or effort increase goes to the owner"
-  ],
-  "prs": [
-    {
-<<<<<<< HEAD
-      "pr": 910,
-      "note": "fix"
-=======
-      "pr": 911,
-      "note": "plan"
->>>>>>> origin/main
-    }
-  ]
+  "escalation": ["A material scope or effort increase goes to the owner"],
+  "prs": []
 }
