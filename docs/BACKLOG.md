@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 1 | 6 | 4 |
+| **This week** | 3 | 1 | 6 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 69 | 59 |
+| **Open** | 70 | 59 |
 | **Require Human 🧑** | 19 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 329 h agent + 26.25 h owner across 362 open steps of 69 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 332.5 h agent + 26.75 h owner across 366 open steps of 70 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4154,6 +4154,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-30 |
 | Verification | Unit/integration + browser (Chrome, axe, 320 px) · 2026-12-01 · F-161-T01 and F-161-T02 verified; owner check F-161-T03 pending |
 | Reviewed | 2026-12-01 |
+
+</details>
+
+---
+### <a id="f-163"></a>[✨ F-163](#top)
+
+**Multi-base dashboard: PWA falls back to another base, base switcher, per-base version and "update this base"**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3.5 h agent + 0.5 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-163-T01 — PWA base fallback and base switcher (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-12-02: the installed PWA should fall back to another base when its base is off (for example NERV-02 over the tailnet when NERV-01 is off), with a base switcher, the per-base version and an "update this base" button. Today the phone points at one base (`config.json` `phone.url`): when that base is off the PWA cannot load, and there is no switcher, no per-base version and no update button (searched first: B-172, F-016, F-135, F-117, F-102, F-152, none covers it). Updating a base that is not serving the dashboard needs the remote-update design, a design step that is Claude's and not yet recorded; this record covers only what this repository builds and verifies. |
+| **Reproduce** | Power off the base the installed PWA points at: the PWA shows a dead page; the dashboard has no base switcher and shows the serving base's version only. |
+| **Check** | With its base off, the PWA falls back to the first reachable known base (registry order, the configured base first) and says which base it is on; the switcher lists the known bases and the owner's choice is remembered per device; every base shows its version; "update this base" on the serving base starts the lifecycle update with an owner confirmation; a base that is not serving the dashboard shows no update button until the remote-update design lands; tests came first; the owner confirms on the phone (F-163-T04). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who |
+|---|---|---|---|---|---|---|---|:---:|
+| 🟡 Medium | <a id="f-163-t01"></a>F-163-T01 — PWA base fallback and base switcher | 2 h | 0 h | 2 h | Planned | — | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | 🤖 |
+| 🟢 Small | <a id="f-163-t02"></a>F-163-T02 — Per-base version on the dashboard | 0.5 h | 0 h | 0.5 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | ⏳ 🤖 |
+| 🟢 Small | <a id="f-163-t03"></a>F-163-T03 — "Update this base" button on the serving base | 1 h | 0 h | 1 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | ⏳ 🤖 |
+| 🟢 Small | <a id="f-163-t04"></a>F-163-T04 — Owner: try the multi-base dashboard on the phone | — | 0 h | 0.5 h owner | Planned | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | — | ⏳ 🧑‍🔧 |
+| 🟡 Medium | **Total** | 3.5 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 3.5 h agent + 0.5 h owner | 0 of 4 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-163.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Plan: [#917](https://github.com/voidbrain/nerv/pull/917) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
 
 </details>
 
