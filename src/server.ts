@@ -1,3 +1,4 @@
+import { explainActionFailure } from './action-failure.ts';
 import { SessionBook } from './session-book.ts';
 import { DEVICE_IDLE_MS, DeviceBook, deviceName, PairingCodes, QR_PAIRING_CODE_TTL_MS } from './device-book.ts';
 import {
@@ -517,15 +518,14 @@ export function makeServer(
         )
           throw new Error('Decision must be approve, reject or edit.');
         // F-066-T02: the admin token is the API client; a dashboard session is the dashboard.
-        reply(
-          200,
-          await store.decide(
-            path.split('/').at(-1)!,
-            b.decision as 'approve' | 'reject' | 'edit',
-            root ? 'api' : 'dashboard',
-            b.useSuggestedFix === true ? { useSuggestedFix: true } : undefined,
-          ),
+        const decided = await store.decide(
+          path.split('/').at(-1)!,
+          b.decision as 'approve' | 'reject' | 'edit',
+          root ? 'api' : 'dashboard',
+          b.useSuggestedFix === true ? { useSuggestedFix: true } : undefined,
         );
+        // B-193: a failed approved action says why in plain words where the owner approved it.
+        reply(200, decided.error ? { ...decided, failure: explainActionFailure(decided.error) } : decided);
       } else if (req.method === 'GET' && path === '/api/queue') {
         if (url.search) throw new Error('Queue status takes no query parameters.');
         reply(200, store.queueStatus?.() ?? { maxConcurrent: 1, maxQueued: 16, running: [], queued: [] });
