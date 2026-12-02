@@ -121,8 +121,22 @@ test("F-155-T04: a previous choice file makes the proposal report stale choices 
     JSON.stringify({
       schemaVersion: 2,
       entries: [
-        { pack: 'reminders', case: 'r1', profileHash: sha(localProfile), status: 'passed', finished: '2026-11-20T00:00:00.000Z', modelDigest: null },
-        { pack: 'reminders', case: 'r2', profileHash: sha(localProfile), status: 'failed', finished: '2026-11-29T00:00:00.000Z', modelDigest: null },
+        {
+          pack: 'reminders',
+          case: 'r1',
+          profileHash: sha(localProfile),
+          status: 'passed',
+          finished: '2026-11-20T00:00:00.000Z',
+          modelDigest: null,
+        },
+        {
+          pack: 'reminders',
+          case: 'r2',
+          profileHash: sha(localProfile),
+          status: 'failed',
+          finished: '2026-11-29T00:00:00.000Z',
+          modelDigest: null,
+        },
       ],
     }),
   );
@@ -130,7 +144,14 @@ test("F-155-T04: a previous choice file makes the proposal report stale choices 
   writeFileSync(
     previousPath,
     JSON.stringify([
-      { pilotId: 'reminders', pack: 'reminders', model: 'gemma4:12b', digest: 'gemma4:12b', newestRun: '2026-11-20T00:00:00.000Z', candidates: ['gemma4:12b'] },
+      {
+        pilotId: 'reminders',
+        pack: 'reminders',
+        model: 'gemma4:12b',
+        digest: 'gemma4:12b',
+        newestRun: '2026-11-20T00:00:00.000Z',
+        candidates: ['gemma4:12b'],
+      },
     ]),
   );
   const { text } = runPilotChoice({
@@ -144,6 +165,17 @@ test("F-155-T04: a previous choice file makes the proposal report stale choices 
   });
   assert.match(text, /reminders.*stale/i, 'the older choice is flagged against the newer runs');
   assert.match(text, /re-?confirm/i, 'the owner is asked to re-confirm');
-  assert.equal(runPilotChoice({ ledgerPath, profilesDir, map: 'reminders:reminders', threshold: '0.9', maxAgeDays: '30', now: '2026-12-02T12:00:00.000Z' }).text.includes('stale'), false, 'without a previous file nothing is stale');
+  assert.equal(
+    runPilotChoice({
+      ledgerPath,
+      profilesDir,
+      map: 'reminders:reminders',
+      threshold: '0.9',
+      maxAgeDays: '30',
+      now: '2026-12-02T12:00:00.000Z',
+    }).text.includes('stale'),
+    false,
+    'without a previous file nothing is stale',
+  );
   rmSync(home, { recursive: true, force: true });
 });
