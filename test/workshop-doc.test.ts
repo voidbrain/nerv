@@ -43,7 +43,7 @@ describe('F-164 the join: task panel Markdown through the HTTP API from a config
       assert.equal(ok.data.state, 'ready');
       assert.match(ok.data.html!, /<h1>Sample record<\/h1>/);
       assert.match(ok.data.html!, /<li>first point<\/li>/);
-      assert.doesNotMatch(ok.data.html!, /<script>/);
+      assert.doesNotMatch(ok.data.html!, /<script/i);
       assert.match(ok.data.html!, /&lt;script&gt;/);
       assert.equal((await get('repo=alpha&file=docs/../../secret.md')).status, 400);
       assert.equal((await get('repo=alpha&file=src/x.ts')).status, 400);
