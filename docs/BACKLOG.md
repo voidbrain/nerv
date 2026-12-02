@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 326.75 h agent + 26.25 h owner across 358 open steps of 69 features and 57 other records. 171.25 h of actual effort recorded on 161 steps. Generated from the task files.
+**Remaining effort:** 327.5 h agent + 26.25 h owner across 359 open steps of 69 features and 57 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4362,7 +4362,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.25 h agent + 0.25 h owner | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-157-T01](#f-157-t01), [F-158-T01](#f-158-t01) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h agent + 0.25 h owner | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-157-T01](#f-157-t01), [F-158-T01](#f-158-t01) | 🤖 | — | — |
 
 💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
 
@@ -4376,11 +4376,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who | PRs |
 |---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-156-t01"></a>F-156-T01 — Test first: monthly € limit enforced before each cloud call | 1.75 h | 1 h so far (stated) | 0.75 h | Implemented; verification pending | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-158-T01](#f-158-t01) | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909) |
-| 🟢 Small | <a id="f-156-t02"></a>F-156-T02 — Test first: data categories and the owner's allow or deny per category | 2 h | 1.5 h so far (stated) | 0.5 h | Implemented; verification pending | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-156-T03](#f-156-t03), [F-156-T04](#f-156-t04) | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909) |
-| 🟢 Small | <a id="f-156-t03"></a>F-156-T03 — Italian and English cases: private data is not sent | 0.75 h | 0.5 h so far (stated) | 0 h | Implemented; verification pending | [F-156-T02](#f-156-t02) | — | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909) |
-| 🟢 Small | <a id="f-156-t04"></a>F-156-T04 — Owner decision: which categories may go to the cloud, and the monthly limit | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-156-T02](#f-156-t02) | [F-157-T01](#f-157-t01) | ⏳ 🤔 | — |
-| 🟡 Medium | **Total** | 4.5 h | 3 h (3 of 4 steps recorded) | 1.25 h agent + 0.25 h owner | 0 of 4 completed | | | | |
+| 🟢 Small | <a id="f-156-t01"></a>F-156-T01 — Test first: monthly € limit enforced before each cloud call | 1.75 h | 1 h so far (stated) | 0.75 h | Implemented; verification pending | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-158-T01](#f-158-t01) | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan |
+| 🟢 Small | <a id="f-156-t02"></a>F-156-T02 — Test first: data categories and the owner's allow or deny per category | 2 h | 1.5 h so far (stated) | 0.5 h | Implemented; verification pending | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-156-T03](#f-156-t03), [F-156-T04](#f-156-t04), [F-156-T05](#f-156-t05) | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan |
+| 🟢 Small | <a id="f-156-t03"></a>F-156-T03 — Italian and English cases: private data is not sent | 0.75 h | 0.5 h so far (stated) | 0 h | Implemented; verification pending | [F-156-T02](#f-156-t02) | — | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan |
+| 🟢 Small | <a id="f-156-t05"></a>F-156-T05 — Reminders category, and action arguments follow their action category | 0.75 h | 1.5 h so far (stated) | 0.75 h | Implemented; verification pending | [F-156-T02](#f-156-t02) | — | 🤖 | [PR #914](https://github.com/voidbrain/nerv/pull/914) plan |
+| 🟢 Small | <a id="f-156-t04"></a>F-156-T04 — Owner decision: which categories may go to the cloud, and the monthly limit | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-156-T02](#f-156-t02) | [F-157-T01](#f-157-t01) | ⏳ 🤔 | [PR #914](https://github.com/voidbrain/nerv/pull/914) plan |
+| 🟡 Medium | **Total** | 5.25 h | 4.5 h (4 of 5 steps recorded) | 2 h agent + 0.25 h owner | 0 of 5 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -4389,7 +4390,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-156-T01: [PR #909](https://github.com/voidbrain/nerv/pull/909) · F-156-T02: [PR #909](https://github.com/voidbrain/nerv/pull/909) · F-156-T03: [PR #909](https://github.com/voidbrain/nerv/pull/909). Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) |
+| PR / evidence | Steps: F-156-T01: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T02: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T03: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T04: [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T05: [PR #914](https://github.com/voidbrain/nerv/pull/914) plan. [#914](https://github.com/voidbrain/nerv/pull/914) (plan); Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) |
 | Opened | 2026-11-27 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |

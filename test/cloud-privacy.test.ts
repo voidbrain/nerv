@@ -22,7 +22,16 @@ const input: StepInput = {
 test('the categories default to deny, except the owner question', () => {
   assert.deepEqual(
     [...CLOUD_CATEGORIES],
-    ['question', 'conversation', 'tool-results', 'tool-results-tainted', 'memory-facts', 'memory-summaries', 'grover'],
+    [
+      'question',
+      'conversation',
+      'tool-results',
+      'tool-results-tainted',
+      'memory-facts',
+      'memory-summaries',
+      'grover',
+      'reminders',
+    ],
   );
   assert.deepEqual(
     CLOUD_CATEGORIES.filter((c) => cloudAllows(base, c)),
@@ -135,4 +144,28 @@ test('across config, filter and the brain: Misato and the digest on the cloud ro
     await brain.close();
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+// F-156-T05 (owner 2026-12-02, option 2): reminders are their own category, and an action's arguments follow the
+// category of the action, as its result does. Invented data only.
+test('a reminder action and its arguments follow the reminders category; other actions follow theirs', () => {
+  const remind = {
+    ...input,
+    history: [{ tool: 'reminders.add', args: { title: 'invented visit friday 14:00' }, outcome: 'approval' as const }],
+  };
+  assert.throws(() => cloudStepInput(remind, base), /reminders may not be sent to the cloud/);
+  assert.doesNotThrow(() => cloudStepInput(remind, { ...base, categories: { reminders: 'allow' } }));
+  // Allowing tool results does not let a reminder's text through: the reminders category decides.
+  assert.throws(() => cloudStepInput(remind, { ...base, categories: { 'tool-results': 'allow' } }), /reminders/);
+  const grover = {
+    ...input,
+    history: [{ tool: 'grover.set_dose', args: { pot: 'invented-pot' }, outcome: 'approval' as const }],
+  };
+  assert.throws(() => cloudStepInput(grover, { ...base, categories: { 'tool-results': 'allow' } }), /Grover data/);
+  const other = {
+    ...input,
+    history: [{ tool: 'notes.add', args: { text: 'invented note' }, outcome: 'approval' as const }],
+  };
+  assert.throws(() => cloudStepInput(other, base), /tool results may not be sent/);
+  assert.doesNotThrow(() => cloudStepInput(other, { ...base, categories: { 'tool-results': 'allow' } }));
 });

@@ -13,6 +13,7 @@ const cases: { name: string; input: StepInput; secrets: Record<string, string> }
       request: 'quanto è umido il terrario oggi?',
       history: [
         { tool: 'grover.readings', args: {}, outcome: 'grant', result: { text: 'umidità inventata 71%' } },
+        { tool: 'reminders.add', args: { title: 'visita inventata venerdì alle 14' }, outcome: 'approval' },
         {
           tool: 'web.fetch',
           args: {},
@@ -33,6 +34,7 @@ const cases: { name: string; input: StepInput; secrets: Record<string, string> }
     },
     secrets: {
       grover: 'umidità inventata',
+      reminders: 'visita inventata venerdì',
       'tool-results-tainted': 'pagina inventata',
       conversation: 'domanda inventata di ieri',
       'memory-facts': 'il terrario è in salotto',
@@ -116,6 +118,7 @@ test('Italian and English: denied categories are absent from what the cloud rece
         'tool-results-tainted': 'allow',
         'memory-facts': 'allow',
         'memory-summaries': 'allow',
+        reminders: 'allow',
       });
       for (const [category, text] of Object.entries(c.secrets))
         assert.match(all, new RegExp(text), `${c.name}: ${category} allowed, so present`);
