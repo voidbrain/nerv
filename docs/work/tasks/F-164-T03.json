@@ -6,7 +6,9 @@
   "goal": "Every step in work_graph carries category, area (misc when unmapped) and an in-progress flag",
   "status": "planned",
   "acceptance": [
-    "A hand-off to the coordinator for the fields it serves (in the coordinator's backlog, by its own agent), and NERV reading them with a fallback when absent; tests with an invented graph"
+    "Category is an explicit step field added through the harness first (🦺, like `areas`), pre-filled once by a migration where an agent proposes unclear values and the owner confirms; then served by the coordinator; readiness never shows owner checks, evaluations, night runs, purchases or hardware as agent-ready",
+    "One order (rank) per step served by the coordinator from the solution order (not-ranked records first, steps in dependency order, prerequisites pulled ahead), queues and Parked sections; area from each project's roadmap milestones, misc otherwise; in progress from open PRs, claims, running coding jobs and the owner's \"I'm on it\"",
+    "A hand-off to the coordinator (and the harness) for the fields they serve, by their own agents; NERV reads them with a fallback when absent; tests with an invented graph"
   ],
   "dependsOn": [
     "F-164-T02"

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-164-T11",
+  "parent": "F-164",
+  "title": "Proposals in the panel: Accept, Decline, Inspect more",
+  "goal": "The owner decides review and evaluation proposals in one place, recorded in the owning repository",
+  "status": "planned",
+  "acceptance": [
+    "A structured `proposals` block for every project through a harness release (hand-off to the harness)",
+    "Accept and Decline (reason optional) sent as one PR per panel to the owning repository behind the Orange card, the owner's words as evidence; Inspect more only reads"
+  ],
+  "dependsOn": [
+    "F-164-T10"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  }
+}
