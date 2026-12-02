@@ -1,12 +1,13 @@
-import { dispatchRpc, MAX_FRAME_BYTES, READY } from './rpc.ts';
+import { dispatchRpc, MAX_FRAME_BYTES, MAX_TOOL_REPLY_BYTES, READY } from './rpc.ts';
 import { readConfig } from './config.ts';
 import { connect, fingerprint, type McpConnection, type McpServer, type McpTool } from './mcp.ts';
 // Tools boundary (F-021): the only process that runs MCP servers (outside code). The coordinator asks it to list a
 // server's tools or call one already granted and gated; it never decides whether a call is allowed, and it holds no
 // ledger. When EVAs exist (F-049) this is the process that moves into a sandbox.
 const home = process.argv[2];
-/** Room for a tool's structured answer in one reply: the frame less the text (8000 characters, up to 4 bytes each). */
-const STRUCTURED_BYTES = MAX_FRAME_BYTES - 33_000;
+/** Room for a tool's structured answer in one reply: the tools reply bound less the text (8000 characters, up to 4
+ * bytes each). B-189: a whole-solution work_graph answer (~1.6 MB) rides here, so the bound is MAX_TOOL_REPLY_BYTES. */
+const STRUCTURED_BYTES = MAX_TOOL_REPLY_BYTES - 33_000;
 const clients = new Map<string, McpConnection>();
 const specs = new Map<string, string>();
 const servers = (): McpServer[] => {
@@ -92,8 +93,8 @@ process.on('message', (value: unknown) => {
           return { error: `${id}.${name} changed since it was granted: grant it again (nerv tools grant).` };
         const r = await c.callTool(name, params.args as Record<string, unknown>);
         if (r.isError) return { error: r.text || 'The tool reported an error.' };
-        // The structured answer rides along only while the reply fits one IPC frame beside its text, so a large one
-        // never turns a call that answered into an error.
+        // The structured answer rides along only while the reply fits the tools reply bound beside its text, so a
+        // larger one never turns a call that answered into an error.
         const fits = r.structured !== undefined && Buffer.byteLength(JSON.stringify(r.structured)) <= STRUCTURED_BYTES;
         return fits ? { text: r.text, structured: r.structured } : { text: r.text };
       } catch (e) {
@@ -105,7 +106,7 @@ process.on('message', (value: unknown) => {
   })
     .then((reply) => {
       if (reply && process.connected) {
-        if (Buffer.byteLength(JSON.stringify(reply)) > MAX_FRAME_BYTES)
+        if (Buffer.byteLength(JSON.stringify(reply)) > MAX_TOOL_REPLY_BYTES)
           process.send?.({
             jsonrpc: '2.0',
             id: reply.id,
