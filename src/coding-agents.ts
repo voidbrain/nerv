@@ -105,9 +105,16 @@ export interface AgentRunnerOptions {
 
 const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
 
-export function createAgentRunner(kind: CodingAgentKind, options: AgentRunnerOptions): CodingJobAgentRunner {
+export function createAgentRunner(
+  kind: CodingAgentKind,
+  options: AgentRunnerOptions,
+  platform: NodeJS.Platform = process.platform,
+): CodingJobAgentRunner {
   return (worktree, prompt, signal) =>
     new Promise((resolve, reject) => {
+      // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
+      if (platform === 'win32')
+        return reject(new Error('setup: coding jobs run on macOS and Linux bases, not Windows'));
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,

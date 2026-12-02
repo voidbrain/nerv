@@ -35,6 +35,8 @@ setTimeout(() => process.exit(${opts.exit ?? 0}), ${opts.sleepMs ?? 0});
   };
 };
 
+const unix = process.platform !== 'win32';
+
 describe('F-090-T06 coding agent adapters', () => {
   it('builds the exact command lines of the design, never a permission bypass', () => {
     const claude = buildAgentCommand('claude', { prompt: 'do X', worktree: '/w', model: 'opus', maxBudgetUsd: 2 });
@@ -112,43 +114,51 @@ describe('F-090-T06 coding agent adapters', () => {
     assert.deepEqual(env, { PATH: '/bin', HOME: '/h', LANG: 'it_IT.UTF-8' });
   });
 
-  it('runs the agent in the worktree with a scrubbed environment and maps the result', async () => {
-    const fake = fakeAgent(
-      JSON.stringify({
-        type: 'result',
-        is_error: false,
-        result: 'ok',
-        session_id: 's',
-        total_cost_usd: 0.1,
-        usage: { input_tokens: 3, output_tokens: 4 },
-      }),
-    );
-    const run = createAgentRunner('claude', {
-      bin: fake.bin,
-      maxBudgetUsd: 2,
-      timeoutMs: 10000,
-      env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
-    });
-    const out = await run(fake.work, 'fix it', new AbortController().signal);
-    assert.deepEqual(out, { testPassed: true, testSummary: 'ok', tokens: 7, costUsd: 0.1 });
-    const rec = fake.recorded();
-    assert.equal(rec.cwd, (await import('node:fs')).realpathSync(fake.work));
-    assert.equal(rec.argv[1], 'fix it');
-    assert.equal(rec.env.NERV_SECRET, undefined);
-  });
+  it(
+    'runs the agent in the worktree with a scrubbed environment and maps the result',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const fake = fakeAgent(
+        JSON.stringify({
+          type: 'result',
+          is_error: false,
+          result: 'ok',
+          session_id: 's',
+          total_cost_usd: 0.1,
+          usage: { input_tokens: 3, output_tokens: 4 },
+        }),
+      );
+      const run = createAgentRunner('claude', {
+        bin: fake.bin,
+        maxBudgetUsd: 2,
+        timeoutMs: 10000,
+        env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
+      });
+      const out = await run(fake.work, 'fix it', new AbortController().signal);
+      assert.deepEqual(out, { testPassed: true, testSummary: 'ok', tokens: 7, costUsd: 0.1 });
+      const rec = fake.recorded();
+      assert.equal(rec.cwd, (await import('node:fs')).realpathSync(fake.work));
+      assert.equal(rec.argv[1], 'fix it');
+      assert.equal(rec.env.NERV_SECRET, undefined);
+    },
+  );
 
-  it('reports a non-zero exit as not passed with the output tail', async () => {
-    const fake = fakeAgent('compile error in x.ts', { exit: 2 });
-    const out = await createAgentRunner('opencode', { bin: fake.bin, model: 'm', timeoutMs: 10000 })(
-      fake.work,
-      'p',
-      new AbortController().signal,
-    );
-    assert.equal(out.testPassed, false);
-    assert.match(out.testSummary, /exit 2.*compile error/s);
-  });
+  it(
+    'reports a non-zero exit as not passed with the output tail',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const fake = fakeAgent('compile error in x.ts', { exit: 2 });
+      const out = await createAgentRunner('opencode', { bin: fake.bin, model: 'm', timeoutMs: 10000 })(
+        fake.work,
+        'p',
+        new AbortController().signal,
+      );
+      assert.equal(out.testPassed, false);
+      assert.match(out.testSummary, /exit 2.*compile error/s);
+    },
+  );
 
-  it('stops on timeout and on cancel', async () => {
+  it('stops on timeout and on cancel', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     const slow = fakeAgent('', { sleepMs: 30000 });
     const t0 = Date.now();
     await assert.rejects(
@@ -166,7 +176,7 @@ describe('F-090-T06 coding agent adapters', () => {
     assert.ok(Date.now() - t0 < 10000);
   });
 
-  it('names a missing binary as a setup error', async () => {
+  it('names a missing binary as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     await assert.rejects(
       createAgentRunner('opencode', { bin: '/nonexistent/opencode', model: 'm', timeoutMs: 1000 })(
         '/tmp',
@@ -174,6 +184,13 @@ describe('F-090-T06 coding agent adapters', () => {
         new AbortController().signal,
       ),
       /setup: opencode is not installed or not on PATH \(\/nonexistent\/opencode\)/,
+    );
+  });
+
+  it('refuses to run on Windows with a named setup error', async () => {
+    await assert.rejects(
+      createAgentRunner('claude', { timeoutMs: 1000 }, 'win32')('/w', 'p', new AbortController().signal),
+      /setup: coding jobs run on macOS and Linux bases, not Windows/,
     );
   });
 });
