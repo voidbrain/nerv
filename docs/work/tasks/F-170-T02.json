@@ -6,7 +6,8 @@
   "goal": "The owner sees what lands this week and when a goal is reached",
   "status": "planned",
   "acceptance": [
-    "A Gantt-style timeline and a week view in the Workshop; each item's forecast start and end; goals and milestones as markers; recomputed when the order or speed changes"
+    "A Gantt-style timeline and a week view in the Workshop; each item's forecast start and end; goals and milestones as markers; recomputed when the order or speed changes",
+    "Owner 2026-12-03: zoom levels week, month and the whole project (every queued item to the last forecast date), plus per-project and all-projects scope"
   ],
   "dependsOn": [
     "F-170-T01"
