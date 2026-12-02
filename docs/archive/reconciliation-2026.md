@@ -711,3 +711,9 @@ PR #867 merged on green CI; its changes are recorded in F-120, F-126, F-146, F-1
 ## 2026-12-01 — harness v10.26.0
 
 PR [#897](https://github.com/voidbrain/nerv/pull/897) reconciles `project-harness` to v10.26.0 (from v10.24.3: optional step `runner` field in work-items/parallel-work/steps, `behaviour.mjs` B-127, `solution-profile.md` F-110) and sets `template.path` to `../project-harness`.
+
+## 2026-12-02 — main `163855a`
+
+Reconciliation PR: [#915](https://github.com/voidbrain/nerv/pull/915).
+
+PRs #868–#911 (41) merged on green CI. Closed B-181, B-186, B-188, F-162; B-180 owner check formalised (T02). Opened B-190 (/full update-prompt gap). #890 closed F-060 (archived); #897 harness v10.26.0 (log 2026-12-01); #907 F-090, #909 F-156 (own PRs). Open: #902 F-150, #903 B-185, #910 B-189.

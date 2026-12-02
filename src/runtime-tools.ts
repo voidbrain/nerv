@@ -11,6 +11,7 @@ import {
 } from './live-index.ts';
 import { listModules, type ModuleRow, type ServerListing } from './modules.ts';
 import { builtinPackRegistry } from './packs.ts';
+import { monthStart, type CloudSpend } from './cloud-budget.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
@@ -27,7 +28,9 @@ export async function callModelWithUsage(options: {
   onPromptMetrics?: (metrics: PromptMetrics) => void;
 }): Promise<unknown> {
   const id = (await options.nervous.call('usage.begin', { operation: options.method })) as string;
-  const reply = (await options.brain.call(options.method, options.params, options.timeoutMs)) as {
+  // F-156: the month's estimated cloud spend goes with the call; the brain refuses a cloud call over the limit.
+  const cloudSpend = (await options.nervous.call('usage.cloudSpend', { since: monthStart(new Date()) })) as CloudSpend;
+  const reply = (await options.brain.call(options.method, { ...options.params, cloudSpend }, options.timeoutMs)) as {
     value?: unknown;
     failure?: string;
     accounting?: UsageObservation | null;

@@ -39,6 +39,9 @@ import {
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, readConfig } from './config.ts';
+import { createAgentRunner } from './coding-agents.ts';
+import { CodingJobs } from './coding-job-runner.ts';
+import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
@@ -210,6 +213,28 @@ export class Store {
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
   codingPrOpener?: CodingJobPrOpener;
+  private codingJobsValue?: CodingJobs;
+  /** F-090-T07: headless coding jobs over config.json codingRepos; results land in the inbox. Tests may assign one. */
+  get codingJobs(): CodingJobs | undefined {
+    if (this.codingJobsValue || !this.home) return this.codingJobsValue;
+    const home = this.home;
+    this.codingJobsValue = new CodingJobs({
+      db: this.db,
+      allowlist: () => readConfig(home).codingRepos ?? [],
+      runnerFor: (agent, model) =>
+        createAgentRunner(agent, { timeoutMs: 30 * 60_000, maxBudgetUsd: 2, ...(model ? { model } : {}) }),
+      notify: (message) =>
+        this.db
+          .prepare(
+            "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
+          )
+          .run(randomUUID(), message, new Date().toISOString()),
+    });
+    return this.codingJobsValue;
+  }
+  set codingJobs(value: CodingJobs | undefined) {
+    this.codingJobsValue = value;
+  }
   bambuLauncher?: BambuConnectLauncher;
   /** B-132: overrides how long an executor that answers later may take before it ends as action.failed (tests). */
   executorTimeoutMs?: number;
