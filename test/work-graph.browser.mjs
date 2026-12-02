@@ -1,7 +1,7 @@
 // @ts-check
 // F-160-T02 & F-160-T04: the Workshop work graph view end to end in Chrome (run `npm run build` first): fake
 // coordinator index (streamable HTTP MCP) -> real tools process -> GET /api/live-index/graph -> built LiveIndexCard
-// on /full. Covers both lane switches, repo/area/goal filters, node detail panel & source link, Eva skill-tree skin
+// on /full. Covers the queue-order layout (F-164), repo/area/goal filters, node detail panel & source link, Eva skill-tree skin
 // (done / available / locked / blocked) in Eva dark & light, Simple unchanged, offline state, phone width (320 px),
 // reduced motion, and axe. Neutral invented data.
 import { test } from 'node:test';
@@ -294,17 +294,10 @@ test(
 
         // Simple theme keeps the plain skin.
         assert.equal(await evaluate(`document.querySelector('.wg-root').getAttribute('data-skin')`), 'plain');
+        // F-164: one flow in queue order, the rank on every card (no swimlanes by dependency depth).
         assert.deepEqual(
-          await evaluate(`[...document.querySelectorAll('.wg-lane')].map(el => el.getAttribute('data-lane'))`),
-          ['agent', 'night', 'owner'],
-        );
-
-        // Switch lanes to By project (repo).
-        await evaluate(`document.querySelector('[data-testid="wg-group-repo"]').click()`);
-        await until(`document.querySelectorAll('.wg-lane').length === 2`, 5000);
-        assert.deepEqual(
-          await evaluate(`[...document.querySelectorAll('.wg-lane')].map(el => el.getAttribute('data-lane'))`),
-          ['alpha', 'beta'],
+          await evaluate(`[...document.querySelectorAll('.wg-node .wg-rank')].map(el => el.textContent.trim())`),
+          ['1', '2', '3', '4'],
         );
 
         // Click a done node to verify detail panel shows actualHours + GitHub source link.
@@ -369,13 +362,10 @@ test(
           mobile: true,
         });
         await new Promise((done) => setTimeout(done, 120));
-        assert.equal(
-          await evaluate(`getComputedStyle(document.querySelector('[data-testid="wg-svg-wrap"]')).display`),
-          'none',
-        );
-        assert.notEqual(
-          await evaluate(`getComputedStyle(document.querySelector('[data-testid="wg-text-list"]')).display`),
-          'none',
+        // F-164: on the phone the graph is one column in queue order, top to bottom.
+        await until(
+          `new Set([...document.querySelectorAll('nerv-work-graph .wg-node')].map(el => el.style.left)).size === 1`,
+          5000,
         );
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
 
@@ -535,13 +525,10 @@ test(
           mobile: true,
         });
         await new Promise((done) => setTimeout(done, 200));
-        assert.equal(
-          await evaluate(`getComputedStyle(document.querySelector('[data-testid="wg-svg-wrap"]')).display`),
-          'none',
-        );
-        assert.notEqual(
-          await evaluate(`getComputedStyle(document.querySelector('[data-testid="wg-text-list"]')).display`),
-          'none',
+        // F-164: on the phone the graph is one column in queue order, top to bottom.
+        await until(
+          `new Set([...document.querySelectorAll('nerv-work-graph .wg-node')].map(el => el.style.left)).size === 1`,
+          5000,
         );
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
         assert.deepEqual(errors, []);

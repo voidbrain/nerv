@@ -104,6 +104,7 @@ import type { RemoteOffer, Step, Turn } from './misato.ts';
 import type { Episode, Fact } from './memory.ts';
 import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { OrderDraftStore } from './order-draft.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
@@ -1302,6 +1303,18 @@ export class Runtime implements StoreApi {
     const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
     return job && readCodingJobView(job);
   }
+  private orderDraftStore?: OrderDraftStore;
+  /** F-164: the Workshop's order draft, on the serving process's own connection (as the health samples). */
+  orderDrafts(): OrderDraftStore {
+    if (!this.orderDraftStore) {
+      if (!this.healthDb) {
+        this.healthDb = new DatabaseSync(this.database);
+        this.healthDb.exec('PRAGMA busy_timeout = 5000');
+      }
+      this.orderDraftStore = new OrderDraftStore(this.healthDb);
+    }
+    return this.orderDraftStore;
+  }
   healthSampleStore(): HealthSampleStore {
     if (!this.healthDb) {
       this.healthDb = new DatabaseSync(this.database);
@@ -1314,6 +1327,7 @@ export class Runtime implements StoreApi {
     try {
       this.healthDb?.close();
       this.healthDb = undefined;
+      this.orderDraftStore = undefined;
       this.requestQueue.close();
       this.instrumentalityController.stopTimers();
       this.peersController.stopTimers();
