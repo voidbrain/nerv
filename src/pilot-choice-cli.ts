@@ -1,0 +1,113 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { readLedgerRows } from './model-catalogue.ts';
+import { parsePrices, type Price } from './model-usage.ts';
+import { choosePilotModels, proposalTable, type ChoiceCandidate, type PilotChoice } from './pilot-model-choice.ts';
+
+/**
+ * F-155-T02: the `nerv models pilot-choice` command body. Joins the Gauntlet ledger, the owner's price snapshots
+ * and the pilot-to-pack mapping into the per-pilot proposal table. It prints evidence and applies nothing: writing
+ * a pilot's model stays the owner's yes (F-155-T05). Pure over injected paths — no service, no model, no config.
+ */
+export interface PilotChoiceInputs {
+  /** defaults to the repo's Gauntlet ledger (or NERV_GAUNTLET_LEDGER). */
+  ledgerPath?: string;
+  profilesDir?: string;
+  pricesPath?: string;
+  /** comma-separated pilot:pack pairs. */
+  map: string;
+  threshold: string;
+  maxAgeDays: string;
+  now: string;
+}
+
+interface ProfileShape {
+  model?: unknown;
+  backend?: unknown;
+}
+
+/** Billions from a model name's size tail ("gemma4:26b" -> 26). A size hint, never a price: cloud cost stays with
+ *  the owner's snapshots, and models the name does not size sort after the smaller ones. */
+const nameSizeBillions = (model: string): number | undefined => {
+  const m = /:(\d+(?:\.\d+)?)b$/i.exec(model);
+  return m ? Number(m[1]) : undefined;
+};
+
+export function runPilotChoice(input: PilotChoiceInputs): { text: string; applied: false } {
+  const pilots = input.map
+    .split(',')
+    .map((pair) => pair.trim())
+    .filter(Boolean)
+    .map((pair) => {
+      const [pilotId, pack] = pair.split(':');
+      if (!pilotId || !pack || !pair.includes(':'))
+        throw new Error(`Mapping "${pair}" must be pilot:pack pairs, e.g. reminders:reminders.`);
+      return { pilotId, pack };
+    });
+  if (!pilots.length)
+    throw new Error('The mapping needs at least one pilot:pack pair (models pilot-choice --map=...).');
+  const threshold = Number(input.threshold);
+  if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1)
+    throw new Error('threshold must be a fraction between 0 and 1, e.g. 0.9.');
+  const maxAgeDays = Number(input.maxAgeDays);
+  if (!Number.isInteger(maxAgeDays) || maxAgeDays < 1) throw new Error('max-age-days must be a positive integer.');
+  if (!Number.isFinite(Date.parse(input.now))) throw new Error('now must be an ISO date-time.');
+
+  let prices: Price[] = [];
+  if (input.pricesPath && existsSync(input.pricesPath)) {
+    try {
+      prices = parsePrices(JSON.parse(readFileSync(input.pricesPath, 'utf8')));
+    } catch {
+      prices = [];
+    }
+  }
+  const priceOf = new Map(prices.filter((p) => p.route === 'cloud').map((p) => [p.model, p]));
+
+  const candidates = new Map<string, ChoiceCandidate>();
+  const ledger = input.ledgerPath ?? process.env.NERV_GAUNTLET_LEDGER ?? resolve('evals/gauntlet/ledger.json');
+  const profiles = input.profilesDir ?? join(dirname(ledger), 'profiles');
+  if (existsSync(profiles)) {
+    for (const file of readdirSync(profiles).filter((f) => f.endsWith('.json'))) {
+      let profile: ProfileShape;
+      try {
+        profile = JSON.parse(readFileSync(join(profiles, file), 'utf8')) as ProfileShape;
+      } catch {
+        continue;
+      }
+      if (typeof profile.model !== 'string' || !profile.model) continue;
+      const isCloud =
+        (typeof profile.backend === 'string' && profile.backend !== 'ollama') || priceOf.has(profile.model);
+      candidates.set(
+        profile.model,
+        isCloud
+          ? { model: profile.model, route: 'cloud', digest: profile.model, price: priceOf.get(profile.model) }
+          : {
+              model: profile.model,
+              route: 'local',
+              digest: profile.model,
+              paramsMillions: nameSizeBillions(profile.model),
+            },
+      );
+    }
+  }
+  for (const p of priceOf.keys()) {
+    if (!candidates.has(p)) candidates.set(p, { model: p, route: 'cloud', digest: p, price: priceOf.get(p) });
+  }
+
+  const rows = readLedgerRows(ledger, profiles);
+  const entries = rows.map((r) => ({ pack: r.pack, status: r.status, finished: r.finished, modelDigest: r.model }));
+  const choices: PilotChoice[] = choosePilotModels({
+    pilots,
+    candidates: [...candidates.values()],
+    entries,
+    threshold,
+    maxAgeDays,
+    now: input.now,
+  });
+  return {
+    text: [...proposalTable(choices), "Proposal only — nothing is applied without the owner's yes (F-155-T05)."].join(
+      '\n',
+    ),
+    applied: false,
+  };
+}

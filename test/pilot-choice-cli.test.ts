@@ -79,23 +79,31 @@ test('F-155-T02: a bad mapping or threshold refuses with a plain message', () =>
   mkdirSync(join(ledgerDir, 'profiles'), { recursive: true });
   const ledgerPath = join(ledgerDir, 'ledger.json');
   writeFileSync(ledgerPath, JSON.stringify({ schemaVersion: 2, entries: [] }));
-  assert.throws(() => runPilotChoice({
-    ledgerPath,
-    profilesDir: join(ledgerDir, 'profiles'),
-    pricesPath: join(home, 'model-prices.json'),
-    map: 'reminders-reminders',
-    threshold: '0.9',
-    maxAgeDays: '30',
-    now: '2026-12-02T12:00:00.000Z',
-  }), /pilot:pack/);
-  assert.throws(() => runPilotChoice({
-    ledgerPath,
-    profilesDir: join(ledgerDir, 'profiles'),
-    pricesPath: join(home, 'model-prices.json'),
-    map: 'reminders:reminders',
-    threshold: 'high',
-    maxAgeDays: '30',
-    now: '2026-12-02T12:00:00.000Z',
-  }), /threshold/);
+  assert.throws(
+    () =>
+      runPilotChoice({
+        ledgerPath,
+        profilesDir: join(ledgerDir, 'profiles'),
+        pricesPath: join(home, 'model-prices.json'),
+        map: 'reminders-reminders',
+        threshold: '0.9',
+        maxAgeDays: '30',
+        now: '2026-12-02T12:00:00.000Z',
+      }),
+    /pilot:pack/,
+  );
+  assert.throws(
+    () =>
+      runPilotChoice({
+        ledgerPath,
+        profilesDir: join(ledgerDir, 'profiles'),
+        pricesPath: join(home, 'model-prices.json'),
+        map: 'reminders:reminders',
+        threshold: 'high',
+        maxAgeDays: '30',
+        now: '2026-12-02T12:00:00.000Z',
+      }),
+    /threshold/,
+  );
   rmSync(home, { recursive: true, force: true });
 });

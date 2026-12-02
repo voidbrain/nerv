@@ -85,7 +85,10 @@ test('F-155-T01: smaller local models come first, then clouds by the price snaps
 test('F-155-T01: none passing means no choice and a stated reason — never a silent cloud', () => {
   const choices = choosePilotModels({
     pilots: [{ pilotId: 'reminders', pack: 'reminders' }],
-    candidates: [local('gemma4:12b', 'd-12b', 12), cloud('claude-sonnet-5-5', 'd-sonnet', price('claude-sonnet-5-5', 3, 15))],
+    candidates: [
+      local('gemma4:12b', 'd-12b', 12),
+      cloud('claude-sonnet-5-5', 'd-sonnet', price('claude-sonnet-5-5', 3, 15)),
+    ],
     entries: runs('d-12b', 2, 2),
     threshold: 0.9,
     maxAgeDays: 30,

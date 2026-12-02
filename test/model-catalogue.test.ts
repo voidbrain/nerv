@@ -373,10 +373,38 @@ test('F-155-T02: readLedgerRows attributes ledger entries to profile model names
     JSON.stringify({
       schemaVersion: 2,
       entries: [
-        { pack: 'coding', case: 'c1', profileHash, status: 'passed', finished: '2026-11-29T00:00:00.000Z', modelDigest: null },
-        { pack: 'coding', case: 'c2', profileHash, status: 'failed', finished: '2026-11-29T00:01:00.000Z', modelDigest: null },
-        { pack: 'coding', case: 'c3', profileHash: 'unknown', status: 'passed', finished: '2026-11-29T00:02:00.000Z', modelDigest: null },
-        { pack: 'coding', case: 'c4', profileHash, status: 'not-run', finished: '2026-11-29T00:03:00.000Z', modelDigest: null },
+        {
+          pack: 'coding',
+          case: 'c1',
+          profileHash,
+          status: 'passed',
+          finished: '2026-11-29T00:00:00.000Z',
+          modelDigest: null,
+        },
+        {
+          pack: 'coding',
+          case: 'c2',
+          profileHash,
+          status: 'failed',
+          finished: '2026-11-29T00:01:00.000Z',
+          modelDigest: null,
+        },
+        {
+          pack: 'coding',
+          case: 'c3',
+          profileHash: 'unknown',
+          status: 'passed',
+          finished: '2026-11-29T00:02:00.000Z',
+          modelDigest: null,
+        },
+        {
+          pack: 'coding',
+          case: 'c4',
+          profileHash,
+          status: 'not-run',
+          finished: '2026-11-29T00:03:00.000Z',
+          modelDigest: null,
+        },
       ],
     }),
   );
