@@ -627,6 +627,21 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndexGraph(query));
+      } else if (req.method === 'GET' && path === '/api/live-index/order') {
+        // F-150: the solution order the card reorders, read by the coordinator's reorder job (read-only on git).
+        if (url.search) throw new Error('Unknown solution order query.');
+        if (!store.liveIndexOrder) {
+          reply(404, { error: 'Solution order unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexOrder());
+      } else if (req.method === 'POST' && path === '/api/live-index/order/propose') {
+        // F-150: validates the proposed order against the base the card loaded; the gated PR re-validates at run.
+        if (!store.proposeOrder) {
+          reply(404, { error: 'Solution order unavailable.' });
+          return;
+        }
+        reply(200, await store.proposeOrder(await body(req, 40000)));
       } else if (req.method === 'GET' && path === '/api/batteries') {
         if (url.search) throw new Error('Unknown batteries query.');
         reply(200, { items: store.batteryCards ? await store.batteryCards() : [] });
