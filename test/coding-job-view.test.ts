@@ -156,3 +156,36 @@ describe('F-090-T11 sanitised Markdown', () => {
     );
   });
 });
+
+describe('F-090-T11 GET /api/coding/jobs/:id', () => {
+  it('needs auth, rejects invalid ids, 404s unknown jobs and returns the view', async () => {
+    const { makeServer } = await import('../src/server.ts');
+    const { Store } = await import('../src/store.ts');
+    const { repoPath, jobId } = makeJob();
+    const repos = [{ localPath: repoPath, defaultBranch: 'main' }];
+    const store = Object.assign(new Store(':memory:'), {
+      codingJobView: (id: string) => {
+        const loc = findCodingJob(repos, id);
+        return loc ? readCodingJobView(loc, fakeGh([])) : undefined;
+      },
+    });
+    const token = 'c'.repeat(32);
+    const srv = makeServer(store, token);
+    await new Promise<void>((done) => srv.listen(0, '127.0.0.1', done));
+    try {
+      const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}/api/coding/jobs/`;
+      const get = (id: string, auth = true) =>
+        fetch(base + id, auth ? { headers: { Authorization: 'Bearer ' + token } } : {});
+      assert.equal((await get(jobId, false)).status, 401);
+      assert.equal((await get('..%2F..%2Fetc')).status, 400);
+      assert.equal((await get('job-00000000')).status, 404);
+      const res = await get(jobId);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { pr: { number: number }; files: string[] };
+      assert.equal(body.pr.number, 42);
+      assert.deepEqual(body.files, ['docs/notes.md', 'index.ts']);
+    } finally {
+      await new Promise<void>((done) => srv.close(() => done()));
+    }
+  });
+});

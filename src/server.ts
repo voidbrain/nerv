@@ -28,6 +28,7 @@ import type { UpdateAvailability } from './update-availability.ts';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
+import { validCodingJobId } from './coding-job-view.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
 import { RpcFault } from './rpc.ts';
@@ -886,6 +887,16 @@ export function makeServer(
         reply(200, { thinking: store.thinking ? await store.thinking() : [] });
       } else if (req.method === 'GET' && path === '/api/skills') {
         reply(200, { skills: store.skills ? store.skills() : [] });
+      } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+$/.test(path)) {
+        // F-090-T11: read-only job view data (PR, checks, comments, diff, rendered docs, file tree).
+        const jobId = decodeURIComponent(path.slice('/api/coding/jobs/'.length));
+        if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
+        else if (!store.codingJobView) reply(503, { error: 'Coding jobs unavailable.' });
+        else {
+          const view = await store.codingJobView(jobId);
+          if (view) reply(200, view);
+          else reply(404, { error: 'No such coding job.' });
+        }
       } else if (req.method === 'GET' && path === '/api/eva/instances') {
         reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });
       } else if (req.method === 'GET' && path === '/api/health/metrics') {
