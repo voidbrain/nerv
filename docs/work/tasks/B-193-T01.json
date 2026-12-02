@@ -4,7 +4,7 @@
   "parent": "B-193",
   "title": "A failed approved action shows only the Sync Ratio, not why it failed",
   "goal": "A failed approved action shows, where the owner approved it (the card, the Order tab), that it failed, a plain-words reason (Italian and English) and what to do next; no backlog IDs in the text.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A committed failing test first; the fix never edits that test to pass",
     "A join test across the executor failure and the dashboard view"
