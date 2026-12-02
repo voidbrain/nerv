@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-190-T01",
+  "parent": "B-190",
+  "title": "Mount the update prompt on the full dashboard shell, failing browser test first",
+  "goal": "An installed /full PWA sees the new-build Reload prompt and picks up new builds without a manual restart",
+  "status": "planned",
+  "acceptance": [
+    "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; theme tokens only",
+    "A browser test committed first fails without the fix: on /full, when a new build is ready the nerv-update-prompt appears and Reload swaps to the new build (the same contract web/src/nodo.ts already exercises on /)",
+    "web/src/dashboard/shell.ts mounts nerv-update-prompt like web/src/nodo.ts; the prompt's behaviour, wording and tokens are unchanged; npm run test:browser passes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/dashboard/shell.ts",
+    "web/src/update-prompt.ts",
+    "web/src/nodo.ts",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/B-190.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "npm run test:browser"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed: one component mount on the shell and a browser test. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0,
+    "days": 0,
+    "baselineDays": 0
+  }
+}
