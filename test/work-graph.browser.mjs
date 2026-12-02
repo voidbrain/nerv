@@ -16,10 +16,16 @@ import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndex, readLiveIndexGraph } from '../src/runtime-tools.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
 
 const AXE = axeRun('nerv-live-index-card');
+// F-149-T01: axe cannot decide text drawn in a chart's SVG; textContrast measures it against the chart background.
+const CHART_SVG = 'measured by textContrast against the chart background';
+const CHARTS_AXE = axeRun('nerv-live-index-card', {
+  'bx-donut-chart svg': CHART_SVG,
+  'bx-stacked-bar-chart svg': CHART_SVG,
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
@@ -372,6 +378,42 @@ test(
           'none',
         );
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
+
+        // F-149-T01: the Charts tab draws the same work_graph answer as bricks charts with their data tables.
+        await evaluate(`document.querySelector('[data-testid="li-tab-charts"]').click()`);
+        await until(`!!document.querySelector('[data-testid="li-charts"] bx-stacked-bar-chart svg')`, 30000);
+        assert.equal(
+          await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
+          true,
+          'charts fit 320 px',
+        );
+        const tables = await evaluate(
+          `[...document.querySelectorAll('[data-testid="li-charts"] table')].map(t => [...t.querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent.trim()).join('|')))`,
+        );
+        assert.deepEqual(
+          tables[0].map((r) => r.split('|').slice(0, 2).join('|')),
+          ['Available|1', 'Blocked|1', 'Locked|1', 'Total|3'],
+        );
+        assert.equal(tables[1].length, 2, 'one table row per repository');
+        assert.match(tables[1][0], /^alpha\|/);
+        assert.match(tables[1][1], /^beta\|/);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="li-charts"]').innerText`),
+          /does not serve merged PRs yet/,
+        );
+        for (const mode of ['dark', 'light']) {
+          for (const theme of ['simple', 'eva']) {
+            await choose(evaluate, SELECT.theme, theme);
+            await choose(evaluate, SELECT.mode, mode);
+            assert.deepEqual(await evaluate(CHARTS_AXE), NO_FINDINGS, `charts ${theme} ${mode} axe`);
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="li-charts"]')),
+              [],
+              `charts ${theme} ${mode} text`,
+            );
+          }
+        }
+        await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
 
         // Offline state: stop index, refresh -> reports offline honestly, never empty work.
         await page('Emulation.setDeviceMetricsOverride', {

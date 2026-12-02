@@ -223,9 +223,13 @@ process.on('message', (value: unknown) => {
         // One planning turn. The route is the owner's choice for Misato; without one, local when configured.
         if (configError) return { error: configError };
         const proactive = params.watch as { readOnly: boolean; model?: string } | undefined;
+        // F-155-T03: the runtime's one cloud re-ask after a measurable local failure; every F-156 check below still
+        // runs on it (the categories filter here, the monthly limit in run), and watch work stays local.
         const route = proactive
           ? 'local'
-          : (models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined));
+          : params.fallbackRoute === 'cloud'
+            ? 'cloud'
+            : (models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined));
         if (!route)
           return {
             error:
