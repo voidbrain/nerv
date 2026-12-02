@@ -1,7 +1,17 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /**
  * B-099-T02: EVA jobs can run as a dedicated macOS user (docs/guides/eva-job-user.md). Every process a job starts then
@@ -87,8 +97,9 @@ export async function endJobUser(user: EvaJobUser): Promise<{ survivors: number[
 }
 
 /**
- * A read-only copy of what the tools process needs (node, src, node_modules, package.json) in the shared folder: the job
- * user cannot open the owner's home. One copy per revision and Node version, made once (APFS clones, so cheap).
+ * A read-only copy of what the tools process needs (node with the shared libnode it loads, src, node_modules,
+ * package.json) in the shared folder: the job user cannot open the owner's home. One copy per revision and Node
+ * version, made once (APFS clones, so cheap).
  */
 export function stageRuntime(
   user: EvaJobUser,
@@ -101,9 +112,13 @@ export function stageRuntime(
       return 'unversioned';
     }
   })();
+  // '2' is the staging format: B-185 adds the shared libnode beside the binary, and a copy staged before that
+  // must be made again, not reused through .complete.
   const key = createHash('sha256')
     .update(
-      [revision, process.execPath, process.version, readFileSync(join(repoRoot, 'package.json'), 'utf8')].join('\n'),
+      ['2', revision, process.execPath, process.version, readFileSync(join(repoRoot, 'package.json'), 'utf8')].join(
+        '\n',
+      ),
     )
     .digest('hex')
     .slice(0, 16);
@@ -119,14 +134,25 @@ export function stageRuntime(
   const temp = `${dir}.${process.pid}.partial`;
   rmSync(temp, { recursive: true, force: true });
   mkdirSync(temp, { recursive: true });
-  // cp -c clones on APFS (no extra space); -R for folders; -p keeps modes so node stays executable.
+  // cp -c clones on APFS (no extra space); -R for folders; -p keeps modes so node stays executable. The real path,
+  // so a symlinked node (Homebrew's bin/node links into the Cellar) is copied as the binary it points to.
+  const nodeBin = realpathSync(process.execPath);
   for (const [from, to] of [
-    [process.execPath, join(temp, 'node')],
+    [nodeBin, join(temp, 'node')],
     [join(repoRoot, 'src'), join(temp, 'src')],
     [join(repoRoot, 'node_modules'), join(temp, 'node_modules')],
     [join(repoRoot, 'package.json'), join(temp, 'package.json')],
   ] as const)
     execFileSync('/bin/cp', ['-cRp', from, to]);
+  // B-185: a shared-libnode build (Homebrew) is a launcher that loads libnode.<abi>.dylib through @loader_path/../lib;
+  // the binary copy alone aborts in dyld ("Library not loaded") with empty output. Clone the library beside the copy,
+  // where @loader_path (the binary's first rpath) finds it. A static build (official tarball, nvm) has no libnode.
+  const binDir = dirname(nodeBin);
+  for (const libDir of [binDir, join(binDir, '..', 'lib')]) {
+    for (const name of existsSync(libDir) ? readdirSync(libDir) : []) {
+      if (/^libnode.*\.dylib$/.test(name)) execFileSync('/bin/cp', ['-cRp', join(libDir, name), join(temp, name)]);
+    }
+  }
   // Readable and listable by everyone, writable by no one: the job user reads it, never changes it.
   execFileSync('/bin/chmod', ['-R', 'a+rX,a-w', temp]);
   // B-157: the folder itself stays writable until it is in place: macOS 15 refuses to rename a read-only folder
