@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 0 | 1 | 0 |
+| **This week** | 2 | 0 | 2 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 70 | 58 |
+| **Open** | 70 | 59 |
 | **Require Human 🧑** | 19 | 25 |
 
 ### Require Human 🧑
@@ -49,7 +49,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 332.75 h agent + 26 h owner across 361 open steps of 70 features and 58 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 331.25 h agent + 26 h owner across 361 open steps of 70 features and 59 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -898,7 +898,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h agent + 0.5 h owner | — | — | 🤖 | 🧑‍🔧 | — |
+| 🔴 Open | 🔺 P1 | 🟢 Small | 0.5 h owner | — | — | 🤖 | 🧑‍🔧 | — |
 
 🧑 **→** B-175-T04: repeat step 2 with both Grover questions in the dashboard chat (not one in `nerv chat`: they are separate conversations). Stages 1 and 2 merged (#853, #856); B-175-T06 and B-175-T07 remain.
 
@@ -914,11 +914,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="b-175-t04"></a>B-175-T04 — Owner check in the dashboard: a second granted Grover read in one conversation | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | — | — | [🧑‍🔧](decisions/tainted-mcp-reads.md#owner-check) | — |
 | 🟢 Small | <a id="b-175-t06"></a>B-175-T06 — Stage 2: the owner sets the opt-in with nerv tools grant, and the Tools panel shows it | 1 h | 0 h | 0 h | Planned | — | [B-175-T07](#b-175-t07) | 🤖 | — |
-| 🟡 Medium | <a id="b-175-t09"></a>B-175-T09 — A failed misato.context read is no longer indistinguishable from an empty conversation | 1.5 h | 0 h | 1.5 h | Planned | — | — | 🤖 | — |
 | 🟢 Small | <a id="b-175-t07"></a>B-175-T07 — Owner check: an opted-in Grover read answers twice in one dashboard conversation | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-175-T06](#b-175-t06) | — | ⏳ 🧑‍🔧 | — |
-| 🟡 Medium | **Total** | 6 h | 0 h (0 of 9 steps recorded) | 1.5 h agent + 0.5 h owner | 5 of 9 completed | | | | |
+| 🟢 Small | **Total** | 6 h | 0 h (0 of 9 steps recorded) | 0.5 h owner | 6 of 9 completed | | | | |
 
-<details><summary>Done steps (5)</summary>
+<details><summary>Done steps (6)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
@@ -927,6 +926,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | — | <a id="b-175-t03"></a>B-175-T03 — Stage 1 (option 2): the isolation refusal says what to do, Misato stops at the first one, dashboard New conversation | 1.5 h | 0 h | Completed | [PR #853](https://github.com/voidbrain/nerv/pull/853) merged on green CI |
 | — | <a id="b-175-t05"></a>B-175-T05 — Stage 2 (option 4): a read grant can opt in to run in a tainted conversation | 1.5 h | 0 h | Completed | [PR #856](https://github.com/voidbrain/nerv/pull/856) merged on green CI |
 | — | <a id="b-175-t08"></a>B-175-T08 — Find why a dashboard follow-up carried no earlier exchange (B-175-T04 step 2, S-6AAF): not a bug | 0 h | 0 h | Completed | — |
+| — | <a id="b-175-t09"></a>B-175-T09 — A failed misato.context read is no longer indistinguishable from an empty conversation | 1.5 h | 0 h | Completed | [PR #908](https://github.com/voidbrain/nerv/pull/908) record and surface failed misato.context read |
 
 </details>
 
@@ -937,7 +937,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-175-T01: [PR #849](https://github.com/voidbrain/nerv/pull/849) merged on green CI · B-175-T03: [PR #853](https://github.com/voidbrain/nerv/pull/853) merged on green CI · B-175-T05: [PR #856](https://github.com/voidbrain/nerv/pull/856) merged on green CI. Found by the owner 2026-11-26; Test: `test/provenance.test.ts` (B-175, `todo` until T03). Code: `src/policy.ts`, `src/eva-classes.ts`, `src/ledger.ts`, `web/public/dashboard/live.js`.; [#849](https://github.com/voidbrain/nerv/pull/849); [#853](https://github.com/voidbrain/nerv/pull/853) (stage 1). [#856](https://github.com/voidbrain/nerv/pull/856) (stage 2); [#865](https://github.com/voidbrain/nerv/pull/865) (T08 closed). Review: design-reviewer (Opus, fresh context) 2026-11-26 on #853: no blockers; two should-fix (EVA-03 grant reply, dashboard context test) fixed in the PR; a second review of the same-request answer: no blockers, three should-fix (script or question on the extra turn, only outside results count, nothing lost on a bad turn) fixed. Stage 2 review: design-reviewer (Opus, fresh context) 2026-11-26: no blockers; four should-fix (remote servers refused, guide risk and exception, threat row) fixed in #856.; [#864](https://github.com/voidbrain/nerv/pull/864) |
+| PR / evidence | Steps: B-175-T01: [PR #849](https://github.com/voidbrain/nerv/pull/849) merged on green CI · B-175-T03: [PR #853](https://github.com/voidbrain/nerv/pull/853) merged on green CI · B-175-T05: [PR #856](https://github.com/voidbrain/nerv/pull/856) merged on green CI · B-175-T09: [PR #908](https://github.com/voidbrain/nerv/pull/908) record and surface failed misato.context read. Found by the owner 2026-11-26; Test: `test/provenance.test.ts` (B-175, `todo` until T03). Code: `src/policy.ts`, `src/eva-classes.ts`, `src/ledger.ts`, `web/public/dashboard/live.js`.; [#849](https://github.com/voidbrain/nerv/pull/849); [#853](https://github.com/voidbrain/nerv/pull/853) (stage 1). [#856](https://github.com/voidbrain/nerv/pull/856) (stage 2); [#865](https://github.com/voidbrain/nerv/pull/865) (T08 closed). Review: design-reviewer (Opus, fresh context) 2026-11-26 on #853: no blockers; two should-fix (EVA-03 grant reply, dashboard context test) fixed in the PR; a second review of the same-request answer: no blockers, three should-fix (script or question on the extra turn, only outside results count, nothing lost on a bad turn) fixed. Stage 2 review: design-reviewer (Opus, fresh context) 2026-11-26: no blockers; four should-fix (remote servers refused, guide risk and exception, threat row) fixed in #856.; [#864](https://github.com/voidbrain/nerv/pull/864); [#908](https://github.com/voidbrain/nerv/pull/908) (T09) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
@@ -5198,6 +5198,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-27 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
+
+</details>
+
+---
+### <a id="b-187"></a>[🐞 B-187](#top)
+
+**The push-to-talk spoken-replies checkbox ends 4 px outside its card's content box on the simple page**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Merge on green CI; browser test `test/mobile-viewport.browser.mjs` verifies the checkbox stays inside its card at 320–430 px.
+
+| | |
+|---|---|
+| **Issue** | Seen during the B-182-T04 mobile viewport check (2026-11-27): on the simple page (`/`), the push-to-talk panel's spoken-replies checkbox (`nerv-nodo .panel.ptt input[type=checkbox]`) ended 4 px outside its card's content box (`57..271` vs `53..267` at 320 px). Cause: `web/src/styles.css` applied `input { display: block; width: 100%; margin-top: 9px; padding: 13px }` to checkboxes too, leaving the browser's default 4 px left margin on top of `width: 100%`. |
+| **Reproduce** | Open `/` signed in at 320 px viewport width and inspect `nerv-nodo .panel.ptt input[type=checkbox]` against its enclosing `.panel` content box: right edge is 4 px past the card's content box. |
+| **Check** | `test/mobile-viewport.browser.mjs` (`ALL_INSIDE`, committed failing first and untouched by the fix): every visible control inside every `nerv-nodo .panel` stays inside its card's left and right content edges across 320, 375, 390 and 430 px while keeping `--control-font` (16 px) intact. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-187-t01"></a>B-187-T01 — Keep the push-to-talk spoken-replies checkbox inside its card's content box | 0.5 h | 0 h | 0 h | Implemented; verification pending | [PR #908](https://github.com/voidbrain/nerv/pull/908) keep push-to-talk checkbox inside card |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-187.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-187-T01: [PR #908](https://github.com/voidbrain/nerv/pull/908) keep push-to-talk checkbox inside card. [#908](https://github.com/voidbrain/nerv/pull/908). Test: `test/mobile-viewport.browser.mjs` (`ALL_INSIDE`, B-187). |
+| Opened | 2026-12-02 |
+| Verification | Browser 2026-12-02 (`test/mobile-viewport.browser.mjs`, Chrome 320–430 px); CI pending. |
+| Reviewed | 2026-12-02 |
 
 </details>
 

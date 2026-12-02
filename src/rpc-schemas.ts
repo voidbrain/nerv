@@ -554,6 +554,7 @@ export const methodSchemas = {
       kind: {
         enum: [
           'misato.request',
+          'misato.context.error',
           'misato.step',
           'misato.waiting',
           'misato.consult',

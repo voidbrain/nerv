@@ -55,6 +55,8 @@ export interface EventPayloads {
   'misato.answered': { text: string; questionSequence: number };
   'misato.unanswered': { questionSequence: number };
   'misato.request': { text: string; conversation?: string };
+  /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
+  'misato.context.error': { conversation: string; error: string };
   'misato.step': { step: Step; actionId?: string; durationMs?: number };
   'misato.waiting': { approvalIds: string[] };
   /** F-025: a consultant's advice before Misato planned (no vote); kept with the sortie for the trace. */
@@ -136,6 +138,7 @@ export const EVENT_KINDS = [
   'spear',
   'misato.reply',
   'misato.request',
+  'misato.context.error',
   'misato.asked',
   'misato.answered',
   'misato.unanswered',
