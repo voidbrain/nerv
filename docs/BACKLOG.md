@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 0 | 0 | 0 |
+| **This week** | 2 | 0 | 1 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 70 | 57 |
+| **Open** | 70 | 58 |
 | **Require Human 🧑** | 19 | 25 |
 
 ### Require Human 🧑
@@ -49,7 +49,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 321.25 h agent + 25.25 h owner across 351 open steps of 70 features and 57 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 321.25 h agent + 25.25 h owner across 352 open steps of 70 features and 58 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2631,6 +2631,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-27 |
 | Verification | Unit/integration · Pending · joined dashboard/service/fallback regression test and PR CI |
 | Reviewed | 2026-11-27 |
+
+</details>
+
+---
+### <a id="b-186"></a>[🐞 B-186](#top)
+
+**The filterable select opens its popup in flow and pushes the page down instead of overlaying**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Open and land the PR from `fix/b-186-combobox-popover`; the browser test guards the overlay.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-12-02, observed in NERV: the filterable/sortable select (`web/src/combobox.ts`, the F-161 mirror of 🧱 bricks `bx-combobox`) opens its popup in flow, pushing the rest of the page down. It must overlay like a popover. The same defect was fixed in bricks in parallel as B-002 ([#49](https://github.com/voidbrain/bricks/pull/49); the brief named it B-001, but that ID was taken); the mirror fixed it independently, no dependency. |
+| **Reproduce** | Open a filterable select on the dashboard (Settings → Models, e.g. Misato): the content below jumps down while the popup is open, and back up when it closes. |
+| **Check** | The popup overlays below the control at control width with elevation from an existing `var(--…)` token; nothing else moves; the keyboard path and ARIA combobox contract stay; a browser test asserts the bounding boxes. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-186-t01"></a>B-186-T01 — Overlay the combobox popup: failing browser test, then absolute positioning | 0.5 h | 0 h | 0 h | Implemented; verification pending | [PR #905](https://github.com/voidbrain/nerv/pull/905) fix |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-186.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-186-T01: [PR #905](https://github.com/voidbrain/nerv/pull/905) fix. — (branch `fix/b-186-combobox-popover`; PR pending). Test: `test/combobox-popover.browser.mjs` "B-186: the combobox popup overlays …"; `test/models-panel.browser.mjs` axe acceptance |
+| Opened | 2026-12-02 |
+| Verification | Browser/accessibility 2026-12-02 (local Chrome, `npm run test:browser`); Unit/integration 2026-12-02 (`npm test`, `eva-job-user` excluded, B-185); CI Pending |
+| Reviewed | 2026-12-02 |
 
 </details>
 
