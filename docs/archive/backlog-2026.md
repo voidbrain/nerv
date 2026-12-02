@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 0 | 1 |
+| [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 1 | 4 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
 | [2026-11-09 – 2026-11-15](#archive-week-2026-11-09) | 22 | 20 |
@@ -7914,6 +7914,142 @@ nerv chat "quali genetiche ho?"
 | PR / evidence | [#908](https://github.com/voidbrain/nerv/pull/908). Test: `test/mobile-viewport.browser.mjs` (`ALL_INSIDE`, B-187). |
 | Opened | 2026-12-02 |
 | Verification | Browser 2026-12-02: test/mobile-viewport.browser.mjs ALL_INSIDE passes at 320, 375, 390, 430 px with --control-font 16 px intact (local re-run on merged main; #908 CI full-suite green) |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### B-181
+
+**A promoted skill's stored files are not tied to the version the owner approved**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-02: #878 merged 2026-11-27 on green CI; failing-first tests test/skill-apply.test.ts and the misato.test.ts join pass unedited.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-11-27 in the design review of [F-146-T03](../work/records/F-146.md) (PR #870): `loadSkillVersion` (`src/skills.ts`) reads `manifest.json` and `SKILL.md` from the private store without checking them against a digest recorded when the version was staged or promoted. Since F-146-T03, an active skill's `SKILL.md` goes into the planner prompt as owner-approved text, so anything that edits a promoted package's files after promotion changes what the planner follows without a new version or a new promotion. The store is private (0700/0600) under the data home, so this needs local write access; it was already true before F-146-T03, but the text now has prompt weight. |
+| **Reproduce** | Stage and promote an invented skill, edit its stored `SKILL.md`, ask a matching request: the edited text reaches the planner and the trace still names the same version. |
+| **Check** | A test (fake model) shows an edited stored package is refused at run time (`skill.refused`, "its stored files changed since it was staged") and never reaches the prompt; an unchanged one still applies. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-02: #878 merged 2026-11-27 on green CI; failing-first tests test/skill-apply.test.ts and the misato.test.ts join pass unedited. 2026-11-27: B-181-T01 implemented. `stageSkillPackage` records `digest` (sha-256 over every stored file of the version: relative path, length and bytes, in path order) in the registry; `activateSkillVersion` refuses to promote a version whose stored files no longer match it, and `chooseActiveSkill` refuses a matching active one (`skill.refused`, "its stored files changed since it was staged: stage, evaluate and promote a new version."), so its instructions never reach the planner. A version staged before the digest existed is refused the same way until a new version is staged. The refusal names the registry's id and version, not the edited manifest's. Limit: the digest sits in the registry in the same private store, so it binds the promoted version against edits of the package files, not against someone who also rewrites the registry. Tests first (`test/skill-apply.test.ts`: edited SKILL.md, manifest, reference, added file; promotion of a changed package; restaged new version applies; a version without digest; join test in `test/misato.test.ts` through the planner prompt and the sortie trace). Design review (design-reviewer, fresh context, 2026-11-27): no blockers; the TOCTOU window between load and digest needs a local writer to the private store, the same trust as rewriting the registry, so it is recorded as the limit above. After the lifecycle update, any skill promoted before this change stops applying until it is staged again as a new version (no skills registry was found under `~/.nerv` on 2026-11-27); the dashboard panel still shows such a version as Ripe, which the guide says. Earlier: opened from the F-146-T03 review.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Found in [#870](https://github.com/voidbrain/nerv/pull/870); fix [#878](https://github.com/voidbrain/nerv/pull/878) (merged 2026-11-27 on green CI). Test: `test/skill-apply.test.ts`, `test/misato.test.ts` join (committed failing first) |
+| Opened | 2026-11-27 |
+| Verification | Unit/integration 2026-11-27: `test/skill-apply.test.ts` (edited SKILL.md, manifest, reference, added file; promotion of a changed package; restaged version applies; a version without digest) and the `test/misato.test.ts` planner-prompt/sortie-trace join pass on #878's green CI run |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### B-186
+
+**The filterable select opens its popup in flow and pushes the page down instead of overlaying**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-02: #905 merged 2026-12-02 on green CI; failing-first browser test test/combobox-popover.browser.mjs passes, popup overlays with no layout shift.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-12-02, observed in NERV: the filterable/sortable select (`web/src/combobox.ts`, the F-161 mirror of 🧱 bricks `bx-combobox`) opens its popup in flow, pushing the rest of the page down. It must overlay like a popover. The same defect was fixed in bricks in parallel as B-002 ([#49](https://github.com/voidbrain/bricks/pull/49); the brief named it B-001, but that ID was taken); the mirror fixed it independently, no dependency. |
+| **Reproduce** | Open a filterable select on the dashboard (Settings → Models, e.g. Misato): the content below jumps down while the popup is open, and back up when it closes. |
+| **Check** | The popup overlays below the control at control width with elevation from an existing `var(--…)` token; nothing else moves; the keyboard path and ARIA combobox contract stay; a browser test asserts the bounding boxes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-02: #905 merged 2026-12-02 on green CI; failing-first browser test test/combobox-popover.browser.mjs passes, popup overlays with no layout shift. 2026-12-02: B-186-T01 implemented; [#905](https://github.com/voidbrain/nerv/pull/905) merged 2026-12-02 on green CI. The `.popup` in `web/src/combobox.ts` becomes `position: absolute; top: 100%; left: 0; right: 0; z-index: 10` under the control, control-width, with `box-shadow: 0 6px 16px var(--glow)` (the palette's existing glow token; no new literal colour); the listbox keeps its `max-height` scroll and the template, inputs, outputs and ARIA are unchanged, so the mirror stays swap-ready for `BxCombobox`. Failing test first (commit `165f1721`): `test/combobox-popover.browser.mjs` failed on the 280 px shift of every row and panel below. The fix never weakened that assertion; later test edits corrected fixture assumptions only — the active option is read from `aria-activedescendant` (groups order the flat list, so the hardcoded label was wrong), rects are document coordinates (focus scrolls the page), the close-check baselines after the save's "Saved." status legitimately grows the header, and the post-pick focus check became `aria-expanded` (the panel's busy-disable drops focus, not the combobox). The overlay occludes the following controls, so axe cannot decide their background while covered: both this test and `test/models-panel.browser.mjs` accept those undecided nodes by name (`.sections` / the role rows) and measure them with a closed-panel axe (B-154). Local checks 2026-12-02: `npm run check:fast` passed; `npm test` passed except the pre-existing `test/eva-job-user.test.ts:141` (B-185, another agent owns it, fails on this Mac); `npm run build`; `npm run test:browser` (23 passed, the new test included); coverage excluding only `eva-job-user.test.ts` (its native-macos CI job passes once B-185 lands): `node tools/coverage-table.mjs --check` no drop (lines 92.7 %, branches 83.4 %, functions 89.3 %; the page is unchanged, `web/src` is not in the unit-coverage folders). Verification: #905 merged 2026-12-02 on green CI. Known limit (as bricks B-002): the popup always opens downward; a viewport-bottom flip is out of scope.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#905](https://github.com/voidbrain/nerv/pull/905) (merged 2026-12-02 on green CI). Test: `test/combobox-popover.browser.mjs` "B-186: the combobox popup overlays …"; `test/models-panel.browser.mjs` axe acceptance |
+| Opened | 2026-12-02 |
+| Verification | Browser/accessibility 2026-12-02 (local Chrome, `npm run test:browser`; #905 green CI); Unit/integration 2026-12-02 (`npm test`, `eva-job-user` excluded, B-185) |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### B-188
+
+**Combobox browser test reads the saved model before the panel has saved it**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-02: #911 merged 2026-12-02 on green CI; the bounded-wait combobox browser test passes, assertion unchanged.
+
+| | |
+|---|---|
+| **Issue** | Since 2026-12-02 the browser test `test/combobox-popover.browser.mjs` (B-186) fails in CI on several unrelated PRs (#904, #907, #909): "Enter picked the active option", expected the option picked with the keyboard, got the previous model `aurora:12b`. The test reads config.json right after the input shows the new value, but the Settings panel saves the choice asynchronously, so on a slower runner the save has not landed yet. A test race, not a product defect. |
+| **Reproduce** | CI runs 46838046096 and 46825262076 and the #909 runs; it passes locally on a fast machine. |
+| **Check** | The test waits (bounded, 10 s) for config.json to hold the picked model before asserting; the same assertion stays; CI passes on the next runs. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-02: #911 merged 2026-12-02 on green CI; the bounded-wait combobox browser test passes, assertion unchanged. 2026-12-02: found while landing #904, #907 and #909; fixed in B-188-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#911](https://github.com/voidbrain/nerv/pull/911) (fix, merged 2026-12-02 on green CI). Test: `test/combobox-popover.browser.mjs` bounded wait for the saved model, assertion unchanged |
+| Opened | 2026-12-02 |
+| Verification | Unit/integration 2026-12-02: the bounded-wait browser test `test/combobox-popover.browser.mjs` passes on #911's green CI run (windows, native-macos, validate); the save race no longer reproduces |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### F-162
+
+**Language setting: CLI (`nerv config set language`) and dashboard Settings choice**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-02: #900 merged 2026-12-01 on green CI; failing-first test/language-setting.test.ts and test/language-panel.browser.mjs pass.
+
+| | |
+|---|---|
+| **Issue** | Today `language` (`it` or `en`) lives in `config.json` with no CLI command (`nerv config set language it` does not exist) and no persisted Settings choice in the dashboard (the header selector changes only the current tab). |
+| **Reproduce** | Running `nerv config set language it` fails as an unknown command; switching language in the dashboard header does not persist across reloads or update `config.json`. |
+| **Check** | `nerv config get language` and `nerv config set language it\|en` read and persist `language` in `config.json` (preserving other keys, refusing invalid values); `GET`/`PUT /api/settings/language` reads and persists it and updates `GET /api/status` live without a restart; the `/full` Settings Language panel (`nerv-language-panel`) saves through `PUT /api/settings/language`, updates the live UI, survives reload, passes axe in all themes/modes and fits 320 px phone width. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-02: #900 merged 2026-12-01 on green CI; failing-first test/language-setting.test.ts and test/language-panel.browser.mjs pass. 2026-12-01: F-162-T01 and F-162-T02 implemented (failing test committed first in `test/language-setting.test.ts`). Added `validateLanguage` and `setLanguage` in `src/config.ts`, `nerv config get|set language` in `src/cli-commands.ts` and `src/cli-help.ts`, `GET`/`PUT /api/settings/language` and live `language` in `GET /api/status` and `GET /api/doctor` (`src/runtime.ts`, `src/runtime-api.ts`, `src/server.ts`), and `LanguagePanel` (`web/src/language-panel.ts`, Italian and English labels in `web/src/i18n.ts`) on `/full` with end-to-end join test `test/language-panel.browser.mjs`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#900](https://github.com/voidbrain/nerv/pull/900) (merged 2026-12-01 on green CI; `test/language-setting.test.ts` committed failing first, `test/language-panel.browser.mjs`) |
+| Opened | 2026-12-01 |
+| Verification | Unit/integration + browser (Chrome, axe, 320 px) 2026-12-01: F-162-T01 and F-162-T02 tests pass locally and on #900's green CI run |
 | Reviewed | 2026-12-02 |
 
 </details>
