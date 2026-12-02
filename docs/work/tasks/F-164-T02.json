@@ -4,9 +4,10 @@
   "parent": "F-164",
   "title": "Owner: approve the Workshop v2 design",
   "goal": "The build follows a design the owner agreed",
-  "status": "planned",
+  "status": "verified",
   "acceptance": [
-    "The owner reads the design and answers per point; changes go back into it before building"
+    "The owner reads the design and answers per point; changes go back into it before building",
+    "2026-12-02: owner answered all 19 questions in chat (relayed by the coordinator): the proposed options, plus 13 proposals block for every project, 14 one PR per panel, 15 decline by click; new Parked container. Recorded in docs/decisions/workshop-v2.md section 11."
   ],
   "dependsOn": [
     "F-164-T01"
@@ -32,10 +33,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at 0.25 h owner. Answered in chat the same day (relayed by the coordinator); actual 0.25 h owner, stated.",
     "reviewed": "2026-12-02",
-    "ownerHours": 0.25
+    "ownerHours": 0,
+    "agentHours": 0
   },
   "prs": [
     {
