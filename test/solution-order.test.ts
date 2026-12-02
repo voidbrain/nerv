@@ -4,7 +4,8 @@
 // Neutral invented data.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
   isStaleOrderMessage,
@@ -22,6 +23,7 @@ import {
   readSolutionOrder,
   validateSolutionConfig,
 } from '../src/solution-order-job.ts';
+import { explainActionFailure, type ActionFailure } from '../src/action-failure.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import type { OwnerAction } from '../src/runtime-api.ts';
@@ -148,11 +150,13 @@ describe('F-150 the outcome the card polls from the sortie events', () => {
       state: 'failed',
       message: STALE_ORDER_MESSAGE,
       stale: true,
+      failure: explainActionFailure(STALE_ORDER_MESSAGE), // B-193: the owner's plain-words explanation
     });
     assert.deepEqual(reorderOutcome([ev('action.failed', 'a1', { error: 'unknown item' })], 'a1', 'c1'), {
       state: 'failed',
       message: 'unknown item',
       stale: false,
+      failure: explainActionFailure('unknown item'),
     });
   });
   it('reads a rejected or expired card', () => {
@@ -474,6 +478,48 @@ describe('F-150 the join: card HTTP calls -> reorder job -> Orange gate -> PR li
       );
       assert.deepEqual(outcome, { state: 'done', prUrl: 'https://github.com/example/solution/pull/7' });
       assert.equal(store.ledger.pendingApprovals().length, 0);
+    } finally {
+      await close();
+    }
+  });
+
+  it('B-193: a reorder refused at push tells the owner it failed, why in plain words and what to do, on the card and the Order tab', async () => {
+    const { fake, call, close } = await setup();
+    try {
+      const hook = join(fake.checkout, '.git', 'hooks', 'pre-push');
+      writeFileSync(hook, '#!/bin/sh\necho "pre-push: line 3: exec: node: not found" >&2\nexit 127\n');
+      chmodSync(hook, 0o755);
+      const read = await call('GET', '/api/live-index/order');
+      const view = read.data as unknown as SolutionOrderView;
+      if (view.state !== 'ready') throw new Error('order not ready');
+      const act = await call('POST', '/api/actions', {
+        request: 'Reorder the solution order',
+        tool: 'solution.reorder_pr',
+        args: { refs: MOVED, base: view.base, deps: {} },
+        stage: 'production',
+      });
+      const approvalId = String(act.data.approvalId);
+      const decided = await call('POST', `/api/approvals/${approvalId}`, { decision: 'approve' });
+      // The card: the decision reply carries the plain-words failure in both languages.
+      const failure = decided.data.failure as ActionFailure;
+      assert.ok(failure, 'the decision reply explains the failure');
+      // The Order tab: the polled outcome carries the same explanation.
+      const events = await call('GET', `/api/sorties/${String(act.data.sortieId)}/events`);
+      const outcome = reorderOutcome(
+        events.data as unknown as { kind: string; actionId: string | null; payload: unknown }[],
+        String(act.data.actionId),
+        approvalId,
+      );
+      assert.equal(outcome.state, 'failed');
+      if (outcome.state !== 'failed') return;
+      assert.deepEqual(outcome.failure, failure);
+      for (const lang of ['en', 'it'] as const) {
+        const text = failure[lang].reason + ' ' + failure[lang].next;
+        assert.doesNotMatch(text, /Command failed|pre-push|\b[A-Z]-\d+/);
+        assert.ok(failure[lang].reason.length > 10 && failure[lang].next.length > 10);
+      }
+      assert.match(failure.en.reason, /Node/);
+      assert.match(failure.it.reason, /Node/);
     } finally {
       await close();
     }

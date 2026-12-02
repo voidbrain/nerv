@@ -4,6 +4,7 @@
  * card; the job runs and the PR opening live in `solution-order-job.ts`. The reorder job is the coordinator's
  * `tools/reorder.mjs` (show/propose); it validates and rewrites, never writes git.
  */
+import { explainActionFailure, type ActionFailure } from './action-failure.ts';
 
 /** One item of the order: `repo:ID` (a record or a step) and its optional note. */
 export interface OrderRef {
@@ -135,7 +136,7 @@ export function parseReorderRequest(value: unknown): ReorderRequest {
 export type ReorderOutcome =
   | { state: 'waiting' }
   | { state: 'done'; prUrl: string }
-  | { state: 'failed'; message: string; stale: boolean }
+  | { state: 'failed'; message: string; stale: boolean; failure?: ActionFailure }
   | { state: 'rejected' }
   | { state: 'expired' };
 
@@ -156,7 +157,7 @@ export function reorderOutcome(
     }
     if (e.actionId === actionId && e.kind === 'action.failed') {
       const message = typeof payload.error === 'string' && payload.error ? payload.error : 'the reorder failed';
-      return { state: 'failed', message, stale: isStaleOrderMessage(message) };
+      return { state: 'failed', message, stale: isStaleOrderMessage(message), failure: explainActionFailure(message) };
     }
     if (
       approvalId &&
