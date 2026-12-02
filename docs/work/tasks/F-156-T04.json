@@ -42,5 +42,11 @@
     "estimateAgentHours": 0,
     "ownerHours": 0.25,
     "ownerKind": "decision"
-  }
+  },
+  "prs": [
+    {
+      "pr": 914,
+      "note": "plan"
+    }
+  ]
 }

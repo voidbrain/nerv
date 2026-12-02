@@ -108,6 +108,8 @@ import { baseKey, fingerprint } from './kaji.ts';
 
 import { builtinToolDescriptors } from './executors.ts';
 
+import { cloudBudgetLine, monthStart, type CloudSpend } from './cloud-budget.ts';
+import { cloudCategoriesReport } from './cloud-privacy.ts';
 import { detectOllama, modelsReport, ollamaUrlOf, planModels, writeModels, type ModelChange } from './model-setup.ts';
 
 export interface CliCommandContext {
@@ -1125,7 +1127,17 @@ export async function tryRunCliCommand(
       } catch {
         key = false;
       }
-      console.log(modelsReport(config.models, key, found));
+      // F-156: the month's estimated cloud spend, read from this machine's usage records.
+      const store = new Store(databasePath(home), readScrolls(home), { home });
+      let spend: CloudSpend;
+      try {
+        spend = store.usage.cloudSpend(monthStart(new Date()));
+      } finally {
+        store.close();
+      }
+      console.log(modelsReport(config.models, key, found, cloudBudgetLine(config.models.cloud, spend)));
+    } else if (sub === 'cloud' && a1 === 'categories' && !a2) {
+      console.log(cloudCategoriesReport(config.models.cloud));
     } else if (sub === 'key') {
       const value = (await ctx.readSecret('Claude API key (not shown): ')).trim();
       if (value.length < 20 || /\s/.test(value))
@@ -1147,11 +1159,20 @@ export async function tryRunCliCommand(
                 ? { consultant: a2 === 'off' ? null : { model: a2 } }
                 : sub === 'cloud' && (a1 === 'on' || a1 === 'off')
                   ? { cloud: { enabled: a1 === 'on', ...(a2 ? { model: a2 } : {}) } }
-                  : (() => {
-                      throw new Error(
-                        'Usage: models | models set misato MODEL | models set misato cloud [MODEL] | models set casper MODEL | models set consultant MODEL|off | models cloud on|off [MODEL] | models key',
-                      );
-                    })();
+                  : sub === 'cloud' && (a1 === 'allow' || a1 === 'deny') && a2 && !args[3]
+                    ? { cloud: { enabled: !!config.models.cloud?.enabled, categories: { [a2]: a1 } } }
+                    : sub === 'cloud' && (a1 === 'limit' || a1 === 'rate') && a2 && !args[3]
+                      ? {
+                          cloud: {
+                            enabled: !!config.models.cloud?.enabled,
+                            [a1 === 'limit' ? 'monthlyLimitEur' : 'eurPerUsd']: Number(a2),
+                          },
+                        }
+                      : (() => {
+                          throw new Error(
+                            'Usage: models | models set misato MODEL | models set misato cloud [MODEL] | models set casper MODEL | models set consultant MODEL|off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models key',
+                          );
+                        })();
       const found = await detectOllama(setting('OLLAMA') ?? ollamaUrlOf(config.models));
       writeModels(
         home,

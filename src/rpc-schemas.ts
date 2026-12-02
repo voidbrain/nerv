@@ -66,7 +66,25 @@ const outboxResult = {
   },
   additionalProperties: false,
 };
+/** F-156: the month's estimated cloud spend by currency, passed to each model call; null when it cannot be estimated. */
+const cloudSpend = {
+  anyOf: [
+    { type: 'null' },
+    {
+      type: 'object',
+      maxProperties: 10,
+      propertyNames: { pattern: '^[A-Z]{3}$' },
+      additionalProperties: { type: 'number', minimum: 0 },
+    },
+  ],
+};
 export const methodSchemas = {
+  'usage.cloudSpend': {
+    type: 'object',
+    required: ['since'],
+    properties: { since: { type: 'string', pattern: '^\\d{4}-\\d{2}-01T00:00:00\\.000Z$' } },
+    additionalProperties: false,
+  },
   'usage.begin': {
     type: 'object',
     required: ['operation'],
@@ -363,6 +381,7 @@ export const methodSchemas = {
     type: 'object',
     required: ['prompt', 'privacy'],
     properties: {
+      cloudSpend,
       prompt: { type: 'string', minLength: 1, maxLength: 16000 },
       system: { type: 'string', maxLength: 8000 },
       privacy: { enum: ['local-only', 'any'] },
@@ -554,6 +573,7 @@ export const methodSchemas = {
       kind: {
         enum: [
           'misato.request',
+          'misato.context.error',
           'misato.step',
           'misato.waiting',
           'misato.consult',
@@ -588,6 +608,7 @@ export const methodSchemas = {
     type: 'object',
     required: ['request'],
     properties: {
+      cloudSpend,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       previousAdvice: { type: 'string', maxLength: 1200 },
       request: { type: 'string', minLength: 1, maxLength: 4000 },
@@ -805,7 +826,10 @@ export const methodSchemas = {
   'instrumentality.digest': {
     type: 'object',
     required: ['exchanges'],
-    properties: { exchanges: { type: 'array', maxItems: 200, items: { type: 'object' } } },
+    properties: {
+      cloudSpend,
+      exchanges: { type: 'array', maxItems: 200, items: { type: 'object' } },
+    },
     additionalProperties: false,
   },
   'memory.recall': {
@@ -863,6 +887,7 @@ export const methodSchemas = {
     type: 'object',
     required: ['request', 'history'],
     properties: {
+      cloudSpend,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       watch: {
         type: 'object',
@@ -981,6 +1006,7 @@ export const methodSchemas = {
     type: 'object',
     required: ['request', 'tool', 'args', 'effect'],
     properties: {
+      cloudSpend,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       request: { type: 'string', minLength: 1, maxLength: 4000 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },

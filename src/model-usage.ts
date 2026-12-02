@@ -125,6 +125,20 @@ export class UsageStore {
     r.cost = usageCost(observation, prices);
     this.db.prepare('UPDATE model_usage SET record=? WHERE id=?').run(JSON.stringify(r), id);
   }
+  /** F-156: estimated cloud spend by currency since `since`; null when a finished cloud call has no cost (never guessed).
+   * A call that failed with no usage report was not billed and counts as nothing. */
+  cloudSpend(since: string): Record<string, number> | null {
+    const rows = this.db.prepare('SELECT record FROM model_usage WHERE started>=?').all(since) as { record: string }[];
+    const spend: Record<string, number> = {};
+    for (const row of rows) {
+      const r = JSON.parse(row.record) as UsageRecord;
+      if (r.observation?.route !== 'cloud') continue;
+      if (r.cost.status === 'estimated')
+        spend[r.cost.price.currency] = (spend[r.cost.price.currency] ?? 0) + r.cost.amount;
+      else if (r.observation.outcome !== 'error') return null;
+    }
+    return spend;
+  }
   page(
     before = Number.MAX_SAFE_INTEGER,
     limit = 20,
