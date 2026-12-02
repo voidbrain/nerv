@@ -10,12 +10,14 @@ import type { RouteName } from './model.ts';
 export type { Price } from './model-usage.ts';
 import type { Price } from './model-usage.ts';
 
-/** One Gauntlet ledger row as the selector needs it (tools/gauntlet.mjs owns the file). */
+/** One Gauntlet ledger row as the selector needs it (tools/gauntlet.mjs owns the file). `packVersion` is the pack
+ *  identity the run graded: a row on a newer version says the cases changed. */
 export interface LedgerRow {
   pack: string;
   status: string;
   finished: string;
   modelDigest: string;
+  packVersion?: string;
 }
 
 /** A model the pilot could run on. `digest` matches the ledger rows; `paramsMillions` orders local models;
@@ -108,6 +110,97 @@ export function choosePilotModels(input: ChoiceInput): PilotChoice[] {
       reason: `no candidate passes ${pack} at ${Math.round(input.threshold * 100)}% — ${excluded.join('; ')}; nothing is applied without the owner's yes`,
     };
   });
+}
+
+/**
+ * F-155-T04: the re-run rule, pure. An applied or confirmed choice carries the evidence it was made on — the newest
+ * run that backed it, the pack version those runs graded, and the candidates the selector ranked. Against the current
+ * ledger and candidate list, the choice goes stale when the chosen model's runs changed, the pack identity changed,
+ * the model left the candidate list, or a new candidate appeared (a new local model, a new priced cloud model).
+ * Stale never means wrong: it says what changed and that the owner's re-confirmation is needed.
+ */
+export interface AppliedChoice {
+  pilotId: string;
+  pack: string;
+  model: string;
+  /** The digest that tied the ledger rows to the chosen model when the choice was made. */
+  digest: string;
+  /** Pack version the backing runs graded; a row on another version re-opens the choice. */
+  packVersion?: string;
+  /** Newest backing run at choice time; a newer run re-opens the choice. */
+  newestRun?: string;
+  /** Candidate model names the selector ranked at choice time; an unranked newcomer re-opens the choice. */
+  candidates?: readonly string[];
+}
+
+export interface ChoiceStaleness {
+  pilotId: string;
+  pack: string;
+  model: string;
+  stale: boolean;
+  /** What changed since the choice, one entry per change, each naming the model or pack it concerns. */
+  changes: string[];
+  /** Owner-facing line: keep the choice, or re-confirm it. */
+  note: string;
+}
+
+export function pilotChoiceStaleness(
+  choice: AppliedChoice,
+  current: { entries: readonly LedgerRow[]; candidates: readonly ChoiceCandidate[] },
+): ChoiceStaleness {
+  const changes: string[] = [];
+  const packRows = current.entries.filter((e) => e.pack === choice.pack);
+  const modelRows = packRows.filter((e) => e.modelDigest === choice.digest);
+  if (choice.newestRun) {
+    const newer = modelRows.filter((e) => e.finished > choice.newestRun!);
+    if (newer.length) {
+      const passed = newer.filter((e) => e.status === 'passed').length;
+      const newest = newer.reduce((a, e) => (e.finished > a ? e.finished : a), newer[0].finished);
+      changes.push(
+        `${choice.model} has ${newer.length} newer ledger run${newer.length === 1 ? '' : 's'} on ${choice.pack} since the choice (${passed}/${newer.length} passed, newest ${newest.slice(0, 10)})`,
+      );
+    }
+    const versions = [
+      ...new Set(
+        packRows
+          .filter(
+            (e) =>
+              e.packVersion &&
+              e.packVersion !== choice.packVersion &&
+              (!choice.newestRun || e.finished > choice.newestRun),
+          )
+          .map((e) => e.packVersion!),
+      ),
+    ].sort();
+    for (const v of versions)
+      changes.push(
+        `pack ${choice.pack} runs on ${v} (the choice was graded on ${choice.packVersion ?? 'an unversioned pack'}): the older runs graded different cases`,
+      );
+    if (choice.packVersion && !modelRows.length)
+      changes.push(`no ledger run for ${choice.model} on ${choice.pack} any more`);
+  }
+  if (choice.candidates) {
+    for (const c of current.candidates) {
+      if (choice.candidates.includes(c.model)) continue;
+      changes.push(
+        c.route === 'local'
+          ? `new local model ${c.model} was not ranked when the choice was made`
+          : `new cloud model ${c.model}${c.price ? ' with a price snapshot' : ''} was not ranked when the choice was made`,
+      );
+    }
+    if (!current.candidates.some((c) => c.model === choice.model))
+      changes.push(`${choice.model} is no longer among the candidates`);
+  }
+  return {
+    pilotId: choice.pilotId,
+    pack: choice.pack,
+    model: choice.model,
+    stale: changes.length > 0,
+    changes,
+    note: changes.length
+      ? 'The old choice is stale: it needs the owner to re-confirm it before anything is used again.'
+      : 'The ledger runs and the candidate list are unchanged since the choice — it still stands.',
+  };
 }
 
 /** F-155-T02: the owner-facing table — pilot, pack, choice with route, pass rate, newest run. It applies nothing. */
