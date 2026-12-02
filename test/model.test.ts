@@ -345,11 +345,13 @@ test('roles pick a route and model per role; Casper stays on the local route', (
       'consultant',
     ).local?.model,
     'gemma4:12b',
-    'the consultant is always on the local route',
+    // F-154 changed the requirement (owner 2026-11-27): the consultant has its own route, local by default;
+    // a consultant without a route stays on the local route as before.
+    'a consultant without a route stays on the local route',
   );
   assert.throws(
     () => validateModels({ roles: { consultant: { model: 'x', route: 'cloud' } } }),
-    /consultant: a local model/,
+    /cloud model/,
   );
   assert.match(describe({}, false).roles.casper, /owner decides/);
   for (const roles of [

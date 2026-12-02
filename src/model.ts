@@ -39,6 +39,9 @@ export interface CloudRoute {
   model: string;
   enabled: boolean;
 }
+/** F-154: the cloud models a role may pick by name (Haiku 5.5, Sonnet 5.5, Opus 5.5). */
+export const CLOUD_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
+export type CloudModel = (typeof CLOUD_MODELS)[number];
 export interface RemoteInferenceEndpoint {
   baseId: string;
   model: string;
@@ -57,8 +60,9 @@ export interface RemoteInferenceConfig {
 export interface Roles {
   misato?: { route: RouteName; model?: string; privacy?: Privacy };
   casper?: { model?: string };
-  /** F-025 consultants: advice for Misato before it plans, on the local route only; off unless set. */
-  consultant?: { model: string };
+  /** F-025 consultants: advice for Misato before it plans; off unless set. F-154: its own route (local by default)
+      and model; on cloud it sends only what its rule allows (F-154-T02). */
+  consultant?: { route?: RouteName; model: string };
 }
 export interface ModelConcurrency {
   default?: number;
@@ -314,6 +318,13 @@ export function validateModels(value: unknown): Models {
     )
       throw new Error('Invalid models.roles: use misato, casper and/or consultant.');
     const roles: Roles = {};
+    // F-154: a cloud role picks among the three current Claude models by name; a local role keeps any local name.
+    const cloudModel = (role: string, m: Record<string, unknown>) => {
+      if (m.route === 'cloud' && m.model !== undefined && !CLOUD_MODELS.includes(m.model as CloudModel))
+        throw new Error(
+          `Invalid models.roles.${role}: a cloud model is one of ${CLOUD_MODELS.join(', ')}; got "${String(m.model)}".`,
+        );
+    };
     if (r.misato !== undefined) {
       const m = r.misato as Record<string, unknown>;
       if (
@@ -325,6 +336,7 @@ export function validateModels(value: unknown): Models {
         (m.privacy !== undefined && !PRIVACY_CLASSES.includes(m.privacy as Privacy))
       )
         throw new Error('Invalid models.roles.misato: route local or cloud, optional model and privacy.');
+      cloudModel('misato', m);
       roles.misato = {
         route: m.route as RouteName,
         ...(m.model ? { model: m.model as string } : {}),
@@ -334,7 +346,9 @@ export function validateModels(value: unknown): Models {
     if (r.casper !== undefined) {
       const c = r.casper as Record<string, unknown>;
       if (!c || typeof c !== 'object' || Object.keys(c).some((k) => k !== 'model') || !model(c.model))
-        throw new Error('Invalid models.roles.casper: only model, on the local route.');
+        throw new Error(
+          'Invalid models.roles.casper: Casper stays on the local route always, because it sees the action arguments, which may be private; only a local model is allowed.',
+        );
       roles.casper = { ...(c.model ? { model: c.model as string } : {}) };
     }
     if (r.consultant !== undefined) {
@@ -342,13 +356,15 @@ export function validateModels(value: unknown): Models {
       if (
         !c ||
         typeof c !== 'object' ||
-        Object.keys(c).some((k) => k !== 'model') ||
+        Object.keys(c).some((k) => !['route', 'model'].includes(k)) ||
+        (c.route !== undefined && !['local', 'cloud'].includes(c.route as string)) ||
         typeof c.model !== 'string' ||
         !c.model ||
         c.model.length > 200
       )
-        throw new Error('Invalid models.roles.consultant: a local model.');
-      roles.consultant = { model: c.model };
+        throw new Error('Invalid models.roles.consultant: a model, and a route local or cloud (local by default).');
+      cloudModel('consultant', c);
+      roles.consultant = { route: (c.route as RouteName | undefined) ?? 'local', model: c.model };
     }
     out.roles = roles;
   }
@@ -923,10 +939,16 @@ export async function complete(
     options.observe?.({ ...observation, durationMs: Math.max(0, Math.round(performance.now() - started)) });
   }
 }
-/** The routes as one role sees them: its model replaces the route's default model. */
+/** The routes as one role sees them: its model replaces the route's default model. F-154: the consultant has its own
+    route too (local by default); Casper never leaves the local route. */
 export function forRole(models: Models, role: keyof Roles): Models {
   const pick = models.roles?.[role];
-  const route = role === 'misato' ? models.roles?.misato?.route : 'local';
+  const route =
+    role === 'misato'
+      ? models.roles?.misato?.route
+      : role === 'consultant'
+        ? (models.roles?.consultant?.route ?? 'local')
+        : 'local';
   if (!pick?.model) return models;
   return route === 'cloud'
     ? { ...models, ...(models.cloud ? { cloud: { ...models.cloud, model: pick.model } } : {}) }
@@ -937,6 +959,7 @@ export function describe(
   hasKey: boolean,
 ): Record<RouteName, string> & { roles: Record<keyof Roles, string> } {
   const misato = models.roles?.misato;
+  const consultant = models.roles?.consultant;
   const casperModel = models.roles?.casper?.model ?? models.local?.model;
   return {
     roles: {
@@ -946,7 +969,10 @@ export function describe(
       casper: models.local
         ? `local (${casperModel})`
         : 'local route not configured: the owner decides every non-Green action',
-      consultant: models.roles?.consultant && models.local ? `local (${models.roles.consultant.model})` : 'off',
+      consultant:
+        consultant && (consultant.route === 'cloud' || models.local)
+          ? `${consultant.route ?? 'local'} (${consultant.model})`
+          : 'off',
     },
     local: models.local ? `configured (${models.local.model})` : 'not configured',
     cloud: !models.cloud

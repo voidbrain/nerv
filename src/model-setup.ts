@@ -153,7 +153,7 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected): str
   const r = effectiveRoles(m);
   return [
     `Misato (planner): ${r.misato ? `${r.misato.route} · ${r.misato.model}` : 'not set'}`,
-    `Casper (intent seat, always local): ${r.casper ? r.casper.model : 'not set (no local route): the owner decides every non-Green action'}`,
+    `Casper (intent seat, always local: it sees the action arguments, which may be private): ${r.casper ? r.casper.model : 'not set (no local route): the owner decides every non-Green action'}`,
     `Consultant (advice before Misato plans, local): ${r.consultant ? r.consultant.model : 'off'}`,
     `Local route (S²): ${m.local ? m.local.baseUrl : 'not configured'}`,
     `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? 'claude-opus-5-5'} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,

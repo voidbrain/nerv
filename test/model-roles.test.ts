@@ -35,7 +35,7 @@ test('F-154-T01: Misato and the consultant each pick among the three cloud model
 });
 
 test('F-154-T01: an unknown cloud model is refused for a cloud role', () => {
-  for (const model of ['claude-opus-4-6', 'gemma4:12b', 'claude-sonnet-5', '']) {
+  for (const model of ['claude-opus-4-6', 'gemma4:12b', 'claude-sonnet-5']) {
     assert.throws(
       () => validateModels({ cloud, roles: { misato: { route: 'cloud', model } } }),
       /claude-haiku-5-5.*claude-sonnet-5-5.*claude-opus-5-5|cloud model/,

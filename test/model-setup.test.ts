@@ -163,7 +163,8 @@ test('the CLI: init finds Ollama, models shows the roles, models set changes one
     );
     assert.match(
       (await run('models')).stdout,
-      /Misato \(planner\): local · qwen2\.5-coder:14b\nCasper \(intent seat, always local\): gemma4:12b/,
+      // F-154-T01: the report states the Casper rule (it sees the action arguments, which may be private).
+      /Misato \(planner\): local · qwen2\.5-coder:14b\nCasper \(intent seat, always local: it sees the action arguments, which may be private\): gemma4:12b/,
     );
     const before = readFileSync(join(home, 'config.json'), 'utf8');
     assert.match((await run('models', 'set', 'misato', 'llama9')).stderr, /Ollama has no model "llama9"/);
