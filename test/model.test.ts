@@ -178,7 +178,8 @@ test('Umbilical calls the Messages API with the key, fallback and model, and map
     assert.match(String(s.headers['anthropic-beta']), /server-side-fallback-2026-07-01/);
     assert.equal(s.body.model, 'claude-opus-5-5');
     assert.equal(s.body.fallbacks, 'default');
-    assert.equal(s.body.system, 'Short.');
+    // F-154-T02 changed the requirement: every cloud call caches its stable prefix, so system is sent as blocks.
+    assert.deepEqual(s.body.system, [{ type: 'text', text: 'Short.', cache_control: { type: 'ephemeral' } }]);
     assert.deepEqual(s.body.messages, [{ role: 'user', content: 'Hi' }]);
     mode = 'refuse';
     await assert.rejects(
@@ -345,12 +346,11 @@ test('roles pick a route and model per role; Casper stays on the local route', (
       'consultant',
     ).local?.model,
     'gemma4:12b',
-    'the consultant is always on the local route',
+    // F-154 changed the requirement (owner 2026-11-27): the consultant has its own route, local by default;
+    // a consultant without a route stays on the local route as before.
+    'a consultant without a route stays on the local route',
   );
-  assert.throws(
-    () => validateModels({ roles: { consultant: { model: 'x', route: 'cloud' } } }),
-    /consultant: a local model/,
-  );
+  assert.throws(() => validateModels({ roles: { consultant: { model: 'x', route: 'cloud' } } }), /cloud model/);
   assert.match(describe({}, false).roles.casper, /owner decides/);
   for (const roles of [
     { casper: { route: 'cloud' } },

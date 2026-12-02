@@ -27,11 +27,12 @@ import {
   type RouteName,
 } from './model.ts';
 import { RouteWatch, describeChange, type RouteChange } from './route-health.ts';
-import { ModelBudget } from './model-budget.ts';
+import { ModelBudget, routeConcurrency } from './model-budget.ts';
 import { casperAsk, parseCasper, type CasperInput } from './casper.ts';
 import {
   consultantAsk,
   detectToolDomains,
+  filterConsultantInput,
   filterToolsByIntent,
   parseConsult,
   misatoAsk,
@@ -77,7 +78,7 @@ function load(): { error?: string; kept?: boolean } {
     const config = readConfig(home);
     const nextKey = readModelKey(home);
     models = config.models;
-    modelBudget.configure(models.concurrency);
+    modelBudget.configure(routeConcurrency(models));
     timeZone = config.timeZone;
     language = config.language;
     personas = config.personas ?? defaultPersonas;
@@ -311,10 +312,14 @@ process.on('message', (value: unknown) => {
             }
           | undefined;
         const pick = models.roles?.consultant;
-        if (configError || (!pilot && (!models.local || !pick))) return { advice: null };
+        if (configError || (!pilot && !pick)) return { advice: null };
         let on: Models;
         let askRoute: RouteName = 'local';
         let askPrivacy: Privacy = 'local-only';
+        let req = params.request as string;
+        let ctx = (params.context as Turn[] | undefined) ?? [];
+        let tools = (params.tools as { name: string; about: string }[] | undefined) ?? [];
+        let prev = params.previousAdvice as string | undefined;
         if (pilot) {
           const policy = home ? readScrolls(home).policy : defaultPolicy;
           const trust = params.tainted ? 'tainted' : 'trusted';
@@ -337,18 +342,38 @@ process.on('message', (value: unknown) => {
           askRoute = resolved.route;
           if (askRoute === 'cloud') askPrivacy = 'any';
         } else {
+          const consultantRoute = pick?.route ?? 'local';
+          if (consultantRoute === 'local' && !models.local) return { advice: null };
           on = forRole(models, 'consultant');
+          if (consultantRoute === 'cloud') {
+            // F-154-T02: a cloud consultant receives the owner's question and Misato's plan context only: no tool
+            // results marked private or local-only, no memory facts, no Grover data until F-156 lets the owner allow a
+            // category by name. Tainted input never leaves the machine; a refused or failed route never falls back.
+            const policy = home ? readScrolls(home).policy : defaultPolicy;
+            const filtered = filterConsultantInput(
+              { request: req, tainted: params.tainted === true, previousAdvice: prev, context: ctx, tools },
+              policy,
+              true,
+            );
+            if (!filtered.allowed) return { advice: null, error: 'Tainted input never goes to the cloud consultant.' };
+            req = filtered.request;
+            ctx = filtered.context;
+            tools = filtered.tools;
+            prev = filtered.previousAdvice;
+            askRoute = 'cloud';
+            askPrivacy = 'any';
+          }
         }
         if (askRoute === 'cloud' && !cloudAllows(models.cloud, 'question'))
           return { advice: null, error: "Cloud route refused: the owner's question may not be sent to the cloud." };
-        const turns = (params.context as Turn[] | undefined) ?? [];
+        // F-154-T02 filters the consultant input (Scrolls); F-156-T02 then keeps only the categories the owner allows.
         const baseAsk = consultantAsk(
-          params.request as string,
-          askRoute === 'cloud' ? cloudTurns(turns, models.cloud) : turns,
+          req,
+          askRoute === 'cloud' ? cloudTurns(ctx, models.cloud) : ctx,
           pilot,
           (params.bases as { id: string; name: string }[] | undefined) ?? [],
-          (params.tools as { name: string; about: string }[] | undefined) ?? [],
-          params.previousAdvice as string | undefined,
+          tools,
+          prev,
         );
         try {
           const reply = await run({ ...baseAsk, route: askRoute, privacy: askPrivacy }, on);

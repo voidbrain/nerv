@@ -67,7 +67,8 @@ export async function setup(script: string[], watch: WatchConfig = { triggers: [
         baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`,
         model: 'fixture-default',
       },
-      roles: { misato: { route: 'cloud', model: 'fixture-cloud-disabled' } },
+      // F-154-T01: a cloud role names one of the three current Claude models; the route stays disabled (no cloud key).
+      roles: { misato: { route: 'cloud', model: 'claude-opus-5-5' } },
     },
     watch,
   };

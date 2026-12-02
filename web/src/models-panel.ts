@@ -4,6 +4,7 @@ import {
   type CatalogueModel,
   type ModelCatalogue,
   type ModelCategory,
+  type RoleParams,
 } from '../../src/model-catalogue-types.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -20,13 +21,14 @@ interface PilotRow {
 
 const CONSULTANT_OFF = '__off__';
 
-function modelHint(model: CatalogueModel, cloudOffLabel?: string): string | undefined {
+function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: string): string | undefined {
   const parts: string[] = [];
   if (model.parameters) parts.push(model.parameters);
   if (model.strength) {
     const pct = Math.round(model.strength.passRate * 100);
     parts.push(`${pct}% (${model.strength.passed}/${model.strength.total})`);
   }
+  if (priceText) parts.push(priceText);
   if (cloudOffLabel) parts.push(cloudOffLabel);
   return parts.length ? parts.join(' · ') : undefined;
 }
@@ -76,6 +78,9 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string): string | unde
                     [clearLabel]="t().mdlClearFilter"
                     (chosen)="setMisato($event)"
                   />
+                  @if (misatoParamsText(); as params) {
+                    <p class="meta role-params">{{ params }}</p>
+                  }
                 </div>
                 <div class="menu-row" data-role="casper">
                   <nerv-combobox
@@ -108,6 +113,9 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string): string | unde
                     [clearLabel]="t().mdlClearFilter"
                     (chosen)="setConsultant($event)"
                   />
+                  @if (consultantParamsText(); as params) {
+                    <p class="meta role-params">{{ params }}</p>
+                  }
                 </div>
               </div>
             </section>
@@ -190,6 +198,10 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string): string | unde
     .menu-row {
       min-width: 0;
     }
+    .role-params {
+      margin: 4px 0 0;
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class ModelsPanel {
@@ -226,7 +238,26 @@ export class ModelsPanel {
 
   protected readonly casperValue = computed(() => this.catalogue()?.roles.casper?.model ?? '');
 
-  protected readonly consultantValue = computed(() => this.catalogue()?.roles.consultant?.model ?? CONSULTANT_OFF);
+  /** F-154-T05: the parameters each role carries, in plain words beside its route (unset stays out). */
+  protected readonly misatoParamsText = computed(() => this.paramsText(this.catalogue()?.roles.misato?.params));
+  protected readonly consultantParamsText = computed(() => this.paramsText(this.catalogue()?.roles.consultant?.params));
+
+  private paramsText(p?: RoleParams): string {
+    if (!p) return '';
+    const t = this.t();
+    return [
+      ...(p.effort !== undefined ? [`${t.mdlEffort}: ${p.effort}`] : []),
+      ...(p.think !== undefined ? [p.think ? t.mdlThinkingOn : t.mdlThinkingOff] : []),
+      ...(p.numPredict !== undefined ? [`${t.mdlReplyCap}: ${p.numPredict}`] : []),
+      ...(p.numCtx !== undefined ? [`${t.mdlContext}: ${p.numCtx}`] : []),
+      ...(p.temperature !== undefined ? [`${t.mdlTemperature}: ${p.temperature}`] : []),
+    ].join(' · ');
+  }
+
+  protected readonly consultantValue = computed(() => {
+    const c = this.catalogue()?.roles.consultant;
+    return c ? `${c.route}:${c.model}` : CONSULTANT_OFF;
+  });
 
   protected readonly misatoSelected = linkedSignal(() => this.misatoValue());
   protected readonly casperSelected = linkedSignal(() => this.casperValue());
@@ -249,11 +280,12 @@ export class ModelsPanel {
       }));
   });
 
-  protected readonly misatoOptions = computed<ComboboxOption[]>(() => {
+  /** F-154-T03: every model the catalogue offers, local and the three cloud Claude models, with prices where known. */
+  private modelOptions(): ComboboxOption[] {
     const cat = this.catalogue();
     if (!cat) return [];
     const t = this.t();
-    const opts: ComboboxOption[] = cat.models.map((m) => {
+    return cat.models.map((m) => {
       const isCloud = m.route === 'cloud';
       const cloudOff = isCloud && !cat.cloud.enabled;
       return {
@@ -261,10 +293,24 @@ export class ModelsPanel {
         label: m.name,
         group: isCloud ? t.mdlCatCloud : this.categoryLabel(m.category),
         rank: strengthRank(m),
-        hint: modelHint(m, cloudOff ? t.mdlCloudOff : undefined),
+        hint: modelHint(m, cloudOff ? t.mdlCloudOff : undefined, this.priceText(m)),
         disabled: cloudOff,
       };
     });
+  }
+
+  /** The price snapshot in plain words: in/out per million tokens, only when the owner has one for this model. */
+  private priceText(m: CatalogueModel): string | undefined {
+    const p = m.price;
+    if (!p) return undefined;
+    const t = this.t();
+    const sym = p.currency === 'USD' ? '$' : p.currency === 'EUR' ? '€' : `${p.currency} `;
+    const fmt = (n: number) => `${sym}${n.toFixed(2)}`;
+    return `${t.mdlPriceIn} ${fmt(p.input)} · ${t.mdlPriceOut} ${fmt(p.output)} (${t.mdlPerMillion})`;
+  }
+
+  protected readonly misatoOptions = computed<ComboboxOption[]>(() => {
+    const opts = this.modelOptions();
     const current = this.misatoValue();
     if (current && !opts.some((o) => o.value === current)) {
       const colon = current.indexOf(':');
@@ -278,9 +324,10 @@ export class ModelsPanel {
   protected readonly consultantOptions = computed<ComboboxOption[]>(() => {
     const current = this.consultantValue();
     const opts: ComboboxOption[] = [{ value: CONSULTANT_OFF, label: this.t().mdlConsultantOff }];
-    opts.push(...this.localOptions());
+    opts.push(...this.modelOptions());
     if (current && current !== CONSULTANT_OFF && !opts.some((o) => o.value === current)) {
-      opts.push({ value: current, label: current });
+      const colon = current.indexOf(':');
+      opts.push({ value: current, label: colon >= 0 ? current.slice(colon + 1) : current });
     }
     return opts;
   });
@@ -313,8 +360,15 @@ export class ModelsPanel {
     await this.saveModels('casper', { casper: { model } });
   }
 
-  protected async setConsultant(model: string): Promise<void> {
-    await this.saveModels('consultant', { consultant: model === CONSULTANT_OFF ? null : { model } });
+  protected async setConsultant(encoded: string): Promise<void> {
+    if (encoded === CONSULTANT_OFF) {
+      await this.saveModels('consultant', { consultant: null });
+      return;
+    }
+    const colon = encoded.indexOf(':');
+    const route = colon >= 0 ? (encoded.slice(0, colon) as 'local' | 'cloud') : 'local';
+    const model = colon >= 0 ? encoded.slice(colon + 1) : encoded;
+    await this.saveModels('consultant', { consultant: { route, model } });
   }
 
   protected async setPilotModel(pilotId: string, model: string): Promise<void> {

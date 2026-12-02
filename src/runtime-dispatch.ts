@@ -1,6 +1,6 @@
 import { readConfig, readModelKey, readScrolls } from './config.ts';
 import { ONLINE_MS, type RegistryPort, type RunItem } from './kaji-link.ts';
-import { ModelBudget, ModelBudgetCancelledError } from './model-budget.ts';
+import { ModelBudget, ModelBudgetCancelledError, routeConcurrency } from './model-budget.ts';
 import type { UsageObservation } from './model-usage.ts';
 import {
   authorizeRemoteInferenceRequest,
@@ -272,8 +272,8 @@ export class RuntimeDispatch {
         ? Math.min(input.ask.maxTokens ?? maxOutputTokens, maxOutputTokens)
         : input.ask.maxTokens;
 
-    if (cfg?.models?.concurrency) {
-      this.orchestratedBudget.configure(cfg.models.concurrency);
+    if (cfg?.models) {
+      this.orchestratedBudget.configure(routeConcurrency(cfg.models));
     }
     let lease;
     try {
