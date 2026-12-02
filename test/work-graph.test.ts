@@ -303,11 +303,11 @@ test('F-160-T02: layoutWorkGraph places nodes deterministically in swimlanes and
   );
 });
 
-// B-188: the whole-solution answer (~1.6 MB, 841 nodes) is far past the old ~31 KB structured cap, so the tools
+// B-189: the whole-solution answer (~1.6 MB, 841 nodes) is far past the old ~31 KB structured cap, so the tools
 // process dropped it and the Workshop read "work_graph sent no structured answer". Across the real join (CLI read
 // grant -> tools process -> GET /api/live-index/graph) the oversized structured answer must arrive whole, cross-repo
 // edges included, so the Workshop renders the graph instead of erroring.
-test('B-188: a ~1.6 MB whole-solution work_graph answer rides one tools reply and the Workshop reads it', async () => {
+test('B-189: a ~1.6 MB whole-solution work_graph answer rides one tools reply and the Workshop reads it', async () => {
   const big = makeBigGraph();
   const bigBytes = Buffer.byteLength(JSON.stringify(big));
   assert.ok(bigBytes > 1_500_000, `the fixture is whole-solution scale (${bigBytes} bytes)`);

@@ -102,7 +102,7 @@ export class ProcessClient {
       if (!pending) return;
       clearTimeout(pending.timer);
       this.pending.delete(reply.id);
-      // B-188: a tools reply may carry a whole structured MCP answer (~1.6 MB work_graph); other roles keep the frame.
+      // B-189: a tools reply may carry a whole structured MCP answer (~1.6 MB work_graph); other roles keep the frame.
       const replyBound = this.role === 'tools' ? MAX_TOOL_REPLY_BYTES : MAX_FRAME_BYTES;
       if (Buffer.byteLength(JSON.stringify(reply)) > replyBound) {
         pending.reject(new RpcFault(-32005, 'Child response exceeds IPC bound.'));

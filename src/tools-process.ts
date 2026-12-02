@@ -6,7 +6,7 @@ import { connect, fingerprint, type McpConnection, type McpServer, type McpTool 
 // ledger. When EVAs exist (F-049) this is the process that moves into a sandbox.
 const home = process.argv[2];
 /** Room for a tool's structured answer in one reply: the tools reply bound less the text (8000 characters, up to 4
- * bytes each). B-188: a whole-solution work_graph answer (~1.6 MB) rides here, so the bound is MAX_TOOL_REPLY_BYTES. */
+ * bytes each). B-189: a whole-solution work_graph answer (~1.6 MB) rides here, so the bound is MAX_TOOL_REPLY_BYTES. */
 const STRUCTURED_BYTES = MAX_TOOL_REPLY_BYTES - 33_000;
 const clients = new Map<string, McpConnection>();
 const specs = new Map<string, string>();

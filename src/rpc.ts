@@ -3,7 +3,7 @@ import { methodSchemas, type Method } from './rpc-schemas.ts';
 export { methodSchemas, type Method };
 export const MAX_FRAME_BYTES = 65536;
 /**
- * B-188: a `tools.call` reply carries the tool's whole structured answer beside its cut text. The coordinator's
+ * B-189: a `tools.call` reply carries the tool's whole structured answer beside its cut text. The coordinator's
  * `work_graph` for the whole solution is ~1.6 MB at 841 nodes (measured 770 KB of structuredContent on 2026-12-02),
  * far past the 64 KiB frame, so the tools child's reply bound is raised to 4 MiB. Only tools replies use it: every
  * request, the browser and worker WebSockets, and the brain/nervous replies keep MAX_FRAME_BYTES. The bound is still

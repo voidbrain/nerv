@@ -379,7 +379,7 @@ test(
   },
 );
 
-// B-188: the whole-solution answer (~1.6 MB, 841 nodes) through the real tools process and GET /api/live-index/graph.
+// B-189: the whole-solution answer (~1.6 MB, 841 nodes) through the real tools process and GET /api/live-index/graph.
 // Before the fix the tools process dropped the oversized structured answer and the Workshop showed "work_graph sent
 // no structured answer"; here it must render every node, pass axe, and fall back to the text list at phone width.
 function fakeBigIndex() {
@@ -403,7 +403,7 @@ function fakeBigIndex() {
 }
 
 test(
-  'B-188: Workshop renders the ~1.6 MB whole-solution graph (841 nodes), passes axe and the phone text fallback',
+  'B-189: Workshop renders the ~1.6 MB whole-solution graph (841 nodes), passes axe and the phone text fallback',
   { timeout: 180000 },
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-wg-big-web-'));
