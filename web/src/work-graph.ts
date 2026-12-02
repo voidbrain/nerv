@@ -12,6 +12,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { ThemeService } from './theme.ts';
+import { Session } from './session.ts';
+import { recordDocOf, resolveDocLink } from './work-graph-layout.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
 import { layoutWorkGraph } from './work-graph-layout.ts';
@@ -25,7 +27,7 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
 @Component({
   selector: 'nerv-work-graph',
   template: `
-    <div class="wg-root" [attr.data-skin]="skin()">
+    <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       <div class="wg-bar">
         <span class="wg-summary">
           {{ t().wgCriticalPath }}: <strong>{{ graph().totalHours }} {{ t().wgHours }}</strong>
@@ -67,7 +69,8 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
                   [style.top.px]="p.y"
                   [style.width.px]="p.width"
                   [style.height.px]="p.height"
-                  (click)="selectNode(p.node.id)"
+                  [attr.aria-haspopup]="'dialog'"
+                  (click)="openNode(p.node.id, $event)"
                   (keydown)="onNodeKey($event, idx)"
                 >
                   <span class="wg-node-top">
@@ -105,7 +108,15 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
       }
 
       @if (selectedNode(); as sel) {
-        <div class="wg-detail" data-testid="wg-detail">
+        <div
+          #panel
+          class="wg-detail wg-panel"
+          data-testid="wg-detail"
+          role="dialog"
+          aria-labelledby="wg-panel-title"
+          tabindex="-1"
+          (keydown.escape)="closePanel()"
+        >
           <div class="wg-detail-head">
             <div>
               <strong>{{ sel.id }}</strong> · <span class="wg-state-word">{{ stateWord(sel.state) }}</span>
@@ -113,9 +124,11 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
                 · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
               }
             </div>
-            <button type="button" class="wg-btn" (click)="selectedId.set('')">{{ t().wgCloseDetail }}</button>
+            <button type="button" class="wg-btn" data-testid="wg-panel-close" (click)="closePanel()">
+              {{ t().wgCloseDetail }}
+            </button>
           </div>
-          <p class="wg-detail-title">{{ sel.title }}</p>
+          <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
           <dl class="wg-detail-dl">
             <dt>{{ t().wgFilterRepo }}</dt>
             <dd>{{ sel.repo }}</dd>
@@ -156,9 +169,29 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
           </dl>
           @if (sel.source.url) {
             <p class="wg-detail-link">
-              <a [href]="sel.source.url" target="_blank" rel="noopener">{{ t().liSource }} ({{ sel.source.file }})</a>
+              <a [href]="sel.source.url" target="_blank" rel="noopener">{{ t().wgOpenExternally }}</a>
+              <span class="wg-doc-file">{{ sel.source.file }}</span>
             </p>
           }
+          <section class="wg-doc" data-testid="wg-doc" [attr.aria-label]="t().wgRecord + ' ' + docFile()">
+            <div class="wg-doc-head">
+              <strong>{{ t().wgRecord }}</strong> <span class="wg-doc-file">{{ docFile() }}</span>
+              @if (docUrl(); as u) {
+                · <a [href]="u" target="_blank" rel="noopener" data-testid="wg-doc-external">{{ t().wgOpenExternally }}</a>
+              }
+            </div>
+            @switch (doc().state) {
+              @case ('loading') {
+                <p class="wg-doc-note" role="status">{{ t().wgDocLoading }}</p>
+              }
+              @case ('missing') {
+                <p class="wg-doc-note" role="status">{{ t().wgDocMissing }} {{ doc().reason }}</p>
+              }
+              @case ('ready') {
+                <div class="wg-doc-body" data-testid="wg-doc-body" [innerHTML]="doc().html" (click)="onDocClick($event)"></div>
+              }
+            }
+          </section>
         </div>
       }
     </div>
@@ -239,7 +272,8 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
       grid-template-columns: minmax(0, 1fr);
       align-content: center;
       gap: 2px;
-      padding: 6px 8px;
+      /* Room kept for the drag handle and selection checkbox (left) and the ⋯ menu (right). */
+      padding: 6px 28px 6px 28px;
       text-align: left;
       background: var(--panel);
       color: var(--text);
@@ -363,6 +397,74 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
       background: var(--accent);
       color: var(--brand-fg);
     }
+    .wg-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      width: min(440px, 100vw);
+      overflow-y: auto;
+      align-content: start;
+      box-shadow: 0 0 0 1px var(--border);
+    }
+    .wg-panel:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: -3px;
+    }
+    .wg-doc {
+      display: grid;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      font-size: 13px;
+    }
+    .wg-doc-file,
+    .wg-doc-note {
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .wg-doc-note {
+      margin: 0;
+    }
+    .wg-doc-body {
+      overflow-wrap: anywhere;
+    }
+    .wg-doc-body ::ng-deep :is(h1, h2, h3, h4) {
+      font-size: 14px;
+      margin: 10px 0 4px;
+      color: var(--text);
+    }
+    .wg-doc-body ::ng-deep :is(p, ul) {
+      margin: 0 0 6px;
+      color: var(--text);
+    }
+    .wg-doc-body ::ng-deep pre {
+      overflow-x: auto;
+      background: var(--panel);
+      padding: 6px;
+      border-radius: 4px;
+    }
+    /* The rendered document is inserted HTML: emulated encapsulation does not reach it without ::ng-deep. */
+    /* Links in the panel never break across lines, so each is one box over the panel (axe reads its background). */
+    .wg-detail-link a,
+    .wg-doc-head a {
+      display: inline-block;
+    }
+    .wg-doc-body ::ng-deep a,
+    .wg-doc-head a {
+      color: var(--accent);
+    }
+    @media (max-width: 640px) {
+      /* Full screen on the phone: the graph underneath is out of sight and out of reach until it closes. */
+      .wg-root.panel-open .wg-canvas-wrap {
+        visibility: hidden;
+      }
+      .wg-panel {
+        width: 100vw;
+        border-radius: 0;
+      }
+    }
     .wg-detail {
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -483,10 +585,76 @@ export class WorkGraphView {
     inject(DestroyRef).onDestroy(() => media.removeEventListener('change', onChange));
   }
 
+  private readonly session = inject(Session);
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  /** The card that opened the panel, focused again when it closes. */
+  private opener: HTMLElement | null = null;
+  protected readonly docFile = signal('');
+  protected readonly docRepo = signal('');
+  protected readonly doc = signal<{ state: 'loading' | 'ready' | 'missing'; html: string; reason: string }>({
+    state: 'loading',
+    html: '',
+    reason: '',
+  });
+  /** The open document on GitHub: the step's source link with the document's path in place of the step file. */
+  protected readonly docUrl = computed(() => {
+    const sel = this.selectedNode();
+    const file = this.docFile();
+    if (!sel?.source.url || !sel.source.file || !file) return null;
+    const at = sel.source.url.lastIndexOf(sel.source.file);
+    return at < 0 ? null : sel.source.url.slice(0, at) + file;
+  });
+
+  protected openNode(id: string, ev: Event): void {
+    this.opener = ev.currentTarget as HTMLElement | null;
+    this.selectNode(id);
+  }
+
   protected selectNode(id: string): void {
-    if (!this.graph().nodes.some((n) => n.id === id)) return;
+    const node = this.graph().nodes.find((n) => n.id === id);
+    if (!node) return;
     this.selectedId.set(id);
     this.nodeSelect.emit(id);
+    const { repo, file } = recordDocOf(node);
+    void this.loadDoc(repo, file);
+    setTimeout(() => this.panel()?.nativeElement.focus());
+  }
+
+  protected closePanel(): void {
+    this.selectedId.set('');
+    this.opener?.focus();
+    this.opener = null;
+  }
+
+  private async loadDoc(repo: string, file: string): Promise<void> {
+    this.docRepo.set(repo);
+    this.docFile.set(file);
+    this.doc.set({ state: 'loading', html: '', reason: '' });
+    try {
+      const qs = new URLSearchParams({ repo, file }).toString();
+      const r = (await this.session.request(`live-index/doc?${qs}`)) as
+        { state: 'ready'; html: string } | { state: 'missing'; reason: string };
+      if (this.docFile() !== file) return;
+      this.doc.set(
+        r.state === 'ready'
+          ? { state: 'ready', html: r.html, reason: '' }
+          : { state: 'missing', html: '', reason: r.reason },
+      );
+    } catch (e) {
+      if (this.docFile() === file)
+        this.doc.set({ state: 'missing', html: '', reason: e instanceof Error ? e.message : '' });
+    }
+  }
+
+  /** A link in the rendered document: another document of the same repository opens here, anything else outside. */
+  protected onDocClick(ev: MouseEvent): void {
+    const a = (ev.target as Element | null)?.closest('a');
+    const href = a?.getAttribute('href');
+    if (!a || !href) return;
+    ev.preventDefault();
+    const inside = resolveDocLink(this.docFile(), href);
+    if (inside) void this.loadDoc(this.docRepo(), inside);
+    else if (/^(https?:|mailto:)/.test(href)) window.open(href, '_blank', 'noopener');
   }
 
   protected onNodeKey(ev: KeyboardEvent, idx: number): void {
@@ -503,9 +671,9 @@ export class WorkGraphView {
     el?.focus();
   }
 
-  /** Cards sit 40 px apart in queue order: a title is cut to the card so its text never runs under the next card. */
+  /** Cards sit 40 px apart in queue order: a title is cut to the card (its sides keep room for controls) so its text never runs under the next card. */
   protected shortTitle(title: string): string {
-    return title.length > 28 ? title.slice(0, 27).trimEnd() + '…' : title;
+    return title.length > 20 ? title.slice(0, 19).trimEnd() + '…' : title;
   }
 
   protected stateWord(state: WorkGraphNodeState): string {

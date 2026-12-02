@@ -105,6 +105,7 @@ import type { Episode, Fact } from './memory.ts';
 import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore } from './order-draft.ts';
+import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
@@ -1304,6 +1305,10 @@ export class Runtime implements StoreApi {
     return job && readCodingJobView(job);
   }
   private orderDraftStore?: OrderDraftStore;
+  /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
+  workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
+    return readWorkshopDoc(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
+  }
   /** F-164: the Workshop's order draft, on the serving process's own connection (as the health samples). */
   orderDrafts(): OrderDraftStore {
     if (!this.orderDraftStore) {

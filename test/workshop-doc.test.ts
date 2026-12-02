@@ -59,3 +59,21 @@ describe('F-164 the join: task panel Markdown through the HTTP API from a config
     }
   });
 });
+
+describe('F-164 task panel document paths', async () => {
+  const { recordDocOf, resolveDocLink } = await import('../web/src/work-graph-layout.ts');
+  it('a step opens its record; a relative docs link stays inside, anything else opens outside', () => {
+    assert.deepEqual(recordDocOf({ id: 'alpha:F-001-T02', repo: 'alpha', parent: 'alpha:F-001' }), {
+      repo: 'alpha',
+      file: 'docs/work/records/F-001.md',
+    });
+    assert.deepEqual(recordDocOf({ id: 'beta:B-010', repo: 'beta', parent: null }), {
+      repo: 'beta',
+      file: 'docs/work/records/B-010.md',
+    });
+    assert.equal(resolveDocLink('docs/work/records/F-001.md', '../../decisions/x.md#a'), 'docs/decisions/x.md');
+    assert.equal(resolveDocLink('docs/work/records/F-001.md', '../../../README.md'), null);
+    assert.equal(resolveDocLink('docs/work/records/F-001.md', 'https://example.com/a.md'), null);
+    assert.equal(resolveDocLink('docs/work/records/F-001.md', 'notes.txt'), null);
+  });
+});
