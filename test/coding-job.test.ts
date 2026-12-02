@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -244,6 +253,91 @@ describe('F-084-T03 push and open the PR behind approval', () => {
       new RegExp(`refs/heads/${job.branch}`),
     );
     store.close();
+  });
+});
+
+describe('B-192 a repository hook that runs node works from a service PATH without node', () => {
+  // The launchd service's PATH had no node; the harness push guard (a pre-push hook) ran `node` and the push failed.
+  const pathWithoutNode = (root: string) => {
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    const git = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    symlinkSync(git, join(bin, 'git'));
+    return bin;
+  };
+  const withPath = <T>(path: string, run: () => T): T => {
+    const saved = process.env.PATH;
+    process.env.PATH = path;
+    try {
+      return run();
+    } finally {
+      process.env.PATH = saved;
+    }
+  };
+  const committedJob = async (repoPath: string, jobId: string) =>
+    runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 4;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+  const hook = (repoPath: string, body: string) => {
+    const file = join(repoPath, '.git', 'hooks', 'pre-push');
+    writeFileSync(file, `#!/bin/sh\n${body}\n`, 'utf8');
+    chmodSync(file, 0o755);
+  };
+  const approvePush = (root: string, job: { worktreePath: string; branch: string; diffSummary: string }) => {
+    const store = new Store(join(root, 'nerv.db'));
+    store.codingPrOpener = () => 'https://example.invalid/org/repo/pull/5';
+    const sortie = store.ledger.openSortie('owner', 'Push coding job', 'trusted');
+    const proposal = store.runAction(sortie, {
+      tool: 'coding.push_pr',
+      stage: 'production',
+      args: {
+        worktreePath: job.worktreePath,
+        branch: job.branch,
+        baseBranch: 'main',
+        title: 'Bump value',
+        diffSummary: job.diffSummary,
+      },
+    });
+    try {
+      return store.decide(proposal.approvalId!, 'approve', 'owner');
+    } finally {
+      store.close();
+    }
+  };
+
+  it(
+    'pushes through a pre-push hook that calls node when the PATH has no node',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+      const job = await committedJob(repoPath, 'b192a');
+      hook(repoPath, 'exec node -e "process.exit(0)"');
+      const decided = withPath(pathWithoutNode(root), () => approvePush(root, job));
+      assert.equal(decided.error, undefined);
+      assert.equal(
+        (decided.result as { prUrl?: string } | undefined)?.prUrl,
+        'https://example.invalid/org/repo/pull/5',
+      );
+      assert.match(
+        execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }),
+        new RegExp(`refs/heads/${job.branch}`),
+      );
+    },
+  );
+
+  it('shows a hook refusal as the reason the push failed', { skip: process.platform === 'win32' }, async () => {
+    const { root, repoPath } = makeRepoWithBareRemote();
+    const job = await committedJob(repoPath, 'b192b');
+    hook(repoPath, 'echo "push refused: example guard rule" >&2; exit 1');
+    const decided = withPath(pathWithoutNode(root), () => approvePush(root, job));
+    assert.match(String(decided.error), /push refused: example guard rule/);
   });
 });
 
