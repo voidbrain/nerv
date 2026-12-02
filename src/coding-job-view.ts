@@ -1,0 +1,182 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+
+/**
+ * F-090-T11: read-only data for one coding job's view: its PR (number, state, checks, review comments, read through
+ * the owner's `gh` login), the diff against the base branch, changed Markdown rendered as sanitised HTML, and the
+ * worktree's file tree. Nothing here writes to Git or GitHub.
+ */
+
+/** Runs `gh` with these arguments in this directory and returns stdout; throws when gh fails. */
+export type GhRunner = (args: string[], cwd: string) => string;
+
+export interface CodingJobLocation {
+  jobId: string;
+  worktreePath: string;
+  branch: string;
+  baseBranch: string;
+}
+
+export interface CodingJobView {
+  jobId: string;
+  branch: string;
+  pr: { number: number; state: string; url: string } | null;
+  checks: { name: string; status: string; conclusion: string }[];
+  comments: { author: string; state?: string; body: string }[];
+  diff: string;
+  changedFiles: string[];
+  docs: { path: string; html: string }[];
+  files: string[];
+}
+
+const JOB_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const MAX_DIFF = 512 * 1024;
+const MAX_DOC = 256 * 1024;
+
+export const validCodingJobId = (id: string): boolean => JOB_ID.test(id);
+
+/** The worktree a job runs in, as the job runner creates it: `<repo>.worktrees/job-<jobId>`. */
+export const codingJobWorktree = (repoPath: string, jobId: string): string =>
+  join(dirname(repoPath), `${basename(repoPath)}.worktrees`, `job-${jobId}`);
+
+/** Finds the job's worktree among the allowed repositories; undefined when none has it. Throws on an invalid id. */
+export function findCodingJob(
+  repos: readonly { localPath: string; defaultBranch: string }[],
+  jobId: string,
+): CodingJobLocation | undefined {
+  if (!validCodingJobId(jobId)) throw new Error('Invalid job id: lowercase letters, digits and dashes only.');
+  for (const repo of repos) {
+    const worktreePath = codingJobWorktree(repo.localPath, jobId);
+    if (existsSync(worktreePath))
+      return { jobId, worktreePath, branch: `coding/${jobId}`, baseBranch: repo.defaultBranch };
+  }
+  return undefined;
+}
+
+/** True when this relative path, symlinks resolved, stays inside the worktree. */
+export function insideWorktree(worktreePath: string, rel: string): boolean {
+  if (isAbsolute(rel)) return false;
+  try {
+    const root = realpathSync(worktreePath);
+    const target = realpathSync(resolve(root, rel));
+    const r = relative(root, target);
+    return r !== '' && !r.startsWith('..') && !isAbsolute(r) && !r.startsWith(`..${sep}`);
+  } catch {
+    return false;
+  }
+}
+
+const defaultGh: GhRunner = (args, cwd) =>
+  execFileSync('gh', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000 });
+
+const gitOut = (cwd: string, args: string[]) =>
+  execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+
+const lines = (s: string) => s.split('\n').filter(Boolean);
+
+interface GhPr {
+  number: number;
+  state: string;
+  url: string;
+  statusCheckRollup?: { name?: string; context?: string; status?: string; state?: string; conclusion?: string }[];
+  reviews?: { author?: { login?: string }; state?: string; body?: string }[];
+  comments?: { author?: { login?: string }; body?: string }[];
+}
+
+export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = defaultGh): CodingJobView {
+  const { worktreePath, branch, baseBranch } = loc;
+  let pr: GhPr | null;
+  try {
+    pr = JSON.parse(
+      gh(['pr', 'view', branch, '--json', 'number,state,url,statusCheckRollup,reviews,comments'], worktreePath),
+    ) as GhPr;
+  } catch {
+    pr = null; // no PR yet, or gh unavailable
+  }
+  const range = `${baseBranch}...HEAD`;
+  let diff = gitOut(worktreePath, ['diff', range]);
+  if (diff.length > MAX_DIFF) diff = diff.slice(0, MAX_DIFF) + '\n[diff truncated]\n';
+  const changedFiles = lines(gitOut(worktreePath, ['diff', '--name-only', range]));
+  const docs = changedFiles
+    .filter((p) => p.toLowerCase().endsWith('.md') && insideWorktree(worktreePath, p))
+    .map((p) => ({ path: p, html: renderMarkdown(readFileSync(join(worktreePath, p), 'utf8').slice(0, MAX_DOC)) }));
+  const files = lines(gitOut(worktreePath, ['ls-files', '--cached', '--others', '--exclude-standard']));
+  return {
+    jobId: loc.jobId,
+    branch,
+    pr: pr ? { number: pr.number, state: pr.state, url: pr.url } : null,
+    checks: (pr?.statusCheckRollup ?? []).map((c) => ({
+      name: c.name ?? c.context ?? '',
+      status: c.status ?? c.state ?? '',
+      conclusion: c.conclusion ?? '',
+    })),
+    comments: [
+      ...(pr?.reviews ?? []).map((r) => ({ author: r.author?.login ?? '', state: r.state ?? '', body: r.body ?? '' })),
+      ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: c.body ?? '' })),
+    ],
+    diff,
+    changedFiles,
+    docs,
+    files,
+  };
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/** http(s), mailto, or a target with no scheme at all (relative path or anchor). */
+const safeHref = (href: string) => /^(https?|mailto):/i.test(href) || !/^[^/?#]*:/.test(href);
+
+/** Inline markup on already escaped text: code, bold, italic and links with a safe target only. */
+function inline(escaped: string): string {
+  return escaped
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text: string, href: string) =>
+      safeHref(href) ? `<a href="${href}" rel="noopener noreferrer">${text}</a>` : text,
+    );
+}
+
+/**
+ * A small Markdown subset rendered to HTML. Every input character is escaped first, so raw HTML, scripts and event
+ * handlers stay text; a link keeps its target only when it is http(s), mailto, an anchor or a relative path.
+ */
+export function renderMarkdown(source: string): string {
+  const out: string[] = [];
+  const src = source.replace(/\r\n?/g, '\n').split('\n');
+  let para: string[] = [];
+  let list: string[] = [];
+  const flush = () => {
+    if (para.length) out.push(`<p>${inline(escapeHtml(para.join(' ')))}</p>`);
+    if (list.length) out.push(`<ul>${list.map((l) => `<li>${inline(escapeHtml(l))}</li>`).join('')}</ul>`);
+    para = [];
+    list = [];
+  };
+  for (let i = 0; i < src.length; i++) {
+    const line = src[i];
+    if (line.startsWith('```')) {
+      flush();
+      const code: string[] = [];
+      while (++i < src.length && !src[i].startsWith('```')) code.push(src[i]);
+      out.push(`<pre><code>${escapeHtml(code.join('\n'))}</code></pre>`);
+      continue;
+    }
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    const item = /^\s*[-*]\s+(.*)$/.exec(line);
+    if (heading) {
+      flush();
+      out.push(`<h${heading[1].length}>${inline(escapeHtml(heading[2]))}</h${heading[1].length}>`);
+    } else if (item) {
+      if (para.length) flush();
+      list.push(item[1]);
+    } else if (!line.trim()) flush();
+    else {
+      if (list.length) flush();
+      para.push(line.trim());
+    }
+  }
+  flush();
+  return out.join('\n');
+}
