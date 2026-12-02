@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 330.5 h agent + 26.75 h owner across 366 open steps of 70 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 333.5 h agent + 26.75 h owner across 367 open steps of 70 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1586,9 +1586,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 53 h agent + 1.25 h owner | — | [B-147-T01](#b-147-t01), [F-131-T02](#f-131-t02), [F-149-T01](#f-149-t01) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 56 h agent + 1.25 h owner | — | [B-147-T01](#b-147-t01), [F-131-T02](#f-131-t02), [F-149-T01](#f-149-t01) | 🤖 | — | — |
 
-💻 **→** Next: F-130-T18 — Upgrade NERV's Angular 22.2.6 → 22.3+ and consume @voidbrain/bricks (Planned).
+💻 **→** Next: F-130-T18 — Upgrade NERV's Angular 22.2.6 → 22.3+ and consume @voidbrain/bricks (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1600,7 +1600,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who | PRs |
 |---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-130-t18"></a>F-130-T18 — Upgrade NERV's Angular 22.2.6 → 22.3+ and consume @voidbrain/bricks | 2 h | 0 h | 2 h | Planned | — | [F-130-T02](#f-130-t02), [F-130-T03](#f-130-t03), [F-130-T04](#f-130-t04), [F-130-T05](#f-130-t05), [F-130-T06](#f-130-t06), [F-130-T07](#f-130-t07), [F-130-T08](#f-130-t08), [F-130-T09](#f-130-t09), [F-130-T10](#f-130-t10), [F-130-T11](#f-130-t11), [F-130-T12](#f-130-t12), [F-130-T16](#f-130-t16), [F-130-T17](#f-130-t17), [F-130-T19](#f-130-t19), [F-149-T01](#f-149-t01) | 🤖 | [PR #779](https://github.com/voidbrain/nerv/pull/779) planned in the reconciliation |
+| 🟡 Medium | <a id="f-130-t18"></a>F-130-T18 — Upgrade NERV's Angular 22.2.6 → 22.3+ and consume @voidbrain/bricks | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-130-T02](#f-130-t02), [F-130-T03](#f-130-t03), [F-130-T04](#f-130-t04), [F-130-T05](#f-130-t05), [F-130-T06](#f-130-t06), [F-130-T07](#f-130-t07), [F-130-T08](#f-130-t08), [F-130-T09](#f-130-t09), [F-130-T10](#f-130-t10), [F-130-T11](#f-130-t11), [F-130-T12](#f-130-t12), [F-130-T16](#f-130-t16), [F-130-T17](#f-130-t17), [F-130-T19](#f-130-t19), [F-130-T20](#f-130-t20), [F-149-T01](#f-149-t01) | 🤖 | [PR #779](https://github.com/voidbrain/nerv/pull/779) planned in the reconciliation; [PR #919](https://github.com/voidbrain/nerv/pull/919) Angular 22.3.2, bricks 0.6.0, bx-stat |
 | 🟡 Medium | <a id="f-130-t02"></a>F-130-T02 — Health section in Angular | 3 h | 0 h | 3 h | Planned | [F-130-T18](#f-130-t18) | [F-130-T13](#f-130-t13), [F-130-T16](#f-130-t16) | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-130-t03"></a>F-130-T03 — Settings section in Angular: schedule, update policy, models reload, devices and pairing | 4 h | 0 h | 4 h | Planned | [F-130-T18](#f-130-t18) | [F-130-T13](#f-130-t13) | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-130-t04"></a>F-130-T04 — Push and the service worker move to the workspace | 4 h | 0 h | 4 h | Planned | [F-130-T18](#f-130-t18) | [F-130-T13](#f-130-t13), [F-130-T16](#f-130-t16) | ⏳ 🤖 | — |
@@ -1617,7 +1617,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-130-t19"></a>F-130-T19 — Chat surface cards from bricks' bx-surface; retire NERV's surface catalogue and renderer | 3 h | 0 h | 3 h | Planned | [F-130-T18](#f-130-t18), [F-130-T08](#f-130-t08) | [F-130-T13](#f-130-t13) | ⏳ 🤖 | [PR #802](https://github.com/voidbrain/nerv/pull/802) planning |
 | 🟡 Medium | <a id="f-130-t13"></a>F-130-T13 — Retire the old dashboard | 4 h | 0 h | 4 h | Planned | [F-130-T02](#f-130-t02), [F-130-T03](#f-130-t03), [F-130-T04](#f-130-t04), [F-130-T05](#f-130-t05), [F-130-T06](#f-130-t06), [F-130-T07](#f-130-t07), [F-130-T08](#f-130-t08), [F-130-T09](#f-130-t09), [F-130-T10](#f-130-t10), [F-130-T11](#f-130-t11), [F-130-T12](#f-130-t12), [F-130-T16](#f-130-t16), [F-130-T17](#f-130-t17), [F-130-T19](#f-130-t19) | [F-130-T14](#f-130-t14) | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-130-t14"></a>F-130-T14 — Owner: check the full dashboard and the simple view on the Mac and the installed phone app | 0 h | 0 h | 0 h agent + 1.25 h owner | Planned | [F-130-T13](#f-130-t13) | — | ⏳ 🧑‍🔧 | — |
-| 🟣 Very large | **Total** | 57.5 h | 4.5 h (2 of 19 steps recorded) | 53 h agent + 1.25 h owner | 2 of 19 completed | | | | |
+| 🟡 Medium | <a id="f-130-t20"></a>F-130-T20 — Swap the workspace panel, combobox, work graph and sortable list for their bricks components | 3 h | 0 h | 3 h | Planned | [F-130-T18](#f-130-t18) | — | ⏳ 🤖 | [PR #919](https://github.com/voidbrain/nerv/pull/919) recorded in |
+| 🟣 Very large | **Total** | 60.5 h | 4.5 h (2 of 20 steps recorded) | 56 h agent + 1.25 h owner | 2 of 20 completed | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -1635,7 +1636,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-130-T01: [PR #777](https://github.com/voidbrain/nerv/pull/777) · F-130-T09: [PR #773](https://github.com/voidbrain/nerv/pull/773) · F-130-T15: [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #776](https://github.com/voidbrain/nerv/pull/776) · F-130-T17: [PR #776](https://github.com/voidbrain/nerv/pull/776) · F-130-T18: [PR #779](https://github.com/voidbrain/nerv/pull/779) planned in the reconciliation · F-130-T19: [PR #802](https://github.com/voidbrain/nerv/pull/802) planning. [#802](https://github.com/voidbrain/nerv/pull/802) (F-130-T19, bricks surface cards); Owner request 2026-11-25; simple view kept by owner decision 2026-11-25 ([#772](https://github.com/voidbrain/nerv/pull/772)); FPV screens from FPVBuddy through MCP ([#773](https://github.com/voidbrain/nerv/pull/773)); prompted by [B-144](work/records/F-130.md#b-144); opened in [#770](https://github.com/voidbrain/nerv/pull/770); [#776](https://github.com/voidbrain/nerv/pull/776); [#777](https://github.com/voidbrain/nerv/pull/777); F-130-T18 in [#779](https://github.com/voidbrain/nerv/pull/779); [#783](https://github.com/voidbrain/nerv/pull/783) |
+| PR / evidence | Steps: F-130-T01: [PR #777](https://github.com/voidbrain/nerv/pull/777) · F-130-T09: [PR #773](https://github.com/voidbrain/nerv/pull/773) · F-130-T15: [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #776](https://github.com/voidbrain/nerv/pull/776) · F-130-T17: [PR #776](https://github.com/voidbrain/nerv/pull/776) · F-130-T18: [PR #779](https://github.com/voidbrain/nerv/pull/779) planned in the reconciliation; [PR #919](https://github.com/voidbrain/nerv/pull/919) Angular 22.3.2, bricks 0.6.0, bx-stat · F-130-T19: [PR #802](https://github.com/voidbrain/nerv/pull/802) planning · F-130-T20: [PR #919](https://github.com/voidbrain/nerv/pull/919) recorded in. [#919](https://github.com/voidbrain/nerv/pull/919) (F-130-T18, Angular 22.3 and bricks 0.6.0); [#802](https://github.com/voidbrain/nerv/pull/802) (F-130-T19, bricks surface cards); Owner request 2026-11-25; simple view kept by owner decision 2026-11-25 ([#772](https://github.com/voidbrain/nerv/pull/772)); FPV screens from FPVBuddy through MCP ([#773](https://github.com/voidbrain/nerv/pull/773)); prompted by [B-144](work/records/F-130.md#b-144); opened in [#770](https://github.com/voidbrain/nerv/pull/770); [#776](https://github.com/voidbrain/nerv/pull/776); [#777](https://github.com/voidbrain/nerv/pull/777); F-130-T18 in [#779](https://github.com/voidbrain/nerv/pull/779); [#783](https://github.com/voidbrain/nerv/pull/783) |
 | Opened | 2026-11-25 |
 | Verification | — |
 | Reviewed | 2026-11-26 |

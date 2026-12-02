@@ -48,35 +48,3 @@ export class Panel {
   readonly heading = input.required<string>();
   readonly headingId = input.required<string>();
 }
-
-@Component({
-  selector: 'nerv-stat',
-  host: { class: 'nerv-stat', role: 'group', '[attr.aria-label]': 'label()' },
-  template: `<span class="label">{{ label() }}</span><strong>{{ value() }}</strong
-    ><span class="detail">{{ detail() }}</span>`,
-  styles: `
-    :host {
-      display: grid;
-      gap: 2px;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--panel2);
-      min-width: 0;
-    }
-    .label,
-    .detail {
-      font-size: 12px;
-      color: var(--muted);
-    }
-    strong {
-      font-size: 18px;
-      color: var(--text);
-    }
-  `,
-})
-export class Stat {
-  readonly label = input.required<string>();
-  readonly value = input.required<string>();
-  readonly detail = input('');
-}

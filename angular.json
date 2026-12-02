@@ -16,6 +16,7 @@
             "tsConfig": "web/tsconfig.app.json",
             "index": "web/src/index.html",
             "styles": [
+              "node_modules/@voidbrain/bricks/styles/bricks.css",
               "web/src/styles.css"
             ],
             "assets": [
