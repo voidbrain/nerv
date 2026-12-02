@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-164-T01",
+  "parent": "F-164",
+  "title": "Design: categories, areas, priority on the graph, in progress, views",
+  "goal": "An owner-reviewable design the build steps follow",
+  "status": "planned",
+  "acceptance": [
+    "Owner requests 2026-12-02 in chat (Workshop v2 list in the record)",
+    "docs/decisions/workshop-v2.md: how a step's category is derived (owner step, capabilities, resources, night run) and when an explicit field is needed; areas from the harness `areas` field mapped to each project's roadmap, with a misc area so every step is mapped; what \"prioritise these\" means on a dependency graph (an order among ready steps, never against dependencies) and that it uses the existing reorder PR behind the Orange card; where \"in progress\" comes from (open PRs, task claims, running coding jobs); matrix and tree views and collapse rules; what the coordinator must serve and what NERV computes; mock-ups for Mac and phone"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  }
+}
