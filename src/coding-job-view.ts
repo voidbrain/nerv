@@ -86,7 +86,7 @@ interface GhPr {
 
 export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = defaultGh): CodingJobView {
   const { worktreePath, branch, baseBranch } = loc;
-  let pr: GhPr | null = null;
+  let pr: GhPr | null;
   try {
     pr = JSON.parse(
       gh(['pr', 'view', branch, '--json', 'number,state,url,statusCheckRollup,reviews,comments'], worktreePath),
