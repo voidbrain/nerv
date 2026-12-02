@@ -23,7 +23,7 @@ import {
   readSolutionOrder,
   validateSolutionConfig,
 } from '../src/solution-order-job.ts';
-import type { ActionFailure } from '../src/action-failure.ts';
+import { explainActionFailure, type ActionFailure } from '../src/action-failure.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import type { OwnerAction } from '../src/runtime-api.ts';
@@ -150,11 +150,13 @@ describe('F-150 the outcome the card polls from the sortie events', () => {
       state: 'failed',
       message: STALE_ORDER_MESSAGE,
       stale: true,
+      failure: explainActionFailure(STALE_ORDER_MESSAGE), // B-193: the owner's plain-words explanation
     });
     assert.deepEqual(reorderOutcome([ev('action.failed', 'a1', { error: 'unknown item' })], 'a1', 'c1'), {
       state: 'failed',
       message: 'unknown item',
       stale: false,
+      failure: explainActionFailure('unknown item'),
     });
   });
   it('reads a rejected or expired card', () => {

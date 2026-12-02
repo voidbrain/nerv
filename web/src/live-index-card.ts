@@ -17,6 +17,7 @@ import {
   reapplyDraft,
   type OrderDraft,
 } from '../../src/workshop-order.ts';
+import type { ActionFailure } from '../../src/action-failure.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
@@ -333,7 +334,13 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             </p>
           }
           @if (saveState() === 'error') {
-            <p class="warn">{{ saveStale() ? t().liOrderStale : saveMessage() }}</p>
+            @if (saveFailure(); as f) {
+              <p class="warn" role="alert" data-testid="li-order-failed">
+                {{ t().liOrderSendFailed }} {{ f[lang()].reason }} {{ f[lang()].next }}
+              </p>
+            } @else {
+              <p class="warn">{{ saveStale() ? t().liOrderStale : saveMessage() }}</p>
+            }
           }
           @if (draftConflict()) {
             <p class="warn" data-testid="li-order-conflict">{{ t().liOrderConflict }}</p>
@@ -564,6 +571,7 @@ export class LiveIndexCard {
   private readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
   protected readonly t = inject(Language).t;
+  protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly tab = signal<'list' | 'graph' | 'order' | 'charts'>('list');
   protected readonly view = signal<LiveIndexView | null>(null);
@@ -577,6 +585,8 @@ export class LiveIndexCard {
   protected readonly orderBase = signal('');
   protected readonly saveState = signal<'idle' | 'saving' | 'waiting' | 'done' | 'error'>('idle');
   protected readonly saveMessage = signal('');
+  /** B-193: why an approved reorder failed and what to do, in the viewer's language. */
+  protected readonly saveFailure = signal<ActionFailure | null>(null);
   protected readonly saveStale = signal(false);
   protected readonly prUrl = signal('');
   protected readonly orderSetupHint = '"solution": {"checkout": "/path/to/coordinator"}';
@@ -838,6 +848,7 @@ export class LiveIndexCard {
     if (this.saveState() === 'done' || this.saveState() === 'error') {
       this.saveState.set('idle');
       this.saveMessage.set('');
+      this.saveFailure.set(null);
       this.prUrl.set('');
     }
   }
@@ -911,6 +922,7 @@ export class LiveIndexCard {
     const base = this.orderBase();
     this.saveState.set('saving');
     this.saveMessage.set('');
+    this.saveFailure.set(null);
     this.saveStale.set(false);
     this.prUrl.set('');
     try {
@@ -965,8 +977,9 @@ export class LiveIndexCard {
     }
   }
 
-  private failSave(message: string, stale: boolean): void {
+  private failSave(message: string, stale: boolean, failure: ActionFailure | null = null): void {
     this.stopPolling();
+    this.saveFailure.set(stale ? null : failure);
     this.pending = null;
     this.saveState.set('error');
     this.saveStale.set(stale);
@@ -1006,7 +1019,7 @@ export class LiveIndexCard {
       if (events.length) p.after = Math.max(...events.map((e) => e.sequence));
       const outcome = reorderOutcome(events, p.actionId, p.approvalId);
       if (outcome.state === 'done') this.finishSave(outcome.prUrl, p.refs);
-      else if (outcome.state === 'failed') this.failSave(outcome.message, outcome.stale);
+      else if (outcome.state === 'failed') this.failSave(outcome.message, outcome.stale, outcome.failure ?? null);
       else if (outcome.state === 'rejected' || outcome.state === 'expired') {
         this.stopPolling();
         this.pending = null;
