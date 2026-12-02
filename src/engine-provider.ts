@@ -1,6 +1,15 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { tokenCount, type UsageObservation } from './model-usage.ts';
-import { MAX_REPLY_BYTES, ModelError, type Ask, type Privacy, type Reply, type RouteName } from './model.ts';
+import {
+  MAX_REPLY_BYTES,
+  ModelError,
+  type Ask,
+  type Effort,
+  type LocalParams,
+  type Privacy,
+  type Reply,
+  type RouteName,
+} from './model.ts';
 
 /**
  * Engine/provider contract (F-005-T20 / T08c): decouples inference engines and endpoints
@@ -281,10 +290,143 @@ export async function completeOpenAICompatible(
   };
 }
 
+/**
+ * F-154-T05: Ollama's own `/api/chat`, the only endpoint that takes `think` and `options` (num_predict, num_ctx,
+ * temperature). Used when a local role carries parameters; without them the OpenAI-compatible endpoint keeps the
+ * engine defaults. The reply is a stream of JSON lines; the last one carries the stop reason and the token counts.
+ */
+export async function completeOllamaNative(
+  ask: Ask,
+  endpoint: { baseUrl: string; model: string; keepAlive?: string | -1 } & LocalParams,
+  options: EngineCompleteOptions,
+): Promise<Reply> {
+  const route = options.route ?? 'local';
+  const label = options.routeLabel ?? 'Local route (S²)';
+  const root = endpoint.baseUrl.replace(/\/+$/, '').replace(/\/v1$/i, '');
+  const messages = [
+    ...(ask.system ? [{ role: 'system', content: ask.system }] : []),
+    { role: 'user', content: ask.prompt },
+  ];
+  const params: Record<string, number> = {
+    ...(endpoint.numCtx !== undefined ? { num_ctx: endpoint.numCtx } : {}),
+    ...(endpoint.numPredict !== undefined ? { num_predict: endpoint.numPredict } : {}),
+    ...(endpoint.temperature !== undefined ? { temperature: endpoint.temperature } : {}),
+  };
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), options.timeoutMs);
+  let answering = false;
+  const cutOff = () =>
+    new ModelError(
+      answering
+        ? `${label} reply too long: still being written at the ${Math.round(options.timeoutMs / 1000)} s limit; ask for a shorter answer.`
+        : `${label} timed out.`,
+    );
+  let model: unknown;
+  let text: string | null = null;
+  let doneReason: unknown;
+  let usage: { prompt_eval_count?: unknown; eval_count?: unknown } = {};
+  try {
+    let response: Response;
+    try {
+      response = await (options.fetch ?? fetch)(`${root}/api/chat`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: endpoint.model,
+          messages,
+          stream: true,
+          ...(endpoint.keepAlive !== undefined ? { keep_alive: endpoint.keepAlive } : {}),
+          ...(endpoint.think !== undefined ? { think: endpoint.think } : {}),
+          ...(Object.keys(params).length ? { options: params } : {}),
+          // B-136: structured outputs, so a local model cannot answer in prose or wrap two objects.
+          ...(ask.schema ? { format: ask.schema.schema } : {}),
+        }),
+        signal: limit.signal,
+        redirect: 'error',
+      });
+    } catch (e) {
+      throw limit.signal.aborted || (e instanceof Error && e.name === 'TimeoutError')
+        ? cutOff()
+        : new ModelError(`${label} unreachable.`);
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new ModelError(`${label} failed with HTTP ${response.status}.`);
+    }
+    try {
+      if (response.body) {
+        const decoder = new TextDecoder();
+        let buffered = '';
+        let bytes = 0;
+        const take = (line: string) => {
+          if (!line.trim()) return;
+          let event: {
+            model?: unknown;
+            message?: { content?: unknown };
+            done?: boolean;
+            done_reason?: unknown;
+            prompt_eval_count?: unknown;
+            eval_count?: unknown;
+          };
+          try {
+            event = JSON.parse(line);
+          } catch {
+            throw new ModelError(`${label} returned invalid JSON.`);
+          }
+          answering = true;
+          if (typeof event.model === 'string') model = event.model;
+          if (typeof event.message?.content === 'string') text = (text ?? '') + event.message.content;
+          if (event.done === true) {
+            doneReason = event.done_reason;
+            usage = { prompt_eval_count: event.prompt_eval_count, eval_count: event.eval_count };
+          }
+        };
+        for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+          bytes += chunk.byteLength;
+          if (bytes > MAX_RAW_REPLY_BYTES) throw new ModelError(`${label} response too large.`);
+          buffered += decoder.decode(chunk, { stream: true });
+          const lines = buffered.split(/\r?\n/);
+          buffered = lines.pop() ?? '';
+          lines.forEach(take);
+        }
+        take(buffered + decoder.decode());
+      }
+    } catch (e) {
+      if (e instanceof ModelError) throw e;
+      throw limit.signal.aborted || (e instanceof Error && e.name === 'TimeoutError')
+        ? cutOff()
+        : new ModelError(`${label} unreachable.`);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  const returnedModel = typeof model === 'string' && model.length <= 200 ? model : null;
+  options.observe?.({
+    route,
+    requestedModel: endpoint.model,
+    returnedModel,
+    inputTokens: tokenCount(usage.prompt_eval_count),
+    outputTokens: tokenCount(usage.eval_count),
+    cacheReadTokens: null,
+    cacheWriteTokens: 0,
+    durationMs: 0,
+    outcome: text !== null ? 'success' : 'error',
+  });
+  if (text === null) throw new ModelError(`${label} returned no text.`);
+  const bounded = boundText(text);
+  return {
+    ...bounded,
+    truncated: bounded.truncated || doneReason === 'length',
+    route,
+    model: returnedModel ?? endpoint.model,
+    stop: typeof doneReason === 'string' ? doneReason : 'unknown',
+  };
+}
+
 /** Shared Anthropic Messages caller used by `anthropicProvider` and `completeCloud`. */
 export async function completeAnthropicCompatible(
   ask: Ask,
-  endpoint: { model: string; baseUrl?: string },
+  endpoint: { model: string; baseUrl?: string; effort?: Effort },
   key: string,
   options: EngineCompleteOptions,
 ): Promise<Reply> {
@@ -302,7 +444,11 @@ export async function completeAnthropicCompatible(
   const system = ask.system
     ? ask.systemCacheChars !== undefined && ask.systemCacheChars > 0 && ask.systemCacheChars < ask.system.length
       ? [
-          { type: 'text' as const, text: ask.system.slice(0, ask.systemCacheChars), cache_control: { type: 'ephemeral' as const } },
+          {
+            type: 'text' as const,
+            text: ask.system.slice(0, ask.systemCacheChars),
+            cache_control: { type: 'ephemeral' as const },
+          },
           { type: 'text' as const, text: ask.system.slice(ask.systemCacheChars) },
         ]
       : [{ type: 'text' as const, text: ask.system, cache_control: { type: 'ephemeral' as const } }]
@@ -313,7 +459,8 @@ export async function completeAnthropicCompatible(
     message = await client.beta.messages.create({
       model: endpoint.model,
       max_tokens: MAX_TOKENS,
-      output_config: { effort: 'medium' },
+      // F-154-T05: the effort the owner chose for this model, else its evidence-based default.
+      output_config: { effort: endpoint.effort ?? 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       ...(system ? { system } : {}),

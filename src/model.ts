@@ -3,6 +3,7 @@ import type { UsageObservation } from './model-usage.ts';
 import { CLOUD_CATEGORIES, type CloudCategories } from './cloud-privacy.ts';
 import {
   completeAnthropicCompatible,
+  completeOllamaNative,
   completeOpenAICompatible,
   validateEngineInstances,
   type EngineInstance,
@@ -14,7 +15,18 @@ import {
  */
 export type Privacy = 'local-only' | 'owner-bases' | 'any';
 export type RouteName = 'local' | 'cloud';
-export interface LocalRoute {
+/** F-154-T05: the parameters a local Ollama route carries; unset means the engine default. */
+export interface LocalParams {
+  /** Thinking on or off (Ollama `think`). */
+  think?: boolean;
+  /** Reply cap (Ollama `num_predict`): whether a long answer is cut off. */
+  numPredict?: number;
+  /** Context size (Ollama `num_ctx`): bounds memory use and what fits in a prompt. */
+  numCtx?: number;
+  /** Sampling temperature, where the model honours it. */
+  temperature?: number;
+}
+export interface LocalRoute extends LocalParams {
   baseUrl: string;
   model: string;
   /** F-144: how long Ollama keeps a role model loaded after its last use (default {@link DEFAULT_KEEP_ALIVE}). */
@@ -35,6 +47,10 @@ export function validKeepAlive(value: unknown): value is string {
 export function keepAliveOf(local: LocalRoute): string | -1 {
   return local.alwaysLoaded ? -1 : (local.keepAlive ?? DEFAULT_KEEP_ALIVE);
 }
+/** F-154-T05: the effort level a cloud Claude model trades answer depth for cost and latency. Current Claude models
+    no longer accept temperature or top_p, so a cloud route carries only effort. */
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+export const EFFORT_LEVELS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 export interface CloudRoute {
   provider: 'anthropic';
   model: string;
@@ -45,10 +61,22 @@ export interface CloudRoute {
   eurPerUsd?: number;
   /** F-156-T02: the owner's allow or deny per data category; unset means deny, except the owner's question. */
   categories?: CloudCategories;
+  /** F-154-T05: the effort level for this route's model; a role's own effort wins over it. */
+  effort?: Effort;
 }
 /** F-154: the cloud models a role may pick by name (Haiku 5.5, Sonnet 5.5, Opus 5.5). */
 export const CLOUD_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
 export type CloudModel = (typeof CLOUD_MODELS)[number];
+/** F-154-T05: the evidence-based default effort per cloud model (Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high). */
+export const DEFAULT_EFFORT: Record<CloudModel, Effort> = {
+  'claude-haiku-5-5': 'medium',
+  'claude-sonnet-5-5': 'high',
+  'claude-opus-5-5': 'medium',
+};
+/** The effort a cloud call uses: the owner's choice, else the model's default. */
+export function effortFor(model: string, configured?: Effort): Effort {
+  return configured ?? DEFAULT_EFFORT[model as CloudModel] ?? 'medium';
+}
 export interface RemoteInferenceEndpoint {
   baseId: string;
   model: string;
@@ -65,11 +93,11 @@ export interface RemoteInferenceConfig {
 }
 /** Which route and model each role uses. Casper is local only: it sees the action's arguments, which may be private. */
 export interface Roles {
-  misato?: { route: RouteName; model?: string; privacy?: Privacy };
+  misato?: { route: RouteName; model?: string; privacy?: Privacy; effort?: Effort } & LocalParams;
   casper?: { model?: string };
   /** F-025 consultants: advice for Misato before it plans; off unless set. F-154: its own route (local by default)
       and model; on cloud it sends only what its rule allows (F-154-T02). */
-  consultant?: { route?: RouteName; model: string };
+  consultant?: { route?: RouteName; model: string; effort?: Effort } & LocalParams;
 }
 export interface ModelConcurrency {
   default?: number;
@@ -245,6 +273,61 @@ function validateRemoteInference(value: unknown): RemoteInferenceConfig {
   }
   return out;
 }
+/** F-154-T05: validates and extracts the parameters one role carries, only those its route's engine accepts.
+    A cloud Claude model takes effort alone (current Claude models no longer accept temperature or top_p); a local
+    Ollama model takes thinking, reply cap, context size and temperature, unset meaning the engine default. */
+function roleParams(role: string, m: Record<string, unknown>, route: RouteName): { effort?: Effort } & LocalParams {
+  const label = `Invalid models.roles.${role}`;
+  if (m.topP !== undefined || m.top_p !== undefined)
+    throw new Error(`${label}: top_p is not a parameter NERV sets; current Claude models no longer accept it.`);
+  if (route === 'cloud') {
+    for (const k of ['think', 'numPredict', 'numCtx', 'temperature'] as const)
+      if (m[k] !== undefined)
+        throw new Error(
+          `${label}: a cloud route carries only effort; current Claude models do not accept temperature, top_p or Ollama parameters (${k}).`,
+        );
+    if (m.effort !== undefined && !EFFORT_LEVELS.includes(m.effort as Effort))
+      throw new Error(`${label}: effort is one of ${EFFORT_LEVELS.join(', ')}.`);
+    return m.effort !== undefined ? { effort: m.effort as Effort } : {};
+  }
+  if (m.effort !== undefined)
+    throw new Error(
+      `${label}: effort is a cloud parameter; a local route takes think, numPredict, numCtx, temperature.`,
+    );
+  const out: LocalParams = {};
+  if (m.think !== undefined) {
+    if (typeof m.think !== 'boolean') throw new Error(`${label}: think is true or false.`);
+    out.think = m.think;
+  }
+  const whole = (v: unknown, min: number, max: number) =>
+    typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+  if (m.numPredict !== undefined) {
+    if (!whole(m.numPredict, 1, 16384))
+      throw new Error(`${label}: numPredict (the reply cap) is an integer from 1 to 16384.`);
+    out.numPredict = m.numPredict as number;
+  }
+  if (m.numCtx !== undefined) {
+    if (!whole(m.numCtx, 512, 131072))
+      throw new Error(`${label}: numCtx (the context size) is an integer from 512 to 131072.`);
+    out.numCtx = m.numCtx as number;
+  }
+  if (m.temperature !== undefined) {
+    if (typeof m.temperature !== 'number' || !Number.isFinite(m.temperature) || m.temperature < 0 || m.temperature > 2)
+      throw new Error(`${label}: temperature is a number from 0 to 2.`);
+    out.temperature = m.temperature;
+  }
+  return out;
+}
+/** The parameters a role or route carries, as plain words for the reports (unset parameters stay out). */
+export function paramsText(p: { effort?: Effort } & LocalParams): string {
+  return [
+    ...(p.effort !== undefined ? [`effort ${p.effort}`] : []),
+    ...(p.think !== undefined ? [`thinking ${p.think ? 'on' : 'off'}`] : []),
+    ...(p.numPredict !== undefined ? [`reply cap ${p.numPredict}`] : []),
+    ...(p.numCtx !== undefined ? [`context ${p.numCtx}`] : []),
+    ...(p.temperature !== undefined ? [`temperature ${p.temperature}`] : []),
+  ].join(', ');
+}
 export function validateModels(value: unknown): Models {
   if (value === undefined) return {};
   const v = value as Record<string, unknown>;
@@ -306,7 +389,7 @@ export function validateModels(value: unknown): Models {
       !c ||
       typeof c !== 'object' ||
       Object.keys(c).some(
-        (k) => !['provider', 'model', 'enabled', 'monthlyLimitEur', 'eurPerUsd', 'categories'].includes(k),
+        (k) => !['provider', 'model', 'enabled', 'monthlyLimitEur', 'eurPerUsd', 'categories', 'effort'].includes(k),
       ) ||
       c.provider !== 'anthropic' ||
       typeof c.enabled !== 'boolean' ||
@@ -318,12 +401,15 @@ export function validateModels(value: unknown): Models {
       throw new Error('Invalid models.cloud.monthlyLimitEur: euros, more than 0 and at most 100000.');
     if (c.eurPerUsd !== undefined && !amount(c.eurPerUsd, 100))
       throw new Error('Invalid models.cloud.eurPerUsd: euros per US dollar, more than 0 and at most 100.');
+    if (c.effort !== undefined && !EFFORT_LEVELS.includes(c.effort as Effort))
+      throw new Error(`Invalid models.cloud.effort: one of ${EFFORT_LEVELS.join(', ')}.`);
     out.cloud = {
       provider: 'anthropic',
       model: (c.model as string | undefined) ?? 'claude-opus-5-5',
       enabled: c.enabled,
       ...(c.monthlyLimitEur !== undefined ? { monthlyLimitEur: c.monthlyLimitEur as number } : {}),
       ...(c.eurPerUsd !== undefined ? { eurPerUsd: c.eurPerUsd as number } : {}),
+      ...(c.effort !== undefined ? { effort: c.effort as Effort } : {}),
     };
     if (c.categories !== undefined) {
       const k = c.categories as Record<string, unknown>;
@@ -357,12 +443,13 @@ export function validateModels(value: unknown): Models {
           `Invalid models.roles.${role}: a cloud model is one of ${CLOUD_MODELS.join(', ')}; got "${String(m.model)}".`,
         );
     };
+    const ROLE_PARAM_KEYS = ['effort', 'think', 'numPredict', 'numCtx', 'temperature', 'topP', 'top_p'];
     if (r.misato !== undefined) {
       const m = r.misato as Record<string, unknown>;
       if (
         !m ||
         typeof m !== 'object' ||
-        Object.keys(m).some((k) => !['route', 'model', 'privacy'].includes(k)) ||
+        Object.keys(m).some((k) => !['route', 'model', 'privacy', ...ROLE_PARAM_KEYS].includes(k)) ||
         !['local', 'cloud'].includes(m.route as string) ||
         !model(m.model) ||
         (m.privacy !== undefined && !PRIVACY_CLASSES.includes(m.privacy as Privacy))
@@ -373,6 +460,7 @@ export function validateModels(value: unknown): Models {
         route: m.route as RouteName,
         ...(m.model ? { model: m.model as string } : {}),
         ...(m.privacy ? { privacy: m.privacy as Privacy } : {}),
+        ...roleParams('misato', m, m.route as RouteName),
       };
     }
     if (r.casper !== undefined) {
@@ -388,7 +476,7 @@ export function validateModels(value: unknown): Models {
       if (
         !c ||
         typeof c !== 'object' ||
-        Object.keys(c).some((k) => !['route', 'model'].includes(k)) ||
+        Object.keys(c).some((k) => !['route', 'model', ...ROLE_PARAM_KEYS].includes(k)) ||
         (c.route !== undefined && !['local', 'cloud'].includes(c.route as string)) ||
         typeof c.model !== 'string' ||
         !c.model ||
@@ -396,7 +484,8 @@ export function validateModels(value: unknown): Models {
       )
         throw new Error('Invalid models.roles.consultant: a model, and a route local or cloud (local by default).');
       cloudModel('consultant', c);
-      roles.consultant = { route: (c.route as RouteName | undefined) ?? 'local', model: c.model };
+      const route = (c.route as RouteName | undefined) ?? 'local';
+      roles.consultant = { route, model: c.model, ...roleParams('consultant', c, route) };
     }
     out.roles = roles;
   }
@@ -955,15 +1044,25 @@ export async function complete(
     },
   };
   try {
-    if (route === 'local')
-      return await completeOpenAICompatible(
-        ask,
-        { ...models.local!, keepAlive: keepAliveOf(models.local!) },
-        { ...observed, route: 'local', routeLabel: 'Local route (S²)' },
-      );
+    if (route === 'local') {
+      const local = { ...models.local!, keepAlive: keepAliveOf(models.local!) };
+      // F-154-T05: a parameterized local role calls Ollama's own /api/chat (think and options); without parameters
+      // the OpenAI-compatible endpoint keeps the engine defaults.
+      if (Object.keys(localParamsOf(local)).length)
+        return await completeOllamaNative(ask, local, { ...observed, route: 'local', routeLabel: 'Local route (S²)' });
+      return await completeOpenAICompatible(ask, local, {
+        ...observed,
+        route: 'local',
+        routeLabel: 'Local route (S²)',
+      });
+    }
     return await completeAnthropicCompatible(
       ask,
-      { model: models.cloud!.model, ...(options.cloudBaseUrl ? { baseUrl: options.cloudBaseUrl } : {}) },
+      {
+        model: models.cloud!.model,
+        effort: effortFor(models.cloud!.model, models.cloud!.effort),
+        ...(options.cloudBaseUrl ? { baseUrl: options.cloudBaseUrl } : {}),
+      },
       key!,
       { ...observed, route: 'cloud', routeLabel: 'Cloud route (Umbilical)' },
     );
@@ -971,20 +1070,43 @@ export async function complete(
     options.observe?.({ ...observation, durationMs: Math.max(0, Math.round(performance.now() - started)) });
   }
 }
-/** The routes as one role sees them: its model replaces the route's default model. F-154: the consultant has its own
-    route too (local by default); Casper never leaves the local route. */
+/** The local parameters actually set on a role or route (unset means the engine default and stays out). */
+export function localParamsOf(p: LocalParams): LocalParams {
+  return {
+    ...(p.think !== undefined ? { think: p.think } : {}),
+    ...(p.numPredict !== undefined ? { numPredict: p.numPredict } : {}),
+    ...(p.numCtx !== undefined ? { numCtx: p.numCtx } : {}),
+    ...(p.temperature !== undefined ? { temperature: p.temperature } : {}),
+  };
+}
+/** The routes as one role sees them: its model and parameters replace the route's defaults. F-154: the consultant has
+    its own route too (local by default); Casper never leaves the local route. */
 export function forRole(models: Models, role: keyof Roles): Models {
-  const pick = models.roles?.[role];
+  const pick = models.roles?.[role] as ({ model?: string; effort?: Effort } & LocalParams) | undefined;
   const route =
     role === 'misato'
       ? models.roles?.misato?.route
       : role === 'consultant'
         ? (models.roles?.consultant?.route ?? 'local')
         : 'local';
-  if (!pick?.model) return models;
-  return route === 'cloud'
-    ? { ...models, ...(models.cloud ? { cloud: { ...models.cloud, model: pick.model } } : {}) }
-    : { ...models, ...(models.local ? { local: { ...models.local, model: pick.model } } : {}) };
+  if (!pick) return models;
+  if (route === 'cloud') {
+    if (!models.cloud) return models;
+    const effort = pick.effort ?? models.cloud.effort;
+    return {
+      ...models,
+      cloud: {
+        ...models.cloud,
+        ...(pick.model ? { model: pick.model } : {}),
+        ...(effort !== undefined ? { effort } : {}),
+      },
+    };
+  }
+  if (!models.local) return models;
+  return {
+    ...models,
+    local: { ...models.local, ...(pick.model ? { model: pick.model } : {}), ...localParamsOf(pick) },
+  };
 }
 export function describe(
   models: Models,
@@ -996,14 +1118,14 @@ export function describe(
   return {
     roles: {
       misato: misato
-        ? `${misato.route} (${misato.model ?? (misato.route === 'cloud' ? models.cloud?.model : models.local?.model) ?? 'route not configured'})`
+        ? `${misato.route} (${misato.model ?? (misato.route === 'cloud' ? models.cloud?.model : models.local?.model) ?? 'route not configured'}${paramsText(misato) ? `; ${paramsText(misato)}` : ''})`
         : 'not set',
       casper: models.local
         ? `local (${casperModel})`
         : 'local route not configured: the owner decides every non-Green action',
       consultant:
         consultant && (consultant.route === 'cloud' || models.local)
-          ? `${consultant.route ?? 'local'} (${consultant.model})`
+          ? `${consultant.route ?? 'local'} (${consultant.model}${paramsText(consultant) ? `; ${paramsText(consultant)}` : ''})`
           : 'off',
     },
     local: models.local ? `configured (${models.local.model})` : 'not configured',

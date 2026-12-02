@@ -25,12 +25,21 @@ export interface CatalogueModel {
   strength: ModelStrength | null;
 }
 
+/** F-154-T05: the parameters a role carries, shown beside its route in the picker (unset means the engine default). */
+export interface RoleParams {
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  think?: boolean;
+  numPredict?: number;
+  numCtx?: number;
+  temperature?: number;
+}
+
 export interface ModelCatalogue {
   models: CatalogueModel[];
   roles: {
-    misato: { route: 'local' | 'cloud'; model: string } | null;
+    misato: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
     casper: { model: string } | null;
-    consultant: { model: string } | null;
+    consultant: { model: string; params?: RoleParams } | null;
   };
   cloud: {
     enabled: boolean;

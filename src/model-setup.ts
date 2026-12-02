@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
-import { validateModels, type Models } from './model.ts';
+import { localParamsOf, paramsText, validateModels, type LocalParams, type Models } from './model.ts';
 import type { CloudCategories } from './cloud-privacy.ts';
+import type { RoleParams } from './model-catalogue-types.ts';
 import { ollamaProvider } from './engine-provider.ts';
 /**
  * Model setup (F-038): find Ollama on this machine and the models it has, and change which model Misato and Casper use,
@@ -51,10 +52,36 @@ export function ollamaUrlOf(models: Models): string {
 export function defaultModel(found: LocalModel[]): string | undefined {
   return [...found].sort((a, b) => (b.size ?? 0) - (a.size ?? 0))[0]?.name;
 }
+/** F-154-T05: the evidence-based parameter defaults per known local model. A default changes only with a new report
+    cited. gemma4:26b: the 2026-11-29 night (F-126-T06) — without thinking it solves coding 4/4 in 7 to 16 s where
+    thinking runs out of reply; the 4,096 cap and 8,192 context are the night's profiles, so a long answer is not cut
+    off. gemma4:12b: the F-126-T07 night ran it at its example profile (2,048 cap). */
+export const MODEL_PARAMETER_DEFAULTS: Record<string, LocalParams> = {
+  'gemma4:26b': { think: false, numPredict: 4096, numCtx: 8192 },
+  'gemma4:12b': { numPredict: 2048 },
+};
+/** The parameters a role change carries (only the ones set; unset means the engine default or the model's default). */
+function changeParams(p: RoleParams): RoleParams {
+  return { ...localParamsOf(p), ...(p.effort !== undefined ? { effort: p.effort } : {}) };
+}
+/** A local role on a known model gets its evidence-based defaults for every parameter the owner did not set. */
+function withDefaults<T extends { route?: 'local' | 'cloud'; model?: string } & RoleParams>(role: T): T {
+  const defaults = (role.route ?? 'local') === 'local' && role.model ? MODEL_PARAMETER_DEFAULTS[role.model] : undefined;
+  if (!defaults) return role;
+  return {
+    ...role,
+    ...(role.think === undefined && defaults.think !== undefined ? { think: defaults.think } : {}),
+    ...(role.numPredict === undefined && defaults.numPredict !== undefined ? { numPredict: defaults.numPredict } : {}),
+    ...(role.numCtx === undefined && defaults.numCtx !== undefined ? { numCtx: defaults.numCtx } : {}),
+    ...(role.temperature === undefined && defaults.temperature !== undefined
+      ? { temperature: defaults.temperature }
+      : {}),
+  };
+}
 export interface ModelChange {
-  misato?: { route: 'local' | 'cloud'; model?: string };
+  misato?: { route: 'local' | 'cloud'; model?: string } & RoleParams;
   casper?: { model: string };
-  consultant?: { model: string } | null;
+  consultant?: ({ route?: 'local' | 'cloud'; model: string } & RoleParams) | null;
   cloud?: {
     enabled: boolean;
     model?: string;
@@ -96,18 +123,30 @@ export function planModels(current: Models, change: ModelChange, installed?: str
   if (change.misato) {
     if (change.misato.route === 'cloud' && !(change.cloud?.enabled ?? next.cloud?.enabled))
       throw new Error('Turn the cloud route on first (models cloud on), with its key in place (models key).');
-    roles.misato = {
+    roles.misato = withDefaults({
       route: change.misato.route,
       ...(change.misato.model
         ? { model: change.misato.route === 'local' ? localModel(change.misato.model) : change.misato.model }
         : {}),
-    };
+      ...changeParams(change.misato),
+    });
   }
   if (change.casper) roles.casper = { model: localModel(change.casper.model) };
   if (change.consultant === null) delete roles.consultant;
   else if (change.consultant) {
-    if (!next.local) throw new Error('The consultant runs on the local route: set a local model first.');
-    roles.consultant = { model: localModel(change.consultant.model) };
+    const route = change.consultant.route ?? 'local';
+    if (route === 'cloud') {
+      if (!(change.cloud?.enabled ?? next.cloud?.enabled))
+        throw new Error('Turn the cloud route on first (models cloud on), with its key in place (models key).');
+      roles.consultant = { route, model: change.consultant.model, ...changeParams(change.consultant) };
+    } else {
+      if (!next.local) throw new Error('The consultant runs on the local route: set a local model first.');
+      roles.consultant = withDefaults({
+        route,
+        model: localModel(change.consultant.model),
+        ...changeParams(change.consultant),
+      });
+    }
   }
   if (Object.keys(roles).length) next.roles = roles;
   if (change.cloud) {
@@ -148,28 +187,40 @@ export interface ModelSetup {
   cloudKey: boolean;
   ollama: Detected;
 }
-/** Which route and model each role really uses, after defaults: what the owner sees and picks from. */
+/** Which route and model each role really uses, after defaults: what the owner sees and picks from.
+    F-154-T05: the parameters the role carries come with it (only the ones set). */
 export function effectiveRoles(m: Models): {
-  misato: { route: 'local' | 'cloud'; model: string } | null;
+  misato: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
   casper: { model: string } | null;
-  consultant: { model: string } | null;
+  consultant: { model: string; params?: RoleParams } | null;
 } {
   const route = m.roles?.misato?.route ?? (m.local ? 'local' : m.cloud?.enabled ? 'cloud' : undefined);
   const misatoModel = m.roles?.misato?.model ?? (route === 'cloud' ? m.cloud?.model : m.local?.model);
   const casperModel = m.local ? (m.roles?.casper?.model ?? m.local.model) : undefined;
+  const paramsOf = (p?: RoleParams): RoleParams | undefined => {
+    if (!p) return undefined;
+    const set = { ...localParamsOf(p), ...(p.effort !== undefined ? { effort: p.effort } : {}) };
+    return Object.keys(set).length ? set : undefined;
+  };
+  const misatoParams = paramsOf(m.roles?.misato);
+  const consultantParams = paramsOf(m.roles?.consultant);
   return {
-    misato: route && misatoModel ? { route, model: misatoModel } : null,
+    misato:
+      route && misatoModel ? { route, model: misatoModel, ...(misatoParams ? { params: misatoParams } : {}) } : null,
     casper: casperModel ? { model: casperModel } : null,
-    consultant: m.local && m.roles?.consultant ? { model: m.roles.consultant.model } : null,
+    consultant:
+      m.local && m.roles?.consultant
+        ? { model: m.roles.consultant.model, ...(consultantParams ? { params: consultantParams } : {}) }
+        : null,
   };
 }
 /** The `models` report: each role, each route, what Ollama has, and the commands to change them. */
 export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spendLine?: string): string {
   const r = effectiveRoles(m);
   return [
-    `Misato (planner): ${r.misato ? `${r.misato.route} · ${r.misato.model}` : 'not set'}`,
+    `Misato (planner): ${r.misato ? `${r.misato.route} · ${r.misato.model}${paramsText(m.roles?.misato ?? {}) ? ` · ${paramsText(m.roles?.misato ?? {})}` : ''}` : 'not set'}`,
     `Casper (intent seat, always local: it sees the action arguments, which may be private): ${r.casper ? r.casper.model : 'not set (no local route): the owner decides every non-Green action'}`,
-    `Consultant (advice before Misato plans, local): ${r.consultant ? r.consultant.model : 'off'}`,
+    `Consultant (advice before Misato plans, local): ${r.consultant ? `${r.consultant.model}${paramsText(m.roles?.consultant ?? {}) ? ` · ${paramsText(m.roles?.consultant ?? {})}` : ''}` : 'off'}`,
     `Local route (S²): ${m.local ? m.local.baseUrl : 'not configured'}`,
     `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? 'claude-opus-5-5'} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,
     ...(spendLine ? [spendLine] : []),

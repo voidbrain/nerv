@@ -4,6 +4,7 @@ import {
   type CatalogueModel,
   type ModelCatalogue,
   type ModelCategory,
+  type RoleParams,
 } from '../../src/model-catalogue-types.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -76,6 +77,9 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string): string | unde
                     [clearLabel]="t().mdlClearFilter"
                     (chosen)="setMisato($event)"
                   />
+                  @if (misatoParamsText(); as params) {
+                    <p class="meta role-params">{{ params }}</p>
+                  }
                 </div>
                 <div class="menu-row" data-role="casper">
                   <nerv-combobox
@@ -108,6 +112,9 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string): string | unde
                     [clearLabel]="t().mdlClearFilter"
                     (chosen)="setConsultant($event)"
                   />
+                  @if (consultantParamsText(); as params) {
+                    <p class="meta role-params">{{ params }}</p>
+                  }
                 </div>
               </div>
             </section>
@@ -190,6 +197,10 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string): string | unde
     .menu-row {
       min-width: 0;
     }
+    .role-params {
+      margin: 4px 0 0;
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class ModelsPanel {
@@ -225,6 +236,22 @@ export class ModelsPanel {
   });
 
   protected readonly casperValue = computed(() => this.catalogue()?.roles.casper?.model ?? '');
+
+  /** F-154-T05: the parameters each role carries, in plain words beside its route (unset stays out). */
+  protected readonly misatoParamsText = computed(() => this.paramsText(this.catalogue()?.roles.misato?.params));
+  protected readonly consultantParamsText = computed(() => this.paramsText(this.catalogue()?.roles.consultant?.params));
+
+  private paramsText(p?: RoleParams): string {
+    if (!p) return '';
+    const t = this.t();
+    return [
+      ...(p.effort !== undefined ? [`${t.mdlEffort}: ${p.effort}`] : []),
+      ...(p.think !== undefined ? [p.think ? t.mdlThinkingOn : t.mdlThinkingOff] : []),
+      ...(p.numPredict !== undefined ? [`${t.mdlReplyCap}: ${p.numPredict}`] : []),
+      ...(p.numCtx !== undefined ? [`${t.mdlContext}: ${p.numCtx}`] : []),
+      ...(p.temperature !== undefined ? [`${t.mdlTemperature}: ${p.temperature}`] : []),
+    ].join(' · ');
+  }
 
   protected readonly consultantValue = computed(() => this.catalogue()?.roles.consultant?.model ?? CONSULTANT_OFF);
 
