@@ -4,7 +4,11 @@ import { newlyRanked, unrankedRecords, type RankInput } from '../src/workshop-or
 
 // B-196: the Order tab listed every unranked step (865 in the live solution) as a wall of rows above the ranked list,
 // done ones included, and offered no way to rank them. Neutral invented graph.
-const n = (id: string, state = 'available', remainingHours: number | null = 1): RankInput & { remainingHours: number | null } => ({
+const n = (
+  id: string,
+  state = 'available',
+  remainingHours: number | null = 1,
+): RankInput & { remainingHours: number | null } => ({
   id,
   repo: id.slice(0, id.indexOf(':')),
   parent: /-T\d+$/.test(id) ? id.replace(/-T\d+$/, '') : null,

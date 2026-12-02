@@ -44,6 +44,17 @@ test(
       nodes: [
         { id: 'alpha:F-001', repo: 'alpha', dependsOn: [] },
         { id: 'alpha:F-003', repo: 'alpha', dependsOn: ['alpha:F-001'] },
+        // B-196: open work the order does not place (one record, two steps) and a done record never listed.
+        {
+          id: 'alpha:F-009-T01',
+          repo: 'alpha',
+          parent: 'alpha:F-009',
+          kind: 'step',
+          state: 'available',
+          dependsOn: [],
+        },
+        { id: 'alpha:F-009-T02', repo: 'alpha', parent: 'alpha:F-009', kind: 'step', state: 'locked', dependsOn: [] },
+        { id: 'alpha:F-010-T01', repo: 'alpha', parent: 'alpha:F-010', kind: 'step', state: 'done', dependsOn: [] },
       ],
       edges: [],
     });
@@ -94,9 +105,38 @@ test(
         assert.deepEqual(await evaluate(rows()), ['alpha:F-001', 'beta:F-002', 'alpha:F-003']);
         assert.match(
           await evaluate(`document.querySelector('nerv-sortable-list li .detail')?.textContent`),
-          /^first note — 1\. alpha:F-001/,
+          /^first note — \d+\. alpha:F-001/,
         );
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), true);
+        // B-196 (b): a disabled Commit order says why.
+        assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /Nothing to commit/);
+
+        // B-196 (c): a pointer drag moves the rows it passes out of the way live, before the drop.
+        const box = (id) =>
+          evaluate(
+            `JSON.stringify(document.querySelector('nerv-sortable-list li[data-item-id="${id}"] .handle').getBoundingClientRect())`,
+          ).then((j) => JSON.parse(j));
+        const h1 = await box('alpha:F-001');
+        const midBeta = (await box('beta:F-002')).top + 30;
+        const ptr = (type, y) =>
+          `document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: 7, button: 0, clientX: ${h1.left + 4}, clientY: ${y} }))`;
+        const betaTop = (await box('beta:F-002')).top;
+        await evaluate(
+          `(() => { const h = document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle'); h.setPointerCapture = () => {}; })()`,
+        );
+        await evaluate(ptr('pointerdown', h1.top + 4));
+        await evaluate(ptr('pointermove', midBeta + 20));
+        await until(
+          `document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]').style.transform.startsWith('translateY(-')`,
+          5000,
+        );
+        assert.ok((await box('beta:F-002')).top < betaTop, 'the passed row moved up to open the gap');
+        await evaluate(ptr('pointercancel', midBeta + 20));
+        await until(
+          `!document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]').style.transform`,
+          5000,
+        );
+        assert.deepEqual(await evaluate(rows()), ['alpha:F-001', 'beta:F-002', 'alpha:F-003']);
 
         // Keyboard grab: Space grabs, ArrowDown moves, Space drops; the live region announces every step.
         await evaluate(key('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle', ' '));
@@ -158,6 +198,15 @@ test(
         await touch('touchEnd', first.top + 2);
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['beta:F-002','alpha:F-001','alpha:F-003'])`, 5000);
 
+        // B-196 (a): Commit order and Drop the draft sit on one line, aligned.
+        await until(`!!document.querySelector('[data-testid="li-order-drop"]')`, 5000);
+        assert.equal(
+          await evaluate(
+            `Math.abs(document.querySelector('[data-testid="li-order-save"]').getBoundingClientRect().top - document.querySelector('[data-testid="li-order-drop"]').getBoundingClientRect().top) < 1`,
+          ),
+          true,
+        );
+
         // The move is a draft in NERV's SQLite at once, and a reload shows it again, not yet committed.
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.deepEqual(store.orderDrafts().get()?.refs, ['beta:F-002', 'alpha:F-001', 'alpha:F-003']);
@@ -175,9 +224,10 @@ test(
         }
 
         // Commit order: propose, wait for the owner's card, then the PR link appears once approved; the draft is gone.
+        // B-196 (b): the outcome is said right beside the button, never only far above the list.
         await evaluate(click('[data-testid="li-order-save"]'));
         await until(
-          `document.querySelector('[data-testid="li-order-status"]')?.textContent.includes('approval card')`,
+          `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('approval card')`,
           30000,
         );
         await approve();
@@ -210,6 +260,41 @@ test(
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','beta:F-002','alpha:F-003'])`, 5000);
         await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.equal(store.orderDrafts().get(), null);
+
+        // B-196: unranked work is one folded stack per solution (records, not a wall of steps; done never listed),
+        // a record is ranked into the draft, and Commit order says plainly the Coordinator must accept new records.
+        assert.match(
+          await evaluate(text('[data-testid="li-order-unranked-toggle"]')),
+          /Not ranked · 1 records · 2 steps/,
+        );
+        assert.equal(await evaluate(`document.querySelectorAll('[data-testid="li-order-unranked"] li').length`), 0);
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[data-testid="li-order-unranked"]').compareDocumentPosition(document.querySelector('nerv-sortable-list')) & Node.DOCUMENT_POSITION_FOLLOWING`,
+          ),
+          4,
+        );
+        await evaluate(click('[data-testid="li-order-unranked-toggle"]'));
+        await until(`document.querySelectorAll('[data-testid="li-order-unranked"] li').length === 1`, 5000);
+        assert.equal(
+          await evaluate(`!!document.querySelector('[data-testid="li-order-unranked"] li[data-ref="alpha:F-010"]')`),
+          false,
+        );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the unranked stack open');
+        await evaluate(click('[data-testid="li-order-unranked"] li[data-ref="alpha:F-009"] .rank'));
+        await until(`JSON.stringify(${rows()}).includes('alpha:F-009')`, 5000);
+        await until(`!document.querySelector('[data-testid="li-order-unranked"]')`, 5000);
+        await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
+        assert.ok(store.orderDrafts().get()?.refs.includes('alpha:F-009'));
+        await evaluate(click('[data-testid="li-order-save"]'));
+        await until(
+          `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('needs the Coordinator update')`,
+          5000,
+        );
+        assert.equal(store.ledger.pendingApprovals().length, 0);
+        await evaluate(click('[data-testid="li-order-drop"]'));
+        await until(`!JSON.stringify(${rows()}).includes('alpha:F-009')`, 5000);
 
         // Italian voice.
         await evaluate(
