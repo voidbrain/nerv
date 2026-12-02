@@ -1,0 +1,168 @@
+/**
+ * F-164 (Workshop v2, "one order for every view"): the queue order every Workshop view shows, and the order edits
+ * that keep it valid. The coordinator serves no step `rank` yet, so NERV derives it from the solution order it already
+ * reads with the design's three rules (docs/decisions/workshop-v2.md, section 0). Pure: no framework, no I/O.
+ */
+
+export interface RankInput {
+  id: string;
+  repo: string;
+  parent: string | null;
+  state: string;
+  dependsOn: string[];
+}
+
+export interface RankedNode {
+  id: string;
+  /** 1..n in queue order. */
+  rank: number;
+  /** The order item that places this node (itself, or its record), or null when its record is not in the order. */
+  item: string | null;
+}
+
+/** The order item a node belongs to: the node itself when listed on its own, else its record when listed. */
+export function orderItemOf(node: { id: string; parent: string | null }, items: ReadonlySet<string>): string | null {
+  if (items.has(node.id)) return node.id;
+  if (node.parent && items.has(node.parent)) return node.parent;
+  return null;
+}
+
+/**
+ * Rule 1: nodes whose record is not in the order come first (by repository, then ID), then the order's items in
+ * their order. Rule 2: inside an item, its nodes in dependency order, ties by ID. Rule 3: a node never ranks ahead
+ * of an unfinished prerequisite; a later prerequisite is pulled up just ahead of the first node that needs it.
+ */
+export function rankNodes(nodes: readonly RankInput[], order: readonly string[]): RankedNode[] {
+  const items = new Set(order);
+  const position = new Map(order.map((ref, i) => [ref, i]));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const itemOf = new Map(nodes.map((n) => [n.id, orderItemOf(n, items)]));
+  const base = [...nodes].sort((a, b) => {
+    const ia = itemOf.get(a.id) ?? null;
+    const ib = itemOf.get(b.id) ?? null;
+    if (ia === null && ib !== null) return -1;
+    if (ia !== null && ib === null) return 1;
+    if (ia === null || ib === null) return a.repo.localeCompare(b.repo) || a.id.localeCompare(b.id);
+    return position.get(ia)! - position.get(ib)! || a.id.localeCompare(b.id);
+  });
+  const out: string[] = [];
+  const placed = new Set<string>();
+  const visiting = new Set<string>();
+  const place = (id: string): void => {
+    if (placed.has(id) || visiting.has(id)) return;
+    visiting.add(id);
+    for (const p of [...(byId.get(id)?.dependsOn ?? [])].sort()) {
+      const pre = byId.get(p);
+      if (pre && pre.state !== 'done') place(p);
+    }
+    visiting.delete(id);
+    placed.add(id);
+    out.push(id);
+  };
+  for (const n of base) place(n.id);
+  return out.map((id, i) => ({ id, rank: i + 1, item: itemOf.get(id) ?? null }));
+}
+
+/** Prerequisite items per order item: items holding an unfinished prerequisite of any of its nodes. */
+export function itemPrerequisites(nodes: readonly RankInput[], order: readonly string[]): Map<string, Set<string>> {
+  const items = new Set(order);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const deps = new Map<string, Set<string>>(order.map((ref) => [ref, new Set<string>()]));
+  for (const n of nodes) {
+    const a = orderItemOf(n, items);
+    if (!a) continue;
+    for (const p of n.dependsOn) {
+      const pre = byId.get(p);
+      if (!pre || pre.state === 'done') continue;
+      const b = orderItemOf(pre, items);
+      if (b && b !== a) deps.get(a)!.add(b);
+    }
+  }
+  return deps;
+}
+
+/** The single item a drag moved from `prev` to `next`, or null when the two are not one move apart. */
+export function movedItem(prev: readonly string[], next: readonly string[]): string | null {
+  if (prev.length !== next.length) return null;
+  const k = prev.findIndex((ref, i) => ref !== next[i]);
+  if (k < 0) return null;
+  for (const candidate of [prev[k]!, next[k]!]) {
+    const a = prev.filter((r) => r !== candidate);
+    const b = next.filter((r) => r !== candidate);
+    if (a.length === b.length && a.every((r, i) => r === b[i])) return candidate;
+  }
+  return null;
+}
+
+export interface ValidMove {
+  order: string[];
+  /** Items moved to keep the order valid, each with the item that needed it. */
+  moved: { ref: string; because: string }[];
+}
+
+/**
+ * After the owner moved `ref` (from `prev` to `next`), keep every dependency: moved up, its unfinished prerequisite
+ * items that now sit after it move just ahead of it; moved down, the items that need it and now sit before it move
+ * just after it. Transitive, stable for everything else.
+ */
+export function keepPrerequisites(
+  prev: readonly string[],
+  next: readonly string[],
+  ref: string,
+  deps: ReadonlyMap<string, ReadonlySet<string>>,
+): ValidMove {
+  const order = [...next];
+  const moved: { ref: string; because: string }[] = [];
+  const up = next.indexOf(ref) < prev.indexOf(ref);
+  const dependents = (b: string) => [...deps.entries()].filter(([, ps]) => ps.has(b)).map(([a]) => a);
+  const seen = new Set<string>([ref]);
+  const queue = [ref];
+  while (queue.length) {
+    const cur = queue.shift()!;
+    const related = up ? [...(deps.get(cur) ?? [])] : dependents(cur);
+    for (const other of related.sort((a, b) => order.indexOf(a) - order.indexOf(b))) {
+      const at = order.indexOf(cur);
+      const ot = order.indexOf(other);
+      if (ot < 0 || seen.has(other)) continue;
+      if (up ? ot > at : ot < at) {
+        order.splice(ot, 1);
+        const target = order.indexOf(cur);
+        order.splice(up ? target : target + 1, 0, other);
+        moved.push({ ref: other, because: cur });
+        seen.add(other);
+        queue.push(other);
+      }
+    }
+  }
+  return { order, moved };
+}
+
+/** A saved, not yet committed order: the full item list, the order base it was made on, and what moved to keep it valid. */
+export interface OrderDraft {
+  refs: string[];
+  base: string;
+  moved: { ref: string; because: string }[];
+  updated: string;
+}
+
+/** A draft whose base the order file no longer has: someone else changed the order since it was made. */
+export function draftConflicts(draft: Pick<OrderDraft, 'base'>, currentBase: string): boolean {
+  return draft.base !== currentBase;
+}
+
+/**
+ * Re-applies a conflicting draft onto the current order: the draft's relative order for the items still there, the
+ * current order's new items where they now are (they keep their place relative to their current predecessor).
+ */
+export function reapplyDraft(draftRefs: readonly string[], current: readonly string[]): string[] {
+  const now = new Set(current);
+  const out = draftRefs.filter((r) => now.has(r));
+  const have = new Set(out);
+  current.forEach((ref, i) => {
+    if (have.has(ref)) return;
+    const before = i > 0 ? out.indexOf(current[i - 1]!) : -1;
+    out.splice(before + 1, 0, ref);
+    have.add(ref);
+  });
+  return out;
+}

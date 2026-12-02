@@ -64,7 +64,22 @@ test(
         await page('Page.navigate', { url: origin + '/full#code=' + login.code });
         await until(`document.querySelectorAll('nerv-dashboard [data-key]').length === 2`, 30000);
         assert.equal(await evaluate('location.hash'), '', 'the login code left the address');
-        assert.equal(await evaluate(`sessionStorage.length`), 0, 'the session stays in memory, as on the simple page');
+        // B-195 changed this expectation on purpose: the swapped dashboard session now rides the tab's sessionStorage
+        // (12 h) so a refresh keeps the sign-in; the admin token stays memory-only, tested in session-refresh.test.ts.
+        assert.deepEqual(
+          await evaluate(`(() => {
+            const raw = sessionStorage.getItem('nerv.session');
+            if (!raw) return null;
+            try {
+              const v = JSON.parse(raw);
+              return { keys: sessionStorage.length, swapped: typeof v.token === 'string' && v.token.length === 64, future: v.expires > Date.now() };
+            } catch {
+              return 'broken';
+            }
+          })()`),
+          { keys: 1, swapped: true, future: true },
+          'the dashboard session is kept for this tab',
+        );
         await until(`document.querySelector('nerv-dashboard [role=status]').textContent.trim() === 'Connected · live'`);
 
         // B-144: mark every row node, then change something the rows do not show (a new reminder). The stream says
