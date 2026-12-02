@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-156-T05",
+  "parent": "F-156",
+  "title": "Reminders category, and action arguments follow their action category",
+  "goal": "A reminder text or an action detail reaches the cloud only when its own category is allowed",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-02 in chat: a category for reminders (\"yes\"), and for Misato action arguments option 2: each follows its own category (reminder text = reminders, grover.* = Grover, other actions = tool results, tainted ones = tainted)",
+    "A committed failing test first; the new category is denied by default and listed by nerv models cloud categories; deliberate change of the expected category list in test/cloud-privacy.test.ts",
+    "Italian and English case: a reminder text in Italian is not sent while reminders is denied"
+  ],
+  "dependsOn": [
+    "F-156-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/**",
+    "docs/work/records/F-156.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "testing"
+  ],
+  "privacy": "Neutral invented data only; no keys, tokens, personal data or real Grover readings in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0.75,
+    "baselineAgentHours": 0.75,
+    "estimateAgentHours": 0.75,
+    "actualAgentHours": 1.5,
+    "actualSource": "stated"
+  }
+}
