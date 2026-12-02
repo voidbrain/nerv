@@ -12,6 +12,8 @@ The Workshop (F-160) shows the coordinator's work graph as a matrix (columns are
 
 ## 0. One order for every view (first-class requirement)
 
+**Shipped first** in [#931](https://github.com/voidbrain/nerv/pull/931) (2026-12-02, ahead of this page's merge): the graph laid out by rank, the Order list with steps, moves that keep prerequisites ahead, and the order draft in NERV's SQLite. The rest of this section, and the batched commit ("Where state lives"), build on it.
+
 Found 2026-12-02: the three views disagree. The graph orders by dependency depth, then lane, then node-list order; the list sorts alphabetically by ID; the Order tab shows the coordinator's solution order at record level. Workshop v2 has **one order**, used by every view:
 
 - **Source.** The coordinator's solution order (`solution-order.md`) lists **records** (and may list single steps). It is extended to steps by the coordinator, which serves a `rank` (1..n) on every open step in `work_graph`:
