@@ -13,6 +13,7 @@ import { askedWhy, explainRecord } from './why.ts';
 
 export type ChatNoteKind =
   | 'misato.request'
+  | 'misato.context.error'
   | 'misato.step'
   | 'misato.waiting'
   | 'misato.consult'
@@ -324,9 +325,23 @@ export class RuntimeChat {
         waiting: [],
       };
     // Earlier exchanges of the same conversation (read before this request is recorded), so "yes" has its question.
-    const context = conversation
-      ? ((await this.host.nervous.call('misato.context', { conversation }).catch(() => [])) as Turn[])
-      : [];
+    // B-175-T09: surface and record a failed misato.context read so it cannot pass for an empty conversation.
+    let context: Turn[] = [];
+    let contextError: string | undefined;
+    if (conversation) {
+      try {
+        context = (await this.host.nervous.call('misato.context', { conversation })) as Turn[];
+      } catch (err) {
+        contextError = (err instanceof Error ? err.message : String(err)).slice(0, 500) || 'misato.context failed';
+        console.error(`misato.context failed for conversation ${conversation}: ${contextError}`);
+      }
+    }
+    let contextErrorNoted = false;
+    const noteContextError = async (id: string) => {
+      if (!contextError || !conversation || contextErrorNoted) return;
+      contextErrorNoted = true;
+      await this.note(id, 'misato.context.error', { conversation, error: contextError }).catch(() => {});
+    };
     // F-051: a request going to the main base is a sortie here too: opened when it leaves, closed with the answer.
     let forwarded: string | undefined;
     let forwardedAt = 0;
@@ -345,6 +360,7 @@ export class RuntimeChat {
               text: message,
               ...(conversation ? { conversation } : {}),
             });
+          await noteContextError(forwarded);
           await this.note(forwarded, 'kaji.forwarded', { base });
         }).catch(() => undefined)
       : undefined;
@@ -394,6 +410,7 @@ export class RuntimeChat {
       ((await this.host.nervous.call('sorties.open', { title: message.slice(0, 500), source: 'misato' })) as string);
     if (!forwarded)
       await this.note(sortieId, 'misato.request', { text: message, ...(conversation ? { conversation } : {}) });
+    await noteContextError(sortieId);
     // B-004: "why S-1A2B …?" is answered from the ledger, never by the model (which has no tool to read it and guessed).
     const ref = askedWhy(message);
     if (ref) {
