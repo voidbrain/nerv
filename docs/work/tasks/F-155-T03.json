@@ -4,7 +4,7 @@
   "parent": "F-155",
   "title": "Define \"fails\" and add the optional Misato fallback to cloud",
   "goal": "A measurable failure rule and an off-by-default fallback, Misato only",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The rule is written in the code and the record: the local answer fails when its structured plan is invalid after one repair retry, a required tool call is rejected by its schema, the call times out, or a pack-defined check on that request type fails; never a judgement of quality",
     "Fallback only to the cloud model the owner set for Misato, only when F-156 allows the data category and the monthly limit has room; local-only input never falls back; Casper never involved",

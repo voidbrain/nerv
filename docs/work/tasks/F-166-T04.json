@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-166-T04",
+  "parent": "F-166",
+  "title": "Owner: check the Summary tab",
+  "goal": "It replaces the file dashboard for daily use",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads the tab and launches one procedure; recorded"
+  ],
+  "dependsOn": [
+    "F-166-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "ownerHours": 0.25
+  },
+  "prs": [
+    {
+      "pr": 929,
+      "note": "plan"
+    }
+  ]
+}

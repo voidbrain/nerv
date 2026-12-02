@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-166-T01",
+  "parent": "F-166",
+  "title": "Coordinator hand-off: per-repository hours, problems, harness version, last audit and procedure due dates",
+  "goal": "The live index serves the summary's data",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-02 in chat",
+    "A request in the coordinator's backlog (its own agent builds it, building on work_stats from coordinator:F-029 and due dates from coordinator:F-019); NERV reads it with a fallback when absent"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 929,
+      "note": "plan"
+    }
+  ]
+}
