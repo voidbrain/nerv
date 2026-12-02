@@ -186,8 +186,8 @@ const READ_EVERY_MS = 5 * 60_000;
               <span>{{ t().wgFilterGoal }}</span>
               <select [value]="filterTarget()" data-testid="wg-filter-goal" (change)="setFilter('target', $event)">
                 <option value="">{{ t().wgNoGoal }}</option>
-                @for (n of gr.graph.nodes; track n.id) {
-                  <option [value]="n.id">{{ n.id }}</option>
+                @for (id of goalIds(); track id) {
+                  <option [value]="id">{{ id }}</option>
                 }
               </select>
             </label>
@@ -452,6 +452,9 @@ export class LiveIndexCard {
   protected readonly filterLane = signal('');
   protected readonly filterArea = signal('');
   protected readonly filterTarget = signal('');
+  /** B-191: the Goal select's options, captured from the last unfiltered graph. The filtered graph shrinks with
+   *  each chosen goal, and an option list built from it hides every other goal behind a "None" first. */
+  protected readonly goalIds = signal<string[]>([]);
   /** The service itself could not answer (the card's own request failed). */
   protected readonly problem = signal('');
   protected readonly graphProblem = signal('');
@@ -579,6 +582,7 @@ export class LiveIndexCard {
       const qs = params.toString() ? `?${params.toString()}` : '';
       const v = (await this.session.request(`live-index/graph${qs}`)) as LiveIndexGraphView;
       if (v.state === 'off') void this.modules.load();
+      if (v.state === 'ready' && !this.filterTarget()) this.goalIds.set(v.graph.nodes.map((n) => n.id));
       this.graphView.set(v);
       this.graphProblem.set('');
     } catch (e) {

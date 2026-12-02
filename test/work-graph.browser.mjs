@@ -194,10 +194,13 @@ function fakeIndex() {
         // B-191: like the live index, a target narrows the graph to the goal and its prerequisite chain.
         if (args.target) {
           const chain = new Set([args.target]);
-          for (let grew = true; grew; ) {
+          for (let grew = true; grew;) {
             grew = false;
             for (const e of GRAPH.edges)
-              if (chain.has(e.to) && !chain.has(e.from)) (chain.add(e.from), (grew = true));
+              if (chain.has(e.to) && !chain.has(e.from)) {
+                chain.add(e.from);
+                grew = true;
+              }
           }
           nodes = nodes.filter((n) => chain.has(n.id));
         }
