@@ -126,7 +126,7 @@ let nextSortableId = 0;
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 12%, var(--panel));
     }
-    /* B-194: the dragged row follows the pointer above the others; the indicator marks where it will land. */
+    /* The dragged row follows the pointer above the others; the indicator marks where it will land. */
     .item.dragging {
       position: relative;
       z-index: 1;
