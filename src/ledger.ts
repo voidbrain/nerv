@@ -402,6 +402,7 @@ export class Ledger {
   note<
     K extends
       | 'misato.request'
+      | 'misato.context.error'
       | 'misato.step'
       | 'misato.waiting'
       | 'misato.consult'

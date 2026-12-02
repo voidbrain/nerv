@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-187-T01",
+  "parent": "B-187",
+  "title": "Keep the push-to-talk spoken-replies checkbox inside its card's content box",
+  "goal": "On the simple page (/), the push-to-talk spoken-replies checkbox does not inherit text-field width:100% + UA left margin and stays inside its card's content box at 320-430 px",
+  "status": "implemented",
+  "acceptance": [
+    "A browser test committed first fails without the fix on the 4 px overflow of nerv-nodo .panel.ptt input[type=checkbox] at 320 px",
+    "web/src/styles.css styles input[type=checkbox] and .tts-toggle using existing var(--…) tokens only, keeping --control-font (16 px) intact on mobile",
+    "test/mobile-viewport.browser.mjs passes across 320, 375, 390 and 430 px without editing the failing test"
+  ],
+  "resources": [
+    "web/src/styles.css",
+    "test/mobile-viewport.browser.mjs",
+    "docs/work/records/B-187.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-02 at agent speed: one CSS rule for checkboxes, one browser assertion and the bug record. Not a measurement. 2026-12-02: failing browser test committed first (4d1a00f9), then fixed in web/src/styles.css.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 908,
+      "note": "keep push-to-talk checkbox inside card"
+    }
+  ]
+}

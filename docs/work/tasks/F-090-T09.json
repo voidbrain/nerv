@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-090-T09",
+  "parent": "F-090",
+  "title": "Owner: one real coding job end to end",
+  "goal": "A real job runs from the approval card to a PR",
+  "status": "planned",
+  "acceptance": [
+    "On a scratch repository (docs/acceptance/f084-scratch-repo-check.md) the owner starts one small job with opencode on a local model and one with claude, approves, sees the result and the PR; recorded in docs/acceptance"
+  ],
+  "dependsOn": [
+    "F-090-T08"
+  ],
+  "resources": [
+    "docs/acceptance/**",
+    "docs/work/records/F-090.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "Owner-observed check recorded in docs/acceptance"
+  ],
+  "escalation": [
+    "A change of gate class, data leaving the base, or a material effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h owner",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "ownerHours": 0.5
+  },
+  "prs": [
+    {
+      "pr": 906,
+      "note": "plan"
+    }
+  ]
+}
