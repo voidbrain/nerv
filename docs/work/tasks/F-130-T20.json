@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-130-T20",
+  "parent": "F-130",
+  "title": "Swap the workspace panel, combobox, work graph and sortable list for their bricks components",
+  "goal": "nerv-panel, nerv-combobox, nerv-work-graph and nerv-sortable-list render through bx-card, bx-combobox, bx-work-graph and bx-sortable-list from @voidbrain/bricks, and the local copies are removed",
+  "status": "planned",
+  "acceptance": [
+    "Each swap maps the workspace tokens onto the bricks component tokens so Simple and Eva look as before, or the owner accepts the visible change",
+    "web/src/ui.ts (Panel), combobox.ts, work-graph.ts, work-graph-layout.ts, sortable-list.ts and sortable-list-layout.ts and their tests are removed with no dead code",
+    "The browser tests and axe pass; the models panel, live index graph and Order tab keep their behaviour"
+  ],
+  "dependsOn": [
+    "F-130-T18"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "npm run check:conventions"
+  ],
+  "escalation": [
+    "A visible change that token mapping cannot avoid goes to the owner",
+    "A bricks defect is reported in the bricks repository, not patched in NERV"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h",
+    "basis": "Estimated 2026-12-02 from F-130-T18: the bricks components differ in tokens and DOM from the local copies, so each needs a token map and a visual check. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "prs": []
+}

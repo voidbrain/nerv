@@ -3,11 +3,11 @@
   "id": "F-130-T18",
   "parent": "F-130",
   "title": "Upgrade NERV's Angular 22.2.6 → 22.3+ and consume @voidbrain/bricks",
-  "goal": "The workspace runs Angular 22.3 or later and imports @voidbrain/bricks 0.1.0 (tokens, themes, components, surfaces), so the migrated sections are built from bricks rather than copies",
-  "status": "planned",
+  "goal": "The workspace runs Angular 22.3 or later and imports @voidbrain/bricks 0.6.0 (tokens, themes, components, surfaces), so the migrated sections are built from bricks rather than copies",
+  "status": "implemented",
   "acceptance": [
-    "Every @angular/* package and the Angular CLI and build tooling are on one 22.3.x or later version (bricks 0.1.0 declares peers @angular/core and @angular/common ^22.3.0); package-lock updated with npm ci clean",
-    "@voidbrain/bricks 0.1.0 is a pinned dependency; the workspace imports its tokens and themes, and one existing component renders through a bricks component with no visible change",
+    "Every @angular/* package and the Angular CLI and build tooling are on one 22.3.x or later version (bricks declares peers @angular/core and @angular/common ^22.3.0); package-lock updated with npm ci clean",
+    "@voidbrain/bricks 0.6.0 is a pinned dependency; the workspace imports its tokens and themes, and one existing component renders through a bricks component with no visible change",
     "npm run build, npm test (browser tests included) and check:conventions pass; docs/STYLE-GUIDE.md names bricks as the source of tokens and shared components"
   ],
   "dependsOn": [],
