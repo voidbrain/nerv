@@ -9,6 +9,7 @@ interface Turn {
 }
 interface Step {
   tool?: string;
+  args?: Record<string, unknown>;
   result?: unknown;
   tainted?: boolean;
 }
@@ -31,6 +32,7 @@ export const CLOUD_CATEGORIES = [
   'memory-facts',
   'memory-summaries',
   'grover',
+  'reminders',
 ] as const;
 export type CloudCategory = (typeof CLOUD_CATEGORIES)[number];
 export type CloudCategories = Partial<Record<CloudCategory, 'allow' | 'deny'>>;
@@ -42,15 +44,18 @@ const LABEL: Record<CloudCategory, string> = {
   'memory-facts': 'memory facts',
   'memory-summaries': 'memory summaries',
   grover: 'Grover data',
+  reminders: 'reminders',
 };
 export function cloudAllows(cloud: CloudRoute | undefined, category: CloudCategory): boolean {
   return (cloud?.categories?.[category] ?? (category === 'question' ? 'allow' : 'deny')) === 'allow';
 }
 const tainted = (cloud: CloudRoute | undefined, item: { tainted?: boolean }) =>
   !item.tainted || cloudAllows(cloud, 'tool-results-tainted');
-/** Grover data is any result of a tool on the Grover server (`grover.*`). */
+/** Grover data is any result of a tool on the Grover server (`grover.*`); reminders are the `reminders.*` actions. */
 function stepCategory(step: Step): CloudCategory {
-  return step.tool?.startsWith('grover.') ? 'grover' : step.tainted ? 'tool-results-tainted' : 'tool-results';
+  if (step.tool?.startsWith('grover.')) return 'grover';
+  if (step.tool?.startsWith('reminders.')) return 'reminders';
+  return step.tainted ? 'tool-results-tainted' : 'tool-results';
 }
 /** The planner input with denied categories removed; refused when a denied tool result or the question is needed. */
 export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: CloudRoute | undefined): I {
@@ -61,7 +66,7 @@ export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: Cl
   };
   if (!cloudAllows(cloud, 'question')) refuse('question');
   for (const step of input.history) {
-    if (step.result === undefined) continue;
+    if (step.result === undefined && step.args === undefined) continue;
     const c = stepCategory(step);
     if (!cloudAllows(cloud, c)) refuse(c);
     if (!tainted(cloud, step)) refuse('tool-results-tainted');
