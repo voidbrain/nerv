@@ -76,7 +76,15 @@ test(
           body: JSON.stringify({ title: 'Neutral reminder', due: '2099-01-01T08:00:00.000Z' }),
         });
         assert.equal(added.status, 201);
-        await until(`document.querySelector('nerv-stat[aria-label=Reminders] strong')?.textContent === '1'`, 15000);
+        const remindersStat = `[...document.querySelectorAll('bx-stat')].find(s => s.querySelector('.label')?.textContent === 'Reminders')`;
+        await until(`${remindersStat}?.querySelector('strong')?.textContent === '1'`, 15000);
+        // F-130-T18: the bricks stat keeps the workspace look (padding, corners, line height of the old stat).
+        assert.deepEqual(
+          await evaluate(
+            `(() => { const s = ${remindersStat}; const c = getComputedStyle(s); return [c.paddingTop, c.paddingLeft, c.borderTopLeftRadius, getComputedStyle(s.querySelector('.label')).lineHeight, s.getAttribute('role')]; })()`,
+          ),
+          ['10px', '12px', '6px', 'normal', 'group'],
+        );
         assert.equal(
           await evaluate(`[...document.querySelectorAll('nerv-dashboard [data-key]')].every(n => n.__mark === 1)`),
           true,
