@@ -74,8 +74,8 @@ test('Casper and the arguments it inspects never go to the cloud, whatever the s
     request: 'invented',
     tool: 'notes.write',
     args: { text: 'invented private' },
-    effect: 'write',
-  } as Parameters<typeof casperAsk>[0]);
+    effect: 'write-local',
+  });
   assert.equal(ask.privacy, 'local-only');
   assert.equal(ask.route, 'local');
   const all = Object.fromEntries(CLOUD_CATEGORIES.map((c) => [c, 'allow']));
@@ -96,4 +96,43 @@ test('allow and deny are saved per category; an unknown category or value is ref
   );
   assert.match(cloudCategoriesReport(both.cloud), /grover: allow/);
   assert.match(cloudCategoriesReport(both.cloud), /memory-facts: deny/);
+});
+test('across config, filter and the brain: Misato and the digest on the cloud route are refused before any request', async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { ProcessClient } = await import('../src/process-client.ts');
+  const home = mkdtempSync(join(tmpdir(), 'nerv-privacy-'));
+  const config = (categories: object) =>
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: {
+          cloud: { provider: 'anthropic', enabled: true, model: 'cloud-model', categories },
+          roles: { misato: { route: 'cloud' } },
+        },
+      }),
+    );
+  config({});
+  writeFileSync(join(home, 'anthropic-key'), 'sk-ant-' + 'x'.repeat(40) + '\n', { mode: 0o600 });
+  const brain = new ProcessClient(new URL('../src/brain-process.ts', import.meta.url), [home], 'brain', 10000);
+  const step = (history: unknown[]) =>
+    brain.call('misato.step', { request: 'invented question', history, cloudSpend: {} }) as Promise<{
+      value: { error?: string };
+    }>;
+  const result = [{ tool: 'notes.read', args: {}, outcome: 'grant', result: { text: 'invented' } }];
+  try {
+    assert.match((await step(result)).value.error!, /tool results may not be sent to the cloud/);
+    const digest = (await brain.call('instrumentality.digest', { exchanges: [], cloudSpend: {} })) as {
+      value: { error?: string };
+    };
+    assert.match(digest.value.error!, /conversations may not be sent/);
+    config({ 'tool-results': 'allow' });
+    await brain.call('models.reload');
+    // Allowed now, so the next check is the budget: still refused before any request, as no limit is set.
+    assert.match((await step(result)).value.error!, /no monthly limit/);
+  } finally {
+    await brain.close();
+    rmSync(home, { recursive: true, force: true });
+  }
 });

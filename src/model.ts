@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import type { UsageObservation } from './model-usage.ts';
+import { CLOUD_CATEGORIES, type CloudCategories } from './cloud-privacy.ts';
 import {
   completeAnthropicCompatible,
   completeOpenAICompatible,
@@ -42,6 +43,8 @@ export interface CloudRoute {
   monthlyLimitEur?: number;
   /** F-156: the owner's rate to turn USD price snapshots into euros. */
   eurPerUsd?: number;
+  /** F-156-T02: the owner's allow or deny per data category; unset means deny, except the owner's question. */
+  categories?: CloudCategories;
 }
 export interface RemoteInferenceEndpoint {
   baseId: string;
@@ -295,7 +298,9 @@ export function validateModels(value: unknown): Models {
     if (
       !c ||
       typeof c !== 'object' ||
-      Object.keys(c).some((k) => !['provider', 'model', 'enabled', 'monthlyLimitEur', 'eurPerUsd'].includes(k)) ||
+      Object.keys(c).some(
+        (k) => !['provider', 'model', 'enabled', 'monthlyLimitEur', 'eurPerUsd', 'categories'].includes(k),
+      ) ||
       c.provider !== 'anthropic' ||
       typeof c.enabled !== 'boolean' ||
       (c.model !== undefined && (typeof c.model !== 'string' || !c.model || c.model.length > 200))
@@ -313,6 +318,19 @@ export function validateModels(value: unknown): Models {
       ...(c.monthlyLimitEur !== undefined ? { monthlyLimitEur: c.monthlyLimitEur as number } : {}),
       ...(c.eurPerUsd !== undefined ? { eurPerUsd: c.eurPerUsd as number } : {}),
     };
+    if (c.categories !== undefined) {
+      const k = c.categories as Record<string, unknown>;
+      if (
+        !k ||
+        typeof k !== 'object' ||
+        Array.isArray(k) ||
+        Object.entries(k).some(
+          ([name, v]) => !(CLOUD_CATEGORIES as readonly string[]).includes(name) || (v !== 'allow' && v !== 'deny'),
+        )
+      )
+        throw new Error(`Invalid models.cloud.categories: allow or deny for ${CLOUD_CATEGORIES.join(', ')}.`);
+      out.cloud.categories = { ...(k as CloudCategories) };
+    }
   }
   if (v.roles !== undefined) {
     const r = v.roles as Record<string, unknown>;
