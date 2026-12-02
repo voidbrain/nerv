@@ -81,7 +81,7 @@ function pageTextContrast(selector) {
     if (![...el.childNodes].some((t) => t.nodeType === 3 && t.textContent?.trim()) || !el.getClientRects().length)
       continue;
     const style = getComputedStyle(el),
-      text = parse(style.color);
+      text = parse(el instanceof SVGElement ? style.fill : style.color); // SVG text is painted by fill
     const fg = [text[0], text[1], text[2], text[3] * opacity(el)];
     const size = parseFloat(style.fontSize),
       need = size >= 24 || (+style.fontWeight >= 700 && size >= 18.66) ? 3 : 4.5;
