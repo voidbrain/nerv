@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 1 | 5 | 4 |
+| **This week** | 2 | 1 | 6 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 69 | 58 |
+| **Open** | 69 | 59 |
 | **Require Human 🧑** | 19 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 329 h agent + 26.25 h owner across 361 open steps of 69 features and 58 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 329 h agent + 26.25 h owner across 362 open steps of 69 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2604,6 +2604,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Verification | Pending: Unit/integration (B-177 test, Linux container run above); live check on NERV-03 is B-177-T03. |
 | Reviewed | 2026-11-27 |
 | Impact | The nervous process on a Linux base holds hundreds of MB of freed ICU memory (593 MB on NERV-03 after 2.5 h); it blocks any host under about 1 GB. |
+
+</details>
+
+---
+### <a id="b-189"></a>[🐞 B-189](#top)
+
+**The Workshop cannot read the whole-solution work graph: the tools process drops the ~1.6 MB structured answer**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Branch `fix/b-workgraph-structured` carries the fix and the tests committed failing first; open a PR against `main` and merge on green CI.
+
+| | |
+|---|---|
+| **Issue** | Owner report (2026-12-02, `/full` Central Dogma · Work index): "The index could not be read: work_graph sent no structured answer". Cause: `src/tools-process.ts` `STRUCTURED_BYTES = MAX_FRAME_BYTES - 33_000` (~31 KB) silently drops any `structuredContent` above it, and the coordinator's whole-solution `work_graph` answer is ~1.6 MB (841 nodes), so the Workshop never receives it. |
+| **Reproduce** | Register and grant `coordinator/work_graph` as a read, open `/full` → Work index → Workshop tab with no filter: the whole-solution answer exceeds the cap and the card shows "work_graph sent no structured answer" instead of the graph. |
+| **Check** | `test/work-graph.test.ts` (B-189 join: fake coordinator → real tools process → `GET /api/live-index/graph`) and `test/work-graph.browser.mjs` (B-189: 841 nodes render, axe clean, phone text fallback), both committed failing first and passing without edit; cross-repo edges survive. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-189-t01"></a>B-189-T01 — Let the whole-solution work&#95;graph structured answer ride one tools reply | 1 h | 0 h | 0 h | Implemented; verification pending |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-189.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — (no PR yet; branch `fix/b-workgraph-structured`, commits `7ae2bd7b` test, `429c2ec3` fix). Test: `test/work-graph.test.ts` and `test/work-graph.browser.mjs` (B-189), fixture `test/fixtures/big-work-graph.ts`. ; fix: [#910](https://github.com/voidbrain/nerv/pull/910) |
+| Opened | 2026-12-02 |
+| Verification | Unit/integration 2026-12-02 (`test/work-graph.test.ts`, B-189 join, 841 nodes + cross-repo edges through the real tools process); Browser/accessibility 2026-12-02 (`test/work-graph.browser.mjs`, Chrome, 841 nodes, axe clean, 320 px text fallback). CI pending (no PR). |
+| Reviewed | 2026-12-02 |
 
 </details>
 
