@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
   id: string;
@@ -67,6 +67,15 @@ export interface CodingJobPushResult {
   prUrl: string;
 }
 
+/**
+ * B-192: the environment for git and gh commands NERV runs for PRs: NERV's own node directory first on PATH, so a
+ * repository hook that runs `node` (the harness push guard) works under a service manager whose PATH has no node.
+ */
+export function gitCommandEnv(): NodeJS.ProcessEnv {
+  const path = process.env.PATH;
+  return { ...process.env, PATH: path ? dirname(process.execPath) + delimiter + path : dirname(process.execPath) };
+}
+
 function defaultPrOpener(opts: {
   worktreePath: string;
   branch: string;
@@ -77,7 +86,7 @@ function defaultPrOpener(opts: {
   return execFileSync(
     'gh',
     ['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title, '--body', opts.body],
-    { cwd: opts.worktreePath, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' },
+    { cwd: opts.worktreePath, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env: gitCommandEnv() },
   ).trim();
 }
 
@@ -101,6 +110,7 @@ export function pushBranchAndOpenPr(
   execFileSync('git', ['-C', worktreePath, 'push', '-u', remote, branch], {
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
+    env: gitCommandEnv(),
   });
   const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
   if (!prUrl) {
@@ -151,6 +161,7 @@ export async function runCodingJobInWorktree(
   if (!existsSync(worktreePath)) {
     execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
       stdio: 'pipe',
+      env: gitCommandEnv(),
     });
   }
 
