@@ -9,7 +9,10 @@ import { readConfig } from '../src/config.ts';
 import { Store } from '../src/store.ts';
 
 const dirs: string[] = [];
+const stores: Store[] = [];
 afterEach(() => {
+  // Windows keeps an open SQLite file locked: close the stores before removing their folders.
+  for (const s of stores.splice(0)) s.close();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -40,6 +43,7 @@ describe('F-090-T07 coding job from NERV', () => {
   it('starts only after the owner card, runs in a worktree, locks the repository and reports to the inbox', async () => {
     const { root, repo } = makeRepo();
     const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const seen: string[] = [];
@@ -101,6 +105,7 @@ describe('F-090-T07 coding job from NERV', () => {
   it('refuses a repository outside the allowlist, a bad agent, a bad step id and an empty prompt', () => {
     const { root } = makeRepo();
     const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
     const jobs = new CodingJobs({
       db: store.db,
       allowlist: () => [],
