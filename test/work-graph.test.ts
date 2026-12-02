@@ -286,21 +286,21 @@ test('F-160-T01: CLI read grant + tools process + GET /api/live-index/graph acro
   }
 });
 
-test('F-160-T02: layoutWorkGraph places nodes deterministically in swimlanes and layers without hanging on cycles', () => {
-  const laid = layoutWorkGraph(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, 'lane');
-  assert.equal(laid.lanes.length, 2);
-  assert.equal(laid.nodes.length, 3);
-  const byId = new Map(laid.nodes.map((n) => [n.node.id, n]));
-  assert.ok(byId.get('alpha:F-001-T01')!.x < byId.get('alpha:F-001-T02')!.x);
-  assert.ok(byId.get('alpha:F-001-T02')!.x < byId.get('beta:F-002-T01')!.x);
-  assert.notEqual(byId.get('alpha:F-001-T02')!.y, byId.get('beta:F-002-T01')!.y);
-  assert.equal(laid.edges.length, 2);
-  // By repo groups into alpha and beta swimlanes.
-  const byRepo = layoutWorkGraph(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, 'repo');
+// F-164 changed the requirement (owner, 2026-12-02): the graph follows the queue order, not swimlanes by depth.
+test('F-160-T02, F-164: layoutWorkGraph places every node once in the given order and draws every edge', () => {
+  const order = ['beta:F-002-T01', 'alpha:F-001-T01', 'alpha:F-001-T02'];
+  const laid = layoutWorkGraph(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, order, 4);
   assert.deepEqual(
-    byRepo.lanes.map((l) => l.id),
-    ['alpha', 'beta'],
+    laid.nodes.map((p) => p.node.id),
+    order,
   );
+  assert.deepEqual(
+    laid.nodes.map((p) => p.rank),
+    [1, 2, 3],
+  );
+  assert.equal(laid.edges.length, 2);
+  // Nodes the order does not name still show, after the ordered ones.
+  assert.equal(layoutWorkGraph(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, [], 1).nodes.length, 3);
 });
 
 // B-189: the whole-solution answer (~1.6 MB, 841 nodes) is far past the old ~31 KB structured cap, so the tools

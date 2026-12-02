@@ -1,8 +1,11 @@
 // @ts-check
-// F-150-T01: the live index card's Order tab end to end in Chrome (run `npm run build` first): the mirrored bricks
-// sortable list shows the coordinator's solution order read through the fake reorder job; a keyboard grab and the
-// move buttons reorder it; Save proposes, waits for the owner's Orange card, and shows the PR link once approved;
-// a prerequisite flip is refused, a stale base reloads the list; Italian, axe and phone width. Neutral invented data.
+// F-150-T01, F-164: the live index card's Order tab end to end in Chrome (run `npm run build` first): the mirrored
+// bricks sortable list shows the coordinator's solution order read through the fake reorder job; a keyboard grab and
+// the move buttons reorder it; every move saves at once as a draft in NERV's SQLite that survives a reload; Commit
+// order proposes, waits for the owner's Orange card, shows the PR link once approved and drops the draft; a move ahead
+// of a prerequisite moves the prerequisite too; a draft on an old base shows as conflicting and is re-applied or
+// dropped; Italian, axe and phone width. Neutral invented data. (F-164 changed the requirement: a prerequisite flip is
+// no longer refused by the job, the order keeps itself valid before it is sent.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -75,17 +78,23 @@ test(
     };
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
-        const login = await (
-          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
-        ).json();
-        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
-        await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-order"]')`, 30000);
-        await evaluate(click('[data-testid="li-tab-order"]'));
-        await until(`document.querySelectorAll('nerv-sortable-list li[data-item-id]').length === 3`, 30000);
+        const open = async () => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+          await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-order"]')`, 30000);
+          await evaluate(click('[data-testid="li-tab-order"]'));
+          await until(`document.querySelectorAll('nerv-sortable-list li[data-item-id]').length === 3`, 30000);
+        };
+        await open();
         assert.deepEqual(await evaluate(rows()), ['alpha:F-001', 'beta:F-002', 'alpha:F-003']);
-        assert.equal(
+        assert.match(
           await evaluate(`document.querySelector('nerv-sortable-list li .detail')?.textContent`),
-          'first note',
+          /^first note — 1\. alpha:F-001/,
         );
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), true);
 
@@ -108,6 +117,13 @@ test(
         assert.deepEqual(await evaluate(rows()), ['beta:F-002', 'alpha:F-001', 'alpha:F-003']);
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), false);
 
+        // The move is a draft in NERV's SQLite at once, and a reload shows it again, not yet committed.
+        await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
+        assert.deepEqual(store.orderDrafts().get()?.refs, ['beta:F-002', 'alpha:F-001', 'alpha:F-003']);
+        await open();
+        await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 30000);
+        assert.deepEqual(await evaluate(rows()), ['beta:F-002', 'alpha:F-001', 'alpha:F-003']);
+
         await evaluate(AXE_SOURCE);
         for (const mode of ['dark', 'light']) {
           await evaluate(
@@ -117,7 +133,7 @@ test(
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe order tab · ${mode}`);
         }
 
-        // Save: propose, wait for the owner's card, then the PR link appears once approved.
+        // Commit order: propose, wait for the owner's card, then the PR link appears once approved; the draft is gone.
         await evaluate(click('[data-testid="li-order-save"]'));
         await until(
           `document.querySelector('[data-testid="li-order-status"]')?.textContent.includes('approval card')`,
@@ -126,28 +142,33 @@ test(
         await approve();
         await until(`document.querySelector('[data-testid="li-order-pr"]')?.href === '${PR_URL}'`, 30000);
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-pr"]').target`), '_blank');
+        await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
+        assert.equal(store.orderDrafts().get(), null);
 
-        // A move across a prerequisite is refused by the job, with its message, and no card is created.
-        await evaluate(click('nerv-sortable-list li[data-item-id="alpha:F-003"] .move-up'));
-        await evaluate(click('nerv-sortable-list li[data-item-id="alpha:F-003"] .move-up'));
-        assert.deepEqual(await evaluate(rows()), ['alpha:F-003', 'beta:F-002', 'alpha:F-001']);
-        await evaluate(click('[data-testid="li-order-save"]'));
+        // A move ahead of a prerequisite moves the prerequisite ahead too, and says why.
+        const handle = 'nerv-sortable-list li[data-item-id="alpha:F-003"] .handle';
+        for (const k of [' ', 'ArrowUp', 'ArrowUp', ' ']) await evaluate(key(handle, k));
+        await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','alpha:F-003','beta:F-002'])`, 5000);
         await until(
-          `document.querySelector('[data-testid="li-order-status"]')?.textContent.includes('depends on')`,
-          30000,
+          `document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-001"] .detail')?.textContent.includes('moved ahead because alpha:F-003 needs it')`,
+          5000,
         );
-        assert.equal(store.ledger.pendingApprovals().length, 0);
 
-        // A stale base: the order changed on disk; Save says so and reloads the list.
+        // The order file changed under the draft: it shows as conflicting; Re-apply puts it on the new base.
         writeFileSync(fake.orderFile, ORDER_TEXT.replace('2. beta:F-002', '2. beta:F-002 — changed'));
-        await evaluate(click('nerv-sortable-list li[data-item-id="beta:F-002"] .move-up'));
-        await evaluate(click('[data-testid="li-order-save"]'));
-        await until(
-          `document.querySelector('[data-testid="li-order-status"]')?.textContent.includes('changed since you loaded it')`,
-          30000,
-        );
-        await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','beta:F-002','alpha:F-003'])`, 30000);
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), true);
+        await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
+        await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button')?.click()`);
+        await until(`!!document.querySelector('[data-testid="li-order-conflict"]')`, 30000);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]')`), null);
+        await evaluate(click('[data-testid="li-order-reapply"]'));
+        await until(`!document.querySelector('[data-testid="li-order-conflict"]')`, 5000);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), false);
+
+        // Drop the draft: the list is the committed order again.
+        await evaluate(click('[data-testid="li-order-drop"]'));
+        await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','beta:F-002','alpha:F-003'])`, 5000);
+        await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
+        assert.equal(store.orderDrafts().get(), null);
 
         // Italian voice.
         await evaluate(
@@ -155,8 +176,7 @@ test(
         );
         await new Promise((done) => setTimeout(done, 100));
         assert.equal(await evaluate(text('[data-testid="li-tab-order"]')), 'Ordine');
-        assert.equal(await evaluate(text('[data-testid="li-order-save"]')), 'Salva ordine');
-        assert.match(await evaluate(text('[data-testid="li-order-status"]')), /L’ordine è cambiato/);
+        assert.equal(await evaluate(text('[data-testid="li-order-save"]')), 'Conferma ordine');
 
         // Phone width: no horizontal scroll, axe clean.
         await page('Emulation.setDeviceMetricsOverride', {
