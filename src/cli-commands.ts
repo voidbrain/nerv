@@ -119,6 +119,7 @@ import {
   writeModels,
   type ModelChange,
 } from './model-setup.ts';
+import { runPilotChoice } from './pilot-choice-cli.ts';
 
 export interface CliCommandContext {
   readSecret: (prompt: string) => Promise<string>;
@@ -1146,6 +1147,17 @@ export async function tryRunCliCommand(
       console.log(modelsReport(config.models, key, found, cloudBudgetLine(config.models.cloud, spend)));
     } else if (sub === 'cloud' && a1 === 'categories' && !a2) {
       console.log(cloudCategoriesReport(config.models.cloud));
+    } else if (sub === 'pilot-choice') {
+      // F-155-T02: propose the cheapest passing model per pilot from the Gauntlet ledger; it applies nothing.
+      const opts = Object.fromEntries(args.slice(1).map((f) => f.split('=')));
+      const { text } = runPilotChoice({
+        pricesPath: join(home, 'model-prices.json'),
+        map: opts['map'] ?? '',
+        threshold: opts['threshold'] ?? '0.9',
+        maxAgeDays: opts['max-age-days'] ?? '30',
+        now: new Date().toISOString(),
+      });
+      console.log(text);
     } else if (sub === 'key') {
       const value = (await ctx.readSecret('Claude API key (not shown): ')).trim();
       if (value.length < 20 || /\s/.test(value))
@@ -1172,7 +1184,7 @@ export async function tryRunCliCommand(
                   }
                 : (() => {
                     throw new Error(
-                      'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models key',
+                      'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice map=PILOT:PACK,... [threshold=0.9] [max-age-days=30] | models key',
                     );
                   })();
       const found = await detectOllama(setting('OLLAMA') ?? ollamaUrlOf(config.models));

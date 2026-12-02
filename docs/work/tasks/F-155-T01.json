@@ -4,7 +4,7 @@
   "parent": "F-155",
   "title": "Test first: pick the cheapest passing model per pilot from the ledger",
   "goal": "Pure selector over ledger results: input pilot to pack mapping, candidates with cost order, pass threshold; output choice plus evidence reference",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first: cheapest passing wins; none passes leads to no choice and a stated reason (no silent cloud); a stale or missing ledger entry is not a pass",
     "Cost order is local (free) then Haiku, Sonnet, Opus by the price snapshots (src/model-usage.ts), never guessed from the model name",
