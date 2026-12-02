@@ -1,3 +1,4 @@
+import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import type { WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
@@ -1296,6 +1297,11 @@ export class Runtime implements StoreApi {
   }
   private healthDb?: DatabaseSync;
   /** B-111: the serving process's own connection for its health samples (the store itself lives in the nervous process). */
+  /** F-090-T11: a coding job's view data (PR, checks, comments, diff, docs, file tree) over config codingRepos. */
+  codingJobView(jobId: string): CodingJobView | undefined {
+    const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+    return job && readCodingJobView(job);
+  }
   healthSampleStore(): HealthSampleStore {
     if (!this.healthDb) {
       this.healthDb = new DatabaseSync(this.database);
