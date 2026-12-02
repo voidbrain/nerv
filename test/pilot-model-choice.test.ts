@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choosePilotModels, type ChoiceCandidate, type LedgerRow, type Price } from '../src/pilot-model-choice.ts';
+import {
+  choosePilotModels,
+  proposalTable,
+  type ChoiceCandidate,
+  type LedgerRow,
+  type Price,
+} from '../src/pilot-model-choice.ts';
 
 /**
  * F-155-T01: a pure selector picks, per pilot, the cheapest route and model (local before cloud, smaller before
@@ -149,4 +155,25 @@ test('F-155-T01: each pilot is chosen separately over its own pack', () => {
   });
   assert.equal(choices.find((c) => c.pilotId === 'reminders')?.model, 'gemma4:12b');
   assert.equal(choices.find((c) => c.pilotId === 'printer')?.model, 'qwen3-coder:30b');
+});
+
+test('F-155-T02: the proposal table names pilot, pack, choice, pass rate and run date — and applies nothing', () => {
+  const choices = choosePilotModels({
+    pilots: [
+      { pilotId: 'reminders', pack: 'reminders' },
+      { pilotId: 'printer', pack: 'tool-use' },
+    ],
+    candidates: [local('gemma4:12b', 'gemma4:12b', 12)],
+    entries: [
+      ...runs('gemma4:12b', 4),
+      { pack: 'tool-use', status: 'failed', finished: fresh, modelDigest: 'gemma4:12b' },
+    ],
+    threshold: 0.9,
+    maxAgeDays: 30,
+    now,
+  });
+  const table = proposalTable(choices);
+  assert.match(table[0], /^reminders\s+reminders\s+local gemma4:12b\s+100 %\s+2026-11-29/);
+  assert.match(table[1], /^printer\s+tool-use\s+no choice/);
+  assert.match(table.join('\n'), /nothing is applied without the owner's yes/);
 });
