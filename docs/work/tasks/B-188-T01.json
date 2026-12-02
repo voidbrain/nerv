@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-188-T01",
+  "parent": "B-188",
+  "title": "Wait for the saved value before asserting it",
+  "goal": "The B-186 browser test no longer races the asynchronous save",
+  "status": "implemented",
+  "acceptance": [
+    "The failing evidence is the CI runs named in the record (the race does not reproduce on a fast machine, so no local failing test can be committed first)",
+    "The assertion is unchanged; only a bounded wait for the saved value is added before it"
+  ],
+  "resources": [
+    "test/**",
+    "docs/work/records/B-188.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0.25,
+    "baselineAgentHours": 0.25,
+    "estimateAgentHours": 0.25
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}
