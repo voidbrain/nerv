@@ -123,11 +123,14 @@ export function planModels(current: Models, change: ModelChange, installed?: str
   if (change.misato) {
     if (change.misato.route === 'cloud' && !(change.cloud?.enabled ?? next.cloud?.enabled))
       throw new Error('Turn the cloud route on first (models cloud on), with its key in place (models key).');
+    // F-155-T03: the optional fallback flag belongs to the role, not to one model choice: a model change keeps it.
+    const keepFallback = roles.misato?.fallback;
     roles.misato = withDefaults({
       route: change.misato.route,
       ...(change.misato.model
         ? { model: change.misato.route === 'local' ? localModel(change.misato.model) : change.misato.model }
         : {}),
+      ...(keepFallback === undefined ? {} : { fallback: keepFallback }),
       ...changeParams(change.misato),
     });
   }
