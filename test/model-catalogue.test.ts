@@ -12,6 +12,7 @@ import {
   buildModelCatalogue,
   classifyModelCategory,
   parseParameterBillions,
+  readLedgerRows,
   strengthRank,
 } from '../src/model-catalogue.ts';
 import { Runtime } from '../src/runtime.ts';
@@ -357,3 +358,59 @@ test(
     }
   },
 );
+
+test('F-155-T02: readLedgerRows attributes ledger entries to profile model names for the pilot proposal', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-rows-'));
+  const ledgerDir = join(home, 'gauntlet');
+  const profilesDir = join(ledgerDir, 'profiles');
+  mkdirSync(profilesDir, { recursive: true });
+  const profile = { schemaVersion: 1, id: 'g26', model: 'gemma4:26b' };
+  writeFileSync(join(profilesDir, 'g26.json'), JSON.stringify(profile));
+  const profileHash = sha(profile);
+  const ledgerPath = join(ledgerDir, 'ledger.json');
+  writeFileSync(
+    ledgerPath,
+    JSON.stringify({
+      schemaVersion: 2,
+      entries: [
+        {
+          pack: 'coding',
+          case: 'c1',
+          profileHash,
+          status: 'passed',
+          finished: '2026-11-29T00:00:00.000Z',
+          modelDigest: null,
+        },
+        {
+          pack: 'coding',
+          case: 'c2',
+          profileHash,
+          status: 'failed',
+          finished: '2026-11-29T00:01:00.000Z',
+          modelDigest: null,
+        },
+        {
+          pack: 'coding',
+          case: 'c3',
+          profileHash: 'unknown',
+          status: 'passed',
+          finished: '2026-11-29T00:02:00.000Z',
+          modelDigest: null,
+        },
+        {
+          pack: 'coding',
+          case: 'c4',
+          profileHash,
+          status: 'not-run',
+          finished: '2026-11-29T00:03:00.000Z',
+          modelDigest: null,
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(readLedgerRows(ledgerPath, profilesDir), [
+    { pack: 'coding', status: 'passed', finished: '2026-11-29T00:00:00.000Z', model: 'gemma4:26b' },
+    { pack: 'coding', status: 'failed', finished: '2026-11-29T00:01:00.000Z', model: 'gemma4:26b' },
+  ]);
+  rmSync(home, { recursive: true, force: true });
+});

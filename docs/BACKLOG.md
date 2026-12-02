@@ -4527,7 +4527,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 5 h agent + 0.25 h owner | [F-126-T07](#f-126-t07), [F-154-T01](#f-154-t01), [F-154-T03](#f-154-t03), [F-156-T01](#f-156-t01), [F-156-T02](#f-156-t02) | [F-158-T01](#f-158-t01) | ⏳ | — | — |
+| 🔴 Open | 🔹 P3 | 🔴 Large | 5 h agent + 0.25 h owner | [F-126-T07](#f-126-t07), [F-154-T01](#f-154-t01), [F-154-T03](#f-154-t03), [F-156-T01](#f-156-t01), [F-156-T02](#f-156-t02) | [F-158-T01](#f-158-t01) | 🤖 | — | — |
 
 💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
 
@@ -4541,8 +4541,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who |
 |---|---|---|---|---|---|---|---|:---:|
-| 🟡 Medium | <a id="f-155-t01"></a>F-155-T01 — Test first: pick the cheapest passing model per pilot from the ledger | 1.5 h | 0 h | 1.5 h | Planned | [F-126-T07](#f-126-t07), [F-154-T01](#f-154-t01) | [F-155-T02](#f-155-t02), [F-155-T04](#f-155-t04) | ⏳ 🤖 |
-| 🟢 Small | <a id="f-155-t02"></a>F-155-T02 — Apply the table: pilots read their model from the chosen result | 1 h | 0 h | 1 h | Planned | [F-155-T01](#f-155-t01), [F-154-T03](#f-154-t03) | [F-155-T03](#f-155-t03), [F-155-T05](#f-155-t05), [F-158-T01](#f-158-t01) | ⏳ 🤖 |
+| 🟡 Medium | <a id="f-155-t01"></a>F-155-T01 — Test first: pick the cheapest passing model per pilot from the ledger | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [F-126-T07](#f-126-t07), [F-154-T01](#f-154-t01) | [F-155-T02](#f-155-t02), [F-155-T04](#f-155-t04) | 🤖 |
+| 🟢 Small | <a id="f-155-t02"></a>F-155-T02 — Apply the table: pilots read their model from the chosen result | 1 h | 0 h | 1 h | Implemented; verification pending | [F-155-T01](#f-155-t01), [F-154-T03](#f-154-t03) | [F-155-T03](#f-155-t03), [F-155-T05](#f-155-t05), [F-158-T01](#f-158-t01) | 🤖 |
 | 🟡 Medium | <a id="f-155-t03"></a>F-155-T03 — Define "fails" and add the optional Misato fallback to cloud | 1.5 h | 0 h | 1.5 h | Planned | [F-155-T02](#f-155-t02), [F-156-T01](#f-156-t01), [F-156-T02](#f-156-t02) | — | ⏳ 🤖 |
 | 🟢 Small | <a id="f-155-t04"></a>F-155-T04 — Italian cases per pilot and a re-run rule | 1 h | 0 h | 1 h | Planned | [F-155-T01](#f-155-t01) | — | ⏳ 🤖 |
 | 🟢 Small | <a id="f-155-t05"></a>F-155-T05 — Owner confirms the pilot table | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-155-T02](#f-155-t02) | — | ⏳ 🤔 |
@@ -4555,7 +4555,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Plan: [#882](https://github.com/voidbrain/nerv/pull/882) |
+| PR / evidence | Plan: [#882](https://github.com/voidbrain/nerv/pull/882); [#923](https://github.com/voidbrain/nerv/pull/923) |
 | Opened | 2026-11-27 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
