@@ -1,6 +1,22 @@
-import type { ModelConcurrency } from './model.ts';
+import type { ModelConcurrency, Models } from './model.ts';
 
 export const DEFAULT_MODEL_CONCURRENCY = 2;
+/** F-154-T02: cloud models may run several sorties in parallel (bounded by Anthropic rate limits and the F-156 budget);
+    local models stay at the default 1-2. The owner's per-model override always wins. */
+export const CLOUD_DEFAULT_CONCURRENCY = 4;
+
+/** The concurrency budget set per route (F-154-T02): every cloud model a role or the cloud route uses gets the cloud
+    default unless the owner set a per-model limit; local models keep the default. Separate per-model budgets let a
+    cloud Consultant run alongside a local Misato. */
+export function routeConcurrency(models: Models): ModelConcurrency {
+  const perModel: Record<string, number> = { ...(models.concurrency?.perModel ?? {}) };
+  const cloudModels = new Set<string>();
+  if (models.cloud) cloudModels.add(models.cloud.model);
+  if (models.roles?.misato?.route === 'cloud' && models.roles.misato.model) cloudModels.add(models.roles.misato.model);
+  if (models.roles?.consultant?.route === 'cloud') cloudModels.add(models.roles.consultant.model);
+  for (const model of cloudModels) if (!(model in perModel)) perModel[model] = CLOUD_DEFAULT_CONCURRENCY;
+  return { default: models.concurrency?.default ?? DEFAULT_MODEL_CONCURRENCY, perModel };
+}
 
 export interface ModelLease {
   readonly model: string;

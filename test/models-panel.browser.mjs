@@ -152,9 +152,10 @@ test(
           local: { baseUrl: ollamaUrl + '/v1', model: 'aurora:12b' },
           cloud: { provider: 'anthropic', enabled: true, model: 'cloud-orbit-1' },
           roles: {
-            misato: { route: 'local', model: 'aurora:12b' },
+            // F-154-T05: the parameters each role carries show beside its route in the picker.
+            misato: { route: 'local', model: 'aurora:12b', think: false, numPredict: 4096, numCtx: 8192 },
             casper: { model: 'aurora:12b' },
-            consultant: { model: 'a-coder:7b' },
+            consultant: { model: 'a-coder:7b', temperature: 0.2 },
           },
         },
         pilots: [
@@ -168,6 +169,24 @@ test(
           },
         ],
       }),
+    );
+
+    // F-154-T03: price snapshots for the three cloud models (neutral example rates, per million tokens).
+    writeFileSync(
+      join(home, 'model-prices.json'),
+      JSON.stringify(
+        ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'].map((model, i) => ({
+          model,
+          route: 'cloud',
+          currency: 'USD',
+          input: [0.1, 2, 4][i],
+          output: [0.5, 10, 20][i],
+          cacheRead: [0.01, 0.2, 0.4][i],
+          cacheWrite: [0.125, 2.5, 5][i],
+          asOf: '2026-11-27',
+          source: 'https://example.com/prices',
+        })),
+      ),
     );
 
     const prevLedger = process.env.NERV_GAUNTLET_LEDGER;
@@ -202,6 +221,28 @@ test(
           await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').value`),
           'aurora:12b',
         );
+
+        // F-154-T05: the role parameters read beside their route, in English and Italian.
+        assert.equal(
+          await evaluate(
+            `document.querySelector('nerv-models-panel [data-role="misato"] .role-params')?.textContent.trim()`,
+          ),
+          'thinking off · reply cap: 4096 · context: 8192',
+        );
+        assert.equal(
+          await evaluate(
+            `document.querySelector('nerv-models-panel [data-role="consultant"] .role-params')?.textContent.trim()`,
+          ),
+          'temperature: 0.2',
+        );
+        await choose(evaluate, SELECT.lang, 'it');
+        assert.equal(
+          await evaluate(
+            `document.querySelector('nerv-models-panel [data-role="misato"] .role-params')?.textContent.trim()`,
+          ),
+          'ragionamento spento · limite risposta: 4096 · contesto: 8192',
+        );
+        await choose(evaluate, SELECT.lang, 'en');
 
         // Open pilot combobox -> groups by category -> filter for "coder" -> sort A-Z vs Strongest.
         await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').focus()`);
@@ -258,9 +299,10 @@ test(
         assert.equal(readConfig(home).pilots?.find((p) => p.id === 'printer')?.model, 'z-coder:27b');
 
         // Change Misato to z-coder:27b -> persists via PUT /api/models
+        // F-154-T03: the picker lists the three current Claude models beside the configured one (4 local + 4 cloud).
         await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 5`,
+          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 8`,
           5000,
         );
         await evaluate(`(() => {
@@ -276,12 +318,40 @@ test(
           'z-coder:27b',
         );
         assert.equal(readConfig(home).models.roles?.misato?.model, 'z-coder:27b');
+        // F-154-T05: a new model starts from its own evidence defaults; the old model's parameters do not follow it.
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] .role-params')`),
+          null,
+        );
 
-        // Turn Consultant off -> removes roles.consultant
+        // F-154-T03: the consultant picks a cloud model with its price per million tokens shown in the hint.
         await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 5`,
+          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 9`,
           5000,
+        );
+        const haikuHint = await evaluate(
+          `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.includes('claude-haiku-5-5'))?.querySelector('.opt-hint')?.textContent`,
+        );
+        assert.match(haikuHint, /in \$0\.10 · out \$0\.50/, `Haiku price hint: ${haikuHint}`);
+        await evaluate(`(() => {
+          const opt = [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.includes('claude-sonnet-5-5'));
+          opt.click();
+        })()`);
+        await until(
+          `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.' && !document.querySelector('nerv-models-panel [data-role="consultant"] input').disabled`,
+          10000,
+        );
+        assert.deepEqual(readConfig(home).models.roles?.consultant, {
+          route: 'cloud',
+          model: 'claude-sonnet-5-5',
+        });
+
+        // Turn Consultant off -> removes roles.consultant. Right after a save the panel refetches and can rebuild
+        // the input under the focus, so the wait re-opens the popup until the Off option is painted.
+        await until(
+          `(() => { const el = document.querySelector('nerv-models-panel [data-role="consultant"] input'); if (!document.querySelector('nerv-models-panel [data-role="consultant"] .popup')) { el.blur(); el.focus(); } return [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].some((n) => n.textContent.trim() === 'Off'); })()`,
+          8000,
         );
         await evaluate(`(() => {
           const opt = [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.trim() === 'Off');
