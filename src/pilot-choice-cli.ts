@@ -105,9 +105,7 @@ export function runPilotChoice(input: PilotChoiceInputs): { text: string; applie
     now: input.now,
   });
   return {
-    text: [...proposalTable(choices), "Proposal only — nothing is applied without the owner's yes (F-155-T05)."].join(
-      '\n',
-    ),
+    text: [...proposalTable(choices), "Proposal only — nothing is applied without the owner's yes."].join('\n'),
     applied: false,
   };
 }
