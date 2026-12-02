@@ -177,6 +177,10 @@ test(
         await evaluate(key(`${MISATO} input`, 'Enter'));
         await until(`!document.querySelector('${MISATO} .popup')`, 10000);
         await until(`document.querySelector('${MISATO} input').value === ${JSON.stringify(activeLabel)}`, 10000);
+        // The panel saves the choice asynchronously after Enter: wait for the saved value, do not read it at once.
+        const saved = Date.now() + 10000;
+        while (readConfig(home).models.roles?.misato?.model !== activeLabel && Date.now() < saved)
+          await new Promise((r) => setTimeout(r, 100));
         assert.equal(readConfig(home).models.roles?.misato?.model, activeLabel, 'Enter picked the active option');
         assert.equal(
           await evaluate(`document.querySelector('${MISATO} input').getAttribute('aria-expanded')`),
