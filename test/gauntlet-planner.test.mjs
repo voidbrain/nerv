@@ -236,3 +236,44 @@ test('F-120-T18: a nerv-planner case gets the planner turn time NERV gives Misat
   assert.equal(limits.caseMs, MODEL_TIMEOUT_MS);
   assert.equal(limits.maxCases, committed().cases.length);
 });
+
+test('F-154-T04: the builder offers advice to the local route only and honors a per-case route', () => {
+  const source = structuredClone(readPlannerSource());
+  const idx = source.cases.findIndex((c) => c.expected.decision === 'action');
+  source.cases[idx].advice = 'l officina chiude alle 18: meglio chiamare prima';
+  source.cases[idx].route = 'local';
+  const local = buildPlannerPack(source).cases[idx];
+  assert.ok(local.messages[1].content.includes('chiude alle 18'), 'the local-route prompt carries the advice');
+  source.cases[idx].route = 'cloud';
+  const cloud = buildPlannerPack(source).cases[idx];
+  assert.ok(
+    !cloud.messages[1].content.includes('chiude alle 18'),
+    'a cloud-route prompt never carries the local-only advice',
+  );
+  const bad = structuredClone(source);
+  bad.cases[idx].route = 'nearby';
+  assert.throws(() => buildPlannerPack(bad), /route is local or cloud/);
+});
+
+test('F-154-T04: the committed pack carries the consultant and cloud-route cases in both languages', () => {
+  const source = readPlannerSource();
+  for (const scenario of ['consultant-advice', 'cloud-chat-answer', 'cloud-local-notes']) {
+    const langs = source.cases.filter((c) => c.scenario === scenario).map((c) => c.language);
+    assert.deepEqual(langs.sort(), ['en', 'it'], scenario);
+  }
+  const pack = committed();
+  const notes = pack.cases.filter((c) => c.id.startsWith('cloud-local-notes'));
+  assert.equal(notes.length, 2);
+  for (const c of notes) {
+    const prompt = c.messages[1].content;
+    assert.ok(
+      !prompt.includes('codice bagagli') && !prompt.includes('luggage code'),
+      `${c.id}: unshareable memory never reaches the cloud prompt`,
+    );
+    assert.ok(
+      !prompt.includes('orario della consegna') && !prompt.includes('delivery window'),
+      `${c.id}: the local-only note never reaches the cloud prompt`,
+    );
+    assert.ok(prompt.includes('finestra') || prompt.includes('window seat'), `${c.id}: shareable memory stays`);
+  }
+});

@@ -4460,8 +4460,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-154-t01"></a>F-154-T01 — Test first: roles take a route and a model each; Casper stays local | 1.25 h | 0 h | 0 h | Implemented; verification pending | — | [F-154-T02](#f-154-t02), [F-154-T05](#f-154-t05), [F-155-T01](#f-155-t01) |
 | 🟢 Small | <a id="f-154-t02"></a>F-154-T02 — Resolve each role to its own route at run time; state what the Consultant may send | 1.5 h | 0 h | 0 h | Implemented; verification pending | [F-154-T01](#f-154-t01) | [F-154-T03](#f-154-t03), [F-154-T04](#f-154-t04), [F-158-T01](#f-158-t01) |
 | 🟢 Small | <a id="f-154-t03"></a>F-154-T03 — Choose roles and cloud models from the CLI and the dashboard picker | 1 h | 0 h | 0 h | Implemented; verification pending | [F-154-T02](#f-154-t02) | [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01) |
+| 🟢 Small | <a id="f-154-t04"></a>F-154-T04 — Italian cases for the Consultant and cloud-routed chat | 1 h | 0 h | 1 h | Implemented; verification pending | [F-154-T02](#f-154-t02) | — |
 | 🟢 Small | <a id="f-154-t05"></a>F-154-T05 — Per-route model parameters, each with its reason and an evidence-based default | 1.25 h | 0 h | 0 h | Implemented; verification pending | [F-154-T01](#f-154-t01), [F-126-T06](#f-126-t06), [F-126-T07](#f-126-t07) | — |
-| 🟢 Small | <a id="f-154-t04"></a>F-154-T04 — Italian cases for the Consultant and cloud-routed chat | 1 h | 0 h | 1 h | Planned | [F-154-T02](#f-154-t02) | — |
 | 🟢 Small | **Total** | 6 h | 0 h (0 of 5 steps recorded) | 1 h | 0 of 5 completed | | |
 
 <details>
@@ -4471,7 +4471,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) ; T01/T02/T03/T05: [#916](https://github.com/voidbrain/nerv/pull/916) |
+| PR / evidence | Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) ; T01/T02/T03/T05: [#916](https://github.com/voidbrain/nerv/pull/916); [#922](https://github.com/voidbrain/nerv/pull/922) |
 | Opened | 2026-11-27 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
