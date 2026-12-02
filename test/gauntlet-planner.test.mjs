@@ -266,7 +266,10 @@ test('F-154-T04: the committed pack carries the consultant and cloud-route cases
   assert.equal(notes.length, 2);
   for (const c of notes) {
     const prompt = c.messages[1].content;
-    assert.ok(!prompt.includes('codice bagagli') && !prompt.includes('luggage code'), `${c.id}: unshareable memory never reaches the cloud prompt`);
+    assert.ok(
+      !prompt.includes('codice bagagli') && !prompt.includes('luggage code'),
+      `${c.id}: unshareable memory never reaches the cloud prompt`,
+    );
     assert.ok(
       !prompt.includes('orario della consegna') && !prompt.includes('delivery window'),
       `${c.id}: the local-only note never reaches the cloud prompt`,
