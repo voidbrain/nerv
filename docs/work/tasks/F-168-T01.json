@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-168-T01",
+  "parent": "F-168",
+  "title": "Display names for projects",
+  "goal": "Project names read as product names",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-02 in chat",
+    "One mapping from repository id to display name (unknown ids shown as given), used by the live index card, Workshop, charts and Order tab; a test covers each view; the coordinator's live screen is the coordinator's own hand-off"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0.75,
+    "baselineAgentHours": 0.75,
+    "estimateAgentHours": 0.75
+  },
+  "prs": [
+    {
+      "pr": 929,
+      "note": "plan"
+    }
+  ]
+}
