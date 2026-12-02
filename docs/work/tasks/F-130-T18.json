@@ -51,6 +51,10 @@
     {
       "pr": 779,
       "note": "planned in the reconciliation"
+    },
+    {
+      "pr": 919,
+      "note": "Angular 22.3.2, bricks 0.6.0, bx-stat"
     }
   ]
 }
