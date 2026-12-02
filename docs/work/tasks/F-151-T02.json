@@ -4,9 +4,10 @@
   "parent": "F-151",
   "title": "Owner: approve or change Fuyutsuki's voice",
   "goal": "The owner approves the voice and sample entries, or says what to change",
-  "status": "planned",
+  "status": "verified",
   "acceptance": [
-    "Read the sample entries in docs/design/chronicle-eva-voice.md. Owner's provisional pick, 2026-11-26: 'maybe C' (warm immersive narration with one dry line; reference tone in the page), final at the owner check in F-151-T08. Pick a register (straight A/C, humour B/D, or a mix) and reply 'approved', or say what to change (funnier, warmer, shorter, another closing line). The agent revises until approved, then records the decision in F-151"
+    "Read the sample entries in docs/design/chronicle-eva-voice.md. Owner's provisional pick, 2026-11-26: 'maybe C' (warm immersive narration with one dry line; reference tone in the page), final at the owner check in F-151-T08. Pick a register (straight A/C, humour B/D, or a mix) and reply 'approved', or say what to change (funnier, warmer, shorter, another closing line). The agent revises until approved, then records the decision in F-151",
+    "2026-12-03: owner in chat, \"c\": warm, immersive in-world narration with one dry line, final. Plan re-confirmed: two versions with the same facts (plain model-free, Fuyutsuki's Eva version), the Eva version written natively in NERV's language, Italian when set."
   ],
   "dependsOn": [
     "F-151-T01"
@@ -28,13 +29,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-26: reading three short samples and one reply. Not a measurement.",
-    "reviewed": "2026-11-26",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: reading three short samples and one reply. Decided in chat 2026-12-03. Not a measurement.",
+    "reviewed": "2026-12-03",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "ownerLink": "docs/design/chronicle-eva-voice.md",
