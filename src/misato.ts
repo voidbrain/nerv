@@ -90,6 +90,8 @@ export interface StepInput {
   personaName?: string | null;
   /** F-146-T03: the active skill this request matched; `tools` already holds only its tools. */
   skill?: AppliedSkill;
+  /** F-156-T02: the owner allows memory summaries on the cloud route. */
+  cloudSummaries?: boolean;
 }
 /** B-021: the first turn after Misato asked something decides, before anything else, whether the message answers her
     question or starts something new. Recorded real-model evidence (2026-11-08) showed a local model answering a new
@@ -418,9 +420,10 @@ export function fillLcl(
   context: Turn[],
   route: RouteName,
   budget = LCL_CHARS[route],
+  cloudSummaries = false,
 ): { memory: MemoryItem[]; earlier: EarlierItem[] } {
   const size = (v: unknown) => JSON.stringify(v).length + 1;
-  const offered = memory.filter((m) => route === 'local' || (m.shareable && m.kind !== 'summary'));
+  const offered = memory.filter((m) => route === 'local' || (m.shareable && (m.kind !== 'summary' || cloudSummaries)));
   const ordered = [...offered.filter((m) => m.kind !== 'summary'), ...offered.filter((m) => m.kind === 'summary')];
   const outMemory: MemoryItem[] = [];
   let used = 0;
@@ -629,6 +632,7 @@ export function misatoAsk(input: StepInput, preferredRoute: RouteName): Ask {
     (input.context ?? []).slice(-3),
     route,
     LCL_CHARS[route] - named,
+    input.cloudSummaries,
   );
   // A consultant's advice is local: it never goes to the cloud route with the request it was written for.
   const advice = input.advice && route === 'local' ? input.advice.slice(0, 600) : undefined;
