@@ -44,12 +44,16 @@
     "agentHours": 0.75,
     "baselineAgentHours": 1.75,
     "estimateAgentHours": 1.75,
-    "actualAgentHours": 1.0,
+    "actualAgentHours": 1,
     "actualSource": "stated"
   },
   "prs": [
     {
       "pr": 909
+    },
+    {
+      "pr": 914,
+      "note": "plan"
     }
   ]
 }
