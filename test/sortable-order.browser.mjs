@@ -112,15 +112,15 @@ test(
         assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /Nothing to commit/);
 
         // B-196 (c): a pointer drag moves the rows it passes out of the way live, before the drop.
-        const box = (id) =>
+        const rowBox = (id) =>
           evaluate(
             `JSON.stringify(document.querySelector('nerv-sortable-list li[data-item-id="${id}"] .handle').getBoundingClientRect())`,
           ).then((j) => JSON.parse(j));
-        const h1 = await box('alpha:F-001');
-        const midBeta = (await box('beta:F-002')).top + 30;
+        const h1 = await rowBox('alpha:F-001');
+        const midBeta = (await rowBox('beta:F-002')).top + 30;
         const ptr = (type, y) =>
           `document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: 7, button: 0, clientX: ${h1.left + 4}, clientY: ${y} }))`;
-        const betaTop = (await box('beta:F-002')).top;
+        const betaTop = (await rowBox('beta:F-002')).top;
         await evaluate(
           `(() => { const h = document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle'); h.setPointerCapture = () => {}; })()`,
         );
@@ -130,7 +130,11 @@ test(
           `document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]').style.transform.startsWith('translateY(-')`,
           5000,
         );
-        assert.ok((await box('beta:F-002')).top < betaTop, 'the passed row moved up to open the gap');
+        // The passed row slid up to open the gap (after its short transition).
+        await until(
+          `document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"] .handle').getBoundingClientRect().top < ${betaTop} - 10`,
+          5000,
+        );
         await evaluate(ptr('pointercancel', midBeta + 20));
         await until(
           `!document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]').style.transform`,
@@ -180,14 +184,14 @@ test(
         await mouse('mousePressed', start.x, start.y);
         for (const y of [start.y + 10, (start.y + last.y) / 2, last.bottom - 2]) await mouse('mouseMoved', start.x, y);
         await until(inRow('beta:F-002', last.bottom - 2), 5000); // the dragged row stays under the pointer
-        // a drop indicator shows where the row lands
+        // B-196 (owner 2026-12-03, replaces the drop line): the passed row slides out of the way to open the gap.
         await until(
-          `(() => { const d = document.querySelector('nerv-sortable-list .drop-indicator'); return !!d && d.getBoundingClientRect().height > 0; })()`,
+          `document.querySelector('${item('alpha:F-003')}').style.transform.startsWith('translateY(-')`,
           5000,
         );
         await mouse('mouseReleased', start.x, last.bottom - 2);
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','alpha:F-003','beta:F-002'])`, 5000);
-        assert.equal(await evaluate(`!!document.querySelector('nerv-sortable-list .drop-indicator')`), false);
+        assert.equal(await evaluate(`document.querySelector('${item('alpha:F-003')}').style.transform`), '');
         const back = await box(item('beta:F-002') + ' .handle');
         const first = await box(item('alpha:F-001'));
         const touch = (type, y) =>
