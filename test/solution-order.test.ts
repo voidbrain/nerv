@@ -1,0 +1,544 @@
+// F-150-T01: the solution order the live index card reorders, sent by the coordinator's reorder job (decision b):
+// unit tests for the shared reading/validation and the job/PR logic, and the join across the card's HTTP calls
+// (read order -> propose -> gated action -> approval -> PR link in the events) with a fake coordinator checkout.
+// Neutral invented data.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { after, describe, it } from 'node:test';
+import {
+  isStaleOrderMessage,
+  orderDepsFromGraph,
+  parseReorderRequest,
+  readOrderProposeAnswer,
+  readOrderShowAnswer,
+  reorderOutcome,
+  STALE_ORDER_MESSAGE,
+  type SolutionOrderView,
+} from '../src/solution-order.ts';
+import {
+  openReorderPr,
+  proposeSolutionOrder,
+  readSolutionOrder,
+  validateSolutionConfig,
+} from '../src/solution-order-job.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+import type { OwnerAction } from '../src/runtime-api.ts';
+import { makeFakeCoordinator, ORDER_TEXT, remoteHasBranch, writeSolutionHome } from './fixtures/solution-order.ts';
+
+const BASE = 'a'.repeat(64);
+const REFS = ['alpha:F-001', 'beta:F-002', 'alpha:F-003'];
+const MOVED = ['beta:F-002', 'alpha:F-001', 'alpha:F-003'];
+
+describe('F-150 solution config and request validation', () => {
+  it('accepts an absolute checkout path and refuses anything else', () => {
+    assert.deepEqual(validateSolutionConfig({ checkout: '/tmp/coordinator' }), { checkout: '/tmp/coordinator' });
+    for (const bad of [null, {}, { checkout: 'relative/path' }, { checkout: 3 }, { checkout: '/a', extra: 1 }]) {
+      assert.throws(() => validateSolutionConfig(bad), /solution/);
+    }
+  });
+
+  it('parses a reorder request and refuses invalid refs, base, deps and keys', () => {
+    assert.deepEqual(parseReorderRequest({ refs: REFS, base: BASE, deps: { 'alpha:F-003': ['alpha:F-001'] } }), {
+      refs: REFS,
+      base: BASE,
+      deps: { 'alpha:F-003': ['alpha:F-001'] },
+    });
+    assert.deepEqual(parseReorderRequest({ refs: REFS, base: BASE }), { refs: REFS, base: BASE, deps: {} });
+    const bad = [
+      {},
+      { refs: [], base: BASE },
+      { refs: 'alpha:F-001', base: BASE },
+      { refs: ['alpha:F-001', 'alpha:F-001'], base: BASE },
+      { refs: ['not a ref'], base: BASE },
+      { refs: REFS, base: 'xyz' },
+      { refs: REFS, base: BASE, deps: { 'alpha:F-003': 'alpha:F-001' } },
+      { refs: REFS, base: BASE, deps: { 'alpha:F-003': [42] } },
+      { refs: REFS, base: BASE, extra: true },
+      { refs: Array.from({ length: 201 }, (_, i) => `alpha:F-${String(i).padStart(3, '0')}`), base: BASE },
+    ];
+    for (const value of bad) assert.throws(() => parseReorderRequest(value), Error);
+  });
+});
+
+describe('F-150 job answers are read only in the contract shape', () => {
+  it('reads a show answer with refs and base, and refuses malformed ones', () => {
+    assert.deepEqual(readOrderShowAnswer({ ok: true, refs: [{ ref: 'alpha:F-001', note: 'n' }], base: BASE }), {
+      refs: [{ ref: 'alpha:F-001', note: 'n' }],
+      base: BASE,
+    });
+    assert.deepEqual(readOrderShowAnswer({ ok: true, refs: [{ ref: 'alpha:F-001' }], base: BASE }), {
+      refs: [{ ref: 'alpha:F-001', note: '' }],
+      base: BASE,
+    });
+    for (const bad of [
+      null,
+      {},
+      { ok: false, message: 'x' },
+      { ok: true, refs: 'x', base: BASE },
+      { ok: true, refs: [], base: 'short' },
+    ]) {
+      assert.throws(() => readOrderShowAnswer(bad), Error);
+    }
+  });
+
+  it('reads a propose answer, ok or refusal, and refuses garbage', () => {
+    const ok = { ok: true, content: 'c', title: 't', moves: [{ ref: 'alpha:F-001', from: 1, to: 2 }], base: BASE };
+    assert.deepEqual(readOrderProposeAnswer(ok), ok);
+    assert.deepEqual(readOrderProposeAnswer({ ok: true, content: 'c', title: null, moves: [], base: BASE }), {
+      ok: true,
+      content: 'c',
+      title: null,
+      moves: [],
+      base: BASE,
+    });
+    assert.deepEqual(readOrderProposeAnswer({ ok: false, message: 'no' }), { ok: false, message: 'no' });
+    for (const bad of [null, {}, { ok: true }, { ok: false }, { ok: 'yes' }]) {
+      assert.throws(() => readOrderProposeAnswer(bad), Error);
+    }
+  });
+
+  it('knows the stale-list message of the coordinator contract', () => {
+    assert.equal(isStaleOrderMessage(STALE_ORDER_MESSAGE), true);
+    assert.equal(isStaleOrderMessage('unknown item alpha:F-999 in the proposed order'), false);
+  });
+});
+
+describe('F-150 dependency edges from the work graph', () => {
+  it('maps dependsOn to {ref: [prereqs]} for the refs in the order only', () => {
+    const nodes = [
+      { id: 'alpha:F-001', dependsOn: ['beta:F-002', 'gamma:F-009'] },
+      { id: 'beta:F-002', dependsOn: [] },
+      { id: 'alpha:F-003', dependsOn: ['alpha:F-001'] },
+      { id: 'gamma:F-009', dependsOn: ['alpha:F-003'] },
+    ];
+    assert.deepEqual(orderDepsFromGraph(nodes, ['alpha:F-003', 'alpha:F-001']), {
+      'alpha:F-003': ['alpha:F-001'],
+    });
+    assert.deepEqual(orderDepsFromGraph(nodes, []), {});
+    assert.deepEqual(orderDepsFromGraph([], REFS), {});
+  });
+});
+
+describe('F-150 the outcome the card polls from the sortie events', () => {
+  const ev = (kind: string, actionId: string | null, payload: unknown) => ({ kind, actionId, payload });
+  it('stays waiting without a terminal event for its action', () => {
+    assert.deepEqual(reorderOutcome([ev('ballot', 'a1', {})], 'a1', 'c1'), { state: 'waiting' });
+    assert.deepEqual(
+      reorderOutcome([ev('action.done', 'other', { result: { prUrl: 'https://x.invalid/1' } })], 'a1', 'c1'),
+      {
+        state: 'waiting',
+      },
+    );
+  });
+  it('reads the PR link from action.done', () => {
+    assert.deepEqual(
+      reorderOutcome(
+        [ev('action.done', 'a1', { tool: 'solution.reorder_pr', result: { prUrl: 'https://github.com/x/y/pull/1' } })],
+        'a1',
+        'c1',
+      ),
+      { state: 'done', prUrl: 'https://github.com/x/y/pull/1' },
+    );
+    assert.equal(reorderOutcome([ev('action.done', 'a1', { result: {} })], 'a1', 'c1').state, 'failed');
+  });
+  it('reads a failure, marking the stale-list message', () => {
+    assert.deepEqual(reorderOutcome([ev('action.failed', 'a1', { error: STALE_ORDER_MESSAGE })], 'a1', 'c1'), {
+      state: 'failed',
+      message: STALE_ORDER_MESSAGE,
+      stale: true,
+    });
+    assert.deepEqual(reorderOutcome([ev('action.failed', 'a1', { error: 'unknown item' })], 'a1', 'c1'), {
+      state: 'failed',
+      message: 'unknown item',
+      stale: false,
+    });
+  });
+  it('reads a rejected or expired card', () => {
+    assert.deepEqual(reorderOutcome([ev('approval.reject', null, { approvalId: 'c1' })], 'a1', 'c1'), {
+      state: 'rejected',
+    });
+    assert.deepEqual(reorderOutcome([ev('approval.expired', null, { approvalId: 'c1' })], 'a1', 'c1'), {
+      state: 'expired',
+    });
+    assert.deepEqual(reorderOutcome([ev('approval.reject', null, { approvalId: 'other' })], 'a1', 'c1'), {
+      state: 'waiting',
+    });
+  });
+});
+
+describe('F-150 reading and proposing through the coordinator job', () => {
+  const showAnswer = JSON.stringify({ ok: true, refs: [{ ref: 'alpha:F-001', note: 'n' }], base: BASE });
+
+  it('reads the order with show and reports a failed job as failed, never as empty', () => {
+    const seen: string[][] = [];
+    const view = readSolutionOrder({
+      checkout: '/tmp/coordinator',
+      run: (args) => {
+        seen.push(args);
+        return showAnswer;
+      },
+    });
+    assert.deepEqual(view, { state: 'ready', refs: [{ ref: 'alpha:F-001', note: 'n' }], base: BASE });
+    assert.deepEqual(seen, [['show', '--checkout', '/tmp/coordinator']]);
+    const failed = readSolutionOrder({
+      checkout: '/tmp/coordinator',
+      run: () => {
+        throw new Error('job exploded');
+      },
+    });
+    assert.equal(failed.state, 'failed');
+    assert.match(failed.state === 'failed' ? failed.reason : '', /job exploded/);
+  });
+
+  it('proposes with the refs, deps and base in files the job reads', () => {
+    let captured: { refs: unknown; deps: unknown; args: string[] } | null = null;
+    const answer = proposeSolutionOrder({
+      checkout: '/tmp/coordinator',
+      refs: MOVED,
+      base: BASE,
+      deps: { 'alpha:F-003': ['alpha:F-001'] },
+      run: (args) => {
+        const refsFile = args[args.indexOf('--refs-file') + 1]!;
+        const depsFile = args[args.indexOf('--deps-file') + 1]!;
+        captured = {
+          refs: JSON.parse(readFileSync(refsFile, 'utf8')),
+          deps: JSON.parse(readFileSync(depsFile, 'utf8')),
+          args,
+        };
+        return JSON.stringify({ ok: true, content: 'next', title: 'Reorder', moves: [], base: BASE });
+      },
+    });
+    assert.equal(answer.ok, true);
+    assert.deepEqual(captured!.refs, MOVED);
+    assert.deepEqual(captured!.deps, { 'alpha:F-003': ['alpha:F-001'] });
+    assert.equal(captured!.args[0], 'propose');
+    assert.equal(captured!.args[captured!.args.indexOf('--base') + 1], BASE);
+  });
+
+  it('marks the stale refusal and keeps other refusals as they are', () => {
+    const stale = proposeSolutionOrder({
+      checkout: '/tmp/coordinator',
+      refs: MOVED,
+      base: BASE,
+      deps: {},
+      run: () => JSON.stringify({ ok: false, message: STALE_ORDER_MESSAGE }),
+    });
+    assert.deepEqual(stale, { ok: false, message: STALE_ORDER_MESSAGE, stale: true });
+    const unknown = proposeSolutionOrder({
+      checkout: '/tmp/coordinator',
+      refs: MOVED,
+      base: BASE,
+      deps: {},
+      run: () => JSON.stringify({ ok: false, message: 'unknown item alpha:F-999 in the proposed order' }),
+    });
+    assert.deepEqual(unknown, {
+      ok: false,
+      message: 'unknown item alpha:F-999 in the proposed order',
+      stale: false,
+    });
+  });
+});
+
+describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', () => {
+  const roots: string[] = [];
+  after(() => {
+    while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
+  });
+  const proposeRun = (content: string) => () =>
+    JSON.stringify({
+      ok: true,
+      content,
+      title: 'Reorder solution order: beta:F-002 2→1',
+      moves: [{ ref: 'beta:F-002', from: 2, to: 1 }],
+      base: BASE,
+    });
+
+  it('commits the proposed content in a temp worktree, pushes, opens the PR and removes the worktree', () => {
+    const fake = makeFakeCoordinator();
+    roots.push(fake.root);
+    const nextContent = ORDER_TEXT.replace(
+      '1. alpha:F-001 — first note\n2. beta:F-002',
+      '1. beta:F-002\n2. alpha:F-001 — first note',
+    );
+    const result = openReorderPr({
+      checkout: fake.checkout,
+      refs: MOVED,
+      base: BASE,
+      deps: {},
+      run: proposeRun(nextContent),
+      opener: ({ branch, baseBranch, title }) => {
+        assert.match(branch, /^reorder\//);
+        assert.equal(baseBranch, 'main');
+        assert.match(title, /Reorder solution order/);
+        return 'https://github.com/example/solution/pull/7';
+      },
+    });
+    assert.equal(result.prUrl, 'https://github.com/example/solution/pull/7');
+    assert.equal(remoteHasBranch(fake.remote, result.branch), true);
+    // The primary checkout is untouched and the temporary worktree and branch are gone.
+    assert.equal(readFileSync(fake.orderFile, 'utf8'), ORDER_TEXT);
+    const worktrees = execFileSync('git', ['-C', fake.checkout, 'worktree', 'list'], { encoding: 'utf8' });
+    assert.equal(worktrees.trim().split('\n').length, 1);
+    const branches = execFileSync('git', ['-C', fake.checkout, 'branch', '--list', 'reorder/*'], { encoding: 'utf8' });
+    assert.equal(branches.trim(), '');
+    // The pushed branch carries exactly the proposed content (the local branch is gone; the remote ref remains).
+    const pushed = execFileSync(
+      'git',
+      ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.md`],
+      {
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(pushed, nextContent);
+  });
+
+  it('refuses a stale base or a no-op before any git write', () => {
+    const fake = makeFakeCoordinator();
+    roots.push(fake.root);
+    assert.throws(
+      () =>
+        openReorderPr({
+          checkout: fake.checkout,
+          refs: MOVED,
+          base: BASE,
+          deps: {},
+          run: () => JSON.stringify({ ok: false, message: STALE_ORDER_MESSAGE }),
+          opener: () => {
+            throw new Error('must not open a PR');
+          },
+        }),
+      /order changed since the card loaded/,
+    );
+    assert.throws(
+      () =>
+        openReorderPr({
+          checkout: fake.checkout,
+          refs: REFS,
+          base: BASE,
+          deps: {},
+          run: () => JSON.stringify({ ok: true, content: ORDER_TEXT, title: null, moves: [], base: BASE }),
+          opener: () => {
+            throw new Error('must not open a PR');
+          },
+        }),
+      /nothing to reorder/,
+    );
+    const branches = execFileSync('git', ['-C', fake.checkout, 'branch', '--list', 'reorder/*'], { encoding: 'utf8' });
+    assert.equal(branches.trim(), '');
+    assert.equal(readFileSync(fake.orderFile, 'utf8'), ORDER_TEXT);
+  });
+});
+
+describe('F-150 the join: card HTTP calls -> reorder job -> Orange gate -> PR link', () => {
+  const roots: string[] = [];
+  after(() => {
+    while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
+  });
+
+  async function setup() {
+    const fake = makeFakeCoordinator();
+    roots.push(fake.root);
+    const home = writeSolutionHome(fake.root, fake.checkout);
+    const store = new Store(':memory:', undefined, { home });
+    store.codingPrOpener = () => 'https://github.com/example/solution/pull/7';
+    Object.assign(store, {
+      liveIndexOrder: () => readSolutionOrder({ checkout: fake.checkout }),
+      proposeOrder: (input: unknown) => {
+        const { refs, base, deps } = parseReorderRequest(input);
+        return proposeSolutionOrder({ checkout: fake.checkout, refs, base, deps });
+      },
+      act: (action: OwnerAction) => {
+        const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
+        return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
+      },
+    });
+    const token = 's'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await fetch(origin + path, {
+        method,
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+      return { status: res.status, data: (await res.json()) as Record<string, unknown> };
+    };
+    const close = async () => {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+    };
+    return { fake, store, call, close };
+  }
+
+  it('reads the order, proposes success, stale base and unknown reference through the fake coordinator', async () => {
+    const { fake, call, close } = await setup();
+    try {
+      const read = await call('GET', '/api/live-index/order');
+      assert.equal(read.status, 200);
+      const view = read.data as unknown as SolutionOrderView;
+      assert.equal(view.state, 'ready');
+      if (view.state !== 'ready') return;
+      assert.deepEqual(
+        view.refs.map((r) => r.ref),
+        REFS,
+      );
+      assert.match(view.base, /^[a-f0-9]{64}$/);
+
+      const ok = await call('POST', '/api/live-index/order/propose', { refs: MOVED, base: view.base, deps: {} });
+      assert.equal(ok.status, 200);
+      assert.equal(ok.data.ok, true);
+      assert.match(String(ok.data.title), /beta:F-002 2→1/);
+      assert.match(String(ok.data.content), /1\. beta:F-002/);
+
+      const stale = await call('POST', '/api/live-index/order/propose', {
+        refs: MOVED,
+        base: 'b'.repeat(64),
+        deps: {},
+      });
+      assert.equal(stale.status, 200);
+      assert.equal(stale.data.ok, false);
+      assert.equal(stale.data.stale, true);
+
+      const unknown = await call('POST', '/api/live-index/order/propose', {
+        refs: ['alpha:F-999', ...REFS.slice(1)],
+        base: view.base,
+        deps: {},
+      });
+      assert.equal(unknown.data.ok, false);
+      assert.match(String(unknown.data.message), /unknown item alpha:F-999/);
+
+      const flip = await call('POST', '/api/live-index/order/propose', {
+        refs: ['alpha:F-003', 'beta:F-002', 'alpha:F-001'],
+        base: view.base,
+        deps: { 'alpha:F-003': ['alpha:F-001'] },
+      });
+      assert.equal(flip.data.ok, false);
+      assert.match(String(flip.data.message), /alpha:F-003 depends on alpha:F-001/);
+
+      const bad = await call('POST', '/api/live-index/order/propose', { refs: 'nope', base: view.base });
+      assert.equal(bad.status, 400);
+      assert.equal(readFileSync(fake.orderFile, 'utf8'), ORDER_TEXT);
+    } finally {
+      await close();
+    }
+  });
+
+  it('opens the PR only after the owner approves the Orange card, and the card can poll the link', async () => {
+    const { fake, store, call, close } = await setup();
+    try {
+      const read = await call('GET', '/api/live-index/order');
+      const view = read.data as unknown as SolutionOrderView;
+      assert.equal(view.state, 'ready');
+      if (view.state !== 'ready') return;
+      const act = await call('POST', '/api/actions', {
+        request: 'Reorder the solution order',
+        tool: 'solution.reorder_pr',
+        args: { refs: MOVED, base: view.base, deps: {} },
+        stage: 'production',
+      });
+      assert.equal(act.status, 200);
+      assert.equal(act.data.outcome, 'approval');
+      assert.equal(act.data.pattern, 'orange');
+      const approvalId = String(act.data.approvalId);
+      const sortieId = String(act.data.sortieId);
+      const actionId = String(act.data.actionId);
+      assert.ok(approvalId);
+      // Nothing pushed while the card waits.
+      const before = execFileSync('git', ['ls-remote', '--heads', fake.remote], { encoding: 'utf8' });
+      assert.equal(before.trim().split('\n').length, 1);
+
+      const waiting = await call('GET', `/api/sorties/${sortieId}/events`);
+      const events = waiting.data as unknown as { kind: string; actionId: string | null; payload: unknown }[];
+      assert.deepEqual(reorderOutcome(events, actionId, approvalId), { state: 'waiting' });
+
+      const decided = await call('POST', `/api/approvals/${approvalId}`, { decision: 'approve' });
+      assert.equal(decided.status, 200);
+      assert.equal((decided.data.result as { prUrl: string }).prUrl, 'https://github.com/example/solution/pull/7');
+      const branch = (decided.data.result as { branch: string }).branch;
+      assert.equal(remoteHasBranch(fake.remote, branch), true);
+      assert.equal(readFileSync(fake.orderFile, 'utf8'), ORDER_TEXT);
+      const worktrees = execFileSync('git', ['-C', fake.checkout, 'worktree', 'list'], { encoding: 'utf8' });
+      assert.equal(worktrees.trim().split('\n').length, 1);
+
+      const afterEvents = await call('GET', `/api/sorties/${sortieId}/events`);
+      const outcome = reorderOutcome(
+        afterEvents.data as unknown as { kind: string; actionId: string | null; payload: unknown }[],
+        actionId,
+        approvalId,
+      );
+      assert.deepEqual(outcome, { state: 'done', prUrl: 'https://github.com/example/solution/pull/7' });
+      assert.equal(store.ledger.pendingApprovals().length, 0);
+    } finally {
+      await close();
+    }
+  });
+
+  it('a rejected card never pushes, and a base that changed after approval fails stale without a push', async () => {
+    const { fake, call, close } = await setup();
+    try {
+      const read = await call('GET', '/api/live-index/order');
+      const view = read.data as unknown as SolutionOrderView;
+      assert.equal(view.state, 'ready');
+      if (view.state !== 'ready') return;
+
+      const rejected = await call('POST', '/api/actions', {
+        request: 'Reorder (rejected)',
+        tool: 'solution.reorder_pr',
+        args: { refs: MOVED, base: view.base, deps: {} },
+      });
+      await call('POST', `/api/approvals/${String(rejected.data.approvalId)}`, { decision: 'reject' });
+      const heads = execFileSync('git', ['ls-remote', '--heads', fake.remote], { encoding: 'utf8' });
+      assert.equal(heads.trim().split('\n').length, 1);
+
+      const stale = await call('POST', '/api/actions', {
+        request: 'Reorder (stale at run)',
+        tool: 'solution.reorder_pr',
+        args: { refs: MOVED, base: view.base, deps: {} },
+      });
+      // The order changes on disk after the card loaded it, before the owner approves.
+      writeFileSync(fake.orderFile, ORDER_TEXT.replace('2. beta:F-002', '2. beta:F-002 — changed'));
+      const decided = await call('POST', `/api/approvals/${String(stale.data.approvalId)}`, { decision: 'approve' });
+      assert.equal(decided.data.decision, 'approve');
+      assert.match(String(decided.data.error), /order changed since the card loaded/);
+      const headsAfter = execFileSync('git', ['ls-remote', '--heads', fake.remote], { encoding: 'utf8' });
+      assert.equal(headsAfter.trim().split('\n').length, 1);
+      const events = await call('GET', `/api/sorties/${String(stale.data.sortieId)}/events`);
+      const outcome = reorderOutcome(
+        events.data as unknown as { kind: string; actionId: string | null; payload: unknown }[],
+        String(stale.data.actionId),
+        String(stale.data.approvalId),
+      );
+      assert.equal(outcome.state, 'failed');
+      assert.equal(outcome.state === 'failed' && outcome.stale, true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('without solution.checkout the order is not set up and nothing is proposed', async () => {
+    const store = new Store(':memory:');
+    Object.assign(store, {
+      liveIndexOrder: () => ({ state: 'not-set-up' }),
+    });
+    const token = 't'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    try {
+      const res = await fetch(origin + '/api/live-index/order', { headers: { authorization: 'Bearer ' + token } });
+      assert.deepEqual(await res.json(), { state: 'not-set-up' });
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+});

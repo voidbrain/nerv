@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 332.5 h agent + 26.75 h owner across 366 open steps of 70 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 330.5 h agent + 26.75 h owner across 366 open steps of 70 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3877,9 +3877,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | [F-147-T01](#f-147-t01) | [F-160-T03](#f-160-t03) | ⏳ | — | — |
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0 h | [F-147-T01](#f-147-t01) | [F-160-T03](#f-160-t03) | 🤖 | — | — |
 
-💻 **→** Next: F-150-T01 — Sortable solution order on the live index card, sent by the coordinator's reorder path (Planned).
+💻 **→** Next: F-150-T01 — Sortable solution order on the live index card, sent by the coordinator's reorder path (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -3891,8 +3891,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
 |---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-150-t01"></a>F-150-T01 — Sortable solution order on the live index card, sent by the coordinator's reorder path | 2 h | 0 h | 2 h | Planned | [F-147-T01](#f-147-t01) | [F-160-T03](#f-160-t03) | [PR #857](https://github.com/voidbrain/nerv/pull/857) plan |
-| 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | | |
+| 🟢 Small | <a id="f-150-t01"></a>F-150-T01 — Sortable solution order on the live index card, sent by the coordinator's reorder path | 2 h | 0 h | 0 h | Implemented; verification pending | [F-147-T01](#f-147-t01) | [F-160-T03](#f-160-t03) | [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #902](https://github.com/voidbrain/nerv/pull/902) T01 |
+| 🟢 Small | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | | |
 
 <details>
 <summary>Next action, estimates and PR history</summary>
@@ -3901,7 +3901,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-150-T01: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan. Plan: [#857](https://github.com/voidbrain/nerv/pull/857); [#902](https://github.com/voidbrain/nerv/pull/902) (T01, open — not merged) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915) |
+| PR / evidence | Steps: F-150-T01: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #902](https://github.com/voidbrain/nerv/pull/902) T01. Plan: [#857](https://github.com/voidbrain/nerv/pull/857); [#902](https://github.com/voidbrain/nerv/pull/902) (T01, open — not merged) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915) ; implementation: branch `feat/f-150-sortable-order` (2026-12-01) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
