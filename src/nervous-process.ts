@@ -149,6 +149,8 @@ process.on('message', (value: unknown) => {
           parsePrices(params.prices),
         );
         return true;
+      case 'usage.cloudSpend':
+        return store.usage.cloudSpend(params.since as string);
       case 'usage.page':
         return store.usage.page(params.before as number | undefined, params.limit as number | undefined);
       case 'runtime.ping':

@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { UsageObservation } from './model-usage.ts';
-const accounting = new AsyncLocalStorage<{ observation: UsageObservation | null }>();
+import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
+import { cloudBudgetRefusal, type CloudSpend } from './cloud-budget.ts';
+const accounting = new AsyncLocalStorage<{ observation: UsageObservation | null; cloudSpend?: CloudSpend }>();
 // F-148-T02: who a model call thinks for (pilot, role, sortie); run() adds the model and marks the call in `thinking`.
 const thinkingFor = new AsyncLocalStorage<Omit<ThinkingStart, 'model'>>();
 import { connect } from 'node:net';
@@ -53,6 +56,7 @@ import { ThinkingRegistry, type ThinkingStart } from './thinking.ts';
 const home = process.argv[2];
 let models: Models = {};
 let key: string | undefined;
+let prices: Price[] = [];
 let timeZone = 'Europe/Rome';
 let language: 'it' | 'en' = 'en';
 let personas: PersonaConfig = defaultPersonas;
@@ -76,6 +80,11 @@ function load(): { error?: string; kept?: boolean } {
     language = config.language;
     personas = config.personas ?? defaultPersonas;
     key = nextKey;
+    try {
+      prices = parsePrices(JSON.parse(readFileSync(join(home, 'model-prices.json'), 'utf8')));
+    } catch {
+      prices = []; // F-156: missing or invalid snapshots leave the cost unknown, so the cloud route refuses.
+    }
     configError = undefined;
     loaded = true;
     return {};
@@ -107,6 +116,10 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
       },
     });
   }
+  // F-156: the monthly limit is checked before each cloud call; a refusal is a failure, never another route.
+  const refusal =
+    route === 'cloud' && m.cloud && cloudBudgetRefusal(m.cloud, accounting.getStore()?.cloudSpend, prices);
+  if (refusal) throw new ModelError(refusal);
   const modelName = route === 'local' ? m.local?.model : m.cloud?.model;
   const lease = modelName ? await modelBudget.acquire(modelName) : undefined;
   // Marked once the model's turn comes (waiting for a free slot is not thinking); the finally clears it however it ends.
@@ -172,7 +185,11 @@ process.on('message', (value: unknown) => {
       'consultant.advise',
       'instrumentality.digest',
     ].includes(method);
-    const context: { observation: UsageObservation | null } = { observation: null };
+    const context: { observation: UsageObservation | null; cloudSpend?: CloudSpend } = { observation: null };
+    if ('cloudSpend' in params) {
+      context.cloudSpend = params.cloudSpend as CloudSpend;
+      delete params.cloudSpend;
+    }
     const execute = async () => {
       if (method === 'runtime.ping')
         return {

@@ -114,3 +114,52 @@ test('the models report shows the spend as an estimate, the rate, and an alert a
   assert.match(cloudBudgetLine({ ...cloud, monthlyLimitEur: undefined }, {}), /no monthly limit/);
   assert.match(cloudBudgetLine(cloud, null), /cannot be estimated/);
 });
+test('across runtime, usage records and the brain: a cloud call is refused before any request when no limit is set or the month is spent', async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { Runtime } = await import('../src/runtime.ts');
+  const home = mkdtempSync(join(tmpdir(), 'nerv-budget-'));
+  const config = (extra: object) =>
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ models: { cloud: { provider: 'anthropic', enabled: true, model: 'cloud-model', ...extra } } }),
+    );
+  config({});
+  writeFileSync(join(home, 'anthropic-key'), 'sk-ant-' + 'x'.repeat(40) + '\n', { mode: 0o600 });
+  writeFileSync(join(home, 'model-prices.json'), JSON.stringify(prices));
+  const database = join(home, 'nerv.sqlite');
+  const runtime = new Runtime(database, undefined, home);
+  try {
+    await runtime.ready();
+    const ask = () => runtime.ask({ prompt: 'invented question', privacy: 'any', route: 'cloud' });
+    await assert.rejects(ask(), /no monthly limit/);
+    // Spend already at the limit this month: 1M input tokens at $2 = $2, at 2.5 € per $ = 5 €.
+    const db = new DatabaseSync(database);
+    const usage = new UsageStore(db);
+    usage.finish(
+      usage.begin('model.complete'),
+      {
+        route: 'cloud',
+        requestedModel: 'cloud-model',
+        returnedModel: 'cloud-model',
+        inputTokens: 1_000_000,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        durationMs: 1,
+        outcome: 'success',
+      },
+      prices,
+    );
+    db.close();
+    config({ monthlyLimitEur: 5, eurPerUsd: 2.5 });
+    await runtime.reloadModels();
+    await assert.rejects(ask(), /reached the monthly limit of €5/);
+    const refused = (await runtime.modelUsage()).items[0]!;
+    assert.equal(refused.state, 'not-called', 'the refused call never reached the provider');
+  } finally {
+    await runtime.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
