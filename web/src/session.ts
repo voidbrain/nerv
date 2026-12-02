@@ -5,7 +5,8 @@ import { deviceLabel, forgetDevice, isPairingCode, keepDevice, keptDevice, pairD
  * F-130-T01: one sign-in for both workspace layouts, the simple page (Nodo) and the full dashboard, with the rules
  * Nodo already had (frontend area notes):
  * - `nerv open` lands with `#code=…`; main.ts takes it from the address before Angular starts and it is swapped once
- *   for a dashboard session (12 h), held in memory only: a reload asks again, as Nodo always did.
+ *   for a dashboard session (12 h). B-195: the dashboard session rides this tab's sessionStorage — a refresh keeps
+ *   the sign-in, closing the tab ends it, and 12 h is the outer bound.
  * - A typed pairing code pairs only in the installed app, which keeps the device credential (localStorage `nerv.device`).
  * - A pasted admin token stays in memory only, never stored.
  * - Each caller decides what a 401 means (`end()`): the dashboard shows the sign-in box; Nodo ends only a pairing.
@@ -14,12 +15,18 @@ import { deviceLabel, forgetDevice, isPairingCode, keepDevice, keptDevice, pairD
 /** F-004-T01: API calls go straight to the service; the service worker never sees or holds them. */
 export const SW_BYPASS = { 'ngsw-bypass': '1' };
 
+/** B-195: the dashboard session of this tab, and its 12 h bound (the server ends the session on its own clock too). */
+export const SESSION_KEY = 'nerv.session';
+const SESSION_MS = 12 * 3600 * 1000;
+
 type KeptStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export interface SessionDeps {
   fetch: typeof fetch;
   /** localStorage, or undefined where the browser blocks it. */
   appStorage(): KeptStorage | undefined;
+  /** sessionStorage of this tab (B-195), or undefined where the browser blocks it. */
+  tabStorage(): KeptStorage | undefined;
   installed: boolean;
   userAgent: string;
 }
@@ -50,12 +57,17 @@ export class Session {
     this.deps = deps;
   }
 
-  /** Swaps the login code main.ts took from the address, or signs the installed app in with its kept device. */
+  /** Swaps the login code main.ts took from the address, restores this tab's kept dashboard session, or signs the installed app in with its kept device. */
   async start(code: string | null): Promise<SignInFailure | null> {
     if (code) {
       const failure = await this.exchange(code);
       this.startFailure.set(failure);
       return failure;
+    }
+    const kept = this.restore();
+    if (kept) {
+      this.use(kept, false);
+      return null;
     }
     const device = this.deps.installed ? keptDevice(this.deps.appStorage()) : '';
     if (device) this.use(device, true);
@@ -101,6 +113,14 @@ export class Session {
       const data = (await response.json()) as { token?: string };
       if (!response.ok || !data.token) return 'code';
       this.use(data.token, false);
+      // B-195: a swapped dashboard session rides this tab until it closes or the 12 h pass.
+      try {
+        this.deps
+          .tabStorage()
+          ?.setItem(SESSION_KEY, JSON.stringify({ token: data.token, expires: Date.now() + SESSION_MS }));
+      } catch {
+        /* storage blocked: this launch only, as before */
+      }
       return null;
     } catch {
       return 'code';
@@ -126,13 +146,41 @@ export class Session {
     return data;
   }
 
-  /** The credential stopped working (401): forget a kept device, so the next launch asks again. */
+  /** The credential stopped working (401): forget a kept device and this tab's session, so the next launch asks again. */
   end(): void {
     const device = this.paired();
     if (device) forgetDevice(this.deps.appStorage());
+    this.clearKept();
     this.ended.set(device ? 'device' : 'session');
     this.paired.set(false);
     this.token.set('');
+  }
+
+  /** B-195: this tab's unexpired dashboard session token, dropping an expired or broken entry. */
+  private restore(): string {
+    let raw: string | null;
+    try {
+      raw = this.deps.tabStorage()?.getItem(SESSION_KEY) ?? null;
+    } catch {
+      return '';
+    }
+    if (!raw) return '';
+    try {
+      const v = JSON.parse(raw) as { token?: unknown; expires?: unknown };
+      if (typeof v.token === 'string' && typeof v.expires === 'number' && v.expires > Date.now()) return v.token;
+    } catch {
+      /* broken entry: cleared below */
+    }
+    this.clearKept();
+    return '';
+  }
+
+  private clearKept(): void {
+    try {
+      this.deps.tabStorage()?.removeItem(SESSION_KEY);
+    } catch {
+      /* storage blocked: the token is gone from memory, which is what ends it */
+    }
   }
 
   private use(token: string, device: boolean) {

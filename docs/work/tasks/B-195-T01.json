@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-195-T01",
+  "parent": "B-195",
+  "title": "Keep the dashboard session in the tab's sessionStorage across refreshes",
+  "goal": "A /full refresh restores the swapped dashboard session (12 h) from sessionStorage; the admin token stays memory-only and the device credential rule is unchanged",
+  "status": "implemented",
+  "acceptance": [
+    "Tests committed first fail without the fix: a swapped session is restored by start() without a request, an expired entry is dropped and cleaned, end() clears the kept entry",
+    "A pasted admin token and a device pairing change no storage rule: nothing of the admin token reaches sessionStorage; a device sign-in adds no session entry",
+    "The session.ts header states the new rule; the fix never edits the committed tests"
+  ],
+  "resources": [
+    "web/src/session.ts",
+    "web/src/app.ts",
+    "test/session-refresh.test.ts",
+    "test/live-feed.test.ts",
+    "docs/work/records/B-195.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": ["bounded-edit", "regression-design"],
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "node --test test/session-refresh.test.ts test/live-feed.test.ts"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-02 at agent speed: one storage key, a restore path, a clear path and five unit tests. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "dependsOn": [],
+  "privacy": "The kept entry is a short-lived dashboard session token with an expiry, never the admin token; no personal data is in Git.",
+  "escalation": ["A material scope or effort increase goes to the owner"],
+  "prs": []
+}

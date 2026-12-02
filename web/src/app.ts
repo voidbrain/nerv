@@ -34,7 +34,7 @@ export class App {
   }
 }
 
-function browserStorage(kind: 'localStorage'): Storage | undefined {
+function browserStorage(kind: 'localStorage' | 'sessionStorage'): Storage | undefined {
   try {
     return window[kind];
   } catch {
@@ -56,6 +56,7 @@ export function appConfig(code: string | null): ApplicationConfig {
           new Session({
             fetch: (input, init) => fetch(input, init),
             appStorage: () => browserStorage('localStorage'),
+            tabStorage: () => browserStorage('sessionStorage'),
             installed: isInstalled(window),
             userAgent: navigator.userAgent,
           }),
