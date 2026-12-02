@@ -296,6 +296,17 @@ export async function completeAnthropicCompatible(
     timeout: options.timeoutMs,
     ...(endpoint.baseUrl ? { baseURL: endpoint.baseUrl } : {}),
   });
+  // F-154-T02: prompt caching on every cloud call. The stable prefix (instructions, tool index, rules) is one cached
+  // block; the volatile part (clock, language, topic) follows the last breakpoint, and the request is the user message
+  // after it. Cached input costs about a tenth, so a repeated turn reads the prefix instead of paying for it again.
+  const system = ask.system
+    ? ask.systemCacheChars !== undefined && ask.systemCacheChars > 0 && ask.systemCacheChars < ask.system.length
+      ? [
+          { type: 'text' as const, text: ask.system.slice(0, ask.systemCacheChars), cache_control: { type: 'ephemeral' as const } },
+          { type: 'text' as const, text: ask.system.slice(ask.systemCacheChars) },
+        ]
+      : [{ type: 'text' as const, text: ask.system, cache_control: { type: 'ephemeral' as const } }]
+    : undefined;
   let message: Anthropic.Beta.BetaMessage;
   try {
     // Server-side refusal fallback stays with the same provider; the reply names the model that answered.
@@ -305,7 +316,7 @@ export async function completeAnthropicCompatible(
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      ...(ask.system ? { system: ask.system } : {}),
+      ...(system ? { system } : {}),
       messages: [{ role: 'user', content: ask.prompt }],
     });
   } catch (e) {

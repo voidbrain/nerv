@@ -109,8 +109,10 @@ const system = (
   clarification?: boolean,
   personaName?: string | null,
   skill?: AppliedSkill,
-): string =>
-  [
+): { text: string; stableChars: number } => {
+  // F-154-T02: the stable prefix (instructions, tool index, rules) is cached on a cloud call; the volatile clock,
+  // language and topic check follow the last cache breakpoint (F-106 already kept them after the stable text).
+  const stable = [
     personaName
       ? `Your configured display name is ${JSON.stringify(personaName)}. You are the planner of a personal agent that runs on the owner's own machines.`
       : "You are the planner of a personal agent that runs on the owner's own machines.",
@@ -162,6 +164,8 @@ const system = (
           '</skill-instructions>',
         ]
       : []),
+  ];
+  const volatile = [
     // F-106: the clock changes every turn, so it follows the system text and tool schemas, which stay a byte-identical
     // prefix across turns (cloud prompt caching, Ollama prefix reuse).
     `Now: ${now}. The owner's time zone: ${timeZone}. Write dates as ISO 8601 with an explicit offset.`,
@@ -171,7 +175,9 @@ const system = (
       ? `Write the reply in ${language === 'it' ? 'Italian' : 'English'}: the owner wrote in ${language === 'it' ? 'Italian' : 'English'}. Use it even when tool results, memory, advice or earlier exchanges are in another language.`
       : 'Write the reply in the same language as the "request" field of this turn, whatever language tool results use: an English request gets an English reply, an Italian request an Italian one. If the request is too short to tell (yes, ok, sì), use the language of the earlier exchanges.',
     ...(clarification ? TOPIC_CHECK : []),
-  ].join('\n');
+  ];
+  return { text: [...stable, ...volatile].join('\n'), stableChars: stable.join('\n').length };
+};
 // B-167: words both languages use as a word ("i", "a", "in") do not vote; the owner's Italian is often a short imperative
 // or question with a name in it ("stampa i piedini di Smoke"), so common verbs and question words vote too.
 const ITALIAN = new Set(
@@ -647,18 +653,20 @@ export function misatoAsk(input: StepInput, preferredRoute: RouteName): Ask {
     request: input.request.slice(0, MAX_REQUEST_CHARS),
     steps,
   });
+  const sys = system(
+    input.tools,
+    input.subjects ?? [],
+    input.now,
+    input.timeZone,
+    input.language,
+    input.clarification,
+    input.personaName,
+    input.skill,
+  );
   return {
     prompt,
-    system: system(
-      input.tools,
-      input.subjects ?? [],
-      input.now,
-      input.timeZone,
-      input.language,
-      input.clarification,
-      input.personaName,
-      input.skill,
-    ),
+    system: sys.text,
+    systemCacheChars: sys.stableChars,
     privacy: route === 'local' ? 'local-only' : 'any',
     route,
     schema: MISATO_PLAN_SCHEMA,

@@ -178,7 +178,8 @@ test('Umbilical calls the Messages API with the key, fallback and model, and map
     assert.match(String(s.headers['anthropic-beta']), /server-side-fallback-2026-07-01/);
     assert.equal(s.body.model, 'claude-opus-5-5');
     assert.equal(s.body.fallbacks, 'default');
-    assert.equal(s.body.system, 'Short.');
+    // F-154-T02 changed the requirement: every cloud call caches its stable prefix, so system is sent as blocks.
+    assert.deepEqual(s.body.system, [{ type: 'text', text: 'Short.', cache_control: { type: 'ephemeral' } }]);
     assert.deepEqual(s.body.messages, [{ role: 'user', content: 'Hi' }]);
     mode = 'refuse';
     await assert.rejects(

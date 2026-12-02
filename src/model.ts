@@ -83,6 +83,9 @@ export interface Models {
 export interface Ask {
   prompt: string;
   system?: string;
+  /** F-154-T02: the length of the stable prefix of `system` (instructions, tool index, rules) that a cloud call caches;
+      the volatile part (clock, language, topic check) follows it. Unset means the whole system is the stable prefix. */
+  systemCacheChars?: number;
   privacy: Privacy;
   route?: RouteName;
   /**
