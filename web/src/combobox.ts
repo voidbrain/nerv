@@ -273,7 +273,9 @@ function sortItems(items: readonly ComboboxOption[], sort: ComboboxSort): Combob
       outline-offset: 2px;
     }
     .listbox {
-      max-height: 240px;
+      /* F-154-T03: the picker lists local models plus the three cloud models; 240 px clipped the last options
+         mid-row, which axe reports as undecided contrast. 320 px shows the full role list without scrolling. */
+      max-height: 320px;
       overflow-y: auto;
       display: grid;
       grid-template-columns: minmax(0, 1fr);

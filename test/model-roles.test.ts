@@ -28,7 +28,10 @@ test('F-154-T01: Misato and the consultant each pick among the three cloud model
   }
   const m = validateModels({
     cloud,
-    roles: { misato: { route: 'cloud', model: 'claude-sonnet-5-5' }, consultant: { route: 'cloud', model: 'claude-haiku-5-5' } },
+    roles: {
+      misato: { route: 'cloud', model: 'claude-sonnet-5-5' },
+      consultant: { route: 'cloud', model: 'claude-haiku-5-5' },
+    },
   });
   assert.equal(forRole(m, 'misato').cloud?.model, 'claude-sonnet-5-5');
   assert.equal(forRole(m, 'consultant').cloud?.model, 'claude-haiku-5-5');

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
-import { localParamsOf, paramsText, validateModels, type LocalParams, type Models } from './model.ts';
+import { localParamsOf, paramsText, validateModels, type CloudModel, type LocalParams, type Models } from './model.ts';
 import type { CloudCategories } from './cloud-privacy.ts';
 import type { RoleParams } from './model-catalogue-types.ts';
 import { ollamaProvider } from './engine-provider.ts';
@@ -173,6 +173,50 @@ export function planModels(current: Models, change: ModelChange, installed?: str
     throw new Error('Misato is on the cloud route: move Misato to a local model before turning the cloud route off.');
   return validateModels(next);
 }
+/** F-154-T03: the short cloud names the CLI and the picker accept for the three current Claude models. */
+export const CLOUD_MODEL_SHORT: Record<string, CloudModel> = {
+  haiku: 'claude-haiku-5-5',
+  sonnet: 'claude-sonnet-5-5',
+  opus: 'claude-opus-5-5',
+};
+const ROLE_SET_USAGE =
+  'Usage: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off';
+/** F-154-T03: parses `models set <role> ...` into a validated-shape change; a bare model name stays local (old wording). */
+export function parseRoleSet(role: 'misato' | 'casper' | 'consultant', rest: string[]): ModelChange {
+  const usage = (): never => {
+    throw new Error(ROLE_SET_USAGE);
+  };
+  const nameTheModel = (): never => {
+    throw new Error(`Name the model: models set ${role} local MODEL, or cloud haiku|sonnet|opus.`);
+  };
+  if (!rest.length) usage();
+  if (role === 'casper') {
+    if (rest[0] === 'cloud')
+      throw new Error('Casper stays on the local route always: it sees the action arguments, which may be private.');
+    const local = rest[0] === 'local';
+    const model = local ? rest[1] : rest[0];
+    if (!model) nameTheModel();
+    if (rest.length > (local ? 2 : 1)) usage();
+    return { casper: { model } };
+  }
+  if (role === 'consultant' && rest[0] === 'off') {
+    if (rest.length > 1) usage();
+    return { consultant: null };
+  }
+  if (rest[0] === 'cloud') {
+    if (rest.length > 2) usage();
+    const named = rest[1] ? (CLOUD_MODEL_SHORT[rest[1]] ?? rest[1]) : undefined;
+    if (role === 'consultant' && !named) nameTheModel();
+    return role === 'misato'
+      ? { misato: { route: 'cloud', ...(named ? { model: named } : {}) } }
+      : { consultant: { route: 'cloud', model: named! } };
+  }
+  const local = rest[0] === 'local';
+  const model = local ? rest[1] : rest[0];
+  if (!model) nameTheModel();
+  if (rest.length > (local ? 2 : 1)) usage();
+  return role === 'misato' ? { misato: { route: 'local', model } } : { consultant: { route: 'local', model } };
+}
 /** Writes models into config.json, keeping every other setting; validated before anything is written. */
 export function writeModels(home: string, models: Models): void {
   const valid = validateModels(models);
@@ -192,7 +236,7 @@ export interface ModelSetup {
 export function effectiveRoles(m: Models): {
   misato: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
   casper: { model: string } | null;
-  consultant: { model: string; params?: RoleParams } | null;
+  consultant: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
 } {
   const route = m.roles?.misato?.route ?? (m.local ? 'local' : m.cloud?.enabled ? 'cloud' : undefined);
   const misatoModel = m.roles?.misato?.model ?? (route === 'cloud' ? m.cloud?.model : m.local?.model);
@@ -204,13 +248,18 @@ export function effectiveRoles(m: Models): {
   };
   const misatoParams = paramsOf(m.roles?.misato);
   const consultantParams = paramsOf(m.roles?.consultant);
+  const consultantRoute = m.roles?.consultant?.route ?? 'local';
   return {
     misato:
       route && misatoModel ? { route, model: misatoModel, ...(misatoParams ? { params: misatoParams } : {}) } : null,
     casper: casperModel ? { model: casperModel } : null,
     consultant:
-      m.local && m.roles?.consultant
-        ? { model: m.roles.consultant.model, ...(consultantParams ? { params: consultantParams } : {}) }
+      m.roles?.consultant && (consultantRoute === 'cloud' ? m.cloud : m.local)
+        ? {
+            route: consultantRoute,
+            model: m.roles.consultant.model,
+            ...(consultantParams ? { params: consultantParams } : {}),
+          }
         : null,
   };
 }
@@ -220,7 +269,7 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spen
   return [
     `Misato (planner): ${r.misato ? `${r.misato.route} · ${r.misato.model}${paramsText(m.roles?.misato ?? {}) ? ` · ${paramsText(m.roles?.misato ?? {})}` : ''}` : 'not set'}`,
     `Casper (intent seat, always local: it sees the action arguments, which may be private): ${r.casper ? r.casper.model : 'not set (no local route): the owner decides every non-Green action'}`,
-    `Consultant (advice before Misato plans, local): ${r.consultant ? `${r.consultant.model}${paramsText(m.roles?.consultant ?? {}) ? ` · ${paramsText(m.roles?.consultant ?? {})}` : ''}` : 'off'}`,
+    `Consultant (advice before Misato plans): ${r.consultant ? `${r.consultant.route} · ${r.consultant.model}${paramsText(m.roles?.consultant ?? {}) ? ` · ${paramsText(m.roles?.consultant ?? {})}` : ''}` : 'off'}`,
     `Local route (S²): ${m.local ? m.local.baseUrl : 'not configured'}`,
     `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? 'claude-opus-5-5'} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,
     ...(spendLine ? [spendLine] : []),
@@ -228,7 +277,7 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spen
       ? `Ollama at ${found.url}: ${found.models.length ? found.models.map((x) => x.name + (x.parameters ? ` (${x.parameters})` : '')).join(', ') : 'no models yet (ollama pull gemma4:12b)'}`
       : `Ollama: ${found.error ?? 'not found'}`,
     '',
-    'Change: models set misato MODEL | models set misato cloud [MODEL] | models set casper MODEL | models set consultant MODEL|off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
+    'Change: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
   ].join('\n');
 }
 /** The model step of `init` (F-038): when nothing is set yet and Ollama is running, both roles start on its largest model. */

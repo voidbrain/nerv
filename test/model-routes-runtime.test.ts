@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { complete, forRole, validateModels, type Models } from '../src/model.ts';
+import { complete, forRole, validateModels } from '../src/model.ts';
 import { consultantAsk, filterConsultantInput, misatoAsk } from '../src/misato.ts';
 import { ModelBudget, routeConcurrency, CLOUD_DEFAULT_CONCURRENCY } from '../src/model-budget.ts';
 import { parsePrices, UsageStore, type UsageObservation } from '../src/model-usage.ts';
@@ -80,15 +80,27 @@ test('F-154-T02 join: config roles resolve to their own model at run time, not o
         casper: { model: 'gemma4:e2b-it-q4_K_M' },
       },
     });
-    await complete({ ...consultantAsk('What should I check?'), route: 'cloud', privacy: 'any' }, forRole(models, 'consultant'), KEY, {
+    await complete(
+      { ...consultantAsk('What should I check?'), route: 'cloud', privacy: 'any' },
+      forRole(models, 'consultant'),
+      KEY,
+      {
+        timeoutMs: 5000,
+        cloudBaseUrl: anthropic.url,
+      },
+    );
+    await complete(
+      misatoAsk(stepInput('Remind me to call Ada', '2030-01-01T08:00:00Z'), 'cloud'),
+      forRole(models, 'misato'),
+      KEY,
+      {
+        timeoutMs: 5000,
+        cloudBaseUrl: anthropic.url,
+      },
+    );
+    await complete({ prompt: 'review', privacy: 'local-only' }, forRole(models, 'casper'), undefined, {
       timeoutMs: 5000,
-      cloudBaseUrl: anthropic.url,
     });
-    await complete(misatoAsk(stepInput('Remind me to call Ada', '2030-01-01T08:00:00Z'), 'cloud'), forRole(models, 'misato'), KEY, {
-      timeoutMs: 5000,
-      cloudBaseUrl: anthropic.url,
-    });
-    await complete({ prompt: 'review', privacy: 'local-only' }, forRole(models, 'casper'), undefined, { timeoutMs: 5000 });
     assert.deepEqual(
       anthropic.seen.map((b) => b.model),
       ['claude-haiku-5-5', 'claude-sonnet-5-5'],
@@ -139,8 +151,16 @@ test('F-154-T02: a cloud consultant receives only the owner question and plan co
   };
   const filtered = filterConsultantInput(input, policy, true);
   assert.equal(filtered.allowed, true);
-  assert.deepEqual(filtered.tools.map((t) => t.name), ['reminders.add'], 'local-only and denied tools never go to cloud');
-  assert.deepEqual(filtered.context.map((t) => t.request), ['earlier'], 'tainted turns never go to cloud');
+  assert.deepEqual(
+    filtered.tools.map((t) => t.name),
+    ['reminders.add'],
+    'local-only and denied tools never go to cloud',
+  );
+  assert.deepEqual(
+    filtered.context.map((t) => t.request),
+    ['earlier'],
+    'tainted turns never go to cloud',
+  );
   // Tainted input is refused outright: it never leaves the machine.
   assert.equal(filterConsultantInput({ ...input, tainted: true }, policy, true).allowed, false);
   // The consultant prompt structurally carries no memory facts and no Grover data.
@@ -155,7 +175,10 @@ test('F-154-T02 join: every cloud call caches its stable prefix; a repeated call
   const prefixes = new Set<string>();
   const anthropic = await fake((b, res) => {
     const system = b.system as { text: string; cache_control?: { type: string } }[];
-    const stable = system.filter((x) => x.cache_control?.type === 'ephemeral').map((x) => x.text).join('');
+    const stable = system
+      .filter((x) => x.cache_control?.type === 'ephemeral')
+      .map((x) => x.text)
+      .join('');
     const cached = prefixes.has(stable);
     prefixes.add(stable);
     json(
@@ -189,10 +212,18 @@ test('F-154-T02 join: every cloud call caches its stable prefix; a repeated call
     const ask1 = misatoAsk(stepInput('Remind me to call Ada', '2030-01-01T08:00:00Z'), 'cloud');
     const ask2 = misatoAsk(stepInput('Remind me to call Bo', '2030-01-01T09:00:00Z'), 'cloud');
     const id1 = store.begin('misato.step');
-    await complete(ask1, models, KEY, { timeoutMs: 5000, cloudBaseUrl: anthropic.url, observe: (o) => observe.push(o) });
+    await complete(ask1, models, KEY, {
+      timeoutMs: 5000,
+      cloudBaseUrl: anthropic.url,
+      observe: (o) => observe.push(o),
+    });
     store.finish(id1, observe[0]!, prices);
     const id2 = store.begin('misato.step');
-    await complete(ask2, models, KEY, { timeoutMs: 5000, cloudBaseUrl: anthropic.url, observe: (o) => observe.push(o) });
+    await complete(ask2, models, KEY, {
+      timeoutMs: 5000,
+      cloudBaseUrl: anthropic.url,
+      observe: (o) => observe.push(o),
+    });
     store.finish(id2, observe[1]!, prices);
 
     // The request builder puts the stable prefix (instructions, tool index, rules) first with a cache breakpoint,
@@ -238,7 +269,11 @@ test('F-154-T02: the concurrency budget is set per route; a cloud consultant run
   assert.equal(concurrency.perModel?.['claude-sonnet-5-5'], CLOUD_DEFAULT_CONCURRENCY);
   const budget = new ModelBudget(concurrency);
   assert.equal(budget.limitFor('gemma4:12b'), 2, 'local models stay at 1-2');
-  assert.equal(budget.limitFor('claude-haiku-5-5'), CLOUD_DEFAULT_CONCURRENCY, 'cloud models may run several in parallel');
+  assert.equal(
+    budget.limitFor('claude-haiku-5-5'),
+    CLOUD_DEFAULT_CONCURRENCY,
+    'cloud models may run several in parallel',
+  );
   const local1 = await budget.acquire('gemma4:12b');
   const local2 = await budget.acquire('gemma4:12b');
   let local3 = false;

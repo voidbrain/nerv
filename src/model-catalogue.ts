@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Models } from './model.ts';
+import { CLOUD_MODELS, type Models } from './model.ts';
+import type { Price } from './model-usage.ts';
 import {
   classifyModelCategory,
   parseParameterBillions,
@@ -221,6 +222,8 @@ export interface BuildModelCatalogueOptions {
   fetch?: typeof fetch;
   ledgerPath?: string;
   profilesDir?: string;
+  /** F-154-T03: the owner's price snapshots; a cloud model shows its price only when one matches. */
+  prices?: readonly Price[];
 }
 
 /** Builds the dashboard model catalogue from Ollama local models, configured cloud models, config overrides, and gauntlet ledger. */
@@ -274,10 +277,14 @@ export async function buildModelCatalogue(
     });
   }
 
-  const cloudNames = new Set<string>();
+  // F-154-T03: the picker offers the three current Claude models by name, plus any other configured cloud model.
+  const cloudNames = new Set<string>(CLOUD_MODELS);
   if (models.cloud?.model) cloudNames.add(models.cloud.model);
   if (models.roles?.misato?.route === 'cloud' && models.roles.misato.model) {
     cloudNames.add(models.roles.misato.model);
+  }
+  if (models.roles?.consultant?.route === 'cloud' && models.roles.consultant.model) {
+    cloudNames.add(models.roles.consultant.model);
   }
   for (const engine of models.engines ?? []) {
     if (engine.locality === 'remote' && engine.enabled !== false && engine.model) {
@@ -286,6 +293,7 @@ export async function buildModelCatalogue(
   }
   for (const name of cloudNames) {
     const classified = classifyModelCategory({ name, capabilities: ['completion'] }, models.categories);
+    const price = (options.prices ?? []).find((p) => p.route === 'cloud' && p.model === name);
     items.push({
       name,
       route: 'cloud',
@@ -295,6 +303,7 @@ export async function buildModelCatalogue(
       sizeBytes: null,
       capabilities: [],
       strength: strengths.byModel.get(name) ?? null,
+      ...(price ? { price: { input: price.input, output: price.output, currency: price.currency } } : {}),
     });
   }
 

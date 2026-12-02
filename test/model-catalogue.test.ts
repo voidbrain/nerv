@@ -307,10 +307,11 @@ test(
 
       assert.equal(body.ollama.reachable, true);
       assert.deepEqual(body.cloud, { enabled: true, model: 'cloud-orbit-1', hasKey: true });
+      // F-154-T03 changed the requirement: the consultant's route is shown per role (local by default).
       assert.deepEqual(body.roles, {
         misato: { route: 'local', model: 'aurora:27b' },
         casper: { model: 'prism-vl:12b' },
-        consultant: { model: 'northstar-coder:14b' },
+        consultant: { route: 'local', model: 'northstar-coder:14b' },
       });
 
       const byName = new Map(body.models.map((m) => [m.name, m]));

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type ServerResponse } from 'node:http';
-import { complete, effortFor, forRole, validateModels, type Models } from '../src/model.ts';
+import { complete, effortFor, forRole, validateModels } from '../src/model.ts';
 import { planModels, MODEL_PARAMETER_DEFAULTS } from '../src/model-setup.ts';
 import { misatoAsk } from '../src/misato.ts';
 
@@ -47,7 +47,10 @@ test('F-154-T05: cloud effort levels validate, with evidence-based defaults per 
     const m = validateModels({ cloud, roles: { misato: { route: 'cloud', model: 'claude-sonnet-5-5', effort } } });
     assert.equal(m.roles?.misato?.effort, effort);
   }
-  assert.throws(() => validateModels({ cloud, roles: { misato: { route: 'cloud', model: 'claude-sonnet-5-5', effort: 'huge' } } }), /effort/);
+  assert.throws(
+    () => validateModels({ cloud, roles: { misato: { route: 'cloud', model: 'claude-sonnet-5-5', effort: 'huge' } } }),
+    /effort/,
+  );
   assert.equal(effortFor('claude-haiku-5-5'), 'medium');
   assert.equal(effortFor('claude-opus-5-5'), 'medium');
   assert.equal(effortFor('claude-sonnet-5-5'), 'high');
@@ -55,7 +58,14 @@ test('F-154-T05: cloud effort levels validate, with evidence-based defaults per 
 });
 
 test('F-154-T05: a cloud route refuses temperature and top_p (current Claude models do not accept them)', () => {
-  for (const bad of [{ temperature: 0.5 }, { topP: 0.9 }, { top_p: 0.9 }, { think: true }, { numPredict: 100 }, { numCtx: 8192 }]) {
+  for (const bad of [
+    { temperature: 0.5 },
+    { topP: 0.9 },
+    { top_p: 0.9 },
+    { think: true },
+    { numPredict: 100 },
+    { numCtx: 8192 },
+  ]) {
     assert.throws(
       () => validateModels({ cloud, roles: { misato: { route: 'cloud', model: 'claude-sonnet-5-5', ...bad } } }),
       /temperature|top_p|cloud|effort/i,
@@ -72,14 +82,34 @@ test('F-154-T05: a cloud route refuses temperature and top_p (current Claude mod
 test('F-154-T05: local Ollama parameters validate; unset means the engine default', () => {
   const m = validateModels({
     local,
-    roles: { misato: { route: 'local', model: 'gemma4:26b', think: false, numPredict: 4096, numCtx: 8192, temperature: 0.2 } },
+    roles: {
+      misato: { route: 'local', model: 'gemma4:26b', think: false, numPredict: 4096, numCtx: 8192, temperature: 0.2 },
+    },
   });
-  assert.deepEqual(m.roles?.misato, { route: 'local', model: 'gemma4:26b', think: false, numPredict: 4096, numCtx: 8192, temperature: 0.2 });
+  assert.deepEqual(m.roles?.misato, {
+    route: 'local',
+    model: 'gemma4:26b',
+    think: false,
+    numPredict: 4096,
+    numCtx: 8192,
+    temperature: 0.2,
+  });
   // Unset parameters stay unset (engine default).
   const bare = validateModels({ local, roles: { misato: { route: 'local', model: 'gemma4:26b' } } });
   assert.deepEqual(bare.roles?.misato, { route: 'local', model: 'gemma4:26b' });
-  for (const bad of [{ think: 'yes' }, { numPredict: 0 }, { numPredict: 999999 }, { numCtx: 1 }, { temperature: 3 }, { effort: 'high' }]) {
-    assert.throws(() => validateModels({ local, roles: { misato: { route: 'local', model: 'm', ...bad } } }), /Invalid/, JSON.stringify(bad));
+  for (const bad of [
+    { think: 'yes' },
+    { numPredict: 0 },
+    { numPredict: 999999 },
+    { numCtx: 1 },
+    { temperature: 3 },
+    { effort: 'high' },
+  ]) {
+    assert.throws(
+      () => validateModels({ local, roles: { misato: { route: 'local', model: 'm', ...bad } } }),
+      /Invalid/,
+      JSON.stringify(bad),
+    );
   }
 });
 
@@ -88,13 +118,30 @@ test('F-154-T05 join: a parameterized local role calls Ollama with think and opt
     if (path === '/api/chat') {
       res.writeHead(200, { 'content-type': 'application/x-ndjson' });
       res.write(JSON.stringify({ model: b.model, message: { role: 'assistant', content: 'ok' }, done: false }) + '\n');
-      res.end(JSON.stringify({ model: b.model, message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop', eval_count: 2, prompt_eval_count: 5 }) + '\n');
+      res.end(
+        JSON.stringify({
+          model: b.model,
+          message: { role: 'assistant', content: '' },
+          done: true,
+          done_reason: 'stop',
+          eval_count: 2,
+          prompt_eval_count: 5,
+        }) + '\n',
+      );
       return;
     }
     json(res, 200, { model: b.model, choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] });
   });
   const anthropic = await fake((_p, b, res) =>
-    json(res, 200, { id: 'm', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 2 } }),
+    json(res, 200, {
+      id: 'm',
+      type: 'message',
+      role: 'assistant',
+      model: b.model,
+      content: [{ type: 'text', text: 'ok' }],
+      stop_reason: 'end_turn',
+      usage: { input_tokens: 3, output_tokens: 2 },
+    }),
   );
   try {
     const models = validateModels({
@@ -105,13 +152,27 @@ test('F-154-T05 join: a parameterized local role calls Ollama with think and opt
         consultant: { route: 'cloud', model: 'claude-sonnet-5-5', effort: 'high' },
       },
     });
-    const reply = await complete({ prompt: 'x', privacy: 'local-only' }, forRole(models, 'misato'), undefined, { timeoutMs: 5000 });
+    const reply = await complete({ prompt: 'x', privacy: 'local-only' }, forRole(models, 'misato'), undefined, {
+      timeoutMs: 5000,
+    });
     assert.equal(reply.text, 'ok');
     const chat = ollama.seen.find((s) => s.path === '/api/chat')!;
     assert.equal(chat.body.think, false);
     assert.deepEqual(chat.body.options, { num_ctx: 8192, num_predict: 4096, temperature: 0.2 });
     assert.equal(chat.body.model, 'gemma4:26b');
-    await complete({ ...misatoAsk({ request: 'x', history: [], tools: [], now: '2030-01-01T08:00:00Z', timeZone: 'Europe/Rome' }, 'cloud'), route: 'cloud', privacy: 'any' }, forRole(models, 'consultant'), KEY, { timeoutMs: 5000, cloudBaseUrl: anthropic.url });
+    await complete(
+      {
+        ...misatoAsk(
+          { request: 'x', history: [], tools: [], now: '2030-01-01T08:00:00Z', timeZone: 'Europe/Rome' },
+          'cloud',
+        ),
+        route: 'cloud',
+        privacy: 'any',
+      },
+      forRole(models, 'consultant'),
+      KEY,
+      { timeoutMs: 5000, cloudBaseUrl: anthropic.url },
+    );
     assert.deepEqual(anthropic.seen[0]!.body.output_config, { effort: 'high' });
   } finally {
     await Promise.all([ollama.close(), anthropic.close()]);
@@ -119,9 +180,14 @@ test('F-154-T05 join: a parameterized local role calls Ollama with think and opt
 });
 
 test('F-154-T05: a local role without parameters keeps the OpenAI-compatible endpoint (engine default)', async () => {
-  const ollama = await fake((path, b, res) => json(res, 200, { model: b.model, choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }));
+  const ollama = await fake((path, b, res) =>
+    json(res, 200, { model: b.model, choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
+  );
   try {
-    const models = validateModels({ local: { baseUrl: ollama.url + '/v1', model: 'gemma4:12b' }, roles: { misato: { route: 'local', model: 'gemma4:12b' } } });
+    const models = validateModels({
+      local: { baseUrl: ollama.url + '/v1', model: 'gemma4:12b' },
+      roles: { misato: { route: 'local', model: 'gemma4:12b' } },
+    });
     await complete({ prompt: 'x', privacy: 'local-only' }, forRole(models, 'misato'), undefined, { timeoutMs: 5000 });
     assert.equal(ollama.seen[0]!.path, '/v1/chat/completions');
     assert.equal(ollama.seen[0]!.body.think, undefined);

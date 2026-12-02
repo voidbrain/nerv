@@ -98,7 +98,13 @@ test('a change is planned and validated before anything is written: unknown mode
     /move Misato to a local model before turning the cloud route off/,
   );
   const withAdvisor = planModels(fresh, { consultant: { model: 'gemma4:12b' } }, installed);
-  assert.deepEqual(effectiveRoles(withAdvisor).consultant, { model: 'gemma4:12b' });
+  // F-154-T03 changed the requirement: the consultant's route is shown per role (local by default);
+  // F-154-T05's evidence defaults give gemma4:12b its 2,048 reply cap when the owner set none.
+  assert.deepEqual(effectiveRoles(withAdvisor).consultant, {
+    route: 'local',
+    model: 'gemma4:12b',
+    params: { numPredict: 2048 },
+  });
   assert.equal(
     effectiveRoles(planModels(withAdvisor, { consultant: null }, installed)).consultant,
     null,
@@ -108,9 +114,10 @@ test('a change is planned and validated before anything is written: unknown mode
     () => planModels(fresh, { consultant: { model: 'llama9' } }, installed),
     /Ollama has no model "llama9"/,
   );
+  // F-154-T03 changed the requirement: the report states the consultant's route, not a fixed "local".
   assert.match(
     modelsReport(withAdvisor, false, { reachable: true, url: 'x', models: [] }),
-    /Consultant \(advice before Misato plans, local\): gemma4:12b/,
+    /Consultant \(advice before Misato plans\): local · gemma4:12b/,
   );
   assert.equal(effectiveRoles({}).misato, null);
   assert.match(

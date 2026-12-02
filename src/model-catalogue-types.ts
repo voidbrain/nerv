@@ -23,6 +23,8 @@ export interface CatalogueModel {
   sizeBytes: number | null;
   capabilities: string[];
   strength: ModelStrength | null;
+  /** F-154-T03: the owner's price snapshot for this model (per million tokens), when one exists; never a built-in rate. */
+  price?: { input: number; output: number; currency: string };
 }
 
 /** F-154-T05: the parameters a role carries, shown beside its route in the picker (unset means the engine default). */
@@ -39,7 +41,7 @@ export interface ModelCatalogue {
   roles: {
     misato: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
     casper: { model: string } | null;
-    consultant: { model: string; params?: RoleParams } | null;
+    consultant: { route: 'local' | 'cloud'; model: string; params?: RoleParams } | null;
   };
   cloud: {
     enabled: boolean;

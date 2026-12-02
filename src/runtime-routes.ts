@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import { readConfig, readModelKey } from './config.ts';
+import { parsePrices, type Price } from './model-usage.ts';
 import { ONLINE_MS } from './kaji-link.ts';
 import { MODEL_TIMEOUT_MS, type Ask, type Reply, type RouteName } from './model.ts';
 import { buildModelCatalogue, type ModelCatalogue } from './model-catalogue.ts';
@@ -61,7 +64,14 @@ export class RuntimeRoutes {
     } catch {
       cloudKey = false;
     }
-    return buildModelCatalogue(models, cloudKey);
+    // F-154-T03: the picker shows each cloud model's price only from the owner's snapshots; missing or invalid leaves it out.
+    let prices: Price[];
+    try {
+      prices = parsePrices(JSON.parse(readFileSync(join(this.host.home, 'model-prices.json'), 'utf8')));
+    } catch {
+      prices = [];
+    }
+    return buildModelCatalogue(models, cloudKey, { prices });
   }
 
   async changeModels(change: ModelChange) {
