@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 8 | 1 | 10 | 4 |
+| **This week** | 8 | 1 | 11 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 75 | 63 |
+| **Open** | 75 | 64 |
 | **Require Human 🧑** | 19 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 356.75 h agent + 28.25 h owner across 390 open steps of 75 features and 63 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 356.75 h agent + 28.25 h owner across 391 open steps of 75 features and 64 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5596,6 +5596,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-194-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-195"></a>[🐞 B-195](#top)
+
+**Refreshing the /full dashboard loses the sign-in: the dashboard session was memory-only**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Branch `fix/b-195-session-refresh` carries the failing-first tests and the fix; open a PR against `main` and merge on green CI.
+
+| | |
+|---|---|
+| **Issue** | Owner report (2026-12-02): refreshing the new /full dashboard asks to sign in again. `web/src/session.ts` (F-130-T01) kept the swapped dashboard session in memory only — the old dashboard (F-039) had kept it in the tab's sessionStorage. Owner decision 2026-12-02: the dashboard session (12 h, never the admin token) rides the tab's sessionStorage — it survives a refresh and ends when the tab closes or after its time; the pasted admin token stays memory-only; the paired device credential (localStorage `nerv.device`) is unchanged. |
+| **Reproduce** | Open /full with `nerv open` (a `#code=` landing), then reload the page: the sign-in box returns. |
+| **Check** | `test/session-refresh.test.ts` (B-195), committed failing first and passing without edit: a swapped session is restored by `start()` with no request; an expired entry is dropped and cleaned; `end()` clears it; the admin token and the device credential keep their old storage rules. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-195-t01"></a>B-195-T01 — Keep the dashboard session in the tab's sessionStorage across refreshes | 0.5 h | 0 h | 0 h | Implemented; verification pending |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-195.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — (branch `fix/b-195-session-refresh`); [#930](https://github.com/voidbrain/nerv/pull/930) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
