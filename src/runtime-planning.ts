@@ -396,7 +396,7 @@ export class RuntimePlanning {
     const cloudFallback = async (failure: LocalFailure): Promise<boolean> => {
       const home = this.host.home;
       if (!home || proactive || fallbackUsed) return false;
-      let enabled = false;
+      let enabled: boolean;
       let cloud: CloudRoute | undefined;
       try {
         const models = readConfig(home).models;
@@ -423,7 +423,7 @@ export class RuntimePlanning {
       } catch {
         spend = undefined;
       }
-      let prices: Price[] = [];
+      let prices: Price[];
       try {
         prices = parsePrices(JSON.parse(readFileSync(join(home, 'model-prices.json'), 'utf8')) as unknown);
       } catch {
