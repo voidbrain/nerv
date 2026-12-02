@@ -197,6 +197,19 @@ function fakeIndex() {
         let nodes = GRAPH.nodes;
         if (args.repo) nodes = nodes.filter((n) => n.repo === args.repo);
         if (args.area) nodes = nodes.filter((n) => n.areas.includes(args.area));
+        // B-191: like the live index, a target narrows the graph to the goal and its prerequisite chain.
+        if (args.target) {
+          const chain = new Set([args.target]);
+          for (let grew = true; grew;) {
+            grew = false;
+            for (const e of GRAPH.edges)
+              if (chain.has(e.to) && !chain.has(e.from)) {
+                chain.add(e.from);
+                grew = true;
+              }
+          }
+          nodes = nodes.filter((n) => chain.has(n.id));
+        }
         const kept = new Set(nodes.map((n) => n.id));
         const goal = args.target
           ? {
@@ -312,6 +325,14 @@ test(
         );
         await until(`!!document.querySelector('[data-testid="wg-goal-summary"]')`, 10000);
         assert.match(await evaluate(`document.querySelector('[data-testid="wg-goal-summary"]').innerText`), /2\.5/);
+        // B-191: with a goal chosen, the Goal select still lists every step — options come from the unfiltered graph.
+        assert.match(
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="wg-filter-goal"] option')].map((o) => o.value).join(',')`,
+          ),
+          /beta:F-003-T01/,
+          'another goal stays selectable without clearing first',
+        );
 
         // Clear goal filter back to full graph.
         await evaluate(

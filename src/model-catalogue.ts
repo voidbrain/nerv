@@ -179,6 +179,47 @@ export function readLedgerStrengths(ledgerPath?: string, profilesDir?: string): 
   return { byDigest, byModel };
 }
 
+/** One Gauntlet ledger row attributed to a model name, for the per-pilot choice (F-155-T02). */
+export interface LedgerRowModel {
+  pack: string;
+  status: string;
+  finished: string;
+  model: string;
+}
+
+/**
+ * F-155-T02: the raw passed/failed ledger rows keyed by profile model name (the digest column alone is not a
+ * candidate name). Rows whose profileHash matches no profile file are not attributable and are skipped, like
+ * non-executed statuses.
+ */
+export function readLedgerRows(ledgerPath?: string, profilesDir?: string): LedgerRowModel[] {
+  const resolvedLedger = resolve(ledgerPath ?? process.env.NERV_GAUNTLET_LEDGER ?? DEFAULT_LEDGER_PATH);
+  const resolvedProfiles = resolve(profilesDir ?? join(dirname(resolvedLedger), 'profiles'));
+  const profileModels = loadProfileModels(resolvedProfiles);
+  if (!existsSync(resolvedLedger)) return [];
+  let entries: RawLedgerEntry[];
+  try {
+    const raw = JSON.parse(readFileSync(resolvedLedger, 'utf8')) as { entries?: unknown };
+    if (!Array.isArray(raw?.entries)) return [];
+    entries = raw.entries as RawLedgerEntry[];
+  } catch {
+    return [];
+  }
+  const rows = new Map<string, LedgerRowModel & { case: string }>();
+  for (const e of entries) {
+    if (typeof e.pack !== 'string' || typeof e.case !== 'string' || (e.status !== 'passed' && e.status !== 'failed'))
+      continue;
+    const model = typeof e.profileHash === 'string' ? profileModels.get(e.profileHash) : undefined;
+    if (!model) continue;
+    const finished = typeof e.finished === 'string' ? e.finished : '';
+    const key = e.pack + '\0' + e.case;
+    const prev = rows.get(key);
+    if (!prev || finished >= prev.finished)
+      rows.set(key, { pack: e.pack, case: e.case, status: e.status, finished, model });
+  }
+  return [...rows.values()].map(({ case: _case, ...row }) => row);
+}
+
 /** Queries Ollama `/api/show` for each model's capabilities; falls back to empty list on error or unsupported endpoint. */
 export async function fetchOllamaCapabilities(
   ollamaUrl: string,

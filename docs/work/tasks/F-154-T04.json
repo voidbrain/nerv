@@ -4,7 +4,7 @@
   "parent": "F-154",
   "title": "Italian cases for the Consultant and cloud-routed chat",
   "goal": "Gauntlet cases in Italian and English for the Consultant advice and for a chat answer on a cloud route, run once on the routes the owner turns on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Italian and English cases added to the Gauntlet pack (invented neutral data); a case that the Consultant is never sent a local-only note",
     "Real-model run only with the owner's yes and a cloud key (F-157); until then the cases run on fakes"
