@@ -80,11 +80,16 @@ test('a change is planned and validated before anything is written: unknown mode
   });
   assert.throws(() => planModels(fresh, { casper: { model: 'llama9' } }, installed), /Ollama has no model "llama9"/);
   assert.throws(() => planModels(fresh, { misato: { route: 'cloud' } }, installed), /Turn the cloud route on first/);
-  const cloud = planModels(fresh, { cloud: { enabled: true }, misato: { route: 'cloud' } }, installed);
+  // F-156-T01: the cloud route turns on only with a monthly limit (requirement changed 2026-12-02).
+  const cloud = planModels(
+    fresh,
+    { cloud: { enabled: true, monthlyLimitEur: 5 }, misato: { route: 'cloud' } },
+    installed,
+  );
   assert.deepEqual(
     [cloud.cloud, effectiveRoles(cloud).misato],
     [
-      { provider: 'anthropic', model: 'claude-opus-5-5', enabled: true },
+      { provider: 'anthropic', model: 'claude-opus-5-5', enabled: true, monthlyLimitEur: 5 },
       { route: 'cloud', model: 'claude-opus-5-5' },
     ],
   );
@@ -238,6 +243,11 @@ test(
         400,
         'a key is never accepted here',
       );
+      // F-156-T01: refused until a monthly limit is set (requirement changed 2026-12-02).
+      assert.equal((await call('PUT', { cloud: { enabled: true } })).status, 400);
+      const saved = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as { models: Record<string, unknown> };
+      saved.models.cloud = { provider: 'anthropic', enabled: false, monthlyLimitEur: 5 };
+      writeFileSync(join(home, 'config.json'), JSON.stringify(saved));
       const on = (await (await call('PUT', { cloud: { enabled: true } })).json()) as { models: { cloud: string } };
       assert.match(on.models.cloud, /enabled/);
     } finally {

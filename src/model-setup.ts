@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateModels, type Models } from './model.ts';
+import type { CloudCategories } from './cloud-privacy.ts';
 import { ollamaProvider } from './engine-provider.ts';
 /**
  * Model setup (F-038): find Ollama on this machine and the models it has, and change which model Misato and Casper use,
@@ -54,7 +55,13 @@ export interface ModelChange {
   misato?: { route: 'local' | 'cloud'; model?: string };
   casper?: { model: string };
   consultant?: { model: string } | null;
-  cloud?: { enabled: boolean; model?: string };
+  cloud?: {
+    enabled: boolean;
+    model?: string;
+    monthlyLimitEur?: number;
+    eurPerUsd?: number;
+    categories?: CloudCategories;
+  };
   localUrl?: string;
   /** F-144: how long the local model stays loaded after a call, or always (keep_alive -1). */
   warm?: { keepAlive?: string; alwaysLoaded?: boolean };
@@ -103,12 +110,20 @@ export function planModels(current: Models, change: ModelChange, installed?: str
     roles.consultant = { model: localModel(change.consultant.model) };
   }
   if (Object.keys(roles).length) next.roles = roles;
-  if (change.cloud)
+  if (change.cloud) {
     next.cloud = {
+      ...next.cloud,
       provider: 'anthropic',
       enabled: change.cloud.enabled,
       model: change.cloud.model ?? next.cloud?.model ?? 'claude-opus-5-5',
+      ...(change.cloud.monthlyLimitEur !== undefined ? { monthlyLimitEur: change.cloud.monthlyLimitEur } : {}),
+      ...(change.cloud.eurPerUsd !== undefined ? { eurPerUsd: change.cloud.eurPerUsd } : {}),
+      ...(change.cloud.categories ? { categories: { ...next.cloud?.categories, ...change.cloud.categories } } : {}),
     };
+    // F-156: the cloud route is turned on only with a monthly limit in place.
+    if (next.cloud.enabled && next.cloud.monthlyLimitEur === undefined)
+      throw new Error('Set a monthly limit first: models cloud limit EUROS (cloud calls stop when it is reached).');
+  }
   if (change.warm) {
     if (!next.local) throw new Error('Keeping a model loaded needs the local route: set a local model first.');
     if (change.warm.keepAlive !== undefined) next.local.keepAlive = change.warm.keepAlive;
@@ -149,7 +164,7 @@ export function effectiveRoles(m: Models): {
   };
 }
 /** The `models` report: each role, each route, what Ollama has, and the commands to change them. */
-export function modelsReport(m: Models, cloudKey: boolean, found: Detected): string {
+export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spendLine?: string): string {
   const r = effectiveRoles(m);
   return [
     `Misato (planner): ${r.misato ? `${r.misato.route} · ${r.misato.model}` : 'not set'}`,
@@ -157,11 +172,12 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected): str
     `Consultant (advice before Misato plans, local): ${r.consultant ? r.consultant.model : 'off'}`,
     `Local route (S²): ${m.local ? m.local.baseUrl : 'not configured'}`,
     `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? 'claude-opus-5-5'} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,
+    ...(spendLine ? [spendLine] : []),
     found.reachable
       ? `Ollama at ${found.url}: ${found.models.length ? found.models.map((x) => x.name + (x.parameters ? ` (${x.parameters})` : '')).join(', ') : 'no models yet (ollama pull gemma4:12b)'}`
       : `Ollama: ${found.error ?? 'not found'}`,
     '',
-    'Change: models set misato MODEL | models set misato cloud [MODEL] | models set casper MODEL | models set consultant MODEL|off | models cloud on|off [MODEL] | models key',
+    'Change: models set misato MODEL | models set misato cloud [MODEL] | models set casper MODEL | models set consultant MODEL|off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
   ].join('\n');
 }
 /** The model step of `init` (F-038): when nothing is set yet and Ollama is running, both roles start on its largest model. */
