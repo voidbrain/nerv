@@ -106,7 +106,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         usage: [
           'models | models set misato MODEL | models set misato cloud [MODEL]',
           'models set casper MODEL | models set consultant MODEL|off',
-          'models cloud on|off [MODEL] | models key',
+          'models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
         ],
       },
       {
