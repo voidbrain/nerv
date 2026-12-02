@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 0 | 2 | 0 |
+| **This week** | 2 | 0 | 3 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 70 | 59 |
+| **Open** | 70 | 60 |
 | **Require Human 🧑** | 19 | 25 |
 
 ### Require Human 🧑
@@ -49,7 +49,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 331.25 h agent + 26 h owner across 361 open steps of 70 features and 59 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 331.5 h agent + 26 h owner across 362 open steps of 70 features and 60 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5235,6 +5235,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | PR / evidence | Steps: B-187-T01: [PR #908](https://github.com/voidbrain/nerv/pull/908) keep push-to-talk checkbox inside card. [#908](https://github.com/voidbrain/nerv/pull/908). Test: `test/mobile-viewport.browser.mjs` (`ALL_INSIDE`, B-187). |
 | Opened | 2026-12-02 |
 | Verification | Browser 2026-12-02 (`test/mobile-viewport.browser.mjs`, Chrome 320–430 px); CI pending. |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-188"></a>[🐞 B-188](#top)
+
+**Combobox browser test reads the saved model before the panel has saved it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.25 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-188-T01 — Wait for the saved value before asserting it (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Since 2026-12-02 the browser test `test/combobox-popover.browser.mjs` (B-186) fails in CI on several unrelated PRs (#904, #907, #909): "Enter picked the active option", expected the option picked with the keyboard, got the previous model `aurora:12b`. The test reads config.json right after the input shows the new value, but the Settings panel saves the choice asynchronously, so on a slower runner the save has not landed yet. A test race, not a product defect. |
+| **Reproduce** | CI runs 46838046096 and 46825262076 and the #909 runs; it passes locally on a fast machine. |
+| **Check** | The test waits (bounded, 10 s) for config.json to hold the picked model before asserting; the same assertion stays; CI passes on the next runs. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-188-t01"></a>B-188-T01 — Wait for the saved value before asserting it | 0.25 h | 0 h | 0.25 h | Implemented; verification pending | [PR #911](https://github.com/voidbrain/nerv/pull/911) plan |
+| 🟢 Small | **Total** | 0.25 h | 0 h (0 of 1 steps recorded) | 0.25 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-188.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-188-T01: [PR #911](https://github.com/voidbrain/nerv/pull/911) plan. Plan: [#911](https://github.com/voidbrain/nerv/pull/911) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
 | Reviewed | 2026-12-02 |
 
 </details>
