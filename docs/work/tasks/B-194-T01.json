@@ -4,7 +4,7 @@
   "parent": "B-194",
   "title": "Dragging an item in the Order list does not show the item under the pointer",
   "goal": "While dragging, the item (or a clear ghost of it) follows the pointer and the drop position is shown; keyboard reordering keeps working; works on the phone.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A committed failing test first; the fix never edits that test to pass",
     "A browser test checks the visible ghost and the drop indicator; axe stays clean in Simple and Eva, dark and light"
