@@ -95,6 +95,8 @@ const subjectRead = (docs, subject) => ({
 function buildCase(source, c) {
   const where = `nerv-planner case ${c.id}`;
   if (!DECISIONS.has(c.expected?.decision)) throw Error(`${where}: decision is action, ask or reply`);
+  if (c.route !== undefined && c.route !== 'local' && c.route !== 'cloud')
+    throw Error(`${where}: route is local or cloud`);
   const mcp = (source.mcp ?? []).map(mcpDoc);
   const builtin = builtinPackRegistry.filterToolDocs(toolDocs, c.packs);
   const history = (c.read ?? []).map((subject) => subjectRead(builtin, subject));
@@ -118,9 +120,11 @@ function buildCase(source, c) {
       language: requestLanguage(c.request),
       ...(c.reminders ? { reminders: c.reminders } : {}),
       ...(c.memory ? { memory: c.memory } : {}),
+      ...(c.advice ? { advice: c.advice } : {}),
       personaName: null,
     },
-    'local',
+    // F-154-T04: a case can name the route its turn runs on; misatoAsk keeps local-only notes off a cloud route.
+    c.route ?? 'local',
   );
   return {
     id: c.id,

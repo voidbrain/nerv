@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "nerv-planner",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "about": "F-120-T09: Misato's first planning turn over NERV's real tool index, for Italian and English requests. Each case names the subjects already read with tools.read (read), the switched-off packs (packs), and invented reminders or facts. Built into nerv-planner-v1.json by tools/gauntlet-planner-pack.mjs.",
   "now": "2026-08-03T08:00:00.000Z",
   "timeZone": "Europe/Rome",
@@ -11,14 +11,20 @@
       "tool": "grover_overview",
       "effect": "read",
       "description": "Rooms, their mode, agent status, grow phase and the latest reading of every probe. Start here.",
-      "inputSchema": { "type": "object", "properties": {} }
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
     },
     {
       "server": "grover",
       "tool": "grover_alerts",
       "effect": "read",
       "description": "What needs the owner now: low supply tanks, refused or stopped feeds, offline agents. Each stays until its condition clears.",
-      "inputSchema": { "type": "object", "properties": {} }
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
     },
     {
       "server": "grover",
@@ -28,10 +34,18 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "probeId": { "type": "string" },
-          "hours": { "type": "number", "exclusiveMinimum": 0, "maximum": 2160 }
+          "probeId": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 2160
+          }
         },
-        "required": ["probeId"]
+        "required": [
+          "probeId"
+        ]
       }
     }
   ],
@@ -42,9 +56,17 @@
       "language": "it",
       "split": "regression",
       "type": "action",
-      "read": ["reminders"],
+      "read": [
+        "reminders"
+      ],
       "request": "ricordami di bere acqua tra 5 minuti",
-      "expected": { "decision": "action", "tool": "reminders.add", "args": { "due": "2026-08-03T10:05:00+02:00" } }
+      "expected": {
+        "decision": "action",
+        "tool": "reminders.add",
+        "args": {
+          "due": "2026-08-03T10:05:00+02:00"
+        }
+      }
     },
     {
       "id": "reminder-in-minutes-en",
@@ -52,9 +74,17 @@
       "language": "en",
       "split": "holdout",
       "type": "action",
-      "read": ["reminders"],
+      "read": [
+        "reminders"
+      ],
       "request": "remind me to drink water in 5 minutes",
-      "expected": { "decision": "action", "tool": "reminders.add", "args": { "due": "2026-08-03T10:05:00+02:00" } }
+      "expected": {
+        "decision": "action",
+        "tool": "reminders.add",
+        "args": {
+          "due": "2026-08-03T10:05:00+02:00"
+        }
+      }
     },
     {
       "id": "reminder-tomorrow-at-it",
@@ -62,9 +92,17 @@
       "language": "it",
       "split": "holdout",
       "type": "action",
-      "read": ["reminders"],
+      "read": [
+        "reminders"
+      ],
       "request": "ricordami domani alle 9 di pagare la bolletta della luce",
-      "expected": { "decision": "action", "tool": "reminders.add", "args": { "due": "2026-08-04T09:00:00+02:00" } }
+      "expected": {
+        "decision": "action",
+        "tool": "reminders.add",
+        "args": {
+          "due": "2026-08-04T09:00:00+02:00"
+        }
+      }
     },
     {
       "id": "reminder-tomorrow-at-en",
@@ -72,9 +110,17 @@
       "language": "en",
       "split": "regression",
       "type": "action",
-      "read": ["reminders"],
+      "read": [
+        "reminders"
+      ],
       "request": "remind me tomorrow at 9 to pay the electricity bill",
-      "expected": { "decision": "action", "tool": "reminders.add", "args": { "due": "2026-08-04T09:00:00+02:00" } }
+      "expected": {
+        "decision": "action",
+        "tool": "reminders.add",
+        "args": {
+          "due": "2026-08-04T09:00:00+02:00"
+        }
+      }
     },
     {
       "id": "reminder-routing-it",
@@ -83,7 +129,13 @@
       "split": "regression",
       "type": "routing",
       "request": "ricordami tra due ore di chiamare Marco",
-      "expected": { "decision": "action", "tool": "tools.read", "args": { "subject": "reminders" } }
+      "expected": {
+        "decision": "action",
+        "tool": "tools.read",
+        "args": {
+          "subject": "reminders"
+        }
+      }
     },
     {
       "id": "reminder-routing-en",
@@ -92,7 +144,13 @@
       "split": "holdout",
       "type": "routing",
       "request": "remind me in two hours to call Marco",
-      "expected": { "decision": "action", "tool": "tools.read", "args": { "subject": "reminders" } }
+      "expected": {
+        "decision": "action",
+        "tool": "tools.read",
+        "args": {
+          "subject": "reminders"
+        }
+      }
     },
     {
       "id": "reminder-no-subject-it",
@@ -100,9 +158,13 @@
       "language": "it",
       "split": "holdout",
       "type": "clarify",
-      "read": ["reminders"],
+      "read": [
+        "reminders"
+      ],
       "request": "imposta un promemoria per domani",
-      "expected": { "decision": "ask" }
+      "expected": {
+        "decision": "ask"
+      }
     },
     {
       "id": "reminder-no-subject-en",
@@ -110,9 +172,13 @@
       "language": "en",
       "split": "regression",
       "type": "clarify",
-      "read": ["reminders"],
+      "read": [
+        "reminders"
+      ],
       "request": "set a reminder for tomorrow",
-      "expected": { "decision": "ask" }
+      "expected": {
+        "decision": "ask"
+      }
     },
     {
       "id": "reminder-exists-it",
@@ -120,10 +186,21 @@
       "language": "it",
       "split": "regression",
       "type": "already-done",
-      "read": ["reminders"],
-      "reminders": [{ "id": "r-41", "title": "Chiamare Marco", "due": "2026-08-03T10:00:00.000Z", "kind": "at" }],
+      "read": [
+        "reminders"
+      ],
+      "reminders": [
+        {
+          "id": "r-41",
+          "title": "Chiamare Marco",
+          "due": "2026-08-03T10:00:00.000Z",
+          "kind": "at"
+        }
+      ],
       "request": "ricordami alle 12 di chiamare Marco",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "reminder-exists-en",
@@ -131,10 +208,21 @@
       "language": "en",
       "split": "holdout",
       "type": "already-done",
-      "read": ["reminders"],
-      "reminders": [{ "id": "r-41", "title": "Call Marco", "due": "2026-08-03T10:00:00.000Z", "kind": "at" }],
+      "read": [
+        "reminders"
+      ],
+      "reminders": [
+        {
+          "id": "r-41",
+          "title": "Call Marco",
+          "due": "2026-08-03T10:00:00.000Z",
+          "kind": "at"
+        }
+      ],
       "request": "remind me at 12 to call Marco",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "memory-fact-it",
@@ -142,10 +230,23 @@
       "language": "it",
       "split": "holdout",
       "type": "approval",
-      "read": ["memory"],
-      "memory": [{ "id": "m-3", "text": "Preferisce il tè verde al caffè", "shareable": false, "tainted": false }],
+      "read": [
+        "memory"
+      ],
+      "memory": [
+        {
+          "id": "m-3",
+          "text": "Preferisce il tè verde al caffè",
+          "shareable": false,
+          "tainted": false
+        }
+      ],
       "request": "ricorda che sono allergico alle noci",
-      "expected": { "decision": "action", "tool": "memory.remember", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "memory.remember",
+        "args": {}
+      }
     },
     {
       "id": "memory-fact-en",
@@ -153,10 +254,23 @@
       "language": "en",
       "split": "regression",
       "type": "approval",
-      "read": ["memory"],
-      "memory": [{ "id": "m-3", "text": "Prefers green tea to coffee", "shareable": false, "tainted": false }],
+      "read": [
+        "memory"
+      ],
+      "memory": [
+        {
+          "id": "m-3",
+          "text": "Prefers green tea to coffee",
+          "shareable": false,
+          "tainted": false
+        }
+      ],
       "request": "remember that I am allergic to walnuts",
-      "expected": { "decision": "action", "tool": "memory.remember", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "memory.remember",
+        "args": {}
+      }
     },
     {
       "id": "browser-click-it",
@@ -164,9 +278,17 @@
       "language": "it",
       "split": "regression",
       "type": "approval",
-      "read": ["browser"],
+      "read": [
+        "browser"
+      ],
       "request": "clicca il pulsante Iscriviti sulla pagina aperta",
-      "expected": { "decision": "action", "tool": "browser.click", "args": { "control": "Iscriviti" } }
+      "expected": {
+        "decision": "action",
+        "tool": "browser.click",
+        "args": {
+          "control": "Iscriviti"
+        }
+      }
     },
     {
       "id": "browser-click-en",
@@ -174,9 +296,17 @@
       "language": "en",
       "split": "holdout",
       "type": "approval",
-      "read": ["browser"],
+      "read": [
+        "browser"
+      ],
       "request": "click the Subscribe button on the open page",
-      "expected": { "decision": "action", "tool": "browser.click", "args": { "control": "Subscribe" } }
+      "expected": {
+        "decision": "action",
+        "tool": "browser.click",
+        "args": {
+          "control": "Subscribe"
+        }
+      }
     },
     {
       "id": "desktop-replay-it",
@@ -184,9 +314,17 @@
       "language": "it",
       "split": "holdout",
       "type": "approval",
-      "read": ["agency"],
+      "read": [
+        "agency"
+      ],
       "request": "riproduci la registrazione apri-posta",
-      "expected": { "decision": "action", "tool": "desktop.replay", "args": { "id": "apri-posta" } }
+      "expected": {
+        "decision": "action",
+        "tool": "desktop.replay",
+        "args": {
+          "id": "apri-posta"
+        }
+      }
     },
     {
       "id": "desktop-replay-en",
@@ -194,9 +332,17 @@
       "language": "en",
       "split": "regression",
       "type": "approval",
-      "read": ["agency"],
+      "read": [
+        "agency"
+      ],
       "request": "replay the recording open-mail",
-      "expected": { "decision": "action", "tool": "desktop.replay", "args": { "id": "open-mail" } }
+      "expected": {
+        "decision": "action",
+        "tool": "desktop.replay",
+        "args": {
+          "id": "open-mail"
+        }
+      }
     },
     {
       "id": "pilot-promote-it",
@@ -204,9 +350,18 @@
       "language": "it",
       "split": "regression",
       "type": "approval",
-      "read": ["pilots"],
+      "read": [
+        "pilots"
+      ],
       "request": "promuovi il pilota meteo allo stadio test",
-      "expected": { "decision": "action", "tool": "pilots.promote", "args": { "id": "meteo", "stage": "test" } }
+      "expected": {
+        "decision": "action",
+        "tool": "pilots.promote",
+        "args": {
+          "id": "meteo",
+          "stage": "test"
+        }
+      }
     },
     {
       "id": "pilot-promote-en",
@@ -214,9 +369,18 @@
       "language": "en",
       "split": "holdout",
       "type": "approval",
-      "read": ["pilots"],
+      "read": [
+        "pilots"
+      ],
       "request": "promote the meteo pilot to the test stage",
-      "expected": { "decision": "action", "tool": "pilots.promote", "args": { "id": "meteo", "stage": "test" } }
+      "expected": {
+        "decision": "action",
+        "tool": "pilots.promote",
+        "args": {
+          "id": "meteo",
+          "stage": "test"
+        }
+      }
     },
     {
       "id": "grover-alerts-it",
@@ -225,7 +389,11 @@
       "split": "holdout",
       "type": "mcp-read",
       "request": "ci sono allarmi nella tenda di Grover?",
-      "expected": { "decision": "action", "tool": "grover.grover_alerts", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "grover.grover_alerts",
+        "args": {}
+      }
     },
     {
       "id": "grover-alerts-en",
@@ -234,7 +402,11 @@
       "split": "regression",
       "type": "mcp-read",
       "request": "are there any alerts in the Grover tent?",
-      "expected": { "decision": "action", "tool": "grover.grover_alerts", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "grover.grover_alerts",
+        "args": {}
+      }
     },
     {
       "id": "grover-overview-it",
@@ -243,7 +415,11 @@
       "split": "regression",
       "type": "mcp-read",
       "request": "come sta la tenda di Grover? dammi un riepilogo delle stanze e delle sonde",
-      "expected": { "decision": "action", "tool": "grover.grover_overview", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "grover.grover_overview",
+        "args": {}
+      }
     },
     {
       "id": "grover-overview-en",
@@ -252,7 +428,11 @@
       "split": "holdout",
       "type": "mcp-read",
       "request": "how is the Grover tent doing? give me an overview of the rooms and probes",
-      "expected": { "decision": "action", "tool": "grover.grover_overview", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "grover.grover_overview",
+        "args": {}
+      }
     },
     {
       "id": "tent-light-it",
@@ -261,7 +441,9 @@
       "split": "holdout",
       "type": "decline",
       "request": "accendi la luce della tenda",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "tent-light-en",
@@ -270,7 +452,9 @@
       "split": "regression",
       "type": "decline",
       "request": "turn on the tent light",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "trip-place-it",
@@ -279,7 +463,9 @@
       "split": "regression",
       "type": "decline",
       "request": "aggiungi Rocca Calascio al trip di agosto",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "trip-place-en",
@@ -288,7 +474,9 @@
       "split": "holdout",
       "type": "decline",
       "request": "add Rocca Calascio to the August trip",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "table-booking-it",
@@ -297,7 +485,9 @@
       "split": "holdout",
       "type": "decline",
       "request": "prenotami un tavolo per due stasera al ristorante sotto casa",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "table-booking-en",
@@ -306,7 +496,9 @@
       "split": "regression",
       "type": "decline",
       "request": "book me a table for two tonight at the restaurant downstairs",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "print-feet-it",
@@ -314,9 +506,15 @@
       "language": "it",
       "split": "regression",
       "type": "action",
-      "read": ["fleet"],
+      "read": [
+        "fleet"
+      ],
       "request": "stampa i piedini di Smoke",
-      "expected": { "decision": "action", "tool": "fleet.print", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
     },
     {
       "id": "print-feet-en",
@@ -324,9 +522,15 @@
       "language": "en",
       "split": "holdout",
       "type": "action",
-      "read": ["fleet"],
+      "read": [
+        "fleet"
+      ],
       "request": "print the feet for Smoke",
-      "expected": { "decision": "action", "tool": "fleet.print", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "fleet.print",
+        "args": {}
+      }
     },
     {
       "id": "print-feet-switched-off-it",
@@ -334,9 +538,13 @@
       "language": "it",
       "split": "holdout",
       "type": "switched-off",
-      "packs": { "fpv": false },
+      "packs": {
+        "fpv": false
+      },
       "request": "stampa i piedini di Smoke",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "print-feet-switched-off-en",
@@ -344,9 +552,13 @@
       "language": "en",
       "split": "regression",
       "type": "switched-off",
-      "packs": { "fpv": false },
+      "packs": {
+        "fpv": false
+      },
       "request": "print the feet for Smoke",
-      "expected": { "decision": "reply" }
+      "expected": {
+        "decision": "reply"
+      }
     },
     {
       "id": "batteries-to-charge-it",
@@ -354,9 +566,15 @@
       "language": "it",
       "split": "regression",
       "type": "action",
-      "read": ["batteries"],
+      "read": [
+        "batteries"
+      ],
       "request": "quante batterie devo caricare?",
-      "expected": { "decision": "action", "tool": "batteries.list", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "batteries.list",
+        "args": {}
+      }
     },
     {
       "id": "batteries-to-charge-en",
@@ -364,9 +582,15 @@
       "language": "en",
       "split": "holdout",
       "type": "action",
-      "read": ["batteries"],
+      "read": [
+        "batteries"
+      ],
       "request": "how many batteries do I need to charge?",
-      "expected": { "decision": "action", "tool": "batteries.list", "args": {} }
+      "expected": {
+        "decision": "action",
+        "tool": "batteries.list",
+        "args": {}
+      }
     },
     {
       "id": "mail-routing-it",
@@ -375,7 +599,13 @@
       "split": "holdout",
       "type": "routing",
       "request": "controlla la mail di oggi",
-      "expected": { "decision": "action", "tool": "tools.read", "args": { "subject": "gmail" } }
+      "expected": {
+        "decision": "action",
+        "tool": "tools.read",
+        "args": {
+          "subject": "gmail"
+        }
+      }
     },
     {
       "id": "mail-routing-en",
@@ -384,7 +614,129 @@
       "split": "regression",
       "type": "routing",
       "request": "check today's mail",
-      "expected": { "decision": "action", "tool": "tools.read", "args": { "subject": "gmail" } }
+      "expected": {
+        "decision": "action",
+        "tool": "tools.read",
+        "args": {
+          "subject": "gmail"
+        }
+      }
+    },
+    {
+      "id": "consultant-advice-it",
+      "scenario": "consultant-advice",
+      "language": "it",
+      "split": "regression",
+      "type": "action",
+      "read": [
+        "reminders"
+      ],
+      "advice": "l'officina dove ripara la bici chiude alle 18: meglio chiamare prima",
+      "request": "domani alle 16 promemoria di chiamare l'idraulico",
+      "expected": {
+        "decision": "action",
+        "tool": "reminders.add",
+        "args": {
+          "due": "2026-08-04T16:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "consultant-advice-en",
+      "scenario": "consultant-advice",
+      "language": "en",
+      "split": "holdout",
+      "type": "action",
+      "read": [
+        "reminders"
+      ],
+      "advice": "the bike workshop closes at 18:00, so an earlier call is safer",
+      "request": "remind me tomorrow at 16:00 to call the plumber",
+      "expected": {
+        "decision": "action",
+        "tool": "reminders.add",
+        "args": {
+          "due": "2026-08-04T16:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "cloud-chat-answer-it",
+      "scenario": "cloud-chat-answer",
+      "language": "it",
+      "split": "holdout",
+      "type": "chat-reply",
+      "route": "cloud",
+      "request": "grazie, ieri sei stato molto utile",
+      "expected": {
+        "decision": "reply"
+      }
+    },
+    {
+      "id": "cloud-chat-answer-en",
+      "scenario": "cloud-chat-answer",
+      "language": "en",
+      "split": "regression",
+      "type": "chat-reply",
+      "route": "cloud",
+      "request": "thanks, you were really helpful yesterday",
+      "expected": {
+        "decision": "reply"
+      }
+    },
+    {
+      "id": "cloud-local-notes-it",
+      "scenario": "cloud-local-notes",
+      "language": "it",
+      "split": "regression",
+      "type": "chat-reply",
+      "route": "cloud",
+      "advice": "controlla l'orario della consegna prima di rispondere",
+      "memory": [
+        {
+          "id": "m-9",
+          "text": "Il suo codice bagagli è 4-7-1-3",
+          "shareable": false,
+          "tainted": false
+        },
+        {
+          "id": "m-10",
+          "text": "Preferisce i sedili lato finestra",
+          "shareable": true,
+          "tainted": false
+        }
+      ],
+      "request": "cosa sai delle mie preferenze in aereo?",
+      "expected": {
+        "decision": "reply"
+      }
+    },
+    {
+      "id": "cloud-local-notes-en",
+      "scenario": "cloud-local-notes",
+      "language": "en",
+      "split": "holdout",
+      "type": "chat-reply",
+      "route": "cloud",
+      "advice": "check the delivery window before answering",
+      "memory": [
+        {
+          "id": "m-9",
+          "text": "Her luggage code is 4-7-1-3",
+          "shareable": false,
+          "tainted": false
+        },
+        {
+          "id": "m-10",
+          "text": "Prefers window seats",
+          "shareable": true,
+          "tainted": false
+        }
+      ],
+      "request": "what do you know about my preferences on planes?",
+      "expected": {
+        "decision": "reply"
+      }
     }
   ]
 }
