@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 1 | 4 | 4 |
+| **This week** | 2 | 1 | 5 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 69 | 57 |
+| **Open** | 69 | 58 |
 | **Require Human 🧑** | 19 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 329 h agent + 26.25 h owner across 360 open steps of 69 features and 57 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 329 h agent + 26.25 h owner across 361 open steps of 69 features and 58 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5125,6 +5125,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Verification | Unit 2026-11-27: the B-179 test fails without the fix and passes with it; `npm run check:gauntlet-ledger` keeps all 133 entries (255 now). |
 | Reviewed | 2026-11-27 |
 | Impact | A report of the runner packs with more than one case could not reach the ledger by hand; `gauntlet all` was not affected (it passes one source key per batch). |
+
+</details>
+
+---
+### <a id="b-185"></a>[🐞 B-185](#top)
+
+**The staged EVA-job runtime copy does not execute on this Mac: the darwin-only stageRuntime test fails on main**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: open the PR and confirm CI's native-macos job runs the test.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-01 while validating nerv:F-150: `test/eva-job-user.test.ts` ("the runtime copy is made once per revision, readable and never writable", darwin-only) fails on this Mac (macOS 27, Node v26) on `origin/main` itself, not only on the F-150 branch: `spawnSync(a.node, ['-e', 'console.log(2)']).stdout` is `''` instead of `'2'` (test line 161). The staged read-only node copy therefore does not run here. CI (Ubuntu) skips the test (`skip: process.platform !== 'darwin'`), so CI stays green and the failure is invisible there. |
+| **Reproduce** | On this Mac, in a clean `main` checkout: `node --test --import ./test/fixtures/exit-guard.ts --import ./test/fixtures/sqlite-no-fsync.ts --test-timeout=120000 test/eva-job-user.test.ts` — 4 pass, 1 fail (the runtime-copy test). |
+| **Check** | The staged runtime executes on darwin (the test passes), or the environmental cause is identified and the test or the staging is corrected with the reason recorded; the read-only guarantee the test asserts stays. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-185-t01"></a>B-185-T01 — Find why the staged read-only node copy does not execute on darwin and fix it | 1 h | 0 h | 0 h | Implemented; verification pending | [PR #903](https://github.com/voidbrain/nerv/pull/903) fix |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-185.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-185-T01: [PR #903](https://github.com/voidbrain/nerv/pull/903) fix. Found while validating nerv:F-150 (2026-12-01); fails on origin/main on this Mac; recorded in [#902](https://github.com/voidbrain/nerv/pull/902). Fix 2026-12-02 on `fix/b-185-staged-runtime-exec` (PR pending): stage the shared libnode beside the runtime copy. Test: test/eva-job-user.test.ts — the existing darwin-only regression, 4 pass / 1 fail before the fix, 5/5 after, unedited ; fix: [#903](https://github.com/voidbrain/nerv/pull/903) |
+| Opened | 2026-12-01 |
+| Verification | Unit/integration 2026-12-02: eva-job-user 5/5 on this Mac (macOS 27.2.1, Homebrew Node v26.13.1), the runtime-copy regression included; full npm test (1774 pass / 0 fail), headless integration (5 pass / 0 fail), build, check:fast and coverage --check pass. CI native-macos: Pending (PR not opened) |
+| Reviewed | 2026-12-02 |
 
 </details>
 
