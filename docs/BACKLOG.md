@@ -49,7 +49,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 331.5 h agent + 26 h owner across 362 open steps of 70 features and 60 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 328.25 h agent + 26 h owner across 362 open steps of 70 features and 60 other records. 171.25 h of actual effort recorded on 161 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4393,6 +4393,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-156"></a>[✨ F-156](#top)
+
+**Cloud budget and privacy: a monthly € limit NERV enforces, and what may be sent to the cloud**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.25 h agent + 0.25 h owner | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-157-T01](#f-157-t01), [F-158-T01](#f-158-t01) | 🤖 | — | — |
+
+💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-11-27 ("yep"). (1) A monthly € limit enforced by NERV before each cloud call. Checked 2026-11-27: `src/model-budget.ts` bounds concurrent calls per model, it is not money; there is no spend limit. What exists: `src/model-usage.ts` records each call's tokens and estimates a cost from explicit price snapshots (`usageCost`, `parsePrices`), which the limit builds on. (2) A rule for what may be sent to the cloud, with the owner's choice per category: tool results (tainted or not), memory facts and summaries, Grover data, the owner's conversation. Depends on [F-126-T07](work/records/F-126.md) only for ordering; [F-154](work/records/F-154.md) uses these rules. |
+| **Reproduce** | `nerv models cloud on` has no spend ceiling; there is no per-category switch for what is sent. |
+| **Check** | A monthly limit in euros refuses cloud calls when the estimated spend plus the call would pass it, tells the owner, and resets each calendar month; cost is estimated from the price snapshots and says it is an estimate; the data categories each have allow or deny (default deny except the owner's own question), enforced before the request is built, and visible in the dashboard; tests came first; Italian cases included. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who | PRs |
+|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-156-t01"></a>F-156-T01 — Test first: monthly € limit enforced before each cloud call | 1.75 h | 1 h so far (stated) | 0.75 h | Implemented; verification pending | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-158-T01](#f-158-t01) | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909) |
+| 🟢 Small | <a id="f-156-t02"></a>F-156-T02 — Test first: data categories and the owner's allow or deny per category | 2 h | 1.5 h so far (stated) | 0.5 h | Implemented; verification pending | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-156-T03](#f-156-t03), [F-156-T04](#f-156-t04) | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909) |
+| 🟢 Small | <a id="f-156-t03"></a>F-156-T03 — Italian and English cases: private data is not sent | 0.75 h | 0.5 h so far (stated) | 0 h | Implemented; verification pending | [F-156-T02](#f-156-t02) | — | 🤖 | [PR #909](https://github.com/voidbrain/nerv/pull/909) |
+| 🟢 Small | <a id="f-156-t04"></a>F-156-T04 — Owner decision: which categories may go to the cloud, and the monthly limit | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-156-T02](#f-156-t02) | [F-157-T01](#f-157-t01) | ⏳ 🤔 | — |
+| 🟡 Medium | **Total** | 4.5 h | 3 h (3 of 4 steps recorded) | 1.25 h agent + 0.25 h owner | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-156.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-156-T01: [PR #909](https://github.com/voidbrain/nerv/pull/909) · F-156-T02: [PR #909](https://github.com/voidbrain/nerv/pull/909) · F-156-T03: [PR #909](https://github.com/voidbrain/nerv/pull/909). Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) |
+| Opened | 2026-11-27 |
+| Verification | Pending |
+| Reviewed | 2026-11-27 |
+
+</details>
+
+---
 ### <a id="f-154"></a>[✨ F-154](#top)
 
 **Per-role routes and models: Misato and the Consultant on local or cloud, each with its own model**
@@ -4424,47 +4465,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <summary>Next action, estimates and evidence</summary>
 
 [Full notes & evidence](work/records/F-154.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) |
-| Opened | 2026-11-27 |
-| Verification | Pending |
-| Reviewed | 2026-11-27 |
-
-</details>
-
----
-### <a id="f-156"></a>[✨ F-156](#top)
-
-**Cloud budget and privacy: a monthly € limit NERV enforces, and what may be sent to the cloud**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 4.5 h agent + 0.25 h owner | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-157-T01](#f-157-t01), [F-158-T01](#f-158-t01) | ⏳ | — | — |
-
-💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
-
-| | |
-|---|---|
-| **Issue** | Owner decision 2026-11-27 ("yep"). (1) A monthly € limit enforced by NERV before each cloud call. Checked 2026-11-27: `src/model-budget.ts` bounds concurrent calls per model, it is not money; there is no spend limit. What exists: `src/model-usage.ts` records each call's tokens and estimates a cost from explicit price snapshots (`usageCost`, `parsePrices`), which the limit builds on. (2) A rule for what may be sent to the cloud, with the owner's choice per category: tool results (tainted or not), memory facts and summaries, Grover data, the owner's conversation. Depends on [F-126-T07](work/records/F-126.md) only for ordering; [F-154](work/records/F-154.md) uses these rules. |
-| **Reproduce** | `nerv models cloud on` has no spend ceiling; there is no per-category switch for what is sent. |
-| **Check** | A monthly limit in euros refuses cloud calls when the estimated spend plus the call would pass it, tells the owner, and resets each calendar month; cost is estimated from the price snapshots and says it is an estimate; the data categories each have allow or deny (default deny except the owner's own question), enforced before the request is built, and visible in the dashboard; tests came first; Italian cases included. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who |
-|---|---|---|---|---|---|---|---|:---:|
-| 🟡 Medium | <a id="f-156-t01"></a>F-156-T01 — Test first: monthly € limit enforced before each cloud call | 1.75 h | 0 h | 1.75 h | Planned | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-158-T01](#f-158-t01) | ⏳ 🤖 |
-| 🟡 Medium | <a id="f-156-t02"></a>F-156-T02 — Test first: data categories and the owner's allow or deny per category | 2 h | 0 h | 2 h | Planned | [F-126-T07](#f-126-t07) | [F-155-T03](#f-155-t03), [F-156-T03](#f-156-t03), [F-156-T04](#f-156-t04) | ⏳ 🤖 |
-| 🟢 Small | <a id="f-156-t03"></a>F-156-T03 — Italian and English cases: private data is not sent | 0.75 h | 0 h | 0.75 h | Planned | [F-156-T02](#f-156-t02) | — | ⏳ 🤖 |
-| 🟢 Small | <a id="f-156-t04"></a>F-156-T04 — Owner decision: which categories may go to the cloud, and the monthly limit | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-156-T02](#f-156-t02) | [F-157-T01](#f-157-t01) | ⏳ 🤔 |
-| 🔴 Large | **Total** | 4.5 h | 0 h (0 of 4 steps recorded) | 4.5 h agent + 0.25 h owner | 0 of 4 completed | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-156.md)
 
 | Field | Value |
 |---|---|
