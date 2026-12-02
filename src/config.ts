@@ -46,6 +46,8 @@ export interface Config {
   /** B-134: the VAPID subject Web Push sends (default: the project URL). */
   push?: { subject: string };
   kaji?: { root: string; rootBinding?: true; offers?: string[]; seats?: Record<string, 'shadow' | 'veto' | 'off'> };
+  /** F-090-T07: repositories a coding job may run in (each in its own worktree). */
+  codingRepos?: { id: string; localPath: string; defaultBranch: string }[];
   pilots?: Pilot[];
   tools?: ToolsConfig;
   watch?: WatchConfig;
@@ -233,6 +235,25 @@ export function readConfig(home: string): Config {
         ? { seats: k.seats as Record<string, 'shadow' | 'veto' | 'off'> }
         : {}),
     };
+  }
+  if ('codingRepos' in raw) {
+    const list = raw.codingRepos;
+    const ok = (r: unknown): r is { id: string; localPath: string; defaultBranch: string } =>
+      !!r &&
+      typeof r === 'object' &&
+      !Array.isArray(r) &&
+      Object.keys(r).every((k) => k === 'id' || k === 'localPath' || k === 'defaultBranch') &&
+      typeof (r as Record<string, unknown>).id === 'string' &&
+      /^[a-z0-9][a-z0-9-]{0,39}$/.test((r as Record<string, string>).id) &&
+      typeof (r as Record<string, unknown>).localPath === 'string' &&
+      (r as Record<string, string>).localPath.startsWith('/') &&
+      typeof (r as Record<string, unknown>).defaultBranch === 'string' &&
+      /^[A-Za-z0-9._/-]{1,100}$/.test((r as Record<string, string>).defaultBranch);
+    if (!Array.isArray(list) || !list.every(ok) || new Set(list.map((r) => r.id)).size !== list.length)
+      throw new Error(
+        'Invalid codingRepos: a list of {"id": short lowercase name, "localPath": absolute path, "defaultBranch": "main"} with unique ids.',
+      );
+    config.codingRepos = list.map((r) => ({ id: r.id, localPath: r.localPath, defaultBranch: r.defaultBranch }));
   }
   if ('brief' in raw) {
     const b = raw.brief as Record<string, unknown>;
