@@ -1,12 +1,25 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { ThemeService } from './theme.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
-import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
+import { layoutWorkGraph } from './work-graph-layout.ts';
 
 /**
- * F-160-T02 & F-160-T04: plain SVG dependency graph in swimlanes (SVG edges/lanes + native focusable HTML node
+ * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
  * buttons positioned on the same layout grid so axe measures exact WCAG AA contrast on every node) with critical path,
- * slack, text list fallback, node detail panel, and optional Eva skill-tree skin. Mirrors bricks `bx-work-graph`
+ * slack, node detail panel, and optional Eva skill-tree skin. Mirrors bricks `bx-work-graph`
  * contract and uses CSS tokens only so it swaps into `@voidbrain/bricks` cleanly when F-130-T18 lands.
  */
 @Component({
@@ -14,53 +27,6 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
   template: `
     <div class="wg-root" [attr.data-skin]="skin()">
       <div class="wg-bar">
-        <div class="wg-group" role="group" [attr.aria-label]="t().wgGroupLabel">
-          <span class="wg-bar-label">{{ t().wgGroupLabel }}</span>
-          <button
-            type="button"
-            class="wg-btn"
-            [class.active]="groupBy() === 'lane'"
-            [attr.aria-pressed]="groupBy() === 'lane'"
-            data-testid="wg-group-lane"
-            (click)="groupByChange.emit('lane')"
-          >
-            {{ t().wgGroupLane }}
-          </button>
-          <button
-            type="button"
-            class="wg-btn"
-            [class.active]="groupBy() === 'repo'"
-            [attr.aria-pressed]="groupBy() === 'repo'"
-            data-testid="wg-group-repo"
-            (click)="groupByChange.emit('repo')"
-          >
-            {{ t().wgGroupRepo }}
-          </button>
-        </div>
-
-        <div class="wg-group" role="group" [attr.aria-label]="t().wgViewDraw">
-          <button
-            type="button"
-            class="wg-btn"
-            [class.active]="display() === 'draw'"
-            [attr.aria-pressed]="display() === 'draw'"
-            data-testid="wg-view-draw"
-            (click)="display.set('draw')"
-          >
-            {{ t().wgViewDraw }}
-          </button>
-          <button
-            type="button"
-            class="wg-btn"
-            [class.active]="display() === 'text'"
-            [attr.aria-pressed]="display() === 'text'"
-            data-testid="wg-view-text"
-            (click)="display.set('text')"
-          >
-            {{ t().wgViewText }}
-          </button>
-        </div>
-
         <span class="wg-summary">
           {{ t().wgCriticalPath }}: <strong>{{ graph().totalHours }} {{ t().wgHours }}</strong>
           @if (graph().partial) {
@@ -72,7 +38,6 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
       @if (!graph().nodes.length) {
         <p class="wg-empty">{{ t().wgEmpty }}</p>
       } @else {
-        @if (display() === 'draw') {
           <div class="wg-canvas-wrap" data-testid="wg-svg-wrap">
             <div
               class="wg-stage"
@@ -81,69 +46,13 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
               [style.width.px]="layout().width"
               [style.height.px]="layout().height"
             >
-              <svg
+              <canvas
+                #edges
                 class="wg-svg"
                 aria-hidden="true"
                 [attr.width]="layout().width"
                 [attr.height]="layout().height"
-                [attr.viewBox]="'0 0 ' + layout().width + ' ' + layout().height"
-              >
-                <defs>
-                  <marker
-                    id="wg-arrow"
-                    viewBox="0 0 10 10"
-                    refX="8"
-                    refY="5"
-                    markerWidth="6"
-                    markerHeight="6"
-                    orient="auto-start-reverse"
-                  >
-                    <path d="M 0 1 L 10 5 L 0 9 z" class="wg-arrow-head" />
-                  </marker>
-                  <marker
-                    id="wg-arrow-crit"
-                    viewBox="0 0 10 10"
-                    refX="8"
-                    refY="5"
-                    markerWidth="6"
-                    markerHeight="6"
-                    orient="auto-start-reverse"
-                  >
-                    <path d="M 0 1 L 10 5 L 0 9 z" class="wg-arrow-crit" />
-                  </marker>
-                </defs>
-
-                @for (lane of layout().lanes; track lane.id) {
-                  <rect
-                    class="wg-lane-bg"
-                    x="4"
-                    [attr.y]="lane.y"
-                    [attr.width]="layout().width - 8"
-                    [attr.height]="lane.height"
-                    rx="6"
-                  />
-                }
-
-                @for (e of layout().edges; track e.edge.from + '->' + e.edge.to) {
-                  <path
-                    class="wg-edge"
-                    [class.critical]="e.critical"
-                    [attr.d]="e.path"
-                    [attr.marker-end]="e.critical ? 'url(#wg-arrow-crit)' : 'url(#wg-arrow)'"
-                  />
-                }
-              </svg>
-
-              @for (lane of layout().lanes; track lane.id) {
-                <span
-                  class="wg-lane"
-                  [attr.data-lane]="lane.id"
-                  [style.top.px]="lane.y + 8"
-                  [style.left.px]="14"
-                >
-                  {{ lane.label }}
-                </span>
-              }
+              ></canvas>
 
               @for (p of layout().nodes; track p.node.id; let idx = $index) {
                 <button
@@ -183,51 +92,16 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
                         }
                       </svg>
                     }
+                    <span class="wg-rank" [attr.aria-label]="t().wgRank + ' ' + p.rank">{{ p.rank }}</span>
                     <span class="wg-node-id">{{ p.node.id }}</span>
                   </span>
-                  <span class="wg-node-title">{{ p.node.title }}</span>
+                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">{{ shortTitle(p.node.title) }}</span>
+                  <span class="wg-sr">{{ p.node.title }}</span>
                   <span class="wg-node-meta">{{ nodeMeta(p.node) }}</span>
                 </button>
               }
             </div>
           </div>
-        }
-
-        <ul
-          class="wg-text-list"
-          [class.always-shown]="display() === 'text'"
-          data-testid="wg-text-list"
-        >
-          @for (n of graph().nodes; track n.id) {
-            <li
-              class="wg-text-row"
-              [class.critical]="n.onCriticalPath"
-              [class.selected]="selectedId() === n.id"
-              [attr.data-node-id]="n.id"
-              [attr.data-state]="n.state"
-            >
-              <button type="button" class="wg-row-btn" (click)="selectNode(n.id)">
-                <span class="wg-row-head">
-                  <strong>{{ n.id }}</strong>
-                  <span class="wg-state-word">{{ stateWord(n.state) }}</span>
-                  @if (n.onCriticalPath) {
-                    <span class="wg-crit-badge">{{ t().wgCritical }}</span>
-                  }
-                </span>
-                <span class="wg-row-title">{{ n.title }}</span>
-                <span class="wg-row-meta">
-                  {{ n.lane }} · {{ nodeMeta(n) }}
-                  @if (n.dependsOn.length) {
-                    · {{ t().wgDependsOn }}: {{ n.dependsOn.join(', ') }}
-                  }
-                  @if (n.unlocks.length) {
-                    · {{ t().wgUnlocks }}: {{ n.unlocks.join(', ') }}
-                  }
-                </span>
-              </button>
-            </li>
-          }
-        </ul>
       }
 
       @if (selectedNode(); as sel) {
@@ -351,44 +225,15 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
       position: relative;
     }
     .wg-svg {
+      position: absolute;
+      inset: 0 auto auto 0;
+      z-index: 0;
       display: block;
       pointer-events: none;
     }
-    .wg-lane-bg {
-      fill: var(--bg);
-      stroke: var(--border);
-      stroke-width: 1;
-    }
-    .wg-lane {
-      position: absolute;
-      background: var(--bg);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 4px;
-      max-width: 96px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .wg-edge {
-      fill: none;
-      stroke: var(--border);
-      stroke-width: 1.5;
-    }
-    .wg-edge.critical {
-      stroke: var(--accent);
-      stroke-width: 3;
-    }
-    .wg-arrow-head {
-      fill: var(--border);
-    }
-    .wg-arrow-crit {
-      fill: var(--accent);
-    }
     .wg-node-box {
       position: absolute;
+      z-index: 1;
       box-sizing: border-box;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -417,6 +262,18 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
       gap: 5px;
       min-width: 0;
     }
+    .wg-rank {
+      flex: 0 0 auto;
+      min-width: 18px;
+      padding: 0 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--panel2);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+    }
     .wg-node-id {
       font-size: 11px;
       font-weight: 700;
@@ -430,6 +287,14 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
       color: var(--text);
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .wg-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
       white-space: nowrap;
     }
     .wg-node-meta {
@@ -481,54 +346,6 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
     }
     .wg-root[data-skin='eva-skill-tree'] .wg-node[data-state='blocked'] .wg-glyph-mark {
       stroke: var(--warn);
-    }
-    .wg-text-list {
-      display: none;
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      gap: 6px;
-    }
-    .wg-text-list.always-shown {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .wg-text-row {
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--panel2);
-    }
-    .wg-text-row.critical {
-      border-color: var(--accent);
-      border-width: 2px;
-    }
-    .wg-row-btn {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      color: var(--text);
-      border: 0;
-      padding: 8px 10px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 3px;
-      cursor: pointer;
-    }
-    .wg-row-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-    }
-    .wg-row-title {
-      font-size: 14px;
-      overflow-wrap: anywhere;
-    }
-    .wg-row-meta {
-      font-size: 12px;
-      color: var(--muted);
-      overflow-wrap: anywhere;
     }
     .wg-state-word {
       font-size: 11px;
@@ -604,16 +421,6 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
     .wg-detail-link a {
       color: var(--accent);
     }
-    /* Phone width: automatically show text list instead of wide SVG drawing, zero horizontal overflow. */
-    @media (max-width: 640px) {
-      .wg-canvas-wrap {
-        display: none;
-      }
-      .wg-text-list {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
     @media (prefers-reduced-motion: reduce) {
       .wg-node-box {
         transition: none;
@@ -624,18 +431,57 @@ import { layoutWorkGraph, type WorkGraphGroupBy } from './work-graph-layout.ts';
 export class WorkGraphView {
   readonly graph = input.required<WorkGraphData>();
   readonly skin = input<'plain' | 'eva-skill-tree'>('plain');
-  readonly groupBy = input<WorkGraphGroupBy>('lane');
-  readonly groupByChange = output<WorkGraphGroupBy>();
+  /** F-164: the queue order (node ids, rank 1 first) the cards follow. */
+  readonly order = input<readonly string[]>([]);
   readonly nodeSelect = output<string>();
 
   protected readonly t = inject(Language).t;
-  protected readonly display = signal<'draw' | 'text'>('draw');
+  /** Cards per row: one on the phone (top to bottom), four on the Mac (left to right, then the next row). */
+  private readonly narrow = signal(typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches);
   protected readonly selectedId = linkedSignal<WorkGraphData, string>({
     source: this.graph,
     computation: (g, prev) => (prev?.value && g.nodes.some((n) => n.id === prev.value) ? prev.value : ''),
   });
-  protected readonly layout = computed(() => layoutWorkGraph(this.graph().nodes, this.graph().edges, this.groupBy()));
+  protected readonly layout = computed(() =>
+    layoutWorkGraph(this.graph().nodes, this.graph().edges, this.order(), this.narrow() ? 1 : 4),
+  );
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
+
+  private readonly edgesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('edges');
+  private readonly theme = inject(ThemeService);
+
+  constructor() {
+    // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
+    afterRenderEffect(() => {
+      const layout = this.layout();
+      this.theme.choice();
+      const canvas = this.edgesCanvas()?.nativeElement;
+      const ctx = canvas?.getContext('2d');
+      if (!canvas || !ctx) return;
+      const css = getComputedStyle(canvas);
+      const colour = {
+        plain: css.getPropertyValue('--border').trim(),
+        critical: css.getPropertyValue('--accent').trim(),
+      };
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const e of layout.edges) {
+        ctx.strokeStyle = ctx.fillStyle = e.critical ? colour.critical : colour.plain;
+        ctx.lineWidth = e.critical ? 3 : 1.5;
+        ctx.stroke(new Path2D(e.path));
+        const { x, y, dx, dy } = e.tip;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - dx * 7 - dy * 4, y - dy * 7 + dx * 4);
+        ctx.lineTo(x - dx * 7 + dy * 4, y - dy * 7 - dx * 4);
+        ctx.fill();
+      }
+    });
+    if (typeof matchMedia !== 'function') return;
+    const media = matchMedia('(max-width: 640px)');
+    const onChange = () => this.narrow.set(media.matches);
+    media.addEventListener('change', onChange);
+    inject(DestroyRef).onDestroy(() => media.removeEventListener('change', onChange));
+  }
 
   protected selectNode(id: string): void {
     if (!this.graph().nodes.some((n) => n.id === id)) return;
@@ -655,6 +501,11 @@ export class WorkGraphView {
     const stage = (ev.currentTarget as Element | null)?.closest('.wg-stage');
     const el = stage?.querySelector<HTMLButtonElement>(`[data-node-id="${CSS.escape(nextId)}"]`);
     el?.focus();
+  }
+
+  /** Cards sit 40 px apart in queue order: a title is cut to the card so its text never runs under the next card. */
+  protected shortTitle(title: string): string {
+    return title.length > 28 ? title.slice(0, 27).trimEnd() + '…' : title;
   }
 
   protected stateWord(state: WorkGraphNodeState): string {

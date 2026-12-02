@@ -1,0 +1,169 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import {
+  draftConflicts,
+  itemPrerequisites,
+  keepPrerequisites,
+  movedItem,
+  rankNodes,
+  reapplyDraft,
+  type RankInput,
+} from '../src/workshop-order.ts';
+import { layoutWorkGraph } from '../web/src/work-graph-layout.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+
+// Neutral invented graph: alpha:F-001 (two steps, T02 needs T01), alpha:F-002 needs beta:F-010's step,
+// beta:F-010 is listed last, gamma:F-020 is not in the order at all.
+const n = (id: string, dependsOn: string[] = [], state = 'available'): RankInput => ({
+  id,
+  repo: id.slice(0, id.indexOf(':')),
+  parent: id.replace(/-T\d+$/, ''),
+  state,
+  dependsOn,
+});
+const NODES: RankInput[] = [
+  n('alpha:F-001-T02', ['alpha:F-001-T01']),
+  n('alpha:F-001-T01'),
+  n('alpha:F-002-T01', ['beta:F-010-T01']),
+  n('beta:F-010-T01'),
+  n('gamma:F-020-T01'),
+];
+const ORDER = ['alpha:F-001', 'alpha:F-002', 'beta:F-010'];
+
+describe('F-164 one order for every view', () => {
+  it('ranks unranked records first, steps in dependency order, prerequisites pulled ahead', () => {
+    const ranked = rankNodes(NODES, ORDER);
+    assert.deepEqual(
+      ranked.map((r) => r.id),
+      ['gamma:F-020-T01', 'alpha:F-001-T01', 'alpha:F-001-T02', 'beta:F-010-T01', 'alpha:F-002-T01'],
+    );
+    assert.deepEqual(
+      ranked.map((r) => r.rank),
+      [1, 2, 3, 4, 5],
+    );
+    assert.equal(ranked[0]!.item, null);
+    assert.equal(ranked[3]!.item, 'beta:F-010');
+  });
+
+  it('a done prerequisite is not pulled ahead', () => {
+    const nodes = NODES.map((x) => (x.id === 'beta:F-010-T01' ? { ...x, state: 'done' } : x));
+    assert.deepEqual(
+      rankNodes(nodes, ORDER)
+        .map((r) => r.id)
+        .slice(-2),
+      ['alpha:F-002-T01', 'beta:F-010-T01'],
+    );
+  });
+
+  it('moving an item ahead of its prerequisite moves the prerequisite ahead too, and says why', () => {
+    const deps = itemPrerequisites(NODES, ORDER);
+    const prev = ['alpha:F-001', 'beta:F-010', 'alpha:F-002'];
+    const next = ['alpha:F-002', 'alpha:F-001', 'beta:F-010'];
+    assert.equal(movedItem(prev, next), 'alpha:F-002');
+    assert.deepEqual(keepPrerequisites(prev, next, 'alpha:F-002', deps), {
+      order: ['beta:F-010', 'alpha:F-002', 'alpha:F-001'],
+      moved: [{ ref: 'beta:F-010', because: 'alpha:F-002' }],
+    });
+  });
+
+  it('moving a prerequisite after what needs it moves the dependent after it', () => {
+    const deps = itemPrerequisites(NODES, ORDER);
+    const prev = ['beta:F-010', 'alpha:F-002', 'alpha:F-001'];
+    const next = ['alpha:F-002', 'alpha:F-001', 'beta:F-010'];
+    assert.equal(movedItem(prev, next), 'beta:F-010');
+    assert.deepEqual(keepPrerequisites(prev, next, 'beta:F-010', deps), {
+      order: ['alpha:F-001', 'beta:F-010', 'alpha:F-002'],
+      moved: [{ ref: 'alpha:F-002', because: 'beta:F-010' }],
+    });
+  });
+
+  it('a draft made on another base conflicts, and re-applying keeps its order and the new items', () => {
+    assert.equal(draftConflicts({ base: 'a'.repeat(64) }, 'b'.repeat(64)), true);
+    assert.equal(draftConflicts({ base: 'a'.repeat(64) }, 'a'.repeat(64)), false);
+    assert.deepEqual(reapplyDraft(['x:F-003', 'x:F-001', 'x:F-002'], ['x:F-001', 'x:F-004', 'x:F-003']), [
+      'x:F-003',
+      'x:F-001',
+      'x:F-004',
+    ]);
+  });
+
+  it('the graph is laid out by queue order: rank 1 first, then left to right and down', () => {
+    const full = (id: string, dependsOn: string[] = []): WorkGraphNode =>
+      ({
+        ...n(id, dependsOn),
+        stepId: id,
+        kind: 'step',
+        title: id,
+        lane: 'core',
+        onCriticalPath: false,
+      }) as unknown as WorkGraphNode;
+    const nodes = NODES.map((x) => full(x.id, x.dependsOn));
+    const edges = [
+      { from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', kind: 'dependsOn' },
+      { from: 'beta:F-010-T01', to: 'alpha:F-002-T01', kind: 'dependsOn' },
+    ] as never;
+    const order = rankNodes(NODES, ORDER).map((r) => r.id);
+    const wide = layoutWorkGraph(nodes, edges, order, 2);
+    assert.deepEqual(
+      wide.nodes.map((p) => p.node.id),
+      order,
+    );
+    assert.equal(wide.nodes[0]!.y, wide.nodes[1]!.y);
+    assert.ok(wide.nodes[1]!.x > wide.nodes[0]!.x);
+    assert.ok(wide.nodes[2]!.y > wide.nodes[0]!.y);
+    assert.equal(wide.edges.length, 2);
+    const phone = layoutWorkGraph(nodes, edges, order, 1);
+    assert.ok(phone.nodes.every((p, i) => i === 0 || p.y > phone.nodes[i - 1]!.y));
+  });
+});
+
+describe('F-164 the join: order draft through the HTTP API into SQLite', () => {
+  it('saves, reads back, refuses a malformed draft, and drops', async () => {
+    const store = new Store(':memory:');
+    const token = 's'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const call = async (method: string, body?: unknown) => {
+      const res = await fetch(origin + '/api/live-index/order/draft', {
+        method,
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+      return { status: res.status, data: (await res.json()) as { draft?: unknown; error?: string } };
+    };
+    try {
+      assert.deepEqual((await call('GET')).data, { draft: null });
+      const draft = {
+        refs: ['beta:F-010', 'alpha:F-002', 'alpha:F-001'],
+        base: 'c'.repeat(64),
+        moved: [{ ref: 'beta:F-010', because: 'alpha:F-002' }],
+      };
+      const saved = await call('PUT', draft);
+      assert.equal(saved.status, 200);
+      const read = (await call('GET')).data.draft as Record<string, unknown>;
+      assert.deepEqual(read.refs, draft.refs);
+      assert.deepEqual(read.moved, draft.moved);
+      assert.equal(read.base, draft.base);
+      assert.equal(typeof read.updated, 'string');
+      const bad = await call('PUT', {
+        refs: ['alpha:F-001'],
+        base: 'c'.repeat(64),
+        moved: [{ ref: 'x:F-9', because: 'y' }],
+      });
+      assert.equal(bad.status, 400);
+      const twice = await call('PUT', { refs: ['alpha:F-001', 'alpha:F-001'], base: 'c'.repeat(64) });
+      assert.equal(twice.status, 400);
+      assert.deepEqual((await call('DELETE')).data, { draft: null });
+      assert.deepEqual((await call('GET')).data, { draft: null });
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+});

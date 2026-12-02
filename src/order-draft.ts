@@ -1,0 +1,73 @@
+/**
+ * F-164: the Workshop's order draft in NERV's SQLite. Operational state, never a source of truth (workshop-v2.md,
+ * "Where state lives"): every reorder saves here at once, survives reloads and is shared between devices; "Commit
+ * order" sends it as one reorder PR behind the Orange card, and the draft is dropped once that PR is open.
+ */
+import type { DatabaseSync } from 'node:sqlite';
+import { parseReorderRequest } from './solution-order.ts';
+import type { OrderDraft } from './workshop-order.ts';
+
+export const ORDER_DRAFT_SCHEMA = `CREATE TABLE IF NOT EXISTS workshop_order_draft(
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  refs TEXT NOT NULL,
+  base TEXT NOT NULL,
+  moved TEXT NOT NULL,
+  updated TEXT NOT NULL)`;
+
+/** A draft body checked: the reorder's refs and base, and the moves made to keep it valid (refs of the list). */
+export function parseOrderDraft(value: unknown): { refs: string[]; base: string; moved: OrderDraft['moved'] } {
+  const v = value as Record<string, unknown> | null;
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Array.isArray(v) ||
+    Object.keys(v).some((k) => !['refs', 'base', 'moved'].includes(k))
+  )
+    throw new Error('An order draft takes refs, base and optional moved.');
+  const { refs, base } = parseReorderRequest({ refs: v.refs, base: v.base });
+  const inList = new Set(refs);
+  const moved: OrderDraft['moved'] = [];
+  if (v.moved !== undefined) {
+    if (!Array.isArray(v.moved) || v.moved.length > refs.length) throw new Error('moved must be a list of moves.');
+    for (const m of v.moved as unknown[]) {
+      const move = m as Record<string, unknown> | null;
+      if (!move || typeof move.ref !== 'string' || typeof move.because !== 'string')
+        throw new Error('moved must be a list of moves.');
+      if (!inList.has(move.ref) || !inList.has(move.because))
+        throw new Error('moved must name references of the list.');
+      moved.push({ ref: move.ref, because: move.because });
+    }
+  }
+  return { refs, base, moved };
+}
+
+export class OrderDraftStore {
+  private readonly db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    db.exec(ORDER_DRAFT_SCHEMA);
+  }
+
+  get(): OrderDraft | null {
+    const row = this.db.prepare('SELECT refs, base, moved, updated FROM workshop_order_draft WHERE id = 1').get() as
+      { refs: string; base: string; moved: string; updated: string } | undefined;
+    return row
+      ? { refs: JSON.parse(row.refs), base: row.base, moved: JSON.parse(row.moved), updated: row.updated }
+      : null;
+  }
+
+  save(input: unknown, now = new Date()): OrderDraft {
+    const { refs, base, moved } = parseOrderDraft(input);
+    this.db
+      .prepare(
+        'INSERT INTO workshop_order_draft(id, refs, base, moved, updated) VALUES(1, ?, ?, ?, ?) ' +
+          'ON CONFLICT(id) DO UPDATE SET refs = excluded.refs, base = excluded.base, moved = excluded.moved, updated = excluded.updated',
+      )
+      .run(JSON.stringify(refs), base, JSON.stringify(moved), now.toISOString());
+    return this.get()!;
+  }
+
+  drop(): void {
+    this.db.prepare('DELETE FROM workshop_order_draft WHERE id = 1').run();
+  }
+}
