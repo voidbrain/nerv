@@ -1,9 +1,28 @@
 import { ModelError, type CloudRoute } from './model.ts';
-import type { Recalled, Step, StepInput, Turn } from './misato.ts';
 /**
  * F-156-T02: what may go to the cloud route, by category, as the owner allows or denies it. Everything is denied unless
  * allowed, except the owner's own question. Applied before the cloud request is built; Casper never uses the cloud.
  */
+// Structural shapes of Misato's input, so the model settings (also built for the dashboard) never load the planner.
+interface Turn {
+  tainted?: boolean;
+}
+interface Step {
+  tool?: string;
+  result?: unknown;
+  tainted?: boolean;
+}
+interface Recalled {
+  kind?: 'summary';
+  tainted: boolean;
+}
+interface PlannerInput<T extends Turn> {
+  history: Step[];
+  clarification?: boolean;
+  memory?: Recalled[];
+  context?: T[];
+  cloudSummaries?: boolean;
+}
 export const CLOUD_CATEGORIES = [
   'question',
   'conversation',
@@ -34,7 +53,7 @@ function stepCategory(step: Step): CloudCategory {
   return step.tool?.startsWith('grover.') ? 'grover' : step.tainted ? 'tool-results-tainted' : 'tool-results';
 }
 /** The planner input with denied categories removed; refused when a denied tool result or the question is needed. */
-export function cloudStepInput(input: StepInput, cloud: CloudRoute | undefined): StepInput {
+export function cloudStepInput<I extends PlannerInput<Turn>>(input: I, cloud: CloudRoute | undefined): I {
   const refuse = (c: CloudCategory) => {
     throw new ModelError(
       `Cloud route refused: ${LABEL[c]} may not be sent to the cloud (nerv models cloud allow ${c}).`,
@@ -50,10 +69,9 @@ export function cloudStepInput(input: StepInput, cloud: CloudRoute | undefined):
   const conversation = cloudAllows(cloud, 'conversation');
   if (input.clarification && !conversation) refuse('conversation');
   const memory = (input.memory ?? []).filter(
-    (m: Recalled) =>
-      cloudAllows(cloud, m.kind === 'summary' ? 'memory-summaries' : 'memory-facts') && tainted(cloud, m),
+    (m) => cloudAllows(cloud, m.kind === 'summary' ? 'memory-summaries' : 'memory-facts') && tainted(cloud, m),
   );
-  const context = conversation ? (input.context ?? []).filter((t: Turn) => tainted(cloud, t)) : [];
+  const context = conversation ? (input.context ?? []).filter((t) => tainted(cloud, t)) : [];
   return {
     ...input,
     memory,
@@ -62,7 +80,7 @@ export function cloudStepInput(input: StepInput, cloud: CloudRoute | undefined):
   };
 }
 /** Earlier turns for a cloud consultant: none unless the conversation category is allowed. */
-export function cloudTurns(turns: Turn[], cloud: CloudRoute | undefined): Turn[] {
+export function cloudTurns<T extends Turn>(turns: T[], cloud: CloudRoute | undefined): T[] {
   return cloudAllows(cloud, 'conversation') ? turns.filter((t) => tainted(cloud, t)) : [];
 }
 /** `nerv models cloud categories`: each category and the owner's choice. */
