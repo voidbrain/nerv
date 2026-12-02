@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 365.75 h agent + 28 h owner across 394 open steps of 75 features and 64 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 366.25 h agent + 28 h owner across 395 open steps of 75 features and 64 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5053,7 +5053,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.25 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-076-T01 — Name the cause of each scattered CI failure of 2026-11-18 (Implemented; verification pending).
 
@@ -5068,7 +5068,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-076-t01"></a>B-076-T01 — Name the cause of each scattered CI failure of 2026-11-18 | 1.25 h | 1 h so far (stated) | 0.25 h | Implemented; verification pending | [PR #510](https://github.com/voidbrain/nerv/pull/510) opened; [PR #508](https://github.com/voidbrain/nerv/pull/508) headless bound; [PR #513](https://github.com/voidbrain/nerv/pull/513) watch bound; [PR #868](https://github.com/voidbrain/nerv/pull/868) F-016-T21 Windows gap; [PR #872](https://github.com/voidbrain/nerv/pull/872) tick check |
-| 🟢 Small | **Total** | 1.75 h | 1.25 h (2 of 3 steps recorded) | 0.25 h | 2 of 3 completed | |
+| 🟢 Small | <a id="b-076-t04"></a>B-076-T04 — F-013 runtime-load test: delivery budget from measured work, not a fixed wall clock | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | — |
+| 🟢 Small | **Total** | 2.25 h | 1.25 h (2 of 4 steps recorded) | 0.75 h | 2 of 4 completed | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -5086,7 +5087,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-076-T01: [PR #510](https://github.com/voidbrain/nerv/pull/510) opened; [PR #508](https://github.com/voidbrain/nerv/pull/508) headless bound; [PR #513](https://github.com/voidbrain/nerv/pull/513) watch bound; [PR #868](https://github.com/voidbrain/nerv/pull/868) F-016-T21 Windows gap; [PR #872](https://github.com/voidbrain/nerv/pull/872) tick check · B-076-T03: [PR #695](https://github.com/voidbrain/nerv/pull/695). [PR #540](https://github.com/voidbrain/nerv/pull/540) B-076-T01; [PR #510](https://github.com/voidbrain/nerv/pull/510); run 44259214063 attempt 2; [#736](https://github.com/voidbrain/nerv/pull/736); [#750](https://github.com/voidbrain/nerv/pull/750); [#758](https://github.com/voidbrain/nerv/pull/758); [#803](https://github.com/voidbrain/nerv/pull/803) runs 45796401539 and 45800646253 attempt 1; [#815](https://github.com/voidbrain/nerv/pull/815); [#864](https://github.com/voidbrain/nerv/pull/864); [#868](https://github.com/voidbrain/nerv/pull/868); [#872](https://github.com/voidbrain/nerv/pull/872) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915) |
+| PR / evidence | Steps: B-076-T01: [PR #510](https://github.com/voidbrain/nerv/pull/510) opened; [PR #508](https://github.com/voidbrain/nerv/pull/508) headless bound; [PR #513](https://github.com/voidbrain/nerv/pull/513) watch bound; [PR #868](https://github.com/voidbrain/nerv/pull/868) F-016-T21 Windows gap; [PR #872](https://github.com/voidbrain/nerv/pull/872) tick check · B-076-T03: [PR #695](https://github.com/voidbrain/nerv/pull/695). [PR #540](https://github.com/voidbrain/nerv/pull/540) B-076-T01; [PR #510](https://github.com/voidbrain/nerv/pull/510); run 44259214063 attempt 2; [#736](https://github.com/voidbrain/nerv/pull/736); [#750](https://github.com/voidbrain/nerv/pull/750); [#758](https://github.com/voidbrain/nerv/pull/758); [#803](https://github.com/voidbrain/nerv/pull/803) runs 45796401539 and 45800646253 attempt 1; [#815](https://github.com/voidbrain/nerv/pull/815); [#864](https://github.com/voidbrain/nerv/pull/864); [#868](https://github.com/voidbrain/nerv/pull/868); [#872](https://github.com/voidbrain/nerv/pull/872) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915); [#937](https://github.com/voidbrain/nerv/pull/937) |
 | Opened | 2026-11-18 |
 | Verification | Pending: the next-five-CI-runs count restarts after #911 (2026-12-02); one green run so far. |
 | Reviewed | 2026-12-02 |
