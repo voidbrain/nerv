@@ -5571,9 +5571,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-194-T01 — Dragging an item in the Order list does not show the item under the pointer (Planned).
+💻 **→** Next: merge on green CI; then the owner drags an item on the Mac and the phone.
 
 | | |
 |---|---|
@@ -5585,7 +5585,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-194-t01"></a>B-194-T01 — Dragging an item in the Order list does not show the item under the pointer | 0.75 h | 0 h | 0.75 h | Planned | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟢 Small | <a id="b-194-t01"></a>B-194-T01 — Dragging an item in the Order list does not show the item under the pointer | 0.75 h | 0 h | 0.75 h | Implemented; verification pending | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟢 Small | **Total** | 0.75 h | 0 h (0 of 1 steps recorded) | 0.75 h | 0 of 1 completed | |
 
 <details>
@@ -5595,7 +5595,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-194-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925) |
+| PR / evidence | Steps: B-194-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925); [#935](https://github.com/voidbrain/nerv/pull/935) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
