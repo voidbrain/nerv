@@ -5,8 +5,13 @@ import assert from 'node:assert/strict';
 import { liveIndexCharts } from '../src/live-index-charts.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
-const node = (id: string, repo: string, parent: string | null, kind: 'step' | 'record', state: WorkGraphNode['state']) =>
-  ({ id, repo, parent, kind, state }) as WorkGraphNode;
+const node = (
+  id: string,
+  repo: string,
+  parent: string | null,
+  kind: 'step' | 'record',
+  state: WorkGraphNode['state'],
+) => ({ id, repo, parent, kind, state }) as WorkGraphNode;
 
 test('records by state: a record takes its steps’ state (blocked, then available, then locked, done when all are)', () => {
   const charts = liveIndexCharts([

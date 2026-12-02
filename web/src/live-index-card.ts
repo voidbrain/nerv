@@ -1,4 +1,6 @@
+import { BxDonutChart, BxStackedBarChart, type ChartTone } from '@voidbrain/bricks/components';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { liveIndexCharts } from '../../src/live-index-charts.ts';
 import { liveIndexAgeMinutes, type LiveIndexGraphView, type LiveIndexView } from '../../src/live-index.ts';
 import {
   orderDepsFromGraph,
@@ -17,6 +19,13 @@ import type { WorkGraphGroupBy } from './work-graph-layout.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
+/** One tone per state in every chart; bricks adds a pattern per series, so states differ without colour too. */
+const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone> = {
+  available: 'accent',
+  blocked: 'warn',
+  locked: 'info',
+  done: 'ok',
+};
 
 /**
  * F-147 & F-160: the coordinator's live index on the dashboard: the owner's turn across every project (List view),
@@ -26,7 +35,7 @@ const READ_EVERY_MS = 5 * 60_000;
  */
 @Component({
   selector: 'nerv-live-index-card',
-  imports: [Panel, WorkGraphView, SortableList],
+  imports: [Panel, WorkGraphView, SortableList, BxDonutChart, BxStackedBarChart],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
       <span panel-meta class="meta">
@@ -70,6 +79,17 @@ const READ_EVERY_MS = 5 * 60_000;
           (click)="switchTab('order')"
         >
           {{ t().liTabOrder }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.active]="tab() === 'charts'"
+          [attr.aria-selected]="tab() === 'charts'"
+          data-testid="li-tab-charts"
+          (click)="switchTab('charts')"
+        >
+          {{ t().liTabCharts }}
         </button>
       </div>
 
@@ -228,6 +248,56 @@ const READ_EVERY_MS = 5 * 60_000;
             (groupByChange)="groupBy.set($event)"
           />
         }
+      } @else if (tab() === 'charts') {
+        <div role="status" aria-live="polite" data-testid="li-charts-status">
+          @switch (graphView()?.state) {
+            @case (undefined) {
+              <p class="meta">{{ graphProblem() || t().wgLoading }}</p>
+            }
+            @case ('offline') {
+              <p class="warn">{{ t().liOffline }}</p>
+              <p class="meta">{{ graphReason() }}</p>
+            }
+            @case ('failed') {
+              <p class="warn">{{ t().liFailed }} {{ graphReason() }}</p>
+            }
+            @case ('not-set-up') {
+              <p>{{ t().liNotSetUp }}</p>
+              <pre><code>{{ graphCommands() }}</code></pre>
+            }
+          }
+        </div>
+        @if (charts(); as c) {
+          <div class="charts" data-testid="li-charts">
+            <bx-donut-chart
+              [label]="t().liChartRecords"
+              [slices]="c.records"
+              [emptyText]="t().liChartEmpty"
+              [tableLabel]="t().liChartTable"
+              [legendLabel]="t().liChartLegend"
+              [sliceHeader]="t().liChartState"
+              [valueHeader]="t().liChartCount"
+              [shareHeader]="t().liChartShare"
+              [totalLabel]="t().liChartTotal"
+              [otherLabel]="t().liChartOther"
+            />
+            <bx-stacked-bar-chart
+              [label]="t().liChartSteps"
+              orientation="horizontal"
+              [categories]="c.repos"
+              [series]="c.steps"
+              [emptyText]="t().liChartEmpty"
+              [tableLabel]="t().liChartTable"
+              [legendLabel]="t().liChartLegend"
+              [categoryHeader]="t().liChartRepo"
+              [totalHeader]="t().liChartTotal"
+            />
+            <section class="chart-missing" aria-labelledby="li-chart-prs">
+              <h3 id="li-chart-prs">{{ t().liChartPrs }}</h3>
+              <p class="meta">{{ t().liChartPrsMissing }}</p>
+            </section>
+          </div>
+        }
       } @else {
         <div role="status" aria-live="polite" data-testid="li-order-status">
           @switch (orderView()?.state) {
@@ -285,6 +355,37 @@ const READ_EVERY_MS = 5 * 60_000;
     </nerv-panel>
   `,
   styles: `
+    /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
+    .charts {
+      display: grid;
+      gap: 16px;
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-surface-sunken: var(--bg);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+      --bx-info: var(--info);
+      --bx-blue: var(--blue);
+      --bx-green: var(--green);
+      --bx-orange: var(--orange);
+      --bx-chart-bg: var(--panel2);
+      --bx-chart-fg: var(--text);
+      --bx-chart-axis: var(--muted);
+      --bx-chart-grid: var(--border);
+      --bx-chart-border: var(--border);
+      --bx-disclosure-fg: var(--text);
+      --bx-control-fg: var(--text);
+    }
+    .chart-missing h3 {
+      margin: 0;
+    }
     h3 {
       margin: 12px 0 4px;
       font-size: 13px;
@@ -424,7 +525,7 @@ export class LiveIndexCard {
   private readonly theme = inject(ThemeService);
   protected readonly t = inject(Language).t;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
-  protected readonly tab = signal<'list' | 'graph' | 'order'>('list');
+  protected readonly tab = signal<'list' | 'graph' | 'order' | 'charts'>('list');
   protected readonly groupBy = signal<WorkGraphGroupBy>('lane');
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
@@ -472,6 +573,24 @@ export class LiveIndexCard {
     return (
       g.recordsWithoutSteps.length + g.missingEstimate.length + g.danglingPrerequisites.length + g.brokenChains.length
     );
+  });
+  /** F-149-T01: records by state (donut) and steps per repository by state (stacked bar), from the work graph read. */
+  protected readonly charts = computed(() => {
+    const gr = this.graphReady();
+    if (!gr) return null;
+    const t = this.t();
+    const word = {
+      done: t.wgStateDone,
+      available: t.wgStateAvailable,
+      locked: t.wgStateLocked,
+      blocked: t.wgStateBlocked,
+    };
+    const c = liveIndexCharts(gr.graph.nodes);
+    return {
+      records: c.records.map((r) => ({ label: word[r.state], value: r.value, tone: STATE_TONE[r.state] })),
+      repos: c.repos,
+      steps: c.steps.map((s) => ({ name: word[s.state], values: s.values, tone: STATE_TONE[s.state] })),
+    };
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));
   protected readonly reason = computed(() => {
@@ -525,9 +644,9 @@ export class LiveIndexCard {
     return ownerKind === 'decision' ? t.liDecision : ownerKind === 'both' ? t.liBoth : t.liProcedure;
   }
 
-  protected switchTab(next: 'list' | 'graph' | 'order'): void {
+  protected switchTab(next: 'list' | 'graph' | 'order' | 'charts'): void {
     this.tab.set(next);
-    if (next === 'graph' && !this.graphView()) void this.readGraph();
+    if ((next === 'graph' || next === 'charts') && !this.graphView()) void this.readGraph();
     if (next === 'order' && !this.orderView()) void this.readOrder();
   }
 
@@ -543,7 +662,7 @@ export class LiveIndexCard {
   /** Refresh reads the current tab; the periodic read (force false) never discards unsaved moves or a waiting card. */
   protected async refresh(force = true): Promise<void> {
     await this.read();
-    if (this.tab() === 'graph') await this.readGraph();
+    if (this.tab() === 'graph' || this.tab() === 'charts') await this.readGraph();
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();
