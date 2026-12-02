@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-167-T02",
+  "parent": "F-167",
+  "title": "Owner: switch the language from the header",
+  "goal": "It works as one setting",
+  "status": "planned",
+  "acceptance": [
+    "The owner switches to English and back from the header; Misato answers in the chosen language; recorded"
+  ],
+  "dependsOn": [
+    "F-167-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "ownerHours": 0.25
+  }
+}

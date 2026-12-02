@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-165-T02",
+  "parent": "F-165",
+  "title": "Services card, doctor section and a Misato read tool",
+  "goal": "The owner sees outages where they look",
+  "status": "planned",
+  "acceptance": [
+    "Read docs/STYLE-GUIDE.md first; bricks components; a card on /full and a doctor section list each service with its state and incident title and link; a read tool lets Misato answer in Italian and English; a join test across reader, API and card"
+  ],
+  "dependsOn": [
+    "F-165-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  }
+}

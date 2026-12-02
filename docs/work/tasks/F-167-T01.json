@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-167-T01",
+  "parent": "F-167",
+  "title": "Single saved language control in the header",
+  "goal": "One language setting everywhere",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-02 in chat",
+    "A committed failing test first; the header control calls the same validated API as Settings did; the page follows the saved language; the per-page switch and its state are removed (no dead code)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  }
+}

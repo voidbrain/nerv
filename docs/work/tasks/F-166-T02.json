@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-166-T02",
+  "parent": "F-166",
+  "title": "Summary tab with numbers and procedures",
+  "goal": "The owner sees each repository's state and what is due",
+  "status": "planned",
+  "acceptance": [
+    "A tab on the live index card: one row per repository with the numbers, then its procedures with due/overdue state and links (rendered docs open inside NERV); Italian and English; capitalized project names (F-168)"
+  ],
+  "dependsOn": [
+    "F-166-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  }
+}
