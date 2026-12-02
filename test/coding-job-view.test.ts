@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import {
+  codingJobWorktree,
+  findCodingJob,
+  insideWorktree,
+  readCodingJobView,
+  renderMarkdown,
+  validCodingJobId,
+  type GhRunner,
+} from '../src/coding-job-view.ts';
+
+const dirs: string[] = [];
+afterEach(() => {
+  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
+const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe' });
+
+/** A repository with a job worktree on coding/<jobId> that changed a source file and a Markdown file. */
+function makeJob(jobId = 'job-ab12cd34') {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-job-view-'));
+  dirs.push(root);
+  const repoPath = join(root, 'sample');
+  execFileSync('git', ['init', '-q', '-b', 'main', repoPath]);
+  git(repoPath, 'config', 'user.email', 'test@example.invalid');
+  git(repoPath, 'config', 'user.name', 'Test');
+  writeFileSync(join(repoPath, 'index.ts'), 'export const value = 1;\n');
+  git(repoPath, 'add', '.');
+  git(repoPath, 'commit', '-qm', 'init');
+  const worktree = codingJobWorktree(repoPath, jobId);
+  mkdirSync(join(root, 'sample.worktrees'), { recursive: true });
+  git(repoPath, 'worktree', 'add', '-q', '-b', `coding/${jobId}`, worktree);
+  writeFileSync(join(worktree, 'index.ts'), 'export const value = 2;\n');
+  mkdirSync(join(worktree, 'docs'));
+  writeFileSync(join(worktree, 'docs', 'notes.md'), '# Notes\n\nSee [site](https://example.invalid) **now**.\n');
+  git(worktree, 'add', '.');
+  git(worktree, 'commit', '-qm', 'change');
+  return { root, repoPath, worktree, jobId };
+}
+
+const fakeGh =
+  (calls: string[][]): GhRunner =>
+  (args) => {
+    calls.push(args);
+    return JSON.stringify({
+      number: 42,
+      state: 'OPEN',
+      url: 'https://github.invalid/o/r/pull/42',
+      statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }],
+      reviews: [{ author: { login: 'reviewer' }, state: 'COMMENTED', body: 'Looks fine' }],
+      comments: [{ author: { login: 'reviewer' }, body: 'One question' }],
+    });
+  };
+
+describe('F-090-T11 coding job view data', () => {
+  it('returns PR state, checks, comments, diff, rendered docs and the file tree, reading gh read-only', () => {
+    const { repoPath, jobId } = makeJob();
+    const calls: string[][] = [];
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId);
+    assert.ok(loc);
+    const view = readCodingJobView(loc, fakeGh(calls));
+    assert.equal(view.branch, `coding/${jobId}`);
+    assert.deepEqual(view.pr, { number: 42, state: 'OPEN', url: 'https://github.invalid/o/r/pull/42' });
+    assert.deepEqual(view.checks, [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }]);
+    assert.deepEqual(view.comments, [
+      { author: 'reviewer', state: 'COMMENTED', body: 'Looks fine' },
+      { author: 'reviewer', body: 'One question' },
+    ]);
+    assert.match(view.diff, /-export const value = 1;\n\+export const value = 2;/);
+    assert.deepEqual(view.changedFiles, ['docs/notes.md', 'index.ts']);
+    assert.equal(view.docs.length, 1);
+    assert.equal(view.docs[0].path, 'docs/notes.md');
+    assert.equal(
+      view.docs[0].html,
+      '<h1>Notes</h1>\n<p>See <a href="https://example.invalid" rel="noopener noreferrer">site</a> <strong>now</strong>.</p>',
+    );
+    assert.deepEqual(view.files, ['docs/notes.md', 'index.ts']);
+    // Only read-only gh commands.
+    assert.deepEqual(
+      calls.map((c) => c.slice(0, 2)),
+      [['pr', 'view']],
+    );
+  });
+
+  it('reports no PR when gh finds none', () => {
+    const { repoPath, jobId } = makeJob();
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    const view = readCodingJobView(loc, () => {
+      throw new Error('no pull requests found for branch');
+    });
+    assert.equal(view.pr, null);
+    assert.deepEqual(view.checks, []);
+    assert.deepEqual(view.comments, []);
+  });
+
+  it('rejects invalid job ids, including path traversal', () => {
+    for (const bad of ['', '../x', 'job/../../etc', 'JOB', 'a b', '.hidden', 'x'.repeat(80)])
+      assert.equal(validCodingJobId(bad), false, bad);
+    assert.equal(validCodingJobId('job-ab12cd34'), true);
+    assert.equal(validCodingJobId('f-090-t11-ab12cd34'), true);
+    assert.throws(() => findCodingJob([], '../x'), /job id/);
+  });
+
+  it('returns undefined for a job with no worktree', () => {
+    const { repoPath } = makeJob();
+    assert.equal(findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], 'job-00000000'), undefined);
+  });
+
+  it('keeps paths inside the worktree, through symlinks too', () => {
+    const { root, worktree } = makeJob();
+    assert.equal(insideWorktree(worktree, 'docs/notes.md'), true);
+    assert.equal(insideWorktree(worktree, '../sample/index.ts'), false);
+    assert.equal(insideWorktree(worktree, '/etc/hosts'), false);
+    writeFileSync(join(root, 'outside.md'), '# secret\n');
+    symlinkSync(join(root, 'outside.md'), join(worktree, 'link.md'));
+    assert.equal(insideWorktree(worktree, 'link.md'), false);
+  });
+
+  it('does not render a changed Markdown file that links outside the worktree', () => {
+    const { root, repoPath, worktree, jobId } = makeJob();
+    writeFileSync(join(root, 'outside.md'), '# outside\n');
+    symlinkSync(join(root, 'outside.md'), join(worktree, 'link.md'));
+    git(worktree, 'add', '.');
+    git(worktree, 'commit', '-qm', 'link');
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    const view = readCodingJobView(loc, fakeGh([]));
+    assert.deepEqual(
+      view.docs.map((d) => d.path),
+      ['docs/notes.md'],
+    );
+  });
+});
+
+describe('F-090-T11 sanitised Markdown', () => {
+  it('escapes raw HTML, event handlers and script', () => {
+    const html = renderMarkdown('<script>alert(1)</script>\n\n<img src=x onerror="alert(1)">');
+    assert.doesNotMatch(html, /<script|<img/i);
+    assert.match(html, /&lt;script&gt;/);
+  });
+
+  it('drops javascript: and data: link targets', () => {
+    const html = renderMarkdown('[a](javascript:alert(1)) [b](JaVaScRiPt:x) [c](data:text/html,x) [d](" onclick="x)');
+    assert.doesNotMatch(html, /href="(javascript|data)/i);
+    assert.doesNotMatch(html, /<a [^>]*onclick/i);
+    assert.doesNotMatch(html, /href="[^"]*"[^>]*"/);
+  });
+
+  it('renders headings, lists, code and inline code', () => {
+    assert.equal(
+      renderMarkdown('## Title\n\n- one\n- `two`\n\n```\n<b>x</b>\n```'),
+      '<h2>Title</h2>\n<ul><li>one</li><li><code>two</code></li></ul>\n<pre><code>&lt;b&gt;x&lt;/b&gt;</code></pre>',
+    );
+  });
+});
+
+describe('F-090-T11 GET /api/coding/jobs/:id', () => {
+  it('needs auth, rejects invalid ids, 404s unknown jobs and returns the view', async () => {
+    const { makeServer } = await import('../src/server.ts');
+    const { Store } = await import('../src/store.ts');
+    const { repoPath, jobId } = makeJob();
+    const repos = [{ localPath: repoPath, defaultBranch: 'main' }];
+    const store = Object.assign(new Store(':memory:'), {
+      codingJobView: (id: string) => {
+        const loc = findCodingJob(repos, id);
+        return loc ? readCodingJobView(loc, fakeGh([])) : undefined;
+      },
+    });
+    const token = 'c'.repeat(32);
+    const srv = makeServer(store, token);
+    await new Promise<void>((done) => srv.listen(0, '127.0.0.1', done));
+    try {
+      const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}/api/coding/jobs/`;
+      const get = (id: string, auth = true) =>
+        fetch(base + id, auth ? { headers: { Authorization: 'Bearer ' + token } } : {});
+      assert.equal((await get(jobId, false)).status, 401);
+      assert.equal((await get('..%2F..%2Fetc')).status, 400);
+      assert.equal((await get('job-00000000')).status, 404);
+      const res = await get(jobId);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { pr: { number: number }; files: string[] };
+      assert.equal(body.pr.number, 42);
+      assert.deepEqual(body.files, ['docs/notes.md', 'index.ts']);
+    } finally {
+      await new Promise<void>((done) => srv.close(() => done()));
+    }
+  });
+});
