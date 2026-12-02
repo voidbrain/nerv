@@ -42,5 +42,11 @@
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 905,
+      "note": "fix"
+    }
   ]
 }
