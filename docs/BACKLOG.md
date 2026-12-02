@@ -5533,9 +5533,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-193-T01 — A failed approved action shows only the Sync Ratio, not why it failed (Planned).
+💻 **→** Next: merge on green CI; then the owner re-checks a failed reorder in the Order tab.
 
 | | |
 |---|---|
@@ -5547,7 +5547,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-193-t01"></a>B-193-T01 — A failed approved action shows only the Sync Ratio, not why it failed | 1 h | 0 h | 1 h | Planned | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟢 Small | <a id="b-193-t01"></a>B-193-T01 — A failed approved action shows only the Sync Ratio, not why it failed | 1 h | 0 h | 1 h | Implemented; verification pending | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
 
 <details>
@@ -5557,7 +5557,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-193-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925) |
+| PR / evidence | Steps: B-193-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925); [#934](https://github.com/voidbrain/nerv/pull/934) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |

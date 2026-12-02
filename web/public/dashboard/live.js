@@ -481,7 +481,7 @@
   window.decide = async function (apId, decision) {
     const payload = decision === "use-fix" ? { decision: "approve", useSuggestedFix: true } : { decision };
     const effective = decision === "use-fix" ? "approve" : decision;
-    try { const r = await api("approvals/" + apId, { method:"POST", body:JSON.stringify(payload) }); log("Owner " + effective + " · " + r.decision + (r.error ? " · " + r.error : ""), effective === "approve" ? "ok" : "danger", null, "you"); }
+    try { const r = await api("approvals/" + apId, { method:"POST", body:JSON.stringify(payload) }); log("Owner " + effective + " · " + r.decision + (r.failure ? " · It failed: " + r.failure.en.reason + " " + r.failure.en.next : r.error ? " · " + r.error : ""), effective === "approve" && !r.error ? "ok" : "danger", null, "you"); }
     catch (e) { log("Decision failed: " + e.message, "danger"); }
     poll();
   };
