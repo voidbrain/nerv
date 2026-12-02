@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 3 | 1 | 7 | 4 |
+| **This week** | 4 | 1 | 10 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 70 | 60 |
+| **Open** | 71 | 63 |
 | **Require Human 🧑** | 19 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 328.5 h agent + 26.75 h owner across 368 open steps of 70 features and 60 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 346 h agent + 27.5 h owner across 380 open steps of 71 features and 63 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4384,6 +4384,52 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-164"></a>[✨ F-164](#top)
+
+**Workshop v2: categories and areas, select-and-prioritise on the graph, work in progress, collapsible views, critical-path tree, area minimap**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 15 h agent + 0.75 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-164-T01 — Design: categories, areas, priority on the graph, in progress, views (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-02 in chat, after using the Workshop (F-160): reordering only in a separate Order tab is tedious; tasks should show their category (code, procedure, research, owner check, night run, …) and their area (for nerv for example "useful AI assistant", integrations with openbando, Grover, hobo; every step mapped, unrelated or minor ones to a misc area, reflecting each project's roadmap); select tasks by clicking (several, across rows and columns) and ask to prioritise them; show which tasks are being worked on; collapsible columns or lanes with a short recap; a minimap of areas only; for the critical path, maybe a tree of cards instead of (or besides) the matrix, with blocked parts compacted and expandable. |
+| **Reproduce** | The Workshop graph is read-only, shows no category, area or in-progress state, and has one matrix layout. |
+| **Check** | An owner-approved design, then: category and area on every step (derived where possible, misc otherwise) served by the coordinator; multi-select on the graph and "prioritise these" through the same approval card as the Order tab; an in-progress marker; collapsible columns and lanes with recaps; a tree view of the critical path with compact and expand; an area minimap; the owner's check on the Mac and the phone. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-164-t01"></a>F-164-T01 — Design: categories, areas, priority on the graph, in progress, views | 1.5 h | 0 h | 1.5 h | Planned | — | [F-164-T02](#f-164-t02) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟢 Small | <a id="f-164-t02"></a>F-164-T02 — Owner: approve the Workshop v2 design | — | 0 h | 0.25 h owner | Planned | [F-164-T01](#f-164-t01) | [F-164-T03](#f-164-t03) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟡 Medium | <a id="f-164-t03"></a>F-164-T03 — Data: category, area and in-progress per step, from the coordinator | 2 h | 0 h | 2 h | Planned | [F-164-T02](#f-164-t02) | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T08](#f-164-t08) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟡 Medium | <a id="f-164-t04"></a>F-164-T04 — Select several steps on the graph and prioritise them | 3 h | 0 h | 3 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟡 Medium | <a id="f-164-t05"></a>F-164-T05 — Show the steps being worked on | 1.5 h | 0 h | 1.5 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟡 Medium | <a id="f-164-t06"></a>F-164-T06 — Collapsible columns and lanes with a recap | 2 h | 0 h | 2 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟡 Medium | <a id="f-164-t07"></a>F-164-T07 — Critical path as a tree of cards, with blocked parts compacted | 3 h | 0 h | 3 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟡 Medium | <a id="f-164-t08"></a>F-164-T08 — Area minimap | 2 h | 0 h | 2 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟢 Small | <a id="f-164-t09"></a>F-164-T09 — Owner: Workshop v2 check on the Mac and the phone | — | 0 h | 0.5 h owner | Planned | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T08](#f-164-t08) | — | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟣 Very large | **Total** | 15 h (7 of 9 steps) | 0 h (0 of 9 steps recorded) | 15 h agent + 0.75 h owner | 0 of 9 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-164.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-164-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T02: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T03: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T04: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T05: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T06: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T07: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T08: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T09: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
 ### <a id="f-126"></a>[✨ F-126](#top)
 
 **Evaluate gemma4:26b as the local chat model instead of gemma4:12b**
@@ -5278,6 +5324,120 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | — (branch `fix/b-191-goal-options`); [#924](https://github.com/voidbrain/nerv/pull/924) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-192"></a>[🐞 B-192](#top)
+
+**A reorder PR cannot be pushed from the service: the coordinator push guard hook finds no node**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-192-T01 — A reorder PR cannot be pushed from the service: the coordinator push guard hook finds no node (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-02, sortie S-A433 (owner reordered nerv:F-005 and F-016 in the Order tab, approved the Orange card): `solution.reorder_pr` failed at `git push` because the coordinator checkout's pre-push hook (the harness push guard, `tools/guard.mjs`) runs `node`, and the launchd service's PATH has no node (`pre-push: line 3: exec: node: not found`). |
+| **Reproduce** | Approve a reorder from the Order tab on a base whose service PATH lacks Homebrew's node; the action fails at push. |
+| **Check** | Git commands NERV runs for PRs (reorder, coding.push_pr, harness jobs) see NERV's own node (process.execPath's directory) first on PATH, so repository hooks run; a hook that still refuses is shown as its reason. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-192-t01"></a>B-192-T01 — A reorder PR cannot be pushed from the service: the coordinator push guard hook finds no node | 0.75 h | 0 h | 0.75 h | Planned | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟢 Small | **Total** | 0.75 h | 0 h (0 of 1 steps recorded) | 0.75 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-192.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-192-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-193"></a>[🐞 B-193](#top)
+
+**A failed approved action shows only the Sync Ratio, not why it failed**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-193-T01 — A failed approved action shows only the Sync Ratio, not why it failed (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-02, S-A433: after the owner approved the reorder card, the action failed (push refused), but the dashboard showed only "Sync Ratio 90%" as feedback; the failure reason was only in the sortie events. |
+| **Reproduce** | Approve an action that then fails (for example the reorder above); the card and the panel do not say it failed or why. |
+| **Check** | A failed approved action shows, where the owner approved it (the card, the Order tab), that it failed, a plain-words reason (Italian and English) and what to do next; no backlog IDs in the text. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-193-t01"></a>B-193-T01 — A failed approved action shows only the Sync Ratio, not why it failed | 1 h | 0 h | 1 h | Planned | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-193.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-193-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-194"></a>[🐞 B-194](#top)
+
+**Dragging an item in the Order list does not show the item under the pointer**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-194-T01 — Dragging an item in the Order list does not show the item under the pointer (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-02, owner: when dragging an element in the live index card's Order tab, the dragged item is not visible while it moves. |
+| **Reproduce** | Open the Order tab and drag an item with the mouse or a finger. |
+| **Check** | While dragging, the item (or a clear ghost of it) follows the pointer and the drop position is shown; keyboard reordering keeps working; works on the phone. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-194-t01"></a>B-194-T01 — Dragging an item in the Order list does not show the item under the pointer | 0.75 h | 0 h | 0.75 h | Planned | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟢 Small | **Total** | 0.75 h | 0 h (0 of 1 steps recorded) | 0.75 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-194.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-194-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |

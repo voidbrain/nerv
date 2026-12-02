@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-164-T06",
+  "parent": "F-164",
+  "title": "Collapsible columns and lanes with a recap",
+  "goal": "A large graph stays readable",
+  "status": "planned",
+  "acceptance": [
+    "Collapse a column or lane into one block with counts and hours (agent, owner) and owner checks; expand on click or key; state remembered per viewer"
+  ],
+  "dependsOn": [
+    "F-164-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 925,
+      "note": "plan"
+    }
+  ]
+}
