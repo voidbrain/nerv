@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { UsageObservation } from './model-usage.ts';
-const accounting = new AsyncLocalStorage<{ observation: UsageObservation | null }>();
+import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
+import { cloudBudgetRefusal, type CloudSpend } from './cloud-budget.ts';
+import { cloudAllows, cloudStepInput, cloudTurns } from './cloud-privacy.ts';
+const accounting = new AsyncLocalStorage<{ observation: UsageObservation | null; cloudSpend?: CloudSpend }>();
 // F-148-T02: who a model call thinks for (pilot, role, sortie); run() adds the model and marks the call in `thinking`.
 const thinkingFor = new AsyncLocalStorage<Omit<ThinkingStart, 'model'>>();
 import { connect } from 'node:net';
@@ -38,6 +42,7 @@ import {
   type RemoteOffer,
   type Recalled,
   type Step,
+  type StepInput,
   type ToolDoc,
   type Turn,
 } from './misato.ts';
@@ -53,6 +58,7 @@ import { ThinkingRegistry, type ThinkingStart } from './thinking.ts';
 const home = process.argv[2];
 let models: Models = {};
 let key: string | undefined;
+let prices: Price[] = [];
 let timeZone = 'Europe/Rome';
 let language: 'it' | 'en' = 'en';
 let personas: PersonaConfig = defaultPersonas;
@@ -76,6 +82,11 @@ function load(): { error?: string; kept?: boolean } {
     language = config.language;
     personas = config.personas ?? defaultPersonas;
     key = nextKey;
+    try {
+      prices = parsePrices(JSON.parse(readFileSync(join(home, 'model-prices.json'), 'utf8')));
+    } catch {
+      prices = []; // F-156: missing or invalid snapshots leave the cost unknown, so the cloud route refuses.
+    }
     configError = undefined;
     loaded = true;
     return {};
@@ -107,6 +118,10 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
       },
     });
   }
+  // F-156: the monthly limit is checked before each cloud call; a refusal is a failure, never another route.
+  const refusal =
+    route === 'cloud' && m.cloud && cloudBudgetRefusal(m.cloud, accounting.getStore()?.cloudSpend, prices);
+  if (refusal) throw new ModelError(refusal);
   const modelName = route === 'local' ? m.local?.model : m.cloud?.model;
   const lease = modelName ? await modelBudget.acquire(modelName) : undefined;
   // Marked once the model's turn comes (waiting for a free slot is not thinking); the finally clears it however it ends.
@@ -172,7 +187,11 @@ process.on('message', (value: unknown) => {
       'consultant.advise',
       'instrumentality.digest',
     ].includes(method);
-    const context: { observation: UsageObservation | null } = { observation: null };
+    const context: { observation: UsageObservation | null; cloudSpend?: CloudSpend } = { observation: null };
+    if ('cloudSpend' in params) {
+      context.cloudSpend = params.cloudSpend as CloudSpend;
+      delete params.cloudSpend;
+    }
     const execute = async () => {
       if (method === 'runtime.ping')
         return {
@@ -191,7 +210,10 @@ process.on('message', (value: unknown) => {
       if (method === 'model.complete') {
         if (configError) throw new RpcFault(-32010, configError);
         try {
-          return await run(params as unknown as Ask, models);
+          const ask = params as unknown as Ask;
+          if (selectRoute(ask, models, !!key) === 'cloud' && !cloudAllows(models.cloud, 'question'))
+            throw new ModelError("Cloud route refused: the owner's question may not be sent to the cloud.");
+          return await run(ask, models);
         } catch (e) {
           throw new RpcFault(-32010, e instanceof ModelError ? e.message : 'Model route failed.');
         }
@@ -229,30 +251,36 @@ process.on('message', (value: unknown) => {
           : filterToolsByIntent(catalogue, domains);
         // F-113-T02: subjects the planner has not read yet go in as one line each; tools.read returns their docs.
         const { tools, index: subjects } = compactToolCatalogue(offered, params.history as Step[]);
-        const ask = misatoAsk(
-          {
-            ...(params.clarification === true ? { clarification: true } : {}),
-            request: params.request as string,
-            history: params.history as Step[],
-            tools,
-            ...(subjects.length ? { subjects } : {}),
-            // B-143: "now" is when the owner asked, so "in 2 minutes" never drifts with the time each step takes.
-            now:
-              typeof params.requestedAt === 'string' && Number.isFinite(Date.parse(params.requestedAt))
-                ? new Date(params.requestedAt).toISOString()
-                : new Date().toISOString(),
-            timeZone,
-            ...(params.context ? { context: params.context as Turn[] } : {}),
-            ...(params.memory ? { memory: params.memory as Recalled[] } : {}),
-            ...(Array.isArray(params.reminders) ? { reminders: params.reminders as ExistingReminder[] } : {}),
-            ...(Array.isArray(params.bases) ? { bases: params.bases as { id: string; name: string }[] } : {}),
-            ...(typeof params.advice === 'string' ? { advice: params.advice } : {}),
-            ...(params.language === 'it' || params.language === 'en' ? { language: params.language } : {}),
-            personaName: personas.enabled ? personas.names.misato : null,
-            ...(skill ? { skill } : {}),
-          },
-          route,
-        );
+        const stepInput: StepInput = {
+          ...(params.clarification === true ? { clarification: true } : {}),
+          request: params.request as string,
+          history: params.history as Step[],
+          tools,
+          ...(subjects.length ? { subjects } : {}),
+          // B-143: "now" is when the owner asked, so "in 2 minutes" never drifts with the time each step takes.
+          now:
+            typeof params.requestedAt === 'string' && Number.isFinite(Date.parse(params.requestedAt))
+              ? new Date(params.requestedAt).toISOString()
+              : new Date().toISOString(),
+          timeZone,
+          ...(params.context ? { context: params.context as Turn[] } : {}),
+          ...(params.memory ? { memory: params.memory as Recalled[] } : {}),
+          ...(Array.isArray(params.reminders) ? { reminders: params.reminders as ExistingReminder[] } : {}),
+          ...(Array.isArray(params.bases) ? { bases: params.bases as { id: string; name: string }[] } : {}),
+          ...(typeof params.advice === 'string' ? { advice: params.advice } : {}),
+          ...(params.language === 'it' || params.language === 'en' ? { language: params.language } : {}),
+          personaName: personas.enabled ? personas.names.misato : null,
+          ...(skill ? { skill } : {}),
+        };
+        // F-156-T02: on the cloud route only the categories the owner allows; a needed denied one refuses the call.
+        let ask = misatoAsk(stepInput, route);
+        if (ask.route === 'cloud') {
+          try {
+            ask = misatoAsk(cloudStepInput(stepInput, models.cloud), route);
+          } catch (e) {
+            return { error: e instanceof ModelError ? e.message : 'Model route failed.' };
+          }
+        }
         const promptMetrics = measureMisatoPrompt(ask, tools, subjects);
         try {
           const on =
@@ -311,9 +339,12 @@ process.on('message', (value: unknown) => {
         } else {
           on = forRole(models, 'consultant');
         }
+        if (askRoute === 'cloud' && !cloudAllows(models.cloud, 'question'))
+          return { advice: null, error: "Cloud route refused: the owner's question may not be sent to the cloud." };
+        const turns = (params.context as Turn[] | undefined) ?? [];
         const baseAsk = consultantAsk(
           params.request as string,
-          (params.context as Turn[] | undefined) ?? [],
+          askRoute === 'cloud' ? cloudTurns(turns, models.cloud) : turns,
           pilot,
           (params.bases as { id: string; name: string }[] | undefined) ?? [],
           (params.tools as { name: string; about: string }[] | undefined) ?? [],
@@ -341,6 +372,12 @@ process.on('message', (value: unknown) => {
         const route =
           models.roles?.misato?.route ?? (models.local ? 'local' : models.cloud?.enabled ? 'cloud' : undefined);
         if (!route) return { error: "No model route for Instrumentality (it uses Misato's)." };
+        // F-156-T02: the digest reads whole conversations; on the cloud route only when the owner allows them.
+        if (route === 'cloud' && !cloudAllows(models.cloud, 'conversation'))
+          return {
+            error:
+              'Cloud route refused: conversations may not be sent to the cloud (nerv models cloud allow conversation).',
+          };
         try {
           const reply = await run(
             digestAsk(params.exchanges as Exchange[], language, route),

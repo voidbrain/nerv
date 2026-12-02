@@ -1,6 +1,7 @@
 #!/usr/bin/env -S node --use-system-ca
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
+import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
 
@@ -1000,18 +1001,32 @@ try {
       }
       case 'coding-job': {
         if (!args[0] || !args[1] || !args[2]) {
-          throw new Error('Usage: nerv coding-job <repoId> <jobId> <allowlist.json>');
+          throw new Error(
+            'Usage: nerv coding-job <repoId> <jobId> <allowlist.json> [prompt] [--agent claude|codex|opencode] [--model M]',
+          );
         }
         const allowlist = JSON.parse(readFileSync(resolve(args[2]), 'utf8')) as AllowedCodingRepo[];
+        // F-090-T06: --agent claude|codex|opencode binds a real headless agent (docs/decisions/coding-jobs.md).
+        const agent = flag('--agent');
+        if (agent !== undefined && agent !== 'claude' && agent !== 'codex' && agent !== 'opencode') {
+          throw new Error('--agent must be claude, codex or opencode');
+        }
+        const model = flag('--model');
         const res = await runCodingJobInWorktree(
-          { repoId: args[0], jobId: args[1], prompt: args[3] ?? '' },
+          { repoId: args[0], jobId: args[1], prompt: args[3]?.startsWith('--') ? '' : (args[3] ?? '') },
           allowlist,
-          async () => ({
-            testPassed: false,
-            testSummary: 'No live coding-agent runner bound in CLI.',
-            tokens: 0,
-            costUsd: 0,
-          }),
+          agent
+            ? createAgentRunner(agent, {
+                timeoutMs: 30 * 60_000,
+                maxBudgetUsd: 2,
+                ...(model !== undefined ? { model } : {}),
+              })
+            : async () => ({
+                testPassed: false,
+                testSummary: 'No live coding-agent runner bound in CLI (use --agent).',
+                tokens: 0,
+                costUsd: 0,
+              }),
         );
         console.log(JSON.stringify(res, null, 2));
         break;

@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import type { UsageObservation } from './model-usage.ts';
+import { CLOUD_CATEGORIES, type CloudCategories } from './cloud-privacy.ts';
 import {
   completeAnthropicCompatible,
   completeOpenAICompatible,
@@ -38,6 +39,12 @@ export interface CloudRoute {
   provider: 'anthropic';
   model: string;
   enabled: boolean;
+  /** F-156: the monthly limit in euros; without one every cloud call is refused. */
+  monthlyLimitEur?: number;
+  /** F-156: the owner's rate to turn USD price snapshots into euros. */
+  eurPerUsd?: number;
+  /** F-156-T02: the owner's allow or deny per data category; unset means deny, except the owner's question. */
+  categories?: CloudCategories;
 }
 export interface RemoteInferenceEndpoint {
   baseId: string;
@@ -291,17 +298,39 @@ export function validateModels(value: unknown): Models {
     if (
       !c ||
       typeof c !== 'object' ||
-      Object.keys(c).some((k) => !['provider', 'model', 'enabled'].includes(k)) ||
+      Object.keys(c).some(
+        (k) => !['provider', 'model', 'enabled', 'monthlyLimitEur', 'eurPerUsd', 'categories'].includes(k),
+      ) ||
       c.provider !== 'anthropic' ||
       typeof c.enabled !== 'boolean' ||
       (c.model !== undefined && (typeof c.model !== 'string' || !c.model || c.model.length > 200))
     )
       throw new Error('Invalid models.cloud: provider "anthropic" and enabled are required.');
+    const amount = (x: unknown, max: number) => typeof x === 'number' && Number.isFinite(x) && x > 0 && x <= max;
+    if (c.monthlyLimitEur !== undefined && !amount(c.monthlyLimitEur, 100000))
+      throw new Error('Invalid models.cloud.monthlyLimitEur: euros, more than 0 and at most 100000.');
+    if (c.eurPerUsd !== undefined && !amount(c.eurPerUsd, 100))
+      throw new Error('Invalid models.cloud.eurPerUsd: euros per US dollar, more than 0 and at most 100.');
     out.cloud = {
       provider: 'anthropic',
       model: (c.model as string | undefined) ?? 'claude-opus-5-5',
       enabled: c.enabled,
+      ...(c.monthlyLimitEur !== undefined ? { monthlyLimitEur: c.monthlyLimitEur as number } : {}),
+      ...(c.eurPerUsd !== undefined ? { eurPerUsd: c.eurPerUsd as number } : {}),
     };
+    if (c.categories !== undefined) {
+      const k = c.categories as Record<string, unknown>;
+      if (
+        !k ||
+        typeof k !== 'object' ||
+        Array.isArray(k) ||
+        Object.entries(k).some(
+          ([name, v]) => !(CLOUD_CATEGORIES as readonly string[]).includes(name) || (v !== 'allow' && v !== 'deny'),
+        )
+      )
+        throw new Error(`Invalid models.cloud.categories: allow or deny for ${CLOUD_CATEGORIES.join(', ')}.`);
+      out.cloud.categories = { ...(k as CloudCategories) };
+    }
   }
   if (v.roles !== undefined) {
     const r = v.roles as Record<string, unknown>;
