@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-180-T02",
+  "parent": "B-180",
+  "title": "Owner: Mark as read stops the Telegram fallback on the deployed dashboard",
+  "goal": "The covered delivery no longer reaches the Telegram fallback after Mark as read",
+  "status": "planned",
+  "acceptance": [
+    "On NERV-01 after the lifecycle update installs #869, with push-first and the Telegram fallback enabled: deliver a reminder so it shows in the dashboard's While you were away panel, choose Mark as read, then wait past the fallback deadline. Expected: the covered reminder no longer arrives through Telegram; a reminder outside the panel still does. Reply ok or what still arrives"
+  ],
+  "dependsOn": [
+    "B-180-T01"
+  ],
+  "resources": [
+    "docs/work/records/B-180.md",
+    "docs/acceptance/b180-t02-mark-read-live.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral invented reminder text only; no endpoints, tokens or personal data in Git.",
+  "validation": [
+    "Owner check, recorded in B-180 Verification"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-02: one reminder, one Mark as read, one wait on the base. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "ownerLink": "docs/acceptance/b180-t02-mark-read-live.md"
+}
