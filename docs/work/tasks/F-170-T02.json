@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-170-T02",
+  "parent": "F-170",
+  "title": "Forecast and timeline view",
+  "goal": "The owner sees what lands this week and when a goal is reached",
+  "status": "planned",
+  "acceptance": [
+    "A Gantt-style timeline and a week view in the Workshop; each item's forecast start and end; goals and milestones as markers; recomputed when the order or speed changes"
+  ],
+  "dependsOn": [
+    "F-170-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  }
+}

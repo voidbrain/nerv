@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-170-T05",
+  "parent": "F-170",
+  "title": "Owner: use the forecast for a week",
+  "goal": "The forecast helps real planning",
+  "status": "planned",
+  "acceptance": [
+    "The owner plans one owner check session and reads the week view; recorded"
+  ],
+  "dependsOn": [
+    "F-170-T03",
+    "F-170-T04"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h owner",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "ownerHours": 0.5
+  }
+}

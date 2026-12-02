@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-169-T02",
+  "parent": "F-169",
+  "title": "Owner notes on an item",
+  "goal": "A remark on a step reaches the record and the next agent",
+  "status": "planned",
+  "acceptance": [
+    "A note saved as a draft (NERV SQLite, like order drafts) and shown on the card; committed with the next batched PR as owner evidence in that record (owner's words, date); a coding job on that step receives the note in its prompt"
+  ],
+  "dependsOn": [
+    "F-169-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  }
+}
