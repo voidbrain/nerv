@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-164-T13",
+  "parent": "F-164",
+  "title": "Bulk edit a selection, lasso selection and Shift-click ranges on the graph",
+  "goal": "The owner selects several steps by lasso, Shift-click range or checkbox and changes their state, area, queue or parked flag in one go, through the order draft and one batched PR",
+  "status": "planned",
+  "acceptance": [
+    "Dragging on empty graph space draws a rubber-band rectangle that selects the cards it touches (Shift adds to the selection); Shift-click selects the range between the last selected card and the clicked one in queue order; keyboard and screen-reader users keep the checkbox and Select mode",
+    "With a selection, one bulk action changes state, area, queue or parks/unparks all selected steps; every change saves at once in the NERV draft and is committed with the others as one batched PR behind the Orange card, never one PR per step",
+    "A change the repositories cannot take yet (a field the harness or coordinator does not serve) is refused with a plain reason in Italian and English; tests with an invented graph, axe clean in Simple and Eva, dark and light, 320 px"
+  ],
+  "dependsOn": [
+    "F-164-T04"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "prs": []
+}
