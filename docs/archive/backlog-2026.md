@@ -11,6 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
+| [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 0 | 1 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
 | [2026-11-09 – 2026-11-15](#archive-week-2026-11-09) | 22 | 20 |
@@ -7877,6 +7878,43 @@ nerv chat "quali genetiche ho?"
 | Opened | 2026-11-06 |
 | Verification | Documentation: Pending. Human: Pending (trial). |
 | Reviewed | 2026-11-06 |
+
+</details>
+
+---
+
+<a id="archive-week-2026-11-30"></a>
+## Closed 2026-12-02
+
+### B-187
+
+**The push-to-talk spoken-replies checkbox ends 4 px outside its card's content box on the simple page**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-02: #908 merged 2026-12-02 with green CI (full-suite, windows, native-macos); failing-first browser test 4d1a00f9 passes unedited, re-run locally on merged main at 320, 375, 390, 430 px.
+
+| | |
+|---|---|
+| **Issue** | Seen during the B-182-T04 mobile viewport check (2026-11-27): on the simple page (`/`), the push-to-talk panel's spoken-replies checkbox (`nerv-nodo .panel.ptt input[type=checkbox]`) ended 4 px outside its card's content box (`57..271` vs `53..267` at 320 px). Cause: `web/src/styles.css` applied `input { display: block; width: 100%; margin-top: 9px; padding: 13px }` to checkboxes too, leaving the browser's default 4 px left margin on top of `width: 100%`. |
+| **Reproduce** | Open `/` signed in at 320 px viewport width and inspect `nerv-nodo .panel.ptt input[type=checkbox]` against its enclosing `.panel` content box: right edge is 4 px past the card's content box. |
+| **Check** | `test/mobile-viewport.browser.mjs` (`ALL_INSIDE`, committed failing first and untouched by the fix): every visible control inside every `nerv-nodo .panel` stays inside its card's left and right content edges across 320, 375, 390 and 430 px while keeping `--control-font` (16 px) intact. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-02: #908 merged 2026-12-02 with green CI (full-suite, windows, native-macos); failing-first browser test 4d1a00f9 passes unedited, re-run locally on merged main at 320, 375, 390, 430 px. 2026-12-02: B-187-T01 implemented. Failing browser test committed first (`4d1a00f9`), failing with `checkbox 57..271 outside 53..267` at 320 px. Fix in `web/src/styles.css`: `input[type=checkbox]` uses `display:inline-block; width:auto; margin:0; padding:0; accent-color:var(--accent)` (existing token, no new literal colour) and `.tts-toggle` uses `display:inline-flex; align-items:center; gap:8px; cursor:pointer`. Browser test passes without edit across 320, 375, 390 and 430 px.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#908](https://github.com/voidbrain/nerv/pull/908). Test: `test/mobile-viewport.browser.mjs` (`ALL_INSIDE`, B-187). |
+| Opened | 2026-12-02 |
+| Verification | Browser 2026-12-02: test/mobile-viewport.browser.mjs ALL_INSIDE passes at 320, 375, 390, 430 px with --control-font 16 px intact (local re-run on merged main; #908 CI full-suite green) |
+| Reviewed | 2026-12-02 |
 
 </details>
 
