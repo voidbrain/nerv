@@ -642,6 +642,20 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposeOrder(await body(req, 40000)));
+      } else if (path === '/api/live-index/order/draft') {
+        // F-164: the Workshop's order draft: saved at once, kept across reloads and devices, dropped after commit.
+        if (url.search) throw new Error('Unknown order draft query.');
+        if (!store.orderDrafts) {
+          reply(404, { error: 'Order draft unavailable.' });
+          return;
+        }
+        const drafts = store.orderDrafts();
+        if (req.method === 'GET') reply(200, { draft: drafts.get() });
+        else if (req.method === 'PUT') reply(200, { draft: drafts.save(await body(req, 40000)) });
+        else if (req.method === 'DELETE') {
+          drafts.drop();
+          reply(200, { draft: null });
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/batteries') {
         if (url.search) throw new Error('Unknown batteries query.');
         reply(200, { items: store.batteryCards ? await store.batteryCards() : [] });

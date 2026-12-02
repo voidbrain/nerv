@@ -1,3 +1,4 @@
+import { OrderDraftStore } from './order-draft.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
@@ -1024,6 +1025,12 @@ export class Store {
   setHealthThresholds(thresholds: unknown): HealthThresholds {
     this.healthThresholds = validateHealthThresholds(thresholds);
     return this.healthThresholds;
+  }
+  private orderDraftStore?: OrderDraftStore;
+  /** F-164: the Workshop's order draft, in this database. */
+  orderDrafts(): OrderDraftStore {
+    this.orderDraftStore ??= new OrderDraftStore(this.db);
+    return this.orderDraftStore;
   }
   close() {
     this.db.close();

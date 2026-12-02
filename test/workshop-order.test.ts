@@ -50,7 +50,9 @@ describe('F-164 one order for every view', () => {
   it('a done prerequisite is not pulled ahead', () => {
     const nodes = NODES.map((x) => (x.id === 'beta:F-010-T01' ? { ...x, state: 'done' } : x));
     assert.deepEqual(
-      rankNodes(nodes, ORDER).map((r) => r.id).slice(-2),
+      rankNodes(nodes, ORDER)
+        .map((r) => r.id)
+        .slice(-2),
       ['alpha:F-002-T01', 'beta:F-010-T01'],
     );
   });
@@ -89,7 +91,14 @@ describe('F-164 one order for every view', () => {
 
   it('the graph is laid out by queue order: rank 1 first, then left to right and down', () => {
     const full = (id: string, dependsOn: string[] = []): WorkGraphNode =>
-      ({ ...n(id, dependsOn), stepId: id, kind: 'step', title: id, lane: 'core', onCriticalPath: false }) as unknown as WorkGraphNode;
+      ({
+        ...n(id, dependsOn),
+        stepId: id,
+        kind: 'step',
+        title: id,
+        lane: 'core',
+        onCriticalPath: false,
+      }) as unknown as WorkGraphNode;
     const nodes = NODES.map((x) => full(x.id, x.dependsOn));
     const edges = [
       { from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', kind: 'dependsOn' },
@@ -139,7 +148,11 @@ describe('F-164 the join: order draft through the HTTP API into SQLite', () => {
       assert.deepEqual(read.moved, draft.moved);
       assert.equal(read.base, draft.base);
       assert.equal(typeof read.updated, 'string');
-      const bad = await call('PUT', { refs: ['alpha:F-001'], base: 'c'.repeat(64), moved: [{ ref: 'x:F-9', because: 'y' }] });
+      const bad = await call('PUT', {
+        refs: ['alpha:F-001'],
+        base: 'c'.repeat(64),
+        moved: [{ ref: 'x:F-9', because: 'y' }],
+      });
       assert.equal(bad.status, 400);
       const twice = await call('PUT', { refs: ['alpha:F-001', 'alpha:F-001'], base: 'c'.repeat(64) });
       assert.equal(twice.status, 400);
