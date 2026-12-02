@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "The card title opens the step; selection by checkbox or Select mode (long press on the phone), across rows; a context menu (right-click, long press, Menu key, visible ⋯ button)",
-    "\"Prioritise these\" numbers the selection 1..n and pulls unfinished prerequisites ahead (numbered, shown as added); the fused list and the graph edit the same order through the reorder PR and Orange card; the order never contradicts a dependency"
+    "\"Prioritise these\" numbers the selection 1..n and pulls unfinished prerequisites ahead (numbered, shown as added); the fused list and the graph edit the same order as an instant draft in NERV, committed in batches through the reorder PR and Orange card; the order never contradicts a dependency"
   ],
   "dependsOn": [
     "F-164-T03"
