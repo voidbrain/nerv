@@ -49,7 +49,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 321.25 h agent + 25.25 h owner across 352 open steps of 70 features and 58 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 332.75 h agent + 26 h owner across 361 open steps of 70 features and 58 other records. 168.25 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1788,54 +1788,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-090"></a>[✨ F-090](#top)
-
-**Resume interrupted coding work without the editor**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0.25 h owner | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-090-T04 — Resume automatically when a session limit resets (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner job 2026-11-14: continue a coding agent's interrupted work directly, without VS Code. F-012 covers resuming in the editor (F-012-T03); a headless resume through the coding agent's own command line is a separate adapter. |
-| **Reproduce** | Interrupt a coding-agent session at its limit, then ask NERV to continue it after the reset. |
-| **Check** | NERV identifies the exact session (repository, branch, session ID) and resumes it once through the agent's supported command line after the reset, using the F-012 resume engine; a changed branch, a missing session or an already-resumed job produces needs-attention, not a second run; output and cost come back to the channel. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who | PRs |
-|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-090-t04"></a>F-090-T04 — Resume automatically when a session limit resets | 2 h | 1.75 h so far (stated) | 0 h | Implemented; verification pending | — | [F-090-T03](#f-090-t03) | 🤖 | [PR #676](https://github.com/voidbrain/nerv/pull/676) implementation |
-| 🟢 Small | <a id="f-090-t03"></a>F-090-T03 — Owner check on a real interrupted session | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-090-T04](#f-090-t04) | — | ⏳ 🧑‍🔧 | — |
-| 🟢 Small | **Total** | 3.5 h (3 of 4 steps) | 3 h (3 of 4 steps recorded) | 0.25 h owner | 2 of 4 completed | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-090-t01"></a>F-090-T01 — Feasibility: headless resume | 0.5 h | 0.25 h (measured) | Completed | — |
-| — | <a id="f-090-t02"></a>F-090-T02 — Headless resume adapter | 1 h | 1 h (stated) | Completed | [PR #493](https://github.com/voidbrain/nerv/pull/493) implementation |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-090.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-090-T02: [PR #493](https://github.com/voidbrain/nerv/pull/493) implementation · F-090-T04: [PR #676](https://github.com/voidbrain/nerv/pull/676) implementation. [PR #676](https://github.com/voidbrain/nerv/pull/676) (F-090-T04, opened); [PR #493](https://github.com/voidbrain/nerv/pull/493) (merged; CI green); [PR #391](https://github.com/voidbrain/nerv/pull/391) (opened); [Owner jobs case study](design/owner-jobs-case-study-2026-11-14.md) |
-| Opened | 2026-11-14 |
-| Verification | 2026-11-18: F-090-T02 not closed: the adapter logic passed on green CI, but headless resume runs only as `nerv headless-resume <targets.json>` by hand; nothing in `serve` notices a session limit, so the owner check F-090-T03 ("NERV resumes it") cannot pass yet; the missing live binding waits on the owner's decision (no step exists for it).com/voidbrain/nerv/pull/493) merged on green CI. `F-090-T01` feasibility report written in [headless-resume.md](decisions/headless-resume.md) from live CLI probe; verified with `npm run check:fast`. |
-| Reviewed | 2026-11-24 |
-
-</details>
-
----
 ### <a id="f-093"></a>[✨ F-093](#top)
 
 **Desktop control: click a named control in an app on screen**
@@ -2128,6 +2080,63 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-090"></a>[✨ F-090](#top)
+
+**Resume interrupted coding work without the editor**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 11.5 h agent + 1 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-090-T04 — Resume automatically when a session limit resets (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner job 2026-11-14: continue a coding agent's interrupted work directly, without VS Code. F-012 covers resuming in the editor (F-012-T03); a headless resume through the coding agent's own command line is a separate adapter. |
+| **Reproduce** | Interrupt a coding-agent session at its limit, then ask NERV to continue it after the reset. |
+| **Check** | NERV identifies the exact session (repository, branch, session ID) and resumes it once through the agent's supported command line after the reset, using the F-012 resume engine; a changed branch, a missing session or an already-resumed job produces needs-attention, not a second run; output and cost come back to the channel. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who | PRs |
+|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-090-t04"></a>F-090-T04 — Resume automatically when a session limit resets | 2 h | 1.75 h so far (stated) | 0 h | Implemented; verification pending | — | [F-090-T03](#f-090-t03) | 🤖 | [PR #676](https://github.com/voidbrain/nerv/pull/676) implementation; [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟢 Small | <a id="f-090-t05"></a>F-090-T05 — Design: headless coding jobs (agents, gate, sandbox, budget) | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-090-T06](#f-090-t06) | 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟢 Small | <a id="f-090-t03"></a>F-090-T03 — Owner check on a real interrupted session | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-090-T04](#f-090-t04) | — | ⏳ 🧑‍🔧 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟡 Medium | <a id="f-090-t06"></a>F-090-T06 — Agent adapters: claude, codex and opencode runners with fake binaries | 2 h | 0 h | 2 h | Planned | [F-090-T05](#f-090-t05) | [F-090-T07](#f-090-t07) | ⏳ 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟡 Medium | <a id="f-090-t07"></a>F-090-T07 — Coding job as an EVA job: approval card, ledger, per-model budget, resume | 2 h | 0 h | 2 h | Planned | [F-090-T06](#f-090-t06) | [F-090-T08](#f-090-t08), [F-090-T10](#f-090-t10), [F-090-T11](#f-090-t11) | ⏳ 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟡 Medium | <a id="f-090-t08"></a>F-090-T08 — Start a coding job from chat and the CLI | 1.5 h | 0 h | 1.5 h | Planned | [F-090-T07](#f-090-t07) | [F-090-T09](#f-090-t09) | ⏳ 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟢 Small | <a id="f-090-t09"></a>F-090-T09 — Owner: one real coding job end to end | — | 0 h | 0.5 h owner | Planned | [F-090-T08](#f-090-t08) | [F-090-T13](#f-090-t13) | ⏳ 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟡 Medium | <a id="f-090-t10"></a>F-090-T10 — Live job output: a read-only stream on the dashboard | 1.5 h | 0 h | 1.5 h | Planned | [F-090-T07](#f-090-t07) | [F-090-T12](#f-090-t12) | ⏳ 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟡 Medium | <a id="f-090-t11"></a>F-090-T11 — Job view data: PR status, checks, comments, diff, changed docs and file tree | 1.5 h | 0 h | 1.5 h | Planned | [F-090-T07](#f-090-t07) | [F-090-T12](#f-090-t12) | ⏳ 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟡 Medium | <a id="f-090-t12"></a>F-090-T12 — Job view on the dashboard: approve, ask changes, stop | 2 h | 0 h | 2 h | Planned | [F-090-T10](#f-090-t10), [F-090-T11](#f-090-t11) | [F-090-T13](#f-090-t13) | ⏳ 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟢 Small | <a id="f-090-t13"></a>F-090-T13 — Owner: job view check on the Mac and the phone | — | 0 h | 0.25 h owner | Planned | [F-090-T12](#f-090-t12), [F-090-T09](#f-090-t09) | — | ⏳ 🤖 | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| 🟣 Very large | **Total** | 15 h (10 of 13 steps) | 3 h (3 of 13 steps recorded) | 11.5 h agent + 1 h owner | 2 of 13 completed | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-090-t01"></a>F-090-T01 — Feasibility: headless resume | 0.5 h | 0.25 h (measured) | Completed | [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+| — | <a id="f-090-t02"></a>F-090-T02 — Headless resume adapter | 1 h | 1 h (stated) | Completed | [PR #493](https://github.com/voidbrain/nerv/pull/493) implementation; [PR #906](https://github.com/voidbrain/nerv/pull/906) plan |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-090.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-090-T01: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T02: [PR #493](https://github.com/voidbrain/nerv/pull/493) implementation; [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T03: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T04: [PR #676](https://github.com/voidbrain/nerv/pull/676) implementation; [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T05: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T06: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T07: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T08: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T09: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T10: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T11: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T12: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan · F-090-T13: [PR #906](https://github.com/voidbrain/nerv/pull/906) plan. [#906](https://github.com/voidbrain/nerv/pull/906) (plan); [PR #676](https://github.com/voidbrain/nerv/pull/676) (F-090-T04, opened); [PR #493](https://github.com/voidbrain/nerv/pull/493) (merged; CI green); [PR #391](https://github.com/voidbrain/nerv/pull/391) (opened); [Owner jobs case study](design/owner-jobs-case-study-2026-11-14.md) |
+| Opened | 2026-11-14 |
+| Verification | 2026-11-18: F-090-T02 not closed: the adapter logic passed on green CI, but headless resume runs only as `nerv headless-resume <targets.json>` by hand; nothing in `serve` notices a session limit, so the owner check F-090-T03 ("NERV resumes it") cannot pass yet; the missing live binding waits on the owner's decision (no step exists for it).com/voidbrain/nerv/pull/493) merged on green CI. `F-090-T01` feasibility report written in [headless-resume.md](decisions/headless-resume.md) from live CLI probe; verified with `npm run check:fast`. |
+| Reviewed | 2026-11-24 |
+
+</details>
+
+---
 ### <a id="f-122"></a>[✨ F-122](#top)
 
 **Deliver Grover alerts**

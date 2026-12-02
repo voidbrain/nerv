@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-090-T10",
+  "parent": "F-090",
+  "title": "Live job output: a read-only stream on the dashboard",
+  "goal": "The owner watches a running job without a terminal",
+  "status": "planned",
+  "acceptance": [
+    "A bounded, read-only output stream per job (server-sent events) with secrets and tokens redacted; it survives a page reload and ends with the job; works on the phone",
+    "Read docs/STYLE-GUIDE.md first; tests for redaction and the bound"
+  ],
+  "dependsOn": [
+    "F-090-T07"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-090.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm test",
+    "npm run check:fast; final applicable CI"
+  ],
+  "escalation": [
+    "A change of gate class, data leaving the base, or a material effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-02",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 906,
+      "note": "plan"
+    }
+  ]
+}

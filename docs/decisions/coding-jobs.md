@@ -1,0 +1,63 @@
+# Headless coding jobs (F-090 stages 1 and 2)
+
+Status: proposed 2026-12-02 (F-090-T05). Owner direction 2026-11-27 (chat, PR #889): coding agents run "all in NERV",
+headless jobs and a job view first, web terminals later.
+
+## What a job is
+
+A coding job is one coding agent run, headless, on one backlog step (a task JSON id such as `F-153-T06`) or on the
+owner's own words, in **its own fresh worktree** of an allowlisted repository (F-084's `runCodingJobInWorktree`).
+The agent edits, runs the repository's checks and commits on the job branch. It never pushes: pushing and opening the
+pull request stay the existing `coding.push_pr` action (Orange, owner approval with the diff summary). Merging stays
+outside NERV: `merge-when-green` on all-green checks only.
+
+## Agents and exact command lines
+
+All three use the owner's existing command-line logins on the base; NERV stores no keys or tokens.
+
+| Agent | Command (run with the worktree as the working directory) | Result read back |
+|---|---|---|
+| Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --max-budget-usd <limit> [--model M]` | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
+| Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
+| OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
+
+`--permission-mode acceptEdits` (Claude) and `--sandbox workspace-write` (Codex) let the agent edit files in the
+worktree but keep shell and network actions under the agent's own guard; `bypassPermissions` and
+`--dangerously-skip-permissions` are never used.
+
+## Sandbox and limits
+
+- Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.
+- Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
+  variables are not passed.
+- Limits per job: wall clock (default 30 min), the Claude dollar limit (default 2 USD), and the per-model concurrency
+  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry.
+- A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop.
+
+## Gate and ledger
+
+- **Starting** a job is an owner approval card (repo, step, agent, model, limits, the prompt's first lines). A local
+  model job (OpenCode on Ollama) still asks: it writes code and runs commands.
+- **Pushing** is `coding.push_pr` (Orange), unchanged.
+- The ledger records: job id, repo, step, agent, model, start and end, outcome (tests passed, failed, timeout,
+  cancelled, setup error), tokens and cost when known, the branch and the PR when one is opened. No prompt text
+  beyond the step id; no output beyond a bounded summary.
+
+## Start
+
+- CLI: `nerv job start <repo> <step-id> --agent claude|codex|opencode [--model M]`.
+- Chat (Italian and English): "fai F-153-T06 con opencode", "start F-153-T06 with codex". Both create the same
+  approval card; an ambiguous phrase asks.
+
+## Stage 2: the job view
+
+- **Live output:** a bounded, read-only stream per job (server-sent events), with tokens and secrets redacted; ends
+  with the job.
+- **Job data:** PR state, checks, review comments, the diff, changed Markdown rendered (sanitised) and the worktree
+  file tree, read through the owner's `gh` login, read-only.
+- **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
+  cards. There is no merge button.
+
+## Out of scope
+
+Web terminals (stage 3), jobs on other bases, and automatic job selection by a pilot (after coordinator:F-019).
