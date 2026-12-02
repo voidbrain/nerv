@@ -390,7 +390,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               <button type="button" data-testid="li-order-drop" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
             }
           </div>
-          <!-- B-196: what Commit order did, or why it cannot, right beside it (the list can be long). -->
+          <!-- What Commit order did, or why it cannot, right beside it (the list can be long). -->
           <div class="commit-note" role="status" aria-live="polite" data-testid="li-order-commit-note">
             @if (saveState() === 'saving') {
               <p class="meta">{{ t().liOrderSaving }}</p>
