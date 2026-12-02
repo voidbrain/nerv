@@ -65,6 +65,26 @@ test('F-154-T01: Casper refuses a cloud route with an error naming the rule', ()
   assert.deepEqual(m.roles?.casper, { model: 'gemma4:e2b-it-q4_K_M' });
 });
 
+test('F-155-T03: Misato accepts an optional boolean fallback flag; absent means off, and anything else is refused', () => {
+  const on = validateModels({ local, roles: { misato: { route: 'local', model: 'gemma4:12b', fallback: true } } });
+  assert.deepEqual(on.roles?.misato, { route: 'local', model: 'gemma4:12b', fallback: true });
+  const off = validateModels({ local, roles: { misato: { route: 'local', fallback: false } } });
+  assert.deepEqual(off.roles?.misato, { route: 'local', fallback: false });
+  // Absent means off: the old config shape keeps loading unchanged.
+  const absent = validateModels({ local, roles: { misato: { route: 'local', model: 'gemma4:12b' } } });
+  assert.equal(absent.roles?.misato?.fallback, undefined);
+  for (const bad of ['yes', 1, 0, 'true', {}])
+    assert.throws(
+      () => validateModels({ local, roles: { misato: { route: 'local', fallback: bad } } }),
+      /models\.roles\.misato/,
+      String(bad),
+    );
+  // Any other unknown key on Misato stays refused.
+  assert.throws(() => validateModels({ local, roles: { misato: { route: 'local', fallbacks: true } } }), /misato/i);
+  // Casper never gets the flag: it stays local always.
+  assert.throws(() => validateModels({ local, roles: { casper: { model: 'gemma4:12b', fallback: true } } }), /casper/i);
+});
+
 test('F-154-T01: old configs load and behave as before (consultant without a route stays local)', () => {
   const old = validateModels({
     local,

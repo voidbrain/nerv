@@ -93,7 +93,14 @@ export interface RemoteInferenceConfig {
 }
 /** Which route and model each role uses. Casper is local only: it sees the action's arguments, which may be private. */
 export interface Roles {
-  misato?: { route: RouteName; model?: string; privacy?: Privacy; effort?: Effort } & LocalParams;
+  misato?: {
+    route: RouteName;
+    model?: string;
+    privacy?: Privacy;
+    effort?: Effort;
+    /** F-155-T03: the optional cloud fallback on a measurable local failure (absent means off). Misato only. */
+    fallback?: boolean;
+  } & LocalParams;
   casper?: { model?: string };
   /** F-025 consultants: advice for Misato before it plans; off unless set. F-154: its own route (local by default)
       and model; on cloud it sends only what its rule allows (F-154-T02). */
@@ -449,17 +456,21 @@ export function validateModels(value: unknown): Models {
       if (
         !m ||
         typeof m !== 'object' ||
-        Object.keys(m).some((k) => !['route', 'model', 'privacy', ...ROLE_PARAM_KEYS].includes(k)) ||
+        Object.keys(m).some((k) => !['route', 'model', 'privacy', 'fallback', ...ROLE_PARAM_KEYS].includes(k)) ||
         !['local', 'cloud'].includes(m.route as string) ||
         !model(m.model) ||
-        (m.privacy !== undefined && !PRIVACY_CLASSES.includes(m.privacy as Privacy))
+        (m.privacy !== undefined && !PRIVACY_CLASSES.includes(m.privacy as Privacy)) ||
+        (m.fallback !== undefined && typeof m.fallback !== 'boolean')
       )
-        throw new Error('Invalid models.roles.misato: route local or cloud, optional model and privacy.');
+        throw new Error(
+          'Invalid models.roles.misato: route local or cloud, optional model, privacy and fallback (a boolean).',
+        );
       cloudModel('misato', m);
       roles.misato = {
         route: m.route as RouteName,
         ...(m.model ? { model: m.model as string } : {}),
         ...(m.privacy ? { privacy: m.privacy as Privacy } : {}),
+        ...(m.fallback !== undefined ? { fallback: m.fallback as boolean } : {}),
         ...roleParams('misato', m, m.route as RouteName),
       };
     }
