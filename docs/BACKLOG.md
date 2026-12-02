@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 3 | 1 | 6 | 4 |
+| **This week** | 3 | 1 | 7 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 70 | 59 |
+| **Open** | 70 | 60 |
 | **Require Human 🧑** | 19 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 328.5 h agent + 26.75 h owner across 367 open steps of 70 features and 59 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 328.5 h agent + 26.75 h owner across 368 open steps of 70 features and 60 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5242,6 +5242,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | PR / evidence | Steps: B-185-T01: [PR #903](https://github.com/voidbrain/nerv/pull/903) fix. Found while validating nerv:F-150 (2026-12-01); fails on origin/main on this Mac; recorded in [#902](https://github.com/voidbrain/nerv/pull/902). Fix 2026-12-02 on `fix/b-185-staged-runtime-exec` (PR pending): stage the shared libnode beside the runtime copy. Test: test/eva-job-user.test.ts — the existing darwin-only regression, 4 pass / 1 fail before the fix, 5/5 after, unedited ; fix: [#903](https://github.com/voidbrain/nerv/pull/903) |
 | Opened | 2026-12-01 |
 | Verification | Unit/integration 2026-12-02: eva-job-user 5/5 on this Mac (macOS 27.2.1, Homebrew Node v26.13.1), the runtime-copy regression included; full npm test (1774 pass / 0 fail), headless integration (5 pass / 0 fail), build, check:fast and coverage --check pass. CI native-macos: Pending (PR not opened) |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-191"></a>[🐞 B-191](#top)
+
+**The Workshop Goal filter hides every other goal once one is chosen**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Branch `fix/b-191-goal-options` carries the failing-first test and the fix; open a PR against `main` and merge on green CI.
+
+| | |
+|---|---|
+| **Issue** | Owner report (2026-12-02, `/full` · Workshop): after choosing a goal in the Goal filter, the Goal select itself lists only that goal's prerequisites. `web/src/live-index-card.ts` built the options from `gr.graph.nodes`, the filtered graph the server returns for the current selection — so switching to another goal required first choosing "None". |
+| **Reproduce** | `/full` → Workshop: pick any goal in the Goal dropdown, then open it again — every step outside that goal's chain is gone from the list. |
+| **Check** | `test/work-graph.browser.mjs` (B-191): the fake index narrows nodes to the goal chain like the live one; with a goal chosen the select still lists a step outside that chain. Committed failing first, passing without edit. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-191-t01"></a>B-191-T01 — Keep the Goal select's options unfiltered after a goal is chosen | 0.5 h | 0 h | 0 h | Implemented; verification pending |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-191.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — (branch `fix/b-191-goal-options`); [#924](https://github.com/voidbrain/nerv/pull/924) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
 | Reviewed | 2026-12-02 |
 
 </details>
