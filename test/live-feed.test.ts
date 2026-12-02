@@ -26,6 +26,7 @@ function deps(over: Partial<SessionDeps> = {}): SessionDeps & { app: ReturnType<
     app,
     fetch: async () => new Response('{}', { status: 500 }),
     appStorage: () => app,
+    tabStorage: () => memoryStorage(),
     installed: false,
     userAgent: 'Mozilla/5.0 (Macintosh)',
     ...over,
