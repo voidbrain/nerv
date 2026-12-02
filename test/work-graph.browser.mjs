@@ -17,6 +17,7 @@ import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndex, readLiveIndexGraph } from '../src/runtime-tools.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
 
 const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -364,6 +365,122 @@ test(
           `(document.querySelector('[data-testid="wg-status"]')?.innerText || '').includes('not running')`,
           30000,
         );
+        assert.deepEqual(errors, []);
+      });
+    } finally {
+      api.close();
+      api.closeAllConnections();
+      await tools.close();
+      await closeIndex().catch(() => {});
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
+// B-189: the whole-solution answer (~1.6 MB, 841 nodes) through the real tools process and GET /api/live-index/graph.
+// Before the fix the tools process dropped the oversized structured answer and the Workshop showed "work_graph sent
+// no structured answer"; here it must render every node, pass axe, and fall back to the text list at phone width.
+function fakeBigIndex() {
+  const big = makeBigGraph();
+  const s = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      const m = JSON.parse(raw);
+      if (m.id === undefined) return res.writeHead(202).end();
+      const json = (result) =>
+        res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
+      if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
+      if (m.method === 'tools/list') return json({ tools: TOOLS });
+      const a =
+        m.params.name === 'work_graph' ? big : { version: 1, snapshot: SNAPSHOT, unknown: [], steps: [], items: [] };
+      json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
+    });
+  });
+  return new Promise((done) => s.listen(0, '127.0.0.1', () => done(s)));
+}
+
+test(
+  'B-189: Workshop renders the ~1.6 MB whole-solution graph (841 nodes), passes axe and the phone text fallback',
+  { timeout: 180000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-wg-big-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-wg-big-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const index = /** @type {import('node:http').Server} */ (await fakeBigIndex());
+    const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (index.address()).port}/mcp`;
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        tools: {
+          mcp: [{ id: 'coordinator', url }],
+          grants: TOOLS.map((t) => ({
+            server: 'coordinator',
+            tool: t.name,
+            effect: 'read',
+            eva: '00',
+            fingerprint: fingerprint(t),
+          })),
+        },
+      }),
+    );
+    const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
+    const store = Object.assign(new Store(':memory:'), {
+      liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
+      liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
+    });
+    const token = 't'.repeat(32);
+    const api = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => api.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (api.address()).port}`;
+    const closeIndex = () =>
+      new Promise((done) => {
+        index.close(() => done(undefined));
+        index.closeAllConnections();
+      });
+
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
+        await choose(evaluate, SELECT.theme, 'simple');
+
+        // Switch to Workshop: the oversized answer must render every node, never the "no structured answer" error.
+        await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === ${BIG_NODE_COUNT}`, 60000);
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-work-graph .wg-node').length`), BIG_NODE_COUNT);
+        assert.equal(
+          await evaluate(`(document.querySelector('[data-testid="wg-status"]')?.innerText || '').trim()`),
+          '',
+          'no error status: the graph rendered',
+        );
+
+        // Axe on the card in Simple dark.
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Simple dark axe on the whole-solution graph');
+
+        // Phone width (320px): SVG hidden, text list shown, zero horizontal overflow.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 320,
+          height: 740,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await new Promise((done) => setTimeout(done, 200));
+        assert.equal(
+          await evaluate(`getComputedStyle(document.querySelector('[data-testid="wg-svg-wrap"]')).display`),
+          'none',
+        );
+        assert.notEqual(
+          await evaluate(`getComputedStyle(document.querySelector('[data-testid="wg-text-list"]')).display`),
+          'none',
+        );
+        assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
         assert.deepEqual(errors, []);
       });
     } finally {
