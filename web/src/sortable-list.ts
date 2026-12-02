@@ -33,10 +33,15 @@ let nextSortableId = 0;
   template: `
     <ul class="list" [attr.aria-label]="label()">
       @for (item of rows(); track item.id; let i = $index) {
+        @if (dropBefore() === item.id) {
+          <li class="drop-indicator" aria-hidden="true"></li>
+        }
         <li
           class="item"
           part="item"
           [class.active]="item.id === grabbed() || item.id === dragging()"
+          [class.dragging]="item.id === dragging()"
+          [style.transform]="item.id === dragging() ? 'translateY(' + dragOffset() + 'px)' : null"
           [attr.data-item-id]="item.id"
         >
           <button
@@ -86,6 +91,9 @@ let nextSortableId = 0;
           </button>
         </li>
       }
+      @if (dropBefore() === '') {
+        <li class="drop-indicator" aria-hidden="true"></li>
+      }
     </ul>
     <p class="sr-only" [id]="instructionsId">{{ instructions() }}</p>
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
@@ -117,6 +125,18 @@ let nextSortableId = 0;
     .item.active {
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+    }
+    /* B-194: the dragged row follows the pointer above the others; the indicator marks where it will land. */
+    .item.dragging {
+      position: relative;
+      z-index: 1;
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--text) 25%, transparent);
+      transition: none;
+    }
+    .drop-indicator {
+      block-size: 3px;
+      border-radius: 2px;
+      background: var(--accent);
     }
     .handle {
       display: inline-flex;
@@ -223,6 +243,12 @@ export class SortableList {
   });
   protected readonly grabbed = signal<string | null>(null);
   protected readonly dragging = signal<string | null>(null);
+  /** B-194: how far the dragged row has moved from where it was picked up, so it stays under the pointer. */
+  protected readonly dragOffset = signal(0);
+  /** B-194: the row the drag would land before ('' for the end), or null when nothing is dragged. */
+  protected readonly dropBefore = signal<string | null>(null);
+  private dragFromY = 0;
+  private dropAt = -1;
   protected readonly announcement = signal('');
 
   private grabStart: readonly string[] | null = null;
@@ -284,17 +310,20 @@ export class SortableList {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.dragPointer = event.pointerId;
     this.dragStart = [...this.order()];
+    this.dragFromY = event.clientY;
+    this.dropAt = this.order().indexOf(id);
+    this.dragOffset.set(0);
     this.dragging.set(id);
   }
 
   protected onPointerMove(event: PointerEvent): void {
     const id = this.dragging();
     if (id === null || event.pointerId !== this.dragPointer) return;
-    const rows = Array.from(this.host.querySelectorAll<HTMLElement>('.item'));
-    const dragged = rows.find((row) => row.dataset['itemId'] === id);
-    if (!dragged) return;
-    // The insertion index counts only the other rows: the dragged row keeps its old slot until it moves.
-    const others = rows.filter((row) => row !== dragged);
+    this.dragOffset.set(event.clientY - this.dragFromY);
+    // The insertion index counts only the other rows: the dragged row keeps its slot until it is dropped.
+    const others = Array.from(this.host.querySelectorAll<HTMLElement>('.item')).filter(
+      (row) => row.dataset['itemId'] !== id,
+    );
     let to = others.length;
     for (let i = 0; i < others.length; i++) {
       const box = others[i]!.getBoundingClientRect();
@@ -303,27 +332,38 @@ export class SortableList {
         break;
       }
     }
-    if (to !== this.order().indexOf(id)) this.applyMove(id, to - this.order().indexOf(id));
+    if (to === this.dropAt && this.dropBefore() !== null) return;
+    this.dropAt = to;
+    this.dropBefore.set(to < others.length ? others[to]!.dataset['itemId']! : '');
+    const count = this.order().length;
+    this.announcement.set(this.fill(this.movedText(), { label: this.labelOf(id), pos: to + 1, count }));
   }
 
   protected onPointerUp(event: PointerEvent): void {
     const id = this.dragging();
     if (id === null || event.pointerId !== this.dragPointer) return;
-    this.dragging.set(null);
-    this.dragPointer = -1;
+    const to = this.dropAt;
+    this.endDrag();
     const start = this.dragStart;
     this.dragStart = null;
+    this.applyMove(id, to - this.order().indexOf(id));
     this.commit(id, start);
   }
 
   protected onPointerCancel(): void {
     const id = this.dragging();
     if (id === null) return;
-    this.dragging.set(null);
-    this.dragPointer = -1;
+    this.endDrag();
     const start = this.dragStart;
     this.dragStart = null;
     this.cancel(id, start);
+  }
+
+  private endDrag(): void {
+    this.dragging.set(null);
+    this.dragPointer = -1;
+    this.dragOffset.set(0);
+    this.dropBefore.set(null);
   }
 
   private applyMove(id: string, delta: number): boolean {
