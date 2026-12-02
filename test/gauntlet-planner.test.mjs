@@ -250,6 +250,9 @@ test('F-154-T04: the builder offers advice to the local route only and honors a 
     !cloud.messages[1].content.includes('chiude alle 18'),
     'a cloud-route prompt never carries the local-only advice',
   );
+  const bad = structuredClone(source);
+  bad.cases[idx].route = 'nearby';
+  assert.throws(() => buildPlannerPack(bad), /route is local or cloud/);
 });
 
 test('F-154-T04: the committed pack carries the consultant and cloud-route cases in both languages', () => {
