@@ -118,13 +118,16 @@ test(
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), false);
 
         // B-194: a pointer drag keeps the dragged row under the pointer and shows where it will drop; then a touch drag.
+        // The dragged step has no prerequisite, so the always-valid order (F-164) keeps exactly the dropped position.
         const box = (sel) =>
           evaluate(
             `(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: r.top, bottom: r.bottom }; })()`,
           );
         const item = (id) => `nerv-sortable-list li[data-item-id="${id}"]`;
-        const start = await box(item('alpha:F-003') + ' .handle');
-        const first = await box(item('beta:F-002'));
+        const inRow = (id, y) =>
+          `(() => { const r = document.querySelector('${item(id)}').getBoundingClientRect(); return r.top <= ${y} && r.bottom >= ${y}; })()`;
+        const start = await box(item('beta:F-002') + ' .handle');
+        const last = await box(item('alpha:F-003'));
         const mouse = (type, x, y) =>
           page('Input.dispatchMouseEvent', {
             type,
@@ -135,30 +138,24 @@ test(
             clickCount: 1,
           });
         await mouse('mousePressed', start.x, start.y);
-        for (const y of [start.y - 10, (start.y + first.y) / 2, first.top + 2]) await mouse('mouseMoved', start.x, y);
-        await until(
-          `(() => { const r = document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-003"]').getBoundingClientRect(); return r.top <= ${first.top + 2} && r.bottom >= ${first.top + 2}; })()`,
-          5000,
-        ); // the dragged row stays under the pointer
+        for (const y of [start.y + 10, (start.y + last.y) / 2, last.bottom - 2]) await mouse('mouseMoved', start.x, y);
+        await until(inRow('beta:F-002', last.bottom - 2), 5000); // the dragged row stays under the pointer
         // a drop indicator shows where the row lands
         await until(
           `(() => { const d = document.querySelector('nerv-sortable-list .drop-indicator'); return !!d && d.getBoundingClientRect().height > 0; })()`,
           5000,
         );
-        await mouse('mouseReleased', start.x, first.top + 2);
-        await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-003','beta:F-002','alpha:F-001'])`, 5000);
+        await mouse('mouseReleased', start.x, last.bottom - 2);
+        await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','alpha:F-003','beta:F-002'])`, 5000);
         assert.equal(await evaluate(`!!document.querySelector('nerv-sortable-list .drop-indicator')`), false);
-        const back = await box(item('alpha:F-003') + ' .handle');
-        const last = await box(item('alpha:F-001'));
+        const back = await box(item('beta:F-002') + ' .handle');
+        const first = await box(item('alpha:F-001'));
         const touch = (type, y) =>
           page('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: back.x, y }] });
         await touch('touchStart', back.y);
-        for (const y of [back.y + 10, (back.y + last.y) / 2, last.bottom - 2]) await touch('touchMove', y);
-        await until(
-          `document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-003"]').getBoundingClientRect().bottom >= ${last.bottom - 2}`,
-          5000,
-        ); // the row follows the finger
-        await touch('touchEnd', last.bottom - 2);
+        for (const y of [back.y - 10, (back.y + first.y) / 2, first.top + 2]) await touch('touchMove', y);
+        await until(inRow('beta:F-002', first.top + 2), 5000); // the row follows the finger
+        await touch('touchEnd', first.top + 2);
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['beta:F-002','alpha:F-001','alpha:F-003'])`, 5000);
 
         // The move is a draft in NERV's SQLite at once, and a reload shows it again, not yet committed.
