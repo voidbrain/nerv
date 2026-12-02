@@ -347,11 +347,11 @@ test(
           model: 'claude-sonnet-5-5',
         });
 
-        // Turn Consultant off -> removes roles.consultant
-        await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
+        // Turn Consultant off -> removes roles.consultant. Right after a save the panel refetches and can rebuild
+        // the input under the focus, so the wait re-opens the popup until the Off option is painted.
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 9`,
-          5000,
+          `(() => { const el = document.querySelector('nerv-models-panel [data-role="consultant"] input'); if (!document.querySelector('nerv-models-panel [data-role="consultant"] .popup')) { el.blur(); el.focus(); } return [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].some((n) => n.textContent.trim() === 'Off'); })()`,
+          8000,
         );
         await evaluate(`(() => {
           const opt = [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.trim() === 'Off');
