@@ -16,7 +16,14 @@ import { readConfig } from '../src/config.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
-const AXE = axeRun('nerv-models-panel');
+// B-186: the open Misato popup overlays the following role controls, so axe cannot decide their background while
+// they are covered. Those undecided nodes are accepted by name; the closed-panel axe below measures their contrast.
+const OCCLUDED = {
+  '[data-role="casper"]': 'behind the open Misato popup; the closed-panel axe measures its contrast',
+  '[data-role="consultant"]': 'behind the open Misato popup; the closed-panel axe measures its contrast',
+};
+const AXE = axeRun('nerv-models-panel', OCCLUDED);
+const AXE_CLOSED = axeRun('nerv-models-panel');
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 
@@ -323,6 +330,11 @@ test(
             await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').focus()`);
             await new Promise((done) => setTimeout(done, 100));
             assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe ${theme} · ${mode} (open)`);
+            await evaluate(
+              `document.querySelector('nerv-models-panel [data-role="misato"] input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+            );
+            await new Promise((done) => setTimeout(done, 100));
+            assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS, `axe ${theme} · ${mode} (closed)`);
           }
         }
 

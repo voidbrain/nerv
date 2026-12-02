@@ -221,11 +221,19 @@ function sortItems(items: readonly ComboboxOption[], sort: ComboboxSort): Combob
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
+    /* The popup overlays like a popover: out of flow under the control, at control width, so opening it moves
+       nothing else on the page. Elevation reads the palette's glow token; the listbox keeps its own scroll. */
     .popup {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 10;
       margin-top: 2px;
       border: 1px solid var(--border);
       border-radius: 6px;
       background: var(--panel);
+      box-shadow: 0 6px 16px var(--glow);
       color: var(--text);
       padding: 6px;
       display: grid;
