@@ -152,9 +152,10 @@ test(
           local: { baseUrl: ollamaUrl + '/v1', model: 'aurora:12b' },
           cloud: { provider: 'anthropic', enabled: true, model: 'cloud-orbit-1' },
           roles: {
-            misato: { route: 'local', model: 'aurora:12b' },
+            // F-154-T05: the parameters each role carries show beside its route in the picker.
+            misato: { route: 'local', model: 'aurora:12b', think: false, numPredict: 4096, numCtx: 8192 },
             casper: { model: 'aurora:12b' },
-            consultant: { model: 'a-coder:7b' },
+            consultant: { model: 'a-coder:7b', temperature: 0.2 },
           },
         },
         pilots: [
@@ -202,6 +203,28 @@ test(
           await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').value`),
           'aurora:12b',
         );
+
+        // F-154-T05: the role parameters read beside their route, in English and Italian.
+        assert.equal(
+          await evaluate(
+            `document.querySelector('nerv-models-panel [data-role="misato"] .role-params')?.textContent.trim()`,
+          ),
+          'thinking off · reply cap: 4096 · context: 8192',
+        );
+        assert.equal(
+          await evaluate(
+            `document.querySelector('nerv-models-panel [data-role="consultant"] .role-params')?.textContent.trim()`,
+          ),
+          'temperature: 0.2',
+        );
+        await choose(evaluate, SELECT.lang, 'it');
+        assert.equal(
+          await evaluate(
+            `document.querySelector('nerv-models-panel [data-role="misato"] .role-params')?.textContent.trim()`,
+          ),
+          'ragionamento spento · limite risposta: 4096 · contesto: 8192',
+        );
+        await choose(evaluate, SELECT.lang, 'en');
 
         // Open pilot combobox -> groups by category -> filter for "coder" -> sort A-Z vs Strongest.
         await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').focus()`);
@@ -276,6 +299,11 @@ test(
           'z-coder:27b',
         );
         assert.equal(readConfig(home).models.roles?.misato?.model, 'z-coder:27b');
+        // F-154-T05: a new model starts from its own evidence defaults; the old model's parameters do not follow it.
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] .role-params')`),
+          null,
+        );
 
         // Turn Consultant off -> removes roles.consultant
         await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
