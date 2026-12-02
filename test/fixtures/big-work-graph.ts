@@ -1,4 +1,4 @@
-// B-188: a whole-solution `work_graph` answer at the scale the owner reported (~1.6 MB, 841 nodes), used by the join
+// B-189: a whole-solution `work_graph` answer at the scale the owner reported (~1.6 MB, 841 nodes), used by the join
 // test (test/work-graph.test.ts) and the browser test (test/work-graph.browser.mjs) to prove the structured answer
 // rides one tools reply instead of being dropped above the old ~31 KB cap. Neutral invented data; the reachability
 // windows are what make a real answer this large (the coordinator sends mustFollow/mustPrecede per node).
