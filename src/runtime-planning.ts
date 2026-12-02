@@ -24,7 +24,13 @@ import {
   type Step,
   type Turn,
 } from './misato.ts';
-import { MODEL_TIMEOUT_MS } from './model.ts';
+import { MODEL_TIMEOUT_MS, type CloudRoute } from './model.ts';
+import { misatoCloudFallback, type LocalFailure } from './model-fallback.ts';
+import { cloudBudgetRefusal, monthStart, type CloudSpend } from './cloud-budget.ts';
+import { cloudAllows, cloudStepInput } from './cloud-privacy.ts';
+import { parsePrices, type Price } from './model-usage.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
 import { runScriptPlanInEva03 } from './script-plan.ts';
 import { callGrantedMcp } from './runtime-tools.ts';
@@ -72,6 +78,11 @@ export interface RuntimePlanningHost {
   gate(sortieId: string, action: OwnerAction, askCasper?: boolean, worker?: WorkerLease): Promise<ActReply>;
   toolsProcess(): ProcessClient;
 }
+
+/** F-021: the reason recorded when the gate refuses an action's shape outright; the schema-rejected site below matches it. */
+const GATE_MALFORMED = 'The gate refused this action as malformed (unknown shape or too large).';
+/** The recorded error of an answer that was not one JSON action, question or reply: its repeat is invalid-after-repair. */
+const PLAN_UNPARSEABLE = 'Reply was not one JSON action, question or reply.';
 
 /**
  * Misato's planning, consultation, validation, and action-gating loop
@@ -374,6 +385,63 @@ export class RuntimePlanning {
         await this.host.note(sortieId, 'skill.applied', { id, version, title, tools });
       } else if (choice) await this.host.note(sortieId, 'skill.refused', choice.refused);
     }
+    // F-155-T03: Misato's optional cloud fallback, off by default. Only a measurable local failure re-asks one step
+    // on the cloud route, once per step chain: two consecutive unparsable plans (invalid-after-repair), a call that
+    // gave up before any answer (timeout), the gate refusing the action's shape (schema-rejected), a failed
+    // request-type check (pack-check-failed). Never a judgement of quality, never watch work, never Casper. The
+    // brain re-checks everything on the cloud ask: the F-156 categories, the monthly limit, and it never returns
+    // to the local route on a refusal.
+    let pendingCloud = false;
+    let fallbackUsed = false;
+    const cloudFallback = async (failure: LocalFailure): Promise<boolean> => {
+      const home = this.host.home;
+      if (!home || proactive || fallbackUsed) return false;
+      let enabled = false;
+      let cloud: CloudRoute | undefined;
+      try {
+        const models = readConfig(home).models;
+        enabled = models.roles?.misato?.fallback === true;
+        cloud = models.cloud;
+      } catch {
+        return false;
+      }
+      if (!enabled) return false;
+      // Local-only input: the planner forces the local route for fleet data, and F-156 refuses a cloud ask that
+      // would need a denied category — both mean this input never leaves the machine.
+      let localOnly = steps.some((s) => s.tool === 'fleet.chat' || s.tool === 'fleet.print');
+      if (!localOnly) {
+        const probe = { history: steps.slice(-12), memory: memory.slice(0, 10), context };
+        try {
+          cloudStepInput(probe, cloud);
+        } catch {
+          localOnly = true;
+        }
+      }
+      let spend: CloudSpend | undefined;
+      try {
+        spend = (await this.host.nervous.call('usage.cloudSpend', { since: monthStart(new Date()) })) as CloudSpend;
+      } catch {
+        spend = undefined;
+      }
+      let prices: Price[] = [];
+      try {
+        prices = parsePrices(JSON.parse(readFileSync(join(home, 'model-prices.json'), 'utf8')) as unknown);
+      } catch {
+        prices = [];
+      }
+      const decision = misatoCloudFallback({
+        enabled,
+        failure,
+        cloudModel: cloud?.enabled ? cloud.model : undefined,
+        categoryAllowed: cloudAllows(cloud, 'question'),
+        budgetRoom: !!cloud && !cloudBudgetRefusal(cloud, spend, prices),
+        localOnly,
+      });
+      if (!decision.fallback) return false;
+      pendingCloud = true;
+      fallbackUsed = true;
+      return true;
+    };
     // F-113-T02: reading a subject's tool docs costs no action step, up to MAX_FREE_SUBJECT_READS per request.
     for (let turn = 0; turn < MAX_STEPS + freeReadTurns(steps); turn++) {
       if (proactive && !(await this.host.nervous.call('watch.plan', { sortieId }).catch(() => false))) break;
@@ -387,6 +455,7 @@ export class RuntimePlanning {
           'misato.step',
           {
             sortieId,
+            ...(pendingCloud ? { fallbackRoute: 'cloud' as const } : {}),
             ...(proactive
               ? { watch: { readOnly: proactive.readOnly, ...(proactive.model ? { model: proactive.model } : {}) } }
               : {}),
@@ -407,21 +476,31 @@ export class RuntimePlanning {
           MODEL_TIMEOUT_MS,
         )
         .catch(() => ({ error: 'Brain unavailable.' }))) as { plan?: Plan; invalid?: boolean; error?: string };
+      pendingCloud = false;
       const stepDurationMs = Math.max(0, Math.round(performance.now() - stepT0));
       // B-175: after an isolation refusal only a reply is taken; anything else ends with the result itself.
       if (isolationNote && (out.error || !out.plan || !('reply' in out.plan))) return finish('done', answeredReply());
-      if (out.error) return finish('failed', undefined, out.error, stepDurationMs);
+      if (out.error) {
+        // F-155-T03: a call that gave up before any answer is the measurable timeout: re-ask this step once on cloud.
+        if ((out.error === 'Brain unavailable.' || /timed out/i.test(out.error)) && (await cloudFallback('timeout')))
+          continue;
+        return finish('failed', undefined, out.error, stepDurationMs);
+      }
       if (!out.plan) {
         await this.host.record(
           sortieId,
           steps,
           {
             outcome: 'invalid',
-            error: 'Reply was not one JSON action, question or reply.',
+            error: PLAN_UNPARSEABLE,
           },
           undefined,
           stepDurationMs,
         );
+        // F-155-T03: the retry above was the one repair: an identical failure now is invalid-after-repair.
+        const prior = steps.at(-2);
+        if (prior?.outcome === 'invalid' && prior.error === PLAN_UNPARSEABLE)
+          await cloudFallback('invalid-after-repair');
         continue;
       }
       if ('newRequest' in out.plan) {
@@ -703,6 +782,8 @@ export class RuntimePlanning {
             undefined,
             stepDurationMs,
           );
+          // F-155-T03: the reminders pack's own check on this request type failed: a measurable failure.
+          await cloudFallback('pack-check-failed');
           continue;
         }
       }
@@ -770,10 +851,7 @@ export class RuntimePlanning {
         .catch((e: unknown) => ({
           outcome: 'invalid' as const,
           // F-089-T06: a browser click the nervous process could not bind says why (wrong page, no allowlist).
-          reason:
-            e instanceof RpcFault && e.code === REFUSED_BEFORE_GATE
-              ? e.message
-              : 'The gate refused this action as malformed (unknown shape or too large).',
+          reason: e instanceof RpcFault && e.code === REFUSED_BEFORE_GATE ? e.message : GATE_MALFORMED,
         }));
       // F-021: granted and gated: the tools process makes the call; the result is recorded on the action like any other.
       const granted = ext.byName.get(tool);
@@ -809,6 +887,10 @@ export class RuntimePlanning {
         'actionId' in r ? r.actionId : undefined,
         stepDurationMs,
       );
+      // F-155-T03: the ledger refusing the action's shape is the schema-rejected failure; a step that reaches the
+      // gate as grant, approval or a decision ends its chain, so a later failure may ask the cloud once again.
+      if (r.outcome === 'invalid' && r.reason === GATE_MALFORMED) await cloudFallback('schema-rejected');
+      else if (r.outcome !== 'invalid') fallbackUsed = false;
       // B-175 (owner decision 2026-11-26): an isolation refusal does not depend on the arguments, so a retry never
       // runs; the service's reply says what happened and how to start a clean conversation.
       if (
