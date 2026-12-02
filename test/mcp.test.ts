@@ -565,6 +565,71 @@ test(
   },
 );
 test(
+  'B-175-T09: a failed misato.context read is recorded and surfaced instead of passing for an empty conversation',
+  { timeout: 60000 },
+  async () => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const m = await model(['{"reply":"First empty reply."}', '{"reply":"Fallback reply without context."}']);
+    const home = mkdtempSync(join(tmpdir(), 'nerv-mcp-ctx-err-'));
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: {
+          local: { baseUrl: m.url, model: 'm' },
+          roles: { misato: { route: 'local' }, consultant: { model: 'c' } },
+        },
+      }),
+    );
+    const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    const logged: string[] = [];
+    const origError = console.error;
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(' '));
+    };
+    try {
+      await r.ready();
+      // An empty conversation succeeds with no error event and no error log.
+      const empty = await r.chat('Hello with no earlier exchange', 'dashboard');
+      assert.equal(empty.reply, 'First empty reply.');
+      const emptyEvents = await r.events(empty.sortieId);
+      assert.equal(
+        emptyEvents.some((e) => (e.kind as string) === 'misato.context.error'),
+        false,
+        'empty conversation records no context error event',
+      );
+      assert.equal(
+        logged.some((line) => line.includes('misato.context')),
+        false,
+        'empty conversation logs no misato.context error',
+      );
+
+      // Simulate a failing misato.context IPC read while all other ledger RPCs stay live.
+      const origCall = r.nervous.call.bind(r.nervous);
+      r.nervous.call = (async (...args: Parameters<typeof r.nervous.call>) => {
+        if (args[0] === 'misato.context') throw new Error('context store busy');
+        return origCall(...args);
+      }) as typeof r.nervous.call;
+
+      const failed = await r.chat('Follow-up while context read fails', 'dashboard');
+      assert.equal(failed.reply, 'Fallback reply without context.');
+      const failedEvents = await r.events(failed.sortieId);
+      const errEvent = failedEvents.find((e) => (e.kind as string) === 'misato.context.error');
+      assert.ok(errEvent, 'failed misato.context read records a misato.context.error sortie event');
+      assert.equal((errEvent.payload as { conversation?: string }).conversation, 'dashboard');
+      assert.match((errEvent.payload as { error?: string }).error ?? '', /context store busy/);
+      assert.ok(
+        logged.some((line) => line.includes('misato.context') && line.includes('context store busy')),
+        'failed misato.context read is also surfaced via console.error',
+      );
+    } finally {
+      console.error = origError;
+      await r.close();
+      await m.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+test(
   'F-027: MCP result taints the durable sortie, approved memory, resume and the next conversation turn',
   { timeout: 60000 },
   async () => {

@@ -53,6 +53,18 @@ const INSIDE = `(() => [...document.querySelectorAll('nerv-nodo .panel:has(input
     return r.right > edge + 0.5 ? (e.type || e.tagName) + ' ' + Math.round(r.right) + ' > ' + Math.round(edge) : '';
   })
   .filter(Boolean))()`;
+/** B-187: every visible control in any Nodo card (including the push-to-talk spoken-replies checkbox) stays inside its card's content box. */
+const ALL_INSIDE = `(() => [...document.querySelectorAll('nerv-nodo .panel :is(input, select, textarea)')]
+  .filter((e) => e.getClientRects().length)
+  .map((e) => {
+    const p = e.closest('.panel'), s = getComputedStyle(p), pr = p.getBoundingClientRect(), r = e.getBoundingClientRect();
+    const leftEdge = pr.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+    const rightEdge = pr.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+    return r.left < leftEdge - 0.5 || r.right > rightEdge + 0.5
+      ? (e.type || e.tagName) + ' ' + Math.round(r.left) + '..' + Math.round(r.right) + ' outside ' + Math.round(leftEdge) + '..' + Math.round(rightEdge)
+      : '';
+  })
+  .filter(Boolean))()`;
 const FITS = { scroll: 0, wide: [], small: [] };
 
 test(
@@ -111,6 +123,11 @@ test(
           await until(`!!document.querySelector('nerv-nodo [data-reminder-id]')`, 30000);
           await fits(`/ at ${width} px`);
           assert.deepEqual(await evaluate(INSIDE), [], `/ reminder form controls inside the card at ${width} px`);
+          assert.deepEqual(await evaluate(ALL_INSIDE), [], `/ all panel controls inside their card at ${width} px`);
+          assert.ok(
+            await evaluate(`!!document.querySelector('nerv-nodo .panel.ptt input[type=checkbox]')`),
+            'the spoken-replies checkbox is on the page',
+          );
           assert.ok(
             await evaluate(`!!document.querySelector('nerv-nodo input[type=datetime-local]')`),
             'the When field is on the page',
