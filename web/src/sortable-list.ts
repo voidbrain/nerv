@@ -134,7 +134,9 @@ let nextSortableId = 0;
       transition: none;
     }
     .drop-indicator {
+      /* Takes no room (its height and the extra list gap are cancelled), so rows never shift during a drag. */
       block-size: 3px;
+      margin-block: -4.5px;
       border-radius: 2px;
       background: var(--accent);
     }
@@ -247,7 +249,8 @@ export class SortableList {
   protected readonly dragOffset = signal(0);
   /** B-194: the row the drag would land before ('' for the end), or null when nothing is dragged. */
   protected readonly dropBefore = signal<string | null>(null);
-  private dragFromY = 0;
+  /** Where in the row the pointer grabbed it, so the row keeps that spot under the pointer when the layout shifts. */
+  private grabInRow = 0;
   private dropAt = -1;
   protected readonly announcement = signal('');
 
@@ -310,7 +313,8 @@ export class SortableList {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.dragPointer = event.pointerId;
     this.dragStart = [...this.order()];
-    this.dragFromY = event.clientY;
+    const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('.item');
+    this.grabInRow = event.clientY - (row?.getBoundingClientRect().top ?? event.clientY);
     this.dropAt = this.order().indexOf(id);
     this.dragOffset.set(0);
     this.dragging.set(id);
@@ -319,7 +323,11 @@ export class SortableList {
   protected onPointerMove(event: PointerEvent): void {
     const id = this.dragging();
     if (id === null || event.pointerId !== this.dragPointer) return;
-    this.dragOffset.set(event.clientY - this.dragFromY);
+    const row = this.host.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`);
+    if (row) {
+      const layoutTop = row.getBoundingClientRect().top - this.dragOffset();
+      this.dragOffset.set(event.clientY - this.grabInRow - layoutTop);
+    }
     // The insertion index counts only the other rows: the dragged row keeps its slot until it is dropped.
     const others = Array.from(this.host.querySelectorAll<HTMLElement>('.item')).filter(
       (row) => row.dataset['itemId'] !== id,
