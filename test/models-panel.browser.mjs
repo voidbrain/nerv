@@ -171,6 +171,24 @@ test(
       }),
     );
 
+    // F-154-T03: price snapshots for the three cloud models (neutral example rates, per million tokens).
+    writeFileSync(
+      join(home, 'model-prices.json'),
+      JSON.stringify(
+        ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'].map((model, i) => ({
+          model,
+          route: 'cloud',
+          currency: 'USD',
+          input: [0.1, 2, 4][i],
+          output: [0.5, 10, 20][i],
+          cacheRead: [0.01, 0.2, 0.4][i],
+          cacheWrite: [0.125, 2.5, 5][i],
+          asOf: '2026-11-27',
+          source: 'https://example.com/prices',
+        })),
+      ),
+    );
+
     const prevLedger = process.env.NERV_GAUNTLET_LEDGER;
     process.env.NERV_GAUNTLET_LEDGER = ledgerPath;
     const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
@@ -281,9 +299,10 @@ test(
         assert.equal(readConfig(home).pilots?.find((p) => p.id === 'printer')?.model, 'z-coder:27b');
 
         // Change Misato to z-coder:27b -> persists via PUT /api/models
+        // F-154-T03: the picker lists the three current Claude models beside the configured one (4 local + 4 cloud).
         await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 5`,
+          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 8`,
           5000,
         );
         await evaluate(`(() => {
@@ -305,10 +324,33 @@ test(
           null,
         );
 
+        // F-154-T03: the consultant picks a cloud model with its price per million tokens shown in the hint.
+        await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
+        await until(
+          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 9`,
+          5000,
+        );
+        const haikuHint = await evaluate(
+          `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.includes('claude-haiku-5-5'))?.querySelector('.opt-hint')?.textContent`,
+        );
+        assert.match(haikuHint, /in \$0\.10 · out \$0\.50/, `Haiku price hint: ${haikuHint}`);
+        await evaluate(`(() => {
+          const opt = [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.includes('claude-sonnet-5-5'));
+          opt.click();
+        })()`);
+        await until(
+          `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.' && !document.querySelector('nerv-models-panel [data-role="consultant"] input').disabled`,
+          10000,
+        );
+        assert.deepEqual(readConfig(home).models.roles?.consultant, {
+          route: 'cloud',
+          model: 'claude-sonnet-5-5',
+        });
+
         // Turn Consultant off -> removes roles.consultant
         await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 5`,
+          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 9`,
           5000,
         );
         await evaluate(`(() => {
