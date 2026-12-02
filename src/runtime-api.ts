@@ -176,6 +176,8 @@ export interface StoreApi {
   liveIndexOrder?(): Promise<import('./solution-order.ts').SolutionOrderView>;
   /** F-150: validates a proposed order against the base the card loaded (read-only); the gated PR re-validates. */
   proposeOrder?(input: unknown): Promise<import('./solution-order.ts').OrderProposal>;
+  /** F-164: the Workshop's order draft in NERV's SQLite (operational state, committed as one reorder PR). */
+  orderDrafts?(): import('./order-draft.ts').OrderDraftStore;
   /** B-168: the owner's configured language (`config.language`), for replies to requests with no language signal. */
   language?(): 'it' | 'en';
   selectExecution?(

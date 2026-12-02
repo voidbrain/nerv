@@ -8,6 +8,15 @@ import {
   type OrderProposal,
   type SolutionOrderView,
 } from '../../src/solution-order.ts';
+import {
+  draftConflicts,
+  itemPrerequisites,
+  keepPrerequisites,
+  movedItem,
+  rankNodes,
+  reapplyDraft,
+  type OrderDraft,
+} from '../../src/workshop-order.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
@@ -15,10 +24,11 @@ import { SortableList, type SortableItem } from './sortable-list.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
-import type { WorkGraphGroupBy } from './work-graph-layout.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
+/** F-164: a draft with no change for this long is committed as one reorder PR (still behind the Orange card). */
+const QUIET_COMMIT_MS = 15 * 60_000;
 /** One tone per state in every chart; bricks adds a pattern per series, so states differ without colour too. */
 const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone> = {
   available: 'accent',
@@ -244,8 +254,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           <nerv-work-graph
             [graph]="gr.graph"
             [skin]="eva() ? 'eva-skill-tree' : 'plain'"
-            [groupBy]="groupBy()"
-            (groupByChange)="groupBy.set($event)"
+            [order]="rankedIds()"
           />
         }
       } @else if (tab() === 'charts') {
@@ -326,8 +335,23 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           @if (saveState() === 'error') {
             <p class="warn">{{ saveStale() ? t().liOrderStale : saveMessage() }}</p>
           }
+          @if (draftConflict()) {
+            <p class="warn" data-testid="li-order-conflict">{{ t().liOrderConflict }}</p>
+          } @else if (hasDraft()) {
+            <p class="meta" data-testid="li-order-draft">{{ t().liOrderDraft }}</p>
+          }
         </div>
         @if (orderReady()) {
+          @if (unranked().length) {
+            <h3>{{ t().liOrderUnranked }} · {{ unranked().length }}</h3>
+            <ul class="rows" data-testid="li-order-unranked">
+              @for (r of unranked(); track r.id) {
+                <li>
+                  <span class="kind">{{ r.rank }}</span><span class="title">{{ r.id }} · {{ r.title }}</span>
+                </li>
+              }
+            </ul>
+          }
           <nerv-sortable-list
             [items]="orderItems()"
             [label]="t().liOrderListLabel"
@@ -341,15 +365,26 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             [cancelledText]="t().soCancelled"
             (orderChange)="onOrderChange($event)"
           />
-          <button
-            type="button"
-            class="save"
-            data-testid="li-order-save"
-            [disabled]="saveDisabled()"
-            (click)="saveOrder()"
-          >
-            {{ t().liOrderSave }}
-          </button>
+          <div class="order-actions">
+            @if (draftConflict()) {
+              <button type="button" data-testid="li-order-reapply" (click)="reapply()">
+                {{ t().liOrderReapply }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="save"
+                data-testid="li-order-save"
+                [disabled]="saveDisabled()"
+                (click)="saveOrder()"
+              >
+                {{ t().liOrderSave }}
+              </button>
+            }
+            @if (hasDraft()) {
+              <button type="button" data-testid="li-order-drop" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
+            }
+          </div>
         }
       }
     </nerv-panel>
@@ -430,6 +465,11 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       color: var(--brand-fg);
       border-color: var(--accent);
       font-weight: 600;
+    }
+    .order-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .save {
       margin-top: 8px;
@@ -526,7 +566,6 @@ export class LiveIndexCard {
   protected readonly t = inject(Language).t;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly tab = signal<'list' | 'graph' | 'order' | 'charts'>('list');
-  protected readonly groupBy = signal<WorkGraphGroupBy>('lane');
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
   protected readonly orderView = signal<SolutionOrderView | null>(null);
@@ -620,13 +659,50 @@ export class LiveIndexCard {
     const v = this.orderView();
     return v && 'reason' in v ? v.reason : '';
   });
-  protected readonly orderItems = computed<SortableItem[]>(() =>
-    (this.orderReady()?.refs ?? []).map((r) => ({ id: r.ref, label: r.ref, ...(r.note ? { detail: r.note } : {}) })),
-  );
+  /** F-164: the saved, not yet committed order (NERV's SQLite), or null. */
+  protected readonly draft = signal<OrderDraft | null>(null);
+  protected readonly hasDraft = computed(() => this.draft() !== null);
+  protected readonly draftConflict = computed(() => {
+    const d = this.draft();
+    return !!d && !!this.orderBase() && draftConflicts(d, this.orderBase());
+  });
+  private readonly rankInput = computed(() => this.graphReady()?.graph.nodes ?? []);
+  /** F-164: the one queue order every view shows (derived; the coordinator serves no rank yet). */
+  protected readonly ranked = computed(() => rankNodes(this.rankInput(), this.order()));
+  protected readonly rankedIds = computed(() => this.ranked().map((r) => r.id));
+  protected readonly unranked = computed(() => {
+    const title = new Map(this.rankInput().map((n) => [n.id, n.title]));
+    return this.ranked()
+      .filter((r) => r.item === null)
+      .map((r) => ({ id: r.id, rank: r.rank, title: title.get(r.id) ?? '' }));
+  });
+  protected readonly orderItems = computed<SortableItem[]>(() => {
+    const t = this.t();
+    const notes = new Map((this.orderReady()?.refs ?? []).map((r) => [r.ref, r.note]));
+    const title = new Map(this.rankInput().map((n) => [n.id, n.title]));
+    const steps = new Map<string, string[]>();
+    for (const r of this.ranked())
+      if (r.item)
+        steps.set(r.item, [...(steps.get(r.item) ?? []), `${r.rank}. ${r.id} ${title.get(r.id) ?? ''}`.trim()]);
+    const order = this.order();
+    const moved = new Map((this.draft()?.moved ?? []).map((m) => [m.ref, m.because]));
+    return order.map((ref) => {
+      const because = moved.get(ref);
+      const why = because
+        ? (order.indexOf(ref) < order.indexOf(because) ? t.liOrderMovedAhead : t.liOrderMovedAfter).replace(
+            '{ref}',
+            because,
+          )
+        : '';
+      const detail = [notes.get(ref) ?? '', why, (steps.get(ref) ?? []).join(' · ')].filter(Boolean).join(' — ');
+      return { id: ref, label: ref, ...(detail ? { detail } : {}) };
+    });
+  });
   protected readonly saveDisabled = computed(() => {
     const state = this.saveState();
     return (
       !this.orderReady() ||
+      this.draftConflict() ||
       this.order().join('\u0000') === this.orderBaseline().join('\u0000') ||
       state === 'saving' ||
       state === 'waiting'
@@ -638,6 +714,7 @@ export class LiveIndexCard {
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
+      if (this.quietTimer !== null) clearTimeout(this.quietTimer);
       this.stopPolling();
     });
   }
@@ -649,8 +726,8 @@ export class LiveIndexCard {
 
   protected switchTab(next: 'list' | 'graph' | 'order' | 'charts'): void {
     this.tab.set(next);
-    if ((next === 'graph' || next === 'charts') && !this.graphView()) void this.readGraph();
-    if (next === 'order' && !this.orderView()) void this.readOrder();
+    if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
+    if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
   }
 
   protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', ev: Event): void {
@@ -721,9 +798,10 @@ export class LiveIndexCard {
       this.orderProblem.set('');
       if (v.state === 'ready') {
         const ids = v.refs.map((r) => r.ref);
-        this.order.set(ids);
         this.orderBaseline.set(ids);
         this.orderBase.set(v.base);
+        const d = await this.readDraft();
+        this.order.set(d && !draftConflicts(d, v.base) ? d.refs : ids);
       }
     } catch (e) {
       this.orderView.set(null);
@@ -733,13 +811,97 @@ export class LiveIndexCard {
     }
   }
 
+  private async readDraft(): Promise<OrderDraft | null> {
+    try {
+      const r = (await this.session.request('live-index/order/draft')) as { draft: OrderDraft | null };
+      this.draft.set(r.draft);
+      return r.draft;
+    } catch {
+      return this.draft();
+    }
+  }
+
+  /** F-164: every move keeps the dependencies (prerequisites move with it) and saves at once as the draft. */
   protected onOrderChange(ids: readonly string[]): void {
-    this.order.set(ids);
+    const prev = this.order();
+    const ref = movedItem(prev, ids);
+    let next = [...ids];
+    let moved = this.draft()?.moved ?? [];
+    if (ref) {
+      const valid = keepPrerequisites(prev, ids, ref, itemPrerequisites(this.rankInput(), prev));
+      next = valid.order;
+      const now = new Set(valid.moved.map((m) => m.ref));
+      moved = [...moved.filter((m) => !now.has(m.ref) && m.ref !== ref), ...valid.moved];
+    }
+    this.order.set(next);
+    void this.saveDraft(next, moved);
     if (this.saveState() === 'done' || this.saveState() === 'error') {
       this.saveState.set('idle');
       this.saveMessage.set('');
       this.prUrl.set('');
     }
+  }
+
+  private quietTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Draft writes go one at a time, in the order the owner made them. */
+  private draftWrites: Promise<void> = Promise.resolve();
+
+  private saveDraft(refs: readonly string[], moved: OrderDraft['moved']): Promise<void> {
+    if (this.quietTimer !== null) clearTimeout(this.quietTimer);
+    this.quietTimer = null;
+    if (refs.join('\u0000') === this.orderBaseline().join('\u0000')) return this.clearDraft();
+    const base = this.orderBase();
+    this.draftWrites = this.draftWrites.then(async () => {
+      try {
+        const r = (await this.session.request('live-index/order/draft', {
+          method: 'PUT',
+          body: JSON.stringify({ refs, base, moved }),
+        })) as { draft: OrderDraft };
+        this.draft.set(r.draft);
+        this.quietTimer = setTimeout(() => {
+          this.quietTimer = null;
+          if (this.saveState() === 'idle' && !this.draftConflict()) void this.saveOrder();
+        }, QUIET_COMMIT_MS);
+      } catch (e) {
+        this.saveState.set('error');
+        this.saveMessage.set(e instanceof Error ? e.message : 'Request failed');
+      }
+    });
+    return this.draftWrites;
+  }
+
+  private clearDraft(): Promise<void> {
+    if (this.quietTimer !== null) clearTimeout(this.quietTimer);
+    this.quietTimer = null;
+    this.draft.set(null);
+    this.draftWrites = this.draftWrites.then(async () => {
+      try {
+        await this.session.request('live-index/order/draft', { method: 'DELETE' });
+      } catch {
+        /* The next read shows the draft again if it was not dropped. */
+      }
+    });
+    return this.draftWrites;
+  }
+
+  /** The owner drops the draft: the list goes back to the committed order. */
+  protected async dropDraft(): Promise<void> {
+    this.order.set(this.orderBaseline());
+    await this.clearDraft();
+  }
+
+  /** F-164: a conflicting draft re-applied onto the order as it is now, saved on the new base. */
+  protected async reapply(): Promise<void> {
+    const d = this.draft();
+    if (!d) return;
+    const refs = reapplyDraft(d.refs, this.orderBaseline());
+    const inList = new Set(refs);
+    this.order.set(refs);
+    await this.saveDraft(
+      refs,
+      d.moved.filter((m) => inList.has(m.ref) && inList.has(m.because)),
+    );
   }
 
   /** F-150 decision (b): propose against the loaded base, then open the PR behind the owner's Orange card. */
@@ -818,6 +980,7 @@ export class LiveIndexCard {
     this.prUrl.set(prUrl);
     this.orderBaseline.set(refs);
     this.saveState.set('done');
+    void this.clearDraft();
   }
 
   private startPolling(): void {
