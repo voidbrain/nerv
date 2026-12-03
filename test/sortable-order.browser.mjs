@@ -307,6 +307,27 @@ test(
         await new Promise((done) => setTimeout(done, 100));
         assert.equal(await evaluate(text('[data-testid="li-tab-order"]')), 'Ordine');
         assert.equal(await evaluate(text('[data-testid="li-order-save"]')), 'Conferma ordine');
+        // F-164: the Order tab's new text in Italian: the folded unranked line, its rank action, the reason a disabled
+        // Commit order gives, and the result shown beside it when a newly ranked record needs the Coordinator.
+        assert.match(
+          await evaluate(text('[data-testid="li-order-unranked-toggle"]')),
+          /Non in ordine · 1 schede · 2 passi · \d+ h/,
+        );
+        assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /^Niente da confermare/);
+        await evaluate(click('[data-testid="li-order-unranked-toggle"]'));
+        await until(`!!document.querySelector('[data-testid="li-order-unranked"] li .rank')`, 5000);
+        assert.match(await evaluate(text('[data-testid="li-order-unranked"] li .rank')), /^Aggiungi in fondo/);
+        await evaluate(click('[data-testid="li-order-unranked"] li .rank'));
+        await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
+        assert.match(await evaluate(text('[data-testid="li-order-draft"]')), /^Bozza salvata, non ancora confermata/);
+        assert.equal(await evaluate(text('[data-testid="li-order-drop"]')), 'Scarta la bozza');
+        await evaluate(click('[data-testid="li-order-save"]'));
+        await until(
+          `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('Serve l’aggiornamento del Coordinator')`,
+          5000,
+        );
+        await evaluate(click('[data-testid="li-order-drop"]'));
+        await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
 
         // Phone width: no horizontal scroll, axe clean.
         await page('Emulation.setDeviceMetricsOverride', {
