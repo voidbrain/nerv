@@ -48,6 +48,12 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
 - CLI: `nerv job start <repo> <step-id> --agent claude|codex|opencode [--model M]`.
 - Chat (Italian and English): "fai F-153-T06 con opencode", "start F-153-T06 with codex". Both create the same
   approval card; an ambiguous phrase asks.
+- **The service runs every job** (F-090-T08). Approving inside a CLI process would run the agent in that process and
+  stop it when the command exits, so `nerv job start` asks the running service to create the card, and `nerv approve`
+  on a `coding.start_job` card decides it through the service API. The CLI never runs an agent.
+- Chat phrases are read without a model (`src/coding-job-start.ts`): a start verb, one step ID, the agent, and the
+  repository ("su nerv", "in nerv", "nerv:F-…", or the only allowlisted one); OpenCode with no model named uses the
+  owner's local model. A missing part is one question, never a guess.
 
 ## Stage 2: the job view
 

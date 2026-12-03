@@ -1,3 +1,4 @@
+import { codingJobArgs } from './coding-job-start.ts';
 import {
   GMAIL_NOT_CONNECTED,
   connectGmail,
@@ -1234,6 +1235,37 @@ export async function tryRunCliCommand(
         `${value.error ?? 'Reload failed.'}${value.kept ? ' The previous model settings stay in use.' : ''}`,
       );
     console.log(JSON.stringify(value.models, null, 2));
+  } else if (command === 'job') {
+    // F-090-T08: the service creates the coding.start_job card and, once approved, runs the job; this process never does.
+    const [sub, repoId, stepId] = args;
+    const agent = args.find((a) => a.startsWith('--agent='))?.slice(8) ?? args[args.indexOf('--agent') + 1];
+    const model =
+      args.find((a) => a.startsWith('--model='))?.slice(8) ??
+      (args.includes('--model') ? args[args.indexOf('--model') + 1] : undefined);
+    if (sub !== 'start' || !repoId || !stepId || !agent || !['claude', 'codex', 'opencode'].includes(agent))
+      throw new Error('Usage: job start <repo> <step-id> --agent claude|codex|opencode [--model M]');
+    const config = readConfig(home);
+    const response = await fetch(`http://127.0.0.1:${config.port}/api/actions`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${readToken(home)}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        request: `Start ${stepId} in ${repoId} with ${agent}`,
+        tool: 'coding.start_job',
+        args: codingJobArgs({
+          repoId,
+          stepId,
+          agent: agent as 'claude' | 'codex' | 'opencode',
+          ...((model ?? (agent === 'opencode' ? config.models.local?.model : undefined))
+            ? { model: (model ?? config.models.local?.model)! }
+            : {}),
+        }),
+      }),
+    }).catch(() => {
+      throw new Error('NERV Agency is not running: start it with serve or service start.');
+    });
+    const value = (await response.json()) as { error?: string };
+    if (!response.ok) throw new Error(value.error ?? 'The job could not be proposed.');
+    console.log(JSON.stringify(value, null, 2));
   } else if (command === 'act') {
     // Through the running service, like ask: the gate, Casper and the executors live there.
     const [request, tool, json] = args;

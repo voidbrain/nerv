@@ -111,3 +111,44 @@ describe('F-090-T08 the service runs coding jobs, never the CLI process', () => 
     }
   });
 });
+
+describe('F-090-T08 the join: a chat phrase reaches the brain and comes back as the coding.start_job plan', () => {
+  it('plans the card from Italian and English phrases with no model call, and asks when a part is missing', async () => {
+    const { ProcessClient } = await import('../src/process-client.ts');
+    const { writeFileSync } = await import('node:fs');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-job-brain-'));
+    // The local model URL points nowhere: a phrase that reached the model would fail, so a plan proves it did not.
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'qwen3:8b' } },
+        codingRepos: [
+          { id: 'nerv', localPath: '/tmp/nerv-sample', defaultBranch: 'main' },
+          { id: 'gauntlet', localPath: '/tmp/gauntlet-sample', defaultBranch: 'main' },
+        ],
+      }),
+    );
+    const brain = new ProcessClient(new URL('../src/brain-process.ts', import.meta.url), [home], 'brain', 8000);
+    const step = async (request: string) =>
+      ((await brain.call('misato.step', { request, history: [] })) as { value?: { plan?: unknown } }).value?.plan;
+    try {
+      assert.deepEqual(await step('fai F-153-T06 su nerv con opencode'), {
+        action: {
+          tool: 'coding.start_job',
+          args: codingJobArgs({ repoId: 'nerv', stepId: 'F-153-T06', agent: 'opencode', model: 'qwen3:8b' }),
+        },
+      });
+      assert.deepEqual(await step('start gauntlet:F-153-T06 with codex'), {
+        action: {
+          tool: 'coding.start_job',
+          args: codingJobArgs({ repoId: 'gauntlet', stepId: 'F-153-T06', agent: 'codex' }),
+        },
+      });
+      const asked = (await step('fai F-153-T06 con codex')) as { ask?: string };
+      assert.match(asked.ask ?? '', /In quale repository\? Posso usare: nerv, gauntlet\./);
+    } finally {
+      await brain.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
