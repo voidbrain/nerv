@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-164-T35",
+  "parent": "F-164",
+  "title": "\"Starts after XX h\": the unfinished work a step waits on, with its start date",
+  "goal": "How far a step is, beside how much it can slip",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-03 in chat (\"i would add a multiple click selection (ctrl click or a multiselect mode?) showing the totals hours maybe useful. i the calendar too? slack hours is useful.. but what about XX hours before this?\", then \"yes\")",
+    "Each card and the step panel show the hours of unfinished work on the step's longest chain of prerequisites (its earliest start) and the forecast date it can start (F-170 capacity, weekends counted); a Ready step reads \"can start now\"",
+    "Slack stays in the step panel; Italian and English; axe clean; tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

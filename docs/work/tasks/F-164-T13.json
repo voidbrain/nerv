@@ -8,7 +8,8 @@
   "acceptance": [
     "Dragging on empty graph space draws a rubber-band rectangle that selects the cards it touches (Shift adds to the selection); Shift-click selects the range between the last selected card and the clicked one in queue order; keyboard and screen-reader users keep the checkbox and Select mode",
     "With a selection, one bulk action changes state, area, queue or parks/unparks all selected steps; every change saves at once in the NERV draft and is committed with the others as one batched PR behind the Orange card, never one PR per step",
-    "A change the repositories cannot take yet (a field the harness or coordinator does not serve) is refused with a plain reason in Italian and English; tests with an invented graph, axe clean in Simple and Eva, dark and light, 320 px"
+    "A change the repositories cannot take yet (a field the harness or coordinator does not serve) is refused with a plain reason in Italian and English; tests with an invented graph, axe clean in Simple and Eva, dark and light, 320 px",
+    "Owner 2026-12-03 in chat (\"i would add a multiple click selection (ctrl click or a multiselect mode?) showing the totals hours maybe useful. i the calendar too? slack hours is useful.. but what about XX hours before this?\", then \"yes\"): Ctrl-click (Cmd-click on the Mac) adds or removes one card from the selection; with a selection, a bar shows the count, agent hours, owner hours and the forecast finish date from the capacity forecast (F-170), weekends counted"
   ],
   "dependsOn": [
     "F-164-T04"
@@ -37,12 +38,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 3,
+    "estimate": "4.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-04: +1.5 h for Ctrl-click and the selection totals bar.",
+    "reviewed": "2026-12-04",
+    "agentHours": 4.5,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 3
+    "estimateAgentHours": 4.5
   },
   "prs": [],
   "areas": [
