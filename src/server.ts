@@ -140,6 +140,8 @@ export function makeServer(
   // Dashboard sessions (F-039): what a login code is swapped for, instead of the admin token. Random, expiring,
   // revocable; they may do what the admin can except mint login codes, so a session can never renew itself. B-113: with
   // `sessionFile` they survive a restart (an update), stored hashed and bound to the admin token (see SessionBook).
+  /** F-090-T10: open job output streams (each polls the job's output every half second). */
+  let outputStreams = 0;
   const feed = store.dashboardRevision ? new DashboardFeed(() => store.dashboardRevision!()) : undefined;
   let statusPollCount = 0;
   const { statusUpdate, handleUpdateRoute } = createUpdateHandlers({
@@ -943,6 +945,62 @@ export function makeServer(
         reply(200, { thinking: store.thinking ? await store.thinking() : [] });
       } else if (req.method === 'GET' && path === '/api/skills') {
         reply(200, { skills: store.skills ? store.skills() : [] });
+      } else if (req.method === 'GET' && path === '/api/coding/jobs') {
+        // F-090-T10: the newest coding jobs this service ran, for the live output on the dashboard.
+        reply(200, { jobs: store.codingJobList ? await store.codingJobList() : [] });
+      } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
+        // F-090-T10: a job's live output as server-sent events, redacted and bounded, from `after` (a reload resumes).
+        const jobId = decodeURIComponent(path.split('/')[4]!);
+        const after = Number(url.searchParams.get('after') ?? 0);
+        if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
+        else if ([...url.searchParams.keys()].some((k) => k !== 'after') || !Number.isSafeInteger(after) || after < 0)
+          reply(400, { error: 'after must be a whole number of characters.' });
+        else if (!store.codingJobOutput) reply(503, { error: 'Coding jobs unavailable.' });
+        else if (!(await store.codingJobOutput(jobId, after))) reply(404, { error: 'No such coding job.' });
+        else if (outputStreams >= 8) reply(503, { error: 'Job output stream capacity reached.' });
+        else {
+          const authorized = () => root || sessions.has(bearer) || devices.has(bearer);
+          outputStreams++;
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-store',
+            'X-Accel-Buffering': 'no',
+          });
+          res.setTimeout(0);
+          res.write(': connected\n\n');
+          let offset = after;
+          let quiet = Date.now();
+          let busy = false;
+          const timer = setInterval(async () => {
+            if (busy) return;
+            busy = true;
+            try {
+              if (!authorized() || res.writableLength > 262144) return void res.destroy();
+              const read = await store.codingJobOutput!(jobId, offset);
+              if (!read) return void res.end();
+              if (read.text || read.offset !== offset) {
+                offset = read.offset;
+                quiet = Date.now();
+                res.write(`event: output\ndata: ${JSON.stringify(read)}\n\n`);
+              } else if (Date.now() - quiet >= 10000) {
+                quiet = Date.now();
+                res.write(': heartbeat\n\n');
+              }
+              if (read.done) {
+                res.write('event: end\ndata: {}\n\n');
+                res.end();
+              }
+            } catch {
+              res.destroy();
+            } finally {
+              busy = false;
+            }
+          }, 500);
+          res.once('close', () => {
+            clearInterval(timer);
+            outputStreams--;
+          });
+        }
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+$/.test(path)) {
         // F-090-T11: read-only job view data (PR, checks, comments, diff, rendered docs, file tree).
         const jobId = decodeURIComponent(path.slice('/api/coding/jobs/'.length));

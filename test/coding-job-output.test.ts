@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  JobOutput,
-  OUTPUT_BOUND,
-  readOutputEvents,
-  redactOutput,
-} from '../src/coding-job-output.ts';
+import { JobOutput, OUTPUT_BOUND, readOutputEvents, redactOutput } from '../src/coding-job-output.ts';
 
 // F-090-T10: a coding job's live output, bounded, redacted, read-only. Invented secrets only (never real ones).
 describe('F-090-T10 redaction', () => {
@@ -79,5 +74,93 @@ describe('F-090-T10 bound and reconnect', () => {
       { event: 'output', data: { text: 'a\n', offset: 2 } },
       { event: 'end', data: {} },
     ]);
+  });
+});
+
+describe('F-090-T10 the join: a running job streams redacted output through the HTTP API', () => {
+  it('lists the job, streams its output until it ends, and a reload resumes from its offset', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { Store } = await import('../src/store.ts');
+    const { makeServer } = await import('../src/server.ts');
+    const { CodingJobs } = await import('../src/coding-job-runner.ts');
+    const root = mkdtempSync(join(tmpdir(), 'nerv-job-output-'));
+    const repo = join(root, 'sample');
+    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+    writeFileSync(join(repo, 'a.txt'), '1\n');
+    execFileSync('git', ['-C', repo, 'add', '.']);
+    execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+    const store = new Store(join(root, 'nerv.db'));
+    let say!: (text: string) => void;
+    let finish!: () => void;
+    const finished = new Promise<void>((r) => (finish = r));
+    store.codingJobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () => async (_w, _p, _s, onOutput) => {
+        say = (t) => onOutput?.(t);
+        await finished;
+        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+      },
+      notify: () => {},
+    });
+    const token = 'j'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const auth = { authorization: 'Bearer ' + token };
+    try {
+      const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+      const { jobId } = store.codingJobs.start({ repoId: 'sample', agent: 'claude', prompt: 'p' }, sortie);
+      await new Promise((r) => setTimeout(r, 50));
+      const list = (await (await fetch(`${origin}/api/coding/jobs`, { headers: auth })).json()) as {
+        jobs: { jobId: string; state: string }[];
+      };
+      assert.deepEqual(
+        list.jobs.map((j) => [j.jobId, j.state]),
+        [[jobId, 'running']],
+      );
+      say('running tests with ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\n');
+      const res = await fetch(`${origin}/api/coding/jobs/${jobId}/output`, { headers: auth });
+      assert.equal(res.headers.get('content-type'), 'text/event-stream');
+      const reader = res.body!.getReader();
+      const decoder = new TextDecoder();
+      let pending = '';
+      const events: { event: string; data: { text?: string; offset?: number } }[] = [];
+      const until = async (pred: () => boolean) => {
+        while (!pred()) {
+          const next = await reader.read();
+          if (next.done) break;
+          const r = readOutputEvents(pending, decoder.decode(next.value, { stream: true }));
+          pending = r.pending;
+          events.push(...(r.events as typeof events));
+        }
+      };
+      await until(() => events.some((e) => e.event === 'output'));
+      const first = events.find((e) => e.event === 'output')!.data;
+      assert.match(first.text!, /running tests with \[redacted\]/);
+      assert.ok(!first.text!.includes('ghp_'), 'the secret never leaves the service');
+      say('12 passing\n');
+      finish();
+      await until(() => events.some((e) => e.event === 'end'));
+      assert.match(events.map((e) => e.data.text ?? '').join(''), /12 passing/);
+      // A reload resumes from the last offset it saw: only what came after it, then the end.
+      const again = await (
+        await fetch(`${origin}/api/coding/jobs/${jobId}/output?after=${first.offset}`, { headers: auth })
+      ).text();
+      assert.ok(!again.includes('running tests'), 'nothing before the offset is sent again');
+      assert.match(again, /12 passing/);
+      assert.match(again, /event: end/);
+      assert.equal((await fetch(`${origin}/api/coding/jobs/job-unknown1/output`, { headers: auth })).status, 404);
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

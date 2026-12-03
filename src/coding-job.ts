@@ -27,6 +27,8 @@ export type CodingJobAgentRunner = (
   worktreePath: string,
   prompt: string,
   signal: AbortSignal,
+  /** F-090-T10: the agent's output as it comes, for the live view. */
+  onOutput?: (chunk: string) => void,
 ) => Promise<CodingJobAgentOutput>;
 
 export interface CodingJobResult {
@@ -155,7 +157,7 @@ export async function runCodingJobInWorktree(
   request: CodingJobRequest,
   allowlist: readonly AllowedCodingRepo[],
   runner: CodingJobAgentRunner,
-  options: { signal?: AbortSignal; startRef?: string } = {},
+  options: { signal?: AbortSignal; startRef?: string; onOutput?: (chunk: string) => void } = {},
 ): Promise<CodingJobResult> {
   const repo = allowlist.find((r) => r.id === request.repoId);
   if (!repo) {
@@ -188,7 +190,7 @@ export async function runCodingJobInWorktree(
   }
 
   try {
-    const out = await runner(worktreePath, request.prompt, controller.signal);
+    const out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',

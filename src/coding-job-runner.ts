@@ -8,6 +8,8 @@ import {
   type CodingJobResult,
 } from './coding-job.ts';
 import { EvaJobs } from './eva-jobs.ts';
+import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
+export type { CodingJobSummary } from './coding-job-output.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 
 /**
@@ -44,12 +46,17 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
   model TEXT NOT NULL,
   started TEXT NOT NULL)`;
 
+/** The newest jobs whose output the service keeps for the dashboard. */
+const KEEP_RECENT = 20;
+
 const AGENTS: readonly string[] = ['claude', 'codex', 'opencode'];
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
 
 export class CodingJobs {
   private readonly jobs: EvaJobs;
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
+  /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
+  private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput }>();
   private readonly deps: CodingJobDeps;
   constructor(deps: CodingJobDeps) {
     this.deps = deps;
@@ -115,13 +122,32 @@ export class CodingJobs {
     const freeLease = () => {
       if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(jobId);
     };
+    const output = new JobOutput();
+    const summary: CodingJobSummary = {
+      jobId,
+      repoId: repo.id,
+      agent: input.agent,
+      model: input.model ?? null,
+      stepId: input.stepId ?? null,
+      started: new Date().toISOString(),
+      state: 'running',
+    };
+    this.recent.set(jobId, { summary, output });
+    for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
+      this.recent.delete(old);
+    const ended = (state: CodingJobSummary['state']) => {
+      summary.state = state;
+      output.end();
+    };
     const run = runCodingJobInWorktree(
       { repoId: repo.id, jobId, prompt },
       this.deps.allowlist(),
       this.deps.runnerFor(input.agent, input.model),
+      { onOutput: (chunk) => output.append(chunk) },
     ).then(
       (res) => {
         freeLease();
+        ended(res.limit ? 'failed' : res.status);
         const limited = this.handOff(jobId, res);
         if (limited) {
           this.jobs.finish(`coding-${jobId}`, 'failed', 'usage limit');
@@ -142,6 +168,7 @@ export class CodingJobs {
       },
       (err: unknown) => {
         freeLease();
+        ended('failed');
         const why = err instanceof Error ? err.message : String(err);
         this.jobs.finish(`coding-${jobId}`, 'failed', why);
         this.deps.notify(`Coding job ${jobId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
@@ -150,6 +177,16 @@ export class CodingJobs {
     );
     this.runs.set(jobId, run);
     return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
+  }
+
+  /** F-090-T10: the newest jobs, newest first. */
+  list(): CodingJobSummary[] {
+    return [...this.recent.values()].map((r) => ({ ...r.summary })).reverse();
+  }
+
+  /** F-090-T10: a job's redacted output after an offset, or undefined for a job this service does not know. */
+  output(jobId: string, after: number): OutputRead | undefined {
+    return this.recent.get(jobId)?.output.read(after);
   }
 
   /** Resolves when the job has ended (tests and the CLI wait on it). */

@@ -87,6 +87,16 @@ const cloudSpend = {
 };
 export const methodSchemas = {
   'coding.modelLeases': { type: 'object', additionalProperties: false },
+  'coding.list': { type: 'object', additionalProperties: false },
+  'coding.output': {
+    type: 'object',
+    required: ['jobId', 'after'],
+    properties: {
+      jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' },
+      after: { type: 'integer', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
   'usage.cloudSpend': {
     type: 'object',
     required: ['since'],
