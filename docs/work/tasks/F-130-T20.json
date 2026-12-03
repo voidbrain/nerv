@@ -2,13 +2,13 @@
   "version": 1,
   "id": "F-130-T20",
   "parent": "F-130",
-  "title": "Swap the workspace panel, combobox, work graph and sortable list for their bricks components",
-  "goal": "nerv-panel, nerv-combobox, nerv-work-graph and nerv-sortable-list render through bx-card, bx-combobox, bx-work-graph and bx-sortable-list from @voidbrain/bricks, and the local copies are removed",
+  "title": "Swap the workspace panel, combobox and sortable list for their bricks components",
+  "goal": "nerv-panel, nerv-combobox and nerv-sortable-list render through bx-card, bx-combobox and bx-sortable-list from @voidbrain/bricks, and the local copies are removed (the work graph moved to F-130-T21 on 2026-12-03)",
   "status": "planned",
   "acceptance": [
     "Each swap maps the workspace tokens onto the bricks component tokens so Simple and Eva look as before, or the owner accepts the visible change",
-    "web/src/ui.ts (Panel), combobox.ts, work-graph.ts, work-graph-layout.ts, sortable-list.ts and sortable-list-layout.ts and their tests are removed with no dead code",
-    "The browser tests and axe pass; the models panel, live index graph and Order tab keep their behaviour"
+    "web/src/ui.ts (Panel), combobox.ts, sortable-list.ts and sortable-list-layout.ts and their tests are removed with no dead code",
+    "The browser tests and axe pass; the models panel and Order tab keep their behaviour"
   ],
   "dependsOn": [
     "F-130-T18"
