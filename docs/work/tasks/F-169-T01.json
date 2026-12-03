@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners",
-    "Full-text search over the live index (titles, record text, step acceptance), served by the coordinator or indexed in NERV (decide in the step, smallest change); Italian and English; results open the task panel (F-164-T10); a join test"
+    "Full-text search over the live index (titles, record text, step acceptance), served by the coordinator or indexed in NERV (decide in the step, smallest change); Italian and English; results open the task panel (F-164-T10); a join test",
+    "Owner 2026-12-04 in chat (\"did we plan a search for the WORK ACROSS PROJECTS section? should add if no\"): the search box sits on the Work across projects section (Lavoro tra i progetti) and searches every repository there"
   ],
   "dependsOn": [],
   "resources": [
@@ -44,6 +45,10 @@
     {
       "pr": 940,
       "note": "plan"
+    },
+    {
+      "pr": 1000,
+      "note": "search on Work across projects"
     }
   ],
   "areas": [
