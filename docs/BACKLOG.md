@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 11 | 1 | 13 | 4 |
+| **This week** | 11 | 1 | 14 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 78 | 66 |
+| **Open** | 78 | 67 |
 | **Require Human 🧑** | 18 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 386 h agent + 28.75 h owner across 410 open steps of 78 features and 66 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 386 h agent + 28.75 h owner across 411 open steps of 78 features and 67 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2717,6 +2717,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | [#941](https://github.com/voidbrain/nerv/pull/941) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="b-198"></a>[🐞 B-198](#top)
+
+**The Windows CI job fails most PRs on a different timing-sensitive test each run**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Land the PR, then count the next Windows runs: the record closes after five full-suite Windows runs in a row with no timing failure.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-02/03 the `windows` job failed on most PRs, each time in a different timing-sensitive test, while Linux and macOS passed: `runtime-load.test.ts:11` (#913, #920, #931, run 46954729971), `worker-link-admission.test.ts:104` and `push-first.test.ts:153` (#926, run 47003850155), `model-usage.test.ts:165` and `model.test.ts:220` cancelled by timeouts (#932), `worker-link.test.ts` F-014 restart (run 46913010089); #926 failed three runs in a row. |
+| **Reproduce** | Not on a Mac; the listed Windows runs. Cause: the suite runs three test files at a time (`node --test` default on the 4-core runner; the timing file of run 47003850155 shows three starts at 0 s). The files spawn service, tools and CLI processes; on Windows three such files at once starve each other: 2,011 s of file time in 675 s of wall time. Each slow wait then misses whichever fixed budget is nearest. The suite is not newly heavy: the job took 9–12 minutes on 2026-12-01 and 2026-12-02 alike; it grew with the test count. One failure was also a real test race: `push-first.test.ts` read the delivery state before NERV had written the push service's answer. |
+| **Check** | `test/windows-ci-script.test.ts` (committed failing first): the Windows job runs `npm run test:windows-ci`, which is `npm test` with `--test-concurrency=2` and nothing else. `push-first.test.ts` waits for the recorded push outcome and still requires `sent`. Every test proves what it proved; only the Windows job's parallelism and its time limits change (test step 18 → 24 minutes, job 25 → 32). |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-198-t01"></a>B-198-T01 — Windows CI runs two test files at a time; the push-first join waits for the recorded outcome | 1 h | 0 h | 0 h | Implemented; verification pending | [PR #944](https://github.com/voidbrain/nerv/pull/944) fix |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-198.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-198-T01: [PR #944](https://github.com/voidbrain/nerv/pull/944) fix. [#944](https://github.com/voidbrain/nerv/pull/944); runs 46913010089, 46954729971, 46984954512, 47003850155; #926, #932 |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
