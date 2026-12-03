@@ -320,7 +320,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             }
             @case ('not-set-up') {
               <p>{{ t().liOrderNotSetUp }}</p>
-              <pre><code>{{ orderSetupHint }}</code></pre>
+              <pre><code>{{ orderCommands() }}</code></pre>
             }
           }
           @if (draftConflict()) {
@@ -634,7 +634,7 @@ export class LiveIndexCard {
   protected readonly saveFailure = signal<ActionFailure | null>(null);
   protected readonly saveStale = signal(false);
   protected readonly prUrl = signal('');
-  protected readonly orderSetupHint = '"solution": {"checkout": "/path/to/coordinator"}';
+
   private pending: {
     sortieId: string;
     actionId: string;
@@ -704,6 +704,10 @@ export class LiveIndexCard {
   });
   protected readonly graphCommands = computed(() => {
     const v = this.graphView();
+    return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
+  });
+  protected readonly orderCommands = computed(() => {
+    const v = this.orderView();
     return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
   });
   protected readonly orderReady = computed(() => {
