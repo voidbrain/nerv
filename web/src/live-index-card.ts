@@ -409,7 +409,11 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
                   {{ t().liOrderSendFailed }} {{ f[lang()].reason }} {{ f[lang()].next }}
                 </p>
               } @else {
-                <p class="warn">{{ saveStale() ? t().liOrderStale : saveMessage() }}</p>
+                <p class="warn">
+                  {{
+                    saveStale() ? t().liOrderStale : saveMessage()
+                  }}
+                </p>
               }
             }
             @if (saveState() === 'idle' && saveDisabled() && !draftConflict()) {
@@ -950,6 +954,8 @@ export class LiveIndexCard {
   /** The owner drops the draft: the list goes back to the committed order. */
   protected async dropDraft(): Promise<void> {
     this.order.set(this.orderBaseline());
+    // The last Commit order's outcome was about the dropped draft: the note goes back to the plain state.
+    if (this.saveState() === 'error') this.saveState.set('idle');
     await this.clearDraft();
   }
 

@@ -169,6 +169,9 @@ test(
         const item = (id) => `nerv-sortable-list li[data-item-id="${id}"]`;
         const inRow = (id, y) =>
           `(() => { const r = document.querySelector('${item(id)}').getBoundingClientRect(); return r.top <= ${y} && r.bottom >= ${y}; })()`;
+        // The keyboard move above saved a draft; its note appears above the list. Wait for it so the list does not move
+        // under the pointer mid-drag (that race made the gap check flaky).
+        await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         const start = await box(item('beta:F-002') + ' .handle');
         const last = await box(item('alpha:F-003'));
         const mouse = (type, x, y) =>
@@ -265,7 +268,7 @@ test(
         assert.equal(store.orderDrafts().get(), null);
 
         // B-197: unranked work is one folded stack per solution (records, not a wall of steps; done never listed),
-        // a record is ranked into the draft, and (B-197-T02) Commit order sends it to the Coordinator as added, behind the card.
+        // a record is ranked into the draft (B-197-T02: Commit order sends it as added, checked in Italian below).
         assert.match(
           await evaluate(text('[data-testid="li-order-unranked-toggle"]')),
           /Not ranked · 1 records · 2 steps/,
@@ -290,15 +293,8 @@ test(
         await until(`!document.querySelector('[data-testid="li-order-unranked"]')`, 5000);
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.ok(store.orderDrafts().get()?.refs.includes('alpha:F-009'));
-        await evaluate(click('[data-testid="li-order-save"]'));
-        await until(
-          `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('approval card')`,
-          30000,
-        );
-        assert.match(JSON.stringify(store.ledger.pendingApprovals()), /alpha:F-009/);
-        await approve();
-        await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 30000);
-        assert.equal(store.orderDrafts().get(), null);
+        await evaluate(click('[data-testid="li-order-drop"]'));
+        await until(`!JSON.stringify(${rows()}).includes('alpha:F-009')`, 5000);
 
         // Italian voice.
         await evaluate(
@@ -307,6 +303,31 @@ test(
         await new Promise((done) => setTimeout(done, 100));
         assert.equal(await evaluate(text('[data-testid="li-tab-order"]')), 'Ordine');
         assert.equal(await evaluate(text('[data-testid="li-order-save"]')), 'Conferma ordine');
+        // F-164: the Order tab's new text in Italian: the folded unranked line, its rank action, the reason a disabled
+        // Commit order gives, and (B-197-T02) the approval card a newly ranked record now goes to.
+        assert.match(
+          await evaluate(text('[data-testid="li-order-unranked-toggle"]')),
+          /Non in ordine · 1 schede · 2 passi · \d+ h/,
+        );
+        assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /^Niente da confermare/);
+        await evaluate(
+          `(() => { const b = document.querySelector('[data-testid="li-order-unranked-toggle"]'); if (b.getAttribute('aria-expanded') === 'false') b.click(); })()`,
+        );
+        await until(`!!document.querySelector('[data-testid="li-order-unranked"] li .rank')`, 5000);
+        assert.match(await evaluate(text('[data-testid="li-order-unranked"] li .rank')), /^Aggiungi in fondo/);
+        await evaluate(click('[data-testid="li-order-unranked"] li .rank'));
+        await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
+        assert.match(await evaluate(text('[data-testid="li-order-draft"]')), /^Bozza salvata, non ancora confermata/);
+        assert.equal(await evaluate(text('[data-testid="li-order-drop"]')), 'Scarta la bozza');
+        await evaluate(click('[data-testid="li-order-save"]'));
+        await until(
+          `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('scheda di approvazione')`,
+          30000,
+        );
+        assert.match(JSON.stringify(store.ledger.pendingApprovals()), /alpha:F-009/);
+        await approve();
+        await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 30000);
+        assert.equal(store.orderDrafts().get(), null);
 
         // Phone width: no horizontal scroll, axe clean.
         await page('Emulation.setDeviceMetricsOverride', {
