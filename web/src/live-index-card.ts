@@ -295,7 +295,6 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             />
             <bx-stacked-bar-chart
               [label]="t().liChartSteps"
-              orientation="horizontal"
               [categories]="c.repos"
               [series]="c.steps"
               [emptyText]="t().liChartEmpty"
@@ -426,8 +425,11 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
   `,
   styles: `
     /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
+    /* F-149-T03: the charts sit side by side where two 320 px columns fit, one column on a phone. */
     .charts {
       display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+      align-items: start;
       gap: 16px;
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
