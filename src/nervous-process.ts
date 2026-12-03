@@ -149,6 +149,9 @@ process.on('message', (value: unknown) => {
           parsePrices(params.prices),
         );
         return true;
+      case 'coding.modelLeases':
+        // F-090-T14: local model slots held by running coding jobs, for the brain's per-model budget.
+        return store.codingJobs?.modelLeases() ?? {};
       case 'usage.cloudSpend':
         return store.usage.cloudSpend(params.since as string);
       case 'usage.page':

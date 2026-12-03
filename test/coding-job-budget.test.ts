@@ -36,10 +36,13 @@ describe('F-090-T14 local model lease', () => {
   it('a slot held by a coding job is taken from chat; all slots held tells chat at once instead of waiting', async () => {
     const budget = new ModelBudget({ default: 2, perModel: {} });
     const one = await budget.acquire('qwen3-coder:30b', undefined, 1);
-    await assert.rejects(budget.acquire('qwen3-coder:30b', undefined, 1).then(() => 'free'), (e) => {
-      assert.fail(`unexpected ${String(e)}`);
-    }).catch(() => {});
+    // The job holds one of the two slots: a second chat call waits for the first.
+    let second = false;
+    const waiting = budget.acquire('qwen3-coder:30b', undefined, 1).then((l) => ((second = true), l));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(second, false);
     one.release();
+    (await waiting).release();
     await assert.rejects(budget.acquire('qwen3-coder:30b', undefined, 2), ModelBusyError);
     const other = await budget.acquire('gemma4:12b', undefined, 0);
     other.release();
@@ -59,7 +62,10 @@ describe('F-090-T14 local model lease', () => {
       notify: () => {},
     });
     const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
-    const job = store.codingJobs.start({ repoId: 'sample', agent: 'opencode', model: 'qwen3-coder:30b', prompt: 'p' }, sortie);
+    const job = store.codingJobs.start(
+      { repoId: 'sample', agent: 'opencode', model: 'qwen3-coder:30b', prompt: 'p' },
+      sortie,
+    );
     assert.deepEqual(store.codingJobs.modelLeases(), { 'qwen3-coder:30b': 1 });
     release();
     await store.codingJobs.settled(job.jobId);
@@ -75,7 +81,10 @@ describe('F-090-T14 session-limit hand-off', () => {
     );
     assert.equal(limited.limitResetAt, 1733212800_000);
     assert.equal(limited.sessionId, 'sess-abc123');
-    const other = parseAgentOutput('claude', JSON.stringify({ is_error: true, result: 'tool failed', session_id: 's-1x' }));
+    const other = parseAgentOutput(
+      'claude',
+      JSON.stringify({ is_error: true, result: 'tool failed', session_id: 's-1x' }),
+    );
     assert.equal(other.limitResetAt, undefined);
   });
 
@@ -94,21 +103,88 @@ describe('F-090-T14 session-limit hand-off', () => {
         limit: { sessionId: 'sess-abc123', resetAt },
       }),
       notify: (m) => notes.push(m),
-      sessionLimits: store.sessionLimitResumes(),
+      sessionLimits: store.sessionLimits,
     });
     const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
     const first = store.codingJobs.start({ repoId: 'sample', agent: 'claude', prompt: 'p' }, sortie);
     await store.codingJobs.settled(first.jobId);
-    assert.equal(store.sessionLimitResumes().list().length, 1);
+    assert.equal(store.sessionLimits.list().length, 1);
     assert.match(notes.at(-1)!, /resumes once after its limit resets/);
     const second = store.codingJobs.start({ repoId: 'sample', agent: 'claude', prompt: 'p' }, sortie);
     await store.codingJobs.settled(second.jobId);
-    assert.equal(store.sessionLimitResumes().list().length, 1, 'never a second resume: no loop');
+    assert.equal(store.sessionLimits.list().length, 1, 'never a second resume: no loop');
     assert.match(notes.at(-1)!, new RegExp(`^${NEEDS_ATTENTION}`));
   });
 
   it('a resumed session that hits the limit again is reported as needing attention', () => {
-    const intent = { id: 'i1', targetId: 'sess-abc123', status: 'resumed', outcome: { output: 'Claude AI usage limit reached|1733212800' } };
+    const intent = {
+      id: 'i1',
+      targetId: 'sess-abc123',
+      status: 'resumed',
+      outcome: { output: 'Claude AI usage limit reached|1733212800' },
+    };
     assert.match(sessionLimitNotice(intent as never, undefined), new RegExp(`^${NEEDS_ATTENTION}`));
+  });
+});
+
+describe('F-090-T14 the join: a running coding job lease reaches the brain through the service', () => {
+  it('chat on the leased local model is told the model is busy; the lease gone, the call goes to the model', async () => {
+    const { ProcessClient } = await import('../src/process-client.ts');
+    const { callModelWithUsage } = await import('../src/runtime-tools.ts');
+    const { repo, store, root } = sample();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    store.codingJobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () => async () => {
+        await gate;
+        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+      },
+      notify: () => {},
+    });
+    const home = join(root, 'home');
+    execFileSync('mkdir', ['-p', home]);
+    // One slot for the local model, and nothing listening at its URL: a call that reaches it fails with a route error.
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'qwen3-coder:30b' }, concurrency: { default: 1 } },
+      }),
+    );
+    const brain = new ProcessClient(new URL('../src/brain-process.ts', import.meta.url), [home], 'brain', 8000);
+    // The service's side of the join: the nervous process answers from the real store's coding jobs.
+    const nervous = {
+      call: async (method: string) => {
+        if (method === 'usage.begin') return 'u1';
+        if (method === 'usage.cloudSpend') return null;
+        if (method === 'coding.modelLeases') return store.codingJobs!.modelLeases();
+        return null;
+      },
+    } as unknown as InstanceType<typeof ProcessClient>;
+    const ask = () =>
+      callModelWithUsage({
+        nervous,
+        brain,
+        method: 'model.complete',
+        params: { system: 'x', prompt: 'ciao', privacy: 'local-only' },
+        timeoutMs: 8000,
+      }).then(
+        () => 'answered',
+        (e: Error) => e.message,
+      );
+    try {
+      const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+      const job = store.codingJobs.start(
+        { repoId: 'sample', agent: 'opencode', model: 'qwen3-coder:30b', prompt: 'p' },
+        sortie,
+      );
+      assert.match(await ask(), /busy with a coding job/);
+      release();
+      await store.codingJobs.settled(job.jobId);
+      assert.doesNotMatch(await ask(), /busy with a coding job/, 'the lease ended with the job');
+    } finally {
+      await brain.close();
+    }
   });
 });

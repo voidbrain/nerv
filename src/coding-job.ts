@@ -19,6 +19,8 @@ export interface CodingJobAgentOutput {
   testSummary: string;
   tokens: number;
   costUsd: number;
+  /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
+  limit?: { sessionId: string; resetAt: number };
 }
 
 export type CodingJobAgentRunner = (
@@ -41,6 +43,7 @@ export interface CodingJobResult {
     tokens: number;
     costUsd: number;
   };
+  limit?: { sessionId: string; resetAt: number };
 }
 
 export interface CodingJobPushRequest {
@@ -205,6 +208,7 @@ export async function runCodingJobInWorktree(
       diffSummary: summarizeWorktreeDiff(worktreePath),
       testResult: { passed: out.testPassed, summary: out.testSummary },
       spend: { tokens: out.tokens, costUsd: out.costUsd },
+      ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {
     if (controller.signal.aborted) {
