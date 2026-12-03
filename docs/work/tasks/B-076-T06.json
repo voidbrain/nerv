@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "B-076",
+  "id": "B-076-T06",
+  "title": "Headless integration test: the first-output wait is not a startup-speed check",
+  "goal": "test/headless.integration.ts:29 stops failing when the integration files start their services at once, without weakening what it proves",
+  "status": "implemented",
+  "acceptance": [
+    "Failing evidence: Linux validate on #926, run 47034658996 attempt 1 (2026-12-03): 'Nodo startup timed out' after 6.3 s; passes in 12-19 s on other runs; not reproducible on a Mac",
+    "The wait for the service's first output line is 15 s, inside the test's own 30 s limit; the test still proves one process serves the UI and reminders, exits cleanly and recovers after a restart"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/headless.integration.ts",
+    "docs/work/records/B-076.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run test:headless"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: read the CI timings, one wait, the record. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0.25,
+    "estimateAgentHours": 0.25
+  },
+  "prs": [
+    {
+      "pr": 953,
+      "note": "fix"
+    }
+  ]
+}
