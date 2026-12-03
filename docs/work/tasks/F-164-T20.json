@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-164-T20",
+  "parent": "F-164",
+  "title": "Hidden runs become inline blocks with a count and hours",
+  "goal": "task, task, block (10 tasks), task, block (3 tasks)",
+  "status": "planned",
+  "acceptance": [
+    "Steps not shown form inline blocks in their place in the order, each with its count and agent and owner hours; a click or key opens one block; Expand all and Collapse all open or close every block, replacing the fixed 10 or all",
+    "Kept beside F-164-T06 (columns and lanes folded into a summary): assumption 2026-12-03, the owner did not say T20 replaces T06",
+    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/work-graph-layout.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h",
+    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  }
+}
