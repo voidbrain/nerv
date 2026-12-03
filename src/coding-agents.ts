@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import type { CodingJobAgentRunner } from './coding-job.ts';
+import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -113,6 +113,8 @@ export interface AgentRunnerOptions {
   maxBudgetUsd?: number;
   timeoutMs: number;
   env?: NodeJS.ProcessEnv;
+  /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
+  toolDirs?: readonly string[];
 }
 
 const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
@@ -134,9 +136,11 @@ export function createAgentRunner(
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
       });
       const bin = options.bin ?? command.file;
+      const env = options.env ?? process.env;
       const child = spawn(bin, command.args, {
         cwd: worktree,
-        env: scrubAgentEnv(options.env ?? process.env),
+        // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
+        env: scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME))),
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
