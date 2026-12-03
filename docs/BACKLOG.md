@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 385.5 h agent + 28.75 h owner across 409 open steps of 78 features and 66 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 386 h agent + 28.75 h owner across 410 open steps of 78 features and 66 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5261,54 +5261,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-076"></a>[🐞 B-076](#top)
-
-**CI 2026-11-18: scattered one-off failures in unrelated tests on Windows and Linux**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-076-T01 — Name the cause of each scattered CI failure of 2026-11-18 (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Found 2026-11-18 on PR #508 (lifecycle identity memoization only), second attempt of run 44259214063: `windows` failed `test/misato.test.ts:608` ("an action that already ran is never run again…") and `test/node-bootstrap-execution.test.ts:216` and `:230` (F-005, `EPERM, Permission denied` on a `nerv-bootstrap-effects-*` temp folder); `validate` cancelled the headless test "one headless process serves UI and reminders, exits cleanly, and recovers after restart" at 15 s. The headless test passed 3/3 locally on the same branch; each attempt failed different tests. Worker-link failures are B-066, root migration B-074, Telegram B-075. |
-| **Reproduce** | Rerun the CI jobs; intermittent. |
-| **Check** | Each failure is read from its log and named: a code cause gets a failing-first test and a fix (or its own B- record); a runner cause is stated with the bound that absorbs it; the next five CI runs pass without reruns. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
-|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-076-t01"></a>B-076-T01 — Name the cause of each scattered CI failure of 2026-11-18 | 1.25 h | 1 h so far (stated) | 0.25 h | Implemented; verification pending | [PR #510](https://github.com/voidbrain/nerv/pull/510) opened; [PR #508](https://github.com/voidbrain/nerv/pull/508) headless bound; [PR #513](https://github.com/voidbrain/nerv/pull/513) watch bound; [PR #868](https://github.com/voidbrain/nerv/pull/868) F-016-T21 Windows gap; [PR #872](https://github.com/voidbrain/nerv/pull/872) tick check |
-| 🟢 Small | <a id="b-076-t04"></a>B-076-T04 — F-013 runtime-load test: delivery budget from measured work, not a fixed wall clock | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | — |
-| 🟢 Small | **Total** | 2.25 h | 1.25 h (2 of 4 steps recorded) | 0.75 h | 2 of 4 completed | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-076-t02"></a>B-076-T02 — Rerun the two expensive system cases at this source | 0.25 h | 0.25 h (stated) | Completed | — |
-| — | <a id="b-076-t03"></a>B-076-T03 — Rerun pending gauntlet cases at the B-118 source | 0.25 h | 0 h | Completed | [PR #695](https://github.com/voidbrain/nerv/pull/695) |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-076.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-076-T01: [PR #510](https://github.com/voidbrain/nerv/pull/510) opened; [PR #508](https://github.com/voidbrain/nerv/pull/508) headless bound; [PR #513](https://github.com/voidbrain/nerv/pull/513) watch bound; [PR #868](https://github.com/voidbrain/nerv/pull/868) F-016-T21 Windows gap; [PR #872](https://github.com/voidbrain/nerv/pull/872) tick check · B-076-T03: [PR #695](https://github.com/voidbrain/nerv/pull/695). [PR #540](https://github.com/voidbrain/nerv/pull/540) B-076-T01; [PR #510](https://github.com/voidbrain/nerv/pull/510); run 44259214063 attempt 2; [#736](https://github.com/voidbrain/nerv/pull/736); [#750](https://github.com/voidbrain/nerv/pull/750); [#758](https://github.com/voidbrain/nerv/pull/758); [#803](https://github.com/voidbrain/nerv/pull/803) runs 45796401539 and 45800646253 attempt 1; [#815](https://github.com/voidbrain/nerv/pull/815); [#864](https://github.com/voidbrain/nerv/pull/864); [#868](https://github.com/voidbrain/nerv/pull/868); [#872](https://github.com/voidbrain/nerv/pull/872) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915); [#937](https://github.com/voidbrain/nerv/pull/937) |
-| Opened | 2026-11-18 |
-| Verification | Pending: the next-five-CI-runs count restarts after #911 (2026-12-02); one green run so far. |
-| Reviewed | 2026-12-02 |
-
-</details>
-
----
 ### <a id="b-155"></a>[🐞 B-155](#top)
 
 **The JavaScript tests were never type-checked**
@@ -5900,6 +5852,55 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="b-076"></a>[🐞 B-076](#top)
+
+**CI 2026-11-18: scattered one-off failures in unrelated tests on Windows and Linux**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.25 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-076-T01 — Name the cause of each scattered CI failure of 2026-11-18 (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-11-18 on PR #508 (lifecycle identity memoization only), second attempt of run 44259214063: `windows` failed `test/misato.test.ts:608` ("an action that already ran is never run again…") and `test/node-bootstrap-execution.test.ts:216` and `:230` (F-005, `EPERM, Permission denied` on a `nerv-bootstrap-effects-*` temp folder); `validate` cancelled the headless test "one headless process serves UI and reminders, exits cleanly, and recovers after restart" at 15 s. The headless test passed 3/3 locally on the same branch; each attempt failed different tests. Worker-link failures are B-066, root migration B-074, Telegram B-075. |
+| **Reproduce** | Rerun the CI jobs; intermittent. |
+| **Check** | Each failure is read from its log and named: a code cause gets a failing-first test and a fix (or its own B- record); a runner cause is stated with the bound that absorbs it; the next five CI runs pass without reruns. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-076-t01"></a>B-076-T01 — Name the cause of each scattered CI failure of 2026-11-18 | 1.25 h | 1 h so far (stated) | 0.25 h | Implemented; verification pending | [PR #510](https://github.com/voidbrain/nerv/pull/510) opened; [PR #508](https://github.com/voidbrain/nerv/pull/508) headless bound; [PR #513](https://github.com/voidbrain/nerv/pull/513) watch bound; [PR #868](https://github.com/voidbrain/nerv/pull/868) F-016-T21 Windows gap; [PR #872](https://github.com/voidbrain/nerv/pull/872) tick check |
+| 🟢 Small | <a id="b-076-t04"></a>B-076-T04 — F-013 runtime-load test: delivery budget from measured work, not a fixed wall clock | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | — |
+| 🟢 Small | <a id="b-076-t05"></a>B-076-T05 — F-014 worker-link admission test: enrolment budget from measured work, not a fixed IPC timeout | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [PR #943](https://github.com/voidbrain/nerv/pull/943) fix |
+| 🟡 Medium | **Total** | 2.75 h | 1.25 h (2 of 5 steps recorded) | 1.25 h | 2 of 5 completed | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-076-t02"></a>B-076-T02 — Rerun the two expensive system cases at this source | 0.25 h | 0.25 h (stated) | Completed | — |
+| — | <a id="b-076-t03"></a>B-076-T03 — Rerun pending gauntlet cases at the B-118 source | 0.25 h | 0 h | Completed | [PR #695](https://github.com/voidbrain/nerv/pull/695) |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-076.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-076-T01: [PR #510](https://github.com/voidbrain/nerv/pull/510) opened; [PR #508](https://github.com/voidbrain/nerv/pull/508) headless bound; [PR #513](https://github.com/voidbrain/nerv/pull/513) watch bound; [PR #868](https://github.com/voidbrain/nerv/pull/868) F-016-T21 Windows gap; [PR #872](https://github.com/voidbrain/nerv/pull/872) tick check · B-076-T03: [PR #695](https://github.com/voidbrain/nerv/pull/695) · B-076-T05: [PR #943](https://github.com/voidbrain/nerv/pull/943) fix. [PR #540](https://github.com/voidbrain/nerv/pull/540) B-076-T01; [PR #510](https://github.com/voidbrain/nerv/pull/510); run 44259214063 attempt 2; [#736](https://github.com/voidbrain/nerv/pull/736); [#750](https://github.com/voidbrain/nerv/pull/750); [#758](https://github.com/voidbrain/nerv/pull/758); [#803](https://github.com/voidbrain/nerv/pull/803) runs 45796401539 and 45800646253 attempt 1; [#815](https://github.com/voidbrain/nerv/pull/815); [#864](https://github.com/voidbrain/nerv/pull/864); [#868](https://github.com/voidbrain/nerv/pull/868); [#872](https://github.com/voidbrain/nerv/pull/872) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915); [#937](https://github.com/voidbrain/nerv/pull/937); [#943](https://github.com/voidbrain/nerv/pull/943) |
+| Opened | 2026-11-18 |
+| Verification | Pending: the next-five-CI-runs count restarts after #911 (2026-12-02); one green run so far. |
+| Reviewed | 2026-12-02 |
 
 </details>
 
