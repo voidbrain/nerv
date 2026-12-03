@@ -36,5 +36,8 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/acceptance/b180-t02-mark-read-live.md"
+  "ownerLink": "docs/acceptance/b180-t02-mark-read-live.md",
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

@@ -36,5 +36,8 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/acceptance/b128-pairing-qr-tailnet.md"
+  "ownerLink": "docs/acceptance/b128-pairing-qr-tailnet.md",
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

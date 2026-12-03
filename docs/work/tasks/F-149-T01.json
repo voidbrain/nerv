@@ -59,5 +59,8 @@
       "pr": 920,
       "note": "charts"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }

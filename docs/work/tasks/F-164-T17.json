@@ -39,5 +39,8 @@
     "agentHours": 1,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
-  }
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
 }

@@ -34,8 +34,11 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-11-25: the F-084-T04 procedure with two more checks, run by the agent. Not a measurement.",
     "reviewed": "2026-11-25",
-    "agentHours": 1.0,
-    "baselineAgentHours": 1.0,
-    "estimateAgentHours": 1.0
-  }
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "coding-agents"
+  ]
 }

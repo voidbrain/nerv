@@ -49,5 +49,8 @@
       "pr": 512,
       "note": "fixture budget"
     }
+  ],
+  "areas": [
+    "multi-node"
   ]
 }

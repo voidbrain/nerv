@@ -39,14 +39,17 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-11-26: recipe lookup exists; the Hobo side uses hobo:F-011 list_places. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 1.0,
-    "baselineAgentHours": 1.0,
-    "estimateAgentHours": 1.0
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
   },
   "prs": [
     {
       "pr": 822,
       "note": "plan"
     }
+  ],
+  "areas": [
+    "assistant-skills"
   ]
 }

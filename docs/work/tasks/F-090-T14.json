@@ -49,5 +49,8 @@
       "pr": 949,
       "note": "implementation"
     }
+  ],
+  "areas": [
+    "coding-agents"
   ]
 }

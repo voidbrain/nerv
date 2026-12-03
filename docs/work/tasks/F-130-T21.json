@@ -51,5 +51,8 @@
       "pr": 955,
       "note": "planned in"
     }
+  ],
+  "areas": [
+    "old-dashboard-migration"
   ]
 }

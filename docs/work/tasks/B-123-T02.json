@@ -36,5 +36,8 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/acceptance/b123-update-status.md"
+  "ownerLink": "docs/acceptance/b123-update-status.md",
+  "areas": [
+    "updates-and-reliability"
+  ]
 }

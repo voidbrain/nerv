@@ -35,5 +35,8 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/work/records/B-200.md"
+  "ownerLink": "docs/work/records/B-200.md",
+  "areas": [
+    "coding-agents"
+  ]
 }

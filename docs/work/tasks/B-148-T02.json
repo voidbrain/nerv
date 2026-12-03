@@ -49,5 +49,8 @@
     "agentHours": 0.25,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
-  }
+  },
+  "areas": [
+    "assistant-skills"
+  ]
 }

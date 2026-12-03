@@ -44,5 +44,8 @@
   "privacy": "No tokens or codes in Git; tests use a temporary data home.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "old-dashboard-migration"
   ]
 }
