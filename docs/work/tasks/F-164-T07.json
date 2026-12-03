@@ -4,17 +4,18 @@
   "parent": "F-164",
   "title": "Critical path as a tree of cards, with blocked parts compacted",
   "goal": "The path to a goal is easy to follow",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A tree view beside the matrix (switchable), the critical path highlighted, blocked subtrees compacted with a count and expandable",
     "Owner 2026-12-03 (\"drop the dependency and build the tree view now\"): built on the existing live-index graph (dependencies, critical path, states); categories and areas are added to the cards later by F-164-T03 and F-164-T22"
   ],
   "dependsOn": [],
   "resources": [
-    "src/**",
-    "test/**",
-    "docs/work/records/F-161.md",
-    "generated:backlog-views"
+    "web/src/work-graph.ts",
+    "web/src/work-graph-tree.ts",
+    "web/src/i18n.ts",
+    "test/workshop-tree.test.ts",
+    "test/work-graph.browser.mjs"
   ],
   "capabilities": [
     "typescript",
@@ -33,9 +34,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0 h remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
+    "reviewed": "2026-12-03",
     "agentHours": 3,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3

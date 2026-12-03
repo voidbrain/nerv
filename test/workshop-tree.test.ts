@@ -64,12 +64,30 @@ describe('F-164-T07 critical-path tree', () => {
     const nodes = [...NODES.map((x) => ({ ...x }))];
     nodes.find((x) => x.id === 'h')!.dependsOn = ['b'];
     const rows = treeRows(nodes, 'goal', RANK, new Set(['g', 'goal/blocked', 'goal/done']));
-    assert.deepEqual(
-      show(rows),
-      ['goal* -', '  g -', '    h -', '      b* ^', '  a* -', '    b*', '  c - ', '    d', '  e -', '    f'].map((s) =>
-        s.trimEnd(),
-      ),
-    );
+    assert.deepEqual(show(rows), [
+      'goal* -',
+      '  g -',
+      '    h -',
+      '      b* ^',
+      '  a* -',
+      '    b*',
+      '  [blocked 2 1.5h -]',
+      '  c -',
+      '    d',
+      '  [done 2 -]',
+      '  e -',
+      '    f',
+    ]);
+  });
+
+  it('a critical node the owner closed folds its subtree', () => {
+    assert.deepEqual(show(treeRows(NODES, 'goal', RANK, new Set(['a']))), [
+      'goal* -',
+      '  g +',
+      '  a* +',
+      '  [blocked 2 1.5h +]',
+      '  [done 2 +]',
+    ]);
   });
 
   it('every row has a stable key for collapse state and keyboard focus', () => {

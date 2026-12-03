@@ -14,6 +14,7 @@ import {
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
 import { lineage, recordDocOf, resolveDocLink, stackTail } from './work-graph-layout.ts';
+import { treeGoals, treeRows } from './work-graph-tree.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
 import { layoutWorkGraph } from './work-graph-layout.ts';
@@ -29,6 +30,28 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       <div class="wg-bar">
+        <div class="wg-group" role="group" [attr.aria-label]="t().wgViewMode">
+          <button
+            type="button"
+            class="wg-btn"
+            data-testid="wg-view-graph"
+            [class.active]="mode() === 'graph'"
+            [attr.aria-pressed]="mode() === 'graph'"
+            (click)="mode.set('graph')"
+          >
+            {{ t().wgViewGraph }}
+          </button>
+          <button
+            type="button"
+            class="wg-btn"
+            data-testid="wg-view-tree"
+            [class.active]="mode() === 'tree'"
+            [attr.aria-pressed]="mode() === 'tree'"
+            (click)="mode.set('tree')"
+          >
+            {{ t().wgViewTree }}
+          </button>
+        </div>
         <div class="wg-group" role="group" [attr.aria-label]="t().wgViews">
           <button type="button" class="wg-btn" data-testid="wg-collapse-all" (click)="setViews({ expanded: false })">
             {{ t().wgCollapseAll }}
@@ -58,6 +81,67 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
 
       @if (!graph().nodes.length) {
         <p class="wg-empty">{{ t().wgEmpty }}</p>
+      } @else if (mode() === 'tree') {
+        <div class="wg-tree-wrap" data-testid="wg-tree">
+          @if (goals().length > 1) {
+            <label class="wg-bar-label wg-tree-goal">
+              {{ t().wgFilterGoal }}
+              <select class="wg-btn" data-testid="wg-tree-goal" [value]="goal()" (change)="onGoal($event)">
+                @for (g of goals(); track g) {
+                  <option [value]="g">{{ g }} · {{ titleOf(g) }}</option>
+                }
+              </select>
+            </label>
+          }
+          <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
+            @for (r of tree(); track r.key) {
+              <li class="wg-tree-row" [style.padding-inline-start.px]="r.depth * 18">
+                @if (r.kind === 'node') {
+                  @if (r.hasChildren) {
+                    <button
+                      type="button"
+                      class="wg-tree-toggle"
+                      [attr.aria-expanded]="r.expanded"
+                      [attr.aria-label]="t().wgTreeToggle.replace('{label}', r.node.id)"
+                      (click)="toggleTree(r.node.id)"
+                    >
+                      <span class="wg-tree-chev" [class.open]="r.expanded" aria-hidden="true"></span>
+                    </button>
+                  } @else {
+                    <span class="wg-tree-gap" aria-hidden="true"></span>
+                  }
+                  <button
+                    type="button"
+                    class="wg-node wg-tree-card"
+                    [class.critical]="r.critical"
+                    [class.selected]="selectedId() === r.node.id"
+                    [attr.data-node-id]="r.node.id"
+                    [attr.data-state]="r.node.state"
+                    [attr.aria-haspopup]="'dialog'"
+                    (click)="openNode(r.node.id, $event)"
+                  >
+                    @if (r.critical) {
+                      <span class="wg-crit-badge">★ {{ t().wgCritical }}</span>
+                    }
+                    <span class="wg-node-id">{{ r.node.id }}</span>
+                    <span class="wg-node-title">{{ shortTitle(r.node.title) }}</span>
+                    <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeMeta(r.node) }}</span>
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="wg-btn wg-tree-group"
+                    [attr.data-testid]="'wg-tree-' + r.kind"
+                    [attr.aria-expanded]="r.expanded"
+                    (click)="toggleTree(groupKey(r.key))"
+                  >
+                    {{ r.expanded ? '▾' : r.kind === 'done' ? '✓' : '▸' }} {{ groupText(r) }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        </div>
       } @else {
           <div class="wg-canvas-wrap" data-testid="wg-svg-wrap">
             <div
@@ -442,6 +526,77 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
       background: var(--panel);
       color: var(--text);
     }
+    .wg-tree {
+      list-style: none;
+      margin: 0;
+      padding: 4px;
+      display: grid;
+      gap: 4px;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .wg-tree-goal {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .wg-tree-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .wg-tree-toggle,
+    .wg-tree-gap {
+      flex: none;
+      width: 24px;
+      height: 24px;
+    }
+    .wg-tree-toggle {
+      background: none;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .wg-tree-chev {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(-45deg);
+    }
+    .wg-tree-chev.open {
+      transform: rotate(45deg);
+    }
+    .wg-tree-toggle:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .wg-tree-card {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 8px;
+      text-align: left;
+      background: var(--panel);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .wg-tree-card .wg-node-meta {
+      flex-basis: 100%;
+    }
+    .wg-tree-group {
+      text-align: left;
+    }
     .wg-crit-badge {
       font-size: 11px;
       font-weight: 700;
@@ -615,6 +770,18 @@ export class WorkGraphView {
     layoutWorkGraph(this.shown().visible, this.graph().edges, this.order(), this.narrow() ? 1 : 4),
   );
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
+  /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
+  protected readonly mode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
+  private readonly rankOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
+  protected readonly goals = computed(() => treeGoals(this.graph().nodes, this.graph().criticalPath, this.rankOf()));
+  protected readonly goal = linkedSignal<string[], string>({
+    source: this.goals,
+    computation: (g, prev) => (prev && g.includes(prev.value) ? prev.value : (g[0] ?? '')),
+  });
+  private readonly treeToggled = signal<ReadonlySet<string>>(new Set());
+  protected readonly tree = computed(() =>
+    treeRows(this.graph().nodes, this.goal(), this.rankOf(), this.treeToggled()),
+  );
 
   private readonly edgesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('edges');
   private readonly theme = inject(ThemeService);
@@ -683,6 +850,33 @@ export class WorkGraphView {
   protected inLineage(id: string): boolean | null {
     const set = this.lineageSet();
     return set ? set.has(id) : null;
+  }
+
+  protected toggleTree(key: string): void {
+    this.treeToggled.update((s) => {
+      const next = new Set(s);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  /** A group row's key ends "<parent id>/<kind>", the key the tree reads. */
+  protected groupKey(rowKey: string): string {
+    return rowKey.split('/').slice(-2).join('/');
+  }
+
+  protected groupText(r: { kind: 'blocked' | 'done'; count: number; ownerHours: number }): string {
+    return (r.kind === 'blocked' ? this.t().wgTreeBlocked : this.t().wgTreeDone)
+      .replace('{count}', String(r.count))
+      .replace('{hours}', String(r.ownerHours));
+  }
+
+  protected onGoal(ev: Event): void {
+    this.goal.set((ev.target as HTMLSelectElement).value);
+  }
+
+  protected titleOf(id: string): string {
+    return this.shortTitle(this.graph().nodes.find((n) => n.id === id)?.title ?? '');
   }
 
   protected stackText(count: number, hours: number): string {
