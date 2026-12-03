@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-03T12:16:39.129Z",
+  "reviewed": "2026-12-03T14:08:44.742Z",
   "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
     "AGENTS.md": "a29a4567826c5f5635cc75bf2ff7c019b8b71eaae6a24ee42180c4fc390dc137",
-    "docs/BACKLOG-RULES.md": "1481653f4cbe83eb5a22a4afcb13acca2f4579c9efa6d04bd0d85ef3d03eea2b",
+    "docs/BACKLOG-RULES.md": "f726f0fcb6a3a5dff9add74362af412427a13ee40549318d39102fdb041caf85",
     "docs/agents/architecture-review.md": "5d967314854912b1a5f1446aeab309763b14f9856bceb3c82df5c6c25c166526",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
     "docs/agents/audit.md": "e58480c21e8afe9a825df4726fa93b8a7f841557f4267f1fc2c61ac3dac8f642",
@@ -25,7 +25,7 @@
     "docs/agents/work-usage-launch.md": "3225858b8b840322d2bb073f30659c376826eea3d1f772df8582fb37eef74465",
     "docs/agents/work-usage.md": "9a4c574e6cd2b0af3ddd1cb5a70560dc84c962c991d42567b7829b9a25cae3be",
     "docs/backlog/closure.md": "621d7de170f1cf91b1fdbcbe5024f298a1c72f8fb754af8bae3a1c282d5a3ce1",
-    "docs/backlog/documentation.md": "64bea7a9405d89f07162205381899081daa2a8b7e2f0bc19b861364172892da1",
+    "docs/backlog/documentation.md": "8f892b4dc7a8b7e630ae107fe211033398717bacaa1ae407f323fd0d04543a3d",
     "docs/backlog/estimates.md": "464a51ccad0db3958a2afa36caa2ffd79e780c49fe66cab01d1a7d0793411912",
     "docs/backlog/evaluations.md": "7540bf69b6b5d40dc09dc9ce82138218525733c5f602945bdaa58d5c3a743f37",
     "docs/backlog/feature-plans.md": "f2377140ce4f2f38b449516498dd5ff6ba58ca04287aa92381a1029f7416f85b",
@@ -98,13 +98,19 @@
     {
       "kind": "tool",
       "disposition": "implemented",
-      "target": "tools/work-items.mjs",
-      "evidence": "Harness v10.27.0 reconcile (PR #968): optional step areas field accepted by work-items check; one-time owner exception, coordinator:F-035-T01."
+      "evidence": "Owner 2026-12-03 (coordinator:F-035-T05): the roadmap became docs/areas.json; tools/roadmap-status.mjs, its test, scripts, CI step and impact row removed in this change",
+      "target": "docs/archive/roadmap-2026.md"
+    },
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "evidence": "BACKLOG-RULES project line now names docs/areas.json instead of the roadmap placement rule",
+      "target": "docs/BACKLOG-RULES.md"
     },
     {
       "kind": "none",
       "disposition": "no-change",
-      "evidence": "parallel-work.md and steps.md gain only the areas field description; no rule changes."
+      "evidence": "Copied harness docs (backlog/documentation.md, backlog/ordering.md) and tools/check-freshness.mjs still name docs/ROADMAP.md; they are template files, changed in the template (project-harness:F-107-T05) and reconciled here, not edited in this project"
     }
   ]
 }

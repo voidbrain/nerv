@@ -1,5 +1,5 @@
 // @ts-check
-// F-125-T02: with workItems.views "built" the ledger is never committed. The recap and roadmap tools rebuild it from the
+// F-125-T02: with workItems.views "built" the ledger is never committed. The recap tool rebuilds it from the
 // record sources and fill the layout's bare recap marker pair; these tests cover that join with the copied work-items tool.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,7 +47,7 @@ test('builtViews reads workItems.views from .harness.json and is false without o
   }
 });
 
-test('check:recap and check:roadmap rebuild the ledger from the sources; only check:recap leaves the recap in it', () => {
+test('check:recap rebuilds the ledger from the sources and leaves the recap in it', () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-views-'));
   try {
     for (const path of ['.harness.json', 'tools', 'docs']) cpSync(path, join(root, path), { recursive: true });
@@ -58,9 +58,6 @@ test('check:recap and check:roadmap rebuild the ledger from the sources; only ch
     const withRecap = readFileSync(join(root, 'docs/BACKLOG.md'), 'utf8');
     assert.match(withRecap, /<!-- recap:start · generated[^\n]*-->\n\*\*Week \d{4}-\d\d-\d\d – \d{4}-\d\d-\d\d\*\*/);
     assert.doesNotMatch(withRecap, /SENTINEL-F125-T02/);
-    const roadmap = run('tools/roadmap-status.mjs', '--check');
-    assert.equal(roadmap.status, 0, roadmap.stderr);
-    assert.match(readFileSync(join(root, 'docs/BACKLOG.md'), 'utf8'), /<!-- recap:start -->\n<!-- recap:end -->/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
