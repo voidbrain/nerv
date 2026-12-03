@@ -605,6 +605,30 @@ test(
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
         // F-164: only the next 10 show; the rest is one "+ N more · H h" stack; Expand all and Show done open it all.
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 10`, 60000);
+        // F-164: the view controls and the tail stack in Italian.
+        await evaluate(
+          `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${SELECT.lang}]; s.value = 'it'; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(
+          `document.querySelector('[data-testid="wg-show-done"]')?.textContent.trim() === 'Mostra fatti'`,
+          5000,
+        );
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-collapse-all"]').textContent.trim()`),
+          'Comprimi tutto',
+        );
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-expand-all"]').textContent.trim()`),
+          'Espandi tutto',
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-stack"]').textContent`),
+          /^\s*\+ \d+ altri · [\d.]+ h\s*$/,
+        );
+        await evaluate(
+          `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${SELECT.lang}]; s.value = 'en'; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(`document.querySelector('[data-testid="wg-show-done"]')?.textContent.trim() === 'Show done'`, 5000);
         assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-stack"]').textContent`),
           /^\s*\+ \d+ more · [\d.]+ h\s*$/,
