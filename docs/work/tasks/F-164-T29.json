@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-164-T29",
+  "parent": "F-164",
+  "title": "Layout switch: Tree, Matrix (Kanban preset), Treemap",
+  "goal": "Look at the same work by depth, time, area or state",
+  "status": "planned",
+  "acceptance": [
+    "A layout switch on the graph: Tree (T28, by dependency depth), Matrix (rows by area or project, columns by state or by forecast week from F-170; the Kanban preset is columns planned, in progress, in PR, done) and Treemap (rectangles per project, area and record, sized by hours left; selecting a card highlights its lineage, as a treemap has no room for lines)",
+    "Flow and dependency lines available in Tree and Matrix; the choice is remembered on this device",
+    "Owner 2026-12-03 (\"ok\"): tree, matrix and treemap (instead of masonry); sunburst goes to Charts (F-149-T04); force-directed and a second Gantt rejected",
+    "Tests committed failing first; axe clean; phone width"
+  ],
+  "dependsOn": [
+    "F-164-T28"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 4,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 4
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
