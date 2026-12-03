@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 380.5 h agent + 28.75 h owner across 413 open steps of 78 features and 67 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 380.5 h agent + 28.75 h owner across 414 open steps of 78 features and 67 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2688,7 +2688,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-198-t01"></a>B-198-T01 — Windows CI runs two test files at a time; the push-first join waits for the recorded outcome | 1 h | 0 h | 0 h | Implemented; verification pending | [PR #944](https://github.com/voidbrain/nerv/pull/944) fix |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+| 🟢 Small | <a id="b-198-t02"></a>B-198-T02 — isolation test: its limit covers process start and stop on a loaded Windows runner | 0.25 h | 0 h | 0 h | Implemented; verification pending | [PR #952](https://github.com/voidbrain/nerv/pull/952) fix |
+| 🟢 Small | **Total** | 1.25 h | 0 h (0 of 2 steps recorded) | 0 h | 0 of 2 completed | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -2697,7 +2698,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-198-T01: [PR #944](https://github.com/voidbrain/nerv/pull/944) fix. [#944](https://github.com/voidbrain/nerv/pull/944); runs 46913010089, 46954729971, 46984954512, 47003850155; #926, #932 |
+| PR / evidence | Steps: B-198-T01: [PR #944](https://github.com/voidbrain/nerv/pull/944) fix · B-198-T02: [PR #952](https://github.com/voidbrain/nerv/pull/952) fix. [#952](https://github.com/voidbrain/nerv/pull/952) (B-198-T02); run 47029878666 attempt 1 (B-198-T02); [#944](https://github.com/voidbrain/nerv/pull/944); runs 46913010089, 46954729971, 46984954512, 47003850155; #926, #932 |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
