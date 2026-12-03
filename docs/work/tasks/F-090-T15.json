@@ -39,5 +39,10 @@
     "days": 1,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
-  }
+  },
+  "prs": [
+    {
+      "pr": 962
+    }
+  ]
 }
