@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-164-T14",
+  "parent": "F-164",
+  "title": "Task panel reads the record of any repository through the live index's record_document",
+  "goal": "The task panel shows a step's record for every repository in the solution, read through the coordinator's record_document read tool (coordinator:F-031), not only for repositories with a checkout in config.json codingRepos",
+  "status": "implemented",
+  "acceptance": [
+    "Tests committed first fail without the change: the record_document answer read in its contract shape; HTTP join with a fake coordinator index and the real tools process for a repository with no checkout; a step's JSON shown as text; no record and no grant said in plain words with the exact grant command",
+    "Browser test: the record comes from the index, sanitised, with a cut-at-24,000-characters note, in Italian and English"
+  ],
+  "dependsOn": [
+    "F-164-T10"
+  ],
+  "resources": [
+    "src/live-index.ts",
+    "src/runtime-tools.ts",
+    "src/runtime.ts",
+    "src/runtime-api.ts",
+    "src/server.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "test/live-index-record.test.ts",
+    "test/work-graph.browser.mjs",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: one read tool through the existing grant pattern, one endpoint, the panel's source. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "prs": []
+}

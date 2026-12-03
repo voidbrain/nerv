@@ -65,11 +65,12 @@ import {
   mcpServerHealth,
   readLiveIndex,
   readLiveIndexGraph,
+  readLiveIndexRecord,
   readModules,
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
-import type { LiveIndexGraphQuery, LiveIndexGraphView, LiveIndexView } from './live-index.ts';
+import type { LiveIndexGraphQuery, LiveIndexGraphView, LiveIndexRecordView, LiveIndexView } from './live-index.ts';
 import { proposeSolutionOrder, readSolutionOrder } from './solution-order-job.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import {
@@ -676,6 +677,9 @@ export class Runtime implements StoreApi {
   }
   liveIndexGraph(query?: LiveIndexGraphQuery): Promise<LiveIndexGraphView> {
     return readLiveIndexGraph({ home: this.home, toolsProcess: () => this.toolsProcess() }, query);
+  }
+  liveIndexRecord(ref: unknown): Promise<LiveIndexRecordView> {
+    return readLiveIndexRecord({ home: this.home, toolsProcess: () => this.toolsProcess() }, ref);
   }
   /** F-150: the solution order, read by the coordinator's reorder job on config.json `solution.checkout`. */
   async liveIndexOrder(): Promise<SolutionOrderView> {
