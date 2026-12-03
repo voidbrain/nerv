@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-171-T02",
+  "parent": "F-171",
+  "title": "Agenda view on the dashboard and the phone",
+  "goal": "The owner starts the day from one screen",
+  "status": "planned",
+  "acceptance": [
+    "A card or page with the four sections, links into the task panel, owner steps with their copy-paste text; Italian and English; capitalized project names"
+  ],
+  "dependsOn": [
+    "F-171-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 940,
+      "note": "plan"
+    }
+  ]
+}
