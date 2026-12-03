@@ -4,9 +4,10 @@
   "parent": "F-164",
   "title": "Area minimap",
   "goal": "The owner sees every area at once and jumps to it",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "One tile per area (matching the roadmaps, misc included) coloured by progress; click to jump; works on the phone"
+    "One tile per area (matching the roadmaps, misc included) coloured by progress; click to jump; works on the phone",
+    "Closed 2026-12-03 without work: replaced by the areas panel, F-164-T25 (owner \"ok\")"
   ],
   "dependsOn": [
     "F-164-T03"
@@ -34,12 +35,14 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 h remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
     "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 2,
+    "ownerHours": 0,
+    "days": 0
   },
   "prs": [
     {
