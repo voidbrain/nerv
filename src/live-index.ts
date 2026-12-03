@@ -284,3 +284,38 @@ export function readWorkGraphAnswer(value: unknown): {
       : null,
   };
 }
+
+/** F-164-T14: a record's Markdown or a step's JSON from the coordinator's `record_document` (coordinator:F-031). */
+export interface RecordDocument {
+  kind: 'record' | 'step';
+  format: 'markdown' | 'json';
+  text: string;
+  /** The index cut the text at 24,000 characters. */
+  truncated: boolean;
+  url: string | null;
+}
+
+/** The task panel's record: rendered and sanitised, or why it cannot be shown. */
+export type LiveIndexRecordView =
+  { state: 'ready'; html: string; truncated: boolean } | { state: 'missing'; reason: string };
+
+/** F-164-T14: parses a `record_document` structured answer; null when the repository has no such ID. */
+export function readRecordDocumentAnswer(value: unknown): RecordDocument | null {
+  const a = value as Record<string, unknown> | null;
+  if (!a || typeof a !== 'object' || typeof a.version !== 'number' || !('document' in a))
+    throw new Error('not a record document answer');
+  if (a.document === null) return null;
+  const d = a.document as Record<string, unknown>;
+  if (
+    !d ||
+    typeof d !== 'object' ||
+    (d.kind !== 'record' && d.kind !== 'step') ||
+    (d.format !== 'markdown' && d.format !== 'json') ||
+    typeof d.text !== 'string' ||
+    typeof d.truncated !== 'boolean'
+  )
+    throw new Error('the index sent a malformed record document');
+  const source = d.source as Record<string, unknown> | null | undefined;
+  const url = typeof source?.url === 'string' && /^https:\/\//.test(source.url) ? source.url : null;
+  return { kind: d.kind, format: d.format, text: d.text, truncated: d.truncated, url };
+}
