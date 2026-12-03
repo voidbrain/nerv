@@ -33,18 +33,34 @@ const NODES: RankInput[] = [
 const ORDER = ['alpha:F-001', 'alpha:F-002', 'beta:F-010'];
 
 describe('F-164 one order for every view', () => {
-  it('ranks unranked records first, steps in dependency order, prerequisites pulled ahead', () => {
+  // Owner 2026-12-03 (coordinator:F-035, option B) changed rule 1: the order's items come first, then work the order does
+  // not list, by its area's place in the solution's area order (untagged last). Expectation changed deliberately.
+  it('ranks the order first, then unranked records, steps in dependency order, prerequisites pulled ahead', () => {
     const ranked = rankNodes(NODES, ORDER);
     assert.deepEqual(
       ranked.map((r) => r.id),
-      ['gamma:F-020-T01', 'alpha:F-001-T01', 'alpha:F-001-T02', 'beta:F-010-T01', 'alpha:F-002-T01'],
+      ['alpha:F-001-T01', 'alpha:F-001-T02', 'beta:F-010-T01', 'alpha:F-002-T01', 'gamma:F-020-T01'],
     );
     assert.deepEqual(
       ranked.map((r) => r.rank),
       [1, 2, 3, 4, 5],
     );
-    assert.equal(ranked[0]!.item, null);
-    assert.equal(ranked[3]!.item, 'beta:F-010');
+    assert.equal(ranked[4]!.item, null);
+    assert.equal(ranked[2]!.item, 'beta:F-010');
+  });
+
+  it('unranked work follows the solution area order, untagged last, then repository and ID', () => {
+    const nodes: RankInput[] = [
+      { ...n('zeta:F-030-T01'), areaRank: null },
+      { ...n('delta:F-040-T01'), areaRank: 2 },
+      { ...n('gamma:F-020-T01'), areaRank: 1 },
+      { ...n('beta:F-050-T01'), areaRank: 2 },
+      n('alpha:F-001-T01'),
+    ];
+    assert.deepEqual(
+      rankNodes(nodes, ['alpha:F-001']).map((r) => r.id),
+      ['alpha:F-001-T01', 'gamma:F-020-T01', 'beta:F-050-T01', 'delta:F-040-T01', 'zeta:F-030-T01'],
+    );
   });
 
   it('a done prerequisite is not pulled ahead', () => {
@@ -52,7 +68,7 @@ describe('F-164 one order for every view', () => {
     assert.deepEqual(
       rankNodes(nodes, ORDER)
         .map((r) => r.id)
-        .slice(-2),
+        .slice(-3, -1), // unranked gamma now comes last (owner 2026-12-03, coordinator:F-035 option B)
       ['alpha:F-002-T01', 'beta:F-010-T01'],
     );
   });
