@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-201-T01",
+  "parent": "B-201",
+  "title": "Constant border width on highlight; dimming eases out",
+  "goal": "Hover moves nothing and dims smoothly",
+  "status": "planned",
+  "acceptance": [
+    "A committed test fails first: the node's border width is the same plain, lineage, critical and selected",
+    "Emphasis by border colour plus an inset box-shadow (or outline), STYLE-GUIDE tokens only; .dim fades text colour and border colour with an ease-out of about 200 ms and no instant border-style switch; prefers-reduced-motion keeps it instant",
+    "Phone width unchanged; no backlog IDs in text"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/**",
+    "docs/work/records/B-201.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  }
+}
