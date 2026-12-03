@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 11 | 1 | 17 | 7 |
+| **This week** | 12 | 1 | 18 | 7 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 78 | 67 |
+| **Open** | 79 | 68 |
 | **Require Human 🧑** | 19 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 389.5 h agent + 30.25 h owner across 422 open steps of 78 features and 67 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 399.5 h agent + 30.25 h owner across 426 open steps of 79 features and 68 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1144,6 +1144,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
+
+</details>
+
+---
+### <a id="f-172"></a>[✨ F-172](#top)
+
+**Red team and blue team: attack NERV's own surfaces, alert on attacks**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 7 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-172-T01 — Red team: prompt-injection cases in Gauntlet (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03, after the full audit's proposal D: "red team blue team ok". The audit found injection covered by design but no live attack testing, no detection or response, and prompt injection into agents untested. Not pilots (owner question, answered 2026-12-03): a pilot only advises Misato; the red team runs attacks and the blue team raises alerts. |
+| **Reproduce** | No Gauntlet case plants an instruction in a PR, record or page an agent reads; no alert fires on a failed Kaji signature or a refused local request. |
+| **Check** | F-172-T01 to T03: prompt-injection and listener cases run and recorded, and alerts on attack signals reach the owner. When done they are data and code, no new procedure or pilot (owner question 2026-12-03): the red team is a Gauntlet attack pack plus a probe script run on a schedule with dated results; the blue team is always-on detectors and alerts in NERV; the audit's security area reads the latest red-team run. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-172-t01"></a>F-172-T01 — Red team: prompt-injection cases in Gauntlet | 3 h | 0 h | 3 h | Planned | — | [F-172-T02](#f-172-t02) |
+| 🟡 Medium | <a id="f-172-t02"></a>F-172-T02 — Red team: probe the local listeners and the Kaji link | 2 h | 0 h | 2 h | Planned | [F-172-T01](#f-172-t01) | [F-172-T03](#f-172-t03) |
+| 🟡 Medium | <a id="f-172-t03"></a>F-172-T03 — Blue team: alert on attack signals | 2 h | 0 h | 2 h | Planned | [F-172-T02](#f-172-t02) | — |
+| 🔴 Large | **Total** | 7 h | 0 h (0 of 3 steps recorded) | 7 h | 0 of 3 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-172.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
 
 </details>
 
@@ -2901,6 +2941,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
 | Impact | Report risk rank S10 of 12 (proposal 14). |
+
+</details>
+
+---
+### <a id="b-202"></a>[🐞 B-202](#top)
+
+**Implemented steps pile up: 48 CI-provable steps older than a week stay open**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-202-T01 — Sweep the 48 CI-provable implemented steps older than a week (Planned).
+
+| | |
+|---|---|
+| **Issue** | Full audit 2026-12-03, finding 1 (third audit in a row: 2026-11-20 finding 2, 2026-11-26 finding 4). 131 steps are implemented; 60 were last reviewed on or before 2026-11-26, and 48 of those are not owner, device or live checks by their title or owner link. Open work and the Workshop view are overstated. |
+| **Reproduce** | Count implemented steps whose `effort.reviewed` is 2026-11-26 or earlier (`docs/work/tasks/*.json`). |
+| **Check** | B-202-T01: each of the 48 is closed on merged green CI with its acceptance met (flake history and live wiring checked), or kept with a dated reason, or split into an owner step. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-202-t01"></a>B-202-T01 — Sweep the 48 CI-provable implemented steps older than a week | 3 h | 0 h | 3 h | Planned |
+| 🟡 Medium | **Total** | 3 h | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-202.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
 
 </details>
 

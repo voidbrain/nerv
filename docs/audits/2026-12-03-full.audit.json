@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "full",
+  "reviewed": "2026-12-03T10:51:00.000Z",
+  "baseline": "25755930ef747e0205c74b13860588fa135dc88d",
+  "report": "docs/audits/2026-12-03-full.md",
+  "areas": {
+    "code": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-03-full.md: code row and findings",
+      "limits": "no line-by-line read of the week's changes"
+    },
+    "logic": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-03-full.md: logic row and findings",
+      "limits": "cross-project contracts are the coordinator's"
+    },
+    "tests": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-03-full.md: tests row and findings",
+      "limits": "one run, not repeated under load"
+    },
+    "documentation": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-03-full.md: documentation row and findings",
+      "limits": "screenshots and field procedures not re-recorded"
+    },
+    "harness": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-03-full.md: harness row and findings",
+      "limits": "no harness file changed"
+    },
+    "security": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-03-full.md: security row and findings",
+      "limits": "no penetration testing; prompt injection untested"
+    },
+    "delivery": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-03-full.md: delivery row and findings",
+      "limits": "scheduling observed through run history"
+    },
+    "backlog": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-03-full.md: backlog row and findings",
+      "limits": "steps judged by metadata; sweep is B-202-T01"
+    }
+  }
+}
