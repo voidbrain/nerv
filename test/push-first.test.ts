@@ -157,6 +157,9 @@ test('F-004-T09 join: delivery decision → push → service-worker receipt or d
     const opened = await t.due('Comprare il pane');
     await until(() => t.push.received.length === 1);
     const payload = t.push.received[0]!;
+    // B-198: the push service gets the request before NERV records its answer; wait for the recorded outcome (a slow
+    // Windows runner read it in between, run 47003850155). It must still be 'sent', never 'opened' or 'failed'.
+    await until(() => ![undefined, 'pending'].includes(t.store.deliveryState(opened).push?.state));
     assert.equal(t.store.deliveryState(opened).push?.state, 'sent', 'the push service took it: sent, not delivered');
     assert.equal(t.telegrams('Comprare il pane'), 0, 'Telegram waits for the phone');
     const device = t.phone();
