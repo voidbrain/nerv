@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-126-T10",
+  "parent": "F-126",
+  "title": "Real-work packs for local models: docs and records, review, small coding fixes, planning, tool use",
+  "goal": "Fixed cases with a pass bar per kind of work, so a local model is trusted only for the kinds it passes",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-03: four kinds tested in one night (\"4 × 0.75 h can be done in 1 nite\"), then real work",
+    "One pack per kind with regression and holdout cases from neutral invented fixtures: docs and records (write or update a record and a doc page), review (find seeded defects in a diff), small coding fixes (a failing test to make pass in a sandbox), planning (split a request into steps with estimates); each with a written pass bar",
+    "Agent-style tool use: each kind runs through native tool calls (read, edit, run tests) in a sandbox, after gauntlet-protocol:B-009 makes the tool-use pack passable; until then the night records tool use as not measured",
+    "Tests for the pack wiring; nothing touches a real repository"
+  ],
+  "dependsOn": [
+    "F-126-T04"
+  ],
+  "resources": [
+    "src/model-setup.ts",
+    "src/engine-provider.ts",
+    "docs/model-usage.md",
+    "docs/work/records/F-126.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript"
+  ],
+  "privacy": "Local models only; no paid route, prompts are neutral fixtures, raw reports stay private on their base.",
+  "validation": [
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Planned 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "areas": [
+    "models-and-pilots"
+  ]
+}

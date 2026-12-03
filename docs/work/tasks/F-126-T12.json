@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-126-T12",
+  "parent": "F-126",
+  "title": "Owner: glance at the night report and confirm the kinds local models may take",
+  "goal": "The owner agrees which kinds of work go to local models",
+  "status": "planned",
+  "acceptance": [
+    "After F-126-T11: open the morning PR's table. Expected: one row per kind with the model, the score and pass or fail; reply in chat \"local ok: <kinds>\" or \"not yet\"",
+    "Recorded with the date; the forecast (F-170-T01) reads the passed kinds as eligible"
+  ],
+  "dependsOn": [
+    "F-126-T11"
+  ],
+  "resources": [
+    "src/model-setup.ts",
+    "src/engine-provider.ts",
+    "docs/model-usage.md",
+    "docs/work/records/F-126.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript"
+  ],
+  "privacy": "Local models only; no paid route, prompts are neutral fixtures, raw reports stay private on their base.",
+  "validation": [
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent, 0.25 h owner",
+    "basis": "Owner check, about 10 minutes.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "areas": [
+    "models-and-pilots"
+  ]
+}
