@@ -91,3 +91,23 @@ export function layoutWorkGraph(
     edges: placedEdges,
   };
 }
+
+/** F-164: the record document a node opens in the task panel: its record's file under docs/work/records. */
+export function recordDocOf(node: { id: string; repo: string; parent: string | null }): { repo: string; file: string } {
+  const record = (node.parent ?? node.id).slice((node.parent ?? node.id).indexOf(':') + 1).replace(/-T\d+$/, '');
+  return { repo: node.repo, file: `docs/work/records/${record}.md` };
+}
+
+/** A relative Markdown link in `from` resolved to a docs/ path of the same repository, or null (it opens outside). */
+export function resolveDocLink(from: string, href: string): string | null {
+  if (/^[a-z]+:/i.test(href) || href.startsWith('#') || href.startsWith('/')) return null;
+  const target = href.split('#')[0]!;
+  if (!target.endsWith('.md')) return null;
+  const parts = from.split('/').slice(0, -1);
+  for (const seg of target.split('/')) {
+    if (seg === '..') parts.pop();
+    else if (seg && seg !== '.') parts.push(seg);
+  }
+  const path = parts.join('/');
+  return path.startsWith('docs/') ? path : null;
+}
