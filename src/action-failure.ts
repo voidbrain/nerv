@@ -14,6 +14,19 @@ export interface ActionFailure {
 
 const KINDS: readonly { test: RegExp; failure: ActionFailure }[] = [
   {
+    test: /GitHub CLI \(gh\) is not installed|spawnSync gh ENOENT|spawn gh ENOENT/i,
+    failure: {
+      en: {
+        reason: 'The GitHub tool NERV uses to open pull requests is missing on this Mac.',
+        next: 'Install it with “brew install gh”, sign in with “gh auth login”, then approve the change again.',
+      },
+      it: {
+        reason: 'Su questo Mac manca lo strumento GitHub che NERV usa per aprire le pull request.',
+        next: 'Installalo con “brew install gh”, accedi con “gh auth login”, poi approva di nuovo la modifica.',
+      },
+    },
+  },
+  {
     test: /node: (command )?not found|env: node: No such file/i,
     failure: {
       en: {

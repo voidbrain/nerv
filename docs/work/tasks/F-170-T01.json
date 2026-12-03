@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-170-T01",
+  "parent": "F-170",
+  "title": "Design: forecast model, speed, owner sessions, baseline",
+  "goal": "A forecast the owner can trust and adjust",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners",
+    "docs/decisions/forecast.md: inputs (queue order, estimates, dependencies, number of queues, speed per queue from measured history in coordinator work_stats and records' actual hours), owner check sessions (when the owner is available, how owner steps are batched into a session), what a baseline is and when it is saved, uncertainty shown as a range"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 940,
+      "note": "plan"
+    }
+  ]
+}
