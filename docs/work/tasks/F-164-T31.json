@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-164-T31",
+  "parent": "F-164",
+  "title": "Runway panel in the Workshop: doable hours, what blocks the rest, nothing to do, source problems",
+  "goal": "The dashboard sections only the solution dashboard file showed are in the Workshop",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-03 (\"ok but why are we implementing on a page that will be dismissed?\"; \"go\"): the live index serves data only and NERV renders it; this panel replaces the file's Agent runway, Blocked, Nothing to do and Source problems sections",
+    "Reads coordinator's runway tool and the state and block on each work_graph node (coordinator:F-033-T08) through read grants; per project the doable agent hours (at least, when some are not estimated), the blocks the rest reaches with links to their steps, the owner hours that unblock them, the projects with nothing to do and why, and the source problems",
+    "A card whose step is blocked names its block in the task panel",
+    "Not set up: the grant command, as on the Order tab; Italian and English; axe clean; phone width; tests committed failing first"
+  ],
+  "dependsOn": [
+    "coordinator:F-033-T08"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
