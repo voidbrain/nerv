@@ -70,7 +70,9 @@ export function parseCodingJobRequest(
   const stepId = steps[0]![2]!;
   const named =
     steps[0]![1] ??
-    repos.find((r) => new RegExp(`\\b(?:su|in|on|nel|del)\\s+${r.replace(/[-]/g, '\\-')}\\b`, 'i').test(text));
+    repos.find((r) =>
+      new RegExp(`\\b(?:su|in|on|nel|del)\\s+${r.replace(/[\\^$.*+?()[\]{}|-]/g, '\\$&')}\\b`, 'i').test(text),
+    );
   const repoId = named ?? (repos.length === 1 ? repos[0] : undefined);
   if (!repoId || !repos.includes(repoId))
     return ask(
