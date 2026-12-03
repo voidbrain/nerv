@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-173-T06",
+  "parent": "F-173",
+  "title": "Later: autorun, agents start queued work on their own, with pre-approved tool grants",
+  "goal": "Agents work through the queue without being started, inside limits the owner set",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-03 (\"save autorun idea for later (yolo to pre-enable tools?)\"): recorded for later; the owner decides when it is designed",
+    "Idea: an autorun switch per agent or queue (hours, providers, budget from F-170-T06); a \"yolo\" profile pre-grants chosen tools for the run so it does not stop on Green or Orange cards it was given in advance",
+    "Boundary to keep: Blue actions and anything outside the pre-granted set still reach the owner, every action still passes the gate at the executor, and the ledger names the profile that allowed it",
+    "Design first (a decision page), then steps"
+  ],
+  "dependsOn": [
+    "F-173-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Rough placeholder 2026-12-03, to re-estimate at design. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 983,
+      "note": "Owner additions"
+    }
+  ]
+}
