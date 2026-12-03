@@ -41,7 +41,7 @@ nerv nodes release --plan bootstrap-preview.json --confirm FULL_PLAN_DIGEST --co
 
 ## Service lifecycle and local Mac updates
 
-- **Review-only contracts:** `nerv nodes lifecycle-plan --input FILE` and `nerv nodes lifecycle-recovery-check --receipt FILE --evidence FILE` validate supplied evidence ([input/recovery contract](../decisions/node-lifecycle.md)). See [the roadmap](../ROADMAP.md) for platform support and open work.
+- **Review-only contracts:** `nerv nodes lifecycle-plan --input FILE` and `nerv nodes lifecycle-recovery-check --receipt FILE --evidence FILE` validate supplied evidence ([input/recovery contract](../decisions/node-lifecycle.md)). See the multi-node area in [docs/areas.json](../areas.json) for platform support and open work.
 - **Local Mac default profile:**
 
 ```bash

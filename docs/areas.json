@@ -6,7 +6,9 @@
     },
     {
       "id": "old-dashboard-migration",
-      "title": "Old dashboard migrated to the Angular workspace"
+      "title": "Old dashboard migrated to the Angular workspace",
+      "scope": "Stable Angular workspace, allowlisted Web Components with validated data, onboarding and doctor; dashboard bound to real stages, timings and contributors (roadmap milestone 4)",
+      "acceptance": "Browser and accessibility checks, schema rejection; no fabricated activity or spend"
     },
     {
       "id": "workshop-and-planning",
@@ -14,11 +16,15 @@
     },
     {
       "id": "security",
-      "title": "Security: red and blue team, credentials, retention, runbooks"
+      "title": "Security: red and blue team, credentials, retention, runbooks",
+      "scope": "Per-action MAGI gate from tool effect classes (Pattern Green/Orange/Blue), Misato's approvals with TTL, Naoko provenance and taint, veto-only extra seats, bounded incident circuits, OWASP threat map, credential rotation, bill of materials (roadmap 2a and 2b)",
+      "acceptance": "Every action passes the gate at the executor; Blue always reaches the owner; expiry never approves; an unregistered effect class is Blue; extra seats can only reject; a circuit revokes only its scope and needs explicit rearm"
     },
     {
       "id": "updates-and-reliability",
-      "title": "Updates, health, backups and reliability"
+      "title": "Updates, health, backups and reliability",
+      "scope": "CLI, SQLite reminders, local inbox, cancellation, doctor, restart recovery; reminder time ranges; backup and restore (roadmap milestone 1)",
+      "acceptance": "Restart and duplicate regression tests; authenticated API; recovery bounds and a restore drill (F-062)"
     },
     {
       "id": "ci-and-tests",
@@ -26,11 +32,15 @@
     },
     {
       "id": "coding-agents",
-      "title": "Coding agents and jobs"
+      "title": "Coding agents and jobs",
+      "scope": "Coding workers, explicit directional communication graph, schema-defined tools, bounded delegation, parallel queue, per-job sandboxes, resuming paused jobs (roadmap milestone 5)",
+      "acceptance": "Sandbox escape and resource tests; privacy, budget and cancellation; separately measured coder and auditor workflows"
     },
     {
       "id": "models-and-pilots",
-      "title": "Models, pilots and cloud routes"
+      "title": "Models, pilots and cloud routes",
+      "scope": "Model routes, Dummy Plug degraded mode, pilot roster, watermelon trust stages, golden eval suite, measured model usage and cost, independent role/model/node routing (roadmap 2a, 2b and 5)",
+      "acceptance": "A model outage does not stop reminders; production promotion needs the owner; usage is measured or shown unknown, never zero; Gemma on the Mac serves the mini PC worker; optional Claude route; Mac and mini PC role placement measured under comparable load"
     },
     {
       "id": "grover-alerts",
@@ -38,7 +48,9 @@
     },
     {
       "id": "multi-node",
-      "title": "Multi-node bases"
+      "title": "Multi-node bases",
+      "scope": "Federated bases over the Kaji line, then discovery, inspection, enrolment, SSH bootstrap, optional Tailscale adapter, outbound WebSocket/JSON-RPC workers, forwarding a job to another base; later, coordinator relocation with replicated state (roadmap 3 and 5b)",
+      "acceptance": "Mac + mini PC + Pi; identity and auth, heartbeat and wake reconciliation, leases, fencing and locks; partition and sleep tests prove no concurrent coordinators or duplicated effects"
     },
     {
       "id": "gauntlet-coverage",
@@ -46,19 +58,27 @@
     },
     {
       "id": "fpv",
-      "title": "FPV: batteries, builds, printed parts"
+      "title": "FPV: batteries, builds, printed parts",
+      "scope": "FPV batteries, fleet diary, build knowledge, blackbox analysis and sharing, the FPV pack moving to FPVBuddy (roadmap independent tracks); blocks no other area",
+      "acceptance": "Per record"
     },
     {
       "id": "assistant-skills",
-      "title": "Assistant skills and tools"
+      "title": "Assistant skills and tools",
+      "scope": "Telegram, Lilith memory, Hyuga triggers, Central Dogma sortie ledger, debrief digest, Misato reading the records, slash commands, MCP tool registration and consultants; Cooking pack, optional grounded personas, the base chronicle (roadmap 2a, 2b and independent tracks)",
+      "acceptance": "Local-only never leaves the machine; phone delivery reconciles retries; tools are schema-defined"
     },
     {
       "id": "companion-and-phone",
-      "title": "macOS companion and phone"
+      "title": "macOS companion and phone",
+      "scope": "SwiftUI MenuBarExtra and native bridge, no Electron; Keychain client pairing, scoped credentials, independent lifecycle, health, notifications and OS controls; the PWA on the phone (roadmap 1b and 4)",
+      "acceptance": "Pairing replay, revocation and runtime-identity tests; build, sign and package on macOS; quitting the companion leaves the service running; install and push tests on real phones"
     },
     {
       "id": "voice",
-      "title": "Voice and evaluated improvement"
+      "title": "Voice and evaluated improvement",
+      "scope": "Push-to-talk, STT/TTS, voice client; evaluated skills and rollback (roadmap milestone 6)",
+      "acceptance": "Italian and English command evaluation; no silent physical activation; privilege changes rejected"
     }
   ]
 }

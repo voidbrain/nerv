@@ -41,5 +41,5 @@
 ## Context provenance & proactive planner binding
 
 - Monotonically increasing sortie taint flows through `Ledger.intake` and append-only `context.intake` events. MCP dispatch marks taint before returning to the coordinator. Recalled facts/summaries and conversation turns keep source/taint; owner approval and duplicate facts never clear taint.
-- Outside code requiring `EVA-03` is refused until isolation ships; an application URL check is not process confinement (see [the roadmap](../../ROADMAP.md) for network allowlisting and sandbox work). Legacy summaries and recalled reminder text without reliable provenance are conservatively tainted. <!-- project -->
+- Outside code requiring `EVA-03` is refused until isolation ships; an application URL check is not process confinement (see the coding-agents area in [docs/areas.json](../../areas.json) for network allowlisting and sandbox work). Legacy summaries and recalled reminder text without reliable provenance are conservatively tainted. <!-- project -->
 - Explicit owner-configured watches bind local planner model/stage from a named pilot, with immutable budgets and existing Ledger authority (distinct from general executable pilot/EVA lifecycles; ordinary chat uses pilots for advice only). See [watch contract](../../decisions/hyuga-watch.md). <!-- project -->
