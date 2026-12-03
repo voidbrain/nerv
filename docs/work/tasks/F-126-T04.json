@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-126-T04",
   "parent": "F-126",
-  "title": "Switch the configured chat model to gemma4:26b",
-  "goal": "If the owner decides to switch, NERV's configured chat model is gemma4:26b",
+  "title": "Switch the configured models: inkling-2-mini main, qwen3-coder:30b for code and review",
+  "goal": "NERV's defaults and live roles use the models the owner chose",
   "status": "planned",
   "acceptance": [
-    "Only if F-126-T03 decides to switch; otherwise this step closes as not needed",
-    "The defaults, setup hints and documentation name gemma4:26b; the owner gets the copy-paste commands for the live base (pull and models set) with the expected result"
+    "Owner 2026-12-03 in chat: \"inkling + qwen3-coder\" (F-126-T03)",
+    "The defaults, setup hints and documentation name inkling-2-mini for the chat and planner roles and qwen3-coder:30b for coding and review; gemma4:26b no longer named as main",
+    "The owner gets the copy-paste commands for the live base (pull and models set per role) with the expected result"
   ],
   "dependsOn": [
     "F-126-T03"
@@ -42,6 +43,10 @@
   "prs": [
     {
       "pr": 751
+    },
+    {
+      "pr": 984,
+      "note": "Owner decision and plan"
     }
   ],
   "areas": [
