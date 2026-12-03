@@ -4,7 +4,7 @@
   "parent": "B-193",
   "title": "A failed approved action shows only the Sync Ratio, not why it failed",
   "goal": "A failed approved action shows, where the owner approved it (the card, the Order tab), that it failed, a plain-words reason (Italian and English) and what to do next; no backlog IDs in the text.",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed failing test first; the fix never edits that test to pass",
     "A join test across the executor failure and the dashboard view"
@@ -35,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-03 in reconciliation after #934 merged on green CI.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -46,6 +46,10 @@
     {
       "pr": 925,
       "note": "plan"
+    },
+    {
+      "pr": 934,
+      "note": "merged green"
     }
   ]
 }

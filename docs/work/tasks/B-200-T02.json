@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-200-T02",
+  "parent": "B-200",
+  "title": "Owner: a repository outside codingRepos is refused before the card",
+  "goal": "Refused at once, no card",
+  "status": "planned",
+  "acceptance": [
+    "On NERV-01 after `nerv update` installs #954: run `nerv job start other F-153-T06 --agent codex`. Expected: it answers at once that the repository is not in codingRepos in config, and no approval card appears. Reply ok or paste the answer"
+  ],
+  "dependsOn": [
+    "B-200-T01"
+  ],
+  "resources": [
+    "docs/work/records/B-200.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral invented data only; no tokens or personal data in Git.",
+  "validation": [
+    "Owner check, recorded in B-200 Verification"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "ownerLink": "docs/work/records/B-200.md"
+}
