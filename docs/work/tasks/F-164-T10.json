@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Side panel on the Mac, full screen on the phone; Open on GitHub",
-    "Linked Markdown (record, task docs, decisions, evaluations) rendered with the sanitised renderer of src/coding-job-view.ts, each with Open externally; files served by path from the coordinator at the indexed commit, refused outside the repository"
+    "Linked Markdown (record, task docs, decisions, evaluations) rendered with the sanitised renderer of src/coding-job-view.ts, each with Open externally; files served by path from the coordinator at the indexed commit, refused outside the repository",
+    "Owner 2026-12-04 (\"1y\"): a step opens as fields from its JSON (record_document already returns it): status, hours, needs and waits, PRs, the acceptance list as a checklist; a record's Markdown is rendered, never shown as plain text"
   ],
   "dependsOn": [
     "F-164-T03"
@@ -35,12 +36,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-04: +0.5 h for the step fields.",
+    "reviewed": "2026-12-04",
+    "agentHours": 2.5,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 2.5
   },
   "areas": [
     "workshop-and-planning"

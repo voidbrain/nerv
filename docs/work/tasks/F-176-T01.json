@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-176-T01",
+  "parent": "F-176",
+  "title": "nerv tools: tools sorted by name within each server, servers in a fixed order",
+  "goal": "The owner finds a tool by name",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat (\"alphabetical order?\", then \"proposal y\"): `nerv tools` and the dashboard's tool list show NERV's built-ins first, then the other servers by name; within a server, tools sorted by name, so families (batteries.*, coding.*) stay together",
+    "Test committed failing first; Italian and English output unchanged otherwise"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
