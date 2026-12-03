@@ -42,5 +42,11 @@
   },
   "areas": [
     "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 995,
+      "note": "fix"
+    }
   ]
 }
