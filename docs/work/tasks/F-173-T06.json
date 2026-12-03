@@ -46,5 +46,11 @@
   },
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 983,
+      "note": "Owner additions"
+    }
   ]
 }
