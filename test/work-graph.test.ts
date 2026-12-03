@@ -52,6 +52,8 @@ const SAMPLE_GRAPH = {
       lane: 'agent',
       runner: 'agent',
       areas: ['api'],
+      area: 'misc',
+      areaRank: null,
       ownerKind: null,
       remainingHours: 0,
       agentHours: 0,
@@ -79,6 +81,8 @@ const SAMPLE_GRAPH = {
       lane: 'agent',
       runner: 'agent',
       areas: ['api', 'work-graph'],
+      area: 'misc',
+      areaRank: null,
       ownerKind: null,
       remainingHours: 2,
       agentHours: 2,
@@ -106,6 +110,8 @@ const SAMPLE_GRAPH = {
       lane: 'owner',
       runner: 'owner',
       areas: ['ui'],
+      area: 'misc',
+      areaRank: null,
       ownerKind: 'procedure',
       remainingHours: 0.5,
       agentHours: 0,
@@ -391,4 +397,24 @@ test('B-189: a ~1.6 MB whole-solution work_graph answer rides one tools reply an
     });
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+// F-035 (coordinator): the index serves each node's area and its place in the solution area order; an older index
+// sends neither, read as misc and no rank.
+test('the work graph answer carries area and area rank, misc and null from an older index', () => {
+  const base = { id: 'alpha:F-001-T01', repo: 'alpha', title: 'Invented', state: 'available' };
+  const a = readWorkGraphAnswer({
+    version: 1,
+    nodes: [
+      { ...base, area: 'core', areaRank: 3 },
+      { ...base, id: 'alpha:F-001-T02' },
+    ],
+  });
+  assert.deepEqual(
+    a.nodes.map((n) => [n.area, n.areaRank]),
+    [
+      ['core', 3],
+      ['misc', null],
+    ],
+  );
 });
