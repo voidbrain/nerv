@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   choosePilotModels,
+  pilotChoiceStaleness,
   proposalTable,
+  type AppliedChoice,
   type ChoiceCandidate,
   type LedgerRow,
   type Price,
@@ -179,4 +181,96 @@ test('F-155-T02: the proposal table names pilot, pack, choice, pass rate and run
   assert.match(table[0], /^reminders\s+reminders\s+local gemma4:12b\s+100 %\s+2026-11-29/);
   assert.match(table[1], /^printer\s+tool-use\s+no choice/);
   assert.match(table.join('\n'), /nothing is applied without the owner's yes/);
+});
+
+// F-155-T04: the re-run rule. A changed model run, a changed pack version or a changed candidate list marks the
+// old choice stale and says what changed, so the owner is asked to re-confirm it (applying stays the owner's yes).
+const applied: AppliedChoice = {
+  pilotId: 'reminders',
+  pack: 'reminders',
+  model: 'gemma4:12b',
+  digest: 'd-12b',
+  packVersion: '1.3.0',
+  newestRun: fresh,
+  candidates: ['gemma4:12b', 'claude-haiku-5-5'],
+};
+const unchangedEntries = (): LedgerRow[] => [
+  ...runs('d-12b', 4),
+  { pack: 'tool-use', status: 'passed', finished: fresh, modelDigest: 'd-12b' },
+];
+const unchangedCandidates = (): ChoiceCandidate[] => [
+  local('gemma4:12b', 'd-12b', 12),
+  cloud('claude-haiku-5-5', 'd-haiku', price('claude-haiku-5-5', 0.1, 0.5)),
+];
+
+test('F-155-T04: unchanged runs, pack version and candidates leave the choice standing', () => {
+  const s = pilotChoiceStaleness(applied, { entries: unchangedEntries(), candidates: unchangedCandidates() });
+  assert.equal(s.stale, false);
+  assert.deepEqual(s.changes, []);
+  assert.match(s.note, /unchanged/);
+});
+
+test('F-155-T04: a newer ledger run for the chosen model marks the choice stale and says what and why', () => {
+  const entries = [
+    ...unchangedEntries(),
+    { pack: 'reminders', status: 'failed', finished: '2026-12-01T08:00:00.000Z', modelDigest: 'd-12b' },
+  ];
+  const s = pilotChoiceStaleness(applied, { entries, candidates: unchangedCandidates() });
+  assert.equal(s.stale, true);
+  assert.equal(s.changes.length, 1);
+  assert.match(s.changes[0], /gemma4:12b has 1 newer ledger run on reminders since the choice/);
+  assert.match(s.changes[0], /0\/1 passed/);
+  assert.match(s.changes[0], /2026-12-01/);
+  assert.match(s.note, /re-confirm/);
+});
+
+test('F-155-T04: a changed pack version marks the choice stale — the old runs graded the older cases', () => {
+  const entries = [
+    ...unchangedEntries(),
+    {
+      pack: 'reminders',
+      status: 'passed',
+      finished: '2026-12-01T08:00:00.000Z',
+      modelDigest: 'd-12b',
+      packVersion: '1.4.0',
+    },
+  ];
+  const s = pilotChoiceStaleness(applied, { entries, candidates: unchangedCandidates() });
+  assert.equal(s.stale, true);
+  assert.ok(s.changes.some((c) => /reminders runs on 1\.4\.0 \(the choice was graded on 1\.3\.0\)/.test(c)));
+});
+
+test('F-155-T04: a new local model counts as a candidate-list change', () => {
+  const candidates = [...unchangedCandidates(), local('gemma4:26b', 'd-26b', 26)];
+  const s = pilotChoiceStaleness(applied, { entries: unchangedEntries(), candidates });
+  assert.equal(s.stale, true);
+  assert.ok(s.changes.some((c) => /new local model gemma4:26b/.test(c)));
+});
+
+test('F-155-T04: a new cloud price entry counts as a candidate-list change', () => {
+  const candidates = [
+    ...unchangedCandidates(),
+    cloud('claude-sonnet-5-5', 'd-sonnet', price('claude-sonnet-5-5', 3, 15)),
+  ];
+  const s = pilotChoiceStaleness(applied, { entries: unchangedEntries(), candidates });
+  assert.equal(s.stale, true);
+  assert.ok(s.changes.some((c) => /new cloud model claude-sonnet-5-5 with a price snapshot/.test(c)));
+});
+
+test('F-155-T04: a chosen model that is no longer a candidate is stale by itself', () => {
+  const s = pilotChoiceStaleness(applied, {
+    entries: unchangedEntries(),
+    candidates: [cloud('claude-haiku-5-5', 'd-haiku', price('claude-haiku-5-5', 0.1, 0.5))],
+  });
+  assert.equal(s.stale, true);
+  assert.ok(s.changes.some((c) => /gemma4:12b is no longer among the candidates/.test(c)));
+});
+
+test('F-155-T04: a choice without the matching ledger evidence is stale — the runs backing it are gone', () => {
+  const s = pilotChoiceStaleness(applied, {
+    entries: [{ pack: 'tool-use', status: 'passed', finished: fresh, modelDigest: 'd-12b' }],
+    candidates: unchangedCandidates(),
+  });
+  assert.equal(s.stale, true);
+  assert.ok(s.changes.some((c) => /no ledger run for gemma4:12b on reminders any more/.test(c)));
 });

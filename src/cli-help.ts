@@ -112,7 +112,7 @@ export const HELP_GROUPS: HelpGroup[] = [
           'models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus]',
           'models set casper MODEL | models set consultant off',
           'models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
-          'models pilot-choice map=PILOT:PACK,... [threshold=0.9] [max-age-days=30] (proposal only)',
+          'models pilot-choice map=PILOT:PACK,... [threshold=0.9] [max-age-days=30] [previous=FILE] (proposal only)',
         ],
       },
       {

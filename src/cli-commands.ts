@@ -1157,6 +1157,7 @@ export async function tryRunCliCommand(
         threshold: opts['threshold'] ?? '0.9',
         maxAgeDays: opts['max-age-days'] ?? '30',
         now: new Date().toISOString(),
+        ...(opts['previous'] ? { previous: opts['previous'] } : {}),
       });
       console.log(text);
     } else if (sub === 'key') {
@@ -1185,7 +1186,7 @@ export async function tryRunCliCommand(
                   }
                 : (() => {
                     throw new Error(
-                      'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice map=PILOT:PACK,... [threshold=0.9] [max-age-days=30] | models key',
+                      'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice map=PILOT:PACK,... [threshold=0.9] [max-age-days=30] [previous=FILE] | models key',
                     );
                   })();
       const found = await detectOllama(setting('OLLAMA') ?? ollamaUrlOf(config.models));

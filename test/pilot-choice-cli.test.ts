@@ -107,3 +107,75 @@ test('F-155-T02: a bad mapping or threshold refuses with a plain message', () =>
   );
   rmSync(home, { recursive: true, force: true });
 });
+
+test("F-155-T04: a previous choice file makes the proposal report stale choices for the owner's re-confirmation", () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pilot-choice-prev-'));
+  const ledgerDir = join(home, 'gauntlet');
+  const profilesDir = join(ledgerDir, 'profiles');
+  mkdirSync(profilesDir, { recursive: true });
+  const localProfile = { schemaVersion: 1, id: 'g12', model: 'gemma4:12b' };
+  writeFileSync(join(profilesDir, 'g12.json'), JSON.stringify(localProfile));
+  const ledgerPath = join(ledgerDir, 'ledger.json');
+  writeFileSync(
+    ledgerPath,
+    JSON.stringify({
+      schemaVersion: 2,
+      entries: [
+        {
+          pack: 'reminders',
+          case: 'r1',
+          profileHash: sha(localProfile),
+          status: 'passed',
+          finished: '2026-11-20T00:00:00.000Z',
+          modelDigest: null,
+        },
+        {
+          pack: 'reminders',
+          case: 'r2',
+          profileHash: sha(localProfile),
+          status: 'failed',
+          finished: '2026-11-29T00:00:00.000Z',
+          modelDigest: null,
+        },
+      ],
+    }),
+  );
+  const previousPath = join(home, 'previous.json');
+  writeFileSync(
+    previousPath,
+    JSON.stringify([
+      {
+        pilotId: 'reminders',
+        pack: 'reminders',
+        model: 'gemma4:12b',
+        digest: 'gemma4:12b',
+        newestRun: '2026-11-20T00:00:00.000Z',
+        candidates: ['gemma4:12b'],
+      },
+    ]),
+  );
+  const { text } = runPilotChoice({
+    ledgerPath,
+    profilesDir,
+    map: 'reminders:reminders',
+    threshold: '0.9',
+    maxAgeDays: '30',
+    now: '2026-12-02T12:00:00.000Z',
+    previous: previousPath,
+  });
+  assert.match(text, /reminders.*stale/i, 'the older choice is flagged against the newer runs');
+  assert.match(text, /re-?confirm/i, 'the owner is asked to re-confirm');
+  assert.equal(
+    runPilotChoice({
+      ledgerPath,
+      profilesDir,
+      map: 'reminders:reminders',
+      threshold: '0.9',
+      maxAgeDays: '30',
+      now: '2026-12-02T12:00:00.000Z',
+    }).text.includes('stale'),
+    false,
+    'without a previous file nothing is stale',
+  );
+  rmSync(home, { recursive: true, force: true });
+});
