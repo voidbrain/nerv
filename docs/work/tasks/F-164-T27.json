@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-164-T27",
+  "parent": "F-164",
+  "title": "Rename, add and remove areas; move a step to another area",
+  "goal": "The owner edits the areas from the Workshop",
+  "status": "planned",
+  "acceptance": [
+    "From the panel: rename, add, remove an area; dropping a step into another area asks \"move to area X?\" and retags it; each through the coordinator area-edit job as a reviewed PR in the owning repository, behind an Orange card",
+    "Owner 2026-12-03 (\"ok\"): option B with a Now lane: a drag within an area changes the place inside it and travels with the area; a drag into another area retags the step after a \"move to area X?\" confirmation; a drag above every area pins it in Now, keeping its home area (progress and label); out of Now returns it to its old place; ranks recomputed: Now, then area by area",
+    "Tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-164-T25",
+    "coordinator:F-035-T07"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

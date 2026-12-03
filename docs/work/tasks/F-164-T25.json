@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-164-T25",
+  "parent": "F-164",
+  "title": "Areas panel: areas in order with progress, filter by area, the Now lane",
+  "goal": "See the solution by area and narrow the Workshop to one",
+  "status": "planned",
+  "acceptance": [
+    "A panel beside the graph (a strip on the phone) lists the areas in the solution area order (coordinator solution_areas) with title, progress (done, open, hours left) and problems; a click or Enter filters the graph, list and tree to that area, again clears it",
+    "A Now lane above the areas shows pinned steps in their order, each with its home area as a label",
+    "Replaces the area minimap (F-164-T08)",
+    "Owner 2026-12-03 (\"ok\"): option B with a Now lane: a drag within an area changes the place inside it and travels with the area; a drag into another area retags the step after a \"move to area X?\" confirmation; a drag above every area pins it in Now, keeping its home area (progress and label); out of Now returns it to its old place; ranks recomputed: Now, then area by area",
+    "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-164-T24"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3.5 h",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3.5,
+    "baselineAgentHours": 3.5,
+    "estimateAgentHours": 3.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
