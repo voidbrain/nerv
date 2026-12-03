@@ -17,7 +17,8 @@ export type SolutionOrderView =
 
 export interface ReorderMove {
   ref: string;
-  from: number;
+  /** null: a record the order did not list, added at `to` (coordinator:F-025-T05). */
+  from: number | null;
   to: number;
 }
 
@@ -30,6 +31,8 @@ export interface ReorderRequest {
   refs: string[];
   base: string;
   deps: Record<string, string[]>;
+  /** B-197-T02: refs the order file does not list yet, ranked with "Add to the end"; the job's --added. */
+  added?: string[];
 }
 
 /** The coordinator job's stale-list refusal (its src/reorder.mjs contract); the card reloads the list on it. */
@@ -82,9 +85,9 @@ export function readOrderProposeAnswer(
   if (!Array.isArray(a.moves)) throw new Error('the reorder job sent no moves');
   const moves = a.moves.map((m) => {
     const move = m as Record<string, unknown>;
-    if (!move || !isRef(move.ref) || !Number.isInteger(move.from) || !Number.isInteger(move.to))
+    if (!move || !isRef(move.ref) || (move.from !== null && !Number.isInteger(move.from)) || !Number.isInteger(move.to))
       throw new Error('the reorder job sent a malformed move');
-    return { ref: move.ref, from: move.from as number, to: move.to as number };
+    return { ref: move.ref, from: move.from as number | null, to: move.to as number };
   });
   return { ok: true, content: a.content, title: a.title, moves, base: a.base };
 }
@@ -111,9 +114,9 @@ export function parseReorderRequest(value: unknown): ReorderRequest {
     !v ||
     typeof v !== 'object' ||
     Array.isArray(v) ||
-    Object.keys(v).some((k) => !['refs', 'base', 'deps'].includes(k))
+    Object.keys(v).some((k) => !['refs', 'base', 'deps', 'added'].includes(k))
   )
-    throw new Error('A reorder takes refs, base and optional deps.');
+    throw new Error('A reorder takes refs, base and optional deps and added.');
   if (!Array.isArray(v.refs) || v.refs.length === 0 || v.refs.length > MAX_ITEMS || !v.refs.every(isRef))
     throw new Error(`refs must be 1 to ${MAX_ITEMS} references of the form repo:ID (a record or a step).`);
   if (new Set(v.refs).size !== v.refs.length) throw new Error('refs must not repeat a reference.');
@@ -130,7 +133,15 @@ export function parseReorderRequest(value: unknown): ReorderRequest {
       deps[ref] = prereqs as string[];
     }
   }
-  return { refs: v.refs as string[], base: v.base, deps };
+  if (v.added === undefined) return { refs: v.refs as string[], base: v.base, deps };
+  const refs = v.refs as string[];
+  if (
+    !Array.isArray(v.added) ||
+    !v.added.every((r) => isRef(r) && refs.includes(r)) ||
+    new Set(v.added).size !== v.added.length
+  )
+    throw new Error('added must list, once each, references placed in refs.');
+  return { refs, base: v.base, deps, added: v.added as string[] };
 }
 
 export type ReorderOutcome =

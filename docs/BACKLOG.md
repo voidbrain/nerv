@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 387 h agent + 28.75 h owner across 412 open steps of 78 features and 67 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 387 h agent + 28.75 h owner across 413 open steps of 78 features and 67 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2693,21 +2693,22 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
 
-💻 **→** Land the PR on green CI; the Coordinator hand-off below is the Coordinator's own work.
+💻 **→** Land the PR on green CI.
 
 | | |
 |---|---|
 | **Issue** | Owner report 2026-12-03 on F-164's first part (live NERV 139d0fe7): the Order tab shows "Not ranked · 865" as a long plain list of steps first, so the draggable list sits far below and dragging looks gone; done records are listed as unranked; an unranked record cannot be ranked. Ranking needs no category or type first. Same day: (a) Drop the draft sat lower than Commit order; (b) Commit order greyed, then re-enabled with no feedback (its outcome was written in the status line far above the long list, out of sight; no reorder sortie that day); (c) while dragging only a drop line showed, the other rows should move out of the way live. |
 | **Reproduce** | With a solution order that lists few records, open /full → Workshop → Order: every step of every unlisted record is one row above the ranked list. |
-| **Check** | `test/workshop-unranked.test.ts` (committed failing first): unranked work grouped per record, done steps and done records left out, steps and hours counted; newly ranked refs named. `test/sortable-order.browser.mjs`: one folded "Not ranked · N records · M steps · H h" stack above the list, expanded on click, "Add to the end" puts the record into the draft, Commit order then says plainly the Coordinator must accept new records and creates no card; axe; (a) the two buttons share one line; (b) the outcome ("waits for your approval card", the Coordinator message) and, when disabled, "Nothing to commit" appear right beside Commit order; (c) a pointer drag slides the passed rows by the row's height (`gapShifts`, `test/sortable-list.test.ts`) and they return on cancel or drop. |
-| **Coordinator hand-off** | The Coordinator's reorder job (`tools/reorder.mjs` propose) refuses any ref its order file does not list ("unknown item"). Request for the Coordinator backlog: let propose accept new refs (records or steps of known repositories, not yet in the file) at the given positions, keeping the base and dependency checks. Until it lands, NERV keeps the draft and Commit order explains that newly ranked records need the Coordinator update. |
+| **Check** | `test/workshop-unranked.test.ts` (committed failing first): unranked work grouped per record, done steps and done records left out, steps and hours counted; newly ranked refs named. `test/sortable-order.browser.mjs`: one folded "Not ranked · N records · M steps · H h" stack above the list, expanded on click, "Add to the end" puts the record into the draft, Commit order then opens the approval card with the new record (B-197-T02); axe; (a) the two buttons share one line; (b) the outcome ("waits for your approval card", the Coordinator message) and, when disabled, "Nothing to commit" appear right beside Commit order; (c) a pointer drag slides the passed rows by the row's height (`gapShifts`, `test/sortable-list.test.ts`) and they return on cancel or drop. |
+| **Coordinator hand-off** | Done by the Coordinator (coordinator:F-025-T05, Coordinator #174): `tools/reorder.mjs propose --added <a,b>` places refs its order file does not list, moves `from: null`, PR title "add X at N". B-197-T02: Commit order passes the records ranked with "Add to the end" as `added` and opens the reorder PR behind the Orange card like any move. |
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status |
-|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-197-t01"></a>B-197-T01 — Fold unranked work into one stack per record and let the owner rank it into the draft | 1 h | 0 h | 0 h | Implemented; verification pending |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-197-t01"></a>B-197-T01 — Fold unranked work into one stack per record and let the owner rank it into the draft | 1 h | 0 h | 0 h | Implemented; verification pending | — | [B-197-T02](#b-197-t02) |
+| 🟢 Small | <a id="b-197-t02"></a>B-197-T02 — Commit order sends records ranked with Add to the end to the Coordinator as added | 1 h | 0 h | 0 h | Implemented; verification pending | [B-197-T01](#b-197-t01) | — |
+| 🟢 Small | **Total** | 2 h | 0 h (0 of 2 steps recorded) | 0 h | 0 of 2 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -2716,7 +2717,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | [#941](https://github.com/voidbrain/nerv/pull/941) |
+| PR / evidence | [#941](https://github.com/voidbrain/nerv/pull/941); [#945](https://github.com/voidbrain/nerv/pull/945) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
