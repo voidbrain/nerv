@@ -8,6 +8,7 @@ import {
   type CodingJobResult,
 } from './coding-job.ts';
 import { EvaJobs } from './eva-jobs.ts';
+import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -29,7 +30,19 @@ export interface CodingJobDeps {
   runnerFor: (agent: CodingAgentKind, model?: string) => CodingJobAgentRunner;
   /** Writes one line to the owner's inbox. */
   notify: (message: string) => void;
+  /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
+  sessionLimits?: SessionLimitResumes;
 }
+
+/**
+ * F-090-T14: OpenCode talks to Ollama directly, so the brain's per-model budget never sees its calls. A job on a local
+ * model writes its lease here for its whole run; the service reads it before each model call and the brain counts it.
+ * Operational state only: a lease dies with its job, and a service start clears what a crash left.
+ */
+const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
+  job_id TEXT PRIMARY KEY,
+  model TEXT NOT NULL,
+  started TEXT NOT NULL)`;
 
 const AGENTS: readonly string[] = ['claude', 'codex', 'opencode'];
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
@@ -41,6 +54,38 @@ export class CodingJobs {
   constructor(deps: CodingJobDeps) {
     this.deps = deps;
     this.jobs = new EvaJobs(deps.db);
+    deps.db.exec(LEASES_SCHEMA);
+    // No job outlives the process that ran it: leases left by a stopped service hold nothing.
+    deps.db.exec('DELETE FROM coding_model_leases');
+  }
+
+  /** F-090-T14: local model slots held by running coding jobs, per model. */
+  modelLeases(): Record<string, number> {
+    const rows = this.deps.db.prepare('SELECT model, COUNT(*) AS n FROM coding_model_leases GROUP BY model').all() as {
+      model: string;
+      n: number;
+    }[];
+    return Object.fromEntries(rows.map((r) => [r.model, Number(r.n)]));
+  }
+
+  /** A limited Claude job: recorded once for the F-090-T04 resume; the same session limited again needs attention. */
+  private handOff(jobId: string, res: CodingJobResult): string | undefined {
+    const limits = this.deps.sessionLimits;
+    if (!res.limit || !limits) return undefined;
+    if (limits.list().some((r) => r.target.sessionId === res.limit!.sessionId))
+      return `${NEEDS_ATTENTION}: coding job ${jobId} hit its usage limit again on session ${res.limit.sessionId}; it is not resumed a second time.`;
+    try {
+      limits.record({
+        agent: 'claude',
+        sessionId: res.limit.sessionId,
+        repoPath: res.worktreePath,
+        branch: res.branch,
+        resetAt: res.limit.resetAt,
+      });
+      return `Coding job ${jobId} stopped at its usage limit; session ${res.limit.sessionId} resumes once after its limit resets (${new Date(res.limit.resetAt).toISOString()}).`;
+    } catch (e) {
+      return `${NEEDS_ATTENTION}: coding job ${jobId} stopped at its usage limit and could not be queued to resume: ${e instanceof Error ? e.message : String(e)}`;
+    }
   }
 
   start(input: CodingJobStart, sortieId: string): { jobId: string; repoId: string; agent: string; state: 'running' } {
@@ -62,12 +107,27 @@ export class CodingJobs {
       key: `coding:${repo.id}`,
       hash: input.agent + ':' + (input.model ?? ''),
     });
+    const leased = input.agent === 'opencode' && input.model;
+    if (leased)
+      this.deps.db
+        .prepare('INSERT INTO coding_model_leases(job_id, model, started) VALUES(?, ?, ?)')
+        .run(jobId, input.model!, new Date().toISOString());
+    const freeLease = () => {
+      if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(jobId);
+    };
     const run = runCodingJobInWorktree(
       { repoId: repo.id, jobId, prompt },
       this.deps.allowlist(),
       this.deps.runnerFor(input.agent, input.model),
     ).then(
       (res) => {
+        freeLease();
+        const limited = this.handOff(jobId, res);
+        if (limited) {
+          this.jobs.finish(`coding-${jobId}`, 'failed', 'usage limit');
+          this.deps.notify(limited);
+          return res;
+        }
         this.jobs.finish(
           `coding-${jobId}`,
           res.status === 'completed' ? 'completed' : res.status === 'cancelled' ? 'cancelled' : 'failed',
@@ -81,6 +141,7 @@ export class CodingJobs {
         return res;
       },
       (err: unknown) => {
+        freeLease();
         const why = err instanceof Error ? err.message : String(err);
         this.jobs.finish(`coding-${jobId}`, 'failed', why);
         this.deps.notify(`Coding job ${jobId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);

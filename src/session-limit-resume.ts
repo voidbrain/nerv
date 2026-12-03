@@ -185,6 +185,9 @@ export function sessionLimitNotice(intent: ResumeIntent, target: HeadlessResumeT
   const what = describe(intent, target);
   if (intent.status === 'resumed') {
     const output = typeof intent.outcome?.output === 'string' ? intent.outcome.output : '';
+    // F-090-T14: one resume only; a resumed run stopped at the limit again is the owner's, never another resume.
+    if (/\b(usage|session) limit\b/i.test(output))
+      return `${NEEDS_ATTENTION}: coding session ${what} hit its limit again after the resume; it was not resumed a second time.`;
     const tail = output.length > 1500 ? `…${output.slice(-1500)}` : output;
     return `Resumed coding session ${what} after its limit reset.${tail ? `\n\n${tail}` : ''}`;
   }

@@ -231,6 +231,7 @@ export class Store {
             "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
           )
           .run(randomUUID(), message, new Date().toISOString()),
+      sessionLimits: this.sessionLimits,
     });
     return this.codingJobsValue;
   }
