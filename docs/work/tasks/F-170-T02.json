@@ -10,7 +10,8 @@
     "Owner 2026-12-03: zoom levels week, month, 3 months, 6 months and the whole project (every queued item to the last forecast date), plus per-project and all-projects scope",
     "Owner 2026-12-03 (\"calendar tasks and areas too\"): every step is its own bar; rows grouped by area in the solution area order (coordinator:F-035), each area collapsible to one summary bar with its forecast end as a marker, the Now lane first; the area filter of the Workshop applies",
     "Owner 2026-12-03 (\"record all, dont move. not urgent\"): the settings are editable in the calendar with a what-if: new end dates beside the current ones, not saved until confirmed",
-    "Owner 2026-12-03 (weekly limit at 27% after 23% of the week; \"we can switch agents, antigravity resets in 4d 16h\", \"we can upgrade plan for a while\", \"we can use local\"): the what-if covers switching providers, a temporary plan upgrade (a higher allowance for chosen weeks) and moving work to local models at night, showing the new end dates and where each provider runs out"
+    "Owner 2026-12-03 (weekly limit at 27% after 23% of the week; \"we can switch agents, antigravity resets in 4d 16h\", \"we can upgrade plan for a while\", \"we can use local\"): the what-if covers switching providers, a temporary plan upgrade (a higher allowance for chosen weeks) and moving work to local models at night, showing the new end dates and where each provider runs out",
+    "Owner 2026-12-03 (\"may activate with checkbox?\", \"real work after night tests runs complete?\"): each provider lane has a checkbox to enable or disable it, applied to the forecast at once and remembered"
   ],
   "dependsOn": [
     "F-170-T01"
