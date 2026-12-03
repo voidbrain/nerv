@@ -84,10 +84,7 @@ describe('F-090-T12 job actions are approval cards', () => {
     assert.equal(runs[1]!.prompt, 'rename the helper');
     gates.shift()!();
     await store.codingJobs!.settled(follow.runId);
-    assert.throws(
-      () => store.codingJobs!.followUp({ jobId: 'job-unknown1', prompt: 'x' }, sortie),
-      /not known/,
-    );
+    assert.throws(() => store.codingJobs!.followUp({ jobId: 'job-unknown1', prompt: 'x' }, sortie), /not known/);
   });
 
   it('approve approves the job PR with gh and never merges', async () => {

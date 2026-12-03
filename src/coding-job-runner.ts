@@ -8,6 +8,7 @@ import {
   type CodingJobResult,
 } from './coding-job.ts';
 import { EvaJobs } from './eva-jobs.ts';
+import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
@@ -32,6 +33,8 @@ export interface CodingJobDeps {
   runnerFor: (agent: CodingAgentKind, model?: string) => CodingJobAgentRunner;
   /** Writes one line to the owner's inbox. */
   notify: (message: string) => void;
+  /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
+  gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
   sessionLimits?: SessionLimitResumes;
 }
@@ -56,6 +59,7 @@ export class CodingJobs {
   private readonly jobs: EvaJobs;
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
+  private readonly controllers = new Map<string, AbortController>();
   private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput }>();
   private readonly deps: CodingJobDeps;
   constructor(deps: CodingJobDeps) {
@@ -108,8 +112,66 @@ export class CodingJobs {
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('A coding job needs a prompt.');
     const jobId = `${(input.stepId ?? 'job').toLowerCase()}-${randomUUID().slice(0, 8)}`;
+    this.launch({ ...input, prompt, repoId: repo.id, jobId, runId: jobId }, sortieId);
+    return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
+  }
+
+  /**
+   * F-090-T12: ask for changes: the owner's prompt runs again in the job's own worktree and branch (a new run with its
+   * own receipt, the same repository lock), with the job's agent and model.
+   */
+  followUp(
+    input: { jobId: string; prompt: string },
+    sortieId: string,
+  ): { jobId: string; runId: string; state: 'running' } {
+    const first = [...this.recent.values()].find((r) => r.summary.worktreeJob === input.jobId)?.summary;
+    if (!first) throw new Error(`Coding job ${input.jobId} is not known since the service started; start a new job.`);
+    if (this.runningOn(input.jobId)) throw new Error(`Coding job ${input.jobId} is still running; stop it or wait.`);
+    const prompt = input.prompt.trim();
+    if (!prompt) throw new Error('Asking for changes needs a prompt.');
+    const runId = `${input.jobId}-c${randomUUID().slice(0, 4)}`;
+    this.launch(
+      {
+        repoId: first.repoId,
+        agent: first.agent as CodingAgentKind,
+        prompt,
+        ...(first.model ? { model: first.model } : {}),
+        ...(first.stepId ? { stepId: first.stepId } : {}),
+        jobId: input.jobId,
+        runId,
+      },
+      sortieId,
+    );
+    return { jobId: input.jobId, runId, state: 'running' };
+  }
+
+  /** F-090-T12: stops a running job (its whole process group); the result is cancelled, never retried. */
+  stop(jobId: string): { jobId: string; stopping: string[] } {
+    const running = [...this.recent.values()].filter(
+      (r) => r.summary.state === 'running' && (r.summary.jobId === jobId || r.summary.worktreeJob === jobId),
+    );
+    if (!running.length) throw new Error(`Coding job ${jobId} is not running.`);
+    for (const r of running) this.controllers.get(r.summary.jobId)?.abort();
+    return { jobId, stopping: running.map((r) => r.summary.jobId) };
+  }
+
+  /** F-090-T12: approves the job's PR with the owner's gh login; merging stays merge-when-green, never a tool here. */
+  approvePr(jobId: string): { jobId: string; approved: string } {
+    const location = findCodingJob(this.deps.allowlist(), jobId);
+    if (!location) throw new Error(`Coding job ${jobId} has no worktree on this base.`);
+    (this.deps.gh ?? defaultGh)(['pr', 'review', location.branch, '--approve'], location.worktreePath);
+    return { jobId, approved: location.branch };
+  }
+
+  private runningOn(jobId: string): boolean {
+    return [...this.recent.values()].some((r) => r.summary.worktreeJob === jobId && r.summary.state === 'running');
+  }
+
+  private launch(input: CodingJobStart & { jobId: string; runId: string }, sortieId: string): void {
+    const { jobId, runId } = input;
+    const repo = this.deps.allowlist().find((r) => r.id === input.repoId)!;
     this.jobs.begin({
-      id: `coding-${jobId}`,
+      id: `coding-${runId}`,
       sortieId,
       key: `coding:${repo.id}`,
       hash: input.agent + ':' + (input.model ?? ''),
@@ -118,13 +180,14 @@ export class CodingJobs {
     if (leased)
       this.deps.db
         .prepare('INSERT INTO coding_model_leases(job_id, model, started) VALUES(?, ?, ?)')
-        .run(jobId, input.model!, new Date().toISOString());
+        .run(runId, input.model!, new Date().toISOString());
     const freeLease = () => {
-      if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(jobId);
+      if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(runId);
     };
     const output = new JobOutput();
     const summary: CodingJobSummary = {
-      jobId,
+      jobId: runId,
+      worktreeJob: jobId,
       repoId: repo.id,
       agent: input.agent,
       model: input.model ?? null,
@@ -132,35 +195,38 @@ export class CodingJobs {
       started: new Date().toISOString(),
       state: 'running',
     };
-    this.recent.set(jobId, { summary, output });
+    this.recent.set(runId, { summary, output });
     for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
       this.recent.delete(old);
+    const controller = new AbortController();
+    this.controllers.set(runId, controller);
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       output.end();
+      this.controllers.delete(runId);
     };
     const run = runCodingJobInWorktree(
-      { repoId: repo.id, jobId, prompt },
+      { repoId: repo.id, jobId, prompt: input.prompt },
       this.deps.allowlist(),
       this.deps.runnerFor(input.agent, input.model),
-      { onOutput: (chunk) => output.append(chunk) },
+      { onOutput: (chunk) => output.append(chunk), signal: controller.signal },
     ).then(
       (res) => {
         freeLease();
         ended(res.limit ? 'failed' : res.status);
-        const limited = this.handOff(jobId, res);
+        const limited = this.handOff(runId, res);
         if (limited) {
-          this.jobs.finish(`coding-${jobId}`, 'failed', 'usage limit');
+          this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
           this.deps.notify(limited);
           return res;
         }
         this.jobs.finish(
-          `coding-${jobId}`,
+          `coding-${runId}`,
           res.status === 'completed' ? 'completed' : res.status === 'cancelled' ? 'cancelled' : 'failed',
           res.testResult.summary,
         );
         this.deps.notify(
-          `Coding job ${jobId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}) ${res.status}: ` +
+          `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}) ${res.status}: ` +
             `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
             `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
         );
@@ -170,13 +236,12 @@ export class CodingJobs {
         freeLease();
         ended('failed');
         const why = err instanceof Error ? err.message : String(err);
-        this.jobs.finish(`coding-${jobId}`, 'failed', why);
-        this.deps.notify(`Coding job ${jobId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
+        this.jobs.finish(`coding-${runId}`, 'failed', why);
+        this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
         return undefined;
       },
     );
-    this.runs.set(jobId, run);
-    return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
+    this.runs.set(runId, run);
   }
 
   /** F-090-T10: the newest jobs, newest first. */

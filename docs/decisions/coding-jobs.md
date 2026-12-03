@@ -66,6 +66,9 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
   file tree, read through the owner's `gh` login, read-only.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
   cards. There is no merge button.
+- F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job
+  has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
+  again in the job's own worktree and branch (`coding.followup_job`); Stop is `coding.stop_job`.
 
 ## Out of scope
 
