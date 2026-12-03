@@ -18,3 +18,20 @@ export function moveItem(ids: readonly string[], from: number, to: number): read
 export function fillTemplate(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in vars ? String(vars[key]) : match));
 }
+
+/**
+ * B-197: how far each other row moves while `dragged` is held over position `to` (an index among the other rows):
+ * the rows between its slot and `to` shift by its height to open the gap where it will land.
+ */
+export function gapShifts(ids: readonly string[], dragged: string, to: number, height: number): Record<string, number> {
+  const from = ids.indexOf(dragged);
+  const shifts: Record<string, number> = {};
+  ids
+    .filter((id) => id !== dragged)
+    .forEach((id, k) => {
+      const was = k < from ? k : k + 1;
+      const now = k < to ? k : k + 1;
+      shifts[id] = (now - was) * height;
+    });
+  return shifts;
+}

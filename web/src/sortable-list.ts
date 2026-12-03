@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { fillTemplate, moveItem } from './sortable-list-layout.ts';
+import { fillTemplate, gapShifts, moveItem } from './sortable-list-layout.ts';
 
 /**
  * F-150: a list the user reorders by pointer or touch drag, by move up/down buttons, or by a keyboard grab
@@ -33,15 +33,13 @@ let nextSortableId = 0;
   template: `
     <ul class="list" [attr.aria-label]="label()">
       @for (item of rows(); track item.id; let i = $index) {
-        @if (dropBefore() === item.id) {
-          <li class="drop-indicator" aria-hidden="true"></li>
-        }
         <li
           class="item"
           part="item"
           [class.active]="item.id === grabbed() || item.id === dragging()"
           [class.dragging]="item.id === dragging()"
-          [style.transform]="item.id === dragging() ? 'translateY(' + dragOffset() + 'px)' : null"
+          [class.shifting]="dragging() !== null && item.id !== dragging()"
+          [style.transform]="transformOf(item.id)"
           [attr.data-item-id]="item.id"
         >
           <button
@@ -91,9 +89,6 @@ let nextSortableId = 0;
           </button>
         </li>
       }
-      @if (dropBefore() === '') {
-        <li class="drop-indicator" aria-hidden="true"></li>
-      }
     </ul>
     <p class="sr-only" [id]="instructionsId">{{ instructions() }}</p>
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
@@ -126,19 +121,21 @@ let nextSortableId = 0;
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 12%, var(--panel));
     }
-    /* The dragged row follows the pointer above the others; the indicator marks where it will land. */
+    /* The dragged row follows the pointer above the others; the others open a gap where it will land. */
     .item.dragging {
       position: relative;
       z-index: 1;
       box-shadow: 0 4px 12px color-mix(in srgb, var(--text) 25%, transparent);
       transition: none;
     }
-    .drop-indicator {
-      /* Takes no room (its height and the extra list gap are cancelled), so rows never shift during a drag. */
-      block-size: 3px;
-      margin-block: -4.5px;
-      border-radius: 2px;
-      background: var(--accent);
+    /* While a row is dragged the others slide out of its way, so the gap shows where it will land. */
+    .item.shifting {
+      transition: transform 120ms ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .item.shifting {
+        transition: none;
+      }
     }
     .handle {
       display: inline-flex;
@@ -248,7 +245,9 @@ export class SortableList {
   /** B-194: how far the dragged row has moved from where it was picked up, so it stays under the pointer. */
   protected readonly dragOffset = signal(0);
   /** B-194: the row the drag would land before ('' for the end), or null when nothing is dragged. */
-  protected readonly dropBefore = signal<string | null>(null);
+  /** B-197: how far each other row is moved out of the way during a pointer drag. */
+  protected readonly shifts = signal<Record<string, number>>({});
+  private dragHeight = 0;
   /** Where in the row the pointer grabbed it, so the row keeps that spot under the pointer when the layout shifts. */
   private grabInRow = 0;
   private dropAt = -1;
@@ -316,6 +315,13 @@ export class SortableList {
     const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('.item');
     this.grabInRow = event.clientY - (row?.getBoundingClientRect().top ?? event.clientY);
     this.dropAt = this.order().indexOf(id);
+    // The row's height plus the list gap: how far a passed row moves to open the gap.
+    const rows = Array.from(this.host.querySelectorAll<HTMLElement>('.item'));
+    const at = rows.indexOf(row as HTMLElement);
+    const next = rows[at + 1] ?? rows[at - 1];
+    const rect = row?.getBoundingClientRect();
+    this.dragHeight = rect && next ? Math.abs(next.getBoundingClientRect().top - rect.top) : (rect?.height ?? 0);
+    this.shifts.set({});
     this.dragOffset.set(0);
     this.dragging.set(id);
   }
@@ -333,16 +339,19 @@ export class SortableList {
       (row) => row.dataset['itemId'] !== id,
     );
     let to = others.length;
+    const shifts = this.shifts();
     for (let i = 0; i < others.length; i++) {
       const box = others[i]!.getBoundingClientRect();
-      if (event.clientY < box.top + box.height / 2) {
+      // Measured where the row sits in the layout, not where it slid to, so the gap never feeds back on itself.
+      const top = box.top - (shifts[others[i]!.dataset['itemId']!] ?? 0);
+      if (event.clientY < top + box.height / 2) {
         to = i;
         break;
       }
     }
-    if (to === this.dropAt && this.dropBefore() !== null) return;
+    if (to === this.dropAt && Object.keys(shifts).length) return;
     this.dropAt = to;
-    this.dropBefore.set(to < others.length ? others[to]!.dataset['itemId']! : '');
+    this.shifts.set(gapShifts(this.order(), id, to, this.dragHeight));
     const count = this.order().length;
     this.announcement.set(this.fill(this.movedText(), { label: this.labelOf(id), pos: to + 1, count }));
   }
@@ -367,11 +376,17 @@ export class SortableList {
     this.cancel(id, start);
   }
 
+  protected transformOf(id: string): string | null {
+    if (id === this.dragging()) return `translateY(${this.dragOffset()}px)`;
+    const shift = this.shifts()[id];
+    return shift ? `translateY(${shift}px)` : null;
+  }
+
   private endDrag(): void {
     this.dragging.set(null);
     this.dragPointer = -1;
     this.dragOffset.set(0);
-    this.dropBefore.set(null);
+    this.shifts.set({});
   }
 
   private applyMove(id: string, delta: number): boolean {

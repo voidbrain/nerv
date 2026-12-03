@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-197-T01",
+  "parent": "B-197",
+  "title": "Fold unranked work into one stack per record and let the owner rank it into the draft",
+  "goal": "The Order tab shows unranked open work as one folded stack of records above the ranked list, each rankable into the order draft; done work is never unranked; Commit order explains that new records need the Coordinator update",
+  "status": "implemented",
+  "acceptance": [
+    "Tests committed first fail without the fix: unranked steps grouped by record with steps and hours, done steps and done records left out, newly ranked refs named",
+    "One folded stack above the draggable list; expanding lists records with Add to the end; ranking saves the draft at once",
+    "Commit order with a newly ranked record creates no card and says the Coordinator must accept new records; the hand-off is written in the record",
+    "Commit order and Drop the draft align; Commit order's outcome or the reason it is disabled shows beside it, in Italian and English",
+    "A pointer drag moves the passed rows out of the way live (no drop line), back on cancel or drop"
+  ],
+  "resources": [
+    "src/workshop-order.ts",
+    "web/src/live-index-card.ts",
+    "web/src/i18n.ts",
+    "web/src/sortable-list.ts",
+    "web/src/sortable-list-layout.ts",
+    "test/sortable-list.test.ts",
+    "test/workshop-unranked.test.ts",
+    "test/sortable-order.browser.mjs",
+    "docs/work/records/B-197.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": ["bounded-edit", "regression-design"],
+  "validation": ["npm run check:fast", "npm test", "npm run build", "node --test test/sortable-order.browser.mjs"],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: two pure helpers, one folded stack and its tests. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [],
+  "privacy": "Neutral invented data only.",
+  "escalation": ["A material scope or effort increase goes to the owner"],
+  "prs": []
+}
