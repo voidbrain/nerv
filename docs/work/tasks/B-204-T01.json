@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-204-T01",
+  "parent": "B-204",
+  "title": "Find why root-migration fails and resume times out on Windows CI, and fix them",
+  "goal": "Both tests pass on Windows without reruns",
+  "status": "planned",
+  "acceptance": [
+    "Reproduce on the Windows runner (a loop of both tests) or name the measured cause; a committed failing test first where a fix is code",
+    "The root-migration count at test/root-migration.test.ts:206 and the resume wait at test/resume.test.ts:79 explained; the fix keeps the behaviour, and changes an expectation only if the requirement changed, saying which",
+    "Ten Windows CI runs pass without reruns"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/B-204.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "ci-and-tests"
+  ]
+}
