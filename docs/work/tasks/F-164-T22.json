@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-164-T22",
+  "parent": "F-164",
+  "title": "An icon per category on every card and list row",
+  "goal": "See at a glance what kind of work a step is",
+  "status": "planned",
+  "acceptance": [
+    "Each step shows a small icon for its category (code, docs, research, evaluation, owner-check, night-run, purchase, hardware; docs/decisions/workshop-v2.md) on the matrix and tree cards and in the order list, with the category name as its accessible label and tooltip; a legend",
+    "Icons from one set in the style guide (a new shared icon set updates STYLE-GUIDE in the same change)",
+    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-164-T03"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/work-graph-layout.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h",
+    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  }
+}

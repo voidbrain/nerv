@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-201-T02",
+  "parent": "B-201",
+  "title": "Owner: hover on the Workshop moves nothing and dims smoothly",
+  "goal": "The owner confirms the feel",
+  "status": "planned",
+  "acceptance": [
+    "After `nerv update`: open the dashboard Workshop matrix and move the pointer slowly across several cards. Expected: no card grows or shifts; the cards outside the lineage fade over a moment instead of switching at once. Reply ok, or what still jumps"
+  ],
+  "dependsOn": [
+    "B-201-T01"
+  ],
+  "resources": [
+    "docs/work/records/B-201.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "documentation"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "Owner check, recorded in B-201 Verification"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent, 0.25 h owner",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "ownerLink": "docs/work/records/B-201.md"
+}

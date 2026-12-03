@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 11 | 1 | 16 | 7 |
+| **This week** | 11 | 1 | 17 | 7 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 78 | 66 |
+| **Open** | 78 | 67 |
 | **Require Human 🧑** | 19 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 387.5 h agent + 30 h owner across 419 open steps of 78 features and 66 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 389.5 h agent + 30.25 h owner across 422 open steps of 78 features and 67 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4809,7 +4809,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 38.5 h agent + 0.5 h owner | `coordinator:F-032-T01`, `coordinator:F-032-T04` | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 39.5 h agent + 0.5 h owner | `coordinator:F-032-T01`, `coordinator:F-032-T04` | — | 🤖 | — | — |
 
 💻 **→** Next: F-164-T03 (data from the coordinator and the harness).
 
@@ -4824,7 +4824,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
 |---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-164-t01"></a>F-164-T01 — Design: categories, areas, priority on the graph, in progress, views | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | — | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
-| 🟡 Medium | <a id="f-164-t03"></a>F-164-T03 — Data: category, area and in-progress per step, from the coordinator | 2 h | 0 h | 2 h | Planned | — | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T08](#f-164-t08), [F-164-T10](#f-164-t10) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟡 Medium | <a id="f-164-t03"></a>F-164-T03 — Data: category, area and in-progress per step, from the coordinator | 2 h | 0 h | 2 h | Planned | — | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T08](#f-164-t08), [F-164-T10](#f-164-t10), [F-164-T22](#f-164-t22) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟢 Small | <a id="f-164-t17"></a>F-164-T17 — The matrix fits as many cards per row as the width allows | 1 h | 0 h | 1 h | Planned | — | [F-164-T09](#f-164-t09) | — |
 | 🟡 Medium | <a id="f-164-t18"></a>F-164-T18 — Order arrows beside dependency arrows, each with its own switch | 2 h | 0 h | 2 h | Planned | — | [F-164-T09](#f-164-t09) | — |
 | 🟢 Small | <a id="f-164-t19"></a>F-164-T19 — Hover and focus highlight the connecting lines too | 0.5 h | 0 h | 0.5 h | Planned | — | [F-164-T09](#f-164-t09) | — |
@@ -4839,11 +4839,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-164-t14"></a>F-164-T14 — Task panel reads the record of any repository through the live index's record&#95;document | 1 h | 0 h | 1 h | Implemented; verification pending | [F-164-T10](#f-164-t10) | — | — |
 | 🟡 Medium | <a id="f-164-t11"></a>F-164-T11 — Proposals in the panel: Accept, Decline, Inspect more | 3 h | 0 h | 3 h | Planned | [F-164-T10](#f-164-t10) | [F-164-T09](#f-164-t09) | — |
 | 🟡 Medium | <a id="f-164-t12"></a>F-164-T12 — Assignment, parallel queues, Parked and "I'm on it" | 4 h | 0 h | 4 h | Planned | [F-164-T04](#f-164-t04) | [F-164-T09](#f-164-t09) | — |
-| 🟢 Small | <a id="f-164-t09"></a>F-164-T09 — Owner: Workshop v2 check on the Mac and the phone | — | 0 h | 0.5 h owner | Planned | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T08](#f-164-t08), [F-164-T10](#f-164-t10), [F-164-T11](#f-164-t11), [F-164-T12](#f-164-t12), [F-164-T17](#f-164-t17), [F-164-T18](#f-164-t18), [F-164-T19](#f-164-t19), [F-164-T20](#f-164-t20), [F-164-T21](#f-164-t21) | — | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟡 Medium | <a id="f-164-t13"></a>F-164-T13 — Bulk edit a selection, lasso selection and Shift-click ranges on the graph | 3 h | 0 h | 3 h | Planned | [F-164-T04](#f-164-t04) | — | — |
 | 🟡 Medium | <a id="f-164-t15"></a>F-164-T15 — Every view reads the solution order from the live index | 2 h | 0 h | 2 h | Planned | `coordinator:F-032-T01` | — | — |
 | 🟡 Medium | <a id="f-164-t16"></a>F-164-T16 — The reorder job writes the order as JSON | 1.5 h | 0 h | 1.5 h | Planned | `coordinator:F-032-T04` | — | — |
-| 🟣 Very large | **Total** | 38.5 h (19 of 21 steps) | 0 h (0 of 21 steps recorded) | 38.5 h agent + 0.5 h owner | 1 of 21 completed | | | |
+| 🟢 Small | <a id="f-164-t22"></a>F-164-T22 — An icon per category on every card and list row | 1 h | 0 h | 1 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | — |
+| 🟢 Small | <a id="f-164-t09"></a>F-164-T09 — Owner: Workshop v2 check on the Mac and the phone | — | 0 h | 0.5 h owner | Planned | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T08](#f-164-t08), [F-164-T10](#f-164-t10), [F-164-T11](#f-164-t11), [F-164-T12](#f-164-t12), [F-164-T17](#f-164-t17), [F-164-T18](#f-164-t18), [F-164-T19](#f-164-t19), [F-164-T20](#f-164-t20), [F-164-T21](#f-164-t21), [F-164-T22](#f-164-t22) | — | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟣 Very large | **Total** | 39.5 h (20 of 22 steps) | 0 h (0 of 22 steps recorded) | 39.5 h agent + 0.5 h owner | 1 of 22 completed | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -4860,7 +4861,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-164-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T02: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T03: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T04: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T05: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T06: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T07: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T08: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T09: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925); one queue order, order drafts (design section 0): [#931](https://github.com/voidbrain/nerv/pull/931); [#936](https://github.com/voidbrain/nerv/pull/936); task panel: [#933](https://github.com/voidbrain/nerv/pull/933); show done, stacks, lineage: [#942](https://github.com/voidbrain/nerv/pull/942); Italian checks: [#946](https://github.com/voidbrain/nerv/pull/946); [#947](https://github.com/voidbrain/nerv/pull/947) ; T15, T16 plan: [#958](https://github.com/voidbrain/nerv/pull/958); T17–T21 plan: [#959](https://github.com/voidbrain/nerv/pull/959); T20 decision: [#960](https://github.com/voidbrain/nerv/pull/960) |
+| PR / evidence | Steps: F-164-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T02: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T03: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T04: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T05: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T06: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T07: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T08: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T09: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan. Plan: [#925](https://github.com/voidbrain/nerv/pull/925); one queue order, order drafts (design section 0): [#931](https://github.com/voidbrain/nerv/pull/931); [#936](https://github.com/voidbrain/nerv/pull/936); task panel: [#933](https://github.com/voidbrain/nerv/pull/933); show done, stacks, lineage: [#942](https://github.com/voidbrain/nerv/pull/942); Italian checks: [#946](https://github.com/voidbrain/nerv/pull/946); [#947](https://github.com/voidbrain/nerv/pull/947) ; T15, T16 plan: [#958](https://github.com/voidbrain/nerv/pull/958); T17–T21 plan: [#959](https://github.com/voidbrain/nerv/pull/959); T20 decision: [#960](https://github.com/voidbrain/nerv/pull/960); T22 plan: [#961](https://github.com/voidbrain/nerv/pull/961) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
@@ -5784,6 +5785,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-201"></a>[🐞 B-201](#top)
+
+**Workshop hover: the card border grows and the dimming flashes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-201-T01 — Constant border width on highlight; dimming eases out (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 on the Workshop graph: hovering a card changes its border width, and the other cards dim abruptly. `web/src/work-graph.ts`: `.wg-node` has a 1.5px border; `.lineage` and `.critical` set 2.5px and `.selected` 3px, so the card's content shifts on hover; `.dim` switches the border to dashed and the text to `--muted` with no transition (only border-color and opacity have one), so the change is instant. |
+| **Reproduce** | Open the Workshop matrix on the dashboard and move the pointer across cards: the hovered lineage's borders thicken and the content moves by about 1 px; the other cards turn dashed and muted at once. |
+| **Check** | Highlight without changing any border width (constant border, emphasis by colour and an inset shadow or outline), so nothing moves; dimming eases out (about 200 ms, colour included, no instant style switch) and respects prefers-reduced-motion; a committed test fails first on the changing width; the owner sees it on the Mac. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who |
+|---|---|---|---|---|---|---|---|:---:|
+| 🟢 Small | <a id="b-201-t01"></a>B-201-T01 — Constant border width on highlight; dimming eases out | 1 h | 0 h | 1 h | Planned | — | [B-201-T02](#b-201-t02) | 🤖 |
+| 🟢 Small | <a id="b-201-t02"></a>B-201-T02 — Owner: hover on the Workshop moves nothing and dims smoothly | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-201-T01](#b-201-t01) | — | ⏳ 🧑‍🔧 |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 2 steps recorded) | 1 h agent + 0.25 h owner | 0 of 2 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-201.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Plan: [#961](https://github.com/voidbrain/nerv/pull/961) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
 
 </details>
 
