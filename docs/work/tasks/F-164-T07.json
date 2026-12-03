@@ -42,9 +42,6 @@
     "estimateAgentHours": 3
   },
   "prs": [
-    {
-      "pr": 925,
-      "note": "plan"
-    }
+    "https://github.com/voidbrain/nerv/pull/966"
   ]
 }
