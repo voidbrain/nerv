@@ -22,6 +22,15 @@ export interface AgentResult {
   /** null when the agent does not report a cost (Codex). */
   costUsd: number | null;
   sessionId: string | null;
+  /** F-090-T14: the agent stopped at its usage or session limit; when it resets (epoch ms). */
+  limitResetAt?: number;
+}
+
+/** F-090-T14: a Claude usage or session limit in an agent's text, with its reset time when the text gives one. */
+export function limitResetOf(text: string): number | undefined {
+  const at = /usage limit reached\|(\d{9,11})/i.exec(text);
+  if (at) return Number(at[1]) * 1000;
+  return /\b(usage|session) limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
 }
 
 const DEFAULT_BIN: Record<CodingAgentKind, string> = { claude: 'claude', codex: 'codex', opencode: 'opencode' };
@@ -61,6 +70,9 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       tokens,
       costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
+      ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
+        ? { limitResetAt: limitResetOf(j.result)! }
+        : {}),
     };
   }
   if (kind === 'codex') {
@@ -110,7 +122,7 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return (worktree, prompt, signal) =>
+  return (worktree, prompt, signal, onOutput) =>
     new Promise((resolve, reject) => {
       // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
       if (platform === 'win32')
@@ -131,8 +143,14 @@ export function createAgentRunner(
       let stdout = '';
       let stderr = '';
       let stopped: string | null = null;
-      child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
-      child.stderr.on('data', (d: Buffer) => (stderr = tail(stderr + d.toString(), 4000)));
+      child.stdout.on('data', (d: Buffer) => {
+        stdout += d.toString();
+        onOutput?.(d.toString());
+      });
+      child.stderr.on('data', (d: Buffer) => {
+        stderr = tail(stderr + d.toString(), 4000);
+        onOutput?.(d.toString());
+      });
       const stop = (why: string) => {
         if (stopped) return;
         stopped = why;
@@ -161,6 +179,22 @@ export function createAgentRunner(
       child.on('close', (code) => {
         done();
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
+        // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
+        if (kind === 'claude' && code !== 0) {
+          try {
+            const r = parseAgentOutput(kind, stdout);
+            if (r.limitResetAt !== undefined && r.sessionId)
+              return resolve({
+                testPassed: false,
+                testSummary: tail(r.text),
+                tokens: r.tokens,
+                costUsd: r.costUsd ?? 0,
+                limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
+              });
+          } catch {
+            /* not JSON: reported by the exit code below */
+          }
+        }
         if (code !== 0) {
           return resolve({
             testPassed: false,
@@ -176,6 +210,9 @@ export function createAgentRunner(
             testSummary: tail(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
+            ...(result.limitResetAt !== undefined && result.sessionId
+              ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }
+              : {}),
           });
         } catch (err) {
           resolve({

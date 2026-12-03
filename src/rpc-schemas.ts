@@ -66,6 +66,13 @@ const outboxResult = {
   },
   additionalProperties: false,
 };
+/** F-090-T14: local model slots held by running coding jobs, per model name. */
+const codingLeases = {
+  type: 'object',
+  maxProperties: 50,
+  propertyNames: { maxLength: 200 },
+  additionalProperties: { type: 'integer', minimum: 0, maximum: 100 },
+};
 /** F-156: the month's estimated cloud spend by currency, passed to each model call; null when it cannot be estimated. */
 const cloudSpend = {
   anyOf: [
@@ -79,6 +86,17 @@ const cloudSpend = {
   ],
 };
 export const methodSchemas = {
+  'coding.modelLeases': { type: 'object', additionalProperties: false },
+  'coding.list': { type: 'object', additionalProperties: false },
+  'coding.output': {
+    type: 'object',
+    required: ['jobId', 'after'],
+    properties: {
+      jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' },
+      after: { type: 'integer', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
   'usage.cloudSpend': {
     type: 'object',
     required: ['since'],
@@ -382,6 +400,7 @@ export const methodSchemas = {
     required: ['prompt', 'privacy'],
     properties: {
       cloudSpend,
+      codingLeases,
       prompt: { type: 'string', minLength: 1, maxLength: 16000 },
       system: { type: 'string', maxLength: 8000 },
       privacy: { enum: ['local-only', 'any'] },
@@ -609,6 +628,7 @@ export const methodSchemas = {
     required: ['request'],
     properties: {
       cloudSpend,
+      codingLeases,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       previousAdvice: { type: 'string', maxLength: 1200 },
       request: { type: 'string', minLength: 1, maxLength: 4000 },
@@ -828,6 +848,7 @@ export const methodSchemas = {
     required: ['exchanges'],
     properties: {
       cloudSpend,
+      codingLeases,
       exchanges: { type: 'array', maxItems: 200, items: { type: 'object' } },
     },
     additionalProperties: false,
@@ -888,6 +909,7 @@ export const methodSchemas = {
     required: ['request', 'history'],
     properties: {
       cloudSpend,
+      codingLeases,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       watch: {
         type: 'object',
@@ -1009,6 +1031,7 @@ export const methodSchemas = {
     required: ['request', 'tool', 'args', 'effect'],
     properties: {
       cloudSpend,
+      codingLeases,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       request: { type: 'string', minLength: 1, maxLength: 4000 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },

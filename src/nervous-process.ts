@@ -149,6 +149,14 @@ process.on('message', (value: unknown) => {
           parsePrices(params.prices),
         );
         return true;
+      case 'coding.list':
+        // F-090-T10: the newest coding jobs and their live output, read-only.
+        return store.codingJobs?.list() ?? [];
+      case 'coding.output':
+        return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
+      case 'coding.modelLeases':
+        // F-090-T14: local model slots held by running coding jobs, for the brain's per-model budget.
+        return store.codingJobs?.modelLeases() ?? {};
       case 'usage.cloudSpend':
         return store.usage.cloudSpend(params.since as string);
       case 'usage.page':

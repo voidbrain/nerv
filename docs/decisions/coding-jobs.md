@@ -32,7 +32,10 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
   variables are not passed.
 - Limits per job: wall clock (default 30 min), the Claude dollar limit (default 2 USD), and the per-model concurrency
   budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry.
-- A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop.
+- A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop:
+  the same session limited again, or a resumed run limited again, is Needs attention (F-090-T14).
+- A job on a local model holds a lease on that model for its whole run, written in NERV's SQLite; the brain counts it
+  before each chat call on the same model, and with every slot held tells the caller at once (F-090-T14).
 
 ## Gate and ledger
 

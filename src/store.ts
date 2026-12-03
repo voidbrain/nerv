@@ -231,8 +231,16 @@ export class Store {
             "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
           )
           .run(randomUUID(), message, new Date().toISOString()),
+      sessionLimits: this.sessionLimits,
     });
     return this.codingJobsValue;
+  }
+  /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
+  codingJobList() {
+    return this.codingJobs?.list() ?? [];
+  }
+  codingJobOutput(jobId: string, after: number) {
+    return this.codingJobs?.output(jobId, after);
   }
   set codingJobs(value: CodingJobs | undefined) {
     this.codingJobsValue = value;

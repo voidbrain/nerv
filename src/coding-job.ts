@@ -19,12 +19,16 @@ export interface CodingJobAgentOutput {
   testSummary: string;
   tokens: number;
   costUsd: number;
+  /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
+  limit?: { sessionId: string; resetAt: number };
 }
 
 export type CodingJobAgentRunner = (
   worktreePath: string,
   prompt: string,
   signal: AbortSignal,
+  /** F-090-T10: the agent's output as it comes, for the live view. */
+  onOutput?: (chunk: string) => void,
 ) => Promise<CodingJobAgentOutput>;
 
 export interface CodingJobResult {
@@ -41,6 +45,7 @@ export interface CodingJobResult {
     tokens: number;
     costUsd: number;
   };
+  limit?: { sessionId: string; resetAt: number };
 }
 
 export interface CodingJobPushRequest {
@@ -152,7 +157,7 @@ export async function runCodingJobInWorktree(
   request: CodingJobRequest,
   allowlist: readonly AllowedCodingRepo[],
   runner: CodingJobAgentRunner,
-  options: { signal?: AbortSignal; startRef?: string } = {},
+  options: { signal?: AbortSignal; startRef?: string; onOutput?: (chunk: string) => void } = {},
 ): Promise<CodingJobResult> {
   const repo = allowlist.find((r) => r.id === request.repoId);
   if (!repo) {
@@ -185,7 +190,7 @@ export async function runCodingJobInWorktree(
   }
 
   try {
-    const out = await runner(worktreePath, request.prompt, controller.signal);
+    const out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',
@@ -205,6 +210,7 @@ export async function runCodingJobInWorktree(
       diffSummary: summarizeWorktreeDiff(worktreePath),
       testResult: { passed: out.testPassed, summary: out.testSummary },
       spend: { tokens: out.tokens, costUsd: out.costUsd },
+      ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {
     if (controller.signal.aborted) {

@@ -1303,6 +1303,14 @@ export class Runtime implements StoreApi {
   private healthDb?: DatabaseSync;
   /** B-111: the serving process's own connection for its health samples (the store itself lives in the nervous process). */
   /** F-090-T11: a coding job's view data (PR, checks, comments, diff, docs, file tree) over config codingRepos. */
+  /** F-090-T10: coding jobs run in the nervous process; their list and output are read from it. */
+  async codingJobList() {
+    return (await this.nervous.call('coding.list', {})) as import('./coding-job-runner.ts').CodingJobSummary[];
+  }
+  async codingJobOutput(jobId: string, after: number) {
+    return ((await this.nervous.call('coding.output', { jobId, after })) ?? undefined) as
+      import('./coding-job-output.ts').OutputRead | undefined;
+  }
   codingJobView(jobId: string): CodingJobView | undefined {
     const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
     return job && readCodingJobView(job);
