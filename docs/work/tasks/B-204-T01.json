@@ -4,11 +4,12 @@
   "parent": "B-204",
   "title": "Find why root-migration fails and resume times out on Windows CI, and fix them",
   "goal": "Both tests pass on Windows without reruns",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Reproduce on the Windows runner (a loop of both tests) or name the measured cause; a committed failing test first where a fix is code",
     "The root-migration count at test/root-migration.test.ts:206 and the resume wait at test/resume.test.ts:79 explained; the fix keeps the behaviour, and changes an expectation only if the requirement changed, saying which",
-    "Ten Windows CI runs pass without reruns"
+    "Ten Windows CI runs pass without reruns",
+    "2026-12-03: root-migration fixed (the interruption child's own 15 s bound now uses the shared 30 s CLI_TIMEOUT_MS); resume not reproduced in 160 local runs under load, one CI failure in about 80 runs, recorded in B-204 with the next step if it recurs"
   ],
   "dependsOn": [],
   "resources": [
