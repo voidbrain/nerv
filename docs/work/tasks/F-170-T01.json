@@ -50,6 +50,10 @@
     {
       "pr": 975,
       "note": "Owner additions 2026-12-03"
+    },
+    {
+      "pr": 977,
+      "note": "Capacity per provider"
     }
   ],
   "areas": [
