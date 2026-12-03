@@ -40,5 +40,10 @@
   "areas": [
     "updates-and-reliability"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1000,
+      "note": "recorded"
+    }
+  ]
 }
