@@ -119,7 +119,7 @@
         "test/headless.integration.ts",
         "docs/INSTALL.md"
       ],
-      "then": "Verify production process lifecycle and reconcile installation/roadmap acceptance.",
+      "then": "Verify production process lifecycle and reconcile installation and area acceptance.",
       "run": "npm run build && npm run test:headless",
       "checked": "Process restart regression; real target-host acceptance remains F-009",
       "after": [
@@ -219,24 +219,6 @@
       ]
     },
     {
-      "id": "roadmap-status",
-      "when": [
-        "docs/BACKLOG.md",
-        "docs/archive/backlog-*.md",
-        "docs/ROADMAP.md",
-        "tools/roadmap-status.mjs",
-        "tools/backlog-recap.mjs",
-        "docs/work/records/**",
-        "docs/work/tasks/**"
-      ],
-      "then": "Place every open feature in one milestone's Records cell and regenerate the roadmap status table from the records.",
-      "run": "npm run roadmap:status",
-      "checked": "npm run check:roadmap in CI validate",
-      "after": [
-        "backlog-recap"
-      ]
-    },
-    {
       "id": "runtime-acceptance",
       "when": [
         "src/history.ts",
@@ -296,7 +278,6 @@
       "when": [
         "docs/BACKLOG.md",
         "docs/archive/backlog-*.md",
-        "docs/ROADMAP.md",
         "tools/backlog-queue.mjs",
         ".harness.json",
         "tools/backlog-dependencies.mjs",
@@ -361,8 +342,8 @@
         "tools/work-items.mjs",
         "tools/task-claims.mjs"
       ],
-      "then": "Regenerate the source-owned ledger (queue order, Depends on · Unlocks lines, totals), recap and roadmap; review task resources and candidate model evidence.",
-      "run": "npm run work:build && npm run backlog:recap && npm run roadmap:status",
+      "then": "Regenerate the source-owned ledger (queue order, Depends on · Unlocks lines, totals) and recap; review task resources and candidate model evidence.",
+      "run": "npm run work:build && npm run backlog:recap",
       "checked": "check:work and existing ledger/view checks in CI"
     },
     {
@@ -819,9 +800,6 @@
       "release": "v4.39.5",
       "sha": "915412ff23e8b7659517e607487dbeae018f2934"
     }
-  },
-  "workQueue": {
-    "roadmap": "docs/ROADMAP.md"
   },
   "verification": {
     "enabled": true,

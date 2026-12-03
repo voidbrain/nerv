@@ -6,7 +6,7 @@ The Workshop (F-160) shows the coordinator's work graph as a matrix (columns are
 
 ## Where state lives (owner decision 2026-12-02, "ok all 3")
 
-- **Git is the source of truth for decisions and plans**: records, steps, decision pages, roadmaps and the solution order (including queues and Parked) live in the repositories and change only through PRs.
+- **Git is the source of truth for decisions and plans**: records, steps, decision pages, area lists and the solution order (including queues and Parked) live in the repositories and change only through PRs.
 - **Fast-changing operational state lives in NERV's SQLite and is explicitly not a source of truth**: what is running, claims as NERV sees them, "I'm on it", queue progress, Parked and order drafts, and the show-done and collapse settings (shared between the Mac and the phone because they are server-side).
 - **Order changes are drafts, committed in batches.** Reordering, prioritising, parking and queue moves save instantly as a draft in NERV, shown as "not yet committed" and kept across reloads. They reach the coordinator's order file as **one PR behind the owner's Orange card** when the owner presses **Commit order**, or after a quiet period (no change for a set time), never one PR per drag. A draft that the base no longer matches (someone else changed the order) is shown as conflicting and the owner re-applies or drops it. This refines answer 17: queues and Parked still end up in the order file.
 
@@ -50,9 +50,9 @@ Found 2026-12-02: the three views disagree. The graph orders by dependency depth
 
 ## 2. Area: every step mapped, with a misc area
 
-- **Areas are per project, from its roadmap (owner 2026-12-02):** each milestone of a project's `docs/ROADMAP.md` is an area of that project (for NERV its milestones; the Angular dashboard migration F-130 sits in milestone 4, so its steps are in that area). A step belongs to the milestone that lists its record; the harness `areas` field (template F-114) can name a finer area inside it.
-- Every step has exactly one primary area. A step whose `areas` is empty, or names no area of its project's roadmap, goes to the project's **misc** area, so nothing is unmapped. The minimap and the lanes show misc like any other area; a growing misc area is the signal that the roadmap needs a new area.
-- The area list per project is served by the coordinator (from each roadmap); NERV computes nothing about areas except the misc fallback when the coordinator does not serve one yet.
+- **Areas are per project, in its `docs/areas.json` (owner 2026-12-02; on 2026-12-03 the ordered area list replaced the roadmap, coordinator:F-035):** each project lists its areas in order with scope and acceptance; every open step names its area in the harness `areas` field (template F-114). The coordinator's `docs/solution-areas.json` orders the areas across projects.
+- Every step has exactly one primary area. A step whose `areas` is empty, or names no area of its project's list, goes to the project's **misc** area, so nothing is unmapped. The minimap and the lanes show misc like any other area; a growing misc area is the signal that the list needs a new area.
+- The area list per project is served by the coordinator (from each `docs/areas.json`); NERV computes nothing about areas except the misc fallback when the coordinator does not serve one yet.
 
 ## 3. "Prioritise these" on the graph and the list
 
@@ -204,7 +204,7 @@ The questions as asked:
 
 1. **Categories.** Are these six right: code, docs, research, evaluation, owner check, night run? Anything to add (for example "hardware" or "purchase")?
 2. **Migration review.** For steps where the category is unclear, is a list in the migration PR for you to fill in fine, or do you want an agent to propose a value you only confirm?
-3. **Areas.** Each roadmap milestone is an area, finer areas optional, misc for the rest: should each project's own agent first check that every record is listed under a milestone?
+3. **Areas.** Each roadmap milestone is an area, finer areas optional, misc for the rest: should each project's own agent first check that every record is listed under a milestone? (Superseded 2026-12-03: areas come from `docs/areas.json`; the coordinator reports a step tagged with an unknown area.)
 4. **In progress.** Is an open PR, a claim and a running coding job enough, or should a step you marked yourself ("I'm on it") also count?
 5. **Tree.** Should the tree start from the next milestone of the solution, or from a goal you pick each time?
 6. **Default view.** Matrix or tree when you open the Workshop on the phone?

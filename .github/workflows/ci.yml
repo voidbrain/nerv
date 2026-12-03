@@ -161,7 +161,6 @@ jobs:
           path: docs/BACKLOG.md
           if-no-files-found: error
           retention-days: 30
-      - run: npm run check:roadmap
       - run: npm run check:conventions
       - run: npm run check:integrations
       - run: npm run check:rules
