@@ -8,6 +8,7 @@
   "acceptance": [
     "Owner 2026-12-03 in the 𖣂 NERV chat: \"Pi Agent. try\" (after a Medium article reporting much lower token use than Codex at the same quality)",
     "The same three neutral coding tasks run headless with OpenCode and with Pi Agent on the same local model (qwen3-coder:30b): completion, checks passed, tokens, time and rework recorded in docs/decisions/",
+    "Owner 2026-12-03 (\"fine\"): if Hugging Face has published the Pi or OpenCode harness adapter for Qwen3.8-27B (huggingface.co/blog/harness-adapters-at-scale), the same tasks also run on Qwen3.8-27B plus that adapter in its own runner, compared with the current local model on completion and tokens; if none is published, the write-up says so",
     "A recommendation (add Pi as an F-090 runner, or not) for the owner; no runner code until the owner decides"
   ],
   "dependsOn": [
@@ -31,18 +32,22 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent + 0.25 h owner",
-    "basis": "Estimated 2026-12-03 at agent speed: install approval, three tasks on two runners, write-up. Not a measurement.",
+    "estimate": "2.5 h agent + 0.25 h owner",
+    "basis": "Estimated 2026-12-03 at agent speed: install approval, three tasks on two runners, write-up. Not a measurement. 2026-12-03: +0.5 h for the adapter comparison.",
     "reviewed": "2026-12-03",
-    "agentHours": 2,
+    "agentHours": 2.5,
     "ownerHours": 0.25,
     "days": 1,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 2.5
   },
   "prs": [
     {
       "pr": 962
+    },
+    {
+      "pr": 964,
+      "note": "adapter comparison"
     }
   ]
 }
