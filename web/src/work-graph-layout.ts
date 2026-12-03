@@ -111,3 +111,33 @@ export function resolveDocLink(from: string, href: string): string | null {
   const path = parts.join('/');
   return path.startsWith('docs/') ? path : null;
 }
+
+/** F-164: what the graph shows: done steps only when asked, the next `head` steps, the rest folded into one stack. */
+export function stackTail<T extends { state: string; remainingHours: number | null }>(
+  ordered: readonly T[],
+  opts: { showDone: boolean; expanded: boolean; head: number },
+): { visible: T[]; stack: { count: number; hours: number } | null } {
+  const shown = opts.showDone ? [...ordered] : ordered.filter((n) => n.state !== 'done');
+  if (opts.expanded || shown.length <= opts.head) return { visible: shown, stack: null };
+  const tail = shown.slice(opts.head);
+  const hours = tail.reduce((a, n) => a + (n.remainingHours ?? 0), 0);
+  return { visible: shown.slice(0, opts.head), stack: { count: tail.length, hours: Math.round(hours * 10) / 10 } };
+}
+
+/** F-164: a step's lineage: itself, every prerequisite it waits for and every step that waits for it, all levels. */
+export function lineage(nodes: readonly { id: string; dependsOn: string[] }[], id: string): Set<string> {
+  const up = new Map(nodes.map((n) => [n.id, n.dependsOn]));
+  const down = new Map<string, string[]>();
+  for (const n of nodes) for (const p of n.dependsOn) down.set(p, [...(down.get(p) ?? []), n.id]);
+  const out = new Set<string>([id]);
+  for (const edges of [up, down]) {
+    const queue = [id];
+    while (queue.length)
+      for (const next of edges.get(queue.shift()!) ?? [])
+        if (!out.has(next)) {
+          out.add(next);
+          queue.push(next);
+        }
+  }
+  return out;
+}

@@ -1,4 +1,4 @@
-import { OrderDraftStore } from './order-draft.ts';
+import { OrderDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
@@ -1026,6 +1026,12 @@ export class Store {
   setHealthThresholds(thresholds: unknown): HealthThresholds {
     this.healthThresholds = validateHealthThresholds(thresholds);
     return this.healthThresholds;
+  }
+  private workshopViewStore?: WorkshopViewStore;
+  /** F-164: the Workshop's view settings, in this database. */
+  workshopViews(): WorkshopViewStore {
+    this.workshopViewStore ??= new WorkshopViewStore(this.db);
+    return this.workshopViewStore;
   }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */

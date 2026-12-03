@@ -651,6 +651,16 @@ export function makeServer(
           return;
         }
         reply(200, store.workshopDoc(url.searchParams.get('repo'), url.searchParams.get('file')));
+      } else if (path === '/api/live-index/views') {
+        // F-164: show done and expanded, kept server-side so the Mac and the phone share them.
+        if (url.search) throw new Error('Unknown views query.');
+        if (!store.workshopViews) {
+          reply(404, { error: 'Workshop views unavailable.' });
+          return;
+        }
+        if (req.method === 'GET') reply(200, store.workshopViews().get());
+        else if (req.method === 'PUT') reply(200, store.workshopViews().save(await body(req)));
+        else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/order/draft') {
         // F-164: the Workshop's order draft: saved at once, kept across reloads and devices, dropped after commit.
         if (url.search) throw new Error('Unknown order draft query.');

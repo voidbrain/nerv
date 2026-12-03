@@ -299,7 +299,23 @@ test(
 
         // Switch to Workshop tab.
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
+        // F-164: done steps are hidden by default; Show done (kept server-side, shared between devices) shows them.
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 3`, 30000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-show-done"]').getAttribute('aria-checked')`),
+          'false',
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
+        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false });
+        // Lineage: focusing a step highlights everything it waits for and everything waiting for it; the rest dims.
+        await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
+        await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
+        assert.equal(await evaluate(`document.querySelectorAll('.wg-node.dim').length > 0`), true);
+        await evaluate(
+          `document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+        );
+        await until(`!document.querySelector('.wg-node.dim')`, 5000);
 
         // Simple theme keeps the plain skin.
         assert.equal(await evaluate(`document.querySelector('.wg-root').getAttribute('data-skin')`), 'plain');
@@ -559,6 +575,14 @@ test(
 
         // Switch to Workshop: the oversized answer must render every node, never the "no structured answer" error.
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
+        // F-164: only the next 10 show; the rest is one "+ N more · H h" stack; Expand all and Show done open it all.
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 10`, 60000);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-stack"]').textContent`),
+          /^\s*\+ \d+ more · [\d.]+ h\s*$/,
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-expand-all"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === ${BIG_NODE_COUNT}`, 60000);
         assert.equal(await evaluate(`document.querySelectorAll('nerv-work-graph .wg-node').length`), BIG_NODE_COUNT);
         assert.equal(
