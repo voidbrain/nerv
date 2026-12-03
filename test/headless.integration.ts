@@ -26,7 +26,9 @@ test(
       const processChild = spawn(process.execPath, ['src/cli.ts', 'serve'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
       child = processChild;
       await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Nodo startup timed out')), 5000);
+        // B-076-T06: the first output line, not a startup-speed check. Five integration files start services at once;
+        // run 47034658996 (Linux validate) missed a fixed 5 s here. 15 s, still inside the test's own 30 s limit.
+        const timer = setTimeout(() => reject(new Error('Nodo startup timed out')), 15000);
         processChild.once('exit', (code) => {
           clearTimeout(timer);
           reject(new Error('Nodo exited during startup: ' + code));
