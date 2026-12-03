@@ -4,10 +4,11 @@
   "parent": "F-090",
   "title": "Job view on the dashboard: approve, ask changes, stop",
   "goal": "The owner reviews and steers a job from the Mac or the phone",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A Jobs list and a job view with live output (F-090-T10) and the job data (F-090-T11); approve, ask for changes (a follow-up prompt) and stop are approval cards; merge stays automatic only on all-green (merge-when-green), never a button that bypasses checks",
-    "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; bricks components; a join test across the view and the API"
+    "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; bricks components; a join test across the view and the API",
+    "Stated assumption (owner away, cheap to undo; coordinator 2026-12-03): \"approve\" has two readings, both built: Open PR (the coding.push_pr card) while the job has no PR, Approve (`gh pr review --approve`, a card) once it has one; merging only through merge-when-green. 🧑 The owner confirms or picks one"
   ],
   "dependsOn": [
     "F-090-T10",
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 h remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
     "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -46,6 +47,10 @@
     {
       "pr": 906,
       "note": "plan"
+    },
+    {
+      "pr": 951,
+      "note": "implementation"
     }
   ]
 }

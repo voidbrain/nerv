@@ -4,13 +4,30 @@ import { Language } from './language.ts';
 import { SW_BYPASS, Session } from './session.ts';
 import { Panel } from './ui.ts';
 
+/** F-090-T12: the job data the view shows (`GET /api/coding/jobs/<id>`, F-090-T11). */
+interface JobView {
+  jobId: string;
+  branch: string;
+  baseBranch: string;
+  worktreePath: string;
+  pr: { number: number; state: string; url: string } | null;
+  checks: { name: string; status: string; conclusion: string }[];
+  comments: { author: string; state?: string; body: string }[];
+  diff: string;
+  changedFiles: string[];
+  docs: { path: string; html: string }[];
+}
+
 /** The job list is reread this often; an open output streams on its own. */
 const LIST_EVERY_MS = 10_000;
 
 /**
  * F-090-T10: the newest coding jobs and their live output, read-only (`GET /api/coding/jobs`, and per job the
  * server-sent events of `GET /api/coding/jobs/<id>/output`). The service keeps the redacted, bounded output, so a
- * reload reads it again from the start and keeps following; the stream ends with the job.
+ * reload reads it again from the start and keeps following; the stream ends with the job. F-090-T12: the open job
+ * also shows its PR, checks, comments, changed files, rendered docs and diff, and its actions, each the owner's card:
+ * Stop while it runs; Open PR (coding.push_pr) when it has none; Approve (gh review) once its PR is open; Ask for
+ * changes. There is no merge button: a PR lands only through merge-when-green on all-green checks.
  */
 @Component({
   selector: 'nerv-coding-jobs-card',
@@ -42,12 +59,85 @@ const LIST_EVERY_MS = 10_000;
                 [attr.aria-label]="t().cjOutput + ' ' + (j.stepId ?? j.jobId)"
                 data-testid="cj-output"
               >{{ text() }}</pre>
-              <p class="meta" role="status">
+              <p class="meta" role="status" data-testid="cj-live">
                 @if (truncated()) {
                   {{ t().cjTruncated }}
                 }
                 {{ ended() ? t().cjEnded : t().cjLive }}
               </p>
+              <!-- The job view: its PR and checks, review comments, changed files and docs; every action is a card. -->
+              <div class="actions" data-testid="cj-actions">
+                @if (j.state === 'running') {
+                  <button type="button" data-testid="cj-stop" (click)="act('coding.stop_job', { jobId: j.worktreeJob }, j)">
+                    {{ t().cjStop }}
+                  </button>
+                } @else if (view(); as v) {
+                  @if (v.pr) {
+                    @if (v.pr.state === 'OPEN') {
+                      <button type="button" data-testid="cj-approve" (click)="act('coding.approve_pr', { jobId: j.worktreeJob }, j)">
+                        {{ t().cjApprove }}
+                      </button>
+                    }
+                  } @else {
+                    <button type="button" data-testid="cj-open-pr" (click)="openPr(j, v)">{{ t().cjOpenPr }}</button>
+                  }
+                }
+              </div>
+              @if (j.state !== 'running') {
+                <div class="changes">
+                  <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
+                  <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
+                  <button
+                    type="button"
+                    data-testid="cj-ask-changes"
+                    (click)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() }, j)"
+                  >
+                    {{ t().cjAskChanges }}
+                  </button>
+                </div>
+              }
+              @if (actNote()) {
+                <p class="meta" role="status" data-testid="cj-act-note">{{ actNote() }}</p>
+              }
+              @if (view(); as v) {
+                <dl class="data" data-testid="cj-view">
+                  <dt>{{ t().cjPr }}</dt>
+                  <dd>
+                    @if (v.pr) {
+                      <a [href]="v.pr.url" target="_blank" rel="noopener">#{{ v.pr.number }}</a> · {{ v.pr.state }}
+                    } @else {
+                      {{ t().cjNoPr }}
+                    }
+                  </dd>
+                  @if (v.checks.length) {
+                    <dt>{{ t().cjChecks }}</dt>
+                    <dd>
+                      @for (c of v.checks; track c.name) {
+                        <span class="check">{{ c.name }}: {{ c.conclusion || c.status }}</span>
+                      }
+                    </dd>
+                  }
+                  @if (v.comments.length) {
+                    <dt>{{ t().cjComments }}</dt>
+                    <dd>
+                      @for (c of v.comments; track $index) {
+                        <p class="comment"><strong>{{ c.author }}</strong>{{ c.state ? ' · ' + c.state : '' }}: {{ c.body }}</p>
+                      }
+                    </dd>
+                  }
+                  <dt>{{ t().cjChanged }}</dt>
+                  <dd>{{ v.changedFiles.length ? v.changedFiles.join(', ') : t().cjNoChanges }}</dd>
+                </dl>
+                @for (d of v.docs; track d.path) {
+                  <section class="doc" [attr.aria-label]="d.path">
+                    <h3>{{ d.path }}</h3>
+                    <div [innerHTML]="d.html"></div>
+                  </section>
+                }
+                @if (v.diff) {
+                  <pre class="out" tabindex="0" [attr.aria-label]="t().cjDiff">{{ v.diff }}</pre>
+                }
+              }
             }
           </li>
         } @empty {
@@ -111,6 +201,68 @@ const LIST_EVERY_MS = 10_000;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .actions,
+    .changes {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      margin-top: 8px;
+    }
+    .changes label {
+      flex-basis: 100%;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    textarea {
+      flex: 1 1 14rem;
+      min-width: 0;
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font: inherit;
+      font-size: 13px;
+    }
+    textarea:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .data {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 4px 10px;
+      margin: 8px 0 0;
+      font-size: 13px;
+    }
+    .data dt {
+      color: var(--muted);
+    }
+    .data dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .check {
+      margin-right: 8px;
+    }
+    .comment {
+      margin: 0 0 4px;
+    }
+    a {
+      color: var(--accent);
+    }
+    .doc h3 {
+      font-size: 13px;
+      margin: 8px 0 4px;
+    }
+    .doc ::ng-deep :is(p, ul, h1, h2, h3, h4) {
+      font-size: 13px;
+      color: var(--text);
+      margin: 0 0 4px;
+    }
+    .doc ::ng-deep a {
+      color: var(--accent);
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -129,6 +281,9 @@ export class CodingJobsCard {
   protected readonly truncated = signal(false);
   protected readonly ended = signal(false);
   private stream: AbortController | null = null;
+  /** F-090-T12: the open job's data (PR, checks, comments, changes), read from the service. */
+  protected readonly view = signal<JobView | null>(null);
+  protected readonly actNote = signal('');
 
   constructor() {
     void this.readList();
@@ -150,14 +305,66 @@ export class CodingJobsCard {
           : t.cjFailed;
   }
 
+  /** F-090-T12: an action is proposed to the service; the owner's card decides it ("Waiting for you"). */
+  protected async act(tool: string, args: Record<string, unknown>, job: CodingJobSummary): Promise<void> {
+    const t = this.t();
+    try {
+      const r = (await this.session.request('actions', {
+        method: 'POST',
+        body: JSON.stringify({ request: `${tool} ${job.stepId ?? job.worktreeJob}`, tool, args, stage: 'production' }),
+      })) as { outcome: string; reason?: string };
+      this.actNote.set(
+        r.outcome === 'approval'
+          ? t.cjActWaiting
+          : r.outcome === 'grant'
+            ? t.cjActDone
+            : `${t.cjActRefused} ${r.reason ?? ''}`,
+      );
+    } catch (e) {
+      this.actNote.set(`${t.cjActRefused} ${e instanceof Error ? e.message : ''}`);
+    }
+  }
+
+  /** Open PR: the existing coding.push_pr card with the job's branch; merging stays merge-when-green. */
+  protected openPr(job: CodingJobSummary, v: JobView): void {
+    void this.act(
+      'coding.push_pr',
+      {
+        worktreePath: v.worktreePath,
+        branch: v.branch,
+        baseBranch: v.baseBranch,
+        title: `${job.stepId ?? job.worktreeJob}: coding job ${job.worktreeJob}`,
+        diffSummary: v.changedFiles.join(', ') || 'no changed files',
+      },
+      job,
+    );
+  }
+
+  private async readView(jobId: string): Promise<void> {
+    try {
+      const v = (await this.session.request(`coding/jobs/${encodeURIComponent(jobId)}`)) as JobView;
+      if (this.openJob() === jobId) this.view.set(v);
+    } catch {
+      this.view.set(null);
+    }
+  }
+
+  private openJob(): string {
+    return this.jobs().find((j) => j.jobId === this.open())?.worktreeJob ?? '';
+  }
+
   protected toggle(jobId: string): void {
     this.stream?.abort();
     this.stream = null;
+    this.view.set(null);
+    this.actNote.set('');
     if (this.open() === jobId) {
       this.open.set('');
       return;
     }
     this.open.set(jobId);
+    const worktreeJob = this.jobs().find((j) => j.jobId === jobId)?.worktreeJob;
+    if (worktreeJob) void this.readView(worktreeJob);
     this.text.set('');
     this.truncated.set(false);
     this.ended.set(false);
@@ -204,6 +411,8 @@ export class CodingJobsCard {
     } finally {
       if (this.stream === controller) this.stream = null;
       void this.readList();
+      const job = this.jobs().find((j) => j.jobId === jobId);
+      if (job && this.open() === jobId) void this.readView(job.worktreeJob);
     }
   }
 }
