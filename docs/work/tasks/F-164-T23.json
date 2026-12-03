@@ -47,5 +47,11 @@
     "agentHours": 3,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
-  }
+  },
+  "prs": [
+    {
+      "pr": 967,
+      "note": "Step opened from the owner feedback"
+    }
+  ]
 }
