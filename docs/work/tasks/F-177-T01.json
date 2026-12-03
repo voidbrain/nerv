@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-177-T01",
+  "parent": "F-177",
+  "title": "Architecture review: run NERV and the live index in Docker",
+  "goal": "The owner decides whether NERV and the live index run in containers, with the trade-offs in front of them",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"Pending idea to record: Docker for NERV and the live index (architecture review)\"",
+    "An architecture review (docs/agents/architecture-review.md) weighs Docker against the launchd service in ~/.nerv-app: install and lifecycle update, SQLite and file access, local models and Docker on the Mac, the coordinator live index next to NERV, multi-node; it ends in a recommendation and an owner decision",
+    "If the decision is yes, implementation steps are recorded in the owning backlogs (the live index part in 🚦 Coordinator)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/architecture/**",
+    "docs/decisions/**",
+    "docs/work/records/F-177.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "architecture-review"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent + 0.5 h owner",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "areas": [
+    "updates-and-reliability"
+  ],
+  "prs": []
+}
