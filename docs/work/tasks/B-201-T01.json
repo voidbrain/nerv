@@ -4,7 +4,7 @@
   "parent": "B-201",
   "title": "Constant border width on highlight; dimming eases out",
   "goal": "Hover moves nothing and dims smoothly",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A committed test fails first: the node's border width is the same plain, lineage, critical and selected",
     "Emphasis by border colour plus an inset box-shadow (or outline), STYLE-GUIDE tokens only; .dim fades text colour and border colour with an ease-out of about 200 ms and no instant border-style switch; prefers-reduced-motion keeps it instant",
