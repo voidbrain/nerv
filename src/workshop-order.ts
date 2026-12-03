@@ -177,7 +177,7 @@ export interface UnrankedRecord {
 }
 
 /**
- * B-196: the open work the solution order does not place yet, one entry per record (never one row per step): steps
+ * B-197: the open work the solution order does not place yet, one entry per record (never one row per step): steps
  * whose record is not an order item, done steps left out, so a record with only done steps is not listed at all.
  */
 export function unrankedRecords(
@@ -201,7 +201,7 @@ export function unrankedRecords(
   );
 }
 
-/** B-196: refs a draft ranks that the committed order file does not list (the reorder job cannot add them yet). */
+/** B-197: refs a draft ranks that the committed order file does not list (the reorder job cannot add them yet). */
 export function newlyRanked(draft: readonly string[], committed: readonly string[]): string[] {
   const have = new Set(committed);
   return draft.filter((ref) => !have.has(ref));

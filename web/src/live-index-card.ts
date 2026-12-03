@@ -719,7 +719,7 @@ export class LiveIndexCard {
   /** F-164: the one queue order every view shows (derived; the coordinator serves no rank yet). */
   protected readonly ranked = computed(() => rankNodes(this.rankInput(), this.order()));
   protected readonly rankedIds = computed(() => this.ranked().map((r) => r.id));
-  /** B-196: open work the order does not place yet, one entry per record, folded into one stack by default. */
+  /** B-197: open work the order does not place yet, one entry per record, folded into one stack by default. */
   protected readonly unranked = computed(() => unrankedRecords(this.rankInput(), this.order()));
   protected readonly unrankedOpen = signal(false);
   protected readonly unrankedSummary = computed(() => {
@@ -730,7 +730,7 @@ export class LiveIndexCard {
       .replace('{hours}', String(Math.round(u.reduce((a, r) => a + r.hours, 0))));
   });
 
-  /** B-196: ranking an unranked record adds it to the end of the draft; the owner then drags it into place. */
+  /** B-197: ranking an unranked record adds it to the end of the draft; the owner then drags it into place. */
   protected rank(ref: string): void {
     if (this.order().includes(ref)) return;
     const next = [...this.order(), ref];
@@ -971,7 +971,7 @@ export class LiveIndexCard {
     if (this.saveDisabled()) return;
     const refs = [...this.order()];
     const base = this.orderBase();
-    // B-196: the coordinator's reorder job only reorders the items its file has; newly ranked records wait for it.
+    // B-197: the coordinator's reorder job only reorders the items its file has; newly ranked records wait for it.
     const added = newlyRanked(refs, this.orderBaseline());
     if (added.length) {
       this.saveState.set('error');

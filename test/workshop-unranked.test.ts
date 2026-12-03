@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { newlyRanked, unrankedRecords, type RankInput } from '../src/workshop-order.ts';
 
-// B-196: the Order tab listed every unranked step (865 in the live solution) as a wall of rows above the ranked list,
+// B-197: the Order tab listed every unranked step (865 in the live solution) as a wall of rows above the ranked list,
 // done ones included, and offered no way to rank them. Neutral invented graph.
 const n = (
   id: string,
@@ -17,7 +17,7 @@ const n = (
   remainingHours,
 });
 
-describe('B-196 unranked records are grouped, open only, and rankable', () => {
+describe('B-197 unranked records are grouped, open only, and rankable', () => {
   it('groups unranked steps by record, leaves out done steps and done records, counts steps and hours', () => {
     const nodes = [
       n('alpha:F-001-T01'),

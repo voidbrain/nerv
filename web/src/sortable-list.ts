@@ -245,7 +245,7 @@ export class SortableList {
   /** B-194: how far the dragged row has moved from where it was picked up, so it stays under the pointer. */
   protected readonly dragOffset = signal(0);
   /** B-194: the row the drag would land before ('' for the end), or null when nothing is dragged. */
-  /** B-196: how far each other row is moved out of the way during a pointer drag. */
+  /** B-197: how far each other row is moved out of the way during a pointer drag. */
   protected readonly shifts = signal<Record<string, number>>({});
   private dragHeight = 0;
   /** Where in the row the pointer grabbed it, so the row keeps that spot under the pointer when the layout shifts. */

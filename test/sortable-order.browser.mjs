@@ -44,7 +44,7 @@ test(
       nodes: [
         { id: 'alpha:F-001', repo: 'alpha', dependsOn: [] },
         { id: 'alpha:F-003', repo: 'alpha', dependsOn: ['alpha:F-001'] },
-        // B-196: open work the order does not place (one record, two steps) and a done record never listed.
+        // B-197: open work the order does not place (one record, two steps) and a done record never listed.
         {
           id: 'alpha:F-009-T01',
           repo: 'alpha',
@@ -108,10 +108,10 @@ test(
           /^first note — \d+\. alpha:F-001/,
         );
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), true);
-        // B-196 (b): a disabled Commit order says why.
+        // B-197 (b): a disabled Commit order says why.
         assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /Nothing to commit/);
 
-        // B-196 (c): a pointer drag moves the rows it passes out of the way live, before the drop.
+        // B-197 (c): a pointer drag moves the rows it passes out of the way live, before the drop.
         const rowBox = (id) =>
           evaluate(
             `JSON.stringify(document.querySelector('nerv-sortable-list li[data-item-id="${id}"] .handle').getBoundingClientRect())`,
@@ -184,7 +184,7 @@ test(
         await mouse('mousePressed', start.x, start.y);
         for (const y of [start.y + 10, (start.y + last.y) / 2, last.bottom - 2]) await mouse('mouseMoved', start.x, y);
         await until(inRow('beta:F-002', last.bottom - 2), 5000); // the dragged row stays under the pointer
-        // B-196 (owner 2026-12-03, replaces the drop line): the passed row slides out of the way to open the gap.
+        // B-197 (owner 2026-12-03, replaces the drop line): the passed row slides out of the way to open the gap.
         await until(
           `document.querySelector('${item('alpha:F-003')}').style.transform.startsWith('translateY(-')`,
           5000,
@@ -202,7 +202,7 @@ test(
         await touch('touchEnd', first.top + 2);
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['beta:F-002','alpha:F-001','alpha:F-003'])`, 5000);
 
-        // B-196 (a): Commit order and Drop the draft sit on one line, aligned.
+        // B-197 (a): Commit order and Drop the draft sit on one line, aligned.
         await until(`!!document.querySelector('[data-testid="li-order-drop"]')`, 5000);
         assert.equal(
           await evaluate(
@@ -228,7 +228,7 @@ test(
         }
 
         // Commit order: propose, wait for the owner's card, then the PR link appears once approved; the draft is gone.
-        // B-196 (b): the outcome is said right beside the button, never only far above the list.
+        // B-197 (b): the outcome is said right beside the button, never only far above the list.
         await evaluate(click('[data-testid="li-order-save"]'));
         await until(
           `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('approval card')`,
@@ -265,7 +265,7 @@ test(
         await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.equal(store.orderDrafts().get(), null);
 
-        // B-196: unranked work is one folded stack per solution (records, not a wall of steps; done never listed),
+        // B-197: unranked work is one folded stack per solution (records, not a wall of steps; done never listed),
         // a record is ranked into the draft, and Commit order says plainly the Coordinator must accept new records.
         assert.match(
           await evaluate(text('[data-testid="li-order-unranked-toggle"]')),

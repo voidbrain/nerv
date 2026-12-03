@@ -20,7 +20,7 @@ export function fillTemplate(template: string, vars: Record<string, string | num
 }
 
 /**
- * B-196: how far each other row moves while `dragged` is held over position `to` (an index among the other rows):
+ * B-197: how far each other row moves while `dragged` is held over position `to` (an index among the other rows):
  * the rows between its slot and `to` shift by its height to open the gap where it will land.
  */
 export function gapShifts(ids: readonly string[], dragged: string, to: number, height: number): Record<string, number> {

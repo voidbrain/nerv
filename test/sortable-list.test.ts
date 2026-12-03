@@ -36,9 +36,9 @@ describe('F-150 fillTemplate', () => {
   });
 });
 
-// B-196 (owner 2026-12-03): while dragging, the rows between the dragged row's slot and the drop point move out of
+// B-197 (owner 2026-12-03): while dragging, the rows between the dragged row's slot and the drop point move out of
 // the way live, by the dragged row's height, so the gap shows where it will land.
-describe('B-196 gapShifts opens the gap live', async () => {
+describe('B-197 gapShifts opens the gap live', async () => {
   const { gapShifts } = await import('../web/src/sortable-list-layout.ts');
   it('moving down shifts the rows it passes up; moving up shifts them down; others stay', () => {
     const ids = ['a', 'b', 'c', 'd'];

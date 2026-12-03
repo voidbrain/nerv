@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-196-T01",
-  "parent": "B-196",
+  "id": "B-197-T01",
+  "parent": "B-197",
   "title": "Fold unranked work into one stack per record and let the owner rank it into the draft",
   "goal": "The Order tab shows unranked open work as one folded stack of records above the ranked list, each rankable into the order draft; done work is never unranked; Commit order explains that new records need the Coordinator update",
   "status": "implemented",
@@ -21,7 +21,7 @@
     "test/sortable-list.test.ts",
     "test/workshop-unranked.test.ts",
     "test/sortable-order.browser.mjs",
-    "docs/work/records/B-196.md",
+    "docs/work/records/B-197.md",
     "generated:backlog-views"
   ],
   "capabilities": ["bounded-edit", "regression-design"],
