@@ -289,7 +289,8 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
     const seen: string[] = [];
     const run = (args: string[]) => {
       const dir = args[args.indexOf('--checkout') + 1]!;
-      seen.push(readFileSync(join(dir, 'docs/solution-order.md'), 'utf8'));
+      // A Windows worktree checks out CRLF; the job parses items, so only the line endings may differ.
+      seen.push(readFileSync(join(dir, 'docs/solution-order.md'), 'utf8').replace(/\r\n/g, '\n'));
       return JSON.stringify({ ok: false, message: STALE_ORDER_MESSAGE });
     };
     // The live index served the old order; origin moved meanwhile: both paths refuse it as stale.
