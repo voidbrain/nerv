@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Hovering or focusing a card highlights the lines to and from its connected cards (dependencies and, when shown, order), not only the cards; the other lines dim",
-    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
+    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
+    "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\"): the steps the hovered or focused one needs (its blockers) and the steps that wait on it (blocked by it) look different, each with a text tag or icon (\"needs\", \"waits\"), never colour alone; the connecting lines take the same two styles"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,14 +34,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement.",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement. Re-estimated 2026-12-03: +0.5 h for the needs and waits styles.",
     "reviewed": "2026-12-03",
-    "agentHours": 0.5,
+    "agentHours": 1,
     "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 1
   },
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 994,
+      "note": "recorded"
+    }
   ]
 }
