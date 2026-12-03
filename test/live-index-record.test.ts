@@ -1,0 +1,179 @@
+// F-164-T14: the task panel reads a record (any repository) through the coordinator's `record_document` read tool:
+// fake coordinator index (streamable HTTP MCP) -> real tools process -> GET /api/live-index/record -> rendered,
+// sanitised HTML. Neutral invented data.
+import { describe, it, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, type Server } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { fingerprint } from '../src/mcp.ts';
+import { ProcessClient } from '../src/process-client.ts';
+import { readLiveIndexRecord } from '../src/runtime-tools.ts';
+import { readRecordDocumentAnswer } from '../src/live-index.ts';
+
+const STR = { type: 'string' };
+const TOOL = {
+  name: 'record_document',
+  description: "One record's Markdown or one step's JSON by repo:ID.",
+  inputSchema: { type: 'object', properties: { ref: STR }, required: ['ref'] },
+  annotations: { readOnlyHint: true, destructiveHint: false },
+};
+const source = (repo: string, file: string) => ({
+  repo,
+  file,
+  commit: 'abc1234',
+  url: `https://github.com/example/${repo}/blob/abc1234/${file}`,
+});
+const DOCS: Record<string, unknown> = {
+  'beta:F-002': {
+    kind: 'record',
+    format: 'markdown',
+    text: '# Beta record\n\n<script>alert(1)</script> - point\n',
+    truncated: true,
+    source: source('beta', 'docs/work/records/F-002.md'),
+  },
+  'beta:F-002-T01': {
+    kind: 'step',
+    format: 'json',
+    text: '{"id": "F-002-T01", "title": "<b>step</b>"}\n',
+    truncated: false,
+    source: source('beta', 'docs/work/tasks/F-002-T01.json'),
+  },
+};
+
+function fakeIndex(): Promise<Server> {
+  const s = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      const m = JSON.parse(raw);
+      if (m.id === undefined) return res.writeHead(202).end();
+      const json = (result: unknown) =>
+        res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
+      if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
+      if (m.method === 'tools/list') return json({ tools: [TOOL] });
+      const ref = String(m.params.arguments?.ref);
+      const a = { version: 1, snapshot: new Date().toISOString(), unknown: [], ref, document: DOCS[ref] ?? null };
+      json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
+    });
+  });
+  return new Promise((done) => s.listen(0, '127.0.0.1', () => done(s)));
+}
+
+describe('F-164-T14 record_document answers are read only in the contract shape', () => {
+  it('reads a document or null and refuses malformed answers', () => {
+    assert.deepEqual(readRecordDocumentAnswer({ version: 1, ref: 'beta:F-002', document: DOCS['beta:F-002'] }), {
+      kind: 'record',
+      format: 'markdown',
+      text: '# Beta record\n\n<script>alert(1)</script> - point\n',
+      truncated: true,
+      url: 'https://github.com/example/beta/blob/abc1234/docs/work/records/F-002.md',
+    });
+    assert.equal(readRecordDocumentAnswer({ version: 1, ref: 'beta:F-009', document: null }), null);
+    for (const bad of [
+      null,
+      {},
+      { version: 1, document: { kind: 'other', format: 'markdown', text: '', truncated: false } },
+      { version: 1, document: { kind: 'record', format: 'html', text: '', truncated: false } },
+      { version: 1, document: { kind: 'record', format: 'markdown', text: 3, truncated: false } },
+      { version: 1, document: { kind: 'record', format: 'markdown', text: '', truncated: 'no' } },
+    ])
+      assert.throws(() => readRecordDocumentAnswer(bad), Error);
+  });
+});
+
+describe('F-164-T14 the join: the task panel reads any repository through record_document', () => {
+  const roots: string[] = [];
+  after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+
+  async function setup(granted: boolean) {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-recdoc-'));
+    roots.push(home);
+    const index = await fakeIndex();
+    const url = `http://127.0.0.1:${(index.address() as import('node:net').AddressInfo).port}/mcp`;
+    // No codingRepos: beta has no checkout on this Mac, and the record still shows.
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        tools: {
+          mcp: [{ id: 'coordinator', url }],
+          grants: granted
+            ? [
+                {
+                  server: 'coordinator',
+                  tool: 'record_document',
+                  effect: 'read',
+                  eva: '00',
+                  fingerprint: fingerprint(TOOL),
+                },
+              ]
+            : [],
+        },
+      }),
+    );
+    const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
+    const store = Object.assign(new Store(':memory:', undefined, { home }), {
+      liveIndexRecord: (ref: unknown) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
+    });
+    const token = 'r'.repeat(32);
+    const api = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(api.address() as import('node:net').AddressInfo).port}`;
+    const get = async (query: string) => {
+      const res = await fetch(`${origin}/api/live-index/record?${query}`, {
+        headers: { authorization: 'Bearer ' + token },
+      });
+      return { status: res.status, data: (await res.json()) as Record<string, unknown> };
+    };
+    const close = async () => {
+      await new Promise<void>((done) => {
+        api.close(() => done());
+        api.closeAllConnections();
+      });
+      await new Promise<void>((done) => {
+        index.close(() => done());
+        index.closeAllConnections();
+      });
+      await tools.close();
+      store.close();
+    };
+    return { get, close };
+  }
+
+  it('renders a record sanitised with its truncation, a step as JSON text, and says when no record exists', async () => {
+    const { get, close } = await setup(true);
+    try {
+      const record = await get('ref=beta:F-002');
+      assert.equal(record.status, 200);
+      assert.equal(record.data.state, 'ready');
+      assert.equal(record.data.truncated, true);
+      assert.match(String(record.data.html), /<h1>Beta record<\/h1>/);
+      assert.doesNotMatch(String(record.data.html), /<script/);
+      const step = await get('ref=beta:F-002-T01');
+      assert.equal(step.data.state, 'ready');
+      assert.match(String(step.data.html), /<pre>/);
+      assert.doesNotMatch(String(step.data.html), /<b>/);
+      const none = await get('ref=beta:F-009');
+      assert.equal(none.data.state, 'missing');
+      assert.match(String(none.data.reason), /beta:F-009/);
+      assert.equal((await get('ref=../etc')).status, 400);
+      assert.equal((await get('ref=beta:F-002&x=1')).status, 400);
+    } finally {
+      await close();
+    }
+  });
+
+  it('without the read grant names the exact grant command', async () => {
+    const { get, close } = await setup(false);
+    try {
+      const r = await get('ref=beta:F-002');
+      assert.equal(r.data.state, 'missing');
+      assert.match(String(r.data.reason), /nerv tools grant coordinator\/record_document/);
+    } finally {
+      await close();
+    }
+  });
+});

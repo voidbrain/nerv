@@ -223,6 +223,9 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
                 <p class="wg-doc-note" role="status">{{ t().wgDocMissing }} {{ doc().reason }}</p>
               }
               @case ('ready') {
+                @if (doc().truncated) {
+                  <p class="wg-doc-note" data-testid="wg-doc-truncated">{{ t().wgDocTruncated }}</p>
+                }
                 <div class="wg-doc-body" data-testid="wg-doc-body" [innerHTML]="doc().html" (click)="onDocClick($event)"></div>
               }
             }
@@ -656,10 +659,16 @@ export class WorkGraphView {
   private opener: HTMLElement | null = null;
   protected readonly docFile = signal('');
   protected readonly docRepo = signal('');
-  protected readonly doc = signal<{ state: 'loading' | 'ready' | 'missing'; html: string; reason: string }>({
+  protected readonly doc = signal<{
+    state: 'loading' | 'ready' | 'missing';
+    html: string;
+    reason: string;
+    truncated: boolean;
+  }>({
     state: 'loading',
     html: '',
     reason: '',
+    truncated: false,
   });
   /** The open document on GitHub: the step's source link with the document's path in place of the step file. */
   protected readonly docUrl = computed(() => {
@@ -709,7 +718,7 @@ export class WorkGraphView {
     this.selectedId.set(id);
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
-    void this.loadDoc(repo, file);
+    void this.loadDoc(repo, file, `${repo}:${file.slice(file.lastIndexOf('/') + 1, -3)}`);
     setTimeout(() => this.panel()?.nativeElement.focus());
   }
 
@@ -719,23 +728,29 @@ export class WorkGraphView {
     this.opener = null;
   }
 
-  private async loadDoc(repo: string, file: string): Promise<void> {
+  /**
+   * F-164-T14: the step's record (`ref`) is read through the live index's record_document, for any repository; a
+   * document it links to is read from the configured checkout.
+   */
+  private async loadDoc(repo: string, file: string, ref?: string): Promise<void> {
     this.docRepo.set(repo);
     this.docFile.set(file);
-    this.doc.set({ state: 'loading', html: '', reason: '' });
+    this.doc.set({ state: 'loading', html: '', reason: '', truncated: false });
     try {
-      const qs = new URLSearchParams({ repo, file }).toString();
-      const r = (await this.session.request(`live-index/doc?${qs}`)) as
-        { state: 'ready'; html: string } | { state: 'missing'; reason: string };
+      const path = ref
+        ? `live-index/record?${new URLSearchParams({ ref }).toString()}`
+        : `live-index/doc?${new URLSearchParams({ repo, file }).toString()}`;
+      const r = (await this.session.request(path)) as
+        { state: 'ready'; html: string; truncated?: boolean } | { state: 'missing'; reason: string };
       if (this.docFile() !== file) return;
       this.doc.set(
         r.state === 'ready'
-          ? { state: 'ready', html: r.html, reason: '' }
-          : { state: 'missing', html: '', reason: r.reason },
+          ? { state: 'ready', html: r.html, reason: '', truncated: r.truncated === true }
+          : { state: 'missing', html: '', reason: r.reason, truncated: false },
       );
     } catch (e) {
       if (this.docFile() === file)
-        this.doc.set({ state: 'missing', html: '', reason: e instanceof Error ? e.message : '' });
+        this.doc.set({ state: 'missing', html: '', reason: e instanceof Error ? e.message : '', truncated: false });
     }
   }
 
