@@ -172,6 +172,8 @@ export interface StoreApi {
   liveIndexGraph?(
     query?: import('./live-index.ts').LiveIndexGraphQuery,
   ): Promise<import('./live-index.ts').LiveIndexGraphView>;
+  /** F-164-T14: a record or step of any repository, read through the `record_document` read grant and rendered. */
+  liveIndexRecord?(ref: unknown): Promise<import('./live-index.ts').LiveIndexRecordView>;
   /** F-150: the coordinator's solution order, read by the reorder job on the configured checkout. */
   liveIndexOrder?(): Promise<import('./solution-order.ts').SolutionOrderView>;
   /** F-150: validates a proposed order against the base the card loaded (read-only); the gated PR re-validates. */
