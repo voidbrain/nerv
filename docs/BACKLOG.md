@@ -4245,7 +4245,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | [F-164-T28](#f-164-t28) | 🤖 | — | — |
 
-💻 **→** Next: B-203-T01 — Tree rows are one line: state, ID, short title, hours (Planned).
+💻 **→** Next: B-203-T01 — Tree rows are one line: state, ID, short title, hours (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4257,7 +4257,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-203-t01"></a>B-203-T01 — Tree rows are one line: state, ID, short title, hours | 1 h | 0 h | 1 h | Planned | — | [F-164-T28](#f-164-t28) | workshop-and-planning | [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned |
+| 🟢 Small | <a id="b-203-t01"></a>B-203-T01 — Tree rows are one line: state, ID, short title, hours | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-164-T28](#f-164-t28) | workshop-and-planning | [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned; [PR #982](https://github.com/voidbrain/nerv/pull/982) Implemented |
 | 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | | | |
 
 <details>
@@ -4267,7 +4267,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-203-T01: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned. Plan: [#976](https://github.com/voidbrain/nerv/pull/976) |
+| PR / evidence | Steps: B-203-T01: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned; [PR #982](https://github.com/voidbrain/nerv/pull/982) Implemented. Plan: [#976](https://github.com/voidbrain/nerv/pull/976); fix: [#982](https://github.com/voidbrain/nerv/pull/982) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
