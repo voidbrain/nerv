@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { liveIndexAgeMinutes, readLiveIndexAnswer, type LiveIndexView } from '../src/live-index.ts';
+import type { SolutionOrderView } from '../src/solution-order.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
 const REF = { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'] };
@@ -28,6 +29,12 @@ const TOOLS = [
     annotations: READ_ONLY,
   },
   {
+    name: 'solution_order',
+    description: "The owner's solution order.",
+    inputSchema: { type: 'object', properties: {} },
+    annotations: READ_ONLY,
+  },
+  {
     name: 'rebuild_now',
     description: 'Rebuilds the cache.',
     inputSchema: { type: 'object', properties: {} },
@@ -35,6 +42,30 @@ const TOOLS = [
   },
 ];
 const SNAPSHOT = '2026-03-02T10:00:00.000Z';
+// F-164-T15: the order as the index serves it (coordinator:F-032-T05 adds base).
+const ORDER_BASE = 'b'.repeat(64);
+const ORDER_ITEMS = [
+  {
+    rank: 1,
+    ref: 'beta:F-010',
+    note: 'first',
+    known: true,
+    kind: 'record',
+    title: 'Paint',
+    status: 'Open',
+    source: null,
+  },
+  {
+    rank: 2,
+    ref: 'alpha:F-000-T01',
+    note: '',
+    known: true,
+    kind: 'step',
+    title: 'Choose',
+    status: 'planned',
+    source: null,
+  },
+];
 const source = (repo: string, file: string) => ({
   repo,
   file,
@@ -115,7 +146,9 @@ async function fakeIndex() {
           ? { ...head, steps: turn }
           : name === 'blocked_by'
             ? { ...head, ref: args.ref, items: args.ref === 'alpha:F-000-T01' ? [blocked] : [] }
-            : { ...head, ref: args.ref, item: null, steps: [] };
+            : name === 'solution_order'
+              ? { ...head, items: ORDER_ITEMS, base: ORDER_BASE, problem: null, source: null }
+              : { ...head, ref: args.ref, item: null, steps: [] };
       json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
     })();
   });
@@ -245,6 +278,29 @@ test(
       assert.equal(refused.state, 'failed');
       assert.match(refused.state === 'failed' ? refused.reason : '', /version 2/);
       idx.state.version = 1;
+
+      // F-164-T15: the order is read from the index through its own read grant, never from a checkout.
+      const order = async () => {
+        const res = await fetch(`http://127.0.0.1:${port}/api/live-index/order`, {
+          headers: { authorization: 'Bearer ' + token },
+        });
+        assert.equal(res.status, 200);
+        return (await res.json()) as SolutionOrderView;
+      };
+      assert.deepEqual(await order(), {
+        state: 'not-set-up',
+        commands: ['nerv tools grant coordinator/solution_order'],
+      });
+      assert.equal(idx.state.calls.filter((c) => c.name === 'solution_order').length, 0);
+      assert.equal((await cli('tools', 'grant', 'coordinator/solution_order')).status, 0);
+      assert.deepEqual(await order(), {
+        state: 'ready',
+        refs: [
+          { ref: 'beta:F-010', note: 'first' },
+          { ref: 'alpha:F-000-T01', note: '' },
+        ],
+        base: ORDER_BASE,
+      });
 
       // The index stops: the card says it is not running, never that nothing waits.
       await idx.close();

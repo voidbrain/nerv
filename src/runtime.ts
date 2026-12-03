@@ -65,13 +65,14 @@ import {
   mcpServerHealth,
   readLiveIndex,
   readLiveIndexGraph,
+  readLiveIndexOrder,
   readLiveIndexRecord,
   readModules,
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import type { LiveIndexGraphQuery, LiveIndexGraphView, LiveIndexRecordView, LiveIndexView } from './live-index.ts';
-import { proposeSolutionOrder, readSolutionOrder } from './solution-order-job.ts';
+import { proposeFromOrigin } from './solution-order-job.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import {
   remoteOutcomeText,
@@ -681,10 +682,9 @@ export class Runtime implements StoreApi {
   liveIndexRecord(ref: unknown): Promise<LiveIndexRecordView> {
     return readLiveIndexRecord({ home: this.home, toolsProcess: () => this.toolsProcess() }, ref);
   }
-  /** F-150: the solution order, read by the coordinator's reorder job on config.json `solution.checkout`. */
-  async liveIndexOrder(): Promise<SolutionOrderView> {
-    const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
-    return checkout ? readSolutionOrder({ checkout }) : { state: 'not-set-up' };
+  /** F-164-T15: the solution order from the live index (coordinator `solution_order`), not the checkout. */
+  liveIndexOrder(): Promise<SolutionOrderView> {
+    return readLiveIndexOrder({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   async proposeOrder(input: unknown): Promise<OrderProposal> {
     const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
@@ -692,7 +692,7 @@ export class Runtime implements StoreApi {
       throw new Error(
         'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
       );
-    return proposeSolutionOrder({ checkout, ...parseReorderRequest(input) });
+    return proposeFromOrigin({ checkout, ...parseReorderRequest(input) });
   }
   private externalCache?: ExternalToolsCache;
   /**
