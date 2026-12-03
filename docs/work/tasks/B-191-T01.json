@@ -4,7 +4,7 @@
   "parent": "B-191",
   "title": "Keep the Goal select's options unfiltered after a goal is chosen",
   "goal": "The Workshop Goal dropdown lists every step whatever the current goal selection, so another goal can be picked without first choosing None",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A browser test committed first fails without the fix: the fake index narrows nodes to the goal chain like the live one, and the select still lists a step outside that chain after a goal is chosen",
     "The options come from the last unfiltered graph (a goalIds signal captured by readGraph with no target), not from the filtered gr.graph.nodes",
@@ -16,7 +16,10 @@
     "docs/work/records/B-191.md",
     "generated:backlog-views"
   ],
-  "capabilities": ["bounded-edit", "regression-design"],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
   "validation": [
     "npm run check:fast",
     "npm run build",
@@ -24,15 +27,22 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-02 at agent speed: one signal, one template loop, a fake-server narrowing and the record. Not a measurement.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed: one signal, one template loop, a fake-server narrowing and the record. Not a measurement. Closed 2026-12-03 in reconciliation after #924 merged on green CI.",
+    "reviewed": "2026-12-03",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
   "dependsOn": [],
   "privacy": "Neutral invented fixtures only; no personal data, tokens or private reports are in Git.",
-  "escalation": ["A material scope or effort increase goes to the owner"],
-  "prs": []
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 924,
+      "note": "merged green"
+    }
+  ]
 }

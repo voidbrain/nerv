@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-199-T02",
+  "parent": "B-199",
+  "title": "Owner: a coding job finds codex from the service",
+  "goal": "codex output in the Coding jobs card",
+  "status": "planned",
+  "acceptance": [
+    "On NERV-01 after `nerv update` installs #954: run `nerv job start nerv F-153-T06 --agent codex` and approve the card. Expected: the Coding jobs card shows codex output, not \"codex is not installed or not on PATH\". Reply ok or paste the message"
+  ],
+  "dependsOn": [
+    "B-199-T01"
+  ],
+  "resources": [
+    "docs/work/records/B-199.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral invented data only; no tokens or personal data in Git.",
+  "validation": [
+    "Owner check, recorded in B-199 Verification"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "ownerLink": "docs/work/records/B-199.md"
+}

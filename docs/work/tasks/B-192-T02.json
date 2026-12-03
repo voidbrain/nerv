@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-192-T02",
+  "parent": "B-192",
+  "title": "Owner: a reorder from the Order tab opens its coordinator PR",
+  "goal": "The push hook finds node from the service",
+  "status": "planned",
+  "acceptance": [
+    "On NERV-01 after `nerv update` installs #928 and #939: open the dashboard Order tab, move one item, choose Commit order and approve the Orange card. Expected: the card ends with a link to a new pull request in voidbrain/coordinator; the sortie events show no `node: not found` and no `spawnSync gh ENOENT`. Reply ok, or paste the card text"
+  ],
+  "dependsOn": [
+    "B-192-T01"
+  ],
+  "resources": [
+    "docs/work/records/B-192.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral invented data only; no tokens or personal data in Git.",
+  "validation": [
+    "Owner check, recorded in B-192 Verification"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "ownerLink": "docs/work/records/B-192.md"
+}

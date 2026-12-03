@@ -4,7 +4,7 @@
   "parent": "F-154",
   "title": "Test first: roles take a route and a model each; Casper stays local",
   "goal": "Failing tests first, then config validation: misato and consultant accept {route, model}; model must be a local name or one of claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5; casper with a cloud route is refused",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first for each: consultant on cloud, per-role cloud model, unknown cloud model refused, Casper cloud refused with an error naming the rule",
     "Old configs (consultant: {model}, one models.cloud.model) still load and behave as before",
@@ -35,11 +35,17 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h",
-    "basis": "Estimated 2026-11-27 from the planned code paths. No actual: a continuation session cannot tell when the step started.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the planned code paths. No actual: a continuation session cannot tell when the step started. Closed 2026-12-03 in reconciliation after #916 merged on green CI.",
+    "reviewed": "2026-12-03",
     "agentHours": 0,
     "baselineAgentHours": 1.25,
     "estimateAgentHours": 1.25
-  }
+  },
+  "prs": [
+    {
+      "pr": 916,
+      "note": "merged green"
+    }
+  ]
 }

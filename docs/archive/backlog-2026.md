@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 1 | 4 |
+| [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 1 | 7 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
 | [2026-11-09 – 2026-11-15](#archive-week-2026-11-09) | 22 | 20 |
@@ -8050,6 +8050,110 @@ nerv chat "quali genetiche ho?"
 | PR / evidence | [#900](https://github.com/voidbrain/nerv/pull/900) (merged 2026-12-01 on green CI; `test/language-setting.test.ts` committed failing first, `test/language-panel.browser.mjs`) |
 | Opened | 2026-12-01 |
 | Verification | Unit/integration + browser (Chrome, axe, 320 px) 2026-12-01: F-162-T01 and F-162-T02 tests pass locally and on #900's green CI run |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+## Closed 2026-12-03
+
+### B-185
+
+**The staged EVA-job runtime copy does not execute on this Mac: the darwin-only stageRuntime test fails on main**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-03: 2026-12-03: #903 (rerun 46775420948 green; native-macos ran the darwin test).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-01 while validating nerv:F-150: `test/eva-job-user.test.ts` ("the runtime copy is made once per revision, readable and never writable", darwin-only) fails on this Mac (macOS 27, Node v26) on `origin/main` itself, not only on the F-150 branch: `spawnSync(a.node, ['-e', 'console.log(2)']).stdout` is `''` instead of `'2'` (test line 161). The staged read-only node copy therefore does not run here. CI (Ubuntu) skips the test (`skip: process.platform !== 'darwin'`), so CI stays green and the failure is invisible there. |
+| **Reproduce** | On this Mac, in a clean `main` checkout: `node --test --import ./test/fixtures/exit-guard.ts --import ./test/fixtures/sqlite-no-fsync.ts --test-timeout=120000 test/eva-job-user.test.ts` — 4 pass, 1 fail (the runtime-copy test). |
+| **Check** | The staged runtime executes on darwin (the test passes), or the environmental cause is identified and the test or the staging is corrected with the reason recorded; the read-only guarantee the test asserts stays. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-03: 2026-12-03: #903 (rerun 46775420948 green; native-macos ran the darwin test). 2026-12-01: opened from the F-150 validation; pre-existing on main, unrelated to F-150's files; recorded instead of fixed there (change-what-the-task-needs). The local coverage run for F-150 excluded this one darwin-only file, which matches what CI measures (Ubuntu skips it); noted in the F-150 PR. 2026-12-02: root cause found and fixed (T01). Homebrew's Node v26 `bin/node` is a 132 KB launcher that loads `@rpath/libnode.147.dylib` through the rpaths `@loader_path` and `@loader_path/../lib`; `stageRuntime` cloned the binary alone, so the staged copy aborted in dyld ("Library not loaded: @rpath/libnode.147.dylib", SIGABRT, empty stdout). Modes and the ad-hoc signature were intact (0o555, executable): not a permissions problem. The fix (`src/eva-job-user.ts`) copies the realpath of `process.execPath` and clones `libnode*.dylib` from the binary's directory and its `../lib` beside the staged node, where the first rpath `@loader_path` finds it; the staging-format key is bumped so copies staged before the fix are made again. The library gets the same `chmod -R a+rX,a-w`: the read-only guarantee is unchanged. Static builds (official tarball, nvm, CI setup-node) have no libnode and stage as before. CI correction: the native-macos failures of [#902](https://github.com/voidbrain/nerv/pull/902) (run 46764457995) and main (run 46727869867) were "job was not acquired by Runner of type hosted" (macOS arm64 capacity, B-139), no step ran; this test itself passes on CI macOS with static Node 24 (run 46722811413, "macOS-only Node tests" success, 2026-12-01). Next: the PR and its CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Found while validating nerv:F-150 (2026-12-01); fails on origin/main on this Mac; recorded in [#902](https://github.com/voidbrain/nerv/pull/902). Fix 2026-12-02 on `fix/b-185-staged-runtime-exec` (PR pending): stage the shared libnode beside the runtime copy. Test: test/eva-job-user.test.ts — the existing darwin-only regression, 4 pass / 1 fail before the fix, 5/5 after, unedited ; fix: [#903](https://github.com/voidbrain/nerv/pull/903) |
+| Opened | 2026-12-01 |
+| Verification | Unit/integration 2026-12-02: eva-job-user 5/5 on this Mac (macOS 27.2.1, Homebrew Node v26.13.1), the runtime-copy regression included; full npm test (1774 pass / 0 fail), headless integration (5 pass / 0 fail), build, check:fast and coverage --check pass. CI native-macos: Pending (PR not opened) |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### B-198
+
+**The Windows CI job fails most PRs on a different timing-sensitive test each run**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-03: 2026-12-03: #944 and #952 merged green; later Windows runs (#954, #955, #956) passed without the flake.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-02/03 the `windows` job failed on most PRs, each time in a different timing-sensitive test, while Linux and macOS passed: `runtime-load.test.ts:11` (#913, #920, #931, run 46954729971), `worker-link-admission.test.ts:104` and `push-first.test.ts:153` (#926, run 47003850155), `model-usage.test.ts:165` and `model.test.ts:220` cancelled by timeouts (#932), `worker-link.test.ts` F-014 restart (run 46913010089); #926 failed three runs in a row. |
+| **Reproduce** | Not on a Mac; the listed Windows runs. Cause: the suite runs three test files at a time (`node --test` default on the 4-core runner; the timing file of run 47003850155 shows three starts at 0 s). The files spawn service, tools and CLI processes; on Windows three such files at once starve each other: 2,011 s of file time in 675 s of wall time. Each slow wait then misses whichever fixed budget is nearest. The suite is not newly heavy: the job took 9–12 minutes on 2026-12-01 and 2026-12-02 alike; it grew with the test count. One failure was also a real test race: `push-first.test.ts` read the delivery state before NERV had written the push service's answer. |
+| **Check** | `test/windows-ci-script.test.ts` (committed failing first): the Windows job runs `npm run test:windows-ci`, which is `npm test` with `--test-concurrency=2` and nothing else. `push-first.test.ts` waits for the recorded push outcome and still requires `sent`. Every test proves what it proved; only the Windows job's parallelism and its time limits change (test step 18 → 24 minutes, job 25 → 32). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-03: 2026-12-03: #944 and #952 merged green; later Windows runs (#954, #955, #956) passed without the flake. 2026-12-03 B-198-T02: after #944, #926's Windows job (run 47029878666 attempt 1, 686 s, two files at a time) had `test/isolation.test.ts:7` ("brain CPU stall does not stall nervous reminder delivery…") cancelled by its own 12 s limit, 0 failures; it takes 2.5–3.8 s on other Windows runs. Same cause as B-198, not a hang: in that run the neighbouring two-runtime test ("a base whose model route is down shows as degraded…") also took 25 s instead of about 3 s. The 12 s limit covers starting and stopping three processes, not the property; it becomes 30 s like the other process tests, and the 1.1 s delivery assertion while the brain is stalled is unchanged. 2026-12-03: B-198-T01 implemented. Failing evidence is the CI runs above (none reproduce on a fast Mac). After merge, the Windows job's own time and failures on the next five full runs decide: if a timing failure remains at two files at a time, the next step is a longer budget for that one process-spawning test, as in B-076-T04.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#952](https://github.com/voidbrain/nerv/pull/952) (B-198-T02); run 47029878666 attempt 1 (B-198-T02); [#944](https://github.com/voidbrain/nerv/pull/944); runs 46913010089, 46954729971, 46984954512, 47003850155; #926, #932 |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+
+### B-191
+
+**The Workshop Goal filter hides every other goal once one is chosen**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-03: 2026-12-03: #924 merged on green CI; failing-first test passes; no owner check planned.
+
+| | |
+|---|---|
+| **Issue** | Owner report (2026-12-02, `/full` · Workshop): after choosing a goal in the Goal filter, the Goal select itself lists only that goal's prerequisites. `web/src/live-index-card.ts` built the options from `gr.graph.nodes`, the filtered graph the server returns for the current selection — so switching to another goal required first choosing "None". |
+| **Reproduce** | `/full` → Workshop: pick any goal in the Goal dropdown, then open it again — every step outside that goal's chain is gone from the list. |
+| **Check** | `test/work-graph.browser.mjs` (B-191): the fake index narrows nodes to the goal chain like the live one; with a goal chosen the select still lists a step outside that chain. Committed failing first, passing without edit. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-03: 2026-12-03: #924 merged on green CI; failing-first test passes; no owner check planned. 2026-12-02: B-191-T01 implemented. The failing browser assertion was committed first (`test/work-graph.browser.mjs`, the fake index made to narrow like the live one). Fix: the card keeps a `goalIds` signal captured from the last unfiltered graph (`readGraph` with no target set) and the Goal select builds its options from it, as the queue's record-only hint suggested — the smallest change, nerv-only, the coordinator untouched. Clearing "None" reloads the full graph and refreshes the list.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — (branch `fix/b-191-goal-options`); [#924](https://github.com/voidbrain/nerv/pull/924) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
 | Reviewed | 2026-12-02 |
 
 </details>

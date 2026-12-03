@@ -4,7 +4,7 @@
   "parent": "B-192",
   "title": "A reorder PR cannot be pushed from the service: the coordinator push guard hook finds no node",
   "goal": "Git commands NERV runs for PRs (reorder, coding.push_pr, harness jobs) see NERV's own node (process.execPath's directory) first on PATH, so repository hooks run; a hook that still refuses is shown as its reason.",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed failing test first; the fix never edits that test to pass",
     "The join test runs a push through a pre-push hook that calls `node`, with a PATH that lacks it"
@@ -35,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 0.75,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-03 in reconciliation after #928 merged on green CI.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
@@ -46,6 +46,10 @@
     {
       "pr": 925,
       "note": "plan"
+    },
+    {
+      "pr": 928,
+      "note": "merged green"
     }
   ]
 }
