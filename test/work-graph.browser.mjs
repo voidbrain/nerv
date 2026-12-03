@@ -433,6 +433,51 @@ test(
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe with the task panel open');
         await closePanel();
 
+        // F-164-T07: the critical-path tree. The goal is the end of the critical path; its chain is open and the done
+        // prerequisite folds into one line that opens by click; the goal picker offers the other open end; axe clean.
+        const treeText = () =>
+          evaluate(
+            `[...document.querySelectorAll('.wg-tree-row')].map(li => li.textContent.replace(/\\s+/g, ' ').trim().split(' · ')[0])`,
+          );
+        await evaluate(`document.querySelector('[data-testid="wg-view-tree"]').click()`);
+        await until(`!!document.querySelector('[data-testid="wg-tree"]')`, 5000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-view-tree"]').getAttribute('aria-pressed')`),
+          'true',
+        );
+        assert.equal(await evaluate(`document.querySelector('[data-testid="wg-tree-goal"]').value`), 'beta:F-002-T01');
+        assert.equal(await evaluate(`document.querySelectorAll('.wg-tree-card.critical').length`), 2);
+        const done = `document.querySelector('[data-testid="wg-tree-done"]')`;
+        assert.equal(await evaluate(`${done}.getAttribute('aria-expanded')`), 'false');
+        assert.match(await evaluate(`${done}.textContent`), /1 done/);
+        assert.equal(
+          await evaluate(`!!document.querySelector('.wg-tree-card[data-node-id="alpha:F-001-T01"]')`),
+          false,
+        );
+        await evaluate(`${done}.click()`);
+        await until(`!!document.querySelector('.wg-tree-card[data-node-id="alpha:F-001-T01"]')`, 5000);
+        assert.equal(await evaluate(`${done}.getAttribute('aria-expanded')`), 'true');
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe on the tree');
+        // A critical node closes by its toggle, and a card opens the same task panel.
+        const toggle = `document.querySelector('.wg-tree-toggle[aria-expanded="true"]')`;
+        await evaluate(`${toggle}.click()`);
+        await until(`document.querySelectorAll('.wg-tree-row').length === 1`, 5000);
+        await evaluate(`document.querySelector('.wg-tree-toggle').click()`);
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="wg-tree-goal"]'); s.value = 'beta:F-003-T01'; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(`document.querySelectorAll('.wg-tree-row').length === 1`, 5000);
+        assert.deepEqual(await treeText(), [
+          await evaluate(
+            `document.querySelector('.wg-tree-row').textContent.replace(/\\s+/g, ' ').trim().split(' · ')[0]`,
+          ),
+        ]);
+        await evaluate(`document.querySelector('.wg-tree-card').click()`);
+        await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 5000);
+        await closePanel();
+        await evaluate(`document.querySelector('[data-testid="wg-view-graph"]').click()`);
+        await until(`!!document.querySelector('[data-testid="wg-svg-wrap"]')`, 5000);
+
         // Reduced motion removes node transitions.
         await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
         assert.equal(
