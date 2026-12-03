@@ -23,10 +23,22 @@ export interface RankedNode {
 }
 
 /** The order item a node belongs to: the node itself when listed on its own, else its record when listed. */
-export function orderItemOf(node: { id: string; parent: string | null }, items: ReadonlySet<string>): string | null {
+export function orderItemOf(
+  node: { id: string; parent: string | null; repo?: string },
+  items: ReadonlySet<string>,
+): string | null {
   if (items.has(node.id)) return node.id;
-  if (node.parent && items.has(node.parent)) return node.parent;
+  const record = recordRef(node);
+  if (record && items.has(record)) return record;
   return null;
+}
+
+/** B-205: a node's record as the order names it, "repo:F-001"; the live work_graph gives the parent without the repo. */
+function recordRef(node: { id: string; parent: string | null; repo?: string }): string | null {
+  if (!node.parent) return null;
+  if (node.parent.includes(':')) return node.parent;
+  const repo = node.repo ?? node.id.slice(0, node.id.indexOf(':'));
+  return repo ? `${repo}:${node.parent}` : node.parent;
 }
 
 /**
@@ -194,7 +206,7 @@ export function unrankedRecords(
   const byRecord = new Map<string, UnrankedRecord>();
   for (const node of nodes) {
     if (node.state === 'done' || orderItemOf(node, items) !== null) continue;
-    const ref = node.parent ?? node.id;
+    const ref = recordRef(node) ?? node.id;
     const entry = byRecord.get(ref) ?? { ref, steps: 0, hours: 0 };
     entry.steps += 1;
     entry.hours += node.remainingHours ?? 0;

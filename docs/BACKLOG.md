@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 15 | 1 | 20 | 7 |
+| **This week** | 15 | 1 | 21 | 7 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 82 | 70 |
+| **Open** | 82 | 71 |
 | **Require Human 🧑** | 18 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 489.75 h agent + 31 h owner across 463 open steps of 82 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 490.5 h agent + 31.25 h owner across 465 open steps of 82 features and 71 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1709,6 +1709,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | [#941](https://github.com/voidbrain/nerv/pull/941); [#945](https://github.com/voidbrain/nerv/pull/945) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="b-205"></a>[🐞 B-205](#top)
+
+**The Workshop ignores the solution order: live steps name their record without the repository**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.75 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-205-T01 — Match order items with the live parent shape (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 with a screenshot of the Workshop matrix: coordinator:B-010, F-024 and F-025 ranked 1–5 although the solution order starts with coordinator:F-032. The live index's work_graph gives a step's record as `parent: "F-032"` with `repo: "coordinator"`, while the order names `coordinator:F-032`; `orderItemOf` compared the two as they were, so no step matched any order item and every step fell back to the unranked rule (area, then repository and ID). The tests used a parent with the repository, so they passed. |
+| **Reproduce** | Rank the live work_graph's nodes with the live order: no node is placed by the order. |
+| **Check** | The order places steps whose parent carries no repository; the unranked list names records with their repository; tests with the live shape committed failing first. Then the owner sees the Workshop matrix start with the order's first items after the update. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="b-205-t01"></a>B-205-T01 — Match order items with the live parent shape | 0.75 h | 0 h | 0.75 h | Implemented; verification pending | — | [B-205-T02](#b-205-t02) | ci-and-tests | 🤖 | [PR #995](https://github.com/voidbrain/nerv/pull/995) fix |
+| 🟢 Small | <a id="b-205-t02"></a>B-205-T02 — Owner: the Workshop matrix starts with the order's first items | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-205-T01](#b-205-t01) | — | ci-and-tests | ⏳ 🧑‍🔧 | — |
+| 🟢 Small | **Total** | 0.75 h | 0 h (0 of 2 steps recorded) | 0.75 h agent + 0.25 h owner | 0 of 2 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-205.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-205-T01: [PR #995](https://github.com/voidbrain/nerv/pull/995) fix. Fix: [#995](https://github.com/voidbrain/nerv/pull/995) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
