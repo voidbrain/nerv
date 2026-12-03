@@ -45,5 +45,11 @@
   },
   "areas": [
     "backlog-integration"
+  ],
+  "prs": [
+    {
+      "pr": 975,
+      "note": "Owner additions 2026-12-03"
+    }
   ]
 }
