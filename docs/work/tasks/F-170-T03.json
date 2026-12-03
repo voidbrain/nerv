@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-170-T03",
   "parent": "F-170",
-  "title": "Owner check sessions",
-  "goal": "Owner steps are grouped into planned sessions",
+  "title": "Owner check sessions and night slots",
+  "goal": "Owner steps are grouped into planned sessions; the owner plans human sessions and night runs from the calendar",
   "status": "planned",
   "acceptance": [
-    "Owner steps (checks, decisions) are placed into sessions on the owner's calendar availability, each with its copy-paste steps; a session can be moved; agents' work that waits on an owner step shows the session date"
+    "Owner steps (checks, decisions) are placed into sessions on the owner's calendar availability, each with its copy-paste steps; a session can be moved; agents' work that waits on an owner step shows the session date",
+    "Owner 2026-12-03 (\"calendar will allow me plan human and nite slots\", \"1 yes\"): night slots on the same calendar: each night shows what the night queue will run (steps, estimated hours, model), from the queue order and the night speed; the owner can move a step into or out of a night slot, and a step that needs a human session is never placed in a night slot"
   ],
   "dependsOn": [
     "F-170-T02"
@@ -34,17 +35,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. 2026-12-03: +1 h for night slots.",
     "reviewed": "2026-12-03",
-    "agentHours": 2,
+    "agentHours": 3,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 3
   },
   "prs": [
     {
       "pr": 940,
       "note": "plan"
+    },
+    {
+      "pr": 965
     }
   ]
 }
