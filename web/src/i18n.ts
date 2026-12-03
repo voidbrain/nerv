@@ -263,6 +263,10 @@ export const messages = {
     liOrderNothing: 'Niente da confermare: sposta o aggiungi una voce, poi Conferma ordine apre la scheda arancione.',
     liOrderNeedsCoordinator:
       'Bozza salvata, ma non ancora inviabile: {refs} non sono nel file dell’ordine e il riordino del Coordinator per ora sposta solo le voci che ci sono già. Serve l’aggiornamento del Coordinator; la bozza resta.',
+    wgOpenExternally: 'Apri su GitHub',
+    wgRecord: 'Scheda',
+    wgDocLoading: 'Lettura del documento…',
+    wgDocMissing: 'Documento non disponibile qui:',
     soReorder: 'Riordina {label}',
     soMoveUp: 'Sposta {label} in alto',
     soMoveDown: 'Sposta {label} in basso',
@@ -618,6 +622,10 @@ export const messages = {
     liOrderNothing: 'Nothing to commit: move or add an item, then Commit order opens the Orange card.',
     liOrderNeedsCoordinator:
       'Draft saved, but it cannot be sent yet: {refs} are not in the order file, and the Coordinator’s reorder only moves items already there. It needs the Coordinator update; your draft is kept.',
+    wgOpenExternally: 'Open on GitHub',
+    wgRecord: 'Record',
+    wgDocLoading: 'Reading the document…',
+    wgDocMissing: 'The document is not available here:',
     soReorder: 'Reorder {label}',
     soMoveUp: 'Move {label} up',
     soMoveDown: 'Move {label} down',
