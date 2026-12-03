@@ -1,3 +1,4 @@
+import { parseCodingJobRequest } from './coding-job-start.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -238,6 +239,18 @@ process.on('message', (value: unknown) => {
         // F-146-T03: an applied skill limits the catalogue to its own tools, so the planner can ask for nothing else.
         const skill = params.skill as AppliedSkill | undefined;
         const remote = !skill && Array.isArray(params.remote) ? (params.remote as RemoteOffer[]) : [];
+        // F-090-T08: "fai F-153-T06 con opencode" / "start F-153-T06 with codex" is read without a model and becomes the
+        // coding.start_job card (or one question for what is missing); the card and the service do the rest.
+        if (!skill && !proactive && !(params.history as Step[]).length) {
+          const repos = (readConfig(home).codingRepos ?? []).map((r) => r.id);
+          const job = repos.length ? parseCodingJobRequest(params.request as string, repos, models.local?.model) : null;
+          if (job)
+            return {
+              plan:
+                job.kind === 'start' ? { action: { tool: 'coding.start_job', args: job.args } } : { ask: job.question },
+              model: 'coding-job-phrase',
+            };
+        }
         const domains = detectToolDomains({
           request: params.request as string,
           history: params.history as Step[],
