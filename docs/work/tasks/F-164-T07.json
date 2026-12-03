@@ -42,6 +42,9 @@
     "estimateAgentHours": 3
   },
   "prs": [
-    "https://github.com/voidbrain/nerv/pull/966"
+    {
+      "pr": 966,
+      "note": "Critical-path tree view"
+    }
   ]
 }
