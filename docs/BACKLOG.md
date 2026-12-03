@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 14 | 1 | 20 | 7 |
+| **This week** | 15 | 1 | 20 | 7 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 81 | 70 |
+| **Open** | 82 | 70 |
 | **Require Human 🧑** | 18 | 31 |
 
 ### Require Human 🧑
@@ -23,8 +23,8 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | **Procedures 🧑‍🔧** | **Decisions 🤔** | **Procedures 🧑‍🔧** | **Decisions 🤔** |
 | [F-062](#f-062) | [F-090](#f-090) | [B-170](#b-170) | — |
 | [F-006](#f-006) | [F-120](#f-120) | [B-172](#b-172) |  |
-| [F-016](#f-016) | [F-116](#f-116) | [B-175](#b-175) |  |
-| [F-004](#f-004) | [F-142](#f-142) | [B-057](#b-057) |  |
+| [F-004](#f-004) | [F-116](#f-116) | [B-175](#b-175) |  |
+| [F-016](#f-016) | [F-142](#f-142) | [B-057](#b-057) |  |
 | [F-011](#f-011) |  | [B-068](#b-068) |  |
 | [F-012](#f-012) |  | [B-107](#b-107) |  |
 | [F-086](#f-086) |  | [B-113](#b-113) |  |
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 477.25 h agent + 31 h owner across 457 open steps of 81 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 486.25 h agent + 31 h owner across 460 open steps of 82 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -626,6 +626,62 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-004"></a>[✨ F-004](#top)
+
+**Angular PWA and validated GenUI**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3.25 h agent + 0.75 h owner | [B-170-T06](#b-170-t06), `bricks:F-021-T02`, `bricks:F-021-T03`, `bricks:F-021-T04`, `bricks:F-021-T05`, `bricks:F-021-T06` | [F-122-T02](#f-122-t02), [F-175-T02](#f-175-t02) | 🤖 | 🧑‍🔧 | — |
+
+🧑 **→** F-004-T10: push first, Telegram as fallback, and mark the tapped reminder done in the app ([steps](acceptance/f004-t06-phone-push-procedure.md#push-first-telegram-as-fallback-f-004-t10)).
+
+| | |
+|---|---|
+| **Issue** | Angular source exists with an installable PWA shell (F-004-T01, PR #286: manifest, icons, shell-only service worker, update prompt); no reminder CRUD UI beyond create/cancel, doctor view, generated UI or push configuration yet. |
+| **Reproduce** | Follow the [phone install and push procedure](acceptance/f004-t06-phone-push-procedure.md). |
+| **Check** | Real reminder CRUD and doctor UI; reject arbitrary component/code/action payloads; accessibility and phone install/push acceptance. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-004-t07"></a>F-004-T07 — Record the evidence of F-004-T06 and close it | 0.25 h | 0 h | 0.25 h | Planned | — | — | old-dashboard-migration | 🤖 | — |
+| 🟢 Small | <a id="f-004-t10"></a>F-004-T10 — Owner check: push first, Telegram as fallback on the phone | — | 0 h | 0 h agent + 0.75 h owner | Planned | [B-170-T06](#b-170-t06) | [F-122-T02](#f-122-t02) | old-dashboard-migration | ⏳ 🧑‍🔧 | — |
+| 🟡 Medium | <a id="f-004-t11"></a>F-004-T11 — Register bricks' input surfaces: choice, order, proposal, owner check, form | 3 h | 0 h | 3 h | Planned | `bricks:F-021-T02`, `bricks:F-021-T03`, `bricks:F-021-T04`, `bricks:F-021-T05`, `bricks:F-021-T06` | [F-175-T02](#f-175-t02) | workshop-and-planning | ⏳ 🤖 | [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded |
+| 🟡 Medium | **Total** | 19 h (9 of 11 steps) | 4.5 h (6 of 11 steps recorded) | 3.25 h agent + 0.75 h owner | 8 of 11 completed | | | | | |
+
+<details><summary>Done steps (8)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-004-t01"></a>F-004-T01 — Installable PWA shell: manifest, service worker and update prompt | 1.5 h | 0.5 h (stated) | Completed | — |
+| — | <a id="f-004-t02"></a>F-004-T02 — Reminder CRUD in the workspace | 3 h | 0.75 h (stated) | Completed | — |
+| — | <a id="f-004-t03"></a>F-004-T03 — Doctor view | 1.5 h | 0.5 h (stated) | Completed | — |
+| — | <a id="f-004-t04"></a>F-004-T04 — Schema-validated registered component renderer (GenUI) | 3 h | 0.75 h (stated) | Completed | — |
+| — | <a id="f-004-t05"></a>F-004-T05 — Web push subscription and delivery | 3 h | 0.5 h (stated) | Completed | — |
+| — | <a id="f-004-t06"></a>F-004-T06 — Phone install and push acceptance | — | 0 h | Completed | — |
+| — | <a id="f-004-t08"></a>F-004-T08 — Dashboard Settings → Notifications: enable push on the installed app | 1.75 h | 1.5 h (stated) | Completed | [PR #729](https://github.com/voidbrain/nerv/pull/729) |
+| — | <a id="f-004-t09"></a>F-004-T09 — Delivery order: push first, Telegram as fallback | 2 h | 0 h | Completed | [PR #760](https://github.com/voidbrain/nerv/pull/760) |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-004.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-004-T08: [PR #729](https://github.com/voidbrain/nerv/pull/729) · F-004-T09: [PR #760](https://github.com/voidbrain/nerv/pull/760) · F-004-T11: [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded. F-004-T09 [PR #760](https://github.com/voidbrain/nerv/pull/760) push first, Telegram as fallback (test/push-first.test.ts); F-004-T08 [PR #729](https://github.com/voidbrain/nerv/pull/729) dashboard push (test/evaluation.browser.mjs); Reconcile: [PR #304](https://github.com/voidbrain/nerv/pull/304). [PR #303](https://github.com/voidbrain/nerv/pull/303) F-004-T05 web push (test/push.test.ts, test/angular.browser.mjs); [PR #300](https://github.com/voidbrain/nerv/pull/300) F-004-T04 GenUI renderer (test/protocol.test.ts, test/surface-dom.test.mjs, test/angular.browser.mjs); [PR #299](https://github.com/voidbrain/nerv/pull/299) F-004-T03 doctor view (test/angular.browser.mjs); [PR #298](https://github.com/voidbrain/nerv/pull/298) F-004-T02 reminder CRUD (test/angular.browser.mjs); Reconcile: [PR #288](https://github.com/voidbrain/nerv/pull/288). [PR #286](https://github.com/voidbrain/nerv/pull/286) F-004-T01 PWA shell, CI [43168006619](https://github.com/voidbrain/nerv/actions/runs/43168006619) (attempt 1 validate failed on B-050, attempt 2 green) (test/pwa.browser.mjs, test/pwa.test.mjs); [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #157](https://github.com/voidbrain/nerv/pull/157) scoped browser acceptance and fixes; Foundation CI #1 green; PR #1 merged; CI run 41254646946 green; scoped audit and local checks; [#736](https://github.com/voidbrain/nerv/pull/736); [#783](https://github.com/voidbrain/nerv/pull/783) |
+| Opened | 2026-11-01 |
+| Verification | Browser/accessibility 2026-11-12 (F-004-T01, F-004-T02, F-004-T03, F-004-T04, F-004-T05): test/pwa.browser.mjs, test/pwa.test.mjs, test/push.test.ts, and test/angular.browser.mjs passed with AXE checks; GenUI registered component renderer and Web Push subscription/delivery verified in PR #303 CI (run 43226982598). Browser/accessibility 2026-11-24 (F-004-T08): `test/evaluation.browser.mjs` dashboard push join on the production build, CI [run 45502275722](https://github.com/voidbrain/nerv/actions/runs/45502275722) (PR #729). Phone install and a received push: Real-device 2026-11-25, the owner's iPhone showed a push once Apple returned 201 ([B-134](work/records/F-004.md#b-134)); completing a reminder from the app pending (F-004-T10). Unit/integration pending: test/push-first.test.ts on CI for [PR #760](https://github.com/voidbrain/nerv/pull/760) (F-004-T09); phone check pending (F-004-T10). |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
 ### <a id="b-172"></a>[🐞 B-172](#top)
 
 **A main named before coordinator relocation holds no coordinator state, so it cannot name a standby and the relocation cannot start**
@@ -741,62 +797,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-004"></a>[✨ F-004](#top)
-
-**Angular PWA and validated GenUI**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 3.25 h agent + 0.75 h owner | [B-170-T06](#b-170-t06), `bricks:F-021-T02`, `bricks:F-021-T03`, `bricks:F-021-T04`, `bricks:F-021-T05`, `bricks:F-021-T06` | [F-122-T02](#f-122-t02) | 🤖 | 🧑‍🔧 | — |
-
-🧑 **→** F-004-T10: push first, Telegram as fallback, and mark the tapped reminder done in the app ([steps](acceptance/f004-t06-phone-push-procedure.md#push-first-telegram-as-fallback-f-004-t10)).
-
-| | |
-|---|---|
-| **Issue** | Angular source exists with an installable PWA shell (F-004-T01, PR #286: manifest, icons, shell-only service worker, update prompt); no reminder CRUD UI beyond create/cancel, doctor view, generated UI or push configuration yet. |
-| **Reproduce** | Follow the [phone install and push procedure](acceptance/f004-t06-phone-push-procedure.md). |
-| **Check** | Real reminder CRUD and doctor UI; reject arbitrary component/code/action payloads; accessibility and phone install/push acceptance. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-004-t07"></a>F-004-T07 — Record the evidence of F-004-T06 and close it | 0.25 h | 0 h | 0.25 h | Planned | — | — | old-dashboard-migration | 🤖 | — |
-| 🟢 Small | <a id="f-004-t10"></a>F-004-T10 — Owner check: push first, Telegram as fallback on the phone | — | 0 h | 0 h agent + 0.75 h owner | Planned | [B-170-T06](#b-170-t06) | [F-122-T02](#f-122-t02) | old-dashboard-migration | ⏳ 🧑‍🔧 | — |
-| 🟡 Medium | <a id="f-004-t11"></a>F-004-T11 — Register bricks' input surfaces: choice, order, proposal, owner check, form | 3 h | 0 h | 3 h | Planned | `bricks:F-021-T02`, `bricks:F-021-T03`, `bricks:F-021-T04`, `bricks:F-021-T05`, `bricks:F-021-T06` | — | workshop-and-planning | ⏳ 🤖 | [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded |
-| 🟡 Medium | **Total** | 19 h (9 of 11 steps) | 4.5 h (6 of 11 steps recorded) | 3.25 h agent + 0.75 h owner | 8 of 11 completed | | | | | |
-
-<details><summary>Done steps (8)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-004-t01"></a>F-004-T01 — Installable PWA shell: manifest, service worker and update prompt | 1.5 h | 0.5 h (stated) | Completed | — |
-| — | <a id="f-004-t02"></a>F-004-T02 — Reminder CRUD in the workspace | 3 h | 0.75 h (stated) | Completed | — |
-| — | <a id="f-004-t03"></a>F-004-T03 — Doctor view | 1.5 h | 0.5 h (stated) | Completed | — |
-| — | <a id="f-004-t04"></a>F-004-T04 — Schema-validated registered component renderer (GenUI) | 3 h | 0.75 h (stated) | Completed | — |
-| — | <a id="f-004-t05"></a>F-004-T05 — Web push subscription and delivery | 3 h | 0.5 h (stated) | Completed | — |
-| — | <a id="f-004-t06"></a>F-004-T06 — Phone install and push acceptance | — | 0 h | Completed | — |
-| — | <a id="f-004-t08"></a>F-004-T08 — Dashboard Settings → Notifications: enable push on the installed app | 1.75 h | 1.5 h (stated) | Completed | [PR #729](https://github.com/voidbrain/nerv/pull/729) |
-| — | <a id="f-004-t09"></a>F-004-T09 — Delivery order: push first, Telegram as fallback | 2 h | 0 h | Completed | [PR #760](https://github.com/voidbrain/nerv/pull/760) |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-004.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-004-T08: [PR #729](https://github.com/voidbrain/nerv/pull/729) · F-004-T09: [PR #760](https://github.com/voidbrain/nerv/pull/760) · F-004-T11: [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded. F-004-T09 [PR #760](https://github.com/voidbrain/nerv/pull/760) push first, Telegram as fallback (test/push-first.test.ts); F-004-T08 [PR #729](https://github.com/voidbrain/nerv/pull/729) dashboard push (test/evaluation.browser.mjs); Reconcile: [PR #304](https://github.com/voidbrain/nerv/pull/304). [PR #303](https://github.com/voidbrain/nerv/pull/303) F-004-T05 web push (test/push.test.ts, test/angular.browser.mjs); [PR #300](https://github.com/voidbrain/nerv/pull/300) F-004-T04 GenUI renderer (test/protocol.test.ts, test/surface-dom.test.mjs, test/angular.browser.mjs); [PR #299](https://github.com/voidbrain/nerv/pull/299) F-004-T03 doctor view (test/angular.browser.mjs); [PR #298](https://github.com/voidbrain/nerv/pull/298) F-004-T02 reminder CRUD (test/angular.browser.mjs); Reconcile: [PR #288](https://github.com/voidbrain/nerv/pull/288). [PR #286](https://github.com/voidbrain/nerv/pull/286) F-004-T01 PWA shell, CI [43168006619](https://github.com/voidbrain/nerv/actions/runs/43168006619) (attempt 1 validate failed on B-050, attempt 2 green) (test/pwa.browser.mjs, test/pwa.test.mjs); [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #157](https://github.com/voidbrain/nerv/pull/157) scoped browser acceptance and fixes; Foundation CI #1 green; PR #1 merged; CI run 41254646946 green; scoped audit and local checks; [#736](https://github.com/voidbrain/nerv/pull/736); [#783](https://github.com/voidbrain/nerv/pull/783) |
-| Opened | 2026-11-01 |
-| Verification | Browser/accessibility 2026-11-12 (F-004-T01, F-004-T02, F-004-T03, F-004-T04, F-004-T05): test/pwa.browser.mjs, test/pwa.test.mjs, test/push.test.ts, and test/angular.browser.mjs passed with AXE checks; GenUI registered component renderer and Web Push subscription/delivery verified in PR #303 CI (run 43226982598). Browser/accessibility 2026-11-24 (F-004-T08): `test/evaluation.browser.mjs` dashboard push join on the production build, CI [run 45502275722](https://github.com/voidbrain/nerv/actions/runs/45502275722) (PR #729). Phone install and a received push: Real-device 2026-11-25, the owner's iPhone showed a push once Apple returned 201 ([B-134](work/records/F-004.md#b-134)); completing a reminder from the app pending (F-004-T10). Unit/integration pending: test/push-first.test.ts on CI for [PR #760](https://github.com/voidbrain/nerv/pull/760) (F-004-T09); phone check pending (F-004-T10). |
-| Reviewed | 2026-11-26 |
-
-</details>
-
----
-
 ### <a id="b-175"></a>[🐞 B-175](#top)
 
 **After one MCP answer, every later granted MCP read in the same conversation is refused (tainted context sends it to EVA-03, which cannot run MCP tools)**
@@ -6177,6 +6177,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-174-T01: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T02: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T03: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T04: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T05: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T06: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned. Plan: [#985](https://github.com/voidbrain/nerv/pull/985) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="f-175"></a>[✨ F-175](#top)
+
+**Boards: a canvas the owner and the agent both draw on, for planning, brainstorming, flowcharts and code views**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 9 h | [F-004-T11](#f-004-t11), `bricks:F-021-T07` | — | ⏳ | — | — |
+
+💻 **→** Next: F-175-T01 — Boards saved in repositories; the agent edits them by validated operations (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 in chat ("flow chart elements for planning, brainstorming ... etc? other? human and agent create, genui chat", "can also be used to visualize code?", then "ok"): NERV has no board where both draw boxes, notes and arrows, and no view of code as a graph. |
+| **Reproduce** | The Workshop graph shows the backlog only and cannot be edited as a board; chat answers about code structure are text. |
+| **Check** | The board surface (bricks:F-021-T07) in the Workshop and in chat; the owner edits by pointer or keys, the agent by validated operations (add, connect, move, group), each change attributed; boards saved as JSON in the owning repository (`docs/boards/<name>.json`); a planning board becomes backlog steps only through the Proposal surface after the owner accepts; a read-only code view generated from imports and `npm run code:map`, a box opening the file at its lines. Italian and English; axe clean; tests committed failing first. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-175-t01"></a>F-175-T01 — Boards saved in repositories; the agent edits them by validated operations | 4 h | 0 h | 4 h | Planned | `bricks:F-021-T07` | [F-175-T02](#f-175-t02), [F-175-T03](#f-175-t03) | workshop-and-planning | [PR #993](https://github.com/voidbrain/nerv/pull/993) Plan |
+| 🟡 Medium | <a id="f-175-t02"></a>F-175-T02 — A planning board becomes backlog steps through the Proposal surface | 2 h | 0 h | 2 h | Planned | [F-175-T01](#f-175-t01), [F-004-T11](#f-004-t11) | — | workshop-and-planning | [PR #993](https://github.com/voidbrain/nerv/pull/993) Plan |
+| 🟡 Medium | <a id="f-175-t03"></a>F-175-T03 — Code view: a read-only board generated from imports and the code map | 3 h | 0 h | 3 h | Planned | [F-175-T01](#f-175-t01) | — | workshop-and-planning | [PR #993](https://github.com/voidbrain/nerv/pull/993) Plan |
+| 🟣 Very large | **Total** | 9 h | 0 h (0 of 3 steps recorded) | 9 h | 0 of 3 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-175.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-175-T01: [PR #993](https://github.com/voidbrain/nerv/pull/993) Plan · F-175-T02: [PR #993](https://github.com/voidbrain/nerv/pull/993) Plan · F-175-T03: [PR #993](https://github.com/voidbrain/nerv/pull/993) Plan. Plan: [#993](https://github.com/voidbrain/nerv/pull/993) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
