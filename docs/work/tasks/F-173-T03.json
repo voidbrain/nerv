@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-173-T03",
+  "parent": "F-173",
+  "title": "PR threads: checks and reviews arrive as events with state labels",
+  "goal": "Waits on a PR need no polling by agents",
+  "status": "planned",
+  "acceptance": [
+    "Each PR NERV opens or watches has a thread: checks, reviews and comments arrive as events; its root carries state labels (state=open, checks=passing, review=approved, merged)",
+    "A wait on a PR state (agent or merge-when-green through NERV) wakes on the event; one poller inside NERV at most, never one per agent",
+    "Owner 2026-12-03 (\"all 4 ideas\", from vercel/board)",
+    "Tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-173-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  },
+  "areas": [
+    "coding-agents"
+  ]
+}
