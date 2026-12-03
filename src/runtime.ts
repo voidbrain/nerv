@@ -104,7 +104,7 @@ import type { RemoteOffer, Step, Turn } from './misato.ts';
 import type { Episode, Fact } from './memory.ts';
 import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
-import { OrderDraftStore } from './order-draft.ts';
+import { OrderDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
@@ -1304,6 +1304,13 @@ export class Runtime implements StoreApi {
     const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
     return job && readCodingJobView(job);
   }
+  private workshopViewStore?: WorkshopViewStore;
+  /** F-164: the Workshop's view settings, on the same connection as the order draft. */
+  workshopViews(): WorkshopViewStore {
+    this.orderDrafts();
+    this.workshopViewStore ??= new WorkshopViewStore(this.healthDb!);
+    return this.workshopViewStore;
+  }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
@@ -1333,6 +1340,7 @@ export class Runtime implements StoreApi {
       this.healthDb?.close();
       this.healthDb = undefined;
       this.orderDraftStore = undefined;
+      this.workshopViewStore = undefined;
       this.requestQueue.close();
       this.instrumentalityController.stopTimers();
       this.peersController.stopTimers();

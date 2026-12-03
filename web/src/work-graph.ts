@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
-import { recordDocOf, resolveDocLink } from './work-graph-layout.ts';
+import { lineage, recordDocOf, resolveDocLink, stackTail } from './work-graph-layout.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
 import { layoutWorkGraph } from './work-graph-layout.ts';
@@ -29,6 +29,25 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       <div class="wg-bar">
+        <div class="wg-group" role="group" [attr.aria-label]="t().wgViews">
+          <button type="button" class="wg-btn" data-testid="wg-collapse-all" (click)="setViews({ expanded: false })">
+            {{ t().wgCollapseAll }}
+          </button>
+          <button type="button" class="wg-btn" data-testid="wg-expand-all" (click)="setViews({ expanded: true })">
+            {{ t().wgExpandAll }}
+          </button>
+          <button
+            type="button"
+            class="wg-btn"
+            role="switch"
+            data-testid="wg-show-done"
+            [attr.aria-checked]="views().showDone"
+            [class.active]="views().showDone"
+            (click)="setViews({ showDone: !views().showDone })"
+          >
+            {{ t().wgShowDone }}
+          </button>
+        </div>
         <span class="wg-summary">
           {{ t().wgCriticalPath }}: <strong>{{ graph().totalHours }} {{ t().wgHours }}</strong>
           @if (graph().partial) {
@@ -62,6 +81,8 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
                   class="wg-node wg-node-box"
                   [class.critical]="p.node.onCriticalPath"
                   [class.selected]="selectedId() === p.node.id"
+                  [class.lineage]="inLineage(p.node.id) === true"
+                  [class.dim]="inLineage(p.node.id) === false"
                   [attr.data-node-id]="p.node.id"
                   [attr.data-state]="p.node.state"
                   [attr.data-critical]="p.node.onCriticalPath ? 'true' : 'false'"
@@ -72,6 +93,9 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
                   [attr.aria-haspopup]="'dialog'"
                   (click)="openNode(p.node.id, $event)"
                   (keydown)="onNodeKey($event, idx)"
+                  (focus)="focusedId.set(p.node.id)"
+                  (mouseenter)="focusedId.set(p.node.id)"
+                  (mouseleave)="focusedId.set('')"
                 >
                   <span class="wg-node-top">
                     @if (skin() === 'eva-skill-tree') {
@@ -105,6 +129,17 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
               }
             </div>
           </div>
+          @if (shown().stack; as st) {
+            <button
+              type="button"
+              class="wg-btn wg-stack"
+              data-testid="wg-stack"
+              aria-expanded="false"
+              (click)="setViews({ expanded: true })"
+            >
+              {{ stackText(st.count, st.hours) }}
+            </button>
+          }
       }
 
       @if (selectedNode(); as sel) {
@@ -281,6 +316,21 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
       border-radius: 6px;
       cursor: pointer;
       transition: border-color 220ms ease, opacity 220ms ease;
+    }
+    /* Outside the focused step's lineage: dashed and muted, never faded below the theme's text contrast. */
+    .wg-node.dim {
+      border-style: dashed;
+    }
+    .wg-node.dim .wg-node-title,
+    .wg-node.dim .wg-node-id {
+      color: var(--muted);
+    }
+    .wg-node.lineage {
+      border-color: var(--accent);
+      border-width: 2.5px;
+    }
+    .wg-stack {
+      justify-self: start;
     }
     .wg-node.critical {
       border-color: var(--accent);
@@ -544,8 +594,22 @@ export class WorkGraphView {
     source: this.graph,
     computation: (g, prev) => (prev?.value && g.nodes.some((n) => n.id === prev.value) ? prev.value : ''),
   });
+  /** F-164: show done (off by default) and the tail stack, shared between devices through the service. */
+  protected readonly views = signal<{ showDone: boolean; expanded: boolean }>({ showDone: false, expanded: false });
+  protected readonly shown = computed(() => {
+    const pos = new Map(this.order().map((id, i) => [id, i]));
+    const ordered = [...this.graph().nodes].sort(
+      (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
+    );
+    return stackTail(ordered, { ...this.views(), head: 10 });
+  });
+  /** F-164: the focused or hovered step whose lineage is highlighted (the rest dims). */
+  protected readonly focusedId = signal('');
+  private readonly lineageSet = computed(() =>
+    this.focusedId() ? lineage(this.graph().nodes, this.focusedId()) : null,
+  );
   protected readonly layout = computed(() =>
-    layoutWorkGraph(this.graph().nodes, this.graph().edges, this.order(), this.narrow() ? 1 : 4),
+    layoutWorkGraph(this.shown().visible, this.graph().edges, this.order(), this.narrow() ? 1 : 4),
   );
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
 
@@ -553,6 +617,7 @@ export class WorkGraphView {
   private readonly theme = inject(ThemeService);
 
   constructor() {
+    void this.readViews();
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
       const layout = this.layout();
@@ -604,6 +669,34 @@ export class WorkGraphView {
     const at = sel.source.url.lastIndexOf(sel.source.file);
     return at < 0 ? null : sel.source.url.slice(0, at) + file;
   });
+
+  /** True in the focused step's lineage, false outside it, null when no step is focused. */
+  protected inLineage(id: string): boolean | null {
+    const set = this.lineageSet();
+    return set ? set.has(id) : null;
+  }
+
+  protected stackText(count: number, hours: number): string {
+    return this.t().wgStack.replace('{count}', String(count)).replace('{hours}', String(hours));
+  }
+
+  private async readViews(): Promise<void> {
+    try {
+      this.views.set((await this.session.request('live-index/views')) as { showDone: boolean; expanded: boolean });
+    } catch {
+      /* Defaults stay: done hidden, tail folded. */
+    }
+  }
+
+  /** Applied here at once and saved as a change, so two quick clicks never overwrite each other. */
+  protected async setViews(change: Partial<{ showDone: boolean; expanded: boolean }>): Promise<void> {
+    this.views.update((v) => ({ ...v, ...change }));
+    try {
+      await this.session.request('live-index/views', { method: 'PUT', body: JSON.stringify(change) });
+    } catch {
+      /* Kept for this page; the next read shows what the service holds. */
+    }
+  }
 
   protected openNode(id: string, ev: Event): void {
     this.opener = ev.currentTarget as HTMLElement | null;
@@ -658,6 +751,10 @@ export class WorkGraphView {
   }
 
   protected onNodeKey(ev: KeyboardEvent, idx: number): void {
+    if (ev.key === 'Escape') {
+      this.focusedId.set('');
+      return;
+    }
     const nodes = this.layout().nodes;
     const delta =
       ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0;

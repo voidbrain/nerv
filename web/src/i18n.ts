@@ -264,6 +264,11 @@ export const messages = {
     liOrderNeedsCoordinator:
       'Bozza salvata, ma non ancora inviabile: {refs} non sono nel file dell’ordine e il riordino del Coordinator per ora sposta solo le voci che ci sono già. Serve l’aggiornamento del Coordinator; la bozza resta.',
     wgOpenExternally: 'Apri su GitHub',
+    wgViews: 'Vista',
+    wgCollapseAll: 'Comprimi tutto',
+    wgExpandAll: 'Espandi tutto',
+    wgShowDone: 'Mostra fatti',
+    wgStack: '+ {count} altri · {hours} h',
     wgRecord: 'Scheda',
     wgDocLoading: 'Lettura del documento…',
     wgDocMissing: 'Documento non disponibile qui:',
@@ -623,6 +628,11 @@ export const messages = {
     liOrderNeedsCoordinator:
       'Draft saved, but it cannot be sent yet: {refs} are not in the order file, and the Coordinator’s reorder only moves items already there. It needs the Coordinator update; your draft is kept.',
     wgOpenExternally: 'Open on GitHub',
+    wgViews: 'View',
+    wgCollapseAll: 'Collapse all',
+    wgExpandAll: 'Expand all',
+    wgShowDone: 'Show done',
+    wgStack: '+ {count} more · {hours} h',
     wgRecord: 'Record',
     wgDocLoading: 'Reading the document…',
     wgDocMissing: 'The document is not available here:',

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "parent": "B-198",
+  "id": "B-198-T01",
+  "title": "Windows CI runs two test files at a time; the push-first join waits for the recorded outcome",
+  "goal": "The Windows job stops failing on a different timing-sensitive test each run, with every test proving the same thing",
+  "status": "implemented",
+  "acceptance": [
+    "Failing evidence: the Windows CI runs listed in the record (2026-12-02/03); not reproducible on a fast Mac",
+    "The Windows job runs npm test's exact suite at --test-concurrency=2 (guarded by a test), with longer step and job limits; push-first waits for the recorded push outcome and still requires sent"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".github/workflows/ci.yml",
+    "package.json",
+    "test/windows-ci-script.test.ts",
+    "test/push-first.test.ts",
+    "docs/work/records/B-198.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI (windows)"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: read the CI timings, one script, one workflow change, one test wait. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "prs": [
+    {
+      "pr": 944,
+      "note": "fix"
+    }
+  ]
+}
