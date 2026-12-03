@@ -180,7 +180,7 @@ jobs:
     # B-139: skipped (which satisfies a required check) only on a docs-only PR for which the plan selected no Node work.
     if: needs.plan.outputs.docs_only != 'true' || needs.plan.outputs.unit == 'true'
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 32
     steps:
       - name: Windows scope
         shell: bash
@@ -200,9 +200,11 @@ jobs:
         run: npm run build
       # B-076: a hung suite stops here, before the job limit, and its report (written as tests finish) is kept, so the
       # test that hung is the one after the last line of the report.
+      # B-198: two test files at a time on the Windows runner, not three: with three, process-spawning tests starved
+      # each other and a different timing-sensitive test failed on most runs. Same files, same assertions.
       - if: needs.plan.outputs.full == 'true'
-        run: npm test
-        timeout-minutes: 18
+        run: npm run test:windows-ci
+        timeout-minutes: 24
       # B-118: the slowest files, and any file that started but never finished (the one a stopped run hung in).
       - name: Test file timings
         if: always() && needs.plan.outputs.full == 'true'
