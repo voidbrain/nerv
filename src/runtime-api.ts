@@ -329,6 +329,17 @@ export interface StoreApi {
   /** F-145: the skills store, read-only (names, versions, stages and evaluation numbers). */
   skills?(): SkillOverview[];
   /** F-090-T11: read-only view data for one coding job; undefined when no allowed repository has that job. */
+  /** F-090-T10: the newest coding jobs this service ran. */
+  codingJobList?():
+    import('./coding-job-runner.ts').CodingJobSummary[] | Promise<import('./coding-job-runner.ts').CodingJobSummary[]>;
+  /** F-090-T10: a job's redacted live output after an offset; undefined for an unknown job. */
+  codingJobOutput?(
+    jobId: string,
+    after: number,
+  ):
+    | import('./coding-job-output.ts').OutputRead
+    | undefined
+    | Promise<import('./coding-job-output.ts').OutputRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;

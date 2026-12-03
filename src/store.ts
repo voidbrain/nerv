@@ -235,6 +235,13 @@ export class Store {
     });
     return this.codingJobsValue;
   }
+  /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
+  codingJobList() {
+    return this.codingJobs?.list() ?? [];
+  }
+  codingJobOutput(jobId: string, after: number) {
+    return this.codingJobs?.output(jobId, after);
+  }
   set codingJobs(value: CodingJobs | undefined) {
     this.codingJobsValue = value;
   }

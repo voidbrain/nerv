@@ -4,7 +4,7 @@
   "parent": "F-090",
   "title": "Live job output: a read-only stream on the dashboard",
   "goal": "The owner watches a running job without a terminal",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A bounded, read-only output stream per job (server-sent events) with secrets and tokens redacted; it survives a page reload and ends with the job; works on the phone",
     "Read docs/STYLE-GUIDE.md first; tests for redaction and the bound"
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 h remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
     "reviewed": "2026-12-02",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
@@ -45,6 +45,10 @@
     {
       "pr": 906,
       "note": "plan"
+    },
+    {
+      "pr": 950,
+      "note": "implementation"
     }
   ]
 }

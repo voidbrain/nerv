@@ -122,7 +122,7 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return (worktree, prompt, signal) =>
+  return (worktree, prompt, signal, onOutput) =>
     new Promise((resolve, reject) => {
       // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
       if (platform === 'win32')
@@ -143,8 +143,14 @@ export function createAgentRunner(
       let stdout = '';
       let stderr = '';
       let stopped: string | null = null;
-      child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
-      child.stderr.on('data', (d: Buffer) => (stderr = tail(stderr + d.toString(), 4000)));
+      child.stdout.on('data', (d: Buffer) => {
+        stdout += d.toString();
+        onOutput?.(d.toString());
+      });
+      child.stderr.on('data', (d: Buffer) => {
+        stderr = tail(stderr + d.toString(), 4000);
+        onOutput?.(d.toString());
+      });
       const stop = (why: string) => {
         if (stopped) return;
         stopped = why;

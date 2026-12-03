@@ -89,6 +89,8 @@ export const communicationGraph = [
       'usage.page',
       'usage.cloudSpend',
       'coding.modelLeases',
+      'coding.list',
+      'coding.output',
       'runtime.ping',
       'runtime.doctor',
       'reminders.list',

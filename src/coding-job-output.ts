@@ -1,0 +1,133 @@
+/**
+ * F-090-T10: a coding job's live output (docs/decisions/coding-jobs.md, Stage 2): read-only, bounded to the newest
+ * OUTPUT_BOUND characters, with tokens and secrets redacted before anything is kept. Text is kept by whole lines so a
+ * secret split across two chunks is redacted as one; a reader resumes from the offset it last saw (a page reload).
+ */
+
+/** F-090-T10: one of the newest coding jobs, as the dashboard lists it. */
+export interface CodingJobSummary {
+  jobId: string;
+  repoId: string;
+  agent: string;
+  model: string | null;
+  stepId: string | null;
+  started: string;
+  state: 'running' | 'completed' | 'failed' | 'cancelled';
+}
+
+/** The newest output kept per job, in characters. */
+export const OUTPUT_BOUND = 64 * 1024;
+/** A line with no newline yet is held back up to this long (then redacted and kept as it is). */
+const PENDING_BOUND = 4096;
+
+const SECRET_PATTERNS: RegExp[] = [
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+  /\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}\b/g,
+  /\bAKIA[A-Z0-9]{16}\b/g,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
+  /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
+  /("(?:[a-z_]*(?:token|secret|password|passwd|api_?key|key)[a-z_]*)"\s*:\s*")[^"]+(")/gi,
+  /\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]*\s*[=:]\s*)\S+/g,
+  /\b((?:password|passwd|secret|token|api_?key)\s*[=:]\s*)\S+/gi,
+];
+
+/** Hides tokens, keys and secret values; everything else of the line stays. */
+export function redactOutput(text: string): string {
+  let out = text;
+  for (const pattern of SECRET_PATTERNS)
+    out = out.replace(pattern, (match: string, ...groups: unknown[]) => {
+      const parts = groups.filter((g): g is string => typeof g === 'string');
+      if (parts.length >= 2 && match.startsWith(parts[0]!) && match.endsWith(parts[1]!))
+        return `${parts[0]}[redacted]${parts[1]}`;
+      if (parts.length >= 1 && match.startsWith(parts[0]!) && /^(Bearer|token|Token)$/.test(parts[0]!))
+        return `${parts[0]} [redacted]`;
+      if (parts.length >= 1 && match.startsWith(parts[0]!)) return `${parts[0]}[redacted]`;
+      return '[redacted]';
+    });
+  return out;
+}
+
+export interface OutputRead {
+  /** Text after the offset asked for (or from the oldest kept, when that was dropped). */
+  text: string;
+  /** The offset to resume from. */
+  offset: number;
+  /** Output older than the offset asked for was dropped by the bound. */
+  truncated: boolean;
+  /** The job has ended: nothing more will come. */
+  done: boolean;
+}
+
+export class JobOutput {
+  private kept = '';
+  /** Offset of the first kept character in the job's whole (redacted) output. */
+  private start = 0;
+  private pending = '';
+  private ended = false;
+
+  append(chunk: string): void {
+    if (this.ended) return;
+    this.pending += chunk;
+    const cut = this.pending.lastIndexOf('\n');
+    if (cut >= 0) {
+      this.keep(this.pending.slice(0, cut + 1));
+      this.pending = this.pending.slice(cut + 1);
+    }
+    if (this.pending.length > PENDING_BOUND) {
+      this.keep(this.pending);
+      this.pending = '';
+    }
+  }
+
+  end(): void {
+    if (this.ended) return;
+    if (this.pending) this.keep(this.pending);
+    this.pending = '';
+    this.ended = true;
+  }
+
+  read(after: number): OutputRead {
+    const offset = this.start + this.kept.length;
+    const from = Math.max(after, this.start);
+    return {
+      text: from >= offset ? '' : this.kept.slice(from - this.start),
+      offset,
+      truncated: after < this.start,
+      done: this.ended,
+    };
+  }
+
+  private keep(text: string): void {
+    this.kept += redactOutput(text);
+    if (this.kept.length > OUTPUT_BOUND) {
+      const drop = this.kept.length - OUTPUT_BOUND;
+      this.kept = this.kept.slice(drop);
+      this.start += drop;
+    }
+  }
+}
+
+/** Server-sent events of the output stream, read from any chunking (the dashboard's side). */
+export function readOutputEvents(
+  pending: string,
+  chunk: string,
+): { pending: string; events: { event: string; data: unknown }[] } {
+  let rest = pending + chunk;
+  const events: { event: string; data: unknown }[] = [];
+  let end: number;
+  while ((end = rest.indexOf('\n\n')) >= 0) {
+    const block = rest.slice(0, end).split('\n');
+    rest = rest.slice(end + 2);
+    const event = block.find((l) => l.startsWith('event: '))?.slice(7);
+    const data = block.find((l) => l.startsWith('data: '))?.slice(6);
+    if (!event || data === undefined) continue;
+    try {
+      events.push({ event, data: JSON.parse(data) });
+    } catch {
+      /* a malformed event is skipped */
+    }
+  }
+  if (rest.length > OUTPUT_BOUND * 2) throw new Error('Job output event exceeds bound.');
+  return { pending: rest, events };
+}

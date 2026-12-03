@@ -4,6 +4,7 @@ import { Language } from '../language.ts';
 import { LanguagePanel } from '../language-panel.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
+import { CodingJobsCard } from '../coding-jobs-card.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
@@ -45,7 +46,7 @@ const ACCENT_KEY = {
  */
 @Component({
   selector: 'nerv-dashboard',
-  imports: [RouterLink, SignIn, Panel, BxStat, LiveIndexCard, LanguagePanel, ModelsPanel, ModulesPanel],
+  imports: [RouterLink, SignIn, Panel, BxStat, LiveIndexCard, CodingJobsCard, LanguagePanel, ModelsPanel, ModulesPanel],
   host: { class: 'dash', '[style]': 'theme.tokens()', '[attr.data-theme]': 'theme.choice().theme' },
   template: `
     <header class="dash-head">
@@ -131,6 +132,7 @@ const ACCENT_KEY = {
         @if (modules.shown('coordinator')) {
           <nerv-live-index-card />
         }
+        <nerv-coding-jobs-card />
         <nerv-models-panel />
         <nerv-language-panel />
         <nerv-modules-panel />
