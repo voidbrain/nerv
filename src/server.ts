@@ -642,6 +642,14 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposeOrder(await body(req, 40000)));
+      } else if (req.method === 'GET' && path === '/api/live-index/record') {
+        // F-164-T14: the task panel's record, from any repository, through the index's record_document read grant.
+        if ([...url.searchParams.keys()].some((k) => k !== 'ref')) throw new Error('Unknown record query.');
+        if (!store.liveIndexRecord) {
+          reply(404, { error: 'Records unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexRecord(url.searchParams.get('ref')));
       } else if (req.method === 'GET' && path === '/api/live-index/doc') {
         // F-164: the task panel's Markdown, read only from a configured repository, rendered and sanitised.
         if ([...url.searchParams.keys()].some((k) => k !== 'repo' && k !== 'file'))
