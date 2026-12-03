@@ -43,5 +43,11 @@
   },
   "areas": [
     "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 986,
+      "note": "Planned"
+    }
   ]
 }
