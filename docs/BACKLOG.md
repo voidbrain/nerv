@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 11 | 1 | 12 | 4 |
+| **This week** | 11 | 1 | 13 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 78 | 65 |
+| **Open** | 78 | 66 |
 | **Require Human 🧑** | 18 | 26 |
 
 ### Require Human 🧑
@@ -50,7 +50,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 382.5 h agent + 28.75 h owner across 407 open steps of 78 features and 65 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 385.5 h agent + 28.75 h owner across 409 open steps of 78 features and 66 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2685,6 +2685,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-197"></a>[🐞 B-197](#top)
+
+**The Order tab buried the ranked list under a wall of "Not ranked" steps (done ones included, none rankable), Commit order gave no visible feedback, and dragging showed only a drop line**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Land the PR on green CI; the Coordinator hand-off below is the Coordinator's own work.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-12-03 on F-164's first part (live NERV 139d0fe7): the Order tab shows "Not ranked · 865" as a long plain list of steps first, so the draggable list sits far below and dragging looks gone; done records are listed as unranked; an unranked record cannot be ranked. Ranking needs no category or type first. Same day: (a) Drop the draft sat lower than Commit order; (b) Commit order greyed, then re-enabled with no feedback (its outcome was written in the status line far above the long list, out of sight; no reorder sortie that day); (c) while dragging only a drop line showed, the other rows should move out of the way live. |
+| **Reproduce** | With a solution order that lists few records, open /full → Workshop → Order: every step of every unlisted record is one row above the ranked list. |
+| **Check** | `test/workshop-unranked.test.ts` (committed failing first): unranked work grouped per record, done steps and done records left out, steps and hours counted; newly ranked refs named. `test/sortable-order.browser.mjs`: one folded "Not ranked · N records · M steps · H h" stack above the list, expanded on click, "Add to the end" puts the record into the draft, Commit order then says plainly the Coordinator must accept new records and creates no card; axe; (a) the two buttons share one line; (b) the outcome ("waits for your approval card", the Coordinator message) and, when disabled, "Nothing to commit" appear right beside Commit order; (c) a pointer drag slides the passed rows by the row's height (`gapShifts`, `test/sortable-list.test.ts`) and they return on cancel or drop. |
+| **Coordinator hand-off** | The Coordinator's reorder job (`tools/reorder.mjs` propose) refuses any ref its order file does not list ("unknown item"). Request for the Coordinator backlog: let propose accept new refs (records or steps of known repositories, not yet in the file) at the given positions, keeping the base and dependency checks. Until it lands, NERV keeps the draft and Commit order explains that newly ranked records need the Coordinator update. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-197-t01"></a>B-197-T01 — Fold unranked work into one stack per record and let the owner rank it into the draft | 1 h | 0 h | 0 h | Implemented; verification pending |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-197.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#941](https://github.com/voidbrain/nerv/pull/941) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
 ### <a id="b-136"></a>[🐞 B-136](#top)
 
 **`nerv chat` gets an "(invalid reply)" from the planner before every answer**
@@ -4670,7 +4709,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 24 h agent + 0.5 h owner | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 27 h agent + 0.5 h owner | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-164-T03 (data from the coordinator and the harness).
 
@@ -4686,7 +4725,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-164-t01"></a>F-164-T01 — Design: categories, areas, priority on the graph, in progress, views | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | — | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟡 Medium | <a id="f-164-t03"></a>F-164-T03 — Data: category, area and in-progress per step, from the coordinator | 2 h | 0 h | 2 h | Planned | — | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T08](#f-164-t08), [F-164-T10](#f-164-t10) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
-| 🟡 Medium | <a id="f-164-t04"></a>F-164-T04 — Select several steps on the graph and prioritise them | 3 h | 0 h | 3 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09), [F-164-T12](#f-164-t12) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| 🟡 Medium | <a id="f-164-t04"></a>F-164-T04 — Select several steps on the graph and prioritise them | 3 h | 0 h | 3 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09), [F-164-T12](#f-164-t12), [F-164-T13](#f-164-t13) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟡 Medium | <a id="f-164-t05"></a>F-164-T05 — Show the steps being worked on | 1.5 h | 0 h | 1.5 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟡 Medium | <a id="f-164-t06"></a>F-164-T06 — Collapsible columns and lanes with a recap | 2 h | 0 h | 2 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟡 Medium | <a id="f-164-t07"></a>F-164-T07 — Critical path as a tree of cards, with blocked parts compacted | 3 h | 0 h | 3 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
@@ -4695,7 +4734,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-164-t11"></a>F-164-T11 — Proposals in the panel: Accept, Decline, Inspect more | 3 h | 0 h | 3 h | Planned | [F-164-T10](#f-164-t10) | [F-164-T09](#f-164-t09) | — |
 | 🟡 Medium | <a id="f-164-t12"></a>F-164-T12 — Assignment, parallel queues, Parked and "I'm on it" | 4 h | 0 h | 4 h | Planned | [F-164-T04](#f-164-t04) | [F-164-T09](#f-164-t09) | — |
 | 🟢 Small | <a id="f-164-t09"></a>F-164-T09 — Owner: Workshop v2 check on the Mac and the phone | — | 0 h | 0.5 h owner | Planned | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T08](#f-164-t08), [F-164-T10](#f-164-t10), [F-164-T11](#f-164-t11), [F-164-T12](#f-164-t12) | — | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
-| 🟣 Very large | **Total** | 24 h (10 of 12 steps) | 0 h (0 of 12 steps recorded) | 24 h agent + 0.5 h owner | 1 of 12 completed | | | |
+| 🟡 Medium | <a id="f-164-t13"></a>F-164-T13 — Bulk edit a selection, lasso selection and Shift-click ranges on the graph | 3 h | 0 h | 3 h | Planned | [F-164-T04](#f-164-t04) | — | — |
+| 🟣 Very large | **Total** | 27 h (11 of 13 steps) | 0 h (0 of 13 steps recorded) | 27 h agent + 0.5 h owner | 1 of 13 completed | | | |
 
 <details><summary>Done steps (1)</summary>
 
