@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 437 h agent + 30.5 h owner across 437 open steps of 79 features and 69 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 438 h agent + 30.5 h owner across 437 open steps of 79 features and 69 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6017,7 +6017,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 11 h agent + 0.5 h owner | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 12 h agent + 0.5 h owner | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-170-T01 — Design: forecast model, speed, owner sessions, baseline (Planned).
 
@@ -6031,12 +6031,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-170-t01"></a>F-170-T01 — Design: forecast model, speed, owner sessions, baseline | 2 h | 0 h | 2 h | Planned | — | [F-170-T02](#f-170-t02) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 |
-| 🟡 Medium | <a id="f-170-t02"></a>F-170-T02 — Forecast and timeline view | 4 h | 0 h | 4 h | Planned | [F-170-T01](#f-170-t01) | [F-170-T03](#f-170-t03), [F-170-T04](#f-170-t04) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #973](https://github.com/voidbrain/nerv/pull/973) Step bars and area rows; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 |
+| 🟡 Medium | <a id="f-170-t01"></a>F-170-T01 — Design: forecast model, speed, owner sessions, baseline | 2.5 h | 0 h | 2.5 h | Planned | — | [F-170-T02](#f-170-t02) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #977](https://github.com/voidbrain/nerv/pull/977) Capacity per provider |
+| 🔴 Large | <a id="f-170-t02"></a>F-170-T02 — Forecast and timeline view | 4.5 h | 0 h | 4.5 h | Planned | [F-170-T01](#f-170-t01) | [F-170-T03](#f-170-t03), [F-170-T04](#f-170-t04) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #973](https://github.com/voidbrain/nerv/pull/973) Step bars and area rows; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #977](https://github.com/voidbrain/nerv/pull/977) Capacity per provider |
 | 🟡 Medium | <a id="f-170-t03"></a>F-170-T03 — Owner check sessions and night slots | 3 h | 0 h | 3 h | Planned | [F-170-T02](#f-170-t02) | [F-170-T05](#f-170-t05) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #965](https://github.com/voidbrain/nerv/pull/965) |
 | 🟡 Medium | <a id="f-170-t04"></a>F-170-T04 — Baseline and plan-versus-actual view | 2 h | 0 h | 2 h | Planned | [F-170-T02](#f-170-t02) | [F-170-T05](#f-170-t05) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
 | 🟢 Small | <a id="f-170-t05"></a>F-170-T05 — Owner: use the forecast for a week | — | 0 h | 0.5 h owner | Planned | [F-170-T03](#f-170-t03), [F-170-T04](#f-170-t04) | — | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
-| 🟣 Very large | **Total** | 11 h (4 of 5 steps) | 0 h (0 of 5 steps recorded) | 11 h agent + 0.5 h owner | 0 of 5 completed | | | | |
+| 🟣 Very large | **Total** | 12 h (4 of 5 steps) | 0 h (0 of 5 steps recorded) | 12 h agent + 0.5 h owner | 0 of 5 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6045,7 +6045,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-170-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 · F-170-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #973](https://github.com/voidbrain/nerv/pull/973) Step bars and area rows; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 · F-170-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #965](https://github.com/voidbrain/nerv/pull/965) · F-170-T04: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-170-T05: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
+| PR / evidence | Steps: F-170-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #977](https://github.com/voidbrain/nerv/pull/977) Capacity per provider · F-170-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #973](https://github.com/voidbrain/nerv/pull/973) Step bars and area rows; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #977](https://github.com/voidbrain/nerv/pull/977) Capacity per provider · F-170-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #965](https://github.com/voidbrain/nerv/pull/965) · F-170-T04: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-170-T05: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
