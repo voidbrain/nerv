@@ -96,7 +96,7 @@
     "@angular/router": "22.3.2",
     "@angular/service-worker": "22.3.2",
     "@anthropic-ai/sdk": "1.8.0",
-    "@voidbrain/bricks": "0.6.0",
+    "@voidbrain/bricks": "0.7.1",
     "ajv": "8.20.0",
     "rxjs": "7.8.2",
     "tslib": "2.9.1",
