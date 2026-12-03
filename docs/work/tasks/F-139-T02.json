@@ -37,5 +37,8 @@
     "ownerHours": 1.5,
     "ownerKind": "procedure"
   },
-  "prs": []
+  "prs": [],
+  "areas": [
+    "security"
+  ]
 }

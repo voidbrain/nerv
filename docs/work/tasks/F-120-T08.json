@@ -45,5 +45,8 @@
       "pr": 803,
       "note": "opened: stress and browser rerun"
     }
+  ],
+  "areas": [
+    "gauntlet-coverage"
   ]
 }

@@ -35,5 +35,8 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md#read-in-the-app-not-tapped-b-149-t03"
+  "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md#read-in-the-app-not-tapped-b-149-t03",
+  "areas": [
+    "companion-and-phone"
+  ]
 }

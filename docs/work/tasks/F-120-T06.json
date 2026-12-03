@@ -44,5 +44,8 @@
       "pr": 803,
       "note": "opened: sketch cases moved from F-120-T04"
     }
+  ],
+  "areas": [
+    "gauntlet-coverage"
   ]
 }

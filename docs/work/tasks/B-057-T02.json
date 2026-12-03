@@ -37,5 +37,8 @@
     "estimateAgentHours": 0,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/acceptance/companion-live-checks.md#part-d--changed-certificate-and-stopped-profile-recovery-b-057-t02-f-081-t01"
+  "ownerLink": "docs/acceptance/companion-live-checks.md#part-d--changed-certificate-and-stopped-profile-recovery-b-057-t02-f-081-t01",
+  "areas": [
+    "companion-and-phone"
+  ]
 }

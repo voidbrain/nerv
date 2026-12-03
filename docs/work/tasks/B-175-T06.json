@@ -37,7 +37,10 @@
     "basis": "Re-estimated 2026-11-26: the guide moved to B-175-T05; one CLI flag and one panel marker remain. Not a measurement.",
     "reviewed": "2026-11-26",
     "agentHours": 0,
-    "baselineAgentHours": 1.0,
-    "estimateAgentHours": 1.0
-  }
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "assistant-skills"
+  ]
 }

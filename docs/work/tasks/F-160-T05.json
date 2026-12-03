@@ -46,5 +46,8 @@
       "note": "plan"
     }
   ],
-  "ownerLink": "docs/acceptance/f160-work-graph.md"
+  "ownerLink": "docs/acceptance/f160-work-graph.md",
+  "areas": [
+    "backlog-integration"
+  ]
 }

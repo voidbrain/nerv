@@ -45,5 +45,8 @@
       "pr": 589,
       "note": "implementation"
     }
+  ],
+  "areas": [
+    "updates-and-reliability"
   ]
 }

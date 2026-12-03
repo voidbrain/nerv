@@ -60,5 +60,8 @@
       "pr": 872,
       "note": "tick check"
     }
+  ],
+  "areas": [
+    "ci-and-tests"
   ]
 }

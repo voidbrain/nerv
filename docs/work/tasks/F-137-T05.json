@@ -34,5 +34,8 @@
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
-  "prs": []
+  "prs": [],
+  "areas": [
+    "security"
+  ]
 }

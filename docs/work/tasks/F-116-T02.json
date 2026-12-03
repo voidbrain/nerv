@@ -36,5 +36,8 @@
     "ownerHours": 0.25,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0
-  }
+  },
+  "areas": [
+    "multi-node"
+  ]
 }

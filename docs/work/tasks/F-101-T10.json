@@ -70,5 +70,8 @@
       "pr": 802,
       "note": "prerequisites"
     }
+  ],
+  "areas": [
+    "fpv"
   ]
 }

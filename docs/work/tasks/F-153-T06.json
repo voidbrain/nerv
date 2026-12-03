@@ -47,5 +47,8 @@
       "pr": 899,
       "note": "grover-dose 1.2.0 package (ready for night rerun)"
     }
+  ],
+  "areas": [
+    "grover-alerts"
   ]
 }

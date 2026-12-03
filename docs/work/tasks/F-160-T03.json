@@ -51,5 +51,8 @@
       "pr": 886,
       "note": "plan"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }

@@ -48,5 +48,8 @@
       "pr": 956,
       "note": "implemented"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }

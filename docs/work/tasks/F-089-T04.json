@@ -46,5 +46,8 @@
       "pr": 686,
       "note": "implementation"
     }
+  ],
+  "areas": [
+    "assistant-skills"
   ]
 }

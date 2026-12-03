@@ -37,5 +37,8 @@
     "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4
-  }
+  },
+  "areas": [
+    "ci-and-tests"
+  ]
 }

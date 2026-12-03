@@ -58,5 +58,8 @@
       "pr": 570,
       "note": "job user; CI pending"
     }
+  ],
+  "areas": [
+    "coding-agents"
   ]
 }

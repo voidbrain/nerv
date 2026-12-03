@@ -49,5 +49,8 @@
       "pr": 964,
       "note": "adapter comparison"
     }
+  ],
+  "areas": [
+    "coding-agents"
   ]
 }

@@ -52,5 +52,8 @@
       "pr": 902,
       "note": "T01"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }

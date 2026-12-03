@@ -36,5 +36,8 @@
     "reviewed": "2026-12-02",
     "ownerHours": 0.5,
     "ownerKind": "procedure"
-  }
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

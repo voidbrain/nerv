@@ -47,5 +47,8 @@
     "ownerKind": "procedure",
     "baselineAgentHours": 0,
     "estimateAgentHours": 0
-  }
+  },
+  "areas": [
+    "multi-node"
+  ]
 }

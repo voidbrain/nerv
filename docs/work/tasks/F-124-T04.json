@@ -42,5 +42,8 @@
     "agentHours": 6,
     "baselineAgentHours": 6,
     "estimateAgentHours": 6
-  }
+  },
+  "areas": [
+    "companion-and-phone"
+  ]
 }

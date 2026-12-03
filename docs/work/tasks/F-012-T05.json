@@ -41,5 +41,8 @@
     "ownerHours": 0.5,
     "agentHours": 0,
     "ownerKind": "procedure"
-  }
+  },
+  "areas": [
+    "coding-agents"
+  ]
 }
