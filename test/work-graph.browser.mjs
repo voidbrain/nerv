@@ -14,7 +14,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
-import { readLiveIndex, readLiveIndexGraph } from '../src/runtime-tools.ts';
+import { readLiveIndex, readLiveIndexGraph, readLiveIndexRecord } from '../src/runtime-tools.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
@@ -42,6 +42,12 @@ const TOOLS = [
     name: 'work_graph',
     description: 'Dependency graph of open work across repositories.',
     inputSchema: { type: 'object', properties: { repo: STR, lane: STR, area: STR, target: STR } },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'record_document',
+    description: "One record's Markdown or one step's JSON by repo:ID.",
+    inputSchema: { type: 'object', properties: { ref: STR }, required: ['ref'] },
     annotations: READ_ONLY,
   },
 ];
@@ -193,7 +199,26 @@ function fakeIndex() {
       const name = m.params.name;
       const args = m.params.arguments ?? {};
       let a;
-      if (name === 'work_graph') {
+      if (name === 'record_document') {
+        // F-164-T14: the record comes from the index, also for a repository with no checkout on this Mac.
+        const text =
+          args.ref === 'alpha:F-001'
+            ? '# Sample record\n\n- first point\n\n<b>raw</b> see [the plan](../../plan.md)\n'
+            : `# Record ${args.ref}\n`;
+        a = {
+          version: 1,
+          snapshot: SNAPSHOT,
+          unknown: [],
+          ref: args.ref,
+          document: {
+            kind: 'record',
+            format: 'markdown',
+            text,
+            truncated: args.ref === 'alpha:F-001',
+            source: src('alpha', 'docs/work/records/F-001.md'),
+          },
+        };
+      } else if (name === 'work_graph') {
         let nodes = GRAPH.nodes;
         if (args.repo) nodes = nodes.filter((n) => n.repo === args.repo);
         if (args.area) nodes = nodes.filter((n) => n.areas.includes(args.area));
@@ -247,13 +272,10 @@ test(
     const root = mkdtempSync(join(tmpdir(), 'nerv-wg-web-'));
     const home = mkdtempSync(join(tmpdir(), 'nerv-wg-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
-    // F-164: a configured checkout of alpha, so the task panel renders the step's record inside NERV.
+    // F-164: a configured checkout of alpha for the documents a record links to; F-164-T14: the record itself comes
+    // from the index's record_document (no record file in the checkout).
     const alpha = join(home, 'alpha');
-    mkdirSync(join(alpha, 'docs/work/records'), { recursive: true });
-    writeFileSync(
-      join(alpha, 'docs/work/records/F-001.md'),
-      '# Sample record\n\n- first point\n\n<b>raw</b> see [the plan](../../plan.md)\n',
-    );
+    mkdirSync(join(alpha, 'docs'), { recursive: true });
     writeFileSync(join(alpha, 'docs/plan.md'), '# The plan\n');
     const index = /** @type {import('node:http').Server} */ (await fakeIndex());
     const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (index.address()).port}/mcp`;
@@ -277,6 +299,7 @@ test(
     const store = Object.assign(new Store(':memory:', undefined, { home }), {
       liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
+      liveIndexRecord: (ref) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
     });
     const token = 't'.repeat(32);
     const api = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -345,6 +368,10 @@ test(
           'Sample record',
         );
         assert.equal(await evaluate(`document.querySelector('[data-testid="wg-doc-body"] b')`), null);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-doc-truncated"]').textContent`),
+          /24,000/,
+        );
         assert.equal(
           await evaluate(`document.querySelector('[data-testid="wg-doc-external"]').href`),
           'https://github.com/example/alpha/blob/abc1234/docs/work/records/F-001.md',
@@ -553,6 +580,7 @@ test(
     const store = Object.assign(new Store(':memory:'), {
       liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
+      liveIndexRecord: (ref) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
     });
     const token = 't'.repeat(32);
     const api = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
