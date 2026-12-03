@@ -30,6 +30,14 @@ export class ModelBudgetCancelledError extends Error {
   }
 }
 
+/** F-090-T14: every slot of a local model is held by a coding job (OpenCode talks to Ollama directly). */
+export class ModelBusyError extends Error {
+  constructor(model: string) {
+    super(`The local model ${model} is busy with a coding job; ask again when the job ends, or use another model.`);
+    this.name = 'ModelBusyError';
+  }
+}
+
 interface BudgetWaiter {
   resolve: (lease: ModelLease) => void;
   reject: (reason: unknown) => void;
@@ -46,6 +54,8 @@ export class ModelBudget {
   private perModel: Record<string, number>;
   private readonly active = new Map<string, number>();
   private readonly queues = new Map<string, BudgetWaiter[]>();
+  /** F-090-T14: slots held outside this process (coding jobs on a local model), as last reported. */
+  private readonly reserved = new Map<string, number>();
 
   constructor(concurrency?: ModelConcurrency) {
     this.defaultLimit = concurrency?.default ?? DEFAULT_MODEL_CONCURRENCY;
@@ -64,12 +74,16 @@ export class ModelBudget {
     return this.perModel[model] ?? this.defaultLimit;
   }
 
-  acquire(model: string, signal?: AbortSignal): Promise<ModelLease> {
+  /** `reserved`: slots of this model held outside the process (F-090-T14); all of them held refuses at once. */
+  acquire(model: string, signal?: AbortSignal, reserved = 0): Promise<ModelLease> {
     if (signal?.aborted) {
       return Promise.reject(new ModelBudgetCancelledError());
     }
+    if (reserved > 0) this.reserved.set(model, reserved);
+    else this.reserved.delete(model);
+    if (reserved >= this.limitFor(model)) return Promise.reject(new ModelBusyError(model));
     const current = this.active.get(model) ?? 0;
-    const limit = this.limitFor(model);
+    const limit = this.limitFor(model) - reserved;
     if (current < limit) {
       this.active.set(model, current + 1);
       return Promise.resolve(this.createLease(model));
@@ -136,7 +150,7 @@ export class ModelBudget {
   private drain(model: string): void {
     const queue = this.queues.get(model);
     if (!queue?.length) return;
-    const limit = this.limitFor(model);
+    const limit = this.limitFor(model) - (this.reserved.get(model) ?? 0);
     while (queue.length > 0 && (this.active.get(model) ?? 0) < limit) {
       const waiter = queue.shift();
       if (!waiter) break;

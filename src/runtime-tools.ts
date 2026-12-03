@@ -33,7 +33,16 @@ export async function callModelWithUsage(options: {
   const id = (await options.nervous.call('usage.begin', { operation: options.method })) as string;
   // F-156: the month's estimated cloud spend goes with the call; the brain refuses a cloud call over the limit.
   const cloudSpend = (await options.nervous.call('usage.cloudSpend', { since: monthStart(new Date()) })) as CloudSpend;
-  const reply = (await options.brain.call(options.method, { ...options.params, cloudSpend }, options.timeoutMs)) as {
+  // F-090-T14: local model slots held by coding jobs (OpenCode talks to Ollama directly), counted by the brain.
+  const codingLeases = (await options.nervous.call('coding.modelLeases', {}).catch(() => ({}))) as Record<
+    string,
+    number
+  >;
+  const reply = (await options.brain.call(
+    options.method,
+    { ...options.params, cloudSpend, codingLeases },
+    options.timeoutMs,
+  )) as {
     value?: unknown;
     failure?: string;
     accounting?: UsageObservation | null;

@@ -5,7 +5,11 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import { cloudBudgetRefusal, type CloudSpend } from './cloud-budget.ts';
 import { cloudAllows, cloudStepInput, cloudTurns } from './cloud-privacy.ts';
-const accounting = new AsyncLocalStorage<{ observation: UsageObservation | null; cloudSpend?: CloudSpend }>();
+const accounting = new AsyncLocalStorage<{
+  observation: UsageObservation | null;
+  cloudSpend?: CloudSpend;
+  codingLeases?: Record<string, number>;
+}>();
 // F-148-T02: who a model call thinks for (pilot, role, sortie); run() adds the model and marks the call in `thinking`.
 const thinkingFor = new AsyncLocalStorage<Omit<ThinkingStart, 'model'>>();
 import { connect } from 'node:net';
@@ -28,7 +32,7 @@ import {
   type RouteName,
 } from './model.ts';
 import { RouteWatch, describeChange, type RouteChange } from './route-health.ts';
-import { ModelBudget, routeConcurrency } from './model-budget.ts';
+import { ModelBudget, ModelBusyError, routeConcurrency } from './model-budget.ts';
 import { casperAsk, parseCasper, type CasperInput } from './casper.ts';
 import {
   consultantAsk,
@@ -125,7 +129,15 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
     route === 'cloud' && m.cloud && cloudBudgetRefusal(m.cloud, accounting.getStore()?.cloudSpend, prices);
   if (refusal) throw new ModelError(refusal);
   const modelName = route === 'local' ? m.local?.model : m.cloud?.model;
-  const lease = modelName ? await modelBudget.acquire(modelName) : undefined;
+  // F-090-T14: slots of a local model held by coding jobs are taken; all of them held tells the caller at once.
+  const held = route === 'local' && modelName ? (accounting.getStore()?.codingLeases?.[modelName] ?? 0) : 0;
+  let lease;
+  try {
+    lease = modelName ? await modelBudget.acquire(modelName, undefined, held) : undefined;
+  } catch (e) {
+    if (e instanceof ModelBusyError) throw new ModelError(e.message);
+    throw e;
+  }
   // Marked once the model's turn comes (waiting for a free slot is not thinking); the finally clears it however it ends.
   const who = thinkingFor.getStore();
   const mark = who ? thinking.begin({ ...who, model: (modelName ?? '').slice(0, 100) }) : undefined;
@@ -189,10 +201,18 @@ process.on('message', (value: unknown) => {
       'consultant.advise',
       'instrumentality.digest',
     ].includes(method);
-    const context: { observation: UsageObservation | null; cloudSpend?: CloudSpend } = { observation: null };
+    const context: {
+      observation: UsageObservation | null;
+      cloudSpend?: CloudSpend;
+      codingLeases?: Record<string, number>;
+    } = { observation: null };
     if ('cloudSpend' in params) {
       context.cloudSpend = params.cloudSpend as CloudSpend;
       delete params.cloudSpend;
+    }
+    if ('codingLeases' in params) {
+      context.codingLeases = params.codingLeases as Record<string, number>;
+      delete params.codingLeases;
     }
     const execute = async () => {
       if (method === 'runtime.ping')
