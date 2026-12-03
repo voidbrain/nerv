@@ -20,6 +20,7 @@ import type { ProcessClient } from './process-client.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
 import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
+import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 
 export async function callModelWithUsage(options: {
   home?: string;
@@ -383,4 +384,50 @@ export async function readLiveIndexRecord(
   if (!doc) return { state: 'missing', reason: `the live index has no ${ref}` };
   const markdown = doc.format === 'json' ? '```json\n' + doc.text + '\n```\n' : doc.text;
   return { state: 'ready', html: renderMarkdown(markdown), truncated: doc.truncated };
+}
+
+/**
+ * F-164-T15: the solution order from the live index's `solution_order` (coordinator:F-032) through its read grant, with
+ * the base a reorder is proposed against; the coordinator checkout is no longer read for display.
+ */
+export async function readLiveIndexOrder(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+}): Promise<SolutionOrderView> {
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'solution_order');
+  if (server?.off) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is switched off in NERV's tools` };
+  if (!server || !grant)
+    return {
+      state: 'not-set-up',
+      commands: [
+        ...(server ? [] : [`nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL}`]),
+        `nerv tools grant ${LIVE_INDEX_SERVER}/solution_order`,
+      ],
+    };
+  if (!isHttpServer(server)) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is not registered by its URL` };
+  if (grant.effect !== 'read')
+    return {
+      state: 'failed',
+      reason: `solution_order is granted as ${grant.effect}; the order is read only through a read grant (nerv tools revoke, then nerv tools grant)`,
+    };
+  try {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'solution_order', args: {}, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+      error?: string;
+      structured?: unknown;
+    };
+    if (out.error) throw new Error(out.error);
+    if (out.structured === undefined) throw new Error('solution_order sent no structured answer');
+    return { state: 'ready', ...readLiveIndexOrderAnswer(out.structured) };
+  } catch (e) {
+    return { state: 'failed', reason: (e instanceof Error ? e.message : 'The order could not be read.').slice(0, 300) };
+  }
 }
