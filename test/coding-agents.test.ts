@@ -187,6 +187,31 @@ describe('F-090-T06 coding agent adapters', () => {
     );
   });
 
+  it(
+    'B-199: finds the agent in a known user tool folder when the service PATH lacks it; a missing agent stays a setup message',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-b199-home-'));
+      const work = mkdtempSync(join(tmpdir(), 'nerv-b199-work-'));
+      try {
+        const env = { PATH: '/usr/bin:/bin', HOME: home };
+        await assert.rejects(
+          createAgentRunner('codex', { timeoutMs: 10000, env })(work, 'p', new AbortController().signal),
+          /^Error: setup: codex is not installed or not on PATH \(codex\)$/,
+        );
+        const bin = join(home, '.local', 'bin');
+        (await import('node:fs')).mkdirSync(bin, { recursive: true });
+        writeFileSync(join(bin, 'codex'), '#!/bin/sh\necho \'{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}\'\n');
+        chmodSync(join(bin, 'codex'), 0o755);
+        const out = await createAgentRunner('codex', { timeoutMs: 10000, env })(work, 'p', new AbortController().signal);
+        assert.equal(out.testPassed, true, out.testSummary);
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+        rmSync(work, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('refuses to run on Windows with a named setup error', async () => {
     await assert.rejects(
       createAgentRunner('claude', { timeoutMs: 1000 }, 'win32')('/w', 'p', new AbortController().signal),

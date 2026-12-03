@@ -152,3 +152,27 @@ describe('F-090-T08 the join: a chat phrase reaches the brain and comes back as 
     }
   });
 });
+
+describe('B-200 a coding job for a repository outside codingRepos makes no card', () => {
+  it('refuses before the card and names the config field; an allowlisted repository still gets its card', async () => {
+    const { writeFileSync } = await import('node:fs');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-b200-'));
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ codingRepos: [{ id: 'nerv', localPath: home, defaultBranch: 'main' }] }),
+    );
+    const store = new Store(join(home, 'nerv.db'), undefined, { home });
+    try {
+      const proposal = (repoId: string) => ({
+        tool: 'coding.start_job',
+        stage: 'production' as const,
+        args: codingJobArgs({ repoId, stepId: 'F-153-T06', agent: 'codex' }),
+      });
+      await assert.rejects(store.prepareProposal(proposal('other')), /"other".*codingRepos.*config\.json/);
+      assert.deepEqual(await store.prepareProposal(proposal('nerv')), proposal('nerv'));
+    } finally {
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
