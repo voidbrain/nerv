@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-164-T16",
+  "parent": "F-164",
+  "title": "The reorder job writes the order as JSON",
+  "goal": "Reorders land in docs/solution-order.json",
+  "status": "planned",
+  "acceptance": [
+    "The reorder job reads and writes the coordinator order JSON (project-harness:F-124 schema) instead of the Markdown list; pending notes kept; tests committed failing first"
+  ],
+  "dependsOn": [
+    "coordinator:F-032-T04"
+  ],
+  "resources": [
+    "src/solution-order.ts",
+    "src/solution-order-job.ts",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  }
+}
