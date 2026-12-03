@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-173-T02",
+  "parent": "F-173",
+  "title": "An agent asks and waits: a question on its step, answered in the inbox",
+  "goal": "Agents wait for the owner instead of stopping or guessing",
+  "status": "planned",
+  "acceptance": [
+    "A coding job (and Misato) can post a question tied to its step and wait; the question shows in the inbox and Your turn with the step; the owner answers in NERV (or Telegram); the job resumes with the answer; an answer given before the wait counts; a timeout ends the wait with a recorded reason",
+    "A night run that hits a question parks that step and goes on with the next; the morning answer resumes it",
+    "Owner 2026-12-03 (\"all 4 ideas\", from vercel/board)",
+    "Tests committed failing first; a join test across the job, the inbox and the resume"
+  ],
+  "dependsOn": [
+    "F-173-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 979,
+      "note": "Planned"
+    }
+  ]
+}
