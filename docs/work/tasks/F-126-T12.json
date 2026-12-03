@@ -43,5 +43,11 @@
   },
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 984,
+      "note": "Owner decision and plan"
+    }
   ]
 }
