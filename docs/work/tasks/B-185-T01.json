@@ -4,7 +4,7 @@
   "parent": "B-185",
   "title": "Find why the staged read-only node copy does not execute on darwin and fix it",
   "goal": "The staged EVA-job runtime runs on macOS, keeping the read-only guarantee",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/eva-job-user.test.ts passes on darwin (the staged node prints 2), or the environmental cause is identified and the staging or the test is corrected with the reason recorded",
     "The read-only guarantee the test asserts is unchanged; a failing test is committed first if the fix changes code"
@@ -29,9 +29,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "One staging path and one darwin-only test. Estimated 2026-12-01. Not a measurement. 2026-12-02: implemented — stage libnode beside the runtime node copy (src/eva-job-user.ts); the existing regression test/eva-job-user.test.ts passes unedited.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "One staging path and one darwin-only test. Estimated 2026-12-01. Not a measurement. 2026-12-02: implemented — stage libnode beside the runtime node copy (src/eva-job-user.ts); the existing regression test/eva-job-user.test.ts passes unedited. Closed 2026-12-03 in reconciliation after #903 merged on green CI.",
+    "reviewed": "2026-12-03",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1

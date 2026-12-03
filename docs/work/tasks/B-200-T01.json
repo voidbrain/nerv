@@ -4,7 +4,7 @@
   "id": "B-200-T01",
   "title": "coding.start_job checks codingRepos before its card",
   "goal": "No coding job for a repository outside codingRepos made an approval card that could only fail any more",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails without the fix",
     "`test/coding-job-start.test.ts` (B-200): the proposal is refused before the card with a message naming codingRepos in config.json; an allowlisted repository still passes. The check is in `Store.prepareProposal`, which both the CLI (`/api/actions`) and the chat plan go through before the gate."
@@ -28,12 +28,17 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-03 in reconciliation after #954 merged on green CI.",
     "reviewed": "2026-12-03",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
-  "prs": [{ "pr": 954, "note": "fix" }]
+  "prs": [
+    {
+      "pr": 954,
+      "note": "fix"
+    }
+  ]
 }

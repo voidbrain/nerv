@@ -4,7 +4,7 @@
   "parent": "B-196",
   "title": "PR commands find gh in known tool folders; a missing gh is a plain message",
   "goal": "An approved reorder or coding-job PR opens from a service whose PATH lacks Homebrew",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed failing test first; the fix never edits that test to pass",
     "gh found in a known tool folder missing from PATH; a missing gh gives a plain setup message, never ENOENT"
@@ -31,11 +31,17 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-03 in reconciliation after #939 merged on green CI.",
     "reviewed": "2026-12-03",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
-  }
+  },
+  "prs": [
+    {
+      "pr": 939,
+      "note": "merged green"
+    }
+  ]
 }

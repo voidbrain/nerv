@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Upgrade NERV's Angular 22.2.6 → 22.3+ and consume @voidbrain/bricks",
   "goal": "The workspace runs Angular 22.3 or later and imports @voidbrain/bricks 0.6.0 (tokens, themes, components, surfaces), so the migrated sections are built from bricks rather than copies",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Every @angular/* package and the Angular CLI and build tooling are on one 22.3.x or later version (bricks declares peers @angular/core and @angular/common ^22.3.0); package-lock updated with npm ci clean",
     "@voidbrain/bricks 0.6.0 is a pinned dependency; the workspace imports its tokens and themes, and one existing component renders through a bricks component with no visible change",
@@ -40,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-26: a minor Angular update with ng update, one pinned package, its tokens and themes wired into styles.css, one component swapped as the proof, the style guide line. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: a minor Angular update with ng update, one pinned package, its tokens and themes wired into styles.css, one component swapped as the proof, the style guide line. Not a measurement. Closed 2026-12-03 in reconciliation after #919 merged on green CI.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

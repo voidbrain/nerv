@@ -4,7 +4,7 @@
   "id": "B-199-T01",
   "title": "Agent spawns search NERV's node, the service PATH and the known tool folders, user-level ones included",
   "goal": "No coding job from the launchd service cannot find codex, claude or opencode any more",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails without the fix",
     "`test/coding-agents.test.ts` (B-199): the runner, from that PATH, finds codex in `~/.local/bin` of the environment's HOME; a missing agent stays the plain setup message. The agent spawn uses `gitCommandEnv`: NERV's node, the service PATH, then the known folders, now with `~/.local/bin` and `~/.opencode/bin`."
@@ -29,12 +29,17 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-03 in reconciliation after #954 merged on green CI.",
     "reviewed": "2026-12-03",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
-  "prs": [{ "pr": 954, "note": "fix" }]
+  "prs": [
+    {
+      "pr": 954,
+      "note": "fix"
+    }
+  ]
 }
