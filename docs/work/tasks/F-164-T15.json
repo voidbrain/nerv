@@ -45,5 +45,11 @@
   },
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 978,
+      "note": "Implemented"
+    }
   ]
 }
