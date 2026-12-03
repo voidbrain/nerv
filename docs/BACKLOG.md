@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 15 | 1 | 21 | 8 |
+| **This week** | 16 | 1 | 21 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 82 | 70 |
+| **Open** | 83 | 70 |
 | **Require Human 🧑** | 18 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 493.25 h agent + 31 h owner across 464 open steps of 82 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 494.25 h agent + 31 h owner across 465 open steps of 83 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5099,6 +5099,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-176"></a>[✨ F-176](#top)
+
+**`nerv tools` lists tools by name**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-176-T01 — nerv tools: tools sorted by name within each server, servers in a fixed order (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat ("alphabetical order?", then "proposal y"): `nerv tools` lists each server's tools in the order the server defines them, so a tool is hard to find (coordinator's runway and project_health sit between solution_order and solution_areas). |
+| **Reproduce** | Run `nerv tools`: built-ins in the order they were added, other servers' tools in their own order. |
+| **Check** | NERV's built-ins first, then the other servers by name; tools sorted by name within each server; test committed failing first. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-176-t01"></a>F-176-T01 — nerv tools: tools sorted by name within each server, servers in a fixed order | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning | [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-176.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-176-T01: [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded. Plan: [#998](https://github.com/voidbrain/nerv/pull/998) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
 ### <a id="b-076"></a>[🐞 B-076](#top)
 
 **CI 2026-11-18: scattered one-off failures in unrelated tests on Windows and Linux**
@@ -5944,7 +5982,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 76 h agent + 0.5 h owner | [B-203-T01](#b-203-t01), `coordinator:F-032-T01`, `coordinator:F-032-T04`, `coordinator:F-035-T06`, `coordinator:F-035-T07`, `coordinator:F-033-T08` | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 76.5 h agent + 0.5 h owner | [B-203-T01](#b-203-t01), `coordinator:F-032-T01`, `coordinator:F-032-T04`, `coordinator:F-035-T06`, `coordinator:F-035-T07`, `coordinator:F-033-T08` | — | 🤖 | — | — |
 
 💻 **→** Next: F-164-T03 (data from the coordinator and the harness).
 
@@ -5973,7 +6011,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-164-t04"></a>F-164-T04 — Select several steps on the graph and prioritise them | 3 h | 0 h | 3 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09), [F-164-T12](#f-164-t12), [F-164-T13](#f-164-t13) | workshop-and-planning | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟡 Medium | <a id="f-164-t05"></a>F-164-T05 — Show the steps being worked on | 1.5 h | 0 h | 1.5 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | workshop-and-planning | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | 🟡 Medium | <a id="f-164-t06"></a>F-164-T06 — Collapsible columns and lanes with a recap | 2 h | 0 h | 2 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09) | workshop-and-planning | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
-| 🟡 Medium | <a id="f-164-t10"></a>F-164-T10 — Step panel with the linked Markdown rendered inside NERV | 2 h | 0 h | 2 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09), [F-164-T11](#f-164-t11), [F-164-T14](#f-164-t14) | workshop-and-planning | — |
+| 🟡 Medium | <a id="f-164-t10"></a>F-164-T10 — Step panel with the linked Markdown rendered inside NERV | 2.5 h | 0 h | 2.5 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09), [F-164-T11](#f-164-t11), [F-164-T14](#f-164-t14) | workshop-and-planning | [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded |
 | 🟢 Small | <a id="f-164-t14"></a>F-164-T14 — Task panel reads the record of any repository through the live index's record&#95;document | 1 h | 0 h | 1 h | Implemented; verification pending | [F-164-T10](#f-164-t10) | — | workshop-and-planning | — |
 | 🟡 Medium | <a id="f-164-t11"></a>F-164-T11 — Proposals in the panel: Accept, Decline, Inspect more | 4 h | 0 h | 4 h | Planned | [F-164-T10](#f-164-t10) | [F-164-T09](#f-164-t09) | workshop-and-planning | [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 |
 | 🟡 Medium | <a id="f-164-t12"></a>F-164-T12 — Assignment, parallel queues, Parked and "I'm on it" | 4 h | 0 h | 4 h | Planned | [F-164-T04](#f-164-t04) | [F-164-T09](#f-164-t09) | workshop-and-planning | — |
@@ -5991,7 +6029,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-164-t31"></a>F-164-T31 — Runway panel in the Workshop: doable hours, what blocks the rest, nothing to do, source problems | 2 h | 0 h | 2 h | Planned | `coordinator:F-033-T08` | — | workshop-and-planning | [PR #990](https://github.com/voidbrain/nerv/pull/990) recorded; [PR #991](https://github.com/voidbrain/nerv/pull/991) surface type |
 | 🟡 Medium | <a id="f-164-t32"></a>F-164-T32 — Highlight switch: the dependency chain, the area or the record | 1.5 h | 0 h | 1.5 h | Planned | [F-164-T19](#f-164-t19) | [F-164-T33](#f-164-t33) | workshop-and-planning | [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded |
 | 🟢 Small | <a id="f-164-t33"></a>F-164-T33 — Hover and focus in the tree highlight the same as in the matrix | 1 h | 0 h | 1 h | Planned | [F-164-T32](#f-164-t32) | — | workshop-and-planning | [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded |
-| 🟣 Very large | **Total** | 78 h (33 of 35 steps) | 0 h (0 of 35 steps recorded) | 76 h agent + 0.5 h owner | 2 of 35 completed | | | | |
+| 🟣 Very large | **Total** | 78.5 h (33 of 35 steps) | 0 h (0 of 35 steps recorded) | 76.5 h agent + 0.5 h owner | 2 of 35 completed | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -6009,7 +6047,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-164-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T02: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T03: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T04: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T05: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T06: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T07: [PR #966](https://github.com/voidbrain/nerv/pull/966) Critical-path tree view · F-164-T08: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T09: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T11: [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 · F-164-T13: [PR #996](https://github.com/voidbrain/nerv/pull/996) recorded · F-164-T15: [PR #978](https://github.com/voidbrain/nerv/pull/978) Implemented · F-164-T19: [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded · F-164-T23: [PR #967](https://github.com/voidbrain/nerv/pull/967) Step opened from the owner feedback · F-164-T24: [PR #970](https://github.com/voidbrain/nerv/pull/970) Area order for unranked work; [PR #974](https://github.com/voidbrain/nerv/pull/974) Roadmap archived; area scope and acceptance (coordinator:F-035-T05) · F-164-T25: [PR #972](https://github.com/voidbrain/nerv/pull/972) Planned · F-164-T26: [PR #972](https://github.com/voidbrain/nerv/pull/972) Planned · F-164-T27: [PR #972](https://github.com/voidbrain/nerv/pull/972) Planned · F-164-T28: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned · F-164-T29: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned · F-164-T30: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned; [PR #987](https://github.com/voidbrain/nerv/pull/987) Page fills the window · F-164-T31: [PR #990](https://github.com/voidbrain/nerv/pull/990) recorded; [PR #991](https://github.com/voidbrain/nerv/pull/991) surface type · F-164-T32: [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded · F-164-T33: [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded · F-164-T34: [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded; [PR #997](https://github.com/voidbrain/nerv/pull/997) card layout · F-164-T35: [PR #996](https://github.com/voidbrain/nerv/pull/996) recorded. Plan: [#925](https://github.com/voidbrain/nerv/pull/925); one queue order, order drafts (design section 0): [#931](https://github.com/voidbrain/nerv/pull/931); [#936](https://github.com/voidbrain/nerv/pull/936); task panel: [#933](https://github.com/voidbrain/nerv/pull/933); show done, stacks, lineage: [#942](https://github.com/voidbrain/nerv/pull/942); Italian checks: [#946](https://github.com/voidbrain/nerv/pull/946); [#947](https://github.com/voidbrain/nerv/pull/947) ; T15, T16 plan: [#958](https://github.com/voidbrain/nerv/pull/958); T17–T21 plan: [#959](https://github.com/voidbrain/nerv/pull/959); T20 decision: [#960](https://github.com/voidbrain/nerv/pull/960); T22 plan: [#961](https://github.com/voidbrain/nerv/pull/961) |
+| PR / evidence | Steps: F-164-T01: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T02: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T03: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T04: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T05: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T06: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T07: [PR #966](https://github.com/voidbrain/nerv/pull/966) Critical-path tree view · F-164-T08: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T09: [PR #925](https://github.com/voidbrain/nerv/pull/925) plan · F-164-T10: [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded · F-164-T11: [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 · F-164-T13: [PR #996](https://github.com/voidbrain/nerv/pull/996) recorded · F-164-T15: [PR #978](https://github.com/voidbrain/nerv/pull/978) Implemented · F-164-T19: [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded · F-164-T23: [PR #967](https://github.com/voidbrain/nerv/pull/967) Step opened from the owner feedback · F-164-T24: [PR #970](https://github.com/voidbrain/nerv/pull/970) Area order for unranked work; [PR #974](https://github.com/voidbrain/nerv/pull/974) Roadmap archived; area scope and acceptance (coordinator:F-035-T05) · F-164-T25: [PR #972](https://github.com/voidbrain/nerv/pull/972) Planned · F-164-T26: [PR #972](https://github.com/voidbrain/nerv/pull/972) Planned · F-164-T27: [PR #972](https://github.com/voidbrain/nerv/pull/972) Planned · F-164-T28: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned · F-164-T29: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned · F-164-T30: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned; [PR #987](https://github.com/voidbrain/nerv/pull/987) Page fills the window · F-164-T31: [PR #990](https://github.com/voidbrain/nerv/pull/990) recorded; [PR #991](https://github.com/voidbrain/nerv/pull/991) surface type · F-164-T32: [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded · F-164-T33: [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded · F-164-T34: [PR #994](https://github.com/voidbrain/nerv/pull/994) recorded; [PR #997](https://github.com/voidbrain/nerv/pull/997) card layout · F-164-T35: [PR #996](https://github.com/voidbrain/nerv/pull/996) recorded. Plan: [#925](https://github.com/voidbrain/nerv/pull/925); one queue order, order drafts (design section 0): [#931](https://github.com/voidbrain/nerv/pull/931); [#936](https://github.com/voidbrain/nerv/pull/936); task panel: [#933](https://github.com/voidbrain/nerv/pull/933); show done, stacks, lineage: [#942](https://github.com/voidbrain/nerv/pull/942); Italian checks: [#946](https://github.com/voidbrain/nerv/pull/946); [#947](https://github.com/voidbrain/nerv/pull/947) ; T15, T16 plan: [#958](https://github.com/voidbrain/nerv/pull/958); T17–T21 plan: [#959](https://github.com/voidbrain/nerv/pull/959); T20 decision: [#960](https://github.com/voidbrain/nerv/pull/960); T22 plan: [#961](https://github.com/voidbrain/nerv/pull/961) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
