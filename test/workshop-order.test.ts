@@ -8,6 +8,7 @@ import {
   keepPrerequisites,
   movedItem,
   rankNodes,
+  unrankedRecords,
   reapplyDraft,
   type RankInput,
 } from '../src/workshop-order.ts';
@@ -181,5 +182,26 @@ describe('F-164 the join: order draft through the HTTP API into SQLite', () => {
       });
       store.close();
     }
+  });
+});
+
+// B-205: the live index's work_graph gives a step's record without its repository (parent "F-001", repo "alpha"),
+// while the order names records with it ("alpha:F-001"); the order must still place those steps.
+describe('B-205 the order places steps whose parent carries no repository', () => {
+  const live = (node: RankInput): RankInput => ({
+    ...node,
+    parent: node.parent?.slice(node.parent.indexOf(':') + 1) ?? null,
+  });
+  it('ranks the live shape by the order, not by ID', () => {
+    assert.deepEqual(
+      rankNodes(NODES.map(live), ['gamma:F-020', 'beta:F-010', 'alpha:F-001']).map((r) => r.id),
+      ['gamma:F-020-T01', 'beta:F-010-T01', 'alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-002-T01'],
+    );
+  });
+  it('lists only records the order does not place, named with their repository', () => {
+    assert.deepEqual(
+      unrankedRecords(NODES.map(live), ORDER).map((r) => r.ref),
+      ['gamma:F-020'],
+    );
   });
 });
