@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-174-T03",
+  "parent": "F-174",
+  "title": "Windows with magnetic borders: move, resize, snap, saved layouts",
+  "goal": "Several terminals and job views side by side without overlap",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
+    "A failing test first; windows snap to page edges and to each other within a small distance, resize together along a shared edge, and the layout is saved server-side per device; keyboard moves and resizes too; reduced motion respected"
+  ],
+  "dependsOn": [
+    "F-174-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 985,
+      "note": "Planned"
+    }
+  ]
+}
