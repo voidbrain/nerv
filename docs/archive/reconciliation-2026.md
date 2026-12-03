@@ -732,3 +732,7 @@ PR [#968](https://github.com/voidbrain/nerv/pull/968) reconciles `project-harnes
 
 PR [#969](https://github.com/voidbrain/nerv/pull/969) adds `docs/areas.json` (this project's ordered area list) and tags every open step with its record's area. Owner decision 2026-12-03; the owner confirms the lists in 🚦 Coordinator:F-035-T04.
 - 2026-12-03: owner ("go with all", coordinator:F-035-T05): docs/ROADMAP.md moved to [docs/archive/roadmap-2026.md](roadmap-2026.md); the milestones' scope and acceptance moved into docs/areas.json; tools/roadmap-status.mjs, its test, `roadmap:status`, `check:roadmap` and the roadmap impact row removed. Left for the harness: the copied docs/backlog/documentation.md, docs/backlog/ordering.md and tools/check-freshness.mjs still name docs/ROADMAP.md (project-harness:F-107-T05).
+
+## 2026-12-04 — main `34f45d8`
+
+PRs #957–#998 (41) merged; none had a failing check (Windows, native-macOS and full-suite skipped on docs-only PRs). Code: B-201-T01 (#981), B-203-T01 (#982), F-164-T07 (#966), F-164-T15 (#978), F-164-T24 (#970) stay Implemented pending owner visual checks; B-205 closed (#995, #997); F-149 bricks bumps (#971, #988); harness v10.27.0 (#968). The rest are planning docs named in their titles' records (F-164, F-170, F-173–F-176, F-126, F-090, F-004, 🚦 Coordinator:F-035). Harness 10.27.1 and 11.0.0 skipped: template backlog open, not an agent-speed release.
