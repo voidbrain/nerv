@@ -13,7 +13,9 @@ export interface OrderRef {
 }
 
 export type SolutionOrderView =
-  { state: 'ready'; refs: OrderRef[]; base: string } | { state: 'not-set-up' } | { state: 'failed'; reason: string };
+  | { state: 'ready'; refs: OrderRef[]; base: string }
+  | { state: 'not-set-up'; commands: string[] }
+  | { state: 'failed'; reason: string };
 
 export interface ReorderMove {
   ref: string;
@@ -47,20 +49,20 @@ const MAX_ITEMS = 200;
 
 const isRef = (v: unknown): v is string => typeof v === 'string' && v.length <= 120 && REF.test(v);
 
-/** A show answer checked against the contract: ok, every ref shaped, and the 64-hex base of the order block. */
-export function readOrderShowAnswer(value: unknown): { refs: OrderRef[]; base: string } {
+/**
+ * F-164-T15: the live index's `solution_order` answer (coordinator:F-032) checked against the contract: the items in
+ * rank order, every ref shaped, and the 64-hex base the reorder job checks a proposal against (coordinator:F-032-T05).
+ */
+export function readLiveIndexOrderAnswer(value: unknown): { refs: OrderRef[]; base: string } {
   const a = value as Record<string, unknown> | null;
-  if (!a || typeof a !== 'object') throw new Error('the reorder job sent no order');
-  if (a.ok !== true)
-    throw new Error(
-      typeof a.message === 'string' && a.message ? a.message.slice(0, 300) : 'the reorder job refused the order read',
-    );
+  if (!a || typeof a !== 'object') throw new Error('the live index sent no order');
+  if (typeof a.problem === 'string' && a.problem) throw new Error(a.problem.slice(0, 300));
   if (typeof a.base !== 'string' || !/^[a-f0-9]{64}$/.test(a.base))
-    throw new Error('the reorder job sent no order base');
-  if (!Array.isArray(a.refs)) throw new Error('the reorder job sent no order list');
-  const refs = a.refs.map((r) => {
+    throw new Error('the live index sent no order base; update the coordinator index');
+  if (!Array.isArray(a.items)) throw new Error('the live index sent no order list');
+  const refs = a.items.map((r) => {
     const item = r as Record<string, unknown>;
-    if (!item || !isRef(item.ref)) throw new Error('the reorder job sent a malformed order item');
+    if (!item || !isRef(item.ref)) throw new Error('the live index sent a malformed order item');
     return { ref: item.ref, note: typeof item.note === 'string' ? item.note.slice(0, 300) : '' };
   });
   if (refs.length > MAX_ITEMS) throw new Error('the order is too long to reorder');

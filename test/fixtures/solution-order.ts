@@ -2,10 +2,11 @@
 // contract-faithful fake reorder job (reorder-job.mjs), plus a bare remote a PR branch can be pushed to. The home
 // helper writes the config.json key the service reads (`solution.checkout`). Neutral invented data.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readLiveIndexOrderAnswer, type SolutionOrderView } from '../../src/solution-order.ts';
 
 export const ORDER_TEXT = `# Solution order
 
@@ -54,4 +55,46 @@ export function writeSolutionHome(root: string, checkout: string): string {
 
 export function remoteHasBranch(remote: string, branch: string): boolean {
   return git(['ls-remote', '--heads', remote, branch]).trim() !== '';
+}
+
+/** F-164-T15: another clone merges an order change on origin, so the checkout's copy is behind; returns the text. */
+export function advanceRemoteOrder(
+  fake: { root: string; remote: string },
+  text = ORDER_TEXT.replace('1. alpha:F-001 — first note\n2. beta:F-002', '1. beta:F-002\n2. alpha:F-001 — first note'),
+): string {
+  const other = mkdtempSync(join(fake.root, 'other-'));
+  git(['clone', '-q', fake.remote, other]);
+  git(['config', 'user.email', 'test@example.invalid'], other);
+  git(['config', 'user.name', 'Test'], other);
+  writeFileSync(join(other, 'docs/solution-order.md'), text);
+  git(['commit', '-qam', 'order changed elsewhere'], other);
+  git(['push', '-q', 'origin', 'main'], other);
+  return text;
+}
+
+/**
+ * F-164-T15: the order as the live index serves it for this fake checkout. The real index computes base with the
+ * reorder job's own function (coordinator:F-032-T05); here the fake job's `show` stands in for it.
+ */
+export function fakeLiveIndexOrder(checkout: string): SolutionOrderView {
+  // Like the real index, it reads the order as origin has it, not the checkout's working copy.
+  git(['fetch', '-q', 'origin'], checkout);
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-fake-index-'));
+  mkdirSync(join(dir, 'docs'));
+  for (const f of ['.solution.json', 'docs/solution-order.md'])
+    writeFileSync(join(dir, f), git(['show', `origin/main:${f}`], checkout));
+  const shown = JSON.parse(
+    execFileSync(process.execPath, [join(checkout, 'tools/reorder.mjs'), 'show', '--checkout', dir], {
+      encoding: 'utf8',
+    }),
+  ) as { refs: { ref: string; note: string }[]; base: string };
+  rmSync(dir, { recursive: true, force: true });
+  return {
+    state: 'ready',
+    ...readLiveIndexOrderAnswer({
+      items: shown.refs.map((r, i) => ({ rank: i + 1, ...r, known: true })),
+      base: shown.base,
+      problem: null,
+    }),
+  };
 }
