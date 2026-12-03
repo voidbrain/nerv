@@ -44,6 +44,10 @@
   "prs": [
     {
       "pr": 962
+    },
+    {
+      "pr": 964,
+      "note": "adapter comparison"
     }
   ]
 }
