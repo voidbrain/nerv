@@ -255,6 +255,21 @@ test('F-154-T04: the builder offers advice to the local route only and honors a 
   assert.throws(() => buildPlannerPack(bad), /route is local or cloud/);
 });
 
+// F-155-T04: the pilot map in the record names a coding pilot ("coding on local qwen3-coder:30b"); its planner-pack
+// scenario exists in both languages, and the coding job's tool is offered to the planner in the case prompt.
+test('F-155-T04: the committed pack carries the coding-pilot case in Italian and English', () => {
+  const source = readPlannerSource();
+  const langs = source.cases.filter((c) => c.scenario === 'coding-job-ask').map((c) => c.language);
+  assert.deepEqual(langs.sort(), ['en', 'it']);
+  const pack = committed();
+  for (const id of ['coding-job-ask-it', 'coding-job-ask-en']) {
+    const c = pack.cases.find((p) => p.id === id);
+    assert.ok(c, id);
+    assert.deepEqual(c.expected, { kind: 'json', value: { decision: 'ask' } }, id);
+    assert.ok(c.messages[0].content.includes('coding.start_job'), `${id}: the coding job tool is offered`);
+  }
+});
+
 test('F-154-T04: the committed pack carries the consultant and cloud-route cases in both languages', () => {
   const source = readPlannerSource();
   for (const scenario of ['consultant-advice', 'cloud-chat-answer', 'cloud-local-notes']) {

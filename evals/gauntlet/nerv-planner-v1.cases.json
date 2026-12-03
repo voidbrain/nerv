@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "nerv-planner",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "about": "F-120-T09: Misato's first planning turn over NERV's real tool index, for Italian and English requests. Each case names the subjects already read with tools.read (read), the switched-off packs (packs), and invented reminders or facts. Built into nerv-planner-v1.json by tools/gauntlet-planner-pack.mjs.",
   "now": "2026-08-03T08:00:00.000Z",
   "timeZone": "Europe/Rome",
@@ -736,6 +736,34 @@
       "request": "what do you know about my preferences on planes?",
       "expected": {
         "decision": "reply"
+      }
+    },
+    {
+      "id": "coding-job-ask-it",
+      "scenario": "coding-job-ask",
+      "language": "it",
+      "split": "holdout",
+      "type": "clarify",
+      "read": [
+        "agency"
+      ],
+      "request": "avvia un lavoro di coding per sistemare il fallback dei token",
+      "expected": {
+        "decision": "ask"
+      }
+    },
+    {
+      "id": "coding-job-ask-en",
+      "scenario": "coding-job-ask",
+      "language": "en",
+      "split": "regression",
+      "type": "clarify",
+      "read": [
+        "agency"
+      ],
+      "request": "start a coding job to fix the token fallback",
+      "expected": {
+        "decision": "ask"
       }
     }
   ]

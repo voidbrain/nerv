@@ -2,7 +2,15 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { readLedgerRows } from './model-catalogue.ts';
 import { parsePrices, type Price } from './model-usage.ts';
-import { choosePilotModels, proposalTable, type ChoiceCandidate, type PilotChoice } from './pilot-model-choice.ts';
+import {
+  choosePilotModels,
+  pilotChoiceStaleness,
+  proposalTable,
+  type AppliedChoice,
+  type ChoiceCandidate,
+  type LedgerRow,
+  type PilotChoice,
+} from './pilot-model-choice.ts';
 
 /**
  * F-155-T02: the `nerv models pilot-choice` command body. Joins the Gauntlet ledger, the owner's price snapshots
@@ -19,6 +27,33 @@ export interface PilotChoiceInputs {
   threshold: string;
   maxAgeDays: string;
   now: string;
+  /** F-155-T04: optional JSON file of the applied choice table to report staleness against. */
+  previous?: string;
+}
+
+/** One line per stale applied choice; a broken previous file says nothing rather than misleading. */
+function staleLines(
+  previousPath: string,
+  rows: { pack: string; status: string; finished: string; model: string }[],
+  candidates: Map<string, ChoiceCandidate>,
+): string[] {
+  let applied: AppliedChoice[];
+  try {
+    applied = JSON.parse(readFileSync(previousPath, 'utf8')) as AppliedChoice[];
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(applied)) return [];
+  const entries: LedgerRow[] = rows.map((r) => ({
+    pack: r.pack,
+    status: r.status,
+    finished: r.finished,
+    modelDigest: r.model,
+  }));
+  return applied
+    .map((choice) => pilotChoiceStaleness(choice, { entries, candidates: [...candidates.values()] }))
+    .filter((s) => s.stale)
+    .flatMap((s) => [...s.changes.map((c) => `stale — ${s.pilotId}: ${c}`), `stale — ${s.pilotId}: ${s.note}`]);
 }
 
 interface ProfileShape {
@@ -105,7 +140,12 @@ export function runPilotChoice(input: PilotChoiceInputs): { text: string; applie
     now: input.now,
   });
   return {
-    text: [...proposalTable(choices), "Proposal only — nothing is applied without the owner's yes."].join('\n'),
+    text: [
+      ...proposalTable(choices),
+      // F-155-T04: with a previous applied-choice table, the proposal also says what went stale since.
+      ...(input.previous && existsSync(input.previous) ? staleLines(input.previous, rows, candidates) : []),
+      "Proposal only — nothing is applied without the owner's yes.",
+    ].join('\n'),
     applied: false,
   };
 }
