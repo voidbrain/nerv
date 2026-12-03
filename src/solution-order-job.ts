@@ -88,6 +88,7 @@ export function proposeSolutionOrder(
       depsFile,
       '--base',
       options.base,
+      ...(options.added?.length ? ['--added', options.added.join(',')] : []),
     ]);
     const answer = readOrderProposeAnswer(JSON.parse(out));
     return answer.ok ? answer : { ok: false, message: answer.message, stale: isStaleOrderMessage(answer.message) };
@@ -143,7 +144,7 @@ export function openReorderPr(
         branch,
         baseBranch,
         title: proposal.title,
-        body: `Reorder of the solution order, approved by the owner on the NERV live index card.\nMoves: ${proposal.moves.map((m) => `${m.ref} ${m.from}→${m.to}`).join(', ')}`,
+        body: `Reorder of the solution order, approved by the owner on the NERV live index card.\nMoves: ${proposal.moves.map((m) => (m.from === null ? `add ${m.ref} at ${m.to}` : `${m.ref} ${m.from}→${m.to}`)).join(', ')}`,
       },
       options.opener,
     );

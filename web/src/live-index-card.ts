@@ -411,11 +411,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               } @else {
                 <p class="warn">
                   {{
-                    needsCoordinator().length
-                      ? t().liOrderNeedsCoordinator.replace('{refs}', needsCoordinator().join(', '))
-                      : saveStale()
-                        ? t().liOrderStale
-                        : saveMessage()
+                    saveStale() ? t().liOrderStale : saveMessage()
                   }}
                 </p>
               }
@@ -633,8 +629,6 @@ export class LiveIndexCard {
   protected readonly saveState = signal<'idle' | 'saving' | 'waiting' | 'done' | 'error'>('idle');
   protected readonly saveMessage = signal('');
   /** B-193: why an approved reorder failed and what to do, in the viewer's language. */
-  /** Newly ranked records the last Commit order could not send; the note is rendered in the current language. */
-  protected readonly needsCoordinator = signal<string[]>([]);
   protected readonly saveFailure = signal<ActionFailure | null>(null);
   protected readonly saveStale = signal(false);
   protected readonly prUrl = signal('');
@@ -962,7 +956,6 @@ export class LiveIndexCard {
     this.order.set(this.orderBaseline());
     // The last Commit order's outcome was about the dropped draft: the note goes back to the plain state.
     if (this.saveState() === 'error') this.saveState.set('idle');
-    this.needsCoordinator.set([]);
     await this.clearDraft();
   }
 
@@ -984,17 +977,8 @@ export class LiveIndexCard {
     if (this.saveDisabled()) return;
     const refs = [...this.order()];
     const base = this.orderBase();
-    // B-197: the coordinator's reorder job only reorders the items its file has; newly ranked records wait for it.
+    // B-197-T02: records ranked with "Add to the end" go to the coordinator's job as added (coordinator:F-025-T05).
     const added = newlyRanked(refs, this.orderBaseline());
-    if (added.length) {
-      this.saveState.set('error');
-      this.saveFailure.set(null);
-      this.saveStale.set(false);
-      this.saveMessage.set('');
-      this.needsCoordinator.set(added);
-      return;
-    }
-    this.needsCoordinator.set([]);
     this.saveState.set('saving');
     this.saveMessage.set('');
     this.saveFailure.set(null);
@@ -1004,7 +988,7 @@ export class LiveIndexCard {
       const deps = await this.depsForOrder(refs);
       const proposal = (await this.session.request('live-index/order/propose', {
         method: 'POST',
-        body: JSON.stringify({ refs, base, deps }),
+        body: JSON.stringify({ refs, base, deps, ...(added.length ? { added } : {}) }),
       })) as OrderProposal;
       if (!proposal.ok) {
         this.failSave(proposal.message, proposal.stale);
@@ -1015,7 +999,7 @@ export class LiveIndexCard {
         body: JSON.stringify({
           request: proposal.title ?? 'Reorder the solution order',
           tool: 'solution.reorder_pr',
-          args: { refs, base, deps },
+          args: { refs, base, deps, ...(added.length ? { added } : {}) },
           stage: 'production',
         }),
       })) as {
