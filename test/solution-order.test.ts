@@ -12,22 +12,29 @@ import {
   orderDepsFromGraph,
   parseReorderRequest,
   readOrderProposeAnswer,
-  readOrderShowAnswer,
+  readLiveIndexOrderAnswer,
   reorderOutcome,
   STALE_ORDER_MESSAGE,
   type SolutionOrderView,
 } from '../src/solution-order.ts';
 import {
   openReorderPr,
+  proposeFromOrigin,
   proposeSolutionOrder,
-  readSolutionOrder,
   validateSolutionConfig,
 } from '../src/solution-order-job.ts';
 import { explainActionFailure, type ActionFailure } from '../src/action-failure.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import type { OwnerAction } from '../src/runtime-api.ts';
-import { makeFakeCoordinator, ORDER_TEXT, remoteHasBranch, writeSolutionHome } from './fixtures/solution-order.ts';
+import {
+  advanceRemoteOrder,
+  fakeLiveIndexOrder,
+  makeFakeCoordinator,
+  ORDER_TEXT,
+  remoteHasBranch,
+  writeSolutionHome,
+} from './fixtures/solution-order.ts';
 
 const BASE = 'a'.repeat(64);
 const REFS = ['alpha:F-001', 'beta:F-002', 'alpha:F-003'];
@@ -65,23 +72,23 @@ describe('F-150 solution config and request validation', () => {
 });
 
 describe('F-150 job answers are read only in the contract shape', () => {
-  it('reads a show answer with refs and base, and refuses malformed ones', () => {
-    assert.deepEqual(readOrderShowAnswer({ ok: true, refs: [{ ref: 'alpha:F-001', note: 'n' }], base: BASE }), {
+  it('reads the live index order answer with refs and base, and refuses malformed ones (F-164-T15)', () => {
+    const item = (ref: string, note = '') => ({ rank: 1, ref, note, known: true });
+    assert.deepEqual(readLiveIndexOrderAnswer({ items: [item('alpha:F-001', 'n')], base: BASE, problem: null }), {
       refs: [{ ref: 'alpha:F-001', note: 'n' }],
       base: BASE,
     });
-    assert.deepEqual(readOrderShowAnswer({ ok: true, refs: [{ ref: 'alpha:F-001' }], base: BASE }), {
+    assert.deepEqual(readLiveIndexOrderAnswer({ items: [{ ref: 'alpha:F-001' }], base: BASE }), {
       refs: [{ ref: 'alpha:F-001', note: '' }],
       base: BASE,
     });
-    for (const bad of [
-      null,
-      {},
-      { ok: false, message: 'x' },
-      { ok: true, refs: 'x', base: BASE },
-      { ok: true, refs: [], base: 'short' },
-    ]) {
-      assert.throws(() => readOrderShowAnswer(bad), Error);
+    assert.throws(() => readLiveIndexOrderAnswer({ items: [], base: null, problem: 'order: bad' }), /order: bad/);
+    assert.throws(
+      () => readLiveIndexOrderAnswer({ items: [], base: null, problem: null }),
+      /update the coordinator index/,
+    );
+    for (const bad of [null, {}, { items: 'x', base: BASE }, { items: [{ ref: 'nope' }], base: BASE }]) {
+      assert.throws(() => readLiveIndexOrderAnswer(bad), Error);
     }
   });
 
@@ -173,29 +180,6 @@ describe('F-150 the outcome the card polls from the sortie events', () => {
 });
 
 describe('F-150 reading and proposing through the coordinator job', () => {
-  const showAnswer = JSON.stringify({ ok: true, refs: [{ ref: 'alpha:F-001', note: 'n' }], base: BASE });
-
-  it('reads the order with show and reports a failed job as failed, never as empty', () => {
-    const seen: string[][] = [];
-    const view = readSolutionOrder({
-      checkout: '/tmp/coordinator',
-      run: (args) => {
-        seen.push(args);
-        return showAnswer;
-      },
-    });
-    assert.deepEqual(view, { state: 'ready', refs: [{ ref: 'alpha:F-001', note: 'n' }], base: BASE });
-    assert.deepEqual(seen, [['show', '--checkout', '/tmp/coordinator']]);
-    const failed = readSolutionOrder({
-      checkout: '/tmp/coordinator',
-      run: () => {
-        throw new Error('job exploded');
-      },
-    });
-    assert.equal(failed.state, 'failed');
-    assert.match(failed.state === 'failed' ? failed.reason : '', /job exploded/);
-  });
-
   it('proposes with the refs, deps and base in files the job reads', () => {
     let captured: { refs: unknown; deps: unknown; args: string[] } | null = null;
     const answer = proposeSolutionOrder({
@@ -298,6 +282,41 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
     assert.equal(pushed, nextContent);
   });
 
+  it('checks the proposal against origin as it is now, not the checkout (F-164-T15)', () => {
+    const fake = makeFakeCoordinator();
+    roots.push(fake.root);
+    const moved = advanceRemoteOrder(fake);
+    const seen: string[] = [];
+    const run = (args: string[]) => {
+      const dir = args[args.indexOf('--checkout') + 1]!;
+      seen.push(readFileSync(join(dir, 'docs/solution-order.md'), 'utf8'));
+      return JSON.stringify({ ok: false, message: STALE_ORDER_MESSAGE });
+    };
+    // The live index served the old order; origin moved meanwhile: both paths refuse it as stale.
+    assert.deepEqual(proposeFromOrigin({ checkout: fake.checkout, refs: MOVED, base: BASE, deps: {}, run }), {
+      ok: false,
+      message: STALE_ORDER_MESSAGE,
+      stale: true,
+    });
+    assert.throws(
+      () =>
+        openReorderPr({
+          checkout: fake.checkout,
+          refs: MOVED,
+          base: BASE,
+          deps: {},
+          run,
+          opener: () => {
+            throw new Error('must not open a PR');
+          },
+        }),
+      /order changed since the card loaded/,
+    );
+    assert.deepEqual(seen, [moved, moved]);
+    // The checkout's own copy is untouched and still the old one.
+    assert.equal(readFileSync(fake.orderFile, 'utf8'), ORDER_TEXT);
+  });
+
   it('refuses a stale base or a no-op before any git write', () => {
     const fake = makeFakeCoordinator();
     roots.push(fake.root);
@@ -348,10 +367,10 @@ describe('F-150 the join: card HTTP calls -> reorder job -> Orange gate -> PR li
     const store = new Store(':memory:', undefined, { home });
     store.codingPrOpener = () => 'https://github.com/example/solution/pull/7';
     Object.assign(store, {
-      liveIndexOrder: () => readSolutionOrder({ checkout: fake.checkout }),
+      liveIndexOrder: () => fakeLiveIndexOrder(fake.checkout),
       proposeOrder: (input: unknown) => {
         const { refs, base, deps } = parseReorderRequest(input);
-        return proposeSolutionOrder({ checkout: fake.checkout, refs, base, deps });
+        return proposeFromOrigin({ checkout: fake.checkout, refs, base, deps });
       },
       act: (action: OwnerAction) => {
         const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
@@ -547,8 +566,9 @@ describe('F-150 the join: card HTTP calls -> reorder job -> Orange gate -> PR li
         tool: 'solution.reorder_pr',
         args: { refs: MOVED, base: view.base, deps: {} },
       });
-      // The order changes on disk after the card loaded it, before the owner approves.
-      writeFileSync(fake.orderFile, ORDER_TEXT.replace('2. beta:F-002', '2. beta:F-002 — changed'));
+      // The order changes on origin after the card loaded it, before the owner approves (F-164-T15: judged
+      // against origin, no longer against the checkout's working file).
+      advanceRemoteOrder(fake);
       const decided = await call('POST', `/api/approvals/${String(stale.data.approvalId)}`, { decision: 'approve' });
       assert.equal(decided.data.decision, 'approve');
       assert.match(String(decided.data.error), /order changed since the card loaded/);
@@ -567,10 +587,10 @@ describe('F-150 the join: card HTTP calls -> reorder job -> Orange gate -> PR li
     }
   });
 
-  it('without solution.checkout the order is not set up and nothing is proposed', async () => {
+  it('without the solution_order read grant the order is not set up and says how (F-164-T15)', async () => {
     const store = new Store(':memory:');
     Object.assign(store, {
-      liveIndexOrder: () => ({ state: 'not-set-up' }),
+      liveIndexOrder: () => ({ state: 'not-set-up', commands: ['nerv tools grant coordinator/solution_order'] }),
     });
     const token = 't'.repeat(32);
     const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
@@ -578,7 +598,10 @@ describe('F-150 the join: card HTTP calls -> reorder job -> Orange gate -> PR li
     const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
     try {
       const res = await fetch(origin + '/api/live-index/order', { headers: { authorization: 'Bearer ' + token } });
-      assert.deepEqual(await res.json(), { state: 'not-set-up' });
+      assert.deepEqual(await res.json(), {
+        state: 'not-set-up',
+        commands: ['nerv tools grant coordinator/solution_order'],
+      });
     } finally {
       await new Promise<void>((done) => {
         server.close(() => done());
@@ -648,9 +671,8 @@ describe('B-197-T02 records ranked with "Add to the end" go to the coordinator j
     const store = new Store(':memory:', undefined, { home });
     store.codingPrOpener = () => 'https://github.com/example/solution/pull/8';
     Object.assign(store, {
-      liveIndexOrder: () => readSolutionOrder({ checkout: fake.checkout }),
-      proposeOrder: (input: unknown) =>
-        proposeSolutionOrder({ checkout: fake.checkout, ...parseReorderRequest(input) }),
+      liveIndexOrder: () => fakeLiveIndexOrder(fake.checkout),
+      proposeOrder: (input: unknown) => proposeFromOrigin({ checkout: fake.checkout, ...parseReorderRequest(input) }),
       act: (action: OwnerAction) => {
         const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
         return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });

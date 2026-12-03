@@ -8,17 +8,23 @@
 // no longer refused by the job, the order keeps itself valid before it is sent.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { parseReorderRequest } from '../src/solution-order.ts';
-import { proposeSolutionOrder, readSolutionOrder } from '../src/solution-order-job.ts';
+import { proposeFromOrigin } from '../src/solution-order-job.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { makeFakeCoordinator, ORDER_TEXT, writeSolutionHome } from './fixtures/solution-order.ts';
+import {
+  advanceRemoteOrder,
+  fakeLiveIndexOrder,
+  makeFakeCoordinator,
+  ORDER_TEXT,
+  writeSolutionHome,
+} from './fixtures/solution-order.ts';
 
 const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -61,10 +67,10 @@ test(
     const store = new Store(':memory:', undefined, { home });
     store.codingPrOpener = () => PR_URL;
     Object.assign(store, {
-      liveIndexOrder: () => readSolutionOrder({ checkout: fake.checkout }),
+      liveIndexOrder: () => fakeLiveIndexOrder(fake.checkout),
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       proposeOrder: (input) => {
-        return proposeSolutionOrder({ checkout: fake.checkout, ...parseReorderRequest(input) });
+        return proposeFromOrigin({ checkout: fake.checkout, ...parseReorderRequest(input) });
       },
       act: (action) => {
         const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
@@ -251,8 +257,8 @@ test(
           5000,
         );
 
-        // The order file changed under the draft: it shows as conflicting; Re-apply puts it on the new base.
-        writeFileSync(fake.orderFile, ORDER_TEXT.replace('2. beta:F-002', '2. beta:F-002 — changed'));
+        // The order changed on origin under the draft: it shows as conflicting; Re-apply puts it on the new base.
+        advanceRemoteOrder(fake, ORDER_TEXT.replace('2. beta:F-002', '2. beta:F-002 — changed'));
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button')?.click()`);
         await until(`!!document.querySelector('[data-testid="li-order-conflict"]')`, 30000);
