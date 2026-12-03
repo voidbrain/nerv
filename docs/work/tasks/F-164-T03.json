@@ -36,12 +36,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "estimate": "6 h agent + owner confirmation",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-03: three repositories (harness field and release, a category migration with owner confirmation, coordinator serving, NERV reading); to be split per repository before work.",
     "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "agentHours": 6,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 6
   },
   "prs": [
     {
