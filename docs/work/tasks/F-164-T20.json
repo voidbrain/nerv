@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Steps not shown form inline blocks in their place in the order, each with its count and agent and owner hours; a click or key opens one block; Expand all and Collapse all open or close every block, replacing the fixed 10 or all",
-    "Kept beside F-164-T06 (columns and lanes folded into a summary): assumption 2026-12-03, the owner did not say T20 replaces T06",
+    "Kept beside F-164-T06 (columns and lanes folded into a summary): owner decision 2026-12-03, \"Keep both\"",
     "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
   ],
   "dependsOn": [],
