@@ -17,7 +17,7 @@ The Workshop (F-160) shows the coordinator's work graph as a matrix (columns are
 Found 2026-12-02: the three views disagree. The graph orders by dependency depth, then lane, then node-list order; the list sorts alphabetically by ID; the Order tab shows the coordinator's solution order at record level. Workshop v2 has **one order**, used by every view:
 
 - **Source.** The coordinator's solution order (`solution-order.md`) lists **records** (and may list single steps). It is extended to steps by the coordinator, which serves a `rank` (1..n) on every open step in `work_graph`:
-  1. Records **not in the solution order come first**, flagged "not ranked" (so nothing new is hidden), by repository priority then ID; then records in solution-order order, a step listed on its own taking its listed place.
+  1. Records in solution-order order come first, a step listed on its own taking its listed place; then records **not in the solution order**, flagged "not ranked", by their area's place in the solution area order (coordinator:F-035; untagged or unordered last), then repository and ID. (Owner 2026-12-03, option B; until then unranked records came first.)
   2. Inside a record, its steps in their dependency order (a topological order), ties by step ID.
   3. Then a **dependency pass** over the whole list: a step never ranks ahead of a prerequisite; a prerequisite from a later record is pulled up just ahead of the first step that needs it (stable otherwise).
 - **Views (owner correction 2026-12-02).** Position follows the queue everywhere: what comes first in the queue is seen first.

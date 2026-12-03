@@ -10,6 +10,8 @@ export interface RankInput {
   parent: string | null;
   state: string;
   dependsOn: string[];
+  /** F-035: the node's area's place in the solution area order (coordinator); null or absent when untagged or unordered. */
+  areaRank?: number | null;
 }
 
 export interface RankedNode {
@@ -28,8 +30,9 @@ export function orderItemOf(node: { id: string; parent: string | null }, items: 
 }
 
 /**
- * Rule 1: nodes whose record is not in the order come first (by repository, then ID), then the order's items in
- * their order. Rule 2: inside an item, its nodes in dependency order, ties by ID. Rule 3: a node never ranks ahead
+ * Rule 1 (owner 2026-12-03, coordinator:F-035 option B): the order's items first, in their order; then nodes whose
+ * record is not in the order, by their area's place in the solution area order (untagged or unordered last), then
+ * repository and ID. Rule 2: inside an item, its nodes in dependency order, ties by ID. Rule 3: a node never ranks ahead
  * of an unfinished prerequisite; a later prerequisite is pulled up just ahead of the first node that needs it.
  */
 export function rankNodes(nodes: readonly RankInput[], order: readonly string[]): RankedNode[] {
@@ -40,9 +43,12 @@ export function rankNodes(nodes: readonly RankInput[], order: readonly string[])
   const base = [...nodes].sort((a, b) => {
     const ia = itemOf.get(a.id) ?? null;
     const ib = itemOf.get(b.id) ?? null;
-    if (ia === null && ib !== null) return -1;
-    if (ia !== null && ib === null) return 1;
-    if (ia === null || ib === null) return a.repo.localeCompare(b.repo) || a.id.localeCompare(b.id);
+    if (ia === null && ib !== null) return 1;
+    if (ia !== null && ib === null) return -1;
+    if (ia === null || ib === null)
+      return (
+        (a.areaRank ?? Infinity) - (b.areaRank ?? Infinity) || a.repo.localeCompare(b.repo) || a.id.localeCompare(b.id)
+      );
     return position.get(ia)! - position.get(ib)! || a.id.localeCompare(b.id);
   });
   const out: string[] = [];

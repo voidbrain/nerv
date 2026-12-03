@@ -87,6 +87,9 @@ export interface WorkGraphNode {
   lane: string;
   runner: string | null;
   areas: string[];
+  /** F-035 (coordinator): the first area tag, misc when untagged, and its place in the solution area order. */
+  area: string;
+  areaRank: number | null;
   ownerKind: string | null;
   remainingHours: number | null;
   agentHours: number | null;
@@ -211,6 +214,8 @@ export function readWorkGraphAnswer(value: unknown): {
           lane: text(n.lane, 40) || 'agent',
           runner: typeof n.runner === 'string' ? text(n.runner, 40) : null,
           areas: strList(n.areas, 40),
+          area: text(n.area, 40) || 'misc',
+          areaRank: numOrNull(n.areaRank),
           ownerKind: typeof n.ownerKind === 'string' ? text(n.ownerKind, 20) : null,
           remainingHours: numOrNull(n.remainingHours),
           agentHours: numOrNull(n.agentHours),

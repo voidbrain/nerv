@@ -68,7 +68,7 @@ describe('F-164 one order for every view', () => {
     assert.deepEqual(
       rankNodes(nodes, ORDER)
         .map((r) => r.id)
-        .slice(-2),
+        .slice(-3, -1), // unranked gamma now comes last (owner 2026-12-03, coordinator:F-035 option B)
       ['alpha:F-002-T01', 'beta:F-010-T01'],
     );
   });
