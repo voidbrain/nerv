@@ -4,7 +4,7 @@
   "parent": "B-197",
   "title": "Commit order sends records ranked with Add to the end to the Coordinator as added",
   "goal": "Commit order passes the newly ranked records to the Coordinator's reorder job as --added (coordinator:F-025-T05), so a new record opens the reorder PR behind the Orange card like a move; the needs-the-Coordinator-update message is gone",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Tests committed first fail without the fix: added refs parsed and validated, a from: null move read, --added passed only when records are added",
     "Join test across NERV and a fake Coordinator job: HTTP propose with added, Orange card, approval, PR branch carries the new record at its place",
@@ -35,7 +35,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h remaining",
+    "estimate": "0 h remaining",
     "basis": "Estimated 2026-12-03 at agent speed: one optional argument through parse, job call, card and PR body, with tests. Not a measurement.",
     "reviewed": "2026-12-03",
     "agentHours": 0,

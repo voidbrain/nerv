@@ -261,8 +261,6 @@ export const messages = {
     liOrderUnrankedStack: 'Non in ordine · {records} schede · {steps} passi · {hours} h',
     liOrderRankEnd: 'Aggiungi in fondo',
     liOrderNothing: 'Niente da confermare: sposta o aggiungi una voce, poi Conferma ordine apre la scheda arancione.',
-    liOrderNeedsCoordinator:
-      'Bozza salvata, ma non ancora inviabile: {refs} non sono nel file dell’ordine e il riordino del Coordinator per ora sposta solo le voci che ci sono già. Serve l’aggiornamento del Coordinator; la bozza resta.',
     wgOpenExternally: 'Apri su GitHub',
     wgViews: 'Vista',
     wgCollapseAll: 'Comprimi tutto',
@@ -625,8 +623,6 @@ export const messages = {
     liOrderUnrankedStack: 'Not ranked · {records} records · {steps} steps · {hours} h',
     liOrderRankEnd: 'Add to the end',
     liOrderNothing: 'Nothing to commit: move or add an item, then Commit order opens the Orange card.',
-    liOrderNeedsCoordinator:
-      'Draft saved, but it cannot be sent yet: {refs} are not in the order file, and the Coordinator’s reorder only moves items already there. It needs the Coordinator update; your draft is kept.',
     wgOpenExternally: 'Open on GitHub',
     wgViews: 'View',
     wgCollapseAll: 'Collapse all',

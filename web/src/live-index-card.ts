@@ -971,15 +971,8 @@ export class LiveIndexCard {
     if (this.saveDisabled()) return;
     const refs = [...this.order()];
     const base = this.orderBase();
-    // B-197: the coordinator's reorder job only reorders the items its file has; newly ranked records wait for it.
+    // B-197-T02: records ranked with "Add to the end" go to the coordinator's job as added (coordinator:F-025-T05).
     const added = newlyRanked(refs, this.orderBaseline());
-    if (added.length) {
-      this.saveState.set('error');
-      this.saveFailure.set(null);
-      this.saveStale.set(false);
-      this.saveMessage.set(this.t().liOrderNeedsCoordinator.replace('{refs}', added.join(', ')));
-      return;
-    }
     this.saveState.set('saving');
     this.saveMessage.set('');
     this.saveFailure.set(null);
@@ -989,7 +982,7 @@ export class LiveIndexCard {
       const deps = await this.depsForOrder(refs);
       const proposal = (await this.session.request('live-index/order/propose', {
         method: 'POST',
-        body: JSON.stringify({ refs, base, deps }),
+        body: JSON.stringify({ refs, base, deps, ...(added.length ? { added } : {}) }),
       })) as OrderProposal;
       if (!proposal.ok) {
         this.failSave(proposal.message, proposal.stale);
@@ -1000,7 +993,7 @@ export class LiveIndexCard {
         body: JSON.stringify({
           request: proposal.title ?? 'Reorder the solution order',
           tool: 'solution.reorder_pr',
-          args: { refs, base, deps },
+          args: { refs, base, deps, ...(added.length ? { added } : {}) },
           stage: 'production',
         }),
       })) as {

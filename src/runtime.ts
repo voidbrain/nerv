@@ -688,8 +688,7 @@ export class Runtime implements StoreApi {
       throw new Error(
         'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
       );
-    const { refs, base, deps } = parseReorderRequest(input);
-    return proposeSolutionOrder({ checkout, refs, base, deps });
+    return proposeSolutionOrder({ checkout, ...parseReorderRequest(input) });
   }
   private externalCache?: ExternalToolsCache;
   /**
