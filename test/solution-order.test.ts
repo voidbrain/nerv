@@ -588,3 +588,121 @@ describe('F-150 the join: card HTTP calls -> reorder job -> Orange gate -> PR li
     }
   });
 });
+
+describe('B-197-T02 records ranked with "Add to the end" go to the coordinator job as added', () => {
+  const roots: string[] = [];
+  after(() => {
+    while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
+  });
+  const ADDED = [...REFS, 'alpha:F-009'];
+
+  it('parses added refs placed in the order and refuses added refs that are malformed, repeated or not placed', () => {
+    assert.deepEqual(parseReorderRequest({ refs: ADDED, base: BASE, added: ['alpha:F-009'] }), {
+      refs: ADDED,
+      base: BASE,
+      deps: {},
+      added: ['alpha:F-009'],
+    });
+    for (const added of ['alpha:F-009', ['nope'], ['alpha:F-009', 'alpha:F-009'], ['beta:F-077']])
+      assert.throws(() => parseReorderRequest({ refs: ADDED, base: BASE, added }), Error);
+  });
+
+  it('reads a move of a new record (from: null) and refuses other non-integer froms', () => {
+    const answer = {
+      ok: true,
+      content: 'c',
+      title: 't',
+      moves: [{ ref: 'alpha:F-009', from: null, to: 4 }],
+      base: BASE,
+    };
+    assert.deepEqual(readOrderProposeAnswer(answer), answer);
+    assert.throws(
+      () => readOrderProposeAnswer({ ...answer, moves: [{ ref: 'alpha:F-009', from: 'new', to: 4 }] }),
+      Error,
+    );
+  });
+
+  it('passes --added to the job only when records are added', () => {
+    const seen: string[][] = [];
+    const run = (args: string[]) => {
+      seen.push(args);
+      return JSON.stringify({ ok: true, content: 'next', title: 'Reorder', moves: [], base: BASE });
+    };
+    proposeSolutionOrder({
+      checkout: '/tmp/coordinator',
+      refs: ADDED,
+      base: BASE,
+      deps: {},
+      added: ['alpha:F-009'],
+      run,
+    });
+    proposeSolutionOrder({ checkout: '/tmp/coordinator', refs: MOVED, base: BASE, deps: {}, run });
+    assert.equal(seen[0]![seen[0]!.indexOf('--added') + 1], 'alpha:F-009');
+    assert.equal(seen[1]!.includes('--added'), false);
+  });
+
+  it('the join: a new record proposed over HTTP and opened as a PR through the fake coordinator, after approval', async () => {
+    const fake = makeFakeCoordinator();
+    roots.push(fake.root);
+    const home = writeSolutionHome(fake.root, fake.checkout);
+    const store = new Store(':memory:', undefined, { home });
+    store.codingPrOpener = () => 'https://github.com/example/solution/pull/8';
+    Object.assign(store, {
+      liveIndexOrder: () => readSolutionOrder({ checkout: fake.checkout }),
+      proposeOrder: (input: unknown) =>
+        proposeSolutionOrder({ checkout: fake.checkout, ...parseReorderRequest(input) }),
+      act: (action: OwnerAction) => {
+        const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
+        return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
+      },
+    });
+    const token = 't'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await fetch(origin + path, {
+        method,
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+      return { status: res.status, data: (await res.json()) as Record<string, unknown> };
+    };
+    try {
+      const view = (await call('GET', '/api/live-index/order')).data as unknown as SolutionOrderView;
+      if (view.state !== 'ready') throw new Error('order not ready');
+      const without = await call('POST', '/api/live-index/order/propose', { refs: ADDED, base: view.base, deps: {} });
+      assert.match(String(without.data.message), /unknown item alpha:F-009/);
+      const args = { refs: ADDED, base: view.base, deps: {}, added: ['alpha:F-009'] };
+      const proposed = await call('POST', '/api/live-index/order/propose', args);
+      assert.equal(proposed.data.ok, true);
+      assert.match(String(proposed.data.title), /add alpha:F-009 at 4/);
+      const act = await call('POST', '/api/actions', {
+        request: String(proposed.data.title),
+        tool: 'solution.reorder_pr',
+        args,
+        stage: 'production',
+      });
+      assert.equal(act.data.outcome, 'approval');
+      const decided = await call('POST', `/api/approvals/${String(act.data.approvalId)}`, { decision: 'approve' });
+      const result = decided.data.result as { prUrl: string; branch: string; moves: unknown };
+      assert.equal(result.prUrl, 'https://github.com/example/solution/pull/8');
+      assert.deepEqual(result.moves, [{ ref: 'alpha:F-009', from: null, to: 4 }]);
+      const pushed = execFileSync(
+        'git',
+        ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.md`],
+        {
+          encoding: 'utf8',
+        },
+      );
+      assert.match(pushed, /4\. alpha:F-009\n/);
+      assert.equal(readFileSync(fake.orderFile, 'utf8'), ORDER_TEXT);
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+});

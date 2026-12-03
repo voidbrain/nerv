@@ -4,8 +4,9 @@
   "parent": "F-090",
   "title": "Start a coding job from chat and the CLI",
   "goal": "The owner starts a job in Italian or English",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
+    "The service runs jobs, never the CLI process: a job approved with `nerv approve` would run inside the CLI process and die when it exits, so `nerv job start` asks the service API to create the coding.start_job card and `nerv approve`/`reject` on that card decide it through the service API (other cards stay local)",
     "CLI `nerv job start <repo> <step-id> --agent claude|codex|opencode [--model M]`; chat phrases such as \"fai F-153-T06 con opencode\" and \"start F-153-T06 with codex\" become the same approval card; an ambiguous phrase asks, never guesses",
     "Tests with Italian and English phrases"
   ],
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 h remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
     "reviewed": "2026-12-02",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
@@ -44,6 +45,10 @@
     {
       "pr": 906,
       "note": "plan"
+    },
+    {
+      "pr": 948,
+      "note": "implementation"
     }
   ]
 }

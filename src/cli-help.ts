@@ -24,6 +24,11 @@ export const HELP_GROUPS: HelpGroup[] = [
       { name: 'ask', args: '[--cloud] "text"', about: 'One question to the model; local unless --cloud' },
       { name: 'chat', args: '"text"', about: 'Chat as you would in Telegram or the dashboard' },
       { name: 'act', args: '"request" TOOL [JSON]', about: 'Propose one tool action through the gate' },
+      {
+        name: 'job',
+        args: 'start REPO STEP-ID --agent claude|codex|opencode [--model M]',
+        about: 'Propose a coding job on one step; it runs in the service after your approval',
+      },
       { name: 'brief', about: 'The morning brief, now' },
       { name: 'chronicle', args: '[DAYS] [--eva]', about: 'What happened on this base' },
     ],
