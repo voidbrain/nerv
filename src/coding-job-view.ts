@@ -1,3 +1,4 @@
+import { gitCommandEnv } from './coding-job.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -68,7 +69,13 @@ export function insideWorktree(worktreePath: string, rel: string): boolean {
 }
 
 const defaultGh: GhRunner = (args, cwd) =>
-  execFileSync('gh', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000 });
+  execFileSync('gh', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 30_000,
+    env: gitCommandEnv(),
+  });
 
 const gitOut = (cwd: string, args: string[]) =>
   execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
