@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "F-164-T28",
+  "parent": "F-164",
+  "title": "Situation tree: all open work in one vertical layered layout, flow and dependency lines",
+  "goal": "See the whole situation at once, top to bottom in doing order",
+  "status": "planned",
+  "acceptance": [
+    "Replaces the Graph view's grid layout: every open step of every project at once (goal and area filters optional), in rows by dependency depth, top = what can start now, bottom = goals; nodes in a row sit side by side where there is room",
+    "Two kinds of line, each switchable: dependency lines (prerequisite to dependent) and flow lines (the solution order, next to next), drawn differently and explained in a legend",
+    "Compact one-line nodes (B-203 format), area colour labels, zoom and pan, click opens the side panel; keyboard moves between nodes along the lines",
+    "Owner 2026-12-03 (\"Flow a Where a\", \"maybe we can dinamically switch btwn tree, matrix, maybe masonry, where dimensions are steps? time? other?\", \"flow lines and dependencies lines\")",
+    "Tests committed failing first; axe clean; phone width; a browser test covers both line kinds"
+  ],
+  "dependsOn": [
+    "B-203-T01"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 4,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 4
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 976,
+      "note": "Planned"
+    }
+  ]
+}
