@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 13 | 1 | 19 | 7 |
+| **This week** | 14 | 1 | 19 | 7 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 80 | 69 |
+| **Open** | 81 | 69 |
 | **Require Human 🧑** | 18 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 459 h agent + 30.75 h owner across 448 open steps of 80 features and 69 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 469.75 h agent + 31 h owner across 454 open steps of 81 features and 69 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6094,6 +6094,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-173-T01: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T02: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions · F-173-T03: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T04: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T05: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T06: [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions. Plan: [#979](https://github.com/voidbrain/nerv/pull/979) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="f-174"></a>[✨ F-174](#top)
+
+**Web terminals in NERV: the herdr port, windows with magnetic borders, drag a file for its path**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 10.75 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-174-T01 — Design: web terminals, window layout and what moves over from herdr (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03: live coding in NERV gets browser terminals, the port of the owner's herdr workspace discussed earlier in chat but never recorded (only "Web terminals (stage 3)" as out of scope in `docs/decisions/coding-jobs.md`): several terminal windows on one page that snap to each other's edges and the page borders ("windows with magnetic borders"), and a file dragged onto a terminal pastes its path. Agents keep running headless through the EVA runner; the terminals are the owner's live view and input, replacing herdr. |
+| **Reproduce** | The dashboard has the Coding jobs card (read-only live output, F-090-T12); there is no interactive terminal and no window layout; the owner uses herdr beside NERV. |
+| **Check** | A design first; then a terminal window per session on the owner's base, local only and behind the dashboard's sign-in, with input passing the gate like any other owner action; windows move, resize and snap to edges and to each other, and the layout is saved; dropping a file on a terminal pastes its quoted path; what herdr shows (agent status, last line, usage bar F-170-T06) is in NERV, so herdr can be retired. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-174-t01"></a>F-174-T01 — Design: web terminals, window layout and what moves over from herdr | 1.5 h | 0 h | 1.5 h | Planned | — | [F-174-T02](#f-174-t02) | coding-agents | 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
+| 🟡 Medium | <a id="f-174-t02"></a>F-174-T02 — A terminal window per session on the owner base | 3.5 h | 0 h | 3.5 h | Planned | [F-174-T01](#f-174-t01) | [F-174-T03](#f-174-t03), [F-174-T04](#f-174-t04) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
+| 🟡 Medium | <a id="f-174-t03"></a>F-174-T03 — Windows with magnetic borders: move, resize, snap, saved layouts | 3 h | 0 h | 3 h | Planned | [F-174-T02](#f-174-t02) | [F-174-T05](#f-174-t05) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
+| 🟢 Small | <a id="f-174-t04"></a>F-174-T04 — Drag a file onto a terminal to paste its path | 1 h | 0 h | 1 h | Planned | [F-174-T02](#f-174-t02) | [F-174-T06](#f-174-t06) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
+| 🟡 Medium | <a id="f-174-t05"></a>F-174-T05 — What herdr shows, in NERV: agent status, last line, usage bar | 1.75 h | 0 h | 1.75 h | Planned | [F-174-T03](#f-174-t03) | [F-174-T06](#f-174-t06) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
+| 🟢 Small | <a id="f-174-t06"></a>F-174-T06 — Owner: live coding in NERV instead of herdr | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-174-T04](#f-174-t04), [F-174-T05](#f-174-t05) | — | coding-agents | ⏳ 🧑‍🔧 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
+| 🟣 Very large | **Total** | 10.75 h | 0 h (0 of 6 steps recorded) | 10.75 h agent + 0.25 h owner | 0 of 6 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-174.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-174-T01: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T02: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T03: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T04: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T05: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T06: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned. Plan: [#985](https://github.com/voidbrain/nerv/pull/985) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
