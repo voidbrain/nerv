@@ -47,5 +47,11 @@
   "areas": [
     "ci-and-tests"
   ],
-  "ownerLink": "https://github.com/voidbrain/nerv/pull/995"
+  "ownerLink": "https://github.com/voidbrain/nerv/pull/995",
+  "prs": [
+    {
+      "pr": 997,
+      "note": "closed"
+    }
+  ]
 }
