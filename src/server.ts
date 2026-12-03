@@ -642,6 +642,15 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposeOrder(await body(req, 40000)));
+      } else if (req.method === 'GET' && path === '/api/live-index/doc') {
+        // F-164: the task panel's Markdown, read only from a configured repository, rendered and sanitised.
+        if ([...url.searchParams.keys()].some((k) => k !== 'repo' && k !== 'file'))
+          throw new Error('Unknown document query.');
+        if (!store.workshopDoc) {
+          reply(404, { error: 'Documents unavailable.' });
+          return;
+        }
+        reply(200, store.workshopDoc(url.searchParams.get('repo'), url.searchParams.get('file')));
       } else if (path === '/api/live-index/order/draft') {
         // F-164: the Workshop's order draft: saved at once, kept across reloads and devices, dropped after commit.
         if (url.search) throw new Error('Unknown order draft query.');
