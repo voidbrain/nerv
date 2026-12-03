@@ -6,11 +6,10 @@
   "goal": "The path to a goal is easy to follow",
   "status": "planned",
   "acceptance": [
-    "A tree view beside the matrix (switchable), the critical path highlighted, blocked subtrees compacted with a count and expandable"
+    "A tree view beside the matrix (switchable), the critical path highlighted, blocked subtrees compacted with a count and expandable",
+    "Owner 2026-12-03 (\"drop the dependency and build the tree view now\"): built on the existing live-index graph (dependencies, critical path, states); categories and areas are added to the cards later by F-164-T03 and F-164-T22"
   ],
-  "dependsOn": [
-    "F-164-T03"
-  ],
+  "dependsOn": [],
   "resources": [
     "src/**",
     "test/**",
