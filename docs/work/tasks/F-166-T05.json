@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-166-T05",
+  "parent": "F-166",
+  "title": "Evaluations tab: every evaluation report with date, subject, model and result",
+  "goal": "Evaluation results are seen, not only stored as files",
+  "status": "planned",
+  "acceptance": [
+    "A tab lists the evaluation reports of every project (NERV docs/evaluations, skill evaluations such as F-153 and F-146, Gauntlet runs as the coordinator serves them): date, what was evaluated, model, result and a link that opens the report inside NERV; filters by project and model",
+    "Owner 2026-12-03 (\"record all, dont move. not urgent\"): evaluations were only files",
+    "Italian and English; STYLE-GUIDE tokens; axe clean; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-166-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  },
+  "areas": [
+    "backlog-integration"
+  ]
+}
