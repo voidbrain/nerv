@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-03T14:07:03.802Z",
+  "reviewed": "2026-12-03T14:08:44.742Z",
   "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
     "AGENTS.md": "a29a4567826c5f5635cc75bf2ff7c019b8b71eaae6a24ee42180c4fc390dc137",
@@ -110,7 +110,7 @@
     {
       "kind": "none",
       "disposition": "no-change",
-      "evidence": "Copied harness docs (backlog/documentation.md, backlog/ordering.md) and tools/check-freshness.mjs still name docs/ROADMAP.md; they are template files, changed in the template (project-harness:F-107-T04) and reconciled here, not edited in this project"
+      "evidence": "Copied harness docs (backlog/documentation.md, backlog/ordering.md) and tools/check-freshness.mjs still name docs/ROADMAP.md; they are template files, changed in the template (project-harness:F-107-T05) and reconciled here, not edited in this project"
     }
   ]
 }
