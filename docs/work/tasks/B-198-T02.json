@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "B-198",
+  "id": "B-198-T02",
+  "title": "isolation test: its limit covers process start and stop on a loaded Windows runner",
+  "goal": "test/isolation.test.ts:7 is not cancelled by its own 12 s limit on a loaded Windows runner, with the same delivery assertion",
+  "status": "implemented",
+  "acceptance": [
+    "Failing evidence: Windows CI on #926, run 47029878666 attempt 1 (2026-12-03): cancelled at 12 s while a neighbouring two-runtime test took 25 s instead of 3; not reproducible on a Mac",
+    "The test limit is 30 s like the other process tests; the reminder is still asserted delivered within 1.1 s while the brain is stalled, and the scheduler survives the brain being killed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/isolation.test.ts",
+    "docs/work/records/B-198.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "node --test test/isolation.test.ts"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: read the CI timings, one limit, the record. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0.25,
+    "estimateAgentHours": 0.25
+  },
+  "prs": [
+    {
+      "pr": 952,
+      "note": "fix"
+    }
+  ]
+}

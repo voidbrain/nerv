@@ -1,4 +1,6 @@
 // @ts-check
+// F-090-T12 adds the job view: PR, checks, changes, and the actions as the owner's cards (Stop, Open PR, Approve,
+// Ask for changes), with no merge button; an approved Approve card runs gh pr review --approve.
 // F-090-T10: the Coding jobs card on /full end to end in Chrome (run `npm run build` first): a running job's output
 // streams from the service, redacted; it ends with the job; a reload shows it again; Italian, axe in Simple and Eva,
 // dark and light, and at 320 px. Neutral invented data and an invented secret only.
@@ -11,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import { findCodingJob, readCodingJobView } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
@@ -46,7 +49,45 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
     },
     notify: () => {},
+    gh: (args) => {
+      ghCalls.push(args);
+      return '';
+    },
   });
+  /** @type {string[][]} */
+  const ghCalls = [];
+  let prOpen = false;
+  const allow = [{ id: 'sample', localPath: repo, defaultBranch: 'main' }];
+  // The job data through the real reader, with gh faked: no PR until the test opens one.
+  Object.assign(store, {
+    // The service's /api/actions path: one sortie per owner action, through the gate (cards for these tools).
+    act: (action) => {
+      const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
+      return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
+    },
+    codingJobView: (id) => {
+      const loc = findCodingJob(allow, id);
+      return (
+        loc &&
+        readCodingJobView(loc, () => {
+          if (!prOpen) throw new Error('no pull requests found');
+          return JSON.stringify({
+            number: 7,
+            state: 'OPEN',
+            url: 'https://github.invalid/o/r/pull/7',
+            statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }],
+            reviews: [],
+            comments: [],
+          });
+        })
+      );
+    },
+  });
+  const pendingTools = () =>
+    store.db
+      .prepare('SELECT a.tool AS tool FROM approvals p JOIN actions a ON a.id = p.action_id WHERE p.decision IS NULL')
+      .all()
+      .map((r) => /** @type {{ tool: string }} */ (r).tool);
   const token = 'c'.repeat(32);
   const server = makeServer(store, token, { webRoot: web, language: 'en', timeZone: 'Europe/Rome' });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -91,13 +132,27 @@ test('the Coding jobs card streams a running job’s redacted output until it en
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe ${theme} ${mode}`);
         }
 
+      // F-090-T12: while it runs, Stop is the only action, and it is the owner's card.
+      await until(`!!document.querySelector('${row} [data-testid="cj-stop"]')`, 5000);
+      await evaluate(`document.querySelector('${row} [data-testid="cj-stop"]').click()`);
+      await until(
+        `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
+        10000,
+      );
+      assert.deepEqual(pendingTools(), ['coding.stop_job']);
+      const [stopCard] = store.ledger.pendingApprovals();
+      store.decide(stopCard.id, 'reject', 'owner');
+
       say('12 passing\n');
       finish();
       await until(
         `document.querySelector('${row} [data-testid="cj-output"]')?.textContent.includes('12 passing')`,
         10000,
       );
-      await until(`document.querySelector('${row} .meta')?.textContent.includes('The job has ended')`, 10000);
+      await until(
+        `document.querySelector('${row} [data-testid="cj-live"]')?.textContent.includes('The job has ended')`,
+        10000,
+      );
 
       // A reload shows the output again, from what the service keeps.
       await page('Page.reload', { ignoreCache: true });
@@ -112,10 +167,57 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       );
       assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /completed/);
 
+      // Ended, no PR: Open PR (the coding.push_pr card) and Ask for changes; never a merge button.
+      await until(`!!document.querySelector('${row} [data-testid="cj-open-pr"]')`, 10000);
+      assert.match(await evaluate(`document.querySelector('${row} [data-testid="cj-view"]').textContent`), /no PR yet/);
+      assert.equal(
+        await evaluate(
+          `[...document.querySelectorAll('nerv-coding-jobs-card button')].some((b) => /merge/i.test(b.textContent))`,
+        ),
+        false,
+      );
+      await evaluate(`document.querySelector('${row} [data-testid="cj-open-pr"]').click()`);
+      await until(
+        `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
+        10000,
+      );
+      assert.ok(pendingTools().includes('coding.push_pr'));
+      await evaluate(
+        `(() => { const t = document.querySelector('${row} [data-testid="cj-change-text"]'); t.value = 'rename the helper'; })()`,
+      );
+      await evaluate(`document.querySelector('${row} [data-testid="cj-ask-changes"]').click()`);
+      await until(`!!document.querySelector('${row} [data-testid="cj-act-note"]')`, 5000);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.ok(pendingTools().includes('coding.followup_job'));
+
+      // With its PR open: Approve, whose approved card runs gh pr review --approve and nothing that merges.
+      prOpen = true;
+      await evaluate(`document.querySelector('${row} .toggle').click()`);
+      await evaluate(`document.querySelector('${row} .toggle').click()`);
+      await until(`!!document.querySelector('${row} [data-testid="cj-approve"]')`, 10000);
+      assert.match(await evaluate(`document.querySelector('${row} [data-testid="cj-view"]').textContent`), /#7/);
+      await evaluate(`document.querySelector('${row} [data-testid="cj-approve"]').click()`);
+      await until(
+        `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
+        10000,
+      );
+      const approveCard = store.db
+        .prepare(
+          "SELECT p.id AS id FROM approvals p JOIN actions a ON a.id = p.action_id WHERE a.tool = 'coding.approve_pr' AND p.decision IS NULL",
+        )
+        .get();
+      await store.decide(/** @type {{ id: string }} */ (approveCard).id, 'approve', 'owner').result;
+      assert.deepEqual(ghCalls, [['pr', 'review', `coding/${jobId}`, '--approve']]);
+      await evaluate(AXE_SOURCE);
+      assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the job view open');
+
       await choose(evaluate, SELECT.lang, 'it');
       await until(`document.querySelector('${row} .toggle')?.textContent.includes('Nascondi output')`, 5000);
       assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /finito/);
-      assert.match(await evaluate(`document.querySelector('${row} .meta').textContent`), /Il lavoro è finito/);
+      await until(
+        `document.querySelector('${row} [data-testid="cj-live"]')?.textContent.includes('Il lavoro è finito')`,
+        10000,
+      );
 
       await page('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
       await new Promise((r) => setTimeout(r, 200));

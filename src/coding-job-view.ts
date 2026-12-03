@@ -22,6 +22,9 @@ export interface CodingJobLocation {
 export interface CodingJobView {
   jobId: string;
   branch: string;
+  /** F-090-T12: what the job view's Open PR card (coding.push_pr) needs. */
+  baseBranch: string;
+  worktreePath: string;
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
@@ -68,7 +71,7 @@ export function insideWorktree(worktreePath: string, rel: string): boolean {
   }
 }
 
-const defaultGh: GhRunner = (args, cwd) =>
+export const defaultGh: GhRunner = (args, cwd) =>
   execFileSync('gh', args, {
     cwd,
     encoding: 'utf8',
@@ -112,6 +115,8 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   return {
     jobId: loc.jobId,
     branch,
+    baseBranch,
+    worktreePath,
     pr: pr ? { number: pr.number, state: pr.state, url: pr.url } : null,
     checks: (pr?.statusCheckRollup ?? []).map((c) => ({
       name: c.name ?? c.context ?? '',

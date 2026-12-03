@@ -92,7 +92,7 @@ export function parseCodingJobRequest(
 }
 
 /** The tools whose approval only the service may decide, because approving starts work that outlives a CLI call. */
-const SERVICE_RUN = new Set(['coding.start_job']);
+const SERVICE_RUN = new Set(['coding.start_job', 'coding.stop_job', 'coding.followup_job']);
 
 /**
  * `nerv approve` / `nerv reject`: a coding job's card is decided through the running service (so the job runs there);

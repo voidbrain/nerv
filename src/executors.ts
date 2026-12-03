@@ -175,6 +175,11 @@ export const builtinTools: Tool[] = [
   { name: 'solution.reorder_pr', effect: 'write-external' },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
+  // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
+  // job's own worktree and branch) and approve the job's PR (gh pr review --approve). No tool merges: merge-when-green.
+  { name: 'coding.stop_job', effect: 'write-local', owner: true },
+  { name: 'coding.followup_job', effect: 'write-local', owner: true },
+  { name: 'coding.approve_pr', effect: 'write-external', owner: true },
   // F-087-T03: opening Bambu Connect on the owner's desktop. Owner decision 2026-11-24 (F-121): always the owner's
   // card (Blue), whatever Casper or the Scrolls say.
   { name: 'bambu.handoff', effect: 'write-external', owner: true },
@@ -264,6 +269,9 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'coding.push_pr': 'agency',
   'solution.reorder_pr': 'agency',
   'coding.start_job': 'agency',
+  'coding.stop_job': 'agency',
+  'coding.followup_job': 'agency',
+  'coding.approve_pr': 'agency',
   'bambu.handoff': 'agency',
   'browser.click': 'browser',
 };
@@ -602,6 +610,27 @@ const rawToolDocs: ToolDoc[] = [
     about:
       "Starts a headless coding agent (claude, codex or opencode on a local model) on one repository in the owner's coding allowlist, in a fresh worktree, after the owner's approval card; the result comes to the inbox. It never pushes: use coding.push_pr.",
     args: '{"repoId": string, "agent": "claude"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: backlog step id}',
+  },
+  {
+    name: 'coding.stop_job',
+    effect: 'write-local',
+    about:
+      "Stops a running coding job (its whole process group) after the owner's approval card; the result is cancelled, never retried.",
+    args: '{"jobId": string}',
+  },
+  {
+    name: 'coding.followup_job',
+    effect: 'write-local',
+    about:
+      "Asks a finished coding job for changes: the owner's prompt runs again with the job's agent in the job's own worktree and branch, after the owner's approval card. It never pushes.",
+    args: '{"jobId": string, "prompt": string}',
+  },
+  {
+    name: 'coding.approve_pr',
+    effect: 'write-external',
+    about:
+      "Approves a coding job's open pull request on GitHub with the owner's gh login, after the owner's approval card. It never merges: the PR lands only through merge-when-green on all-green checks.",
+    args: '{"jobId": string}',
   },
   {
     name: 'bambu.handoff',
@@ -1447,6 +1476,25 @@ function executeRaw(
         ...parseReorderRequest(args),
         opener: backend.codingPrOpener,
       });
+    }
+    case 'coding.stop_job': {
+      only(args, ['jobId']);
+      if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
+      return backend.codingJobs.stop(text(args, 'jobId'));
+    }
+    case 'coding.followup_job': {
+      only(args, ['jobId', 'prompt']);
+      if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
+      if (!context.sortieId) throw new Error('coding.followup_job needs a sortie.');
+      return backend.codingJobs.followUp(
+        { jobId: text(args, 'jobId'), prompt: text(args, 'prompt') },
+        context.sortieId,
+      );
+    }
+    case 'coding.approve_pr': {
+      only(args, ['jobId']);
+      if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
+      return backend.codingJobs.approvePr(text(args, 'jobId'));
     }
     case 'coding.start_job': {
       only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId']);

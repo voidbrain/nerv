@@ -6,7 +6,10 @@
 
 /** F-090-T10: one of the newest coding jobs, as the dashboard lists it. */
 export interface CodingJobSummary {
+  /** This run's id (a follow-up run has its own). */
   jobId: string;
+  /** F-090-T12: the job whose worktree and branch the run uses (the first run's id). */
+  worktreeJob: string;
   repoId: string;
   agent: string;
   model: string | null;
