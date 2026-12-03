@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "parent": "B-199",
+  "id": "B-199-T01",
+  "title": "Agent spawns search NERV's node, the service PATH and the known tool folders, user-level ones included",
+  "goal": "No coding job from the launchd service cannot find codex, claude or opencode any more",
+  "status": "implemented",
+  "acceptance": [
+    "A committed test fails without the fix",
+    "`test/coding-agents.test.ts` (B-199): the runner, from that PATH, finds codex in `~/.local/bin` of the environment's HOME; a missing agent stays the plain setup message. The agent spawn uses `gitCommandEnv`: NERV's node, the service PATH, then the known folders, now with `~/.local/bin` and `~/.opencode/bin`."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "src/coding-agents.ts",
+    "test/coding-agents.test.ts",
+    "docs/work/records/B-199.md"
+  ],
+  "capabilities": [
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "prs": [{ "pr": 954, "note": "fix" }]
+}
