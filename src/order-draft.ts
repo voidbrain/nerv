@@ -71,3 +71,43 @@ export class OrderDraftStore {
     this.db.prepare('DELETE FROM workshop_order_draft WHERE id = 1').run();
   }
 }
+
+/** F-164: the Workshop's view settings, shared between the Mac and the phone (server-side, not a source of truth). */
+export interface WorkshopViews {
+  showDone: boolean;
+  expanded: boolean;
+}
+
+export class WorkshopViewStore {
+  private readonly db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    db.exec('CREATE TABLE IF NOT EXISTS workshop_views(id INTEGER PRIMARY KEY CHECK(id = 1), settings TEXT NOT NULL)');
+  }
+
+  get(): WorkshopViews {
+    const row = this.db.prepare('SELECT settings FROM workshop_views WHERE id = 1').get() as
+      { settings: string } | undefined;
+    return { showDone: false, expanded: false, ...(row ? (JSON.parse(row.settings) as Partial<WorkshopViews>) : {}) };
+  }
+
+  /** Merges a change: only `showDone` and `expanded`, each a boolean. */
+  save(input: unknown): WorkshopViews {
+    const v = input as Record<string, unknown> | null;
+    if (
+      !v ||
+      typeof v !== 'object' ||
+      Array.isArray(v) ||
+      !Object.keys(v).length ||
+      Object.entries(v).some(([k, val]) => !['showDone', 'expanded'].includes(k) || typeof val !== 'boolean')
+    )
+      throw new Error('Workshop views take showDone and expanded, each true or false.');
+    const next = { ...this.get(), ...(v as Partial<WorkshopViews>) };
+    this.db
+      .prepare(
+        'INSERT INTO workshop_views(id, settings) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET settings = excluded.settings',
+      )
+      .run(JSON.stringify(next));
+    return next;
+  }
+}

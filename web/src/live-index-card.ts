@@ -13,6 +13,8 @@ import {
   itemPrerequisites,
   keepPrerequisites,
   movedItem,
+  newlyRanked,
+  unrankedRecords,
   rankNodes,
   reapplyDraft,
   type OrderDraft,
@@ -322,26 +324,6 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               <pre><code>{{ orderSetupHint }}</code></pre>
             }
           }
-          @if (saveState() === 'saving') {
-            <p class="meta">{{ t().liOrderSaving }}</p>
-          }
-          @if (saveState() === 'waiting') {
-            <p class="meta">{{ t().liOrderWaiting }}</p>
-          }
-          @if (saveState() === 'done') {
-            <p>
-              <a data-testid="li-order-pr" [href]="prUrl()" target="_blank" rel="noopener">{{ t().liOrderPr }}</a>
-            </p>
-          }
-          @if (saveState() === 'error') {
-            @if (saveFailure(); as f) {
-              <p class="warn" role="alert" data-testid="li-order-failed">
-                {{ t().liOrderSendFailed }} {{ f[lang()].reason }} {{ f[lang()].next }}
-              </p>
-            } @else {
-              <p class="warn">{{ saveStale() ? t().liOrderStale : saveMessage() }}</p>
-            }
-          }
           @if (draftConflict()) {
             <p class="warn" data-testid="li-order-conflict">{{ t().liOrderConflict }}</p>
           } @else if (hasDraft()) {
@@ -350,14 +332,30 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
         </div>
         @if (orderReady()) {
           @if (unranked().length) {
-            <h3>{{ t().liOrderUnranked }} · {{ unranked().length }}</h3>
-            <ul class="rows" data-testid="li-order-unranked">
-              @for (r of unranked(); track r.id) {
-                <li>
-                  <span class="kind">{{ r.rank }}</span><span class="title">{{ r.id }} · {{ r.title }}</span>
-                </li>
+            <div class="unranked" data-testid="li-order-unranked">
+              <button
+                type="button"
+                class="stack"
+                data-testid="li-order-unranked-toggle"
+                [attr.aria-expanded]="unrankedOpen()"
+                aria-controls="li-order-unranked-list"
+                (click)="unrankedOpen.set(!unrankedOpen())"
+              >
+                {{ unrankedOpen() ? '▾' : '▸' }} {{ unrankedSummary() }}
+              </button>
+              @if (unrankedOpen()) {
+                <ul class="rows" id="li-order-unranked-list">
+                  @for (r of unranked(); track r.ref) {
+                    <li [attr.data-ref]="r.ref">
+                      <span class="title">{{ r.ref }} <span class="repo">· {{ r.steps }} · {{ r.hours }} h</span></span>
+                      <button type="button" class="rank" (click)="rank(r.ref)">
+                        {{ t().liOrderRankEnd }}<span class="sr-only"> · {{ r.ref }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
               }
-            </ul>
+            </div>
           }
           <nerv-sortable-list
             [items]="orderItems()"
@@ -390,6 +388,40 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             }
             @if (hasDraft()) {
               <button type="button" data-testid="li-order-drop" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
+            }
+          </div>
+          <!-- What Commit order did, or why it cannot, right beside it (the list can be long). -->
+          <div class="commit-note" role="status" aria-live="polite" data-testid="li-order-commit-note">
+            @if (saveState() === 'saving') {
+              <p class="meta">{{ t().liOrderSaving }}</p>
+            }
+            @if (saveState() === 'waiting') {
+              <p class="meta">{{ t().liOrderWaiting }}</p>
+            }
+            @if (saveState() === 'done') {
+              <p>
+                <a data-testid="li-order-pr" [href]="prUrl()" target="_blank" rel="noopener">{{ t().liOrderPr }}</a>
+              </p>
+            }
+            @if (saveState() === 'error') {
+              @if (saveFailure(); as f) {
+                <p class="warn" role="alert" data-testid="li-order-failed">
+                  {{ t().liOrderSendFailed }} {{ f[lang()].reason }} {{ f[lang()].next }}
+                </p>
+              } @else {
+                <p class="warn">
+                  {{
+                    needsCoordinator().length
+                      ? t().liOrderNeedsCoordinator.replace('{refs}', needsCoordinator().join(', '))
+                      : saveStale()
+                        ? t().liOrderStale
+                        : saveMessage()
+                  }}
+                </p>
+              }
+            }
+            @if (saveState() === 'idle' && saveDisabled() && !draftConflict()) {
+              <p class="meta">{{ t().liOrderNothing }}</p>
             }
           </div>
         }
@@ -476,11 +508,17 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     .order-actions {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
+      margin-top: 8px;
+    }
+    .order-actions button {
+      padding: 4px 12px;
+    }
+    .commit-note {
+      margin-top: 6px;
     }
     .save {
-      margin-top: 8px;
-      padding: 4px 12px;
       cursor: pointer;
     }
     .save:disabled {
@@ -531,6 +569,15 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       border: 1px solid var(--border);
       border-radius: 4px;
       font-size: 12px;
+    }
+    .unranked {
+      margin: 8px 0;
+    }
+    .stack {
+      width: 100%;
+      text-align: left;
+      padding: 6px 8px;
+      font-size: 13px;
     }
     .rows,
     .blocks {
@@ -586,6 +633,8 @@ export class LiveIndexCard {
   protected readonly saveState = signal<'idle' | 'saving' | 'waiting' | 'done' | 'error'>('idle');
   protected readonly saveMessage = signal('');
   /** B-193: why an approved reorder failed and what to do, in the viewer's language. */
+  /** Newly ranked records the last Commit order could not send; the note is rendered in the current language. */
+  protected readonly needsCoordinator = signal<string[]>([]);
   protected readonly saveFailure = signal<ActionFailure | null>(null);
   protected readonly saveStale = signal(false);
   protected readonly prUrl = signal('');
@@ -680,12 +729,24 @@ export class LiveIndexCard {
   /** F-164: the one queue order every view shows (derived; the coordinator serves no rank yet). */
   protected readonly ranked = computed(() => rankNodes(this.rankInput(), this.order()));
   protected readonly rankedIds = computed(() => this.ranked().map((r) => r.id));
-  protected readonly unranked = computed(() => {
-    const title = new Map(this.rankInput().map((n) => [n.id, n.title]));
-    return this.ranked()
-      .filter((r) => r.item === null)
-      .map((r) => ({ id: r.id, rank: r.rank, title: title.get(r.id) ?? '' }));
+  /** B-197: open work the order does not place yet, one entry per record, folded into one stack by default. */
+  protected readonly unranked = computed(() => unrankedRecords(this.rankInput(), this.order()));
+  protected readonly unrankedOpen = signal(false);
+  protected readonly unrankedSummary = computed(() => {
+    const u = this.unranked();
+    return this.t()
+      .liOrderUnrankedStack.replace('{records}', String(u.length))
+      .replace('{steps}', String(u.reduce((a, r) => a + r.steps, 0)))
+      .replace('{hours}', String(Math.round(u.reduce((a, r) => a + r.hours, 0))));
   });
+
+  /** B-197: ranking an unranked record adds it to the end of the draft; the owner then drags it into place. */
+  protected rank(ref: string): void {
+    if (this.order().includes(ref)) return;
+    const next = [...this.order(), ref];
+    this.order.set(next);
+    void this.saveDraft(next, this.draft()?.moved ?? []);
+  }
   protected readonly orderItems = computed<SortableItem[]>(() => {
     const t = this.t();
     const notes = new Map((this.orderReady()?.refs ?? []).map((r) => [r.ref, r.note]));
@@ -899,6 +960,9 @@ export class LiveIndexCard {
   /** The owner drops the draft: the list goes back to the committed order. */
   protected async dropDraft(): Promise<void> {
     this.order.set(this.orderBaseline());
+    // The last Commit order's outcome was about the dropped draft: the note goes back to the plain state.
+    if (this.saveState() === 'error') this.saveState.set('idle');
+    this.needsCoordinator.set([]);
     await this.clearDraft();
   }
 
@@ -920,6 +984,17 @@ export class LiveIndexCard {
     if (this.saveDisabled()) return;
     const refs = [...this.order()];
     const base = this.orderBase();
+    // B-197: the coordinator's reorder job only reorders the items its file has; newly ranked records wait for it.
+    const added = newlyRanked(refs, this.orderBaseline());
+    if (added.length) {
+      this.saveState.set('error');
+      this.saveFailure.set(null);
+      this.saveStale.set(false);
+      this.saveMessage.set('');
+      this.needsCoordinator.set(added);
+      return;
+    }
+    this.needsCoordinator.set([]);
     this.saveState.set('saving');
     this.saveMessage.set('');
     this.saveFailure.set(null);

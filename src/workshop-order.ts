@@ -166,3 +166,43 @@ export function reapplyDraft(draftRefs: readonly string[], current: readonly str
   });
   return out;
 }
+
+export interface UnrankedRecord {
+  /** The record (or a lone record node) the owner can rank: `repo:ID`. */
+  ref: string;
+  /** Its open steps. */
+  steps: number;
+  /** Their remaining hours (unknown estimates count 0). */
+  hours: number;
+}
+
+/**
+ * B-197: the open work the solution order does not place yet, one entry per record (never one row per step): steps
+ * whose record is not an order item, done steps left out, so a record with only done steps is not listed at all.
+ */
+export function unrankedRecords(
+  nodes: readonly (RankInput & { remainingHours?: number | null })[],
+  order: readonly string[],
+): UnrankedRecord[] {
+  const items = new Set(order);
+  const byRecord = new Map<string, UnrankedRecord>();
+  for (const node of nodes) {
+    if (node.state === 'done' || orderItemOf(node, items) !== null) continue;
+    const ref = node.parent ?? node.id;
+    const entry = byRecord.get(ref) ?? { ref, steps: 0, hours: 0 };
+    entry.steps += 1;
+    entry.hours += node.remainingHours ?? 0;
+    byRecord.set(ref, entry);
+  }
+  return [...byRecord.values()].sort(
+    (a, b) =>
+      a.ref.slice(0, a.ref.indexOf(':')).localeCompare(b.ref.slice(0, b.ref.indexOf(':'))) ||
+      a.ref.localeCompare(b.ref),
+  );
+}
+
+/** B-197: refs a draft ranks that the committed order file does not list (the reorder job cannot add them yet). */
+export function newlyRanked(draft: readonly string[], committed: readonly string[]): string[] {
+  const have = new Set(committed);
+  return draft.filter((ref) => !have.has(ref));
+}
