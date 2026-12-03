@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-170-T06",
+  "parent": "F-170",
+  "title": "Usage bar in the header: one segment per provider, each with its own kind of limit",
+  "goal": "See every agent provider's remaining allowance at a glance, from the same data the forecast uses",
+  "status": "planned",
+  "acceptance": [
+    "A bar in NERV's header with one segment per enabled provider (Claude, Codex, Antigravity, others; local models show no limit): % used and time to reset, each in its own window: weekly, monthly, a rolling 5-hour window, credits or a token count, as that provider defines it; several windows per provider when it has them (for example 5-hour and weekly)",
+    "Fed by the allowance snapshots of project-harness:F-048 (or typed by the owner where no snapshot exists), with the snapshot age shown; an unknown value says unknown, never zero",
+    "One data source shared with the forecast (F-170-T01), so the bar and \"runs out\" on the calendar always agree; it integrates whatever the owner's herdr panel shows rather than adding a second source",
+    "Owner 2026-12-03 (\"yes, record\"; \"not sure they all use same metrics, codex montly limit i think\"; the bar was planned like the one in herdr: integrate, do not duplicate)",
+    "Italian and English; axe clean; phone width; tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
