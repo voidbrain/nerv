@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { CodingJobs } from '../src/coding-job-runner.ts';
+import { Store } from '../src/store.ts';
+
+// F-090-T12: a job's actions, each the owner's approval card: stop, ask for changes (a follow-up run on the same
+// worktree and branch), and approve the job's PR (gh pr review --approve). Merging stays merge-when-green, no tool.
+const dirs: string[] = [];
+const stores: Store[] = [];
+afterEach(() => {
+  for (const s of stores.splice(0)) s.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-job-actions-'));
+  dirs.push(root);
+  const repo = join(root, 'sample');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  writeFileSync(join(repo, 'a.txt'), '1\n');
+  execFileSync('git', ['-C', repo, 'add', '.']);
+  execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+  const store = new Store(join(root, 'nerv.db'));
+  stores.push(store);
+  const runs: { worktree: string; prompt: string }[] = [];
+  const gates: (() => void)[] = [];
+  const gh: string[][] = [];
+  store.codingJobs = new CodingJobs({
+    db: store.db,
+    allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+    runnerFor: () => async (worktree, prompt, signal) => {
+      runs.push({ worktree, prompt });
+      await new Promise<void>((done) => {
+        gates.push(done);
+        signal.addEventListener('abort', () => done(), { once: true });
+      });
+      return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+    },
+    notify: () => {},
+    gh: (args) => {
+      gh.push(args);
+      return '';
+    },
+  });
+  const sortie = store.ledger.openSortie('owner', 'job actions', 'trusted');
+  const card = (tool: string, args: Record<string, unknown>) => {
+    const proposed = store.runAction(sortie, { tool, stage: 'production', args });
+    assert.equal(proposed.outcome, 'approval', `${tool} waits for the owner's card`);
+    return store.decide(proposed.approvalId!, 'approve', 'owner');
+  };
+  return { store, sortie, runs, gates, gh, card };
+}
+
+describe('F-090-T12 job actions are approval cards', () => {
+  it('stop cancels a running job, behind the owner card', async () => {
+    const { store, sortie, runs, card } = setup();
+    const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(runs.length, 1);
+    await card('coding.stop_job', { jobId }).result;
+    const done = await store.codingJobs!.settled(jobId);
+    assert.equal(done?.status, 'cancelled');
+    assert.equal(store.codingJobs!.list()[0]!.state, 'cancelled');
+  });
+
+  it('ask for changes runs again in the same worktree and branch with the owner prompt', async () => {
+    const { store, sortie, runs, gates, card } = setup();
+    const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
+    await new Promise((r) => setTimeout(r, 30));
+    gates.shift()!();
+    await store.codingJobs!.settled(jobId);
+    const follow = (await card('coding.followup_job', { jobId, prompt: 'rename the helper' }).result) as {
+      runId: string;
+      jobId: string;
+    };
+    assert.equal(follow.jobId, jobId);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(runs.length, 2);
+    assert.equal(runs[1]!.worktree, runs[0]!.worktree, 'the same worktree, so the same branch');
+    assert.equal(runs[1]!.prompt, 'rename the helper');
+    gates.shift()!();
+    await store.codingJobs!.settled(follow.runId);
+    assert.throws(() => store.codingJobs!.followUp({ jobId: 'job-unknown1', prompt: 'x' }, sortie), /not known/);
+  });
+
+  it('approve approves the job PR with gh and never merges', async () => {
+    const { store, sortie, gates, gh, card } = setup();
+    const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
+    await new Promise((r) => setTimeout(r, 30));
+    gates.shift()!();
+    await store.codingJobs!.settled(jobId);
+    await card('coding.approve_pr', { jobId }).result;
+    assert.deepEqual(gh, [['pr', 'review', `coding/${jobId}`, '--approve']]);
+    assert.ok(!gh.flat().includes('merge'), 'no tool merges');
+  });
+});
