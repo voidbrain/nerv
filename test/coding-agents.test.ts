@@ -3,6 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { toolDirs } from '../src/coding-job.ts';
 import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
 
 const dirs: string[] = [];
@@ -195,15 +196,29 @@ describe('F-090-T06 coding agent adapters', () => {
       const work = mkdtempSync(join(tmpdir(), 'nerv-b199-work-'));
       try {
         const env = { PATH: '/usr/bin:/bin', HOME: home };
+        const bin = join(home, '.local', 'bin');
+        assert.deepEqual(toolDirs(home).slice(-2), [bin, join(home, '.opencode', 'bin')]);
+        // Only the user folders, so a codex installed on this machine's system folders does not answer the missing case.
+        const dirs = toolDirs(home).filter((d) => d.startsWith(home));
         await assert.rejects(
-          createAgentRunner('codex', { timeoutMs: 10000, env })(work, 'p', new AbortController().signal),
+          createAgentRunner('codex', { timeoutMs: 10000, env, toolDirs: dirs })(
+            work,
+            'p',
+            new AbortController().signal,
+          ),
           /^Error: setup: codex is not installed or not on PATH \(codex\)$/,
         );
-        const bin = join(home, '.local', 'bin');
         (await import('node:fs')).mkdirSync(bin, { recursive: true });
-        writeFileSync(join(bin, 'codex'), '#!/bin/sh\necho \'{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}\'\n');
+        writeFileSync(
+          join(bin, 'codex'),
+          '#!/bin/sh\necho \'{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}\'\n',
+        );
         chmodSync(join(bin, 'codex'), 0o755);
-        const out = await createAgentRunner('codex', { timeoutMs: 10000, env })(work, 'p', new AbortController().signal);
+        const out = await createAgentRunner('codex', { timeoutMs: 10000, env, toolDirs: dirs })(
+          work,
+          'p',
+          new AbortController().signal,
+        );
         assert.equal(out.testPassed, true, out.testSummary);
       } finally {
         rmSync(home, { recursive: true, force: true });

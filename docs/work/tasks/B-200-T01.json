@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "parent": "B-200",
+  "id": "B-200-T01",
+  "title": "coding.start_job checks codingRepos before its card",
+  "goal": "No coding job for a repository outside codingRepos made an approval card that could only fail any more",
+  "status": "implemented",
+  "acceptance": [
+    "A committed test fails without the fix",
+    "`test/coding-job-start.test.ts` (B-200): the proposal is refused before the card with a message naming codingRepos in config.json; an allowlisted repository still passes. The check is in `Store.prepareProposal`, which both the CLI (`/api/actions`) and the chat plan go through before the gate."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/store.ts",
+    "test/coding-job-start.test.ts",
+    "docs/work/records/B-200.md"
+  ],
+  "capabilities": [
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "prs": []
+}

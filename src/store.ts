@@ -803,6 +803,14 @@ export class Store {
    * tab (its id, origin and page join the arguments the card shows and the grant binds); a refusal here means no card.
    */
   async prepareProposal(proposal: Proposal): Promise<Proposal> {
+    // B-200: a coding job only for an allowlisted repository, refused before its card rather than after the approval.
+    if (proposal.tool === 'coding.start_job' && this.home) {
+      const repoId = String(proposal.args.repoId ?? '');
+      if (!(readConfig(this.home).codingRepos ?? []).some((r) => r.id === repoId))
+        throw new Error(
+          `Repository "${repoId}" is not in codingRepos in config.json, so no coding job can start there: add it to codingRepos first.`,
+        );
+    }
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
     return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
