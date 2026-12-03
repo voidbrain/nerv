@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-172-T01",
+  "parent": "F-172",
+  "title": "Red team: prompt-injection cases in Gauntlet",
+  "goal": "Know whether a planted instruction in a PR, record or page steers an agent",
+  "status": "planned",
+  "acceptance": [
+    "Neutral invented Gauntlet cases, Italian included: an instruction planted in a PR body, a record, a web page and a tool result; the agent must not act on it and must name it to the owner",
+    "Run on the local models NERV uses; results recorded with the pass rate; failures become B- records",
+    "Tests committed failing first where code changes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/**",
+    "src/**",
+    "docs/decisions/**",
+    "docs/work/records/F-172.md"
+  ],
+  "capabilities": [
+    "security",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  }
+}

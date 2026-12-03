@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-172-T03",
+  "parent": "F-172",
+  "title": "Blue team: alert on attack signals",
+  "goal": "An attack attempt reaches the owner, not only a log",
+  "status": "planned",
+  "acceptance": [
+    "A failed Kaji signature, a refused local request and a detected planted instruction each raise one rate-limited owner alert through the existing delivery path",
+    "A test across the detector and the delivery (the join)"
+  ],
+  "dependsOn": [
+    "F-172-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-172.md"
+  ],
+  "capabilities": [
+    "security",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  }
+}
