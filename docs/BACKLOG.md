@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 12 | 1 | 19 | 7 |
+| **This week** | 13 | 1 | 19 | 7 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 79 | 69 |
+| **Open** | 80 | 69 |
 | **Require Human 🧑** | 19 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 438 h agent + 30.5 h owner across 437 open steps of 79 features and 69 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 448 h agent + 30.5 h owner across 442 open steps of 80 features and 69 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6046,6 +6046,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-170-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #977](https://github.com/voidbrain/nerv/pull/977) Capacity per provider · F-170-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #973](https://github.com/voidbrain/nerv/pull/973) Step bars and area rows; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #977](https://github.com/voidbrain/nerv/pull/977) Capacity per provider · F-170-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #965](https://github.com/voidbrain/nerv/pull/965) · F-170-T04: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-170-T05: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="f-173"></a>[✨ F-173](#top)
+
+**Agents wait for answers, PRs as event threads, agent identity, and discussion threads on records**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 10 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-173-T01 — Design: threads, waits, PR events and agent identity, local only (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 ("all 4 ideas"), after reading vercel/board (a Vercel-hosted message board for people and coding agents; not adopted: NERV stays local-first). Four of its ideas fit NERV: an agent that needs the owner stops or guesses instead of waiting for an answer; PR checks and reviews are polled (merge-when-green) instead of arriving as events; the ledger and inbox do not consistently say which agent and model acted on whose behalf; records and steps have no discussion thread. |
+| **Reproduce** | A coding job that needs a decision ends with the question in its output; `tools/merge-when-green.mjs` polls GitHub; the Workshop side panel has no comments. |
+| **Check** | An agent posts a question tied to its step and waits for the owner's answer in the NERV inbox (an answer given before the wait still counts), then continues; each PR has a thread in NERV whose checks and reviews arrive as events with state labels, and waits use them; every PR, comment, inbox and ledger line names the agent, model and on whose behalf; each record and step has a discussion thread in the Workshop side panel, with decisions kept as evidence. All local (SQLite), nothing hosted. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-173-t01"></a>F-173-T01 — Design: threads, waits, PR events and agent identity, local only | 1 h | 0 h | 1 h | Planned | — | [F-173-T02](#f-173-t02), [F-173-T03](#f-173-t03), [F-173-T04](#f-173-t04), [F-173-T05](#f-173-t05) | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
+| 🟡 Medium | <a id="f-173-t02"></a>F-173-T02 — An agent asks and waits: a question on its step, answered in the inbox | 3 h | 0 h | 3 h | Planned | [F-173-T01](#f-173-t01) | [F-173-T05](#f-173-t05) | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
+| 🟡 Medium | <a id="f-173-t03"></a>F-173-T03 — PR threads: checks and reviews arrive as events with state labels | 2.5 h | 0 h | 2.5 h | Planned | [F-173-T01](#f-173-t01) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
+| 🟡 Medium | <a id="f-173-t04"></a>F-173-T04 — Agent identity everywhere: agent, model and on whose behalf | 1.5 h | 0 h | 1.5 h | Planned | [F-173-T01](#f-173-t01) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
+| 🟡 Medium | <a id="f-173-t05"></a>F-173-T05 — Discussion thread on each record and step in the Workshop side panel | 2 h | 0 h | 2 h | Planned | [F-173-T01](#f-173-t01), [F-173-T02](#f-173-t02) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
+| 🟣 Very large | **Total** | 10 h | 0 h (0 of 5 steps recorded) | 10 h | 0 of 5 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-173.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-173-T01: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T02: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T03: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T04: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T05: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned. Plan: [#979](https://github.com/voidbrain/nerv/pull/979) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
