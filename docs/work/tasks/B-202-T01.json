@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-202-T01",
+  "parent": "B-202",
+  "title": "Sweep the 48 CI-provable implemented steps older than a week",
+  "goal": "Implemented means waiting on something named, not forgotten",
+  "status": "planned",
+  "acceptance": [
+    "Each of the 48 steps listed by the 2026-12-03 audit query is closed with evidence (merged PR, green CI, acceptance met, flake history and live wiring checked), or keeps a dated reason in its basis, or gets an owner step",
+    "Closed records are archived with work-items close; the ledger rebuilt",
+    "No step is closed on a merge alone"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/**",
+    "docs/archive/**",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "backlog-review"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h",
+    "basis": "Estimated 2026-12-03 at agent speed by the full audit: about 4 minutes per step. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  }
+}
