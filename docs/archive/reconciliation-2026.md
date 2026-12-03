@@ -735,4 +735,6 @@ PR [#969](https://github.com/voidbrain/nerv/pull/969) adds `docs/areas.json` (th
 
 ## 2026-12-04 — main `34f45d8`
 
-Reconciliation PR: [#999](https://github.com/voidbrain/nerv/pull/999). PRs #957–#998 (41) merged; none had a failing check (Windows, native-macOS and full-suite skipped on docs-only PRs). Code: B-201-T01 (#981), B-203-T01 (#982), F-164-T07 (#966), F-164-T15 (#978), F-164-T24 (#970) stay Implemented pending owner visual checks; B-205 closed (#995, #997); F-149 bricks bumps (#971, #988); harness v10.27.0 (#968). The rest are planning docs named in their titles' records (F-164, F-170, F-173–F-176, F-126, F-090, F-004, 🚦 Coordinator:F-035). Harness 10.27.1 and 11.0.0 skipped: template backlog open, not an agent-speed release.
+Reconciliation PR: [#999](https://github.com/voidbrain/nerv/pull/999). PRs #957–#998 (41) merged with no failing check; B-205 closed; B-201, B-203 and F-164 code steps wait on owner visual checks.
+
+Code: B-201-T01 (#981), B-203-T01 (#982), F-164-T07 (#966), F-164-T15 (#978), F-164-T24 (#970) stay Implemented pending owner visual checks; B-205 closed (#995, #997); F-149 bricks bumps (#971, #988); harness v10.27.0 (#968). The rest are planning docs named in their titles' records (F-164, F-170, F-173–F-176, F-126, F-090, F-004, 🚦 Coordinator:F-035). Harness 10.27.1 and 11.0.0 skipped: template backlog open, not an agent-speed release.
