@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
 import { createAgentRunner } from './coding-agents.ts';
@@ -499,7 +500,29 @@ try {
         break;
       case 'approve':
       case 'reject':
-        console.log(JSON.stringify(await settledOutcome(local().decide(args[0] ?? '', command, 'cli')), null, 2));
+        // F-090-T08: a coding job's card is decided by the service, so the job runs there, not in this process.
+        console.log(
+          JSON.stringify(
+            await settledOutcome(
+              (await decideApproval(local(), args[0] ?? '', command, async (id, decision) => {
+                const response = await fetch(`http://127.0.0.1:${config.port}/api/approvals/${id}`, {
+                  method: 'POST',
+                  headers: { authorization: `Bearer ${readToken(home)}`, 'content-type': 'application/json' },
+                  body: JSON.stringify({ decision }),
+                }).catch(() => {
+                  throw new Error(
+                    'A coding job runs in the service: start NERV Agency (serve or service start) first.',
+                  );
+                });
+                const value = (await response.json()) as { error?: string };
+                if (!response.ok) throw new Error(value.error ?? 'Decision failed.');
+                return value;
+              })) as Parameters<typeof settledOutcome>[0],
+            ),
+            null,
+            2,
+          ),
+        );
         break;
       case 'events':
         console.log(JSON.stringify(local().events(args[0] ?? ''), null, 2));
