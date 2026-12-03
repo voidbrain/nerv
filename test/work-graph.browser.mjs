@@ -500,6 +500,40 @@ test(
             );
           }
         }
+        // F-149-T03: where there is room the two charts sit side by side, and the steps chart is vertical (columns):
+        // its repository labels run along the bottom, not down the side. Italian too.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1200,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await until(
+          `(() => { const [a, b] = [...document.querySelectorAll('[data-testid="li-charts"] > *')].map(e => e.getBoundingClientRect()); return Math.abs(a.top - b.top) < 1 && b.left > a.right; })()`,
+          5000,
+        );
+        const repoLabels = await evaluate(
+          `[...document.querySelectorAll('[data-testid="li-charts"] bx-stacked-bar-chart svg text')].filter(t => ['alpha', 'beta'].includes(t.textContent.trim())).map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })`,
+        );
+        assert.equal(repoLabels.length, 2, 'one axis label per repository');
+        assert.ok(repoLabels[1][0] > repoLabels[0][0], 'repositories run left to right: vertical bars');
+        assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
+        for (const mode of ['dark', 'light']) {
+          await choose(evaluate, SELECT.mode, mode);
+          assert.deepEqual(await evaluate(CHARTS_AXE), NO_FINDINGS, `side-by-side charts ${mode} axe`);
+          assert.deepEqual(
+            await evaluate(textContrast('[data-testid="li-charts"]')),
+            [],
+            `side-by-side charts ${mode} text`,
+          );
+        }
+        await choose(evaluate, SELECT.lang, 'it');
+        await until(
+          `(document.querySelector('[data-testid="li-charts"]')?.textContent || '').includes('Passi per repository')`,
+          5000,
+        );
+        assert.deepEqual(await evaluate(CHARTS_AXE), NO_FINDINGS, 'side-by-side charts Italian axe');
+        await choose(evaluate, SELECT.lang, 'en');
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
 
         // Offline state: stop index, refresh -> reports offline honestly, never empty work.

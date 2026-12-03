@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-149-T03",
+  "parent": "F-149",
+  "title": "Charts tab: the charts side by side where there is room",
+  "goal": "On a wide screen the Charts tab shows its charts in two columns, the steps chart as vertical bars (the owner keeps vertical as the default); one column on a phone",
+  "status": "implemented",
+  "acceptance": [
+    "From two 320 px columns up the records donut and the steps chart share a row; at 320 px they stack with no sideways scroll",
+    "The steps chart uses bricks' vertical (column) orientation, with the label rotation of bricks 0.8.0",
+    "Axe and SVG text contrast pass side by side in dark and light, Italian and English (test/work-graph.browser.mjs)"
+  ],
+  "dependsOn": [
+    "F-149-T01"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "test/work-graph.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-149.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "angular"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h",
+    "basis": "One CSS grid and an orientation input; requested by the owner 2026-12-02 (bricks:F-019). Estimated 2026-12-03. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "prs": [
+    {
+      "pr": 956,
+      "note": "implemented"
+    }
+  ]
+}
