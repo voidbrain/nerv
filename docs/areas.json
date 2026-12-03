@@ -1,0 +1,64 @@
+{
+  "areas": [
+    {
+      "id": "backlog-integration",
+      "title": "NERV reads and writes the backlogs through the live index"
+    },
+    {
+      "id": "old-dashboard-migration",
+      "title": "Old dashboard migrated to the Angular workspace"
+    },
+    {
+      "id": "workshop-and-planning",
+      "title": "Workshop, forecast and agenda"
+    },
+    {
+      "id": "security",
+      "title": "Security: red and blue team, credentials, retention, runbooks"
+    },
+    {
+      "id": "updates-and-reliability",
+      "title": "Updates, health, backups and reliability"
+    },
+    {
+      "id": "ci-and-tests",
+      "title": "CI and tests"
+    },
+    {
+      "id": "coding-agents",
+      "title": "Coding agents and jobs"
+    },
+    {
+      "id": "models-and-pilots",
+      "title": "Models, pilots and cloud routes"
+    },
+    {
+      "id": "grover-alerts",
+      "title": "Grover alerts in NERV"
+    },
+    {
+      "id": "multi-node",
+      "title": "Multi-node bases"
+    },
+    {
+      "id": "gauntlet-coverage",
+      "title": "Gauntlet coverage of NERV"
+    },
+    {
+      "id": "fpv",
+      "title": "FPV: batteries, builds, printed parts"
+    },
+    {
+      "id": "assistant-skills",
+      "title": "Assistant skills and tools"
+    },
+    {
+      "id": "companion-and-phone",
+      "title": "macOS companion and phone"
+    },
+    {
+      "id": "voice",
+      "title": "Voice and evaluated improvement"
+    }
+  ]
+}

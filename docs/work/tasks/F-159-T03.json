@@ -47,5 +47,8 @@
     "estimateAgentHours": 1.75,
     "actualAgentHours": 1.5,
     "actualSource": "stated"
-  }
+  },
+  "areas": [
+    "assistant-skills"
+  ]
 }

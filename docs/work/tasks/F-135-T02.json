@@ -42,5 +42,8 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
-  "prs": []
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
 }

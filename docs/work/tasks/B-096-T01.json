@@ -40,5 +40,8 @@
     "estimateAgentHours": 0.75,
     "actualAgentHours": 0.75,
     "actualSource": "stated"
-  }
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

@@ -40,5 +40,8 @@
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25
   },
-  "prs": []
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
 }

@@ -54,5 +54,8 @@
       "pr": 802,
       "note": "rewrite"
     }
+  ],
+  "areas": [
+    "assistant-skills"
   ]
 }

@@ -39,5 +39,8 @@
   "privacy": "Neutral invented endpoints and user agents only; the base's store was read, never changed, and none of it is in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "companion-and-phone"
   ]
 }

@@ -39,5 +39,8 @@
     "agentHours": 0.5,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
-  }
+  },
+  "areas": [
+    "gauntlet-coverage"
+  ]
 }

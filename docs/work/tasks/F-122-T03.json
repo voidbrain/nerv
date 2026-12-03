@@ -44,5 +44,8 @@
       "pr": 802,
       "note": "prerequisite"
     }
+  ],
+  "areas": [
+    "grover-alerts"
   ]
 }

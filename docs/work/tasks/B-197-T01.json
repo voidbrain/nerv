@@ -24,8 +24,16 @@
     "docs/work/records/B-197.md",
     "generated:backlog-views"
   ],
-  "capabilities": ["bounded-edit", "regression-design"],
-  "validation": ["npm run check:fast", "npm test", "npm run build", "node --test test/sortable-order.browser.mjs"],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "node --test test/sortable-order.browser.mjs"
+  ],
   "effort": {
     "size": "small",
     "estimate": "0 h remaining",
@@ -37,6 +45,11 @@
   },
   "dependsOn": [],
   "privacy": "Neutral invented data only.",
-  "escalation": ["A material scope or effort increase goes to the owner"],
-  "prs": []
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
 }

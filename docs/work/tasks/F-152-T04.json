@@ -47,5 +47,8 @@
       "pr": 859,
       "note": "plan"
     }
+  ],
+  "areas": [
+    "old-dashboard-migration"
   ]
 }

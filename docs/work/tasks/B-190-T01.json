@@ -45,5 +45,8 @@
     "ownerHours": 0,
     "days": 0,
     "baselineDays": 0
-  }
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

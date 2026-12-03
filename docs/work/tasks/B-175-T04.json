@@ -34,10 +34,13 @@
     "basis": "Estimated 2026-11-26: see the record. Not a measurement.",
     "reviewed": "2026-11-26",
     "agentHours": 0,
-    "baselineAgentHours": 0.0,
-    "estimateAgentHours": 0.0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/decisions/tainted-mcp-reads.md#owner-check"
+  "ownerLink": "docs/decisions/tainted-mcp-reads.md#owner-check",
+  "areas": [
+    "assistant-skills"
+  ]
 }

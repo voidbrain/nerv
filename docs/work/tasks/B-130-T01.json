@@ -43,5 +43,8 @@
     {
       "pr": 731
     }
+  ],
+  "areas": [
+    "old-dashboard-migration"
   ]
 }

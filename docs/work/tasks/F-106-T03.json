@@ -47,5 +47,8 @@
       "pr": 569,
       "note": "implementation"
     }
+  ],
+  "areas": [
+    "models-and-pilots"
   ]
 }

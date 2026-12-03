@@ -55,5 +55,8 @@
       "pr": 617,
       "note": "Tabgha update attempt and safe recovery evidence"
     }
+  ],
+  "areas": [
+    "multi-node"
   ]
 }

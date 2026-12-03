@@ -37,5 +37,8 @@
     "estimateAgentHours": 0,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/acceptance/companion-live-checks.md#part-b"
+  "ownerLink": "docs/acceptance/companion-live-checks.md#part-b",
+  "areas": [
+    "companion-and-phone"
+  ]
 }
