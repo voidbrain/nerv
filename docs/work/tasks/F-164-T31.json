@@ -9,7 +9,8 @@
     "Owner 2026-12-03 (\"ok but why are we implementing on a page that will be dismissed?\"; \"go\"): the live index serves data only and NERV renders it; this panel replaces the file's Agent runway, Blocked, Nothing to do and Source problems sections",
     "Reads coordinator's runway tool and the state and block on each work_graph node (coordinator:F-033-T08) through read grants; per project the doable agent hours (at least, when some are not estimated), the blocks the rest reaches with links to their steps, the owner hours that unblock them, the projects with nothing to do and why, and the source problems",
     "A card whose step is blocked names its block in the task panel",
-    "Not set up: the grant command, as on the Order tab; Italian and English; axe clean; phone width; tests committed failing first"
+    "Not set up: the grant command, as on the Order tab; Italian and English; axe clean; phone width; tests committed failing first",
+    "Owner 2026-12-03 (genUI, \"ok\"): the panel renders bricks' runway surface type (bricks:F-021-T01), so a model can answer \"what is blocking?\" in chat with the same component; until that ships the panel uses a plain component with the same data shape"
   ],
   "dependsOn": [
     "coordinator:F-033-T08"
@@ -54,6 +55,10 @@
     {
       "pr": 990,
       "note": "recorded"
+    },
+    {
+      "pr": 991,
+      "note": "surface type"
     }
   ]
 }
