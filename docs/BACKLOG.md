@@ -9,12 +9,12 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 11 | 1 | 14 | 4 |
+| **This week** | 11 | 1 | 16 | 4 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 78 | 67 |
-| **Require Human 🧑** | 19 | 26 |
+| **Open** | 78 | 69 |
+| **Require Human 🧑** | 19 | 28 |
 
 ### Require Human 🧑
 
@@ -38,6 +38,8 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 |  |  | [B-148](#b-148) |  |
 |  |  | [B-149](#b-149) |  |
 |  |  | [B-180](#b-180) |  |
+|  |  | [B-199](#b-199) |  |
+|  |  | [B-200](#b-200) |  |
 |  |  | [B-182](#b-182) |  |
 |  |  | [B-056](#b-056) |  |
 |  |  | [B-096](#b-096) |  |
@@ -50,7 +52,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 380.5 h agent + 28.75 h owner across 415 open steps of 78 features and 67 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 380.5 h agent + 28.75 h owner across 417 open steps of 78 features and 69 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3866,6 +3868,82 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-27 |
 | Verification | Unit/integration 2026-11-27: the joined dashboard/service/fallback regression in `test/push-first.test.ts` passes on #869's green CI run. Human (live): pending (B-180-T02). |
 | Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-199"></a>[🐞 B-199](#top)
+
+**A coding job from the launchd service cannot find codex, claude or opencode**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | 🧑‍🔧 | — |
+
+🧑 **→** Owner re-check: after `nerv update`, run `nerv job start nerv F-153-T06 --agent codex`, approve the card; the Coding jobs card shows codex output, not "codex is not installed or not on PATH".
+
+| | |
+|---|---|
+| **Issue** | 2026-12-03 06:54, owner live F-090-T09 check: the approved job `nerv job start nerv F-153-T06 --agent codex` failed in the service with "setup: codex is not installed or not on PATH (codex)". codex is at /usr/local/bin, claude at ~/.local/bin; launchd gives the service the bare default PATH. Same class as B-192/B-196: the agent spawn did not use the known tool folders, and those lacked the user-level ones. |
+| **Reproduce** | Spawn an agent with PATH=/usr/bin:/bin. |
+| **Check** | `test/coding-agents.test.ts` (B-199): the runner, from that PATH, finds codex in `~/.local/bin` of the environment's HOME; a missing agent stays the plain setup message. The agent spawn uses `gitCommandEnv`: NERV's node, the service PATH, then the known folders, now with `~/.local/bin` and `~/.opencode/bin`. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-199-t01"></a>B-199-T01 — Agent spawns search NERV's node, the service PATH and the known tool folders, user-level ones included | 1 h | 0 h | 0 h | Implemented; verification pending | [PR #954](https://github.com/voidbrain/nerv/pull/954) fix |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-199.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-199-T01: [PR #954](https://github.com/voidbrain/nerv/pull/954) fix. [#954](https://github.com/voidbrain/nerv/pull/954) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="b-200"></a>[🐞 B-200](#top)
+
+**A coding job for a repository outside codingRepos made an approval card that could only fail**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | 🧑‍🔧 | — |
+
+🧑 **→** Owner re-check: after `nerv update`, run `nerv job start nerv F-153-T06 --agent codex`, approve the card; and `nerv job start other F-153-T06 --agent codex` answers at once that the repository is not in codingRepos in config.json, with no card.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-03, owner live F-090-T09 check: `nerv job start` and the chat start created a Blue card for a repository not in config codingRepos; the approval then failed "not in the owner's coding allowlist". |
+| **Reproduce** | Propose coding.start_job for a repoId missing from codingRepos. |
+| **Check** | `test/coding-job-start.test.ts` (B-200): the proposal is refused before the card with a message naming codingRepos in config.json; an allowlisted repository still passes. The check is in `Store.prepareProposal`, which both the CLI (`/api/actions`) and the chat plan go through before the gate. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-200-t01"></a>B-200-T01 — coding.start&#95;job checks codingRepos before its card | 1 h | 0 h | 0 h | Implemented; verification pending | [PR #954](https://github.com/voidbrain/nerv/pull/954) fix |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-200.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-200-T01: [PR #954](https://github.com/voidbrain/nerv/pull/954) fix. [#954](https://github.com/voidbrain/nerv/pull/954) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
 
 </details>
 
