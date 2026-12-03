@@ -594,7 +594,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-external',
     about:
       'Opens the coordinator solution-order reorder PR behind Orange owner approval: re-validates the proposed order against the base the card loaded, commits it in a temporary worktree and pushes; never merges.',
-    args: '{"refs": string[], "base": string, "deps"?: {ref: string[]}}',
+    args: '{"refs": string[], "base": string, "deps"?: {ref: string[]}, "added"?: string[]}',
   },
   {
     name: 'coding.start_job',
@@ -1441,9 +1441,12 @@ function executeRaw(
       );
     }
     case 'solution.reorder_pr': {
-      only(args, ['refs', 'base', 'deps']);
-      const { refs, base, deps } = parseReorderRequest(args);
-      return openReorderPr({ checkout: solutionCheckout(backend), refs, base, deps, opener: backend.codingPrOpener });
+      only(args, ['refs', 'base', 'deps', 'added']);
+      return openReorderPr({
+        checkout: solutionCheckout(backend),
+        ...parseReorderRequest(args),
+        opener: backend.codingPrOpener,
+      });
     }
     case 'coding.start_job': {
       only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId']);

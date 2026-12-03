@@ -64,8 +64,7 @@ test(
       liveIndexOrder: () => readSolutionOrder({ checkout: fake.checkout }),
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       proposeOrder: (input) => {
-        const { refs, base, deps } = parseReorderRequest(input);
-        return proposeSolutionOrder({ checkout: fake.checkout, refs, base, deps });
+        return proposeSolutionOrder({ checkout: fake.checkout, ...parseReorderRequest(input) });
       },
       act: (action) => {
         const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
@@ -269,7 +268,7 @@ test(
         assert.equal(store.orderDrafts().get(), null);
 
         // B-197: unranked work is one folded stack per solution (records, not a wall of steps; done never listed),
-        // a record is ranked into the draft, and Commit order says plainly the Coordinator must accept new records.
+        // a record is ranked into the draft (B-197-T02: Commit order sends it as added, checked in Italian below).
         assert.match(
           await evaluate(text('[data-testid="li-order-unranked-toggle"]')),
           /Not ranked · 1 records · 2 steps/,
@@ -294,12 +293,6 @@ test(
         await until(`!document.querySelector('[data-testid="li-order-unranked"]')`, 5000);
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.ok(store.orderDrafts().get()?.refs.includes('alpha:F-009'));
-        await evaluate(click('[data-testid="li-order-save"]'));
-        await until(
-          `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('needs the Coordinator update')`,
-          5000,
-        );
-        assert.equal(store.ledger.pendingApprovals().length, 0);
         await evaluate(click('[data-testid="li-order-drop"]'));
         await until(`!JSON.stringify(${rows()}).includes('alpha:F-009')`, 5000);
 
@@ -311,7 +304,7 @@ test(
         assert.equal(await evaluate(text('[data-testid="li-tab-order"]')), 'Ordine');
         assert.equal(await evaluate(text('[data-testid="li-order-save"]')), 'Conferma ordine');
         // F-164: the Order tab's new text in Italian: the folded unranked line, its rank action, the reason a disabled
-        // Commit order gives, and the result shown beside it when a newly ranked record needs the Coordinator.
+        // Commit order gives, and (B-197-T02) the approval card a newly ranked record now goes to.
         assert.match(
           await evaluate(text('[data-testid="li-order-unranked-toggle"]')),
           /Non in ordine · 1 schede · 2 passi · \d+ h/,
@@ -328,11 +321,13 @@ test(
         assert.equal(await evaluate(text('[data-testid="li-order-drop"]')), 'Scarta la bozza');
         await evaluate(click('[data-testid="li-order-save"]'));
         await until(
-          `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('Serve l’aggiornamento del Coordinator')`,
-          5000,
+          `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('scheda di approvazione')`,
+          30000,
         );
-        await evaluate(click('[data-testid="li-order-drop"]'));
-        await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
+        assert.match(JSON.stringify(store.ledger.pendingApprovals()), /alpha:F-009/);
+        await approve();
+        await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 30000);
+        assert.equal(store.orderDrafts().get(), null);
 
         // Phone width: no horizontal scroll, axe clean.
         await page('Emulation.setDeviceMetricsOverride', {

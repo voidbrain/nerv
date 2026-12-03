@@ -1,6 +1,6 @@
 // @ts-check
 // A fake of the coordinator's reorder job (the contract of its tools/reorder.mjs, F-025-T03 + F-026-T05) for NERV's
-// tests: `show` prints {ok, refs:[{ref,note}], base}; `propose` prints {ok, content, title, moves, base} or
+// tests (F-025-T05: `--added` places references the order does not list yet, moves `from: null`): `show` prints {ok, refs:[{ref,note}], base}; `propose` prints {ok, content, title, moves, base} or
 // {ok:false, message} and exits 1 on a refusal. Read-only on git, like the real job. Neutral invented data.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -13,19 +13,20 @@ const REF = /^[a-z][a-z0-9-]*:[BF]-\d{3}(?:-T\d{2})?$/;
 
 /**
  * @param {string[]} argv
- * @returns {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string} | null}
+ * @returns {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string, added: string[]} | null}
  */
 function options(argv) {
   const [command, ...rest] = argv;
   if (command !== 'show' && command !== 'propose') return null;
   const o =
-    /** @type {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string}} */ ({
+    /** @type {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string, added: string[]}} */ ({
       command,
       checkout: process.cwd(),
       refs: null,
       refsFile: '',
       base: null,
       depsFile: '',
+      added: [],
     });
   for (let i = 0; i < rest.length; i++) {
     const value = rest[i + 1];
@@ -35,6 +36,7 @@ function options(argv) {
     else if (rest[i] === '--refs-file') o.refsFile = resolve(value);
     else if (rest[i] === '--base') o.base = value;
     else if (rest[i] === '--deps-file') o.depsFile = resolve(value);
+    else if (rest[i] === '--added') o.added = value.split(',').map((s) => s.trim());
     else return null;
     i++;
   }
@@ -44,7 +46,7 @@ function options(argv) {
 const o = options(process.argv.slice(2));
 if (!o) {
   console.error(
-    'Usage: node tools/reorder.mjs (show | propose) [--checkout <dir>] [--refs-file <path>] [--base <hash>] [--deps-file <path>]',
+    'Usage: node tools/reorder.mjs (show | propose) [--checkout <dir>] [--refs-file <path>] [--base <hash>] [--deps-file <path>] [--added <a,b>]',
   );
   process.exit(2);
 }
@@ -90,6 +92,7 @@ if (typeof o.base !== 'string' || o.base !== base)
 if (!Array.isArray(refs) || refs.some((r) => typeof r !== 'string'))
   fail('the proposed order must be a list of references');
 const current = new Map(items.map((i) => [i.ref, i]));
+for (const ref of o.added) if (current.has(ref)) fail(`${ref} is already in the order`);
 const seen = new Set();
 for (const ref of refs) {
   if (!REF.test(ref)) fail(`${ref}: write <repo>:<B-/F-ID> or <repo>:<STEP-ID>`);
@@ -97,8 +100,9 @@ for (const ref of refs) {
     fail(`unknown repository ${ref.slice(0, ref.indexOf(':'))} in ${ref}`);
   if (seen.has(ref)) fail(`${ref} listed twice in the proposed order`);
   seen.add(ref);
-  if (!current.has(ref)) fail(`unknown item ${ref} in the proposed order`);
+  if (!current.has(ref) && !o.added.includes(ref)) fail(`unknown item ${ref} in the proposed order`);
 }
+for (const ref of o.added) if (!seen.has(ref)) fail(`${ref} is added but not placed in the proposed order`);
 for (const item of items) if (!seen.has(item.ref)) fail(`the proposal drops ${item.ref}; a reorder keeps every item`);
 const pos = new Map(refs.map((ref, i) => [ref, i]));
 const was = new Map(items.map((i, k) => [i.ref, k]));
@@ -114,14 +118,16 @@ const lines = refs.map(
 );
 const next = `${content.slice(0, start)}\n${lines.join('\n')}\n${content.slice(end)}`;
 const moves = refs
-  .map((ref, i) => ({ ref, from: items.findIndex((x) => x.ref === ref) + 1, to: i + 1 }))
+  .map((ref, i) => ({ ref, from: current.has(ref) ? items.findIndex((x) => x.ref === ref) + 1 : null, to: i + 1 }))
   .filter((m) => m.from !== m.to);
 const nextBlock = next.slice(next.indexOf(START) + START.length, next.indexOf(END));
 console.log(
   JSON.stringify({
     ok: true,
     content: next,
-    title: moves.length ? `Reorder solution order: ${moves.map((m) => `${m.ref} ${m.from}→${m.to}`).join(', ')}` : null,
+    title: moves.length
+      ? `Reorder solution order: ${moves.map((m) => (m.from === null ? `add ${m.ref} at ${m.to}` : `${m.ref} ${m.from}→${m.to}`)).join(', ')}`
+      : null,
     moves,
     base: createHash('sha256').update(nextBlock).digest('hex'),
   }),
