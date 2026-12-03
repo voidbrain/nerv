@@ -35,3 +35,15 @@ describe('F-150 fillTemplate', () => {
     assert.equal(fillTemplate('{missing}', {}), '{missing}');
   });
 });
+
+// B-197 (owner 2026-12-03): while dragging, the rows between the dragged row's slot and the drop point move out of
+// the way live, by the dragged row's height, so the gap shows where it will land.
+describe('B-197 gapShifts opens the gap live', async () => {
+  const { gapShifts } = await import('../web/src/sortable-list-layout.ts');
+  it('moving down shifts the rows it passes up; moving up shifts them down; others stay', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    assert.deepEqual(gapShifts(ids, 'a', 2, 40), { b: -40, c: -40, d: 0 });
+    assert.deepEqual(gapShifts(ids, 'd', 1, 40), { a: 0, b: 40, c: 40 });
+    assert.deepEqual(gapShifts(ids, 'b', 1, 40), { a: 0, c: 0, d: 0 });
+  });
+});
