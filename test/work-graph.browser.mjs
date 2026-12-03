@@ -468,6 +468,19 @@ test(
         await evaluate(`${done}.click()`);
         await until(`!!document.querySelector('.wg-tree-card[data-node-id="alpha:F-001-T01"]')`, 5000);
         assert.equal(await evaluate(`${done}.getAttribute('aria-expanded')`), 'true');
+        // B-203: a tree row is one line (state dot, ID, title cut with its full text as a tooltip, hours), at most 32 px.
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('.wg-tree-row')].filter((li) => li.getBoundingClientRect().height > 32).length`,
+          ),
+          0,
+        );
+        assert.equal(
+          await evaluate(
+            `[...document.querySelectorAll('.wg-tree-card .wg-node-title')].every((s) => s.getAttribute('title')?.length > 0)`,
+          ),
+          true,
+        );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe on the tree');
         // A critical node closes by its toggle, and a card opens the same task panel.
         const toggle = `document.querySelector('.wg-tree-toggle[aria-expanded="true"]')`;

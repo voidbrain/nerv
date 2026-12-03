@@ -120,12 +120,15 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
                     [attr.aria-haspopup]="'dialog'"
                     (click)="openNode(r.node.id, $event)"
                   >
+                    <span class="wg-tree-dot" aria-hidden="true"></span>
                     @if (r.critical) {
-                      <span class="wg-crit-badge">★ {{ t().wgCritical }}</span>
+                      <span class="wg-tree-star" aria-hidden="true" [attr.title]="t().wgCritical"></span>
+                      <span class="wg-sr">{{ t().wgCritical }}</span>
                     }
                     <span class="wg-node-id">{{ r.node.id }}</span>
-                    <span class="wg-node-title">{{ shortTitle(r.node.title) }}</span>
-                    <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeMeta(r.node) }}</span>
+                    <span class="wg-node-title" [attr.title]="r.node.title">{{ r.node.title }}</span>
+                    <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
+                    <span class="wg-sr">{{ stateWord(r.node.state) }}</span>
                   </button>
                 } @else {
                   <button
@@ -580,24 +583,62 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
       outline: 3px solid var(--accent);
       outline-offset: 2px;
     }
+    /* One line per row, about 28 px: details open in the side panel. */
     .wg-tree-card {
+      position: relative;
       flex: 1;
       min-width: 0;
       display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 2px 8px;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
       text-align: left;
       background: var(--panel);
       color: var(--text);
       border: 1.5px solid var(--border);
       border-radius: 6px;
-      padding: 4px 8px;
+      padding: 3px 8px;
       font-size: 12px;
+      line-height: 20px;
       cursor: pointer;
     }
+    .wg-tree-card .wg-node-title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .wg-tree-card .wg-node-meta {
-      flex-basis: 100%;
+      flex: none;
+    }
+    .wg-tree-star::before {
+      content: '★';
+      color: var(--accent);
+    }
+    .wg-tree-dot {
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .wg-tree-card[data-state='done'] .wg-tree-dot {
+      background: var(--ok);
+    }
+    .wg-tree-card[data-state='available'] .wg-tree-dot {
+      background: var(--accent);
+    }
+    .wg-tree-card[data-state='blocked'] .wg-tree-dot {
+      background: var(--warn);
+    }
+    .wg-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
     }
     .wg-tree-group {
       text-align: left;
@@ -1009,16 +1050,21 @@ export class WorkGraphView {
           : tr.wgStateLocked;
   }
 
+  /** The hours a card shows: actual when done, else what remains ("?" without an estimate). */
+  protected nodeHours(n: WorkGraphNode): string {
+    const tr = this.t();
+    return n.state === 'done'
+      ? n.actualHours !== null
+        ? `${n.actualHours}${tr.wgHours}`
+        : this.stateWord('done')
+      : n.estimateMissing
+        ? '?'
+        : `${n.remainingHours ?? 0}${tr.wgHours}`;
+  }
+
   protected nodeMeta(n: WorkGraphNode): string {
     const tr = this.t();
-    const est =
-      n.state === 'done'
-        ? n.actualHours !== null
-          ? `${n.actualHours}${tr.wgHours}`
-          : this.stateWord('done')
-        : n.estimateMissing
-          ? '?'
-          : `${n.remainingHours ?? 0}${tr.wgHours}`;
+    const est = this.nodeHours(n);
     const slack = n.onCriticalPath
       ? tr.wgCritical
       : n.slack !== null
