@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-126-T11",
+  "parent": "F-126",
+  "title": "Night: inkling-2-mini and qwen3-coder:30b on the four real-work packs",
+  "goal": "One night measures which kinds each chosen model passes",
+  "status": "planned",
+  "acceptance": [
+    "The night queue runs the F-126-T10 packs: inkling-2-mini on docs and records and planning, qwen3-coder:30b on review and coding, both on tool use; quiet Mac, caffeinate, reports private on the base",
+    "The next morning: reports validated and recorded in the ledger in a PR, with a table per kind: pass or fail against its bar"
+  ],
+  "dependsOn": [
+    "F-126-T10"
+  ],
+  "resources": [
+    "src/model-setup.ts",
+    "src/engine-provider.ts",
+    "docs/model-usage.md",
+    "docs/work/records/F-126.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript"
+  ],
+  "privacy": "Local models only; no paid route, prompts are neutral fixtures, raw reports stay private on their base.",
+  "validation": [
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Planned 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "areas": [
+    "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 984,
+      "note": "Owner decision and plan"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-174-T01",
+  "parent": "F-174",
+  "title": "Design: web terminals, window layout and what moves over from herdr",
+  "goal": "Agree how terminals run, look and are secured before building",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
+    "A decision page: the terminal transport on the owner base (a pty per session over a local socket), sign-in and gate for input, which herdr features move over (panes, agent status, last line, usage bar), the magnetic window layout (snap distance, tiling, saved layouts, phone behaviour) and drag-and-drop paths; the owner approves it before T02"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 985,
+      "note": "Planned"
+    }
+  ]
+}

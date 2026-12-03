@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-174-T06",
+  "parent": "F-174",
+  "title": "Owner: live coding in NERV instead of herdr",
+  "goal": "The owner confirms the replacement works",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
+    "After `nerv update`: open two terminals, snap them side by side, drag a file onto one. Expected: they snap without overlap, the path appears quoted, and the layout comes back after a reload; reply \"terminals ok\" or what is wrong"
+  ],
+  "dependsOn": [
+    "F-174-T04",
+    "F-174-T05"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent, 0.25 h owner",
+    "basis": "Owner check.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 985,
+      "note": "Planned"
+    }
+  ]
+}

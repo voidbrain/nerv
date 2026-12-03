@@ -335,6 +335,17 @@ test(
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
         await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
         assert.equal(await evaluate(`document.querySelectorAll('.wg-node.dim').length > 0`), true);
+        // B-201: highlighting moves nothing: plain, lineage, critical, selected and dimmed cards keep one border width
+        // and one border style, and dimming eases (a transition on colour), never an instant switch.
+        const borders = await evaluate(
+          `[...new Set([...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => { const s = getComputedStyle(n); return s.borderTopWidth + ' ' + s.borderTopStyle; }))]`,
+        );
+        assert.equal(borders.length, 1, JSON.stringify(borders));
+        assert.match(borders[0], / solid$/);
+        assert.match(
+          await evaluate(`getComputedStyle(document.querySelector('.wg-node.dim .wg-node-title')).transitionProperty`),
+          /color|all/,
+        );
         await evaluate(
           `document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
         );

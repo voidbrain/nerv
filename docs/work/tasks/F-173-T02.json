@@ -9,7 +9,10 @@
     "A coding job (and Misato) can post a question tied to its step and wait; the question shows in the inbox and Your turn with the step; the owner answers in NERV (or Telegram); the job resumes with the answer; an answer given before the wait counts; a timeout ends the wait with a recorded reason",
     "A night run that hits a question parks that step and goes on with the next; the morning answer resumes it",
     "Owner 2026-12-03 (\"all 4 ideas\", from vercel/board)",
-    "Tests committed failing first; a join test across the job, the inbox and the resume"
+    "Tests committed failing first; a join test across the job, the inbox and the resume",
+    "Owner 2026-12-03 (\"also visaully mark the card? clickin will pint to its questions\", \"do we need a autorun settings?\", \"settings?\", \"yes\"): in every queue (not only at night) a step that asks is parked (its worktree and branch kept, its lane says waiting for you) and the agent takes the next queued step that does not depend on it; an answered step returns to the front of its queue and resumes where it stopped",
+    "Owner 2026-12-03 (\"also visaully mark the card? clickin will pint to its questions\", \"do we need a autorun settings?\", \"settings?\", \"yes\"): a step with an open question shows a \"?\" badge on its card in the graph, tree and list; clicking it opens the task panel on the step's thread at the question; the badge clears once answered",
+    "Owner 2026-12-03 (\"also visaully mark the card? clickin will pint to its questions\", \"do we need a autorun settings?\", \"settings?\", \"yes\"): Settings › Agents: Pick next while waiting (default on; off makes the agent wait), Most parked steps per agent (default 2; past it the agent stops and says so), Wait limit (default 24 h; past it the question shows as overdue in Your turn and the agent is told; nothing is dropped)"
   ],
   "dependsOn": [
     "F-173-T01"
@@ -37,12 +40,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "estimate": "4.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1.5 h, parking, card badge and settings.",
     "reviewed": "2026-12-03",
-    "agentHours": 3,
+    "agentHours": 4.5,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 3
+    "estimateAgentHours": 4.5
   },
   "areas": [
     "coding-agents"
@@ -51,6 +54,10 @@
     {
       "pr": 979,
       "note": "Planned"
+    },
+    {
+      "pr": 983,
+      "note": "Owner additions"
     }
   ]
 }

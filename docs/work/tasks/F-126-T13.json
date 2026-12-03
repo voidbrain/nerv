@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-126-T13",
+  "parent": "F-126",
+  "title": "First real-work night: local models take queued steps of the kinds they passed",
+  "goal": "Local models do real work at night, safely",
+  "status": "planned",
+  "acceptance": [
+    "Only steps of the kinds confirmed in F-126-T12, from the queue in order; each opens a PR and never merges on its own: it lands only through the normal checks and the landing queue",
+    "Every action passes the gate at the executor; Blue still reaches the owner; the morning report lists each PR with its checks",
+    "The result is compared with the forecast and recorded; a kind that fails real work goes back to not eligible"
+  ],
+  "dependsOn": [
+    "F-126-T12"
+  ],
+  "resources": [
+    "src/model-setup.ts",
+    "src/engine-provider.ts",
+    "docs/model-usage.md",
+    "docs/work/records/F-126.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript"
+  ],
+  "privacy": "Local models only; no paid route, prompts are neutral fixtures, raw reports stay private on their base.",
+  "validation": [
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Planned 2026-12-03 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 984,
+      "note": "Owner decision and plan"
+    }
+  ]
+}

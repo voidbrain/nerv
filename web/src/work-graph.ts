@@ -405,30 +405,35 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
       border: 1.5px solid var(--border);
       border-radius: 6px;
       cursor: pointer;
-      transition: border-color 220ms ease, opacity 220ms ease;
+      /* Emphasis never changes the border width or style (nothing moves); it eases in and out. */
+      transition:
+        border-color 200ms ease-out,
+        box-shadow 200ms ease-out,
+        opacity 200ms ease-out;
     }
-    /* Outside the focused step's lineage: dashed and muted, never faded below the theme's text contrast. */
-    .wg-node.dim {
-      border-style: dashed;
+    .wg-node-box .wg-node-title,
+    .wg-node-box .wg-node-id {
+      transition: color 200ms ease-out;
     }
+    /* Outside the focused step's lineage: muted, never faded below the theme's text contrast. */
     .wg-node.dim .wg-node-title,
     .wg-node.dim .wg-node-id {
       color: var(--muted);
     }
     .wg-node.lineage {
       border-color: var(--accent);
-      border-width: 2.5px;
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
     .wg-stack {
       justify-self: start;
     }
     .wg-node.critical {
       border-color: var(--accent);
-      border-width: 2.5px;
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
     .wg-node.selected {
       border-color: var(--accent);
-      border-width: 3px;
+      box-shadow: inset 0 0 0 1.5px var(--accent);
     }
     .wg-node-top {
       display: flex;
@@ -484,11 +489,11 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
     }
     .wg-root[data-skin='eva-skill-tree'] .wg-node[data-state='done'] {
       border-color: var(--ok);
-      border-width: 2.5px;
+      box-shadow: inset 0 0 0 1px var(--ok);
     }
     .wg-root[data-skin='eva-skill-tree'] .wg-node[data-state='available'] {
       border-color: var(--accent);
-      border-width: 2.5px;
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
     .wg-root[data-skin='eva-skill-tree'] .wg-node[data-state='locked'] {
       border-color: var(--muted);
@@ -496,7 +501,7 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
     }
     .wg-root[data-skin='eva-skill-tree'] .wg-node[data-state='blocked'] {
       border-color: var(--warn);
-      border-width: 2.5px;
+      box-shadow: inset 0 0 0 1px var(--warn);
       border-style: dotted;
     }
     .wg-eva-glyph {
@@ -773,7 +778,9 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
       color: var(--accent);
     }
     @media (prefers-reduced-motion: reduce) {
-      .wg-node-box {
+      .wg-node-box,
+      .wg-node-box .wg-node-title,
+      .wg-node-box .wg-node-id {
         transition: none;
       }
     }
