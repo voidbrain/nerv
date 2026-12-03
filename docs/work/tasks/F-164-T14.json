@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Task panel reads the record of any repository through the live index's record_document",
   "goal": "The task panel shows a step's record for every repository in the solution, read through the coordinator's record_document read tool (coordinator:F-031), not only for repositories with a checkout in config.json codingRepos",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Tests committed first fail without the change: the record_document answer read in its contract shape; HTTP join with a fake coordinator index and the real tools process for a repository with no checkout; a step's JSON shown as text; no record and no grant said in plain words with the exact grant command",
     "Browser test: the record comes from the index, sanitised, with a cut-at-24,000-characters note, in Italian and English"
@@ -42,7 +42,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 h remaining",
     "basis": "Estimated 2026-12-03 at agent speed: one read tool through the existing grant pattern, one endpoint, the panel's source. Not a measurement.",
     "reviewed": "2026-12-03",
     "agentHours": 1,
