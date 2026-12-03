@@ -636,6 +636,8 @@ function featurePlan(text, id, tasks, repository, ownerHref = (link) => link, ex
   const status = (t) => states[t.status] + (linked ? ` | ${refs(dependsCell(t))} | ${refs(unlocksCell(t))}` : '');
   // F-113: a Runner column when some open step of the record names who runs it.
   const runners = steps.some((t) => pending(t) && t.runner);
+  // F-114: an Areas column when some open step of the record tags project areas.
+  const hasAreas = steps.some((t) => pending(t) && t.areas?.length);
   // F-074: rows in the order work can happen: steps that can move now (open, every prerequisite verified or closed),
   // then waiting steps, each below every prerequisite it has in this record, then verified and closed steps; ties by ID.
   const done = (t) => ['verified', 'closed'].includes(t.status);
@@ -667,17 +669,18 @@ function featurePlan(text, id, tasks, repository, ownerHref = (link) => link, ex
       '\n\n</details>\n\n'
     : '';
   const table =
-    `**${id.startsWith('F-') ? 'Feature steps' : 'Steps'}**\n\n| Effort | Step | Estimate | Actual | Remaining | Status |${linked ? ' Depends on | Unlocks |' : ''}${runners ? ' Runner |' : ''}${owners ? ' Who |' : ''}${evidence ? ' PRs |' : ''}\n|---|---|---|---|---|---|${linked ? '---|---|' : ''}${runners ? '---|' : ''}${owners ? ':---:|' : ''}${evidence ? '---|' : ''}\n` +
+    `**${id.startsWith('F-') ? 'Feature steps' : 'Steps'}**\n\n| Effort | Step | Estimate | Actual | Remaining | Status |${linked ? ' Depends on | Unlocks |' : ''}${runners ? ' Runner |' : ''}${hasAreas ? ' Areas |' : ''}${owners ? ' Who |' : ''}${evidence ? ' PRs |' : ''}\n|---|---|---|---|---|---|${linked ? '---|---|' : ''}${runners ? '---|' : ''}${hasAreas ? '---|' : ''}${owners ? ':---:|' : ''}${evidence ? '---|' : ''}\n` +
     ordered
       .filter((t) => !done(t))
       .map(
         (t) =>
-          `| ${stepSize(t)} | <a id="${t.id.toLowerCase()}"></a>${t.id} — ${cell(t.title)} | ${stepEstimate(t.effort)} | ${stepActual(t)} | ${stepRemaining(t.effort, t.status)} | ${status(t)} |${runners ? ` ${t.runner ?? '—'} |` : ''}${owners ? ` ${who(t)} |` : ''}${evidence ? ` ${prText(t, repository) || '—'} |` : ''}\n`,
+          `| ${stepSize(t)} | <a id="${t.id.toLowerCase()}"></a>${t.id} — ${cell(t.title)} | ${stepEstimate(t.effort)} | ${stepActual(t)} | ${stepRemaining(t.effort, t.status)} | ${status(t)} |${runners ? ` ${t.runner ?? '—'} |` : ''}${hasAreas ? ` ${t.areas?.join(', ') || '—'} |` : ''}${owners ? ` ${who(t)} |` : ''}${evidence ? ` ${prText(t, repository) || '—'} |` : ''}\n`,
       )
       .join('') + // B-043: no row line when every step is done, so the Total row follows the header
     totalRow(steps) +
     (linked ? ' | |' : '') +
     (runners ? ' |' : '') +
+    (hasAreas ? ' |' : '') +
     (owners ? ' |' : '') +
     (evidence ? ' |' : '') +
     '\n\n' +
@@ -1186,6 +1189,7 @@ export function taskCatalog(root, config) {
       'ownerLink',
       'externalMet',
       'runner',
+      'areas',
     ];
     if (
       Object.keys(t).some((k) => !allowed.includes(k)) ||
@@ -1228,6 +1232,19 @@ export function taskCatalog(root, config) {
       (typeof t.runner !== 'string' || t.runner.length > 40 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(t.runner))
     )
       throw Error('Invalid runner (a lowercase kebab label of up to 40 characters): ' + file);
+    // F-114: project areas this step touches (several per step, lowercase kebab labels), data for grouping in the
+    // coordinator's work graph; absent means untagged.
+    if (
+      t.areas !== undefined &&
+      (!Array.isArray(t.areas) ||
+        !t.areas.length ||
+        t.areas.length > 16 ||
+        new Set(t.areas).size !== t.areas.length ||
+        t.areas.some((a) => typeof a !== 'string' || a.length > 40 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(a)))
+    )
+      throw Error(
+        'Invalid areas (non-empty list of up to 16 unique lowercase kebab labels of up to 40 characters): ' + file,
+      );
     // F-066: the step's PRs (number and a short note) and its review, so a step PR never edits the record source.
     if (
       t.prs !== undefined &&
