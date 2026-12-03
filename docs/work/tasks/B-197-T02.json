@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-197-T02",
+  "parent": "B-197",
+  "title": "Commit order sends records ranked with Add to the end to the Coordinator as added",
+  "goal": "Commit order passes the newly ranked records to the Coordinator's reorder job as --added (coordinator:F-025-T05), so a new record opens the reorder PR behind the Orange card like a move; the needs-the-Coordinator-update message is gone",
+  "status": "ready",
+  "acceptance": [
+    "Tests committed first fail without the fix: added refs parsed and validated, a from: null move read, --added passed only when records are added",
+    "Join test across NERV and a fake Coordinator job: HTTP propose with added, Orange card, approval, PR branch carries the new record at its place",
+    "Browser test: Add to the end, Commit order, the approval card, PR; no needs-the-Coordinator-update message in either language"
+  ],
+  "resources": [
+    "src/solution-order.ts",
+    "src/solution-order-job.ts",
+    "src/runtime.ts",
+    "src/executors.ts",
+    "web/src/live-index-card.ts",
+    "web/src/i18n.ts",
+    "test/solution-order.test.ts",
+    "test/fixtures/reorder-job.mjs",
+    "test/sortable-order.browser.mjs",
+    "docs/work/records/B-197.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "node --test test/sortable-order.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: one optional argument through parse, job call, card and PR body, with tests. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [
+    "B-197-T01"
+  ],
+  "privacy": "Neutral invented data only.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": []
+}
