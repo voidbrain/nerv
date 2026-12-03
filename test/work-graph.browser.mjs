@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -247,11 +247,20 @@ test(
     const root = mkdtempSync(join(tmpdir(), 'nerv-wg-web-'));
     const home = mkdtempSync(join(tmpdir(), 'nerv-wg-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    // F-164: a configured checkout of alpha, so the task panel renders the step's record inside NERV.
+    const alpha = join(home, 'alpha');
+    mkdirSync(join(alpha, 'docs/work/records'), { recursive: true });
+    writeFileSync(
+      join(alpha, 'docs/work/records/F-001.md'),
+      '# Sample record\n\n- first point\n\n<b>raw</b> see [the plan](../../plan.md)\n',
+    );
+    writeFileSync(join(alpha, 'docs/plan.md'), '# The plan\n');
     const index = /** @type {import('node:http').Server} */ (await fakeIndex());
     const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (index.address()).port}/mcp`;
     writeFileSync(
       join(home, 'config.json'),
       JSON.stringify({
+        codingRepos: [{ id: 'alpha', localPath: alpha, defaultBranch: 'main' }],
         tools: {
           mcp: [{ id: 'coordinator', url }],
           grants: TOOLS.map((t) => ({
@@ -265,7 +274,7 @@ test(
       }),
     );
     const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
-    const store = Object.assign(new Store(':memory:'), {
+    const store = Object.assign(new Store(':memory:', undefined, { home }), {
       liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
     });
@@ -312,6 +321,29 @@ test(
           'https://github.com/example/alpha/blob/abc1234/docs/work/tasks/F-001-T01.json',
         );
 
+        // F-164: the panel renders the step's record inside NERV (sanitised), links it on GitHub, follows a docs
+        // link inside the panel, and Escape closes it with focus back on the card.
+        await until(`!!document.querySelector('[data-testid="wg-doc-body"] h1')`, 10000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-doc-body"] h1').textContent`),
+          'Sample record',
+        );
+        assert.equal(await evaluate(`document.querySelector('[data-testid="wg-doc-body"] b')`), null);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-doc-external"]').href`),
+          'https://github.com/example/alpha/blob/abc1234/docs/work/records/F-001.md',
+        );
+        assert.equal(await evaluate(`document.activeElement?.dataset.testid`), 'wg-detail');
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the task panel open');
+        await evaluate(`document.querySelector('[data-testid="wg-doc-body"] a').click()`);
+        await until(`document.querySelector('[data-testid="wg-doc-body"] h1')?.textContent === 'The plan'`, 10000);
+        await evaluate(
+          `document.querySelector('[data-testid="wg-detail"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+        );
+        await until(`!document.querySelector('[data-testid="wg-detail"]')`, 5000);
+        assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
+
         // Goal filter ("time to reach goal").
         await evaluate(
           `(() => { const s = document.querySelector('[data-testid="wg-filter-goal"]'); s.value = 'beta:F-002-T01'; s.dispatchEvent(new Event('change')); })()`,
@@ -346,6 +378,17 @@ test(
         // Eva light -> axe clean.
         await choose(evaluate, SELECT.mode, 'light');
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe');
+        const openPanel = async () => {
+          await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').click()`);
+          await until(`!!document.querySelector('[data-testid="wg-doc-body"] h1')`, 10000);
+        };
+        const closePanel = async () => {
+          await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
+          await until(`!document.querySelector('[data-testid="wg-detail"]')`, 5000);
+        };
+        await openPanel();
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe with the task panel open');
+        await closePanel();
 
         // Reduced motion removes node transitions.
         await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -368,6 +411,17 @@ test(
           5000,
         );
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
+        // F-164: on the phone the task panel is full screen, axe clean, no sideways scroll.
+        await openPanel();
+        assert.equal(
+          await evaluate(
+            `Math.round(document.querySelector('[data-testid="wg-detail"]').getBoundingClientRect().width)`,
+          ),
+          320,
+        );
+        assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'phone axe with the task panel open');
+        await closePanel();
 
         // F-149-T01: the Charts tab draws the same work_graph answer as bricks charts with their data tables.
         await evaluate(`document.querySelector('[data-testid="li-tab-charts"]').click()`);
