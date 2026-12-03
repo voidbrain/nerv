@@ -159,7 +159,7 @@ describe('B-200 a coding job for a repository outside codingRepos makes no card'
     const home = mkdtempSync(join(tmpdir(), 'nerv-b200-'));
     writeFileSync(
       join(home, 'config.json'),
-      JSON.stringify({ codingRepos: [{ id: 'nerv', localPath: home, defaultBranch: 'main' }] }),
+      JSON.stringify({ codingRepos: [{ id: 'nerv', localPath: '/srv/repos/nerv', defaultBranch: 'main' }] }),
     );
     const store = new Store(join(home, 'nerv.db'), undefined, { home });
     try {
