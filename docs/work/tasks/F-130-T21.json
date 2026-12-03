@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-130-T21",
+  "parent": "F-130",
+  "title": "Swap NERV's work graph for bricks' bx-work-graph",
+  "goal": "The live index graph renders its cards through bx-work-graph from @voidbrain/bricks 0.9.0; NERV keeps only the bar (show done, stack, expand) and the detail panel around it",
+  "status": "planned",
+  "acceptance": [
+    "Queue-order layout, the tail stack, show done, collapse and expand, the critical path total, the detail panel and the Eva skin behave as before, or what bricks lacks is a bricks record and NERV keeps that part",
+    "NERV's own card layout code and its tests are removed with no dead code",
+    "Browser tests and axe pass in Simple and Eva, dark and light, Italian and English, at 320 px"
+  ],
+  "dependsOn": [
+    "F-130-T18"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "npm run check:conventions"
+  ],
+  "escalation": [
+    "A visible change that token mapping cannot avoid goes to the owner",
+    "A bricks defect is reported in the bricks repository, not patched in NERV"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h",
+    "basis": "Estimated 2026-12-03: bricks 0.9.0 ships the queue-order card graph NERV's copy mirrors. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 955,
+      "note": "planned in"
+    }
+  ]
+}
