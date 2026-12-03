@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 16 | 1 | 21 | 8 |
+| **This week** | 17 | 1 | 21 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 70 |
+| **Open** | 84 | 70 |
 | **Require Human 🧑** | 18 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 494.25 h agent + 31 h owner across 465 open steps of 83 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 496.25 h agent + 31 h owner across 466 open steps of 84 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5592,7 +5592,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-169-t01"></a>F-169-T01 — Search across records and steps | 2 h | 0 h | 2 h | Planned | — | [F-169-T02](#f-169-t02) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
+| 🟡 Medium | <a id="f-169-t01"></a>F-169-T01 — Search across records and steps | 2 h | 0 h | 2 h | Planned | — | [F-169-T02](#f-169-t02) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects |
 | 🟡 Medium | <a id="f-169-t02"></a>F-169-T02 — Owner notes on an item | 2 h | 0 h | 2 h | Planned | [F-169-T01](#f-169-t01) | [F-169-T03](#f-169-t03) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
 | 🟢 Small | <a id="f-169-t03"></a>F-169-T03 — Owner: try search and a note | — | 0 h | 0.25 h owner | Planned | [F-169-T02](#f-169-t02) | — | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
 | 🟡 Medium | **Total** | 4 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 4 h agent + 0.25 h owner | 0 of 3 completed | | | | |
@@ -5604,7 +5604,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
+| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
@@ -5648,6 +5648,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="f-177"></a>[✨ F-177](#top)
+
+**Docker for NERV and the live index: architecture review**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-177-T01 — Architecture review: run NERV and the live index in Docker (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: pending idea to record, Docker for NERV and the live index, through an architecture review. Today NERV runs as the launchd service `io.nerv.agent` from `~/.nerv-app`; the coordinator live index runs beside it. |
+| **Reproduce** | No container setup exists: `ls Dockerfile compose.yaml` in NERV finds nothing. |
+| **Check** | A dated architecture review with a recommendation, and the owner decision recorded; implementation steps recorded only after a yes. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-177-t01"></a>F-177-T01 — Architecture review: run NERV and the live index in Docker | 2 h | 0 h | 2 h | Planned | updates-and-reliability | [PR #1000](https://github.com/voidbrain/nerv/pull/1000) recorded |
+| 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-177.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-177-T01: [PR #1000](https://github.com/voidbrain/nerv/pull/1000) recorded. Plan: [#1000](https://github.com/voidbrain/nerv/pull/1000) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
 
 </details>
 
