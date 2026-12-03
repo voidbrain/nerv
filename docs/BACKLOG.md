@@ -4851,7 +4851,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 1 h agent + 0.25 h owner | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-201-T01 — Constant border width on highlight; dimming eases out (Planned).
+💻 **→** Next: B-201-T01 — Constant border width on highlight; dimming eases out (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4861,11 +4861,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who |
-|---|---|---|---|---|---|---|---|---|:---:|
-| 🟢 Small | <a id="b-201-t01"></a>B-201-T01 — Constant border width on highlight; dimming eases out | 1 h | 0 h | 1 h | Planned | — | [B-201-T02](#b-201-t02) | workshop-and-planning | 🤖 |
-| 🟢 Small | <a id="b-201-t02"></a>B-201-T02 — Owner: hover on the Workshop moves nothing and dims smoothly | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-201-T01](#b-201-t01) | — | workshop-and-planning | ⏳ 🧑‍🔧 |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 2 steps recorded) | 1 h agent + 0.25 h owner | 0 of 2 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="b-201-t01"></a>B-201-T01 — Constant border width on highlight; dimming eases out | 1 h | 0 h | 1 h | Implemented; verification pending | — | [B-201-T02](#b-201-t02) | workshop-and-planning | 🤖 | [PR #981](https://github.com/voidbrain/nerv/pull/981) Implemented |
+| 🟢 Small | <a id="b-201-t02"></a>B-201-T02 — Owner: hover on the Workshop moves nothing and dims smoothly | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-201-T01](#b-201-t01) | — | workshop-and-planning | ⏳ 🧑‍🔧 | — |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 2 steps recorded) | 1 h agent + 0.25 h owner | 0 of 2 completed | | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -4874,7 +4874,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Plan: [#961](https://github.com/voidbrain/nerv/pull/961) |
+| PR / evidence | Steps: B-201-T01: [PR #981](https://github.com/voidbrain/nerv/pull/981) Implemented. Plan: [#961](https://github.com/voidbrain/nerv/pull/961); fix: [#981](https://github.com/voidbrain/nerv/pull/981) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
