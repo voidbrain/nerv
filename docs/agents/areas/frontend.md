@@ -10,7 +10,7 @@
 - English is the default UI language with Italian switching; CLI commands and raw diagnostics remain English.
 - The NERV dashboard lives in `web/public/dashboard/` (`dashboard.js` simulation, `live.js` live adapter whenever served, not opened from disk or with `?demo`). It must run under service CSP (no inline script, no CDN, no remote fonts).
 - Live views (B-145): render once, then update only changed values; keyed rows for lists; no innerHTML on polled sections (the style guide, "Live views"). In the workspace (F-130-T01) one `LiveFeed` (`web/src/live-feed.ts`) reads `/api/dashboard/stream` (refresh notices) with a fallback poll (backing off to 60 s after failures, paused while the page is hidden), keeps each failure's status and server message, and keeps unchanged values by identity (`keyed`, `sameValue` in `src/dashboard-view.ts`), so signals do not notify and `@for … track` keeps the rows; sections add their pages there. A redraw that rebuilds a section collapses what the owner expanded in Web Inspector and loses focus and scroll; `test/fixtures/live-view.mjs` tells which nodes a render touched. New UI goes in the Angular workspace (F-130).
-- Live panels without real data say planned, never show simulated numbers. Current UI uses typed reminder data and a registered Web Component status surface; model-generated selection, PWA offline caching, and full browser acceptance remain tracked in [the roadmap](../../ROADMAP.md).
+- Live panels without real data say planned, never show simulated numbers. Current UI uses typed reminder data and a registered Web Component status surface; model-generated selection, PWA offline caching, and full browser acceptance remain tracked in [the areas](../../areas.json).
 
 ## Headless installation
 
