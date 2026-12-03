@@ -723,3 +723,7 @@ PRs #868–#911 (41) merged on green CI. Closed B-181, B-186, B-188, F-162; B-18
 Reconciliation PR: [#957](https://github.com/voidbrain/nerv/pull/957).
 
 PRs #902–#956 (48) merged; 47 on green CI at merge, #903 green on its rerun (run 46775420948; the first run was superseded). #921 is a Dependabot bump of cross-spawn (lock file only): no record. Closed records: B-185 (#903), B-191 (#924), B-198 (#944, #952; later Windows runs #954–#956 passed without the flake). Closed steps on green CI with automated acceptance: B-192-T01 (#928), B-193-T01 (#934), B-196-T01 (#939), B-199-T01 and B-200-T01 (#954), F-130-T18 (#919), F-154-T01 and F-155-T01 (#916). Owner re-checks added: B-192-T02 and B-196-T02 (one reorder from the Order tab), B-193-T02, B-199-T02, B-200-T02. Kept implemented: UI, live-model and live-wiring steps that wait on an owner check (F-090, F-149, F-150, F-152, F-154–F-156, F-159, F-160, F-164, B-194, B-195, B-197), and B-076 (CI flake history).
+
+## 2026-12-03 — harness v10.27.0
+
+PR [#968](https://github.com/voidbrain/nerv/pull/968) reconciles `project-harness` to v10.27.0 (from v10.26.0: optional step `areas` field in work-items/parallel-work/steps). One-time owner exception (🚦 Coordinator:F-035-T01): reconciled although the harness backlog is not empty; 10.27.1 and 11.0.0 skipped.
