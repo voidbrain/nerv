@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "B-076",
+  "id": "B-076-T05",
+  "title": "F-014 worker-link admission test: enrolment budget from measured work, not a fixed IPC timeout",
+  "goal": "test/worker-link-admission.test.ts:104 stops failing on loaded Windows runners without weakening what it proves",
+  "status": "implemented",
+  "acceptance": [
+    "Failing evidence: Windows CI on #926 (2026-12-03, run 47003850155): the 15-record kaji.add missed the fixed 5000 ms IPC timeout; not reproducible on a fast Mac, stated in the record",
+    "The enrolment budget scales with the measured cost of one enrolment (never under 5 s); all 15 peers are still enrolled before the global connection bound is tested, and the test still proves the excess upgrade gets 503 and capacity returns after close"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/worker-link-admission.test.ts",
+    "docs/work/records/B-076.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "node --test test/worker-link-admission.test.ts"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed: read the CI evidence, one test change, the record. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "prs": [
+    {
+      "pr": 943,
+      "note": "fix"
+    }
+  ]
+}
