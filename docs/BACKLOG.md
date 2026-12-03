@@ -4364,7 +4364,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-149-T01: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #920](https://github.com/voidbrain/nerv/pull/920) charts · F-149-T02: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan · F-149-T03: [PR #956](https://github.com/voidbrain/nerv/pull/956) implemented. [#918](https://github.com/voidbrain/nerv/pull/918) (plan); Plan: [#857](https://github.com/voidbrain/nerv/pull/857); [#867](https://github.com/voidbrain/nerv/pull/867) (bricks 0.5.0 holds the charts) |
+| PR / evidence | Steps: F-149-T01: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #920](https://github.com/voidbrain/nerv/pull/920) charts · F-149-T02: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan · F-149-T03: [PR #956](https://github.com/voidbrain/nerv/pull/956) implemented. [#971](https://github.com/voidbrain/nerv/pull/971) (bricks 0.9.1, readable bar charts); [#918](https://github.com/voidbrain/nerv/pull/918) (plan); Plan: [#857](https://github.com/voidbrain/nerv/pull/857); [#867](https://github.com/voidbrain/nerv/pull/867) (bricks 0.5.0 holds the charts) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
