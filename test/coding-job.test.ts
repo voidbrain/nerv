@@ -15,6 +15,8 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import {
   buildHarnessPushProposal,
+  defaultPrOpener,
+  pushBranchAndOpenPr,
   runCodingJobInWorktree,
   runHarnessJobInWorktree,
   type AllowedCodingRepo,
@@ -338,6 +340,61 @@ describe('B-192 a repository hook that runs node works from a service PATH witho
     hook(repoPath, 'echo "push refused: example guard rule" >&2; exit 1');
     const decided = withPath(pathWithoutNode(root), () => approvePush(root, job));
     assert.match(String(decided.error), /push refused: example guard rule/);
+  });
+});
+
+describe('B-196 gh is found from a service PATH without Homebrew, and a missing gh says so plainly', () => {
+  // The launchd service's PATH lacked /opt/homebrew/bin: an approved reorder failed with "spawnSync gh ENOENT".
+  const setup = async (jobId: string) => {
+    const { root, repoPath } = makeRepoWithBareRemote();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 5;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    symlinkSync(execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim(), join(bin, 'git'));
+    const tools = join(root, 'homebrew-bin');
+    mkdirSync(tools);
+    return { job, bin, tools };
+  };
+  const request = (job: { worktreePath: string; branch: string }) => ({
+    worktreePath: job.worktreePath,
+    branch: job.branch,
+    baseBranch: 'main',
+    title: 'Bump value',
+  });
+  const withPath = <T>(path: string, run: () => T): T => {
+    const saved = process.env.PATH;
+    process.env.PATH = path;
+    try {
+      return run();
+    } finally {
+      process.env.PATH = saved;
+    }
+  };
+
+  it('finds gh in a known tool folder the PATH does not list', { skip: process.platform === 'win32' }, async () => {
+    const { job, bin, tools } = await setup('b196a');
+    const gh = join(tools, 'gh');
+    writeFileSync(gh, '#!/bin/sh\necho https://example.invalid/org/repo/pull/6\n', 'utf8');
+    chmodSync(gh, 0o755);
+    const pushed = withPath(bin, () => pushBranchAndOpenPr(request(job), (o) => defaultPrOpener(o, [tools])));
+    assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/6');
+  });
+
+  it('a missing gh is a plain setup message, not ENOENT', { skip: process.platform === 'win32' }, async () => {
+    const { job, bin, tools } = await setup('b196b');
+    assert.throws(
+      () => withPath(bin, () => pushBranchAndOpenPr(request(job), (o) => defaultPrOpener(o, [tools]))),
+      (e: Error) => /GitHub CLI/.test(e.message) && !/ENOENT/.test(e.message),
+    );
   });
 });
 
