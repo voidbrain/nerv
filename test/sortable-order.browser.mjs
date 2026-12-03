@@ -170,6 +170,9 @@ test(
         const item = (id) => `nerv-sortable-list li[data-item-id="${id}"]`;
         const inRow = (id, y) =>
           `(() => { const r = document.querySelector('${item(id)}').getBoundingClientRect(); return r.top <= ${y} && r.bottom >= ${y}; })()`;
+        // The keyboard move above saved a draft; its note appears above the list. Wait for it so the list does not move
+        // under the pointer mid-drag (that race made the gap check flaky).
+        await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         const start = await box(item('beta:F-002') + ' .handle');
         const last = await box(item('alpha:F-003'));
         const mouse = (type, x, y) =>
@@ -314,7 +317,9 @@ test(
           /Non in ordine · 1 schede · 2 passi · \d+ h/,
         );
         assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /^Niente da confermare/);
-        await evaluate(click('[data-testid="li-order-unranked-toggle"]'));
+        await evaluate(
+          `(() => { const b = document.querySelector('[data-testid="li-order-unranked-toggle"]'); if (b.getAttribute('aria-expanded') === 'false') b.click(); })()`,
+        );
         await until(`!!document.querySelector('[data-testid="li-order-unranked"] li .rank')`, 5000);
         assert.match(await evaluate(text('[data-testid="li-order-unranked"] li .rank')), /^Aggiungi in fondo/);
         await evaluate(click('[data-testid="li-order-unranked"] li .rank'));
