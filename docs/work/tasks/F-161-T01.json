@@ -50,5 +50,8 @@
       "pr": 898,
       "note": "model catalogue API, config category overrides, gauntlet strength"
     }
+  ],
+  "areas": [
+    "models-and-pilots"
   ]
 }

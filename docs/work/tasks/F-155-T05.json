@@ -42,5 +42,8 @@
     "estimateAgentHours": 0,
     "ownerHours": 0.25,
     "ownerKind": "decision"
-  }
+  },
+  "areas": [
+    "models-and-pilots"
+  ]
 }

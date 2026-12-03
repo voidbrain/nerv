@@ -34,14 +34,17 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-11-26: about 8 cases. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 1.0,
-    "baselineAgentHours": 1.0,
-    "estimateAgentHours": 1.0
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
   },
   "prs": [
     {
       "pr": 822,
       "note": "plan"
     }
+  ],
+  "areas": [
+    "assistant-skills"
   ]
 }

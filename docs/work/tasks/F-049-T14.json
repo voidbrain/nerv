@@ -47,5 +47,8 @@
     "baselineAgentHours": 16,
     "estimateAgentHours": 16
   },
-  "prs": []
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
 }

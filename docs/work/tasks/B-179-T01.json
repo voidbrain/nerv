@@ -35,5 +35,8 @@
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
   ]
 }

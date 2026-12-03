@@ -36,5 +36,8 @@
     "agentHours": 1.5,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1.5
-  }
+  },
+  "areas": [
+    "models-and-pilots"
+  ]
 }

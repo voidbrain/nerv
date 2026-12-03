@@ -41,8 +41,11 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-11-25: a step loop with a SQLite handoff table, restart handling and a join test. Not a measurement.",
     "reviewed": "2026-11-25",
-    "agentHours": 3.0,
-    "baselineAgentHours": 3.0,
-    "estimateAgentHours": 3.0
-  }
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "areas": [
+    "coding-agents"
+  ]
 }

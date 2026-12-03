@@ -38,5 +38,8 @@
       "pr": 906,
       "note": "plan"
     }
+  ],
+  "areas": [
+    "coding-agents"
   ]
 }

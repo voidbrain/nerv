@@ -35,5 +35,8 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/work/records/B-193.md"
+  "ownerLink": "docs/work/records/B-193.md",
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

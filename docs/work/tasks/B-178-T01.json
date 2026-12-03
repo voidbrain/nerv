@@ -35,7 +35,10 @@
     "basis": "Estimated 2026-11-27: see the record. Not a measurement.",
     "reviewed": "2026-11-27",
     "agentHours": 0,
-    "baselineAgentHours": 1.0,
-    "estimateAgentHours": 1.0
-  }
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

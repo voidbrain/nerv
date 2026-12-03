@@ -49,5 +49,8 @@
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
-  "prs": []
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
 }

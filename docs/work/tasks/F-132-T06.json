@@ -45,5 +45,8 @@
       "pr": 802,
       "note": "order"
     }
+  ],
+  "areas": [
+    "assistant-skills"
   ]
 }

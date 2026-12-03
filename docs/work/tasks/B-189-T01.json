@@ -20,7 +20,10 @@
     "docs/work/records/B-189.md",
     "generated:backlog-views"
   ],
-  "capabilities": ["bounded-edit", "regression-design"],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -39,6 +42,11 @@
   },
   "dependsOn": [],
   "privacy": "Neutral invented fixtures only; the live coordinator read was read-only and no personal data, tokens or private reports are in Git.",
-  "escalation": ["A material scope or effort increase goes to the owner"],
-  "prs": []
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
 }

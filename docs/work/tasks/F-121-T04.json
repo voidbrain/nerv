@@ -60,5 +60,8 @@
       "pr": 722,
       "note": "implementation"
     }
+  ],
+  "areas": [
+    "fpv"
   ]
 }

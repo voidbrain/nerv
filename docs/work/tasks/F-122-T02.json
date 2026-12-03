@@ -38,7 +38,7 @@
     "basis": "Estimated 2026-11-24 when opened from the coordinator gap review. Not a measurement. Reassessed 2026-11-25 after the owner decisions: +0.5 h for classifying alerts by kind (probe kinds from grover_overview, the serious/minor table, its test) and the single listing message for the first poll; the unreachable messages and the F-004-T10 order were already in the design.",
     "reviewed": "2026-11-25",
     "agentHours": 3.5,
-    "baselineAgentHours": 3.0,
+    "baselineAgentHours": 3,
     "estimateAgentHours": 3.5
   },
   "prs": [
@@ -46,5 +46,8 @@
       "pr": 775,
       "note": "owner decisions recorded in the design"
     }
+  ],
+  "areas": [
+    "grover-alerts"
   ]
 }

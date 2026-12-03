@@ -35,5 +35,8 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/acceptance/b122-update-from-foreground-2026-11-24.md"
+  "ownerLink": "docs/acceptance/b122-update-from-foreground-2026-11-24.md",
+  "areas": [
+    "updates-and-reliability"
+  ]
 }

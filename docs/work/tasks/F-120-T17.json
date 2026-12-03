@@ -50,5 +50,8 @@
     {
       "pr": 891
     }
+  ],
+  "areas": [
+    "gauntlet-coverage"
   ]
 }

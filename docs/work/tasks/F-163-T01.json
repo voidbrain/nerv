@@ -45,5 +45,8 @@
     "agentHours": 2,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
-  }
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

@@ -36,5 +36,8 @@
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25,
     "ownerHours": 0
-  }
+  },
+  "areas": [
+    "updates-and-reliability"
+  ]
 }

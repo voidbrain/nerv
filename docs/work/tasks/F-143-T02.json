@@ -41,14 +41,17 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-11-26 (coordinator relay of the owner decision: about 2 h): one HTTP client with a fake server, licence filter, 429 handling and a thumbnail cache. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 2.0,
-    "baselineAgentHours": 2.0,
-    "estimateAgentHours": 2.0
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
   },
   "prs": [
     {
       "pr": 822,
       "note": "plan"
     }
+  ],
+  "areas": [
+    "assistant-skills"
   ]
 }

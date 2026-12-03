@@ -43,5 +43,8 @@
     "estimateAgentHours": 0.5,
     "actualAgentHours": 0.5,
     "actualSource": "stated"
-  }
+  },
+  "areas": [
+    "gauntlet-coverage"
+  ]
 }
