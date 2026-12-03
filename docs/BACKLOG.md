@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 14 | 1 | 19 | 7 |
+| **This week** | 14 | 1 | 20 | 7 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 81 | 69 |
+| **Open** | 81 | 70 |
 | **Require Human 🧑** | 18 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 469.75 h agent + 31 h owner across 454 open steps of 81 features and 69 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 471.25 h agent + 31 h owner across 455 open steps of 81 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5192,6 +5192,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-18 |
 | Verification | 2026-11-19: B-094-T02 by CI run 44486070427 (PR #535). B-094-T03 by CI run 44516436567 (PR #545, attempt 2); live check pending. |
 | Reviewed | 2026-11-19 |
+
+</details>
+
+---
+### <a id="b-204"></a>[🐞 B-204](#top)
+
+**Windows CI: the root-migration test fails again and a resume test times out, on a PR that touches neither**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-03, PR #978 (solution order only), run 47146336111, Windows job: `test/root-migration.test.ts:192` ("process interruption at backup retains ownership…") failed with 19 against its expected count at line 206, and `test/resume.test.ts:79` ("the owner approves, Misato resumes…") timed out after 60 s. The root-migration test was fixed for Windows by B-074 (closed, PRs #508 and #510), so this is a recurrence; macOS and Linux passed. |
+| **Reproduce** | Not reproduced yet; the failed jobs were rerun on the same commit. Candidate: run both tests in a loop on the Windows runner. |
+| **Check** | A committed failing test or a measured reproduction first; the cause recorded; both tests pass on Windows without reruns over ten CI runs. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-204-t01"></a>B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them | 1.5 h | 0 h | 1.5 h | Planned | ci-and-tests | [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned |
+| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-204.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-204-T01: [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned. Plan: [#986](https://github.com/voidbrain/nerv/pull/986) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
 
 </details>
 
