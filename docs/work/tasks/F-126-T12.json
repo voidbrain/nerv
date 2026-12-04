@@ -2,12 +2,14 @@
   "version": 1,
   "id": "F-126-T12",
   "parent": "F-126",
-  "title": "Owner: glance at the night report and confirm the kinds local models may take",
+  "title": "qwen4 35b-a3b on Neo Tokyo-3, only in a build that fits",
   "goal": "The owner agrees which kinds of work go to local models",
   "status": "planned",
   "acceptance": [
     "After F-126-T11: open the morning PR's table. Expected: one row per kind with the model, the score and pass or fail; reply in chat \"local ok: <kinds>\" or \"not yet\"",
-    "Recorded with the date; the forecast (F-170-T01) reads the passed kinds as eligible"
+    "Owner 2026-12-04: \"qwen 4 35b a3b on neo tokyo 3? i think there is a more powerful for the mac? a3b should be good for rpi\"",
+    "Sizes checked 2026-12-04 on ollama.com/library/qwen4/tags: one model only, 35B total / 3B active (MoE, text and image, 1M context); q4_K_M 37 GB, nvfp4 36 GB, bf16 114 GB. None fits Neo Tokyo-3 (36 GB, about 24 GB usable); Tabgha (12 GB) and Calvary are far smaller. A3B makes it fast, not small: all 35B weights stay in memory, so it is not a Raspberry Pi-class model",
+    "Before any pull: look for a community GGUF (e.g. Q3) of at most about 20 GB; if one exists, one night run of the F-126-T11 packs beside inkling-2-mini and qwen3-coder:30b, with a keep-or-switch recommendation (switching stays the owner's call); if none, close this step as not runnable here and note it"
   ],
   "dependsOn": [
     "F-126-T11"
@@ -32,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h agent, 0.25 h owner",
+    "estimate": "1 h agent",
     "basis": "Owner check, about 10 minutes.",
     "reviewed": "2026-12-03",
-    "agentHours": 0,
+    "agentHours": 1,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
     "ownerHours": 0.25,
