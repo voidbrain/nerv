@@ -53,6 +53,10 @@
     {
       "pr": 988,
       "note": "Bricks 0.9.2: chart text 14/12 px"
+    },
+    {
+      "pr": 311,
+      "note": "owner check became agent work"
     }
   ],
   "areas": [
