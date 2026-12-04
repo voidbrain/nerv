@@ -90,6 +90,9 @@ export interface WorkGraphNode {
   /** F-035 (coordinator): the first area tag, misc when untagged, and its place in the solution area order. */
   area: string;
   areaRank: number | null;
+  /** F-035-T06 (coordinator): pinned in the Now lane, and the node's place: Now, then area by area, then the rest. */
+  pinned: boolean;
+  placement: number | null;
   ownerKind: string | null;
   remainingHours: number | null;
   agentHours: number | null;
@@ -216,6 +219,8 @@ export function readWorkGraphAnswer(value: unknown): {
           areas: strList(n.areas, 40),
           area: text(n.area, 40) || 'misc',
           areaRank: numOrNull(n.areaRank),
+          pinned: n.pinned === true,
+          placement: numOrNull(n.placement),
           ownerKind: typeof n.ownerKind === 'string' ? text(n.ownerKind, 20) : null,
           remainingHours: numOrNull(n.remainingHours),
           agentHours: numOrNull(n.agentHours),

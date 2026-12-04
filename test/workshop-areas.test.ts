@@ -80,7 +80,7 @@ describe('F-164-T25 work_graph nodes carry pinned and placement (coordinator:F-0
       ...extra,
     });
     const read = (n: Record<string, unknown>) =>
-      readWorkGraphAnswer({ version: 1, nodes: [node(n)], edges: [], problems: [] }).graph.nodes[0]!;
+      readWorkGraphAnswer({ version: 1, nodes: [node(n)], edges: [], problems: [] }).nodes[0]!;
     assert.deepEqual(
       [read({ pinned: true, placement: 3 }).pinned, read({ pinned: true, placement: 3 }).placement],
       [true, 3],
