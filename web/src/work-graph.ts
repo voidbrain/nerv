@@ -21,7 +21,7 @@ import { Language } from './language.ts';
 import { layoutSituationTree } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
-import { repoMark } from '../../src/workshop-cards.ts';
+import { repoMark, startsAfter } from '../../src/workshop-cards.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 
@@ -286,9 +286,12 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                       <span class="wg-area-pos">{{ t().wgAreaPos.replace('{n}', '' + k) }}</span>
                     }
                     <span class="wg-node-meta">{{ nodeHours(p.node) }}</span>
+                    @if (startsShort(p.node); as s) {
+                      <span class="wg-starts" aria-hidden="true">{{ s }}</span>
+                    }
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">{{ p.node.title }}</span>
-                  <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }}</span>
+                  <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }}</span>
                 </button>
               }
             </div>
@@ -341,6 +344,10 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             @if (sel.actualHours !== null) {
               <dt>{{ t().wgActual }}</dt>
               <dd>{{ sel.actualHours }} {{ t().wgHours }}</dd>
+            }
+            @if (startsLong(sel); as s) {
+              <dt>{{ t().wgStartsLabel }}</dt>
+              <dd data-testid="wg-starts">{{ s }}</dd>
             }
             @if (sel.slack !== null) {
               <dt>{{ t().wgSlack }}</dt>
@@ -593,6 +600,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box .wg-node-meta {
       flex: 0 0 auto;
       margin-inline-start: auto;
+    }
+    .wg-starts {
+      flex: 0 0 auto;
+      font-size: 11px;
+      color: var(--muted);
     }
     .wg-repo {
       flex: 0 0 auto;
@@ -1274,6 +1286,24 @@ export class WorkGraphView {
 
   protected blockWords(b: StepBlock): string {
     return blockText(this.t(), b);
+  }
+
+  /** F-164-T35: "now", "after 6 h" or "after ≥6 h" on the card. */
+  protected startsShort(n: WorkGraphNode): string {
+    const s = startsAfter(n);
+    const t = this.t();
+    if (!s) return '';
+    return s.now ? t.wgStartsNow : t.wgStartsAfter.replace('{h}', (s.atLeast ? '≥' : '') + s.hours);
+  }
+
+  /** F-164-T35: the same in a sentence, for the step panel and screen readers. */
+  protected startsLong(n: WorkGraphNode): string {
+    const s = startsAfter(n);
+    const t = this.t();
+    if (!s) return '';
+    return s.now
+      ? t.wgStartsNowLong
+      : (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
   }
 
   protected stateWord(state: WorkGraphNodeState): string {
