@@ -73,7 +73,13 @@ import {
 } from './runtime-tools.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import type { LiveIndexGraphQuery, LiveIndexGraphView, LiveIndexRecordView, LiveIndexView } from './live-index.ts';
-import { proposeFromOrigin, proposePositionsFromOrigin, showPositionsFromOrigin } from './solution-order-job.ts';
+import {
+  proposeAreaEditFromOrigin,
+  proposeFromOrigin,
+  proposePositionsFromOrigin,
+  showPositionsFromOrigin,
+} from './solution-order-job.ts';
+import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
 import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
@@ -707,6 +713,9 @@ export class Runtime implements StoreApi {
   }
   async proposePositions(input: unknown): Promise<PositionsProposal> {
     return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });
+  }
+  async proposeAreaEdit(input: unknown): Promise<AreaEditProposal> {
+    return proposeAreaEditFromOrigin({ checkout: this.solutionCheckout(), ...parseAreaEditRequest(input) });
   }
   private solutionCheckout(): string {
     const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
