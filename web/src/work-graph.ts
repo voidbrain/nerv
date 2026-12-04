@@ -10,6 +10,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ThemeService } from './theme.ts';
@@ -19,8 +20,10 @@ import {
   lineRole,
   recordDocOf,
   resolveDocLink,
+  seenWindow,
   stackTail,
   type HighlightMode,
+  type Seen,
 } from './work-graph-layout.ts';
 import { treeGoals, treeRows } from './work-graph-tree.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
@@ -377,6 +380,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           <div #wrap class="wg-canvas-wrap" data-testid="wg-svg-wrap">
             <div class="wg-zoom-box" [style.width.px]="layout().width * zoom()" [style.height.px]="layout().height * zoom()">
             <div
+              #stage
               class="wg-stage"
               data-testid="wg-stage"
               role="group"
@@ -391,8 +395,10 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                 #edges
                 class="wg-svg"
                 aria-hidden="true"
-                [attr.width]="layout().width"
-                [attr.height]="layout().height"
+                [attr.width]="seen().width"
+                [attr.height]="seen().height"
+                [style.left.px]="seen().x"
+                [style.top.px]="seen().y"
               ></canvas>
 
               @for (h of layout().heads; track h.kind + ' ' + h.key) {
@@ -806,10 +812,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       z-index: 1;
       box-sizing: border-box;
       /* The rank on the top-left corner; a line of state, repository icon, step ID and hours; the title on up to two
-         lines, in full on hover and focus; the area's colour on the leading edge. One height per row. */
+         lines, in full on hover and focus; the area's colour on the leading edge. One height per row; the top line sits at
+         the top whatever the title's length, so a row lines up. */
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 2px;
       height: var(--wg-card-h);
       padding: 2px 8px 2px 12px;
@@ -1399,6 +1406,9 @@ export class WorkGraphView {
 
   private readonly edgesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('edges');
   private readonly wrap = viewChild<ElementRef<HTMLElement>>('wrap');
+  private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
+  /** B-217: the part of the stage the line canvas covers (what can be seen plus a margin), never the whole stage. */
+  protected readonly seen = signal<Seen>({ x: 0, y: 0, width: 0, height: 0 });
   /** F-164-T28: as many cards side by side as the canvas has room for (300 px each, 40 px apart). */
   private readonly columns = signal(4);
   private readonly wrapWidth = signal(1200);
@@ -1412,6 +1422,7 @@ export class WorkGraphView {
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
       this.drawn();
+      const { x: seenX, y: seenY } = this.seen();
       const roles = this.lineRoles();
       this.theme.choice();
       const canvas = this.edgesCanvas()?.nativeElement;
@@ -1424,7 +1435,9 @@ export class WorkGraphView {
         flow: css.getPropertyValue('--muted').trim(),
         waits: css.getPropertyValue('--info').trim(),
       };
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(1, 0, 0, 1, -seenX, -seenY);
       this.drawn().forEach((e, i) => {
         // F-164-T19: while a step is focused, what it needs is solid, what waits on it dotted, the rest faint.
         const role = roles?.[i];
@@ -1453,6 +1466,40 @@ export class WorkGraphView {
       ctx.globalAlpha = 1;
     });
     const destroy = inject(DestroyRef);
+    // B-217: the canvas follows what can be seen: after a render (layout, zoom) and, once a frame, on any scroll.
+    const measureSeen = (fresh = false) => {
+      const stage = this.stage()?.nativeElement;
+      if (!stage) return;
+      const clips = [this.wrap(), this.fill() ? this.viewBox() : undefined]
+        .filter((r) => !!r)
+        .map((r) => r.nativeElement.getBoundingClientRect());
+      const next = seenWindow(
+        stage.getBoundingClientRect(),
+        [...clips, { left: 0, top: 0, right: innerWidth, bottom: innerHeight }],
+        this.zoom(),
+        this.layout(),
+        fresh ? { x: 0, y: 0, width: 0, height: 0 } : untracked(this.seen),
+      );
+      const now = untracked(this.seen);
+      if (next.x !== now.x || next.y !== now.y || next.width !== now.width || next.height !== now.height)
+        this.seen.set(next);
+    };
+    afterRenderEffect(() => {
+      this.layout();
+      this.zoom();
+      measureSeen(true);
+    });
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(() => ((frame = 0), measureSeen()));
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    addEventListener('resize', onScroll);
+    destroy.onDestroy(() => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      removeEventListener('resize', onScroll);
+      cancelAnimationFrame(frame);
+    });
     // F-164-T30: while the task panel is open the page knows it, so on the phone everything under it is hidden.
     effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
     destroy.onDestroy(() => document.documentElement.classList.remove('wg-sheet-open'));
