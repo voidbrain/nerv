@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   signal,
@@ -43,6 +44,7 @@ import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
 import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
+import { LiveIndexSearch } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
@@ -74,6 +76,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     AreasPanel,
     PositionsArranger,
     RunwayPanel,
+    LiveIndexSearch,
     SortableList,
     BxDonutChart,
     BxStackedBarChart,
@@ -89,6 +92,10 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       </span>
 
       @if (page()) {
+      <nerv-live-index-search [order]="rankedIds()" (open)="openFound($event)" />
+      @if (notInGraph()) {
+        <p class="meta" role="status">{{ notInGraph() }} {{ t().liSearchNotInGraph }} {{ t().wgTabGraph }}</p>
+      }
       <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
         <button
           type="button"
@@ -841,6 +848,15 @@ export class LiveIndexCard implements OnInit {
   });
 
   constructor() {
+    // F-169-T01: the pending result opens once the graph view exists with its cards; only then can it be missing.
+    effect(() => {
+      const ref = this.pendingRef();
+      const view = this.workGraph();
+      const ready = this.graphView()?.state === 'ready';
+      if (!ref || !view || !ready) return;
+      this.pendingRef.set('');
+      if (!view.openRef(ref)) this.notInGraph.set(ref);
+    });
     void this.read();
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
@@ -862,6 +878,19 @@ export class LiveIndexCard implements OnInit {
     if (next === 'graph' && !this.areasView()) void this.readAreas();
     if (next === 'graph') void this.readRunning();
     if (next === 'graph' && !this.runwayView()) void this.readRunway();
+  }
+
+  /** F-169-T01: a search result whose step or record has no card in the graph (it names the ref). */
+  protected readonly notInGraph = signal('');
+
+  /** F-169-T01: a search result waiting for the graph's cards (review of #1048: the graph may still be loading). */
+  private readonly pendingRef = signal('');
+
+  /** F-169-T01: a search result opens its step, or its record's first step, in the Workshop's task panel. */
+  protected openFound(ref: string): void {
+    this.notInGraph.set('');
+    this.pendingRef.set(ref);
+    this.switchTab('graph');
   }
 
   /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */

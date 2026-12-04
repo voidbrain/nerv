@@ -664,6 +664,14 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndexRecord(url.searchParams.get('ref')));
+      } else if (req.method === 'GET' && path === '/api/live-index/search') {
+        // F-169-T01: the Work across projects search box, through the index's search read grant.
+        if ([...url.searchParams.keys()].some((k) => k !== 'q')) throw new Error('Unknown search query.');
+        if (!store.liveIndexSearch) {
+          reply(404, { error: 'Search unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexSearch(url.searchParams.get('q')));
       } else if (req.method === 'GET' && path === '/api/live-index/doc') {
         // F-164: the task panel's Markdown, read only from a configured repository, rendered and sanitised.
         if ([...url.searchParams.keys()].some((k) => k !== 'repo' && k !== 'file'))
