@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Areas panel: areas in order with progress, filter by area, the Now lane",
   "goal": "See the solution by area and narrow the Workshop to one",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A panel beside the graph (a strip on the phone) lists the areas in the solution area order (coordinator solution_areas) with title, progress (done, open, hours left) and problems; a click or Enter filters the graph, list and tree to that area, again clears it",
     "A Now lane above the areas shows pinned steps in their order, each with its home area as a label",

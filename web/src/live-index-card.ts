@@ -27,6 +27,8 @@ import { SortableList, type SortableItem } from './sortable-list.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
+import { AreasPanel } from './areas-panel.ts';
+import { areaFilterAfter, nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -48,7 +50,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
  */
 @Component({
   selector: 'nerv-live-index-card',
-  imports: [Panel, WorkGraphView, SortableList, BxDonutChart, BxStackedBarChart],
+  imports: [Panel, WorkGraphView, AreasPanel, SortableList, BxDonutChart, BxStackedBarChart],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
       <span panel-meta class="meta">
@@ -254,11 +256,19 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             </p>
           }
 
-          <nerv-work-graph
-            [graph]="gr.graph"
-            [skin]="eva() ? 'eva-skill-tree' : 'plain'"
-            [order]="rankedIds()"
-          />
+          <div class="wg-split">
+            <nerv-areas-panel
+              [view]="areasView()"
+              [now]="now()"
+              [selected]="selectedArea()"
+              (pick)="pickArea($event)"
+            />
+            <nerv-work-graph
+              [graph]="gr.graph"
+              [skin]="eva() ? 'eva-skill-tree' : 'plain'"
+              [order]="rankedIds()"
+            />
+          </div>
         }
       } @else if (tab() === 'charts') {
         <div role="status" aria-live="polite" data-testid="li-charts-status">
@@ -424,6 +434,18 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     </nerv-panel>
   `,
   styles: `
+    /* F-164-T25: the areas panel beside the Workshop; above it, as a strip, on the phone. */
+    .wg-split {
+      display: grid;
+      grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 640px) {
+      .wg-split {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
     /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
     /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
     .charts {
@@ -646,6 +668,15 @@ export class LiveIndexCard {
   protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
   protected readonly filterArea = signal('');
+  /** F-164-T25: the solution's areas from the live index, the area the Workshop is filtered to, and the Now lane. */
+  protected readonly areasView = signal<LiveIndexAreasView | null>(null);
+  protected readonly selectedArea = computed(() =>
+    this.filterRepo() && this.filterArea() ? `${this.filterRepo()}:${this.filterArea()}` : '',
+  );
+  protected readonly now = computed(() => {
+    const v = this.graphView();
+    return v?.state === 'ready' ? nowLane(v.graph.nodes) : [];
+  });
   protected readonly filterTarget = signal('');
   /** B-191: the Goal select's options, captured from the last unfiltered graph. The filtered graph shrinks with
    *  each chosen goal, and an option list built from it hides every other goal behind a "None" first. */
@@ -799,6 +830,23 @@ export class LiveIndexCard {
     this.tab.set(next);
     if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
     if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
+    if (next === 'graph' && !this.areasView()) void this.readAreas();
+  }
+
+  /** F-164-T25: a click on an area filters the Workshop to it; the same click clears the filter. */
+  protected pickArea(ref: string): void {
+    const next = areaFilterAfter({ repo: this.filterRepo(), area: this.filterArea() }, ref);
+    this.filterRepo.set(next.repo);
+    this.filterArea.set(next.area);
+    void this.readGraph();
+  }
+
+  protected async readAreas(): Promise<void> {
+    try {
+      this.areasView.set((await this.session.request('live-index/areas')) as LiveIndexAreasView);
+    } catch (e) {
+      this.areasView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
   }
 
   protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', ev: Event): void {
@@ -814,6 +862,7 @@ export class LiveIndexCard {
   protected async refresh(force = true): Promise<void> {
     await this.read();
     if (this.tab() === 'graph' || this.tab() === 'charts') await this.readGraph();
+    if (this.tab() === 'graph') await this.readAreas();
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();
