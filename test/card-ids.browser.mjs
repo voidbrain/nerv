@@ -1,0 +1,141 @@
+// @ts-check
+// F-164-T34: Workshop cards in Chrome (run `npm run build` first): the repository as its icon (the label for screen
+// readers) and the full step ID, never truncated; the rank in a badge on the card's top-left corner, labelled Rank
+// with a tooltip; the title on up to two lines, in full on hover and on keyboard focus; one height per row; axe clean;
+// phone width. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const AXE = axeRun('nerv-live-index-card');
+const NO_FINDINGS = { violations: [], undecided: [] };
+const LONG =
+  'An invented step title long enough to need more than one line on a Workshop card, and then some more words';
+
+test(
+  'cards: icon and full step ID, rank badge in the corner, two-line title in full on focus',
+  { timeout: 180000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-cards-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-cards-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const step = (id, title) => ({
+      id,
+      repo: id.split(':')[0],
+      stepId: id.split(':')[1],
+      parent: id.split(':')[1].slice(0, 5),
+      kind: 'step',
+      title,
+      state: 'available',
+      areas: ['core'],
+      area: 'core',
+      remainingHours: 2,
+      dependsOn: [],
+    });
+    const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+      version: 1,
+      nodes: [step('coordinator:F-035-T03', LONG), step('gamma-project:F-104-T12', 'Short')],
+      edges: [],
+      repos: [
+        { id: 'coordinator', emoji: '🚦', label: 'Coordinator' },
+        { id: 'gamma-project', emoji: null, label: 'Gamma' },
+      ],
+    });
+    const store = new Store(':memory:', undefined, { home });
+    Object.assign(store, {
+      liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+    });
+    const token = 'c'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const card = (id) => `document.querySelector('.wg-node[data-node-id="${id}"]')`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
+        await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
+        await until(`!!${card('coordinator:F-035-T03')}`, 30000);
+
+        const check = async () => {
+          // The icon and the full step ID; the label read aloud; the ID never cut.
+          const c = card('coordinator:F-035-T03');
+          assert.equal(await evaluate(`${c}.querySelector('.wg-repo').textContent.trim()`), '🚦');
+          assert.equal(await evaluate(`${c}.querySelector('.wg-node-id').textContent.trim()`), 'F-035-T03');
+          assert.match(await evaluate(`${c}.querySelector('.wg-sr').textContent`), /Coordinator/);
+          assert.equal(
+            await evaluate(
+              `(() => { const e = ${c}.querySelector('.wg-node-id'); return e.scrollWidth <= e.clientWidth; })()`,
+            ),
+            true,
+          );
+          // No icon in the manifest: the label stands in.
+          assert.equal(
+            await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-repo').textContent.trim()`),
+            'Gamma',
+          );
+          // The rank: a badge on the top-left corner, Rank for screen readers and as its tooltip.
+          const corner = await evaluate(
+            `(() => { const b = ${c}.querySelector('.wg-rank').getBoundingClientRect(), r = ${c}.getBoundingClientRect(); return [Math.abs(b.left - r.left), Math.abs(b.top - r.top)]; })()`,
+          );
+          assert.ok(corner[0] < 16 && corner[1] < 16, JSON.stringify(corner));
+          assert.match(await evaluate(`${c}.querySelector('.wg-rank').getAttribute('title')`), /^Rank \d+$/);
+          // The title: two lines at most, its full text as the tooltip; one height for every card of a row.
+          assert.equal(await evaluate(`getComputedStyle(${c}.querySelector('.wg-node-title')).webkitLineClamp`), '2');
+          assert.equal(await evaluate(`${c}.querySelector('.wg-node-title').getAttribute('title')`), LONG);
+          assert.equal(
+            await evaluate(
+              `new Set([...document.querySelectorAll('nerv-work-graph .wg-node-box')].map((n) => n.getBoundingClientRect().height)).size`,
+            ),
+            1,
+          );
+        };
+        await check();
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the cards');
+
+        // Keyboard focus shows the whole title, as hover does.
+        await evaluate(`${card('coordinator:F-035-T03')}.focus()`);
+        await until(
+          `getComputedStyle(${card('coordinator:F-035-T03')}.querySelector('.wg-node-title')).webkitLineClamp === 'none'`,
+          5000,
+        );
+        await evaluate(`document.activeElement?.blur()`);
+
+        // Phone width: one column, the same card format.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+        await until(
+          `new Set([...document.querySelectorAll('nerv-work-graph .wg-node')].map((el) => el.style.left)).size === 1`,
+          10000,
+        );
+        await check();
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe at phone width');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
