@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-217-T01",
+  "parent": "B-217",
+  "title": "The line canvas covers only what can be seen",
+  "goal": "Hover and scroll stay quick on the whole solution",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"if i refresh page and scroll down graph chain, it takes 2-3 seconds to render\" (and earlier: \"hover in / out animation very slow. do we need to optimize? … draw only what on screen?\")",
+    "Measured 2026-12-04 on the 841-step fixture, all open (720 cards): the canvas was 1004 x 22,070 px and every hover redrew it, about 400 ms a hover; with a 1 px canvas a hover took about 55 ms",
+    "Failing browser test first (test/work-graph.browser.mjs, whole-solution graph): the canvas is at most the window plus 1000 px each way, follows a scroll to the end and draws the lines there",
+    "bricks:F-017-T08's lines component meets the same rule",
+    "Built 2026-12-04: the canvas covers what shows plus 400 px each way (seenWindow in web/src/work-graph-layout.ts, unit-tested) and moves once a frame on scroll only when what shows leaves it. Measured on the same fixture: canvas 1004 x 949 px, a hover 51-64 ms (was 350-470), a scroll step 48-66 ms"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/**",
+    "docs/work/records/B-217.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1030,
+      "note": "fix"
+    }
+  ]
+}

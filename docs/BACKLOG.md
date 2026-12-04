@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 1 | 31 | 8 |
+| **This week** | 18 | 1 | 32 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 80 |
+| **Open** | 85 | 81 |
 | **Require Human 🧑** | 18 | 30 |
 
 ### Require Human 🧑
@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 549.75 h agent + 24.5 h owner across 495 open steps of 85 features and 80 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 551.25 h agent + 24.5 h owner across 496 open steps of 85 features and 81 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5692,6 +5692,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-206-T01: [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1004](https://github.com/voidbrain/nerv/pull/1004) Implemented · B-206-T02: [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#1001](https://github.com/voidbrain/nerv/pull/1001); fix: [#1004](https://github.com/voidbrain/nerv/pull/1004) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+### <a id="b-217"></a>[🐞 B-217](#top)
+
+**The Workshop's lines are drawn on one canvas as tall as the whole graph, so hovers and scrolling are slow on the whole solution**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-217-T01 — The line canvas covers only what can be seen (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "if i refresh page and scroll down graph chain, it takes 2-3 seconds to render" (and earlier: "hover in / out animation very slow. do we need to optimize? … draw only what on screen?"). The canvas is the stage's full size (1004 x 22,070 px with all 720 cards open) and every hover redraws all of it: about 400 ms a hover, 55 ms with a 1 px canvas. |
+| **Reproduce** | Workshop, Graph, Expand all on the whole solution; hover cards, scroll to the end. |
+| **Check** | B-217-T01: the test passes; the owner reloads, scrolls and hovers on the whole solution. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-217-t01"></a>B-217-T01 — The line canvas covers only what can be seen | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [PR #1030](https://github.com/voidbrain/nerv/pull/1030) fix |
+| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-217.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-217-T01: [PR #1030](https://github.com/voidbrain/nerv/pull/1030) fix. Fix: [#1030](https://github.com/voidbrain/nerv/pull/1030) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |

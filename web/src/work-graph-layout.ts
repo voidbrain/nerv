@@ -383,3 +383,55 @@ export function lineRole(
   if (to === 'waits' && (from === 'waits' || from === 'self')) return 'waits';
   return from && to ? 'same' : null;
 }
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+export interface Seen {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * B-217: the part of the stage the line canvas covers, in stage pixels: what the clips (window, scroll boxes) show of
+ * the stage, plus `margin` each way, inside the stage. Kept while what shows stays inside `current`, so a short scroll
+ * draws nothing again.
+ */
+export function seenWindow(
+  stage: Box,
+  clips: readonly Box[],
+  zoom: number,
+  size: { width: number; height: number },
+  current: Seen,
+  margin = 400,
+): Seen {
+  const left = Math.max(stage.left, ...clips.map((c) => c.left));
+  const top = Math.max(stage.top, ...clips.map((c) => c.top));
+  const right = Math.min(stage.right, ...clips.map((c) => c.right));
+  const bottom = Math.min(stage.bottom, ...clips.map((c) => c.bottom));
+  if (right <= left || bottom <= top) return { x: 0, y: 0, width: 0, height: 0 };
+  const x0 = (left - stage.left) / zoom;
+  const y0 = (top - stage.top) / zoom;
+  const x1 = (right - stage.left) / zoom;
+  const y1 = (bottom - stage.top) / zoom;
+  const inside =
+    current.width > 0 &&
+    x0 >= current.x &&
+    y0 >= current.y &&
+    x1 <= current.x + current.width &&
+    y1 <= current.y + current.height;
+  if (inside) return current;
+  const x = Math.max(0, Math.floor(x0 - margin));
+  const y = Math.max(0, Math.floor(y0 - margin));
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(size.width, Math.ceil(x1 + margin)) - x),
+    height: Math.max(0, Math.min(size.height, Math.ceil(y1 + margin)) - y),
+  };
+}
