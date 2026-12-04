@@ -55,8 +55,11 @@ describe('F-164-T27 the join: HTTP -> area-edit job -> Orange gate -> one PR per
     roots.push(fake.root);
     const home = writeSolutionHome(fake.root, fake.coordinator.dir);
     const store = new Store(':memory:', undefined, { home });
-    store.codingPrOpener = ({ worktreePath }) =>
-      `https://github.com/example/${worktreePath.includes('alpha') ? 'alpha' : 'solution'}/pull/3`;
+    // The repository a PR opens in, from the worktree's origin (the temporary path does not name it).
+    store.codingPrOpener = ({ worktreePath }) => {
+      const origin = execFileSync('git', ['-C', worktreePath, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
+      return `https://github.com/example/${origin.trim().endsWith('alpha.git') ? 'alpha' : 'solution'}/pull/3`;
+    };
     Object.assign(store, {
       proposeAreaEdit: (input: unknown) =>
         proposeAreaEditFromOrigin({ checkout: fake.coordinator.dir, ...parseAreaEditRequest(input) }),

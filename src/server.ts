@@ -691,6 +691,13 @@ export function makeServer(
           drafts.drop();
           reply(200, { draft: null });
         } else reply(405, { error: 'Method not allowed.' });
+      } else if (req.method === 'POST' && path === '/api/live-index/areas/propose') {
+        // F-164-T27: checks an area edit with the coordinator's area-edit job; the gated PRs re-validate at run.
+        if (!store.proposeAreaEdit) {
+          reply(404, { error: 'Area edits unavailable.' });
+          return;
+        }
+        reply(200, await store.proposeAreaEdit(await body(req, 8000)));
       } else if (req.method === 'GET' && path === '/api/live-index/positions') {
         // F-164-T26: Now pins, area positions and area order, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown positions query.');
