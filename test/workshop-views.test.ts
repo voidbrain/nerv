@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
-import { lineage, stackTail } from '../web/src/work-graph-layout.ts';
+import { lineage, stackTail, seenWindow } from '../web/src/work-graph-layout.ts';
 
 // F-164 part 3 (design 5b): show done, the "+ N more · H h" tail stack, collapse/expand all, lineage. Invented data.
 const node = (id: string, state = 'available', remainingHours: number | null = 2) => ({ id, state, remainingHours });
@@ -80,4 +80,35 @@ describe('F-164 the join: Workshop view settings shared through the HTTP API in 
       store.close();
     }
   });
+});
+
+it('B-217: seenWindow covers what shows of the stage plus a margin, inside the stage, and keeps a window that still covers it', () => {
+  const stage = { left: 0, top: -5000, right: 1000, bottom: 17000 };
+  const win = { left: 0, top: 0, right: 1440, bottom: 1000 };
+  const size = { width: 1000, height: 22000 };
+  const none = { x: 0, y: 0, width: 0, height: 0 };
+  const seen = seenWindow(stage, [win], 1, size, none);
+  assert.deepEqual(seen, { x: 0, y: 4600, width: 1000, height: 1800 });
+  // A short scroll stays inside: the same window, nothing to redraw.
+  assert.equal(seenWindow({ ...stage, top: -5200, bottom: 16800 }, [win], 1, size, seen), seen);
+  // A long one moves it.
+  assert.equal(seenWindow({ ...stage, top: -9000, bottom: 13000 }, [win], 1, size, seen).y, 8600);
+  // Zoomed to 2, half as many stage pixels show; a scroll box clips too; the top edge clamps to 0.
+  assert.deepEqual(
+    seenWindow(
+      { left: 0, top: 0, right: 2000, bottom: 44000 },
+      [win, { left: 0, top: 100, right: 800, bottom: 600 }],
+      2,
+      size,
+      none,
+    ),
+    {
+      x: 0,
+      y: 0,
+      width: 800,
+      height: 700,
+    },
+  );
+  // A stage scrolled out of sight gets an empty window.
+  assert.equal(seenWindow({ left: 0, top: 3000, right: 1000, bottom: 25000 }, [win], 1, size, none).height, 0);
 });
