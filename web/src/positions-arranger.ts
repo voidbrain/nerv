@@ -107,12 +107,31 @@ const QUIET_COMMIT_MS = 15 * 60_000;
       gap: 6px;
       min-width: 0;
     }
+    /* Own tokens, not the theme's default button: Eva light gives a plain button too little contrast. */
+    .toggle,
+    .actions button {
+      min-block-size: 44px;
+      padding: 6px 12px;
+      font: inherit;
+      color: var(--text);
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+    }
     .toggle {
       justify-self: start;
-      min-block-size: 44px;
     }
+    .toggle:hover,
+    .toggle:focus-visible,
+    .actions button:hover,
+    .actions button:focus-visible,
     .toggle[aria-pressed='true'] {
       border-color: var(--accent);
+    }
+    .actions button:disabled {
+      color: var(--muted);
+      cursor: default;
     }
     .head {
       margin: 0;
@@ -151,7 +170,7 @@ export class PositionsArranger {
   /** The work graph's nodes (titles, areas, states) and the solution's areas in order (titles). */
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   readonly areas = input<readonly WorkshopArea[]>([]);
-  /** The area the Workshop is filtered to ("repo:area"), or ''. */
+  /** The picked area ("repo:area"), or ''. */
   readonly selected = input('');
   readonly pick = output<string>();
 

@@ -1,7 +1,7 @@
 /**
  * F-164-T25: the Workshop's areas panel, pure parts. The coordinator serves the areas in the solution area order
  * (`solution_areas`, coordinator:F-035-T02) and each work-graph node's `pinned` and `placement`
- * (coordinator:F-035-T06); NERV reads them, lists the Now lane and sets the area filter. No framework, no I/O.
+ * (coordinator:F-035-T06); NERV reads them, lists the Now lane and numbers the picked area's nodes. No framework, no I/O.
  */
 
 export interface WorkshopArea {
@@ -73,8 +73,17 @@ export function nowLane(nodes: readonly NowNode[]): (NowNode & { home: string })
     .map((n) => ({ ...n, home: `${n.repo}:${n.area}` }));
 }
 
-/** The repository and area filter after a click on an area: the same area again clears it. */
-export function areaFilterAfter(current: { repo: string; area: string }, ref: string): { repo: string; area: string } {
-  const [repo, area] = ref.split(':') as [string, string];
-  return current.repo === repo && current.area === area ? { repo: '', area: '' } : { repo, area };
+/**
+ * F-164-T36: each node's place inside the picked area ("repo:area"), in queue order (nodes the order does not name
+ * follow by ID, as the cards do); empty without an area. The card keeps its number in the whole queue beside it.
+ */
+export function areaPositions(
+  order: readonly string[],
+  nodes: readonly { id: string; repo: string; area: string }[],
+  areaRef: string,
+): Map<string, number> {
+  const pos = new Map(order.map((id, i) => [id, i]));
+  const mine = areaRef ? nodes.filter((n) => `${n.repo}:${n.area}` === areaRef) : [];
+  mine.sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
+  return new Map(mine.map((n, i) => [n.id, i + 1]));
 }

@@ -1,8 +1,8 @@
 // F-164-T25: the areas panel's pure parts: the solution_areas answer read in its contract shape, the Now lane, and
-// the area filter a click sets or clears.
+// F-164-T36: the place inside the picked area.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { areaFilterAfter, areaPositions, nowLane, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
+import { areaPositions, nowLane, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
 
 describe('F-164-T25 solution_areas answer', () => {
   it('reads areas in rank order and the problems; an unknown area shows its id as the title', () => {
@@ -60,13 +60,6 @@ describe('F-164-T25 Now lane and area filter', () => {
         ['alpha:F-001-T02', 'alpha:core'],
       ],
     );
-  });
-  it('a click filters to the area; the same click clears it; another area switches', () => {
-    const none = { repo: '', area: '' };
-    const core = areaFilterAfter(none, 'beta:core');
-    assert.deepEqual(core, { repo: 'beta', area: 'core' });
-    assert.deepEqual(areaFilterAfter(core, 'beta:core'), none);
-    assert.deepEqual(areaFilterAfter(core, 'alpha:docs'), { repo: 'alpha', area: 'docs' });
   });
 });
 

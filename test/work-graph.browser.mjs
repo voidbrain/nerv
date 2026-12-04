@@ -355,7 +355,7 @@ test(
         );
         await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
-        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false });
+        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false, hideOthers: false });
         // Lineage: focusing a step highlights everything it waits for and everything waiting for it; the rest dims.
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
         await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);

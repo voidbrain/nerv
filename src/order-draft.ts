@@ -109,6 +109,8 @@ export class PositionsDraftStore {
 export interface WorkshopViews {
   showDone: boolean;
   expanded: boolean;
+  /** F-164-T36: with an area picked, hide the other areas' cards instead of dimming them. */
+  hideOthers: boolean;
 }
 
 export class WorkshopViewStore {
@@ -121,10 +123,15 @@ export class WorkshopViewStore {
   get(): WorkshopViews {
     const row = this.db.prepare('SELECT settings FROM workshop_views WHERE id = 1').get() as
       { settings: string } | undefined;
-    return { showDone: false, expanded: false, ...(row ? (JSON.parse(row.settings) as Partial<WorkshopViews>) : {}) };
+    return {
+      showDone: false,
+      expanded: false,
+      hideOthers: false,
+      ...(row ? (JSON.parse(row.settings) as Partial<WorkshopViews>) : {}),
+    };
   }
 
-  /** Merges a change: only `showDone` and `expanded`, each a boolean. */
+  /** Merges a change: only `showDone`, `expanded` and `hideOthers`, each a boolean. */
   save(input: unknown): WorkshopViews {
     const v = input as Record<string, unknown> | null;
     if (
@@ -132,9 +139,11 @@ export class WorkshopViewStore {
       typeof v !== 'object' ||
       Array.isArray(v) ||
       !Object.keys(v).length ||
-      Object.entries(v).some(([k, val]) => !['showDone', 'expanded'].includes(k) || typeof val !== 'boolean')
+      Object.entries(v).some(
+        ([k, val]) => !['showDone', 'expanded', 'hideOthers'].includes(k) || typeof val !== 'boolean',
+      )
     )
-      throw new Error('Workshop views take showDone and expanded, each true or false.');
+      throw new Error('Workshop views take showDone, expanded and hideOthers, each true or false.');
     const next = { ...this.get(), ...(v as Partial<WorkshopViews>) };
     this.db
       .prepare(

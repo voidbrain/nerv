@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Area pick keeps the solution numbers and dims the rest",
   "goal": "Picking an area keeps the whole-solution picture",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Picking an area keeps each card's number in the whole solution queue and adds its place inside the area (\"#47 · 3rd in this area\")",
     "Other cards are dimmed, not removed; a Dim / Hide switch (default Dim) is kept server-side with the other Workshop views",
