@@ -881,10 +881,6 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-stack {
       justify-self: start;
     }
-    .wg-node.critical {
-      border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--accent);
-    }
     .wg-node.selected {
       border-color: var(--accent);
       box-shadow: inset 0 0 0 1.5px var(--accent);
