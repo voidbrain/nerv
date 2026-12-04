@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-164-T53",
+  "parent": "F-164",
+  "title": "Situation tree packs its rows when a filter leaves few steps per level",
+  "goal": "A filtered graph has no holes",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat, area filter on: \"why if i filter i see holes?\" Cause: each dependency level starts a new row, so a level of 1 to 3 steps ends its row early and the rank badges jump (7, 9, 15…)",
+    "Owner 2026-12-04 chose \"Pack rows\": cards fill every row in rank order (queue order), with or without a filter; the one-row-per-level rule goes, the dependency lines still show what waits on what; F-164-T28's acceptance is superseded on this point",
+    "Bricks first (F-178): if the Bricks graph component has been adopted (F-164-T48) the change lands there and NERV adopts it; tests committed failing first; Italian and English; axe clean; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "docs/decisions/workshop-v2.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}

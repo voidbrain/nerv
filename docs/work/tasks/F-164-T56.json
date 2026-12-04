@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-164-T56",
+  "parent": "F-164",
+  "title": "Owner: what the Tree view shows (one goal's critical path, or all open work)",
+  "goal": "The Tree shows what the owner expects",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"tree still shows only filtered by goals, still but i think its refacing is planned\". No open step changes it: the adopted design (docs/decisions/workshop-v2.md, \"Critical-path tree\") starts the tree at one goal with a goal picker",
+    "Decision: keep the per-goal critical-path tree, or show all open work as a tree (for example project, area, record, step) with goals as one filter; the answer becomes an agent step, or this step closes with \"keep\""
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "docs/decisions/workshop-v2.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "ownerLink": "docs/decisions/workshop-v2.md",
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
