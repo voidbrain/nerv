@@ -434,7 +434,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     </nerv-panel>
   `,
   styles: `
-    /* F-164-T25: the areas panel beside the Workshop; above it, as a strip, on the phone. */
+    /* The areas panel beside the Workshop; above it, as a strip, on the phone. */
     .wg-split {
       display: grid;
       grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);

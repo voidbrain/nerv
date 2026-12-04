@@ -102,7 +102,7 @@ let nextSortableId = 0;
       position: relative;
       min-width: 0;
     }
-    /* B-206: the slot where the dragged row lands, the size of the row, under the row that follows the pointer. */
+    /* The slot where the dragged row lands, the size of the row, under the row that follows the pointer. */
     .placeholder {
       position: absolute;
       inset-inline: 0;
