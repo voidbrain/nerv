@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-164-T54",
+  "parent": "F-164",
+  "title": "The Matrix layout is renamed Kanban",
+  "goal": "One meaning per name",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"now i see a matrix tab, it organizes by available, locked, blocked, done. Matrix? isn't it kanban?\"; asked for a name, chose \"Kanban\" (the owner's \"matrix\" was the old card grid, now the Situation tree)",
+    "The layout switch, its stored choice (kept under the old key or migrated, never lost), the i18n strings in both languages, docs/decisions/workshop-v2.md and the open step titles that say Matrix (F-164-T17, F-164-T44) read Kanban; rows by area or project and the column presets stay",
+    "Bricks first (F-178): if the Bricks graph component has been adopted (F-164-T48) the change lands there and NERV adopts it; tests committed failing first; Italian and English; axe clean; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "docs/decisions/workshop-v2.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1037,
+      "note": "recorded"
+    }
+  ]
+}
