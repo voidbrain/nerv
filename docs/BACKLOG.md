@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 509.25 h agent + 24.75 h owner across 468 open steps of 84 features and 71 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 508.25 h agent + 24.75 h owner across 468 open steps of 84 features and 71 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6137,7 +6137,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 10 h | [F-090-T07](#f-090-t07) | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 9 h | [F-090-T07](#f-090-t07), `coordinator:F-033-T10` | — | 🤖 | — | — |
 
 💻 **→** Next: F-166-T01 — Coordinator hand-off: per-repository hours, problems, harness version, last audit and procedure due dates (Planned).
 
@@ -6151,12 +6151,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-166-t01"></a>F-166-T01 — Coordinator hand-off: per-repository hours, problems, harness version, last audit and procedure due dates | 2 h | 0 h | 2 h | Planned | — | [F-166-T02](#f-166-t02), [F-166-T05](#f-166-t05) | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
-| 🟡 Medium | <a id="f-166-t02"></a>F-166-T02 — Summary tab with numbers and procedures | 3 h | 0 h | 3 h | Planned | [F-166-T01](#f-166-t01) | [F-166-T03](#f-166-t03) | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 |
+| 🟡 Medium | <a id="f-166-t01"></a>F-166-T01 — Coordinator hand-off: per-repository hours, problems, harness version, last audit and procedure due dates | 2 h | 0 h | 2 h | Planned | — | [F-166-T02](#f-166-t02) | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
+| 🟡 Medium | <a id="f-166-t02"></a>F-166-T02 — Summary tab with numbers and procedures | 3 h | 0 h | 3 h | Planned | [F-166-T01](#f-166-t01) | [F-166-T03](#f-166-t03), [F-166-T05](#f-166-t05) | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 |
 | 🟡 Medium | <a id="f-166-t03"></a>F-166-T03 — Launch a procedure as a coding job | 2 h | 0 h | 2 h | Planned | [F-166-T02](#f-166-t02), [F-090-T07](#f-090-t07) | [F-166-T04](#f-166-t04) | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
 | 🟢 Small | <a id="f-166-t04"></a>F-166-T04 — Agent check: the Summary tab | 0.5 h | 0 h | 0.5 h | Planned | [F-166-T03](#f-166-t03) | — | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟡 Medium | <a id="f-166-t05"></a>F-166-T05 — Evaluations tab: every evaluation report with date, subject, model and result | 2.5 h | 0 h | 2.5 h | Planned | [F-166-T01](#f-166-t01) | — | backlog-integration | [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 |
-| 🟣 Very large | **Total** | 10 h | 0 h (0 of 5 steps recorded) | 10 h | 0 of 5 completed | | | | |
+| 🟡 Medium | <a id="f-166-t05"></a>F-166-T05 — Gap review proposals on the Summary tab | 1.5 h | 0 h | 1.5 h | Planned | [F-166-T02](#f-166-t02), `coordinator:F-033-T10` | — | backlog-integration | [PR #1003](https://github.com/voidbrain/nerv/pull/1003) recorded |
+| 🟣 Very large | **Total** | 9 h | 0 h (0 of 5 steps recorded) | 9 h | 0 of 5 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6165,7 +6165,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-166-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-166-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 · F-166-T03: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-166-T04: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-166-T05: [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03. Plan: [#929](https://github.com/voidbrain/nerv/pull/929) |
+| PR / evidence | Steps: F-166-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-166-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 · F-166-T03: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-166-T04: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-166-T05: [PR #1003](https://github.com/voidbrain/nerv/pull/1003) recorded. Plan: [#929](https://github.com/voidbrain/nerv/pull/929) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
