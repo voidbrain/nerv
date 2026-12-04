@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-213-T01",
+  "parent": "B-213",
+  "title": "Each area keeps one colour of its own, shown in the areas panel too",
+  "goal": "An area's colour names it: one area, one colour, the same everywhere",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"card panel color is area. but then area should have the same color. how many areas rn and how many colors? duplications? (ok if no, evaluate larger to use like done in graphs)\"",
+    "Proposed, owner to confirm: the colour is keyed by project and area (repo:area), not by the area's ID alone; it is stable, from the area's place in its project's areas.json, not from the queue; it comes from the Bricks chart palette (no state colours: the state dot keeps --ok and --warn), and past the palette's size a second channel tells areas apart (stripe pattern on the card's edge), as the Bricks charts do with shape and dash; inside one project no two areas look alike; across projects the project icon on the card tells them apart",
+    "The areas panel shows each area's colour and pattern beside its name (F-164-T40); built in Bricks first (bricks:F-017-T12), then NERV passes the areas; failing tests first; axe clean"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-213.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}
