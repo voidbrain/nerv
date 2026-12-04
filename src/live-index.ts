@@ -10,19 +10,6 @@ import { readStepBlock, type StepBlock } from './workshop-runway.ts';
 
 const VERSION = 1;
 
-export interface LiveIndexItem {
-  /** `repo:ID`, for keyed rows only: the card shows the title, the repository and the source link. */
-  key: string;
-  repo: string;
-  title: string;
-  /** The file on GitHub at the commit it was read from; null when the index has none or it is not a GitHub link. */
-  url: string | null;
-}
-export interface LiveIndexTurn extends LiveIndexItem {
-  ownerKind: string;
-  /** Open items whose prerequisites name this step: what the owner's turn unblocks. */
-  blocks: LiveIndexItem[];
-}
 export type LiveIndexView =
   | {
       state: 'ready';
@@ -32,7 +19,6 @@ export type LiveIndexView =
       snapshot: string | null;
       /** Repositories the index could not read: their work is unknown, never none. */
       unknown: { repo: string; reason: string }[];
-      turn: LiveIndexTurn[];
     }
   | { state: 'not-set-up'; commands: string[] }
   /** F-159: the module is off: nothing is asked of the index, and the card hides. */
@@ -43,32 +29,21 @@ export type LiveIndexView =
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 const link = (v: unknown) => (typeof v === 'string' && /^https:\/\/github\.com\/[^\s"<>]+$/.test(v) ? v : null);
 
-/** One answer of the index, checked against the contract: its version, snapshot, unknown repositories and rows. */
+/** One answer of the index, checked against the contract: its version, snapshot and unknown repositories. */
 export function readLiveIndexAnswer(value: unknown): {
   snapshot: string | null;
   unknown: { repo: string; reason: string }[];
-  items: (LiveIndexItem & { ownerKind: string })[];
 } {
   const a = value as Record<string, unknown> | null;
   if (!a || typeof a !== 'object' || typeof a.version !== 'number') throw new Error('not a live index answer');
   if (a.version !== VERSION)
     throw new Error(`the index answers contract version ${a.version}; this NERV reads version ${VERSION}`);
-  const rows = (Array.isArray(a.steps) ? a.steps : Array.isArray(a.items) ? a.items : []) as Record<string, unknown>[];
   return {
     snapshot: typeof a.snapshot === 'string' && !Number.isNaN(Date.parse(a.snapshot)) ? a.snapshot : null,
     unknown: (Array.isArray(a.unknown) ? (a.unknown as Record<string, unknown>[]) : []).map((u) => ({
       repo: text(u?.repo, 60),
       reason: text(u?.message ?? u?.reason, 300),
     })),
-    items: rows
-      .filter((r) => r && typeof r.repo === 'string' && typeof r.id === 'string')
-      .map((r) => ({
-        key: `${text(r.repo, 60)}:${text(r.id, 40)}`,
-        repo: text(r.repo, 60),
-        title: text(r.title, 300),
-        url: link((r.source as Record<string, unknown> | undefined)?.url),
-        ownerKind: text(r.ownerKind, 20),
-      })),
   };
 }
 
@@ -336,7 +311,26 @@ export interface RecordDocument {
 
 /** The task panel's record: rendered and sanitised, or why it cannot be shown. */
 export type LiveIndexRecordView =
-  { state: 'ready'; html: string; truncated: boolean } | { state: 'missing'; reason: string };
+  | {
+      state: 'ready';
+      html: string;
+      truncated: boolean;
+      /** F-164-T23: an owner step's procedure (its task's ownerLink), a docs/ Markdown path of the same repository. */
+      ownerLink: string | null;
+    }
+  | { state: 'missing'; reason: string };
+
+/** F-164-T23: the ownerLink of a step's task JSON, only as a docs/ Markdown path inside the repository; else null. */
+export function ownerLinkOf(json: string): string | null {
+  try {
+    const link = (JSON.parse(json) as { ownerLink?: unknown }).ownerLink;
+    return typeof link === 'string' && /^docs\/[\w./-]+\.md$/.test(link) && !link.split('/').includes('..')
+      ? link
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /** F-164-T14: parses a `record_document` structured answer; null when the repository has no such ID. */
 export function readRecordDocumentAnswer(value: unknown): RecordDocument | null {

@@ -79,17 +79,6 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           type="button"
           role="tab"
           class="tab-btn"
-          [class.active]="tab() === 'list'"
-          [attr.aria-selected]="tab() === 'list'"
-          data-testid="li-tab-list"
-          (click)="switchTab('list')"
-        >
-          {{ t().wgTabList }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
           [class.active]="tab() === 'graph'"
           [attr.aria-selected]="tab() === 'graph'"
           data-testid="li-tab-graph"
@@ -121,66 +110,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
         </button>
       </div>
 
-      @if (tab() === 'list') {
-        <div role="status" aria-live="polite">
-          @switch (view()?.state) {
-            @case (undefined) {
-              <p class="meta">{{ problem() || t().liLoading }}</p>
-            }
-            @case ('offline') {
-              <p class="warn">{{ t().liOffline }}</p>
-              <p class="meta">{{ reason() }}</p>
-            }
-            @case ('failed') {
-              <p class="warn">{{ t().liFailed }} {{ reason() }}</p>
-            }
-            @case ('not-set-up') {
-              <p>{{ t().liNotSetUp }}</p>
-              <pre><code>{{ commands() }}</code></pre>
-            }
-          }
-        </div>
-        @if (ready(); as r) {
-          @if (r.unknown.length) {
-            <p class="warn">
-              {{ t().liUnknown }}:
-              @for (u of r.unknown; track u.repo; let last = $last) {
-                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
-              }
-            </p>
-          }
-          <h3>{{ eva() ? t().liTurnEva : t().liTurn }} · {{ r.turn.length }}</h3>
-          <ul class="rows">
-            @for (s of r.turn; track s.key) {
-              <li [attr.data-key]="s.key">
-                <span class="kind">{{ kind(s.ownerKind) }}</span>
-                <span class="title">{{ s.title }} <span class="repo">{{ s.repo }}</span></span>
-                @if (s.url) {
-                  <a [href]="s.url" target="_blank" rel="noopener"
-                    >{{ t().liSource }}<span class="sr-only"> · {{ s.title }}</span></a
-                  >
-                }
-                @if (s.blocks.length) {
-                  <ul class="blocks" [attr.aria-label]="t().liUnblocks">
-                    @for (b of s.blocks; track b.key) {
-                      <li>
-                        {{ t().liUnblocks }}: {{ b.title }} <span class="repo">{{ b.repo }}</span>{{ ' ' }}
-                        @if (b.url) {
-                          <a [href]="b.url" target="_blank" rel="noopener"
-                            >{{ t().liSource }}<span class="sr-only"> · {{ b.title }}</span></a
-                          >
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
-              </li>
-            } @empty {
-              <li class="empty">{{ t().liNothing }}</li>
-            }
-          </ul>
-        }
-      } @else if (tab() === 'graph') {
+      @if (tab() === 'graph') {
         <div role="status" aria-live="polite" data-testid="wg-status">
           @switch (graphView()?.state) {
             @case (undefined) {
@@ -674,7 +604,7 @@ export class LiveIndexCard {
   protected readonly t = inject(Language).t;
   protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
-  protected readonly tab = signal<'list' | 'graph' | 'order' | 'charts'>('list');
+  protected readonly tab = signal<'graph' | 'order' | 'charts'>('graph');
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
   protected readonly orderView = signal<SolutionOrderView | null>(null);
@@ -722,7 +652,6 @@ export class LiveIndexCard {
    *  each chosen goal, and an option list built from it hides every other goal behind a "None" first. */
   protected readonly goalIds = signal<string[]>([]);
   /** The service itself could not answer (the card's own request failed). */
-  protected readonly problem = signal('');
   protected readonly graphProblem = signal('');
   protected readonly reading = signal(false);
   protected readonly graphReading = signal(false);
@@ -761,17 +690,9 @@ export class LiveIndexCard {
     };
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));
-  protected readonly reason = computed(() => {
-    const v = this.view();
-    return v && 'reason' in v ? v.reason : '';
-  });
   protected readonly graphReason = computed(() => {
     const v = this.graphView();
     return v && 'reason' in v ? v.reason : '';
-  });
-  protected readonly commands = computed(() => {
-    const v = this.view();
-    return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
   });
   protected readonly graphCommands = computed(() => {
     const v = this.graphView();
@@ -853,6 +774,8 @@ export class LiveIndexCard {
 
   constructor() {
     void this.read();
+    // F-164-T23: the Workshop is the first tab (Your turn became its List view).
+    this.switchTab('graph');
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
@@ -861,12 +784,7 @@ export class LiveIndexCard {
     });
   }
 
-  protected kind(ownerKind: string): string {
-    const t = this.t();
-    return ownerKind === 'decision' ? t.liDecision : ownerKind === 'both' ? t.liBoth : t.liProcedure;
-  }
-
-  protected switchTab(next: 'list' | 'graph' | 'order' | 'charts'): void {
+  protected switchTab(next: 'graph' | 'order' | 'charts'): void {
     this.tab.set(next);
     if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
     if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
@@ -936,10 +854,8 @@ export class LiveIndexCard {
       if (v.state === 'off') void this.modules.load();
       this.readAt.set(Date.now());
       this.view.set(v);
-      this.problem.set('');
     } catch (e) {
       this.view.set(null);
-      this.problem.set(e instanceof Error ? e.message : 'Request failed');
     } finally {
       this.reading.set(false);
     }

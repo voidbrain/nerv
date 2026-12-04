@@ -101,6 +101,16 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           <button
             type="button"
             class="wg-btn"
+            data-testid="wg-view-list"
+            [class.active]="mode() === 'list'"
+            [attr.aria-pressed]="mode() === 'list'"
+            (click)="mode.set('list')"
+          >
+            {{ t().wgViewList }}
+          </button>
+          <button
+            type="button"
+            class="wg-btn"
             data-testid="wg-view-tree"
             [class.active]="mode() === 'tree'"
             [attr.aria-pressed]="mode() === 'tree'"
@@ -165,6 +175,51 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
 
       @if (!graph().nodes.length) {
         <p class="wg-empty">{{ t().wgEmpty }}</p>
+      } @else if (mode() === 'list') {
+        <div class="wg-list-wrap" data-testid="wg-list">
+          <label class="wg-bar-label">
+            {{ t().wgListKind }}
+            <select class="wg-btn" data-testid="wg-list-kind" [value]="listKind()" (change)="onListKind($event)">
+              <option value="">{{ t().wgListAllKinds }}</option>
+              @for (k of listKinds(); track k) {
+                <option [value]="k">{{ kindWord(k) }}</option>
+              }
+            </select>
+          </label>
+          <ul class="wg-list" [attr.aria-label]="t().wgViewList">
+            @for (n of ownerSteps(); track n.id) {
+              <li>
+                <button
+                  type="button"
+                  class="wg-node wg-list-row"
+                  data-testid="wg-list-row"
+                  [class.selected]="selectedId() === n.id"
+                  [style.--wg-area]="areaColour(n)"
+                  [attr.data-node-id]="n.id"
+                  [attr.aria-haspopup]="'dialog'"
+                  (click)="openNode(n.id, $event)"
+                >
+                  @if (repoMark(graph().repos, n.repo); as r) {
+                    <span class="wg-list-project">
+                      @if (r.mark !== r.name) {
+                        <span aria-hidden="true">{{ r.mark }}</span>
+                      }
+                      {{ r.name }}</span
+                    >
+                  }
+                  <span class="wg-node-id">{{ n.stepId }}</span>
+                  <span class="wg-list-record">{{ recordIdOf(n) }}</span>
+                  <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
+                  <span class="wg-node-title">{{ n.title }}</span>
+                  <span class="wg-list-area">{{ n.area }}</span>
+                  <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li class="wg-empty">{{ t().liNothing }}</li>
+            }
+          </ul>
+        </div>
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           @if (goals().length > 1) {
@@ -505,6 +560,17 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                 }
               </dd>
             }
+            @if (ownerLink(); as link) {
+              <dt>{{ t().wgProcedure }}</dt>
+              <dd class="wg-chips">
+                <button type="button" class="wg-chip" data-testid="wg-owner-link" (click)="openOwnerLink(sel.repo, link)">
+                  {{ link }}
+                </button>
+                @if (githubFile(link); as u) {
+                  <a [href]="u" target="_blank" rel="noopener" data-testid="wg-owner-link-github">{{ t().wgOpenExternally }}</a>
+                }
+              </dd>
+            }
             @if (sel.dependsOn.length) {
               <dt>{{ t().wgDependsOn }}</dt>
               <dd class="wg-chips">
@@ -615,6 +681,41 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-stage {
       position: relative;
       transform-origin: 0 0;
+    }
+    .wg-list {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 6px;
+    }
+    .wg-list-row {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 10px;
+      text-align: left;
+      background: var(--panel);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-inline-start: 4px solid var(--wg-area, var(--border));
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .wg-list-row .wg-node-title {
+      flex: 1 1 16em;
+      min-width: 0;
+    }
+    .wg-list-project,
+    .wg-list-kind {
+      font-weight: 700;
+    }
+    .wg-list-record,
+    .wg-list-area {
+      color: var(--muted);
     }
     .wg-head {
       position: absolute;
@@ -1253,7 +1354,24 @@ export class WorkGraphView {
   });
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
-  protected readonly mode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
+  protected readonly mode = signal<'graph' | 'list' | 'tree'>(this.narrow() ? 'tree' : 'graph');
+  /**
+   * F-164-T23: the List view (it replaced the Your turn tab): every open step marked for the owner, in queue order,
+   * within the picked area and the kind filter.
+   */
+  protected readonly listKind = signal('');
+  private readonly openOwnerSteps = computed(() => {
+    const pos = new Map(this.order().map((id, i) => [id, i]));
+    return this.graph()
+      .nodes.filter((n) => n.ownerKind && n.state !== 'done' && !(this.area() && this.outside(n)))
+      .sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
+  });
+  protected readonly listKinds = computed(() => [...new Set(this.openOwnerSteps().map((n) => n.ownerKind!))].sort());
+  protected readonly ownerSteps = computed(() =>
+    this.openOwnerSteps().filter((n) => !this.listKind() || n.ownerKind === this.listKind()),
+  );
+  /** F-164-T23: the selected owner step's procedure (its task's ownerLink), read through the live index. */
+  protected readonly ownerLink = signal('');
   protected readonly rankOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
   protected readonly areaPos = computed(() => areaPositions(this.order(), this.graph().nodes, this.area()));
   protected outside(n: { repo: string; area: string }): boolean {
@@ -1357,13 +1475,7 @@ export class WorkGraphView {
     truncated: false,
   });
   /** The open document on GitHub: the step's source link with the document's path in place of the step file. */
-  protected readonly docUrl = computed(() => {
-    const sel = this.selectedNode();
-    const file = this.docFile();
-    if (!sel?.source.url || !sel.source.file || !file) return null;
-    const at = sel.source.url.lastIndexOf(sel.source.file);
-    return at < 0 ? null : sel.source.url.slice(0, at) + file;
-  });
+  protected readonly docUrl = computed(() => this.githubFile(this.docFile()));
 
   /** True in the focused step's lineage, false outside it, null when no step is focused. */
   protected inLineage(id: string): boolean | null {
@@ -1436,10 +1548,49 @@ export class WorkGraphView {
     const node = this.graph().nodes.find((n) => n.id === id);
     if (!node) return;
     this.selectedId.set(id);
+    this.ownerLink.set('');
+    if (node.ownerKind) void this.readOwnerLink(id);
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
     void this.loadDoc(repo, file, `${repo}:${file.slice(file.lastIndexOf('/') + 1, -3)}`);
     setTimeout(() => this.panel()?.nativeElement.focus());
+  }
+
+  private async readOwnerLink(id: string): Promise<void> {
+    try {
+      const r = (await this.session.request(`live-index/record?${new URLSearchParams({ ref: id }).toString()}`)) as {
+        state: string;
+        ownerLink?: string | null;
+      };
+      if (this.selectedId() === id && r.state === 'ready' && r.ownerLink) this.ownerLink.set(r.ownerLink);
+    } catch {
+      /* No procedure link: the panel shows the record alone. */
+    }
+  }
+
+  /** A file of the selected step's repository on GitHub, at the commit its source was read from. */
+  protected githubFile(file: string): string | null {
+    const sel = this.selectedNode();
+    if (!sel?.source.url || !sel.source.file || !file) return null;
+    const at = sel.source.url.lastIndexOf(sel.source.file);
+    return at < 0 ? null : sel.source.url.slice(0, at) + file;
+  }
+
+  protected openOwnerLink(repo: string, file: string): void {
+    void this.loadDoc(repo, file);
+  }
+
+  protected onListKind(ev: Event): void {
+    this.listKind.set((ev.target as HTMLSelectElement).value);
+  }
+
+  protected kindWord(kind: string): string {
+    const t = this.t();
+    return kind === 'decision' ? t.liDecision : kind === 'both' ? t.liBoth : t.liProcedure;
+  }
+
+  protected recordIdOf(n: { parent: string | null }): string {
+    return (n.parent ?? '').slice((n.parent ?? '').indexOf(':') + 1);
   }
 
   protected closePanel(): void {
