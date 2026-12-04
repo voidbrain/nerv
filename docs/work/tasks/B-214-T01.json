@@ -4,11 +4,12 @@
   "parent": "B-214",
   "title": "In the Eva theme every card keeps its area colour on its leading edge",
   "goal": "The area edge shows in every theme",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"eva theme all cards are orange. no area color\"",
     "Failing browser test first (test/workshop-eva-area.browser.mjs): in Simple and Eva each card's leading edge is its area's colour; the Eva state frame colours only the other sides",
-    "Carried into the Bricks area zone (bricks:F-017-T12): every skin keeps the area zone"
+    "Carried into the Bricks area zone (bricks:F-017-T12): every skin keeps the area zone",
+    "Built 2026-12-04: after the Eva state frames, the leading edge takes the area colour again; the test passes in Simple and Eva"
   ],
   "resources": [
     "web/src/work-graph.ts",

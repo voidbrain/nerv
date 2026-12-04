@@ -1002,6 +1002,10 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       box-shadow: inset 0 0 0 1px var(--warn);
       border-style: dotted;
     }
+    /* B-214: the state frame colours the other sides; the leading edge stays the area's colour. */
+    .wg-root[data-skin='eva-skill-tree'] .wg-node[data-state] {
+      border-inline-start-color: var(--wg-area, var(--border));
+    }
     .wg-eva-glyph {
       flex: 0 0 auto;
     }
