@@ -82,7 +82,7 @@ const ACCENT_KEY = {
           >{{ t().colourLabel }}
           <select #accentSel [value]="theme.choice().accent" (change)="setAccent(accentSel.value)">
             @for (a of accents; track a) {
-              <option [value]="a">{{ t()[accentKey[a]] }}</option>
+              <option [value]="a" [selected]="a === theme.choice().accent">{{ t()[accentKey[a]] }}</option>
             }
           </select></label
         >
