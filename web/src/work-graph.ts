@@ -695,7 +695,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       border-color: var(--accent);
       box-shadow: inset 0 0 0 1px var(--accent);
     }
-    /* F-164-T19: a step that waits on the focused one: dotted, in the info colour, and tagged in words. */
+    /* A step that waits on the focused one: dotted, in the info colour, and tagged in words. */
     .wg-node.waits {
       border-color: var(--info);
       border-style: dotted;
