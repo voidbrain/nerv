@@ -73,7 +73,8 @@ import {
 } from './runtime-tools.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import type { LiveIndexGraphQuery, LiveIndexGraphView, LiveIndexRecordView, LiveIndexView } from './live-index.ts';
-import { proposeFromOrigin } from './solution-order-job.ts';
+import { proposeFromOrigin, proposePositionsFromOrigin, showPositionsFromOrigin } from './solution-order-job.ts';
+import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
 import {
@@ -108,7 +109,7 @@ import type { RemoteOffer, Step, Turn } from './misato.ts';
 import type { Episode, Fact } from './memory.ts';
 import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
-import { OrderDraftStore, WorkshopViewStore } from './order-draft.ts';
+import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
@@ -699,6 +700,21 @@ export class Runtime implements StoreApi {
         'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
       );
     return proposeFromOrigin({ checkout, ...parseReorderRequest(input) });
+  }
+  /** F-164-T26: the Now pins, area positions and area order as the coordinator's origin has them now. */
+  async liveIndexPositions(): Promise<PositionsView> {
+    return showPositionsFromOrigin({ checkout: this.solutionCheckout() });
+  }
+  async proposePositions(input: unknown): Promise<PositionsProposal> {
+    return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });
+  }
+  private solutionCheckout(): string {
+    const checkout = this.home ? readConfig(this.home).solution?.checkout : undefined;
+    if (!checkout)
+      throw new Error(
+        'No coordinator checkout configured. Add "solution": {"checkout": "/absolute/path/to/coordinator"} to config.json.',
+      );
+    return checkout;
   }
   private externalCache?: ExternalToolsCache;
   /**
@@ -1344,6 +1360,13 @@ export class Runtime implements StoreApi {
     }
     return this.orderDraftStore;
   }
+  private positionsDraftStore?: PositionsDraftStore;
+  /** F-164-T26: the positions draft, on the same connection as the order draft. */
+  positionsDrafts(): PositionsDraftStore {
+    this.orderDrafts();
+    this.positionsDraftStore ??= new PositionsDraftStore(this.healthDb!);
+    return this.positionsDraftStore;
+  }
   healthSampleStore(): HealthSampleStore {
     if (!this.healthDb) {
       this.healthDb = new DatabaseSync(this.database);
@@ -1357,6 +1380,7 @@ export class Runtime implements StoreApi {
       this.healthDb?.close();
       this.healthDb = undefined;
       this.orderDraftStore = undefined;
+      this.positionsDraftStore = undefined;
       this.workshopViewStore = undefined;
       this.requestQueue.close();
       this.instrumentalityController.stopTimers();

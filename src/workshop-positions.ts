@@ -1,0 +1,168 @@
+/**
+ * F-164-T26: the Workshop's drag to reorder, pure parts shared by the service and the card. The coordinator keeps the
+ * Now pins and each area's positions in docs/solution-positions.json (coordinator:F-035-T06) and the area order in
+ * docs/solution-areas.json (coordinator:F-035-T08); its reorder job validates and rewrites both, never writing git.
+ * The card drags one lane: the Now pins, a divider, then the picked area's open steps. Owner 2026-12-03, option B:
+ * a pin keeps its home position, so leaving Now returns a step to its old place.
+ */
+
+export interface Positions {
+  now: string[];
+  /** "repo:area" -> refs in their place inside the area. */
+  areas: Record<string, string[]>;
+}
+
+/** What a commit sends: the whole positions file and/or the whole area order, each with the base it was loaded at. */
+export interface PositionsRequest {
+  positions?: Positions;
+  positionsBase?: string;
+  areaOrder?: string[];
+  areasBase?: string;
+}
+
+export type PositionsView =
+  | { state: 'ready'; positions: Positions; positionsBase: string; areaOrder: string[]; areasBase: string }
+  | { state: 'failed'; reason: string };
+
+export type PositionsProposal = { ok: true; title: string } | { ok: false; message: string; stale: boolean };
+
+/** The lane item that separates the Now pins from the picked area's steps. */
+export const NOW_DIVIDER = 'now:divider';
+
+const REF = /^[a-z][a-z0-9-]*:[BF]-\d{3}(?:-T\d{2})?$/;
+const AREA = /^[a-z][a-z0-9-]*:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const HASH = /^[a-f0-9]{64}$/;
+const MAX = 500;
+
+/** The coordinator job's stale refusals (its src/positions.mjs and src/areas.mjs contracts); the card reloads on them. */
+const STALE = [
+  'the positions changed since the card loaded it; reload them and try again',
+  'the area order changed since the card loaded it; reload it and try again',
+];
+export function isStalePositionsMessage(message: string): boolean {
+  return STALE.includes(message);
+}
+
+function list(value: unknown, shape: RegExp, what: string): string[] {
+  if (!Array.isArray(value) || value.length > MAX || value.some((r) => typeof r !== 'string' || !shape.test(r)))
+    throw new Error(`${what} must be a list of ${shape === AREA ? '<repo>:<area>' : '<repo>:<ID>'}.`);
+  if (new Set(value).size !== value.length) throw new Error(`${what} names an item twice.`);
+  return [...(value as string[])];
+}
+
+function positionsOf(value: unknown): Positions {
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'now' && k !== 'areas'))
+    throw new Error('Positions take now and areas.');
+  const areas = v.areas as Record<string, unknown> | null;
+  if (!areas || typeof areas !== 'object' || Array.isArray(areas)) throw new Error('Positions take now and areas.');
+  const out: Positions = { now: list(v.now, REF, 'now'), areas: {} };
+  for (const [area, refs] of Object.entries(areas)) {
+    if (!AREA.test(area)) throw new Error('An area key must be <repo>:<area>.');
+    out.areas[area] = list(refs, REF, area);
+  }
+  return out;
+}
+
+function base(value: unknown, what: string): string {
+  if (typeof value !== 'string' || !HASH.test(value))
+    throw new Error(`${what} must be the 64-hex base it was loaded at.`);
+  return value;
+}
+
+/** A commit or draft body checked: at least one part, each with its base. */
+export function parsePositionsRequest(value: unknown): PositionsRequest {
+  const v = value as Record<string, unknown> | null;
+  const keys = ['positions', 'positionsBase', 'areaOrder', 'areasBase'];
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !keys.includes(k)))
+    throw new Error('A positions change takes positions, positionsBase, areaOrder and areasBase.');
+  const out: PositionsRequest = {};
+  if (v.positions !== undefined || v.positionsBase !== undefined) {
+    out.positions = positionsOf(v.positions);
+    out.positionsBase = base(v.positionsBase, 'positionsBase');
+  }
+  if (v.areaOrder !== undefined || v.areasBase !== undefined) {
+    out.areaOrder = list(v.areaOrder, AREA, 'areaOrder');
+    out.areasBase = base(v.areasBase, 'areasBase');
+  }
+  if (!out.positions && !out.areaOrder) throw new Error('A positions change needs positions or an area order.');
+  return out;
+}
+
+/** The job's `show-positions` and `show-areas` answers, read in their contract shape. */
+export function readShowAnswers(positions: unknown, areas: unknown): Extract<PositionsView, { state: 'ready' }> {
+  const p = positions as Record<string, unknown> | null;
+  const a = areas as Record<string, unknown> | null;
+  for (const answer of [p, a])
+    if (answer?.ok === false && typeof answer.message === 'string') throw new Error(answer.message.slice(0, 300));
+  if (!p || p.ok !== true || !a || a.ok !== true || !Array.isArray(a.items))
+    throw new Error('the reorder job sent no positions or area order');
+  return {
+    state: 'ready',
+    positions: positionsOf({ now: p.now, areas: p.areas }),
+    positionsBase: base(p.base, 'the positions base'),
+    areaOrder: list(
+      a.items.map((i) => (i as { ref?: unknown })?.ref),
+      AREA,
+      'the area order',
+    ),
+    areasBase: base(a.base, 'the area order base'),
+  };
+}
+
+/** A `propose-positions` or `propose-areas` answer: the rewrite and its title (null: nothing moved), or the refusal. */
+export function readProposeAnswer(
+  value: unknown,
+): { ok: true; content: string; title: string | null } | { ok: false; message: string } {
+  const a = value as Record<string, unknown> | null;
+  if (!a || typeof a !== 'object') throw new Error('the reorder job sent no proposal');
+  if (a.ok === false && typeof a.message === 'string' && a.message)
+    return { ok: false, message: a.message.slice(0, 300) };
+  if (a.ok !== true || typeof a.content !== 'string' || (a.title !== null && typeof a.title !== 'string'))
+    throw new Error('the reorder job sent a malformed proposal');
+  return { ok: true, content: a.content, title: a.title as string | null };
+}
+
+interface LaneNode {
+  id: string;
+  repo: string;
+  area: string;
+  state: string;
+}
+
+/** The lane the card drags: the Now pins, the divider, then the area's open unpinned steps (positioned, then by ID). */
+export function laneOf(positions: Positions, nodes: readonly LaneNode[], areaRef: string): string[] {
+  const placed = positions.areas[areaRef] ?? [];
+  const at = (id: string) => {
+    const i = placed.indexOf(id);
+    return i === -1 ? Infinity : i;
+  };
+  const area = areaRef
+    ? nodes
+        .filter((n) => `${n.repo}:${n.area}` === areaRef && n.state !== 'done' && !positions.now.includes(n.id))
+        .map((n) => n.id)
+        .sort((x, y) => at(x) - at(y) || (x < y ? -1 : x > y ? 1 : 0))
+    : [];
+  return [...positions.now, NOW_DIVIDER, ...area];
+}
+
+/**
+ * The positions after the owner drags the lane: above the divider is Now, in order; below are the area's steps in
+ * their new places. A step pinned in Now keeps its old place in its area, so unpinning it returns it there.
+ */
+export function positionsAfterLane(positions: Positions, areaRef: string, lane: readonly string[]): Positions {
+  const cut = lane.indexOf(NOW_DIVIDER);
+  const now = lane.slice(0, cut);
+  const below = lane.slice(cut + 1);
+  const areas = { ...positions.areas };
+  if (areaRef) {
+    const old = positions.areas[areaRef] ?? [];
+    // A step pinned from another area and dropped here leaves Now; it keeps its own area (retagging is F-164-T27).
+    const next = below.filter((r) => old.includes(r) || !positions.now.includes(r));
+    old.forEach((ref, i) => {
+      if (now.includes(ref) && !next.includes(ref)) next.splice(Math.min(i, next.length), 0, ref);
+    });
+    areas[areaRef] = next;
+  }
+  return { now, areas };
+}

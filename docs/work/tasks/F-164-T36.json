@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-164-T36",
+  "parent": "F-164",
+  "title": "Area pick keeps the solution numbers and dims the rest",
+  "goal": "Picking an area keeps the whole-solution picture",
+  "status": "planned",
+  "acceptance": [
+    "Picking an area keeps each card's number in the whole solution queue and adds its place inside the area (\"#47 · 3rd in this area\")",
+    "Other cards are dimmed, not removed; a Dim / Hide switch (default Dim) is kept server-side with the other Workshop views",
+    "Owner 2026-12-04 in a 𖣂 nerv session: \"maintaining the global counter and show another pos in this queue\", \"dimming others instead of filtering out ... a switch (dim/hide, default dim?)\"",
+    "Italian and English; STYLE-GUIDE tokens; axe clean; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-164-T26"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1007,
+      "note": "Recorded"
+    }
+  ]
+}

@@ -691,6 +691,35 @@ export function makeServer(
           drafts.drop();
           reply(200, { draft: null });
         } else reply(405, { error: 'Method not allowed.' });
+      } else if (req.method === 'GET' && path === '/api/live-index/positions') {
+        // F-164-T26: Now pins, area positions and area order, read by the coordinator's reorder job (read-only on git).
+        if (url.search) throw new Error('Unknown positions query.');
+        if (!store.liveIndexPositions) {
+          reply(404, { error: 'Solution positions unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexPositions());
+      } else if (req.method === 'POST' && path === '/api/live-index/positions/propose') {
+        // F-164-T26: checks a positions change against origin; the gated PR re-validates at run.
+        if (!store.proposePositions) {
+          reply(404, { error: 'Solution positions unavailable.' });
+          return;
+        }
+        reply(200, await store.proposePositions(await body(req, 80000)));
+      } else if (path === '/api/live-index/positions/draft') {
+        // F-164-T26: the positions draft: saved at once, kept across reloads and devices, dropped after commit.
+        if (url.search) throw new Error('Unknown positions draft query.');
+        if (!store.positionsDrafts) {
+          reply(404, { error: 'Positions draft unavailable.' });
+          return;
+        }
+        const drafts = store.positionsDrafts();
+        if (req.method === 'GET') reply(200, { draft: drafts.get() });
+        else if (req.method === 'PUT') reply(200, { draft: drafts.save(await body(req, 80000)) });
+        else if (req.method === 'DELETE') {
+          drafts.drop();
+          reply(200, { draft: null });
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/batteries') {
         if (url.search) throw new Error('Unknown batteries query.');
         reply(200, { items: store.batteryCards ? await store.batteryCards() : [] });
