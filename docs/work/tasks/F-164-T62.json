@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-164-T62",
+  "parent": "F-164",
+  "title": "Workshop filters: Project, Lane, Area and Goal with type-to-search, descriptions included",
+  "goal": "Find a project, area or goal by typing",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat, on the Project, Lane, Area and Goal dropdowns: \"search in the dropdowns\"; \"search in the dropdowns also in description?\"",
+    "The four filters use bx-combobox (bricks:F-018-T02, type-to-filter) instead of plain selects; each option carries its description as the hint (an area's scope, a goal's title, a project's label) and typing matches it too (bricks:F-018-T03)",
+    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+  ],
+  "dependsOn": [
+    "bricks:F-018-T03"
+  ],
+  "resources": [
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "docs/decisions/workshop-v2.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1045,
+      "note": "recorded"
+    }
+  ]
+}
