@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Failing test first: with an area picked, a card's top line fits its border at the card's width (the \"#1 in this area\" text pushed the hours out)",
-    "The place reads \"1/13\" (position and count in the area), its full words for screen readers and in the title; Italian and English; axe clean"
+    "The place reads \"1/13\" (position and count in the area), its full words for screen readers and in the title; Italian and English; axe clean",
+    "Owner 2026-12-04 (B-213): the project icon moves into the card's coloured zone, so the title line no longer holds the project name, which leaves room for the ID, hours and start"
   ],
   "resources": [
     "web/src/**",
