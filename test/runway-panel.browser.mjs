@@ -16,7 +16,7 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
-const text = (sel) => `document.querySelector('${sel}')?.innerText ?? ''`;
+const text = (sel) => `document.querySelector('${sel}')?.textContent ?? ''`;
 
 test(
   'runway panel: hours, blocks, nothing to do, source problems, the block in the step panel',
