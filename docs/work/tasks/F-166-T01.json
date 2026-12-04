@@ -4,10 +4,11 @@
   "parent": "F-166",
   "title": "Coordinator hand-off: per-repository hours, problems, harness version, last audit and procedure due dates",
   "goal": "The live index serves the summary's data",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-02 in chat",
-    "A request in the coordinator's backlog (its own agent builds it, building on work_stats from coordinator:F-029 and due dates from coordinator:F-019); NERV reads it with a fallback when absent"
+    "A request in the coordinator's backlog (its own agent builds it, building on work_stats from coordinator:F-029 and due dates from coordinator:F-019); NERV reads it with a fallback when absent",
+    "2026-12-04, closed: no new request was needed. The coordinator already serves the hand-off: `project_health` (coordinator:F-033-T08, F-033-T09) gives per repository the harness version, the latest template release, the last audit and each periodic review against its interval (the procedure due dates), and `work_stats` gives open records, agent and owner hours and problems; both answered on the live index (http://127.0.0.1:7380/mcp) on 2026-12-04. NERV reading them with a fallback when absent is F-166-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-04: the coordinator tools already existed; no agent time spent beyond the check.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -44,6 +45,10 @@
     {
       "pr": 929,
       "note": "plan"
+    },
+    {
+      "pr": 1047,
+      "note": "closed: hand-off already served"
     }
   ],
   "areas": [
