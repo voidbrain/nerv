@@ -166,6 +166,7 @@ test(
           accentBefore,
           'the page keeps the stored colour after a reload',
         );
+        await evaluate(AXE_SOURCE);
 
         await page('Emulation.setDeviceMetricsOverride', {
           width: 320,
