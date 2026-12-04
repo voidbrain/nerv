@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Hover and focus in the tree highlight the same as in the matrix",
   "goal": "Hover shows what the owner asks about",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\")",
     "Tree rows react to hover and focus like matrix cards: the chosen highlight (F-164-T32) with the needs and waits styles (F-164-T19); rows outside it dim within text contrast",
-    "Keyboard focus does the same as hover; Italian and English; axe clean; tests committed failing first"
+    "Keyboard focus does the same as hover; Italian and English; axe clean; tests committed failing first",
+    "Built 2026-12-04: Tree rows take the same lineage, dim, needed and waits styles as the graph cards from hover and keyboard focus; the tag sits inline before the hours"
   ],
   "dependsOn": [
     "F-164-T32"
