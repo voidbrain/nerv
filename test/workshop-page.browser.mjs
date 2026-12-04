@@ -1,6 +1,6 @@
 // @ts-check
 // F-164-T30: the Workshop is the one planning page, in Chrome (run `npm run build` first). /workshop shows the
-// Workshop with its tabs (Workshop, Order, Charts) in the same signed-in shell, filling the window: the view takes
+// Workshop with its tabs (Steps, Order, Charts) in the same signed-in shell, filling the window: the view takes
 // the full width and the height below the page bar and scrolls inside, never the page; the same on the phone. The
 // dashboard at /full keeps a short status of the index and a link to the Workshop. Axe clean. Neutral invented data.
 import { test } from 'node:test';
@@ -24,7 +24,7 @@ test(
     const root = mkdtempSync(join(tmpdir(), 'nerv-wspage-web-'));
     const home = mkdtempSync(join(tmpdir(), 'nerv-wspage-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
-    // A long chain: the Tree is far taller than the window.
+    // A long chain: the graph is far taller than the window.
     const ids = Array.from({ length: 30 }, (_, i) => `alpha:F-001-T${String(i + 1).padStart(2, '0')}`);
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
@@ -106,18 +106,15 @@ test(
         assert.equal(await evaluate(`document.title`), 'NERV · Workshop');
         assert.deepEqual(
           await evaluate(`[...document.querySelectorAll('[role="tab"]')].map((b) => b.textContent.trim())`),
-          ['Workshop', 'Order', 'Charts'],
+          ['Steps', 'Order', 'Charts'],
         );
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="ws-back"][href="/full"]')`), true);
         assert.equal(await evaluate(`!!document.querySelector('nerv-coding-jobs-card')`), false, 'only the Workshop');
 
-        // The Tree fills the window and scrolls inside; the page does not.
-        await evaluate(`document.querySelector('[data-testid="wg-view-tree"]').click()`);
-        await until(`!!document.querySelector('[data-testid="wg-tree"]')`, 10000);
-        await until(
-          `(() => { document.querySelector('.wg-tree-toggle[aria-expanded="false"]')?.click(); return document.querySelectorAll('.wg-tree-card').length >= 20; })()`,
-          10000,
-        );
+        // The graph, every step shown, fills the window and scrolls inside; the page does not.
+        await evaluate(`document.querySelector('[data-testid="wg-view-graph"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-expand-all"]').click()`);
+        await until(`document.querySelectorAll('.wg-node-box').length >= 20`, 10000);
         assert.deepEqual(await evaluate(view), { wide: true, fits: true, scrolls: true, pageStill: true });
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Workshop page');
@@ -132,11 +129,8 @@ test(
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: origin + '/workshop#code=' + (await code()) });
         await until(`!!document.querySelector('[data-testid="wg-view"]')`, 30000);
-        await evaluate(`document.querySelector('[data-testid="wg-view-tree"]').click()`);
-        await until(
-          `(() => { document.querySelector('.wg-tree-toggle[aria-expanded="false"]')?.click(); return document.querySelectorAll('.wg-tree-card').length >= 20; })()`,
-          10000,
-        );
+        await evaluate(`document.querySelector('[data-testid="wg-view-graph"]').click()`);
+        await until(`document.querySelectorAll('.wg-node-box').length >= 20`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-view"]').scrollIntoView({ block: 'start' })`);
         const phone = await evaluate(view);
         assert.equal(phone.scrolls, true, 'the view scrolls inside on the phone');

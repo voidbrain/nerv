@@ -71,7 +71,7 @@ test(
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
-        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
         await until(`!!${card('coordinator:F-035-T03')}`, 30000);

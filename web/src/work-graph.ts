@@ -173,6 +173,13 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
         </span>
       </div>
 
+      <div
+        #view
+        class="wg-view"
+        data-testid="wg-view"
+        [class.fill]="fill()"
+        [style.max-height.px]="fill() ? viewMax() : null"
+      >
       @if (!graph().nodes.length) {
         <p class="wg-empty">{{ t().wgEmpty }}</p>
       } @else if (mode() === 'list') {
@@ -502,6 +509,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             </button>
           }
       }
+      </div>
 
       @if (selectedNode(); as sel) {
         <div
@@ -681,6 +689,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-stage {
       position: relative;
       transform-origin: 0 0;
+    }
+    .wg-view.fill {
+      overflow: auto;
     }
     .wg-list {
       list-style: none;
@@ -1200,10 +1211,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       color: var(--accent);
     }
     @media (max-width: 640px) {
-      /* Full screen on the phone: the graph underneath is out of sight and out of reach until it closes. */
-      .wg-root.panel-open .wg-canvas-wrap {
-        visibility: hidden;
-      }
+      /* Full screen on the phone; the page underneath is hidden by the global wg-sheet-open rule (styles.css). */
       .wg-panel {
         width: 100vw;
         border-radius: 0;
@@ -1285,6 +1293,8 @@ export class WorkGraphView {
   readonly area = input('');
   /** F-164-T29: the steps a NERV coding job is running on ("repo:STEP"), In progress in the Kanban preset. */
   readonly running = input<readonly string[]>([]);
+  /** F-164-T30: on the Workshop page the view fills the window below the page bar and scrolls inside. */
+  readonly fill = input(false);
   readonly nodeSelect = output<string>();
 
   protected readonly t = inject(Language).t;
@@ -1392,6 +1402,9 @@ export class WorkGraphView {
   /** F-164-T28: as many cards side by side as the canvas has room for (300 px each, 40 px apart). */
   private readonly columns = signal(4);
   private readonly wrapWidth = signal(1200);
+  private readonly viewBox = viewChild<ElementRef<HTMLElement>>('view');
+  /** F-164-T30: the view's height when it fills the window: from its top to the window's bottom, at least 320 px. */
+  protected readonly viewMax = signal(600);
   private readonly theme = inject(ThemeService);
 
   constructor() {
@@ -1440,6 +1453,9 @@ export class WorkGraphView {
       ctx.globalAlpha = 1;
     });
     const destroy = inject(DestroyRef);
+    // F-164-T30: while the task panel is open the page knows it, so on the phone everything under it is hidden.
+    effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
+    destroy.onDestroy(() => document.documentElement.classList.remove('wg-sheet-open'));
     effect((cleanup) => {
       const el = this.wrap()?.nativeElement;
       if (!el || typeof ResizeObserver !== 'function') return;
@@ -1449,6 +1465,20 @@ export class WorkGraphView {
       });
       watch.observe(el);
       cleanup(() => watch.disconnect());
+    });
+    effect((cleanup) => {
+      const el = this.viewBox()?.nativeElement;
+      if (!el || !this.fill() || typeof ResizeObserver !== 'function') return;
+      const measure = () =>
+        this.viewMax.set(Math.max(320, Math.floor(innerHeight - (el.getBoundingClientRect().top + scrollY) - 16)));
+      const watch = new ResizeObserver(measure);
+      watch.observe(document.body);
+      addEventListener('resize', measure);
+      measure();
+      cleanup(() => {
+        watch.disconnect();
+        removeEventListener('resize', measure);
+      });
     });
     if (typeof matchMedia !== 'function') return;
     const media = matchMedia('(max-width: 640px)');
