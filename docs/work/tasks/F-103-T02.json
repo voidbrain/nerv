@@ -4,10 +4,11 @@
   "parent": "F-103",
   "title": "Per-link load between bases",
   "goal": "Each base link records latency, bytes each way, in-flight calls and reconnects",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A join test across two bases: counters move on both sides",
-    "Counters carry no message content"
+    "Counters carry no message content",
+    "B-202-T01 sweep 2026-12-04: closed on #589 merged, CI green on d397d15c; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-103-T01"
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-15 at agent speed after the calibration of 2026-11-15. Not a measurement.",
-    "reviewed": "2026-11-15",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-15 at agent speed after the calibration of 2026-11-15. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

@@ -4,11 +4,12 @@
   "parent": "B-202",
   "title": "Sweep the 48 CI-provable implemented steps older than a week",
   "goal": "Implemented means waiting on something named, not forgotten",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Each of the 48 steps listed by the 2026-12-03 audit query is closed with evidence (merged PR, green CI, acceptance met, flake history and live wiring checked), or keeps a dated reason in its basis, or gets an owner step",
     "Closed records are archived with work-items close; the ledger rebuilt",
-    "No step is closed on a merge alone"
+    "No step is closed on a merge alone",
+    "2026-12-04 sweep: 51 agent steps found (implemented, reviewed on or before 2026-11-26, not owner steps). 30 closed: every PR merged with green CI on its merge commit (42 PRs checked); acceptance met by the committed tests that CI ran; new exports each have a non-test caller (one exception kept open, F-093-T03). 12 records with nothing else open were closed and archived (B-066, B-072, B-094, B-120, B-140, B-143, B-144, B-145, B-156, F-008, F-099, F-106); B-129, B-130, B-135 keep their owner check. 21 stay open with a dated reason in their basis: owner or live checks (B-107, B-110, B-111, B-112, B-113, B-136, B-141, B-142, F-109-T03, F-110-T03, F-083-T07, F-083-T10, F-102-T03), no PR recorded (B-108-T01, B-108-T02, F-005-T15, F-145-T02, F-146-T03), rerun history (B-076-T01), an unused shared adapter (F-093-T03), an outside dependency (F-144-T04). No step closed on a merge alone"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,5 +40,11 @@
   },
   "areas": [
     "backlog-integration"
+  ],
+  "prs": [
+    {
+      "pr": 0,
+      "note": "sweep"
+    }
   ]
 }

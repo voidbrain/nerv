@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "implemented",
+  "status": "closed",
   "privacy": "Neutral invented messages, devices and receipts only; no tokens, push endpoints, chat IDs or personal data in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
@@ -12,7 +12,8 @@
   "acceptance": [
     "Across the join: a due reminder pushed to a fake push service, the app's inbox read reported through the same API the dashboard and workspace use, then claimFallback past the 10-minute deadline hands out nothing and the fake Bot API receives nothing",
     "The test names the API the fix adds (for example POST /api/inbox/:id/read) and fails on main because nothing sets deliveries.read_at",
-    "It is not edited to pass in B-149-T02"
+    "It is not edited to pass in B-149-T02",
+    "B-202-T01 sweep 2026-12-04: closed on #785 merged, CI green on 7b6b15e6; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,8 +33,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: reuses test/push-first.test.ts's fake push service and Bot API. Not a measurement. 2026-11-26: implemented: test/push-first.test.ts 'B-149: a pushed reminder read in the app before the deadline never reaches Telegram' fails on main (POST /api/inbox/:id/read answers 404). Remaining: CI.",
-    "reviewed": "2026-11-26",
+    "basis": "Estimated 2026-11-26: reuses test/push-first.test.ts's fake push service and Bot API. Not a measurement. 2026-11-26: implemented: test/push-first.test.ts 'B-149: a pushed reminder read in the app before the deadline never reaches Telegram' fails on main (POST /api/inbox/:id/read answers 404). Remaining: CI. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1

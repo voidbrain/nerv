@@ -10,12 +10,13 @@
   "id": "B-148-T02",
   "title": "Resolve bare MCP commands from the node folder, then PATH; doctor reports servers that cannot start",
   "goal": "A bare node, npx or npm resolves from the running node's folder, any bare command then from the service PATH, and nerv doctor names each MCP server that cannot start with the reason",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Order: dirname(process.execPath) for node, npx, npm; then absolute PATH folders; otherwise an error naming the command and every folder searched",
     "No shell; the spawned file is an absolute path from those folders; only the MCP child resolved from the node folder gets that folder prepended to its own PATH (npx's #!/usr/bin/env node needs it), nothing else changes",
     "The service doctor (/api/doctor, nerv doctor) lists MCP servers with their tool count or error, and a server that cannot start is in degraded",
-    "B-148-T01's tests pass unedited"
+    "B-148-T01's tests pass unedited",
+    "B-202-T01 sweep 2026-12-04: closed on #782 merged, CI green on 08240604; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "B-148-T01"
@@ -43,10 +44,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-26: a resolver in mcp.ts, its unit tests and one doctor field. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0.25,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: a resolver in mcp.ts, its unit tests and one doctor field. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

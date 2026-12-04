@@ -4,12 +4,13 @@
   "parent": "B-135",
   "title": "A slow or failing doctor probe is named as such, not as an ownership refusal",
   "goal": "Update now on a busy machine either proceeds or says NERV did not answer its health check in time, with nothing stopped",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails first across the macOS observation and blockers with a fake slow doctor",
     "The doctor probe waits 5 s and asks twice; an answer within that is owned when it matches",
     "A timeout or non-OK answer names the measured time or status and that nothing was stopped, never OWNERSHIP_UNKNOWN; the runtime stays unknown",
-    "Linux and Windows observations use the same probe"
+    "Linux and Windows observations use the same probe",
+    "B-202-T01 sweep 2026-12-04: closed on #745 merged, CI green on 9d0e80f1; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,9 +40,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-11-25: one shared probe, three observations, one blocker message and a join test. Not a measurement.",
-    "reviewed": "2026-11-25",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: one shared probe, three observations, one blocker message and a join test. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5

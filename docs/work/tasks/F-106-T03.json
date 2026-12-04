@@ -4,10 +4,11 @@
   "parent": "F-106",
   "title": "Domain tool schemas offered by intent",
   "goal": "Misato sees the core tools always and a domain's tools when the request or history names it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Domain toolsets (fpv, pantry, gmail, batteries, fleet) are offered when the request or history names the domain, the core set always; regressions in test/misato.test.ts show Misato still reaches each domain tool",
-    "The record cites the F-106-T01 measurement before and after"
+    "The record cites the F-106-T01 measurement before and after",
+    "B-202-T01 sweep 2026-12-04: closed on #569 merged, CI green on a5da56b8; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-106-T01",
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-16: a domain map over toolDocs, intent words in two languages, regressions per domain. Not a measurement.",
-    "reviewed": "2026-11-16",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-16: a domain map over toolDocs, intent words in two languages, regressions per domain. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

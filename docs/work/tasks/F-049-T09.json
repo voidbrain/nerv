@@ -4,7 +4,7 @@
   "parent": "F-049",
   "title": "Dashboard shows instances per class",
   "goal": "Replace the drawn EVA cages with live instances per class, per machine",
-  "status": "implemented",
+  "status": "closed",
   "prs": [
     {
       "pr": 580,
@@ -14,7 +14,8 @@
   "acceptance": [
     "Instances per class with pilot, job and state; empty classes say so",
     "Follows docs/STYLE-GUIDE.md; passes AXE and WCAG AA",
-    "Browser test"
+    "Browser test",
+    "B-202-T01 sweep 2026-12-04: closed on #580 merged, CI green on bbb6ae81; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-049-T07"
@@ -44,11 +45,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Re-estimated 2026-11-13 at 0.25x from node tools/work-items.mjs calibrate (median 0.25x over 16 closed steps since 2026-11-12).",
-    "reviewed": "2026-11-13",
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-11-13 at 0.25x from node tools/work-items.mjs calibrate (median 0.25x over 16 closed steps since 2026-11-12). Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
     "baselineDays": 1,
-    "agentHours": 0.25,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 0.25
   },

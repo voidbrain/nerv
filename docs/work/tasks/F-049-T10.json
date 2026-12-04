@@ -4,7 +4,7 @@
   "parent": "F-049",
   "title": "Linux host enforcement and join tests in CI",
   "goal": "The same runner contract on the Linux mini PC host, with the T05 join tests",
-  "status": "implemented",
+  "status": "closed",
   "prs": [
     {
       "pr": 581,
@@ -13,7 +13,8 @@
   ],
   "acceptance": [
     "Enforcement mechanism chosen for Linux against the T01 threat model",
-    "T05 join tests pass on Linux in CI"
+    "T05 join tests pass on Linux in CI",
+    "B-202-T01 sweep 2026-12-04: closed on #581 merged, CI green on 8a1710b5; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-049-T05"
@@ -43,10 +44,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Re-estimated 2026-11-14 from 0.5 h to 0.75 h: feature implementation steps closed since 2026-11-13 took 0.75–1 h (F-066-T01, F-066-T02, F-062-T03, F-044-T01) where the 0.25x pass had set 0.25–1 h; started from this step's estimate, not a ratio.",
-    "reviewed": "2026-11-14",
-    "agentHours": 0.75,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-11-14 from 0.5 h to 0.75 h: feature implementation steps closed since 2026-11-13 took 0.75–1 h (F-066-T01, F-066-T02, F-062-T03, F-044-T01) where the 0.25x pass had set 0.25–1 h; started from this step's estimate, not a ratio. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 0.75
   },
