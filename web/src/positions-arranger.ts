@@ -8,10 +8,10 @@ import {
   NOW_DIVIDER,
   positionsAfterLane,
   type Positions,
-  type PositionsProposal,
   type PositionsRequest,
   type PositionsView,
 } from '../../src/workshop-positions.ts';
+import type { AreaEditRequest } from '../../src/area-edit.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { SortableList, type SortableItem } from './sortable-list.ts';
@@ -65,10 +65,92 @@ const QUIET_COMMIT_MS = 15 * 60_000;
               [label]="t().wgArrangeAreas"
               (orderChange)="dragAreas($event)"
             />
+            @if (pendingMove(); as m) {
+              <div class="confirm" role="group" [attr.aria-label]="t().wgMoveYes" data-testid="wg-move-confirm">
+                <p>{{ t().wgMoveAsk.replace('{step}', m.id).replace('{area}', selected()) }}</p>
+                @if (m.repo === pickedArea()?.repo) {
+                  <div class="actions">
+                    <button type="button" [disabled]="busy()" (click)="confirmMove(m)">{{ t().wgMoveYes }}</button>
+                    <button type="button" (click)="pendingMove.set(null)">{{ t().wgMoveNo }}</button>
+                  </div>
+                } @else {
+                  <p class="warn">{{ t().wgMoveOtherRepo }}</p>
+                  <div class="actions">
+                    <button type="button" (click)="pendingMove.set(null)">{{ t().wgMoveNo }}</button>
+                  </div>
+                }
+              </div>
+            }
+            <h3 class="head">{{ t().wgAreaEdit }}</h3>
+            @if (pickedArea(); as a) {
+              <label class="pick">
+                <span>{{ t().wgAreaTitle }}</span>
+                <input #title [value]="a.title" data-testid="wg-area-title" />
+              </label>
+              <div class="actions">
+                <button
+                  type="button"
+                  data-testid="wg-area-rename"
+                  [disabled]="busy()"
+                  (click)="editArea({ repo: a.repo, op: { kind: 'rename', area: a.id, title: title.value } })"
+                >
+                  {{ t().wgAreaRename }}
+                </button>
+              </div>
+              <label class="pick">
+                <span>{{ t().wgAreaMoveTo }}</span>
+                <select #moveTo data-testid="wg-area-move-to">
+                  <option value="">{{ t().wgAreaNone }}</option>
+                  @for (o of areas(); track o.ref) {
+                    @if (o.repo === a.repo && o.id !== a.id) {
+                      <option [value]="o.id">{{ o.title }}</option>
+                    }
+                  }
+                </select>
+              </label>
+              <div class="actions">
+                <button
+                  type="button"
+                  data-testid="wg-area-remove"
+                  [disabled]="busy()"
+                  (click)="editArea({ repo: a.repo, op: removeOp(a.id, moveTo.value) })"
+                >
+                  {{ t().wgAreaRemove }}
+                </button>
+              </div>
+            }
+            <div class="add">
+              <label class="pick">
+                <span>{{ t().wgAreaRepo }}</span>
+                <select #repo data-testid="wg-area-repo">
+                  @for (r of repos(); track r) {
+                    <option [value]="r">{{ r }}</option>
+                  }
+                </select>
+              </label>
+              <label class="pick">
+                <span>{{ t().wgAreaId }}</span>
+                <input #newId data-testid="wg-area-id" />
+              </label>
+              <label class="pick">
+                <span>{{ t().wgAreaTitle }}</span>
+                <input #newTitle data-testid="wg-area-new-title" />
+              </label>
+              <div class="actions">
+                <button
+                  type="button"
+                  data-testid="wg-area-add"
+                  [disabled]="busy()"
+                  (click)="editArea({ repo: repo.value, op: addOp(newId.value, newTitle.value) })"
+                >
+                  {{ t().wgAreaAdd }}
+                </button>
+              </div>
+            </div>
             @if (draft()) {
               <p class="meta" data-testid="wg-arrange-draft">{{ t().wgPosDraft }}</p>
               <div class="actions">
-                <button type="button" [disabled]="state() === 'saving' || state() === 'waiting'" (click)="commit()">
+                <button type="button" [disabled]="busy()" (click)="commit()">
                   {{ t().wgPosCommit }}
                 </button>
                 <button type="button" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
@@ -83,9 +165,11 @@ const QUIET_COMMIT_MS = 15 * 60_000;
                   <p class="meta">{{ t().liOrderWaiting }}</p>
                 }
                 @case ('done') {
-                  <p>
-                    <a [href]="prUrl()" target="_blank" rel="noopener">{{ t().wgPosPr }}</a>
-                  </p>
+                  @for (url of prUrls(); track url) {
+                    <p>
+                      <a [href]="url" target="_blank" rel="noopener">{{ t().wgPosPr }}</a>
+                    </p>
+                  }
                 }
                 @case ('error') {
                   <p class="warn">{{ message() }}</p>
@@ -153,6 +237,25 @@ const QUIET_COMMIT_MS = 15 * 60_000;
       flex-wrap: wrap;
       gap: 6px;
     }
+    .add,
+    .confirm {
+      display: grid;
+      gap: 6px;
+      min-width: 0;
+    }
+    .confirm {
+      padding: 6px 8px;
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+    }
+    .confirm p {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .pick input {
+      min-width: 0;
+      font: inherit;
+    }
     .meta {
       margin: 0;
       color: var(--muted);
@@ -181,10 +284,16 @@ export class PositionsArranger {
   protected readonly draft = signal<PositionsRequest | null>(null);
   protected readonly state = signal<'idle' | 'saving' | 'waiting' | 'done' | 'error'>('idle');
   protected readonly message = signal('');
-  protected readonly prUrl = signal('');
+  protected readonly prUrls = signal<string[]>([]);
   private quietTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
-  private pending: { sortieId: string; actionId: string; approvalId: string; after: number } | null = null;
+  private pending: {
+    sortieId: string;
+    actionId: string;
+    approvalId: string;
+    after: number;
+    done: () => Promise<void>;
+  } | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -202,6 +311,11 @@ export class PositionsArranger {
   );
   private readonly areaOrder = computed(() => this.draft()?.areaOrder ?? this.ready()?.areaOrder ?? []);
 
+  protected readonly busy = computed(() => this.state() === 'saving' || this.state() === 'waiting');
+  /** F-164-T27: the picked area, the repositories that own areas, and a pinned step dropped into another area. */
+  protected readonly pickedArea = computed(() => this.areas().find((a) => a.ref === this.selected()) ?? null);
+  protected readonly repos = computed(() => [...new Set(this.areas().map((a) => a.repo))]);
+  protected readonly pendingMove = signal<WorkGraphNode | null>(null);
   protected readonly lane = computed<SortableItem[]>(() => {
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
     return laneOf(this.positions(), this.nodes(), this.selected()).map((id) =>
@@ -251,7 +365,34 @@ export class PositionsArranger {
   }
 
   protected dragLane(ids: readonly string[]): void {
+    // A pin dropped below the line of another area than its own asks "move to area X?" (option B).
+    const pinned = this.positions().now;
+    const moved = this.selected()
+      ? this.nodes().find(
+          (n) =>
+            ids.indexOf(n.id) > ids.indexOf(NOW_DIVIDER) &&
+            pinned.includes(n.id) &&
+            `${n.repo}:${n.area}` !== this.selected(),
+        )
+      : undefined;
+    if (moved) this.pendingMove.set(moved);
     void this.save({ positions: positionsAfterLane(this.positions(), this.selected(), ids) });
+  }
+
+  protected confirmMove(n: WorkGraphNode): void {
+    const to = this.pickedArea();
+    if (to) void this.editArea({ repo: n.repo, op: { kind: 'move-step', step: n.stepId, from: n.area, to: to.id } });
+  }
+
+  protected removeOp(area: string, moveTo: string): AreaEditRequest['op'] {
+    return moveTo ? { kind: 'remove', area, moveTo } : { kind: 'remove', area };
+  }
+
+  protected addOp(area: string, title: string): AreaEditRequest['op'] {
+    const after = this.selected();
+    return after
+      ? { kind: 'add', area: area.trim(), title, solutionAfter: after }
+      : { kind: 'add', area: area.trim(), title };
   }
 
   protected dragAreas(ids: readonly string[]): void {
@@ -295,35 +436,40 @@ export class PositionsArranger {
     if (!request) return;
     if (this.quietTimer !== null) clearTimeout(this.quietTimer);
     this.quietTimer = null;
+    await this.gate('live-index/positions/propose', request, 'solution.positions_pr', async () => {
+      this.draft.set(null);
+      await this.session.request('live-index/positions/draft', { method: 'DELETE' });
+    });
+  }
+
+  /** F-164-T27: an area edit, checked by the coordinator's area-edit job, then its PRs behind the Orange card. */
+  protected async editArea(request: AreaEditRequest): Promise<void> {
+    this.pendingMove.set(null);
+    await this.gate('live-index/areas/propose', request, 'solution.area_edit_pr', async () => {});
+  }
+
+  /** Proposes, asks for the owner's Orange card, then waits for the PR links (or the refusal) in the sortie events. */
+  private async gate(propose: string, request: unknown, tool: string, done: () => Promise<void>): Promise<void> {
     this.state.set('saving');
+    this.prUrls.set([]);
     try {
-      const proposal = (await this.session.request('live-index/positions/propose', {
-        method: 'POST',
-        body: JSON.stringify(request),
-      })) as PositionsProposal;
-      if (!proposal.ok) {
-        this.fail(proposal.message);
-        return;
-      }
+      const proposal = (await this.session.request(propose, { method: 'POST', body: JSON.stringify(request) })) as
+        { ok: true; title: string } | { ok: false; message: string };
+      if (!proposal.ok) return this.fail(proposal.message);
       const act = (await this.session.request('actions', {
         method: 'POST',
-        body: JSON.stringify({
-          request: proposal.title,
-          tool: 'solution.positions_pr',
-          args: request,
-          stage: 'production',
-        }),
+        body: JSON.stringify({ request: proposal.title, tool, args: request, stage: 'production' }),
       })) as {
         outcome: string;
         sortieId: string;
         actionId: string;
         approvalId?: string;
         reason?: string;
-        result?: { prUrl?: string };
+        result?: unknown;
       };
-      if (act.outcome === 'grant' && typeof act.result?.prUrl === 'string') return void this.finish(act.result.prUrl);
+      if (act.outcome === 'grant') return void this.finish(prLinks(act.result), done);
       if (act.outcome === 'approval' && act.approvalId) {
-        this.pending = { sortieId: act.sortieId, actionId: act.actionId, approvalId: act.approvalId, after: 0 };
+        this.pending = { sortieId: act.sortieId, actionId: act.actionId, approvalId: act.approvalId, after: 0, done };
         this.state.set('waiting');
         this.pollTimer = setInterval(() => void this.poll(), 3000);
         return;
@@ -346,7 +492,11 @@ export class PositionsArranger {
       }[];
       if (events.length) p.after = Math.max(...events.map((e) => e.sequence));
       const outcome = reorderOutcome(events, p.actionId, p.approvalId);
-      if (outcome.state === 'done') await this.finish(outcome.prUrl);
+      const result = (
+        events.find((e) => e.actionId === p.actionId && e.kind === 'action.done')?.payload as
+          { result?: unknown } | undefined
+      )?.result;
+      if (outcome.state === 'done') await this.finish(prLinks(result), p.done);
       else if (outcome.state === 'failed') this.fail(outcome.message);
       else if (outcome.state === 'rejected') this.fail(this.t().liOrderRejected);
       else if (outcome.state === 'expired') this.fail(this.t().liOrderExpired);
@@ -361,12 +511,11 @@ export class PositionsArranger {
     this.pending = null;
   }
 
-  private async finish(prUrl: string): Promise<void> {
+  private async finish(urls: string[], done: () => Promise<void>): Promise<void> {
     this.stop();
-    this.prUrl.set(prUrl);
+    this.prUrls.set(urls);
     this.state.set('done');
-    this.draft.set(null);
-    await this.session.request('live-index/positions/draft', { method: 'DELETE' });
+    await done();
   }
 
   private fail(message: string): void {
@@ -379,4 +528,11 @@ export class PositionsArranger {
       void this.session.request('live-index/positions/draft', { method: 'DELETE' }).then(() => this.load());
     } else this.message.set(message);
   }
+}
+
+/** The PR links an action's result names: `prUrls` (one per repository) or the single `prUrl`. */
+function prLinks(result: unknown): string[] {
+  const r = (result ?? {}) as { prUrl?: unknown; prUrls?: unknown };
+  const urls = Array.isArray(r.prUrls) ? r.prUrls : [r.prUrl];
+  return urls.filter((u): u is string => typeof u === 'string' && /^https:\/\/\S+$/.test(u));
 }
