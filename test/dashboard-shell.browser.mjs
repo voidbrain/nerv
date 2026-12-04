@@ -146,6 +146,27 @@ test(
           'eva',
           'choice kept',
         );
+        // B-215: after a reload the page and every menu show the stored choice (the colour menu read Orange).
+        await choose(evaluate, SELECT.accent, 'green');
+        const accentBefore = await evaluate(
+          `getComputedStyle(document.querySelector('nerv-dashboard')).getPropertyValue('--accent').trim()`,
+        );
+        await page('Page.reload', {});
+        await until(`document.querySelectorAll('nerv-dashboard select').length >= 4`, 30000);
+        await new Promise((done) => setTimeout(done, 300));
+        assert.deepEqual(
+          await evaluate(`[...document.querySelectorAll('nerv-dashboard select')].slice(1, 4).map((s) => s.value)`),
+          ['eva', 'light', 'green'],
+          'the menus show the stored choice after a reload',
+        );
+        assert.equal(
+          await evaluate(
+            `getComputedStyle(document.querySelector('nerv-dashboard')).getPropertyValue('--accent').trim()`,
+          ),
+          accentBefore,
+          'the page keeps the stored colour after a reload',
+        );
+        await evaluate(AXE_SOURCE);
 
         await page('Emulation.setDeviceMetricsOverride', {
           width: 320,
