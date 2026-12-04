@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Split from F-164-T29 on 2026-12-04: the matrix shipped with columns by state and the Kanban preset; columns by forecast week need F-170's forecast, which is not built",
-    "A third column choice, by forecast week (F-170, weekends counted); the week shown on each column head; Italian and English; axe clean; tests committed failing first"
+    "A third column choice, by forecast week (F-170, weekends counted); the week shown on each column head; Italian and English; axe clean; tests committed failing first",
+    "Owner 2026-12-04 (Bricks first, F-178): the forecast-week columns are a matrix column mode in the Bricks layouts (bricks:F-017-T11)"
   ],
   "dependsOn": [
     "F-164-T29",
