@@ -8,6 +8,7 @@
   "acceptance": [
     "Owner 2026-12-04 in chat: \"graph / list / tree (kanban) … list will be moved out since it is human to do list … but a simple top down list of the order is nice too. planned?\"; \"simple top down list of the order i mean the whole tasks view\". Not planned before: the Order tab, the nearest thing, retires in F-164-T45",
     "A List layout beside Situation tree, Kanban (F-164-T54) and Treemap: one row per open step in rank order (rank, repository icon, step ID, title, status, hours, area colour, earliest start), Show done and the area and repository filters as in the graph; a click opens the task panel",
+    "Owner 2026-12-04 in chat: \"maybe in list view dependencies arrows can be on the side? flow not needed since they are a list\": dependency lines run in a gutter beside the rows (an arc from prerequisite to dependent, one lane each, like a git graph), switchable like the graph's; no flow lines, the row order is the flow; hover and focus light a row's lines as in the graph (F-164-T19)",
     "Move up / down (F-164-T41) and drag (F-164-T44) reorder it like the other layouts; F-164-T45 retires the Order tab only once this list exists (assumption, cheap to undo)",
     "Not the owner's to-do: that becomes its own tab (F-164-T52)",
     "Bricks first (F-178): the row list comes from Bricks if a list component exists there; tests committed failing first; Italian and English; axe clean; phone width"
@@ -39,12 +40,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
+    "estimate": "2.5 h agent",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
     "reviewed": "2026-12-04",
-    "agentHours": 1.5,
-    "baselineAgentHours": 1.5,
-    "estimateAgentHours": 1.5,
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5,
     "ownerHours": 0
   },
   "areas": [
@@ -53,6 +54,10 @@
   "prs": [
     {
       "pr": 1041,
+      "note": "recorded"
+    },
+    {
+      "pr": 1042,
       "note": "recorded"
     }
   ]
