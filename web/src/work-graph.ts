@@ -18,6 +18,8 @@ import { treeGoals, treeRows } from './work-graph-tree.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
 import { layoutWorkGraph } from './work-graph-layout.ts';
+import type { WorkshopViews } from '../../src/order-draft.ts';
+import { areaPositions } from '../../src/workshop-areas.ts';
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -70,6 +72,19 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
           >
             {{ t().wgShowDone }}
           </button>
+          @if (area()) {
+            <button
+              type="button"
+              class="wg-btn"
+              role="switch"
+              data-testid="wg-hide-others"
+              [attr.aria-checked]="views().hideOthers"
+              [class.active]="views().hideOthers"
+              (click)="setViews({ hideOthers: !views().hideOthers })"
+            >
+              {{ t().wgHideOthers }}
+            </button>
+          }
         </div>
         <span class="wg-summary">
           {{ t().wgCriticalPath }}: <strong>{{ graph().totalHours }} {{ t().wgHours }}</strong>
@@ -170,6 +185,7 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
                   [class.selected]="selectedId() === p.node.id"
                   [class.lineage]="inLineage(p.node.id) === true"
                   [class.dim]="inLineage(p.node.id) === false"
+                  [class.outside]="outside(p.node)"
                   [attr.data-node-id]="p.node.id"
                   [attr.data-state]="p.node.state"
                   [attr.data-critical]="p.node.onCriticalPath ? 'true' : 'false'"
@@ -206,8 +222,13 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
                         }
                       </svg>
                     }
-                    <span class="wg-rank" [attr.aria-label]="t().wgRank + ' ' + p.rank">{{ p.rank }}</span>
+                    <span class="wg-rank" [attr.aria-label]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)">{{
+                      rankOf().get(p.node.id) ?? p.rank
+                    }}</span>
                     <span class="wg-node-id">{{ p.node.id }}</span>
+                    @if (areaPos().get(p.node.id); as k) {
+                      <span class="wg-area-pos">{{ t().wgAreaPos.replace('{n}', '' + k) }}</span>
+                    }
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">{{ shortTitle(p.node.title) }}</span>
                   <span class="wg-sr">{{ p.node.title }}</span>
@@ -417,8 +438,21 @@ import { layoutWorkGraph } from './work-graph-layout.ts';
     }
     /* Outside the focused step's lineage: muted, never faded below the theme's text contrast. */
     .wg-node.dim .wg-node-title,
-    .wg-node.dim .wg-node-id {
+    .wg-node.dim .wg-node-id,
+    .wg-node.outside .wg-node-title,
+    .wg-node.outside .wg-node-id,
+    .wg-node.outside .wg-node-meta {
       color: var(--muted);
+    }
+    /* Outside the picked area, the card recedes (text muted, border dashed). */
+    .wg-node.outside {
+      border-style: dashed;
+    }
+    .wg-area-pos {
+      flex: 0 0 auto;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
     }
     .wg-node.lineage {
       border-color: var(--accent);
@@ -791,6 +825,8 @@ export class WorkGraphView {
   readonly skin = input<'plain' | 'eva-skill-tree'>('plain');
   /** F-164: the queue order (node ids, rank 1 first) the cards follow. */
   readonly order = input<readonly string[]>([]);
+  /** F-164-T36: the picked area ("repo:area"), or '': its cards show their place in it, the others dim or hide. */
+  readonly area = input('');
   readonly nodeSelect = output<string>();
 
   protected readonly t = inject(Language).t;
@@ -801,10 +837,12 @@ export class WorkGraphView {
     computation: (g, prev) => (prev?.value && g.nodes.some((n) => n.id === prev.value) ? prev.value : ''),
   });
   /** F-164: show done (off by default) and the tail stack, shared between devices through the service. */
-  protected readonly views = signal<{ showDone: boolean; expanded: boolean }>({ showDone: false, expanded: false });
+  protected readonly views = signal<WorkshopViews>({ showDone: false, expanded: false, hideOthers: false });
   protected readonly shown = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
-    const ordered = [...this.graph().nodes].sort(
+    const nodes =
+      this.area() && this.views().hideOthers ? this.graph().nodes.filter((n) => !this.outside(n)) : this.graph().nodes;
+    const ordered = [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
     return stackTail(ordered, { ...this.views(), head: 10 });
@@ -820,7 +858,11 @@ export class WorkGraphView {
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
   protected readonly mode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
-  private readonly rankOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
+  protected readonly rankOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
+  protected readonly areaPos = computed(() => areaPositions(this.order(), this.graph().nodes, this.area()));
+  protected outside(n: { repo: string; area: string }): boolean {
+    return !!this.area() && `${n.repo}:${n.area}` !== this.area();
+  }
   protected readonly goals = computed(() => treeGoals(this.graph().nodes, this.graph().criticalPath, this.rankOf()));
   protected readonly goal = linkedSignal<string[], string>({
     source: this.goals,
@@ -933,14 +975,14 @@ export class WorkGraphView {
 
   private async readViews(): Promise<void> {
     try {
-      this.views.set((await this.session.request('live-index/views')) as { showDone: boolean; expanded: boolean });
+      this.views.set((await this.session.request('live-index/views')) as WorkshopViews);
     } catch {
       /* Defaults stay: done hidden, tail folded. */
     }
   }
 
   /** Applied here at once and saved as a change, so two quick clicks never overwrite each other. */
-  protected async setViews(change: Partial<{ showDone: boolean; expanded: boolean }>): Promise<void> {
+  protected async setViews(change: Partial<WorkshopViews>): Promise<void> {
     this.views.update((v) => ({ ...v, ...change }));
     try {
       await this.session.request('live-index/views', { method: 'PUT', body: JSON.stringify(change) });

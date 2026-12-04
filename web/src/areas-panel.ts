@@ -4,9 +4,9 @@ import { Language } from './language.ts';
 
 /**
  * F-164-T25: the Workshop's areas panel. The Now lane (pinned steps in order, each with its home area) above the
- * solution's areas in order with their progress and problems; a click or Enter on an area asks the card to filter the
- * Workshop to it, again to clear it. Beside the graph on the Mac, a strip above it on the phone. Data only from the
- * live index (coordinator:F-035); the card owns the filter.
+ * solution's areas in order with their progress and problems; a click or Enter on an area asks the card to pick it (F-164-T36: the
+ * others dim or hide), again to clear it. Beside the graph on the Mac, a strip above it on the phone. Data only from the
+ * live index (coordinator:F-035); the card owns the pick.
  */
 @Component({
   selector: 'nerv-areas-panel',
@@ -166,7 +166,7 @@ import { Language } from './language.ts';
 export class AreasPanel {
   readonly view = input<LiveIndexAreasView | null>(null);
   readonly now = input<readonly (NowNode & { home: string })[]>([]);
-  /** The area the Workshop is filtered to ("repo:area"), or ''. */
+  /** The picked area ("repo:area"), or ''. */
   readonly selected = input('');
   readonly pick = output<string>();
 

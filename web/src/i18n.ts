@@ -344,6 +344,8 @@ export const messages = {
     wgAreas: 'Aree',
     wgNow: 'Adesso',
     wgNowEmpty: 'Niente fissato in Adesso.',
+    wgHideOthers: 'Nascondi le altre aree',
+    wgAreaPos: 'n. {n} nell’area',
     wgArrange: 'Riordina',
     wgArrangeHint:
       'Trascina un passo sopra la linea per fissarlo in Adesso, sotto per riportarlo al suo posto. Scegli un’area per ordinarne i passi.',
@@ -759,6 +761,8 @@ export const messages = {
     wgAreas: 'Areas',
     wgNow: 'Now',
     wgNowEmpty: 'Nothing pinned in Now.',
+    wgHideOthers: 'Hide other areas',
+    wgAreaPos: '#{n} in this area',
     wgArrange: 'Arrange',
     wgArrangeHint:
       'Drag a step above the line to pin it in Now, below it to return it to its place. Pick an area to order its steps.',

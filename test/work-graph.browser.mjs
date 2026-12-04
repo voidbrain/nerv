@@ -78,6 +78,7 @@ const GRAPH = {
       title: 'Finished foundation',
       lane: 'agent',
       runner: 'agent',
+      area: 'api',
       areas: ['api'],
       ownerKind: null,
       remainingHours: 0,
@@ -105,6 +106,7 @@ const GRAPH = {
       title: 'Build endpoint',
       lane: 'agent',
       runner: 'agent',
+      area: 'api',
       areas: ['api', 'work-graph'],
       ownerKind: null,
       remainingHours: 2,
@@ -353,7 +355,7 @@ test(
         );
         await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
-        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false });
+        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false, hideOthers: false });
         // Lineage: focusing a step highlights everything it waits for and everything waiting for it; the rest dims.
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
         await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
@@ -442,11 +444,34 @@ test(
           await evaluate(`document.querySelector('[data-testid="wg-now"]').innerText`),
           /F-003-T01[\s\S]*beta:ui/,
         );
+        // F-164-T36 (owner 2026-12-04, replaces T25's filter): a click picks the area; every card stays with its
+        // number in the whole queue, the others are dimmed, and the area's cards show their place inside it.
+        const nodeIds = `[...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => n.dataset.nodeId)`;
+        const ranksBefore = await evaluate(
+          `[...document.querySelectorAll('nerv-work-graph .wg-node .wg-rank')].map((r) => r.textContent.trim())`,
+        );
         await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
-        // Only the area's steps stay (Show done is on from the check above, so its done step shows too).
-        await until(
-          `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => n.dataset.nodeId)) === '["alpha:F-001-T01","alpha:F-001-T02"]'`,
-          10000,
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node.outside').length === 2`, 10000);
+        assert.equal((await evaluate(nodeIds)).length, 4);
+        assert.deepEqual(
+          (
+            await evaluate(
+              `[...document.querySelectorAll('nerv-work-graph .wg-node.outside')].map((n) => n.dataset.nodeId)`,
+            )
+          ).sort(),
+          ['beta:F-002-T01', 'beta:F-003-T01'],
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('nerv-work-graph .wg-node .wg-rank')].map((r) => r.textContent.trim())`,
+          ),
+          ranksBefore,
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('nerv-work-graph .wg-node:not(.outside) .wg-area-pos')].map((r) => r.textContent.trim())`,
+          ),
+          ['#1 in this area', '#2 in this area'],
         );
         assert.equal(
           await evaluate(
@@ -454,8 +479,19 @@ test(
           ),
           'true',
         );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with an area picked and the others dimmed');
+        // The Dim / Hide switch (kept server-side): Hide leaves only the area's cards, numbers unchanged.
+        await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').click()`);
+        await until(`JSON.stringify(${nodeIds}) === '["alpha:F-001-T01","alpha:F-001-T02"]'`, 10000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').getAttribute('aria-checked')`),
+          'true',
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').click()`);
         await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
-        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 10000);
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node.outside').length === 0`, 10000);
+        assert.equal((await evaluate(nodeIds)).length, 4);
 
         // Goal filter ("time to reach goal").
         await evaluate(
