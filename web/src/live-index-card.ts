@@ -29,7 +29,7 @@ import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
 import { PositionsArranger } from './positions-arranger.ts';
-import { areaFilterAfter, nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -276,6 +276,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               [graph]="gr.graph"
               [skin]="eva() ? 'eva-skill-tree' : 'plain'"
               [order]="rankedIds()"
+              [area]="selectedArea()"
             />
           </div>
         }
@@ -682,11 +683,9 @@ export class LiveIndexCard {
   protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
   protected readonly filterArea = signal('');
-  /** F-164-T25: the solution's areas from the live index, the area the Workshop is filtered to, and the Now lane. */
+  /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
-  protected readonly selectedArea = computed(() =>
-    this.filterRepo() && this.filterArea() ? `${this.filterRepo()}:${this.filterArea()}` : '',
-  );
+  protected readonly selectedArea = signal('');
   protected readonly areaList = computed(() => {
     const v = this.areasView();
     return v?.state === 'ready' ? v.areas : [];
@@ -851,12 +850,9 @@ export class LiveIndexCard {
     if (next === 'graph' && !this.areasView()) void this.readAreas();
   }
 
-  /** F-164-T25: a click on an area filters the Workshop to it; the same click clears the filter. */
+  /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */
   protected pickArea(ref: string): void {
-    const next = areaFilterAfter({ repo: this.filterRepo(), area: this.filterArea() }, ref);
-    this.filterRepo.set(next.repo);
-    this.filterArea.set(next.area);
-    void this.readGraph();
+    this.selectedArea.update((current) => (current === ref ? '' : ref));
   }
 
   protected async readAreas(): Promise<void> {
