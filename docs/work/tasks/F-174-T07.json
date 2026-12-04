@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-174-T07",
+  "parent": "F-174",
+  "title": "Coding page: folder tree and code viewer for each project and worktree",
+  "goal": "Read a project's files with code styles in NERV",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"future coding page: can have code styles, suggestions, etc? can work on folders? can have tree view?\"; chose the full editor (\"2 but we can start with 1\": tree + viewer first); \"tree view -> i mean git graph view\" (a VS Code-style commit graph), \"but if you understand the folder tree, that is fine too\"",
+    "Stage 1 of the editor. The Coding page (F-174-T01) lists the projects and their worktrees on the base; bricks:F-006-T10 shows the folder tree and bricks:F-006-T11 the file, highlighted; a file's open diff against main shows beside it; a click can also drop the path into a terminal (F-174-T04)",
+    "An admin-only read API confined to the project folders (no path outside them, symlinks resolved, secrets files such as .env refused, size cap); small edits save through it only on an explicit Save, never to the primary checkout of a project that relies on it (AGENTS.md), with a test for each refused path",
+    "Tests across the page and the API committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+  ],
+  "dependsOn": [
+    "F-174-T01",
+    "bricks:F-006-T10",
+    "bricks:F-006-T11"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-174.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3.5 h agent",
+    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 3.5,
+    "baselineAgentHours": 3.5,
+    "estimateAgentHours": 3.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}

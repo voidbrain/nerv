@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-174-T09",
+  "parent": "F-174",
+  "title": "Design: suggestions and errors in the editor through language servers, TypeScript first",
+  "goal": "Stage 2 of the editor is planned with its cost and risks",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"future coding page: can have code styles, suggestions, etc? can work on folders? can have tree view?\"; chose the full editor (\"2 but we can start with 1\": tree + viewer first); \"tree view -> i mean git graph view\" (a VS Code-style commit graph), \"but if you understand the folder tree, that is fine too\"",
+    "Decides how completion, errors and go-to-definition reach the browser (a language server per project on the base, bridged over the signed-in socket), memory and CPU on the base, which languages after TypeScript, and the security of running project code; splits stage 2 into steps of 1 to 2 days with estimates; the owner approves before they start"
+  ],
+  "dependsOn": [
+    "F-174-T07"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-174.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}

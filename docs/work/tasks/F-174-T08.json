@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-174-T08",
+  "parent": "F-174",
+  "title": "Coding page: git graph of each project, commits in lanes, click for the diff",
+  "goal": "See a project's history like VS Code's graph",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"future coding page: can have code styles, suggestions, etc? can work on folders? can have tree view?\"; chose the full editor (\"2 but we can start with 1\": tree + viewer first); \"tree view -> i mean git graph view\" (a VS Code-style commit graph), \"but if you understand the folder tree, that is fine too\"",
+    "bricks:F-006-T12 draws each project's commits (all local branches and worktrees, the remote's main) with branch chips; a commit opens its changed files and diffs in the code view; open PRs and running coding jobs are marked on their branch",
+    "Tests across the page and the API committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+  ],
+  "dependsOn": [
+    "F-174-T07",
+    "bricks:F-006-T12"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-174.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement.",
+    "reviewed": "2026-12-03",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}
