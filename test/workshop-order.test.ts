@@ -7,6 +7,7 @@ import {
   itemPrerequisites,
   keepPrerequisites,
   movedItem,
+  placedIds,
   rankNodes,
   unrankedRecords,
   reapplyDraft,
@@ -211,4 +212,23 @@ describe('B-205 the order places steps whose parent carries no repository', () =
       ['gamma:F-020'],
     );
   });
+});
+
+it('B-209: the views number by the coordinator placement; with none served, the old order stays', () => {
+  const node = (id: string, placement: number | null) => ({ id, placement, state: 'available' });
+  assert.deepEqual(placedIds([node('a:F-001', 3), node('a:F-002', 1), node('b:F-003', 2)]), [
+    'a:F-002',
+    'b:F-003',
+    'a:F-001',
+  ]);
+  assert.equal(placedIds([node('a:F-001', null), node('a:F-002', null)]), null);
+});
+
+it('B-209: finished steps come last, so the open steps are numbered without gaps', () => {
+  const node = (id: string, placement: number, state = 'available') => ({ id, placement, state });
+  assert.deepEqual(placedIds([node('a:F-001', 1), node('a:F-002', 2, 'done'), node('a:F-003', 3)]), [
+    'a:F-001',
+    'a:F-003',
+    'a:F-002',
+  ]);
 });
