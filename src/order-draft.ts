@@ -6,6 +6,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { parseReorderRequest } from './solution-order.ts';
 import type { OrderDraft } from './workshop-order.ts';
+import { parsePositionsRequest, type PositionsRequest } from './workshop-positions.ts';
 
 export const ORDER_DRAFT_SCHEMA = `CREATE TABLE IF NOT EXISTS workshop_order_draft(
   id INTEGER PRIMARY KEY CHECK(id = 1),
@@ -69,6 +70,38 @@ export class OrderDraftStore {
 
   drop(): void {
     this.db.prepare('DELETE FROM workshop_order_draft WHERE id = 1').run();
+  }
+}
+
+/** F-164-T26: the positions draft (Now pins, area positions, area order), like the order draft: one row, dropped after commit. */
+export class PositionsDraftStore {
+  private readonly db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS workshop_positions_draft(id INTEGER PRIMARY KEY CHECK(id = 1), request TEXT NOT NULL, updated TEXT NOT NULL)',
+    );
+  }
+
+  get(): { request: PositionsRequest; updated: string } | null {
+    const row = this.db.prepare('SELECT request, updated FROM workshop_positions_draft WHERE id = 1').get() as
+      { request: string; updated: string } | undefined;
+    return row ? { request: JSON.parse(row.request) as PositionsRequest, updated: row.updated } : null;
+  }
+
+  save(input: unknown, now = new Date()): { request: PositionsRequest; updated: string } {
+    const request = parsePositionsRequest(input);
+    this.db
+      .prepare(
+        'INSERT INTO workshop_positions_draft(id, request, updated) VALUES(1, ?, ?) ' +
+          'ON CONFLICT(id) DO UPDATE SET request = excluded.request, updated = excluded.updated',
+      )
+      .run(JSON.stringify(request), now.toISOString());
+    return this.get()!;
+  }
+
+  drop(): void {
+    this.db.prepare('DELETE FROM workshop_positions_draft WHERE id = 1').run();
   }
 }
 
