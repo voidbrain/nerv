@@ -47,3 +47,21 @@ describe('B-197 gapShifts opens the gap live', async () => {
     assert.deepEqual(gapShifts(ids, 'b', 1, 40), { a: 0, c: 0, d: 0 });
   });
 });
+
+it('B-206: the drop slot comes from the layout boxes taken at grab time; the landing top follows the move', async () => {
+  const { dropSlot, landingTop } = await import('../web/src/sortable-list-layout.ts');
+  const others = [
+    { top: 50, bottom: 90 },
+    { top: 100, bottom: 160 },
+  ];
+  assert.deepEqual(
+    [10, 69, 71, 129, 131, 500].map((y) => dropSlot(others, y)),
+    [0, 0, 1, 1, 2, 2],
+  );
+  // The dragged row (top 0, 40 high) was first: staying, moving past one row, and past both.
+  assert.equal(landingTop(others, 0, 0, 0, 40), 0);
+  assert.equal(landingTop(others, 0, 1, 0, 40), 50);
+  assert.equal(landingTop(others, 0, 2, 0, 40), 120);
+  // Moving up lands on the top of the row it now precedes.
+  assert.equal(landingTop(others, 2, 0, 170, 40), 50);
+});
