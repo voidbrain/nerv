@@ -12,7 +12,7 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexSearch } from '../src/runtime-tools.ts';
-import { readSearchAnswer } from '../src/live-index.ts';
+import { orderHits, readSearchAnswer } from '../src/live-index.ts';
 
 const TOOL = {
   name: 'search',
@@ -149,5 +149,19 @@ describe('F-169-T01 the join: the search box reads every repository through sear
     } finally {
       await close();
     }
+  });
+});
+
+describe('F-169-T01 results come in queue order', () => {
+  it('places a step by its rank and a record by its first ranked step; unranked last, by ref', () => {
+    const hit = (ref: string) =>
+      ({ ref, kind: ref.includes('-T') ? 'step' : 'record', title: '', snippet: '' }) as const;
+    const order = ['beta:F-002-T01', 'alpha:F-001-T02', 'alpha:F-001-T01'];
+    assert.deepEqual(
+      orderHits([hit('gamma:B-001'), hit('alpha:F-001'), hit('beta:F-002-T01'), hit('alpha:B-009')], order).map(
+        (h) => h.ref,
+      ),
+      ['beta:F-002-T01', 'alpha:F-001', 'alpha:B-009', 'gamma:B-001'],
+    );
   });
 });
