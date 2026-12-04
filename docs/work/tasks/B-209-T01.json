@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-209-T01",
+  "parent": "B-209",
+  "title": "The Workshop's numbers follow the coordinator's placement",
+  "goal": "A card's number is its place in the queue the Arrange moves edit",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first (test/workshop-placement.browser.mjs, across the server's work_graph reading and the card): the cards' numbers and the List order follow each node's `placement` (Now pins, then area by area in the area order, each area by its positions), not the old solution order",
+    "Until F-164-T45 retires it, the Order tab still edits the old solution order, which no longer sets the numbers; F-164-T45 removes it"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/workshop-order.ts",
+    "test/**",
+    "docs/work/records/B-209.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}
