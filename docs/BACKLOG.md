@@ -5220,7 +5220,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them (Planned).
+💻 **→** Next: B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5232,7 +5232,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-204-t01"></a>B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them | 1.5 h | 0 h | 1.5 h | Planned | ci-and-tests | [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned |
+| 🟡 Medium | <a id="b-204-t01"></a>B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | ci-and-tests | [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned; [PR #989](https://github.com/voidbrain/nerv/pull/989) Implemented |
 | 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -5242,9 +5242,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-204-T01: [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned. Plan: [#986](https://github.com/voidbrain/nerv/pull/986) |
+| PR / evidence | Steps: B-204-T01: [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned; [PR #989](https://github.com/voidbrain/nerv/pull/989) Implemented. Plan: [#986](https://github.com/voidbrain/nerv/pull/986); fix: [#989](https://github.com/voidbrain/nerv/pull/989) |
 | Opened | 2026-12-03 |
-| Verification | Pending |
+| Verification | Unit/integration · Pending · root-migration 25/25 locally; ten Windows CI runs without reruns pending |
 | Reviewed | 2026-12-03 |
 
 </details>
