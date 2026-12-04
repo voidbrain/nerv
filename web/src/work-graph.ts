@@ -14,7 +14,14 @@ import {
 } from '@angular/core';
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
-import { lineage, recordDocOf, resolveDocLink, stackTail } from './work-graph-layout.ts';
+import {
+  highlightRoles,
+  lineRole,
+  recordDocOf,
+  resolveDocLink,
+  stackTail,
+  type HighlightMode,
+} from './work-graph-layout.ts';
 import { treeGoals, treeRows } from './work-graph-tree.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
@@ -46,6 +53,17 @@ interface LayoutChoice {
   cols: MatrixCols;
 }
 const LAYOUT_KEY = 'nerv.workshop.layout';
+
+const HIGHLIGHT_KEY = 'nerv.workshop.highlight';
+
+function readHighlight(): HighlightMode {
+  try {
+    const v = localStorage.getItem(HIGHLIGHT_KEY);
+    return v === 'area' || v === 'record' ? v : 'chain';
+  } catch {
+    return 'chain';
+  }
+}
 
 function readLayoutChoice(): LayoutChoice {
   const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state' };
@@ -123,6 +141,20 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             </button>
           }
         </div>
+        <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
+          @for (k of highlightModes; track k) {
+            <button
+              type="button"
+              class="wg-btn"
+              [attr.data-testid]="'wg-hl-' + k"
+              [class.active]="highlight() === k"
+              [attr.aria-pressed]="highlight() === k"
+              (click)="setHighlight(k)"
+            >
+              {{ k === 'area' ? t().wgHighlightArea : k === 'record' ? t().wgHighlightRecord : t().wgHighlightChain }}
+            </button>
+          }
+        </span>
         <span class="wg-summary">
           {{ t().wgCriticalPath }}: <strong>{{ graph().totalHours }} {{ t().wgHours }}</strong>
           @if (graph().partial) {
@@ -169,8 +201,16 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     [class.selected]="selectedId() === r.node.id"
                     [attr.data-node-id]="r.node.id"
                     [attr.data-state]="r.node.state"
+                    [class.lineage]="inLineage(r.node.id) === true"
+                    [class.dim]="inLineage(r.node.id) === false"
+                    [class.needs]="roleOf(r.node.id) === 'needs'"
+                    [class.waits]="roleOf(r.node.id) === 'waits'"
                     [attr.aria-haspopup]="'dialog'"
                     (click)="openNode(r.node.id, $event)"
+                    (focus)="focusedId.set(r.node.id)"
+                    (blur)="focusedId.set('')"
+                    (mouseenter)="focusedId.set(r.node.id)"
+                    (mouseleave)="focusedId.set('')"
                   >
                     <span class="wg-tree-dot" aria-hidden="true"></span>
                     @if (r.critical) {
@@ -179,6 +219,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     }
                     <span class="wg-node-id">{{ r.node.id }}</span>
                     <span class="wg-node-title" [attr.title]="r.node.title">{{ r.node.title }}</span>
+                    @if (roleOf(r.node.id); as role) {
+                      <span class="wg-role" data-testid="wg-role">{{
+                        role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
+                      }}</span>
+                    }
                     <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
                     <span class="wg-sr">{{ stateWord(r.node.state) }}</span>
                   </button>
@@ -275,6 +320,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               role="group"
               [attr.aria-label]="t().wgTabGraph + ' (' + graph().nodes.length + ')'"
               [attr.data-lines]="lineCount()"
+              [attr.data-highlight]="highlightCount()"
               [style.width.px]="layout().width"
               [style.height.px]="layout().height"
               [style.transform]="'scale(' + zoom() + ')'"
@@ -316,6 +362,8 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   [class.selected]="selectedId() === p.node.id"
                   [class.lineage]="inLineage(p.node.id) === true"
                   [class.dim]="inLineage(p.node.id) === false"
+                  [class.needs]="roleOf(p.node.id) === 'needs'"
+                  [class.waits]="roleOf(p.node.id) === 'waits'"
                   [class.outside]="outside(p.node)"
                   [attr.data-node-id]="p.node.id"
                   [attr.data-state]="p.node.state"
@@ -338,6 +386,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     [attr.aria-label]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)"
                     >{{ rankOf().get(p.node.id) ?? p.rank }}</span
                   >
+                  @if (roleOf(p.node.id); as role) {
+                    <span class="wg-role" data-testid="wg-role">{{
+                      role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
+                    }}</span>
+                  }
                   <span class="wg-node-top">
                     @if (skin() === 'eva-skill-tree') {
                       <svg class="wg-eva-glyph" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
@@ -686,6 +739,32 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node.lineage {
       border-color: var(--accent);
       box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    /* A step that waits on the focused one: the info colour, tagged in words; one border style for every card. */
+    .wg-node.waits {
+      border-color: var(--info);
+      box-shadow: inset 0 0 0 1px var(--info);
+    }
+    .wg-role {
+      position: absolute;
+      top: -8px;
+      right: 8px;
+      z-index: 2;
+      padding: 0 6px;
+      border-radius: 9px;
+      border: 1px solid var(--accent);
+      background: var(--panel2);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .wg-tree-card .wg-role {
+      position: static;
+      line-height: 16px;
+    }
+    .wg-node.waits .wg-role {
+      border-style: dotted;
+      border-color: var(--info);
     }
     .wg-stack {
       justify-self: start;
@@ -1127,9 +1206,24 @@ export class WorkGraphView {
   });
   /** F-164: the focused or hovered step whose lineage is highlighted (the rest dims). */
   protected readonly focusedId = signal('');
-  private readonly lineageSet = computed(() =>
-    this.focusedId() ? lineage(this.graph().nodes, this.focusedId()) : null,
+  /** F-164-T32: what hover and focus highlight, remembered on this device. */
+  protected readonly highlightModes = ['chain', 'area', 'record'] as const;
+  protected readonly highlight = signal<HighlightMode>(readHighlight());
+  private readonly roles = computed(() =>
+    this.focusedId() ? highlightRoles(this.graph().nodes, this.focusedId(), this.highlight()) : null,
   );
+  /** F-164-T19: each drawn line's part in the highlight while a step is focused (none: the line dims). */
+  private readonly lineRoles = computed(() => {
+    const roles = this.roles();
+    return roles ? this.drawn().map((e) => lineRole(e, roles, this.focusedId())) : null;
+  });
+  protected readonly highlightCount = computed(() => {
+    const r = this.lineRoles();
+    if (!r) return null;
+    const n = (k: string) => r.filter((x) => x === k).length;
+    const same = n('same') ? ` · ${n('same')} same` : '';
+    return `${n('needs')} needs · ${n('waits')} waits · ${n('order')} order${same}`;
+  });
   /** F-164-T29: Tree, Matrix or Treemap and the matrix's rows and columns, remembered on this device. */
   protected readonly layoutKinds = ['tree', 'matrix', 'treemap'] as const;
   protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
@@ -1187,6 +1281,7 @@ export class WorkGraphView {
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
       this.drawn();
+      const roles = this.lineRoles();
       this.theme.choice();
       const canvas = this.edgesCanvas()?.nativeElement;
       const ctx = canvas?.getContext('2d');
@@ -1196,12 +1291,25 @@ export class WorkGraphView {
         plain: css.getPropertyValue('--border').trim(),
         critical: css.getPropertyValue('--accent').trim(),
         flow: css.getPropertyValue('--muted').trim(),
+        waits: css.getPropertyValue('--info').trim(),
       };
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const e of this.drawn()) {
-        ctx.strokeStyle = ctx.fillStyle = e.critical ? colour.critical : e.kind === 'flow' ? colour.flow : colour.plain;
-        ctx.lineWidth = e.critical ? 3 : 1.5;
-        ctx.setLineDash(e.kind === 'flow' ? [6, 4] : []);
+      this.drawn().forEach((e, i) => {
+        // F-164-T19: while a step is focused, what it needs is solid, what waits on it dotted, the rest faint.
+        const role = roles?.[i];
+        ctx.globalAlpha = roles && !role ? 0.2 : 1;
+        ctx.strokeStyle = ctx.fillStyle =
+          role === 'needs' || role === 'same'
+            ? colour.critical
+            : role === 'waits'
+              ? colour.waits
+              : e.critical
+                ? colour.critical
+                : e.kind === 'flow'
+                  ? colour.flow
+                  : colour.plain;
+        ctx.lineWidth = role === 'needs' || role === 'waits' || role === 'same' || e.critical ? 3 : 1.5;
+        ctx.setLineDash(role === 'waits' ? [2, 4] : e.kind === 'flow' ? [6, 4] : []);
         ctx.stroke(new Path2D(e.path));
         ctx.setLineDash([]);
         const { x, y, dx, dy } = e.tip;
@@ -1210,7 +1318,8 @@ export class WorkGraphView {
         ctx.lineTo(x - dx * 7 - dy * 4, y - dy * 7 + dx * 4);
         ctx.lineTo(x - dx * 7 + dy * 4, y - dy * 7 - dx * 4);
         ctx.fill();
-      }
+      });
+      ctx.globalAlpha = 1;
     });
     const destroy = inject(DestroyRef);
     effect((cleanup) => {
@@ -1258,8 +1367,14 @@ export class WorkGraphView {
 
   /** True in the focused step's lineage, false outside it, null when no step is focused. */
   protected inLineage(id: string): boolean | null {
-    const set = this.lineageSet();
-    return set ? set.has(id) : null;
+    const roles = this.roles();
+    return roles ? roles.has(id) : null;
+  }
+
+  /** F-164-T19: "needs" for a step the focused one needs, "waits" for one waiting on it, else ''. */
+  protected roleOf(id: string): string {
+    const role = this.roles()?.get(id);
+    return role === 'needs' || role === 'waits' ? role : '';
   }
 
   protected toggleTree(key: string): void {
@@ -1451,6 +1566,15 @@ export class WorkGraphView {
     this.layoutChoice.set(next);
     try {
       localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
+
+  protected setHighlight(mode: HighlightMode): void {
+    this.highlight.set(mode);
+    try {
+      localStorage.setItem(HIGHLIGHT_KEY, mode);
     } catch {
       /* Private mode: the choice lasts this page. */
     }

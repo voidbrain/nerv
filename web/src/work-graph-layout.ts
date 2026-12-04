@@ -320,18 +320,66 @@ export function stackTail<T extends { state: string; remainingHours: number | nu
 
 /** F-164: a step's lineage: itself, every prerequisite it waits for and every step that waits for it, all levels. */
 export function lineage(nodes: readonly { id: string; dependsOn: string[] }[], id: string): Set<string> {
+  return new Set(lineageRoles(nodes, id).keys());
+}
+
+/** F-164-T19: where a step stands to the focused one: itself, a step it needs, or a step that waits on it. */
+export type LineageRole = 'self' | 'needs' | 'waits' | 'same';
+
+/** F-164-T32: what hover and focus highlight: the dependency chain, the step's area or its record. */
+export type HighlightMode = 'chain' | 'area' | 'record';
+
+/** The steps a focused one highlights in `mode`: its chain (F-164-T19), or the others of its project's area or record. */
+export function highlightRoles(
+  nodes: readonly { id: string; repo: string; parent: string | null; area: string; dependsOn: string[] }[],
+  id: string,
+  mode: HighlightMode,
+): Map<string, LineageRole> {
+  if (mode === 'chain') return lineageRoles(nodes, id);
+  const focus = nodes.find((n) => n.id === id);
+  const key = (n: (typeof nodes)[number]) => `${n.repo}\u0000${mode === 'area' ? n.area : n.parent}`;
+  const out = new Map<string, LineageRole>([[id, 'self']]);
+  if (focus) for (const n of nodes) if (n.id !== id && key(n) === key(focus)) out.set(n.id, 'same');
+  return out;
+}
+
+/** The focused step's lineage with each step's role: what it needs upstream, what waits on it downstream. */
+export function lineageRoles(
+  nodes: readonly { id: string; dependsOn: string[] }[],
+  id: string,
+): Map<string, LineageRole> {
   const up = new Map(nodes.map((n) => [n.id, n.dependsOn]));
   const down = new Map<string, string[]>();
   for (const n of nodes) for (const p of n.dependsOn) down.set(p, [...(down.get(p) ?? []), n.id]);
-  const out = new Set<string>([id]);
-  for (const edges of [up, down]) {
+  const out = new Map<string, LineageRole>([[id, 'self']]);
+  for (const [edges, role] of [
+    [up, 'needs'],
+    [down, 'waits'],
+  ] as const) {
     const queue = [id];
     while (queue.length)
       for (const next of edges.get(queue.shift()!) ?? [])
         if (!out.has(next)) {
-          out.add(next);
+          out.set(next, role);
           queue.push(next);
         }
   }
   return out;
+}
+
+/**
+ * F-164-T19: a line's part in the highlight: a dependency line among the steps the focused one needs is "needs", among
+ * those waiting on it "waits", between two other highlighted steps "same" (F-164-T32); an order line into or out of the focused step is "order"; any other line none (dims).
+ */
+export function lineRole(
+  e: Pick<PlacedEdge, 'kind' | 'from' | 'to'>,
+  roles: ReadonlyMap<string, LineageRole>,
+  focus: string,
+): 'needs' | 'waits' | 'same' | 'order' | null {
+  if (e.kind === 'flow') return e.from === focus || e.to === focus ? 'order' : null;
+  const from = roles.get(e.from);
+  const to = roles.get(e.to);
+  if (from === 'needs' && (to === 'needs' || to === 'self')) return 'needs';
+  if (to === 'waits' && (from === 'waits' || from === 'self')) return 'waits';
+  return from && to ? 'same' : null;
 }
