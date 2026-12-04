@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 1 | 28 | 8 |
+| **This week** | 18 | 1 | 29 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 77 |
+| **Open** | 85 | 78 |
 | **Require Human 🧑** | 18 | 30 |
 
 ### Require Human 🧑
@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 545.75 h agent + 24.75 h owner across 491 open steps of 85 features and 77 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 546.25 h agent + 24.75 h owner across 492 open steps of 85 features and 78 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5153,6 +5153,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-213-T01: [PR #1026](https://github.com/voidbrain/nerv/pull/1026) area band in the panel recorded. Recorded in [#1022](https://github.com/voidbrain/nerv/pull/1022) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+### <a id="b-214"></a>[🐞 B-214](#top)
+
+**In the Eva theme every card's edge is the state colour, not the area colour**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-214-T01 — In the Eva theme every card keeps its area colour on its leading edge (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "eva theme all cards are orange. no area color". The Eva skin's state frames (`.wg-node[data-state]` in web/src/work-graph.ts) set `border-color` for the whole border, which also overwrites the area colour on the leading edge; an available card is all orange. |
+| **Reproduce** | Theme Eva, Workshop, Graph: every available card's left edge is orange; `test/workshop-eva-area.browser.mjs` fails on Eva. |
+| **Check** | B-214-T01: the test passes in Simple and Eva; the owner looks once after the update. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-214-t01"></a>B-214-T01 — In the Eva theme every card keeps its area colour on its leading edge | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [PR #1025](https://github.com/voidbrain/nerv/pull/1025) fix |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-214.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-214-T01: [PR #1025](https://github.com/voidbrain/nerv/pull/1025) fix. Fix: [#1025](https://github.com/voidbrain/nerv/pull/1025) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
