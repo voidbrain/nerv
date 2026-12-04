@@ -141,6 +141,20 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             </button>
           }
         </div>
+        <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
+          @for (k of highlightModes; track k) {
+            <button
+              type="button"
+              class="wg-btn"
+              [attr.data-testid]="'wg-hl-' + k"
+              [class.active]="highlight() === k"
+              [attr.aria-pressed]="highlight() === k"
+              (click)="setHighlight(k)"
+            >
+              {{ k === 'area' ? t().wgHighlightArea : k === 'record' ? t().wgHighlightRecord : t().wgHighlightChain }}
+            </button>
+          }
+        </span>
         <span class="wg-summary">
           {{ t().wgCriticalPath }}: <strong>{{ graph().totalHours }} {{ t().wgHours }}</strong>
           @if (graph().partial) {
@@ -187,8 +201,16 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     [class.selected]="selectedId() === r.node.id"
                     [attr.data-node-id]="r.node.id"
                     [attr.data-state]="r.node.state"
+                    [class.lineage]="inLineage(r.node.id) === true"
+                    [class.dim]="inLineage(r.node.id) === false"
+                    [class.needs]="roleOf(r.node.id) === 'needs'"
+                    [class.waits]="roleOf(r.node.id) === 'waits'"
                     [attr.aria-haspopup]="'dialog'"
                     (click)="openNode(r.node.id, $event)"
+                    (focus)="focusedId.set(r.node.id)"
+                    (blur)="focusedId.set('')"
+                    (mouseenter)="focusedId.set(r.node.id)"
+                    (mouseleave)="focusedId.set('')"
                   >
                     <span class="wg-tree-dot" aria-hidden="true"></span>
                     @if (r.critical) {
@@ -197,6 +219,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     }
                     <span class="wg-node-id">{{ r.node.id }}</span>
                     <span class="wg-node-title" [attr.title]="r.node.title">{{ r.node.title }}</span>
+                    @if (roleOf(r.node.id); as role) {
+                      <span class="wg-role" data-testid="wg-role">{{
+                        role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
+                      }}</span>
+                    }
                     <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
                     <span class="wg-sr">{{ stateWord(r.node.state) }}</span>
                   </button>
@@ -228,20 +255,6 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   (click)="setLayout({ kind: k })"
                 >
                   {{ layoutWord(k) }}
-                </button>
-              }
-            </span>
-            <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
-              @for (k of highlightModes; track k) {
-                <button
-                  type="button"
-                  class="wg-btn"
-                  [attr.data-testid]="'wg-hl-' + k"
-                  [class.active]="highlight() === k"
-                  [attr.aria-pressed]="highlight() === k"
-                  (click)="setHighlight(k)"
-                >
-                  {{ k === 'area' ? t().wgHighlightArea : k === 'record' ? t().wgHighlightRecord : t().wgHighlightChain }}
                 </button>
               }
             </span>
@@ -745,6 +758,10 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       color: var(--text);
       font-size: 11px;
       font-weight: 700;
+    }
+    .wg-tree-card .wg-role {
+      position: static;
+      line-height: 16px;
     }
     .wg-node.waits .wg-role {
       border-style: dotted;
