@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-164-T59",
+  "parent": "F-164",
+  "title": "Implemented steps read \"to verify\", not \"now\", and never look like work to start",
+  "goal": "The first cards are work that can start",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat, area \"Live index replaces the files\": the agent named coordinator:F-033-T14 as next, but the graph's first 15 did not include it. Cause: 11 of the first 13 cards (B-010-T01, F-032-T04, F-033-T01, F-033-T10, F-035-T01, T02, T06, T07, project-harness:F-096-T06…) are implemented and only wait for verification, yet show the same orange \"now\" as work to start",
+    "An implemented step shows a \"to verify\" marker (icon and words, not colour alone) instead of \"now\" and its hours; the counters and the critical path do not count it as work to start; the List and Kanban show it in its own group or column",
+    "A switch hides steps that only wait for verification (assumption: shown by default, cheap to flip)",
+    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "docs/decisions/workshop-v2.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
