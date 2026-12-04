@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-216-T01",
+  "parent": "B-216",
+  "title": "A critical-path card no longer looks selected",
+  "goal": "The accent frame means focus or selection only",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"why is nerv:B-099-T02 selected even if no hover? is it its Available · critical state?\"",
+    "Failing browser test first (test/work-graph.browser.mjs): with nothing focused or selected, a critical-path card has the same frame as any card",
+    "Assumption (cheap to change): critical is said by the card's words and the thicker line, with no frame of its own"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/**",
+    "docs/work/records/B-216.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}
