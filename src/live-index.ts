@@ -5,6 +5,7 @@
  * The interface is the "Live index contract" (version 1) in the coordinator's docs/SOLUTION.md. This file is the
  * answer's shape and reading, shared by the service and the card; the service's read is `readLiveIndex` (runtime-tools).
  */
+import { readRepoNames, type RepoName } from './workshop-cards.ts';
 import { readStepBlock, type StepBlock } from './workshop-runway.ts';
 
 const VERSION = 1;
@@ -158,6 +159,8 @@ export interface WorkGraphData {
   problems: WorkGraphProblem[];
   facets: { repos: string[]; lanes: string[]; areas: string[] };
   goal: WorkGraphGoal | null;
+  /** F-164-T34 (coordinator:F-033-T11): each repository's icon and label; none from an older index. */
+  repos: RepoName[];
   /** F-164-T31: problems the index found in a repository's files (the old page's Source problems). */
   sourceProblems: { repo: string; message: string }[];
 }
@@ -254,6 +257,7 @@ export function readWorkGraphAnswer(value: unknown): {
     edges: rawEdges
       .filter((e) => e && typeof e.from === 'string' && typeof e.to === 'string')
       .map((e) => ({ from: text(e.from, 120), to: text(e.to, 120), crossRepo: Boolean(e.crossRepo) })),
+    repos: readRepoNames(a.repos),
     sourceProblems: (Array.isArray(a.sourceProblems) ? (a.sourceProblems as Record<string, unknown>[]) : [])
       .slice(0, 200)
       .map((p) => ({ repo: text(p?.repo, 60), message: text(p?.message, 300) })),

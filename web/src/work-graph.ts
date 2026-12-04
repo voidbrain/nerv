@@ -21,6 +21,7 @@ import { Language } from './language.ts';
 import { layoutSituationTree } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
+import { repoMark } from '../../src/workshop-cards.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 
@@ -238,7 +239,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   [style.left.px]="p.x"
                   [style.top.px]="p.y"
                   [style.width.px]="p.width"
-                  [style.height.px]="p.height"
+                  [style.--wg-card-h.px]="p.height"
                   [attr.aria-haspopup]="'dialog'"
                   (click)="openNode(p.node.id, $event)"
                   (keydown)="onNodeKey($event, p.node.id)"
@@ -246,6 +247,12 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   (mouseenter)="focusedId.set(p.node.id)"
                   (mouseleave)="focusedId.set('')"
                 >
+                  <span
+                    class="wg-rank"
+                    [attr.title]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)"
+                    [attr.aria-label]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)"
+                    >{{ rankOf().get(p.node.id) ?? p.rank }}</span
+                  >
                   <span class="wg-node-top">
                     @if (skin() === 'eva-skill-tree') {
                       <svg class="wg-eva-glyph" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
@@ -271,16 +278,16 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     @if (skin() !== 'eva-skill-tree') {
                       <span class="wg-tree-dot" aria-hidden="true"></span>
                     }
-                    <span class="wg-rank" [attr.aria-label]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)">{{
-                      rankOf().get(p.node.id) ?? p.rank
-                    }}</span>
-                    <span class="wg-node-id">{{ p.node.id }}</span>
+                    @let repo = repoMark(graph().repos, p.node.repo);
+                    <span class="wg-sr">{{ repo.name }}</span>
+                    <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
+                    <span class="wg-node-id">{{ p.node.stepId }}</span>
                     @if (areaPos().get(p.node.id); as k) {
                       <span class="wg-area-pos">{{ t().wgAreaPos.replace('{n}', '' + k) }}</span>
                     }
+                    <span class="wg-node-meta">{{ nodeHours(p.node) }}</span>
                   </span>
-                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">{{ shortTitle(p.node.title) }}</span>
-                  <span class="wg-node-meta">{{ nodeHours(p.node) }}</span>
+                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">{{ p.node.title }}</span>
                   <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }}</span>
                 </button>
               }
@@ -499,11 +506,14 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       position: absolute;
       z-index: 1;
       box-sizing: border-box;
-      /* One line: state, rank, ID, short title, hours; the area's colour on the leading edge. */
+      /* The rank on the top-left corner; a line of state, repository icon, step ID and hours; the title on up to two
+         lines, in full on hover and focus; the area's colour on the leading edge. One height per row. */
       display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 0 8px;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      height: var(--wg-card-h);
+      padding: 2px 8px 2px 12px;
       text-align: left;
       background: var(--panel);
       color: var(--text);
@@ -562,11 +572,42 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       min-width: 0;
     }
     .wg-node-box .wg-node-title {
-      flex: 1 1 auto;
-      min-width: 0;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      line-height: 1.25;
+    }
+    .wg-node-box:hover,
+    .wg-node-box:focus {
+      z-index: 3;
+      height: auto;
+      min-height: var(--wg-card-h);
+    }
+    .wg-node-box:hover .wg-node-title,
+    .wg-node-box:focus .wg-node-title {
+      -webkit-line-clamp: none;
+      line-clamp: none;
     }
     .wg-node-box .wg-node-meta {
       flex: 0 0 auto;
+      margin-inline-start: auto;
+    }
+    .wg-repo {
+      flex: 0 0 auto;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .wg-node-box .wg-node-id {
+      flex: 0 0 auto;
+      overflow: visible;
+    }
+    .wg-node-box .wg-rank {
+      position: absolute;
+      top: -7px;
+      left: -9px;
+      z-index: 2;
     }
     .wg-rank {
       flex: 0 0 auto;
@@ -1224,6 +1265,8 @@ export class WorkGraphView {
     const area = n.areas[0];
     return area ? `var(${this.areaColours().get(area) ?? '--border'})` : 'var(--border)';
   }
+
+  protected readonly repoMark = repoMark;
 
   protected hasNode(id: string): boolean {
     return this.graph().nodes.some((n) => n.id === id);

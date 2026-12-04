@@ -30,9 +30,9 @@ export interface WorkGraphLayout {
   edges: PlacedEdge[];
 }
 
-/** One-line cards (state, rank, ID, short title, hours). */
+/** Cards: a line of state, repository icon, step ID and hours, then the title on up to two lines. */
 const NODE_W = 300;
-const NODE_H = 36;
+const NODE_H = 58;
 const COL_GAP = 40;
 const ROW_GAP = 34;
 const PAD = 12;
