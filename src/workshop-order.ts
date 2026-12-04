@@ -224,3 +224,19 @@ export function newlyRanked(draft: readonly string[], committed: readonly string
   const have = new Set(committed);
   return draft.filter((ref) => !have.has(ref));
 }
+
+/**
+ * B-209: the queue every view numbers: the coordinator's placement (coordinator:F-035-T06: Now pins, then area by
+ * area in the area order, each area by its positions). Null when the coordinator serves no placement (a cache from
+ * before F-035-T06), so the old solution order stays in use there. Finished steps come last, so the open steps are
+ * numbered without gaps.
+ */
+export function placedIds(nodes: readonly { id: string; placement: number | null; state: string }[]): string[] | null {
+  if (!nodes.some((n) => n.placement !== null)) return null;
+  const done = (n: { state: string }) => (n.state === 'done' ? 1 : 0);
+  return [...nodes]
+    .sort(
+      (a, b) => done(a) - done(b) || (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id),
+    )
+    .map((n) => n.id);
+}

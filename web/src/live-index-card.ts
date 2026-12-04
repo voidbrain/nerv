@@ -26,6 +26,7 @@ import {
   movedItem,
   newlyRanked,
   unrankedRecords,
+  placedIds,
   rankNodes,
   reapplyDraft,
   type OrderDraft,
@@ -783,9 +784,9 @@ export class LiveIndexCard implements OnInit {
     return !!d && !!this.orderBase() && draftConflicts(d, this.orderBase());
   });
   private readonly rankInput = computed(() => this.graphReady()?.graph.nodes ?? []);
-  /** F-164: the one queue order every view shows (derived; the coordinator serves no rank yet). */
+  /** F-164: the old solution order, as the Order tab edits it; the views number by placement (B-209). */
   protected readonly ranked = computed(() => rankNodes(this.rankInput(), this.order()));
-  protected readonly rankedIds = computed(() => this.ranked().map((r) => r.id));
+  protected readonly rankedIds = computed(() => placedIds(this.rankInput()) ?? this.ranked().map((r) => r.id));
   /** B-197: open work the order does not place yet, one entry per record, folded into one stack by default. */
   protected readonly unranked = computed(() => unrankedRecords(this.rankInput(), this.order()));
   protected readonly unrankedOpen = signal(false);
