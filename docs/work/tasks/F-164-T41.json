@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-164-T41",
+  "parent": "F-164",
+  "title": "Reorder inside the views; the Order tab and the Arrange switch retire",
+  "goal": "One place to prioritise: the cards themselves",
+  "status": "planned",
+  "acceptance": [
+    "Owner feedback 2026-12-04 in chat, on the live Workshop (\"is tasks queue a duplication of matrix/tree visualizations? matrix and tree card should already have planned drag and drop, maybe can add move up (left in matrix) / down buttons to cards to prioritize? do we really need duplications?\", \"why the arrange button to activate drag and drop?\")",
+    "Decision for the owner first: proposed: drag a card, or its Move up / Move down buttons (left / right in the Matrix), changes the queue order in Graph, Matrix and Tree; the move drafts as the Order tab does today and opens the same Coordinator PR; then the Order tab and the Arrange switch retire with their state, strings and tests",
+    "Keyboard: the buttons are the keyboard path; Italian and English; axe clean; phone width; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-164-T26",
+    "F-164-T29"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 5,
+    "baselineAgentHours": 5,
+    "estimateAgentHours": 5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

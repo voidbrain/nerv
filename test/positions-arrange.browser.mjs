@@ -116,7 +116,7 @@ test(
           ).json();
           // A real reload: navigating to the same page with only a new hash would keep the app's state.
           await page('Page.navigate', { url: 'about:blank' });
-          await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-graph"]'));
           await until(`!!document.querySelector('[data-testid="wg-arrange"] .toggle')`, 30000);

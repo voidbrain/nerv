@@ -84,7 +84,7 @@ test(
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
-        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         // The Workshop opens first; the Your turn tab is gone.
         await until(`!!document.querySelector('[data-testid="wg-view-list"]')`, 30000);
         assert.equal(

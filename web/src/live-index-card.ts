@@ -1,5 +1,16 @@
 import { BxDonutChart, BxStackedBarChart, type ChartTone } from '@voidbrain/bricks/components';
-import { Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+  type OnInit,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { liveIndexCharts } from '../../src/live-index-charts.ts';
 import { liveIndexAgeMinutes, type LiveIndexGraphView, type LiveIndexView } from '../../src/live-index.ts';
 import {
@@ -55,6 +66,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
 @Component({
   selector: 'nerv-live-index-card',
   imports: [
+    RouterLink,
     Panel,
     WorkGraphView,
     AreasPanel,
@@ -74,6 +86,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
         <button type="button" (click)="refresh()" [disabled]="reading() || graphReading()">{{ t().refresh }}</button>
       </span>
 
+      @if (page()) {
       <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
         <button
           type="button"
@@ -234,6 +247,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               [order]="rankedIds()"
               [area]="selectedArea()"
               [running]="runningSteps()"
+              [fill]="true"
             />
           </div>
         }
@@ -398,6 +412,35 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           </div>
         }
       }
+      } @else {
+        <!-- The dashboard keeps a short status; the Workshop is its own page. -->
+        <div role="status" aria-live="polite">
+          @switch (view()?.state) {
+            @case ('offline') {
+              <p class="warn">{{ t().liOffline }}</p>
+              <p class="meta">{{ viewReason() }}</p>
+            }
+            @case ('failed') {
+              <p class="warn">{{ t().liFailed }} {{ viewReason() }}</p>
+            }
+            @case ('not-set-up') {
+              <p>{{ t().liNotSetUp }}</p>
+              <pre><code>{{ viewCommands() }}</code></pre>
+            }
+          }
+        </div>
+        @if (ready(); as r) {
+          @if (r.unknown.length) {
+            <p class="warn">
+              {{ t().liUnknown }}:
+              @for (u of r.unknown; track u.repo; let last = $last) {
+                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
+              }
+            </p>
+          }
+        }
+        <p><a routerLink="/workshop" data-testid="li-open-workshop">{{ t().liOpenWorkshop }}</a></p>
+      }
     </nerv-panel>
   `,
   styles: `
@@ -467,8 +510,12 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       color: var(--muted);
       font-size: 12px;
     }
+    /* As wide as its words: on the Workshop page a full-width line under the fixed task panel leaves axe unsure of
+       the panel text above it. */
     .warn {
       color: var(--warn);
+      width: fit-content;
+      max-width: 100%;
     }
     a {
       color: var(--accent);
@@ -605,7 +652,9 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     }
   `,
 })
-export class LiveIndexCard {
+export class LiveIndexCard implements OnInit {
+  /** F-164-T30: on the Workshop page the card is the whole Workshop; on the dashboard, a short status and a link. */
+  readonly page = input(false, { transform: booleanAttribute });
   private readonly session = inject(Session);
   private readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
@@ -698,6 +747,14 @@ export class LiveIndexCard {
     };
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));
+  protected readonly viewReason = computed(() => {
+    const v = this.view();
+    return v && 'reason' in v ? v.reason : '';
+  });
+  protected readonly viewCommands = computed(() => {
+    const v = this.view();
+    return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
+  });
   protected readonly graphReason = computed(() => {
     const v = this.graphView();
     return v && 'reason' in v ? v.reason : '';
@@ -782,14 +839,17 @@ export class LiveIndexCard {
 
   constructor() {
     void this.read();
-    // F-164-T23: the Workshop is the first tab (Your turn became its List view).
-    this.switchTab('graph');
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
       if (this.quietTimer !== null) clearTimeout(this.quietTimer);
       this.stopPolling();
     });
+  }
+
+  /** F-164-T30: the Workshop page opens on the Workshop tab; the dashboard card reads only the index's status. */
+  ngOnInit(): void {
+    if (this.page()) this.switchTab('graph');
   }
 
   protected switchTab(next: 'graph' | 'order' | 'charts'): void {
@@ -846,6 +906,7 @@ export class LiveIndexCard {
   /** Refresh reads the current tab; the periodic read (force false) never discards unsaved moves or a waiting card. */
   protected async refresh(force = true): Promise<void> {
     await this.read();
+    if (!this.page()) return;
     if (this.tab() === 'graph' || this.tab() === 'charts') await this.readGraph();
     if (this.tab() === 'graph') await this.readAreas();
     const settled =
