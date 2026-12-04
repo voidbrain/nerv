@@ -109,6 +109,9 @@ export interface WorkGraphNode {
   state: WorkGraphNodeState;
   source: { repo: string; file: string | null; commit: string | null; url: string | null };
   slack: number | null;
+  /** F-164-T35 (coordinator:F-033-T12): unfinished hours on the longest chain of prerequisites; at least, when one has no estimate. */
+  earliestStart: number | null;
+  earliestStartAtLeast: boolean;
   onCriticalPath: boolean;
   dependsOn: string[];
   unlocks: string[];
@@ -247,6 +250,8 @@ export function readWorkGraphAnswer(value: unknown): {
             url: link(s.url),
           },
           slack: numOrNull(n.slack),
+          earliestStart: numOrNull(n.earliestStart),
+          earliestStartAtLeast: n.earliestStartAtLeast === true,
           onCriticalPath: Boolean(n.onCriticalPath),
           dependsOn: strList(n.dependsOn, 120),
           unlocks: strList(n.unlocks, 120),

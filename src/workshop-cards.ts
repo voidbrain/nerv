@@ -1,6 +1,7 @@
 /**
  * F-164-T34: how a Workshop card names its repository: the manifest's icon (🚦), else its label, served by the live
- * index (coordinator:F-033-T11, `repos` on the work_graph answer); the label is the name read aloud. No framework.
+ * index (coordinator:F-033-T11, `repos` on the work_graph answer); the label is the name read aloud. F-164-T35: when a
+ * step can start (coordinator:F-033-T12). No framework.
  */
 
 export interface RepoName {
@@ -27,4 +28,18 @@ export function readRepoNames(value: unknown): RepoName[] {
 export function repoMark(repos: readonly RepoName[], id: string): { mark: string; name: string } {
   const r = repos.find((x) => x.id === id);
   return { mark: r?.emoji ?? r?.label ?? id, name: r?.label ?? id };
+}
+
+/**
+ * F-164-T35: when a step can start: now when it is Ready, else after the hours of unfinished work on its longest chain
+ * of prerequisites (at least that, when one has no estimate); null when done or the index sends no start.
+ */
+export function startsAfter(node: {
+  state: string;
+  earliestStart: number | null;
+  earliestStartAtLeast: boolean;
+}): { now: true } | { now: false; hours: number; atLeast: boolean } | null {
+  if (node.state === 'available') return { now: true };
+  if (node.state === 'done' || node.earliestStart === null) return null;
+  return { now: false, hours: node.earliestStart, atLeast: node.earliestStartAtLeast };
 }
