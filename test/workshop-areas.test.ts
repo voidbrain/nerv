@@ -2,7 +2,7 @@
 // the area filter a click sets or clears.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { areaFilterAfter, nowLane, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
+import { areaFilterAfter, areaPositions, nowLane, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
 
 describe('F-164-T25 solution_areas answer', () => {
   it('reads areas in rank order and the problems; an unknown area shows its id as the title', () => {
@@ -86,5 +86,32 @@ describe('F-164-T25 work_graph nodes carry pinned and placement (coordinator:F-0
       [true, 3],
     );
     assert.deepEqual([read({}).pinned, read({}).placement], [false, null]);
+  });
+});
+
+describe('F-164-T36 the place inside the picked area', () => {
+  const n = (id: string, area: string) => ({ id, repo: id.split(':')[0]!, area });
+  const nodes = [
+    n('alpha:F-001', 'api'),
+    n('alpha:F-002', 'ui'),
+    n('alpha:F-003', 'api'),
+    n('beta:F-004', 'api'),
+    n('alpha:F-005', 'api'),
+  ];
+
+  it('numbers the area nodes in queue order; nodes the order does not name follow by ID', () => {
+    const at = areaPositions(['alpha:F-003', 'alpha:F-002', 'beta:F-004', 'alpha:F-001'], nodes, 'alpha:api');
+    assert.deepEqual(
+      [...at],
+      [
+        ['alpha:F-003', 1],
+        ['alpha:F-001', 2],
+        ['alpha:F-005', 3],
+      ],
+    );
+  });
+
+  it('is empty without an area', () => {
+    assert.equal(areaPositions(['alpha:F-001'], nodes, '').size, 0);
   });
 });
