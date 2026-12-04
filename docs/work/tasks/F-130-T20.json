@@ -8,10 +8,12 @@
   "acceptance": [
     "Each swap maps the workspace tokens onto the bricks component tokens so Simple and Eva look as before, or the owner accepts the visible change",
     "web/src/ui.ts (Panel), combobox.ts, sortable-list.ts and sortable-list-layout.ts and their tests are removed with no dead code",
-    "The browser tests and axe pass; the models panel and Order tab keep their behaviour"
+    "The browser tests and axe pass; the models panel and Order tab keep their behaviour",
+    "2026-12-04 (B-206): the sortable list swaps only after bricks:F-022 ports the follow-pointer drag, gap and drop placeholder, so nothing is lost"
   ],
   "dependsOn": [
-    "F-130-T18"
+    "F-130-T18",
+    "bricks:F-022-T02"
   ],
   "resources": [
     "web/src/**",
