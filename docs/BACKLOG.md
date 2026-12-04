@@ -4898,7 +4898,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-207-T01 — Make the phone-width browser test wait for the start page reliably (Planned).
+💻 **→** Next: B-207-T01 — Make the phone-width browser test wait for the start page reliably (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4908,10 +4908,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status |
-|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-207-t01"></a>B-207-T01 — Make the phone-width browser test wait for the start page reliably | 1 h | 0 h | 1 h | Planned |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed |
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-207-t01"></a>B-207-T01 — Make the phone-width browser test wait for the start page reliably | 1 h | 0 h | 1 h | Implemented; verification pending | [PR #1017](https://github.com/voidbrain/nerv/pull/1017) fix |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -4920,7 +4920,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Recorded in [#1016](https://github.com/voidbrain/nerv/pull/1016) |
+| PR / evidence | Steps: B-207-T01: [PR #1017](https://github.com/voidbrain/nerv/pull/1017) fix. Recorded in [#1016](https://github.com/voidbrain/nerv/pull/1016); fix: [#1017](https://github.com/voidbrain/nerv/pull/1017) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
