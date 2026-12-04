@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-178-T05",
+  "parent": "F-178",
+  "title": "Mode Auto: NERV follows the device's light or dark setting",
+  "goal": "Dark mode without a choice",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"bricks has no dark mode? should.\" (bricks:F-025)",
+    "After bricks:F-025-T03, NERV bumps @voidbrain/bricks and its Mode choice gains Auto (the default for a new device): it follows the device's setting and its changes; Light and Dark stay; Italian and English; axe clean in both modes; tests committed failing first"
+  ],
+  "resources": [
+    "web/src/**",
+    "docs/agents/areas/frontend.md",
+    "docs/STYLE-GUIDE.md",
+    "tools/**",
+    "test/**",
+    "docs/work/records/F-178.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [
+    "F-178-T01"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1027,
+      "note": "recorded"
+    }
+  ]
+}
