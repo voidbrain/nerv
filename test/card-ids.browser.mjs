@@ -41,7 +41,15 @@ test(
     });
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
-      nodes: [step('coordinator:F-035-T03', LONG), step('gamma-project:F-104-T12', 'Short')],
+      nodes: [
+        { ...step('coordinator:F-035-T03', LONG), earliestStart: 0 },
+        {
+          ...step('gamma-project:F-104-T12', 'Short'),
+          state: 'locked',
+          earliestStart: 6.5,
+          earliestStartAtLeast: true,
+        },
+      ],
       edges: [],
       repos: [
         { id: 'coordinator', emoji: '🚦', label: 'Coordinator' },
@@ -102,6 +110,22 @@ test(
           );
         };
         await check();
+        // F-164-T35: when each step can start, on the card and in its panel.
+        assert.equal(
+          await evaluate(`${card('coordinator:F-035-T03')}.querySelector('.wg-starts').textContent.trim()`),
+          'now',
+        );
+        assert.equal(
+          await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-starts').textContent.trim()`),
+          'after ≥6.5 h',
+        );
+        await evaluate(`${card('gamma-project:F-104-T12')}.click()`);
+        await until(`!!document.querySelector('[data-testid="wg-starts"]')`, 10000);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-starts"]').textContent`),
+          /Starts after at least 6\.5 h of unfinished work/,
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the cards');
 
