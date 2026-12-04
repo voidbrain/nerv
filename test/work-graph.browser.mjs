@@ -888,6 +888,21 @@ test(
           '',
           'no error status: the graph rendered',
         );
+        // B-217: the line canvas covers only what can be seen (it was the whole 22,000 px stage, redrawn on every
+        // hover); scrolled to the end, it follows and still draws the lines there.
+        const canvas = `document.querySelector('nerv-work-graph canvas')`;
+        assert.ok(
+          await evaluate(`${canvas}.height <= innerHeight + 1000 && ${canvas}.width <= innerWidth + 1000`),
+          await evaluate(`${canvas}.width + 'x' + ${canvas}.height`),
+        );
+        await evaluate(
+          `(() => { const v = document.querySelector('[data-testid="wg-view"]'); v.scrollTop = v.scrollHeight; scrollTo(0, document.body.scrollHeight); })()`,
+        );
+        await until(`${canvas}.offsetTop > 2000`, 5000);
+        await until(
+          `(() => { const c = ${canvas}; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()`,
+          5000,
+        );
 
         // Axe on the card in Simple dark.
         await evaluate(AXE_SOURCE);
