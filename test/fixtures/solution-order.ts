@@ -2,7 +2,7 @@
 // contract-faithful fake reorder job (reorder-job.mjs), plus a bare remote a PR branch can be pushed to. The home
 // helper writes the config.json key the service reads (`solution.checkout`). Neutral invented data.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,4 +108,42 @@ export function fakeLiveIndexOrder(checkout: string): SolutionOrderView {
       problem: null,
     }),
   };
+}
+
+/**
+ * F-164-T27: a fake solution for the area-edit job: the coordinator (manifest with the project's path, the area order,
+ * the fake tools/area-edit.mjs) and one project, `alpha`, with its area list and two tagged steps; each repository has
+ * a bare `origin`. The caller removes `root` when done.
+ */
+export function makeFakeSolution() {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-area-edit-'));
+  const repo = (name: string, files: Record<string, string>) => {
+    const dir = join(root, name);
+    const remote = join(root, `${name}.git`);
+    git(['init', '-q', '-b', 'main', dir]);
+    git(['config', 'user.email', 'test@example.invalid'], dir);
+    git(['config', 'user.name', 'Test'], dir);
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(dir, path, '..'), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    git(['add', '.'], dir);
+    git(['commit', '-qm', 'init'], dir);
+    git(['init', '-q', '--bare', '-b', 'main', remote]);
+    git(['remote', 'add', 'origin', remote], dir);
+    git(['push', '-q', '-u', 'origin', 'main'], dir);
+    return { dir, remote };
+  };
+  const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n';
+  const coordinator = repo('coordinator', {
+    '.solution.json': json({ id: 'solution', repositories: [{ id: 'alpha', path: '../alpha' }] }),
+    'docs/solution-areas.json': json({ items: [{ ref: 'alpha:core' }, { ref: 'alpha:docs' }] }),
+    'tools/area-edit.mjs': readFileSync(fileURLToPath(new URL('./area-edit-job.mjs', import.meta.url)), 'utf8'),
+  });
+  const alpha = repo('alpha', {
+    'docs/areas.json': json({ areas: [{ id: 'core', title: 'Core' }, { id: 'docs', title: 'Docs' }] }),
+    'docs/work/tasks/F-001-T01.json': json({ id: 'F-001-T01', status: 'planned', areas: ['core'] }),
+    'docs/work/tasks/F-001-T02.json': json({ id: 'F-001-T02', status: 'planned', areas: ['docs'] }),
+  });
+  return { root, coordinator, alpha };
 }
