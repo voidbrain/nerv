@@ -45,5 +45,14 @@
   "areas": [
     "models-and-pilots"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1032,
+      "note": "recorded"
+    },
+    {
+      "pr": 1034,
+      "note": "wait until 2026-12-08"
+    }
+  ]
 }
