@@ -355,7 +355,45 @@ test(
         );
         await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
+        // The switch changes the view at once; the service stores it when the PUT lands.
+        for (let i = 0; i < 100 && !store.workshopViews().get().showDone; i++)
+          await new Promise((r) => setTimeout(r, 50));
         assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false, hideOthers: false });
+        // F-164-T28: the situation tree. Rows by dependency depth (a prerequisite above its dependent), dependency and
+        // flow lines each with a switch and a legend; arrow keys move along the lines; zoom changes the stage scale.
+        const top = (id) => `document.querySelector('.wg-node[data-node-id="${id}"]').getBoundingClientRect().top`;
+        assert.ok((await evaluate(top('alpha:F-001-T01'))) < (await evaluate(top('alpha:F-001-T02'))));
+        const lines = `document.querySelector('[data-testid="wg-stage"]').dataset.lines`;
+        assert.match(await evaluate(lines), /^[1-9]\d* dependency · 3 flow$/);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-legend"]').innerText`),
+          /Dependency[\s\S]*Flow/,
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').click()`);
+        await until(`/· 0 flow$/.test(${lines})`, 5000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').getAttribute('aria-checked')`),
+          'false',
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+        await until(`${lines} === '0 dependency · 0 flow'`, 5000);
+        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').click()`);
+        await until(`/· 3 flow$/.test(${lines})`, 5000);
+        await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').focus()`);
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`,
+        );
+        assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T02');
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`,
+        );
+        assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
+        await evaluate(`document.querySelector('[data-testid="wg-zoom-in"]').click()`);
+        await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1.25)'`, 5000);
+        await evaluate(`document.querySelector('[data-testid="wg-zoom-reset"]').click()`);
+        await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1)'`, 5000);
+        await evaluate(`document.activeElement?.blur()`);
         // Lineage: focusing a step highlights everything it waits for and everything waiting for it; the rest dims.
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
         await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
@@ -378,9 +416,9 @@ test(
 
         // Simple theme keeps the plain skin.
         assert.equal(await evaluate(`document.querySelector('.wg-root').getAttribute('data-skin')`), 'plain');
-        // F-164: one flow in queue order, the rank on every card (no swimlanes by dependency depth).
+        // F-164-T28 changed the requirement (rows by dependency depth): every card still carries its queue rank.
         assert.deepEqual(
-          await evaluate(`[...document.querySelectorAll('.wg-node .wg-rank')].map(el => el.textContent.trim())`),
+          await evaluate(`[...document.querySelectorAll('.wg-node .wg-rank')].map(el => el.textContent.trim()).sort()`),
           ['1', '2', '3', '4'],
         );
 

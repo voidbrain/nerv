@@ -12,7 +12,7 @@ import {
   reapplyDraft,
   type RankInput,
 } from '../src/workshop-order.ts';
-import { layoutWorkGraph } from '../web/src/work-graph-layout.ts';
+import { layoutSituationTree } from '../web/src/work-graph-layout.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 // Neutral invented graph: alpha:F-001 (two steps, T02 needs T01), alpha:F-002 needs beta:F-010's step,
@@ -122,17 +122,24 @@ describe('F-164 one order for every view', () => {
       { from: 'beta:F-010-T01', to: 'alpha:F-002-T01', kind: 'dependsOn' },
     ] as never;
     const order = rankNodes(NODES, ORDER).map((r) => r.id);
-    const wide = layoutWorkGraph(nodes, edges, order, 2);
+    // F-164-T28 changed the requirement (owner 2026-12-03, "Flow a Where a"): rows by dependency depth, the queue order
+    // inside each row, and flow lines next to next in the queue beside the dependency lines.
+    const wide = layoutSituationTree(nodes, edges, order, 3);
+    const at = (id: string) => wide.nodes.find((p) => p.node.id === id)!;
+    const startable = order.filter((id) => !['alpha:F-001-T02', 'alpha:F-002-T01'].includes(id));
     assert.deepEqual(
-      wide.nodes.map((p) => p.node.id),
-      order,
+      wide.nodes.filter((p) => p.y === at(startable[0]!).y).map((p) => p.node.id),
+      startable,
     );
-    assert.equal(wide.nodes[0]!.y, wide.nodes[1]!.y);
-    assert.ok(wide.nodes[1]!.x > wide.nodes[0]!.x);
-    assert.ok(wide.nodes[2]!.y > wide.nodes[0]!.y);
-    assert.equal(wide.edges.length, 2);
-    const phone = layoutWorkGraph(nodes, edges, order, 1);
-    assert.ok(phone.nodes.every((p, i) => i === 0 || p.y > phone.nodes[i - 1]!.y));
+    assert.ok(at('alpha:F-001-T02').y > at('alpha:F-001-T01').y);
+    assert.ok(at('alpha:F-002-T01').y > at('beta:F-010-T01').y);
+    assert.equal(wide.edges.filter((e) => e.kind === 'dependency').length, 2);
+    assert.deepEqual(
+      wide.edges.filter((e) => e.kind === 'flow').map((e) => [e.from, e.to]),
+      order.slice(1).map((id, i) => [order[i], id]),
+    );
+    const phone = layoutSituationTree(nodes, edges, order, 1);
+    assert.equal(new Set(phone.nodes.map((p) => p.x)).size, 1);
   });
 });
 
