@@ -14,7 +14,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
-import { readLiveIndex, readLiveIndexGraph, readLiveIndexRecord } from '../src/runtime-tools.ts';
+import { readLiveIndex, readLiveIndexAreas, readLiveIndexGraph, readLiveIndexRecord } from '../src/runtime-tools.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
@@ -36,6 +36,12 @@ const TOOLS = [
     name: 'blocked_by',
     description: 'Blocked items.',
     inputSchema: { type: 'object', properties: { ref: STR } },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'solution_areas',
+    description: 'Areas across repositories in the solution area order.',
+    inputSchema: { type: 'object', properties: {} },
     annotations: READ_ONLY,
   },
   {
@@ -147,6 +153,10 @@ const GRAPH = {
     {
       id: 'beta:F-003-T01',
       repo: 'beta',
+      // F-164-T25: pinned in the Now lane (coordinator:F-035-T06), home area ui.
+      area: 'ui',
+      pinned: true,
+      placement: 1,
       stepId: 'F-003-T01',
       parent: 'F-003',
       kind: 'step',
@@ -217,6 +227,18 @@ function fakeIndex() {
             truncated: args.ref === 'alpha:F-001',
             source: src('alpha', 'docs/work/records/F-001.md'),
           },
+        };
+      } else if (name === 'solution_areas') {
+        a = {
+          version: 1,
+          snapshot: SNAPSHOT,
+          unknown: [],
+          items: [
+            { rank: 1, ref: 'alpha:api', known: true, title: 'Invented API', done: 1, open: 1, hoursLeft: 2 },
+            { rank: 2, ref: 'beta:ui', known: true, title: 'Invented UI', done: 0, open: 2, hoursLeft: 3.5 },
+          ],
+          unordered: [],
+          problems: ['alpha: invented area problem'],
         };
       } else if (name === 'work_graph') {
         let nodes = GRAPH.nodes;
@@ -300,6 +322,7 @@ test(
       liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
       liveIndexRecord: (ref) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
+      liveIndexAreas: () => readLiveIndexAreas({ home, toolsProcess: () => tools }),
     });
     const token = 't'.repeat(32);
     const api = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -397,6 +420,38 @@ test(
         );
         await until(`!document.querySelector('[data-testid="wg-detail"]')`, 5000);
         assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
+
+        // F-164-T25: the areas panel lists the areas in the solution order with progress and problems; a click
+        // filters the Workshop to that area, the same click clears it. The Now lane shows pinned steps with their home.
+        await until(`document.querySelectorAll('[data-testid="wg-areas"] button[data-area]').length === 2`, 10000);
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="wg-areas"] button[data-area]')].map((b) => b.dataset.area)`,
+          ),
+          ['alpha:api', 'beta:ui'],
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-areas"]').innerText`),
+          /Invented API[\s\S]*1[\s\S]*1[\s\S]*2 h/,
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-areas"]').innerText`),
+          /invented area problem/,
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-now"]').innerText`),
+          /F-003-T01[\s\S]*beta:ui/,
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 1`, 10000);
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').getAttribute('aria-pressed')`,
+          ),
+          'true',
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 3`, 10000);
 
         // Goal filter ("time to reach goal").
         await evaluate(
