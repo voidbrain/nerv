@@ -112,7 +112,7 @@ test(
         ).json();
         await page('Page.navigate', { url: origin + '/full#code=' + login.code });
         await until(`document.querySelectorAll('nerv-modules-panel [data-key]').length === 4`, 30000);
-        await until(`!!document.querySelector('nerv-live-index-card h3')`, 30000);
+        await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-graph"]')`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
 
         // Plain voice: one row per module, FPV under FPVBuddy, each on, reachable, with its tools.
