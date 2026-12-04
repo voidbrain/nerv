@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-213-T01",
+  "parent": "B-213",
+  "title": "Each area keeps one colour of its own, shown in the areas panel too",
+  "goal": "An area's colour names it: one area, one colour, the same everywhere",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"card panel color is area. but then area should have the same color. how many areas rn and how many colors? duplications? (ok if no, evaluate larger to use like done in graphs)\"",
+    "Scheme, owner-amended 2026-12-04 (Owner 2026-12-04 in chat: \"what if colored zone includes project icon, so name / icon can be removed from title line. same area in different projects keep the same color\"): the card's coloured edge widens into a zone that holds the project icon, and the title line drops the project name and icon (room for the ID, hours and start); the colour follows the area ID, so the same area in different projects keeps the same colour (35 distinct area IDs among the 44 areas: maintenance in 6 projects, bricks-adoption in 3, live-index-migration and grover-alerts in 2); colours come from the Bricks chart palette without the state colours (the state dot keeps --ok and --warn), with a pattern in the zone as the second channel past the palette, so every area ID looks different (6 colours by 6 patterns, 36 looks for 35 IDs; a 37th area reuses one and is named in the areas panel); the assignment is stable: by the area IDs' first place in the solution area order, never by the queue",
+    "The areas panel shows each area's colour and pattern beside its name (F-164-T40); the project's name stays the icon's tooltip and accessible name; built in Bricks first (bricks:F-017-T12), then NERV passes the areas; failing tests first; axe clean",
+    "Owner 2026-12-04 in chat: \"icon on colored band of areas too\": in the areas panel each area shows the same coloured band with its pattern and the project icon as its cards, beside its name",
+    "Owner 2026-12-04 in chat: \"Graph and Tree are visualiations of same thing, list is the list of owner todo. at least that's what i see. should not be mixed. icon on colored area instead of title here too, will be draggable?\": the list rows (the owner's to-do) carry the same coloured area zone with the project icon, and drop the project name from the row (its name stays for screen readers and on hover)"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-213.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1026,
+      "note": "area band in the panel recorded"
+    }
+  ]
+}

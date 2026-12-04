@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-207-T01",
+  "parent": "B-207",
+  "title": "Make the phone-width browser test wait for the start page reliably",
+  "goal": "test/mobile-viewport.browser.mjs passes every run on an unchanged commit",
+  "status": "implemented",
+  "acceptance": [
+    "The cause is found and named in the record before the fix",
+    "10 local runs in a row pass; the B-182 assertions are unchanged",
+    "Evidence: the timeouts named in B-207 (they do not reproduce on demand every time, so the runs are the failing evidence)",
+    "Cause, 2026-12-04: since B-195 a signed-in tab keeps its dashboard session in sessionStorage, so after the first width signed the tab in on /full, \"/ signed out\" restored that session; it passed only when the server had already dropped the old session after the loop's many sign-ins, which depended on timing. Fix: the test clears the tab's sessionStorage before the signed-out check; the assertions are unchanged; 10 runs in a row passed locally"
+  ],
+  "resources": [
+    "test/**",
+    "web/src/**",
+    "docs/work/records/B-207.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1017,
+      "note": "fix"
+    }
+  ]
+}

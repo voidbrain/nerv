@@ -101,7 +101,7 @@ test(
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
-          await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-order"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-order"]'));
           await until(`document.querySelectorAll('nerv-sortable-list li[data-item-id]').length === 3`, 30000);
@@ -146,6 +146,35 @@ test(
           5000,
         );
         assert.deepEqual(await evaluate(rows()), ['alpha:F-001', 'beta:F-002', 'alpha:F-003']);
+
+        // B-206 (owner 2026-12-04, "object behind blinks"): quick moves inside one slot, while the passed row is still
+        // sliding, must not flip the gap back and forth; a placeholder the size of the dragged row marks the landing.
+        const liBox = (id) =>
+          evaluate(
+            `JSON.stringify(document.querySelector('nerv-sortable-list li[data-item-id="${id}"]').getBoundingClientRect())`,
+          ).then((j) => JSON.parse(j));
+        const dragged = await liBox('alpha:F-001');
+        const beta = await liBox('beta:F-002');
+        const justPast = beta.top + beta.height / 2 + 3;
+        await evaluate(
+          `(() => { window.__b206 = 0; new MutationObserver((m) => { window.__b206 += m.length; }).observe(document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]'), { attributes: true, attributeFilter: ['style'] }); })()`,
+        );
+        await evaluate(ptr('pointerdown', h1.top + 4));
+        for (let i = 0; i < 8; i++) await evaluate(ptr('pointermove', justPast + (i % 2)));
+        await new Promise((r) => setTimeout(r, 300));
+        assert.equal(await evaluate('window.__b206'), 1, 'the passed row moves once, never back and forth');
+        const holder = await evaluate(
+          `(() => { const p = document.querySelector('nerv-sortable-list .placeholder'); if (!p) return null; const r = p.getBoundingClientRect(); return { top: r.top, height: r.height }; })()`,
+        );
+        assert.ok(holder, 'a placeholder marks where the row lands');
+        assert.ok(Math.abs(holder.height - dragged.height) <= 1, 'the placeholder has the dragged row height');
+        assert.ok(Math.abs(holder.top - (beta.top + beta.height - dragged.height)) <= 2, 'it sits in the landing slot');
+        await evaluate(ptr('pointercancel', justPast));
+        await until(`!document.querySelector('nerv-sortable-list .placeholder')`, 5000);
+        await until(
+          `!document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]').style.transform`,
+          5000,
+        );
 
         // Keyboard grab: Space grabs, ArrowDown moves, Space drops; the live region announces every step.
         await evaluate(key('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle', ' '));

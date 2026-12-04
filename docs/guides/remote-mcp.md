@@ -55,7 +55,7 @@ An unreachable server is reported, not hidden:
 
 ## The coordinator's live index
 
-The coordinator's live index (every project's backlog, rebuilt from git) is an MCP server on the same machine, at `http://127.0.0.1:7380/mcp`. Install and start it first ([its install page](https://github.com/voidbrain/coordinator/blob/main/docs/live-index-install.md)), then register it under the id `coordinator` and grant its four read tools as reads:
+The coordinator's live index (every project's backlog, rebuilt from git) is an MCP server on the same machine, at `http://127.0.0.1:7380/mcp`. Install and start it first ([its install page](https://github.com/voidbrain/coordinator/blob/main/docs/live-index-install.md)), then register it under the id `coordinator` and grant its read tools as reads:
 
 ```bash
 nerv tools add coordinator http://127.0.0.1:7380/mcp
@@ -63,9 +63,10 @@ nerv tools grant coordinator/waiting_on_me
 nerv tools grant coordinator/blocked_by
 nerv tools grant coordinator/record_lookup
 nerv tools grant coordinator/work_graph
+nerv tools grant coordinator/record_document
 ```
 
-The full dashboard (open it with `nerv open full`: typing `/full` in the address bar reloads the page and asks to sign in again) then shows a card with your turn across every project, what each step unblocks, how old the index's snapshot is and the projects it could not read (their work is unknown, not none), each row linked to its source file on GitHub. Switching the card to the Workshop / Work graph view reads `work_graph` (`GET /api/live-index/graph`) to draw the dependency graph in swimlanes with critical path, slack, filters, and the Eva skill-tree skin. The card reads the index through these grants every 5 minutes and on Refresh, and keeps no copy. It uses `waiting_on_me` and `blocked_by` for the Turn list and `work_graph` for the Workshop view; `record_lookup` is for questions in chat. Until the server and grants exist, the card shows the commands still to run; a grant other than `read` is not used; when the index is not running it says so, never that nothing waits.
+The full dashboard (open it with `nerv open full`: typing `/full` in the address bar reloads the page and asks to sign in again) then shows a short status card with a link to the Workshop page (`/workshop`, the one planning page, in the same signed-in app and filling the window). The Workshop's Steps tab is the dependency graph read from `work_graph` (`GET /api/live-index/graph`), with Graph, List and Tree views; Order and Charts are its other tabs. List shows every open step marked for you (decisions, checks, purchases, hardware) in queue order, with its project, step and record IDs, kind, area and your hours; a click opens the task panel, which renders the record and links the step's procedure inside NERV, with Open on GitHub beside it. The card also says how old the index's snapshot is and which projects it could not read (their work is unknown, not none). It reads the index through these grants every 5 minutes and on Refresh, and keeps no copy: `waiting_on_me` for the snapshot's age and the unreadable projects, `work_graph` for the Workshop, `record_document` for the task panel; `blocked_by` and `record_lookup` are for questions in chat. Until the server and grants exist, the card shows the commands still to run; a grant other than `read` is not used; when the index is not running it says so, never that nothing waits.
 
 ## Modules
 

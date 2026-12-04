@@ -1,9 +1,12 @@
 // @ts-check
 // A fake of the coordinator's reorder job (the contract of its tools/reorder.mjs, F-025-T03 + F-026-T05) for NERV's
 // tests (F-025-T05: `--added` places references the order does not list yet, moves `from: null`): `show` prints {ok, refs:[{ref,note}], base}; `propose` prints {ok, content, title, moves, base} or
-// {ok:false, message} and exits 1 on a refusal. Read-only on git, like the real job. Neutral invented data.
+// {ok:false, message} and exits 1 on a refusal. F-164-T26: show-positions / propose-positions (coordinator:F-035-T06,
+// docs/solution-positions.json) and show-areas / propose-areas (coordinator:F-035-T08, docs/solution-areas.json), each
+// base-checked like propose. Read-only on git, like the real job. Neutral invented data.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const START = '<!-- order:start -->';
@@ -13,13 +16,14 @@ const REF = /^[a-z][a-z0-9-]*:[BF]-\d{3}(?:-T\d{2})?$/;
 
 /**
  * @param {string[]} argv
- * @returns {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string, added: string[]} | null}
+ * @returns {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string, added: string[], positionsFile?: string} | null}
  */
 function options(argv) {
   const [command, ...rest] = argv;
-  if (command !== 'show' && command !== 'propose') return null;
+  if (!['show', 'propose', 'show-positions', 'propose-positions', 'show-areas', 'propose-areas'].includes(command))
+    return null;
   const o =
-    /** @type {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string, added: string[]}} */ ({
+    /** @type {{command: string, checkout: string, refs: string[] | null, refsFile: string, base: string | null, depsFile: string, added: string[], positionsFile?: string}} */ ({
       command,
       checkout: process.cwd(),
       refs: null,
@@ -37,6 +41,7 @@ function options(argv) {
     else if (rest[i] === '--base') o.base = value;
     else if (rest[i] === '--deps-file') o.depsFile = resolve(value);
     else if (rest[i] === '--added') o.added = value.split(',').map((s) => s.trim());
+    else if (rest[i] === '--positions-file') o.positionsFile = resolve(value);
     else return null;
     i++;
   }
@@ -49,6 +54,55 @@ if (!o) {
     'Usage: node tools/reorder.mjs (show | propose) [--checkout <dir>] [--refs-file <path>] [--base <hash>] [--deps-file <path>] [--added <a,b>]',
   );
   process.exit(2);
+}
+/** @param {object} r */
+const answer = (r) => {
+  console.log(JSON.stringify(r));
+  process.exit(/** @type {{ok: boolean}} */ (r).ok ? 0 : 1);
+};
+const hash = (/** @type {string} */ text) => createHash('sha256').update(text).digest('hex');
+if (o.command.endsWith('-areas')) {
+  /** @type {{items: {ref: string, note?: string}[]}} */
+  const order = JSON.parse(readFileSync(resolve(o.checkout, 'docs/solution-areas.json'), 'utf8'));
+  /** @param {{ref: string, note?: string}[]} items */
+  const layout = (items) =>
+    `{\n  "items": [\n${items.map(({ ref, note }) => `    { "ref": ${JSON.stringify(ref)}${note ? `, "note": ${JSON.stringify(note)}` : ''} }`).join(',\n')}\n  ]\n}\n`;
+  const base = hash(layout(order.items));
+  if (o.command === 'show-areas')
+    answer({ ok: true, items: order.items.map(({ ref, note }) => ({ ref, note: note ?? '' })), base });
+  if (o.base !== base) answer({ ok: false, message: 'the area order changed since the card loaded it; reload it and try again' });
+  /** @type {string[]} */
+  const refs = JSON.parse(readFileSync(o.refsFile, 'utf8'));
+  const at = new Map(order.items.map((i, k) => [i.ref, k + 1]));
+  for (const ref of refs) if (!at.has(ref)) answer({ ok: false, message: `unknown area ${ref} in the proposed order` });
+  const missing = order.items.find((i) => !refs.includes(i.ref));
+  if (missing) answer({ ok: false, message: `the proposal drops ${missing.ref}; a reorder keeps every area` });
+  const content = layout(refs.map((ref) => /** @type {{ref: string}} */ (order.items.find((i) => i.ref === ref))));
+  const moves = refs.map((ref, i) => ({ ref, from: at.get(ref), to: i + 1 })).filter((m) => m.from !== m.to);
+  answer({
+    ok: true,
+    content,
+    moves,
+    title: moves.length ? `Reorder solution areas: ${moves.map((m) => `${m.ref} ${m.from}→${m.to}`).join(', ')}` : null,
+    base: hash(content),
+  });
+}
+if (o.command.endsWith('-positions')) {
+  const file = resolve(o.checkout, 'docs/solution-positions.json');
+  /** @param {{now: string[], areas: Record<string, string[]>}} p */
+  const layout = ({ now, areas }) => JSON.stringify({ now, areas }, null, 2) + '\n';
+  const current = JSON.parse(existsSync(file) ? readFileSync(file, 'utf8') : '{"now": [], "areas": {}}');
+  const base = hash(layout(current));
+  if (o.command === 'show-positions') answer({ ok: true, now: current.now, areas: current.areas, base });
+  if (o.base !== base) answer({ ok: false, message: 'the positions changed since the card loaded it; reload them and try again' });
+  const proposal = JSON.parse(readFileSync(/** @type {string} */ (o.positionsFile), 'utf8'));
+  const areaRefs = JSON.parse(readFileSync(resolve(o.checkout, 'docs/solution-areas.json'), 'utf8')).items.map(
+    (/** @type {{ref: string}} */ i) => i.ref,
+  );
+  for (const area of Object.keys(proposal.areas))
+    if (!areaRefs.includes(area)) answer({ ok: false, message: `${area} is not in docs/solution-areas.json` });
+  const content = layout(proposal);
+  answer({ ok: true, content, base: hash(content), title: 'Reorder solution positions and Now pins' });
 }
 const manifest = JSON.parse(readFileSync(resolve(o.checkout, '.solution.json'), 'utf8'));
 const content = readFileSync(resolve(o.checkout, manifest.order ?? 'docs/solution-order.md'), 'utf8').replace(

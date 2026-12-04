@@ -14,7 +14,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
-import { readLiveIndex, readLiveIndexGraph, readLiveIndexRecord } from '../src/runtime-tools.ts';
+import { readLiveIndex, readLiveIndexAreas, readLiveIndexGraph, readLiveIndexRecord } from '../src/runtime-tools.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
@@ -36,6 +36,12 @@ const TOOLS = [
     name: 'blocked_by',
     description: 'Blocked items.',
     inputSchema: { type: 'object', properties: { ref: STR } },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'solution_areas',
+    description: 'Areas across repositories in the solution area order.',
+    inputSchema: { type: 'object', properties: {} },
     annotations: READ_ONLY,
   },
   {
@@ -72,6 +78,7 @@ const GRAPH = {
       title: 'Finished foundation',
       lane: 'agent',
       runner: 'agent',
+      area: 'api',
       areas: ['api'],
       ownerKind: null,
       remainingHours: 0,
@@ -99,6 +106,7 @@ const GRAPH = {
       title: 'Build endpoint',
       lane: 'agent',
       runner: 'agent',
+      area: 'api',
       areas: ['api', 'work-graph'],
       ownerKind: null,
       remainingHours: 2,
@@ -147,6 +155,10 @@ const GRAPH = {
     {
       id: 'beta:F-003-T01',
       repo: 'beta',
+      // F-164-T25: pinned in the Now lane (coordinator:F-035-T06), home area ui.
+      area: 'ui',
+      pinned: true,
+      placement: 1,
       stepId: 'F-003-T01',
       parent: 'F-003',
       kind: 'step',
@@ -217,6 +229,18 @@ function fakeIndex() {
             truncated: args.ref === 'alpha:F-001',
             source: src('alpha', 'docs/work/records/F-001.md'),
           },
+        };
+      } else if (name === 'solution_areas') {
+        a = {
+          version: 1,
+          snapshot: SNAPSHOT,
+          unknown: [],
+          items: [
+            { rank: 1, ref: 'alpha:api', known: true, title: 'Invented API', done: 1, open: 1, hoursLeft: 2 },
+            { rank: 2, ref: 'beta:ui', known: true, title: 'Invented UI', done: 0, open: 2, hoursLeft: 3.5 },
+          ],
+          unordered: [],
+          problems: ['alpha: invented area problem'],
         };
       } else if (name === 'work_graph') {
         let nodes = GRAPH.nodes;
@@ -300,6 +324,7 @@ test(
       liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
       liveIndexRecord: (ref) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
+      liveIndexAreas: () => readLiveIndexAreas({ home, toolsProcess: () => tools }),
     });
     const token = 't'.repeat(32);
     const api = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -316,7 +341,7 @@ test(
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
-        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
 
@@ -330,7 +355,68 @@ test(
         );
         await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
-        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false });
+        // The switch changes the view at once; the service stores it when the PUT lands.
+        for (let i = 0; i < 100 && !store.workshopViews().get().showDone; i++)
+          await new Promise((r) => setTimeout(r, 50));
+        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false, hideOthers: false });
+        // B-216: with nothing hovered, focused or selected, a critical-path card has the plain frame: the accent frame
+        // means focus or selection only; "critical" is said in words and by the thicker line.
+        const frames = await evaluate(
+          `(() => { const plain = ':not(.lineage):not(.selected):not(.dim):not(.waits):not(.needs)'; const f = (n) => n && getComputedStyle(n).borderTopColor + ' ' + getComputedStyle(n).boxShadow; return [f(document.querySelector('nerv-work-graph .wg-node.critical' + plain)), f(document.querySelector('nerv-work-graph .wg-node:not(.critical)' + plain))]; })()`,
+        );
+        assert.ok(frames[0] && frames[1], JSON.stringify(frames));
+        assert.equal(frames[0], frames[1], 'a critical card looks like any card until it is focused');
+        // B-218: a one-line and a two-line title leave the top line at the top and the meta line at the bottom of every card.
+        const firstTitle = `document.querySelector('nerv-work-graph .wg-node-box .wg-node-title')`;
+        const shortTitle = await evaluate(`${firstTitle}.textContent`);
+        await evaluate(
+          `${firstTitle}.textContent = 'A title long enough to wrap onto a second line of the card, as real step titles do'`,
+        );
+        const rows = await evaluate(
+          `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node-box')].map((c) => { const top = c.querySelector('.wg-node-top'), title = c.querySelector('.wg-node-title'), meta = c.querySelector('.wg-node-meta'); return [Math.round(title.getBoundingClientRect().height), Math.round(top.getBoundingClientRect().top - c.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().bottom - meta.getBoundingClientRect().bottom)]; }))`,
+        ).then(JSON.parse);
+        assert.ok(
+          new Set(rows.map((r) => r[0])).size > 1,
+          'the fixture has one- and two-line titles: ' + JSON.stringify(rows),
+        );
+        assert.equal(new Set(rows.map((r) => r[1])).size, 1, 'top line: ' + JSON.stringify(rows));
+        assert.equal(new Set(rows.map((r) => r[2])).size, 1, 'meta line: ' + JSON.stringify(rows));
+        await evaluate(`${firstTitle}.textContent = ${JSON.stringify(shortTitle)}`);
+        // F-164-T28: the situation tree. Rows by dependency depth (a prerequisite above its dependent), dependency and
+        // flow lines each with a switch and a legend; arrow keys move along the lines; zoom changes the stage scale.
+        const top = (id) => `document.querySelector('.wg-node[data-node-id="${id}"]').getBoundingClientRect().top`;
+        assert.ok((await evaluate(top('alpha:F-001-T01'))) < (await evaluate(top('alpha:F-001-T02'))));
+        const lines = `document.querySelector('[data-testid="wg-stage"]').dataset.lines`;
+        assert.match(await evaluate(lines), /^[1-9]\d* dependency · 3 flow$/);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-legend"]').innerText`),
+          /Dependency[\s\S]*Flow/,
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').click()`);
+        await until(`/· 0 flow$/.test(${lines})`, 5000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').getAttribute('aria-checked')`),
+          'false',
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+        await until(`${lines} === '0 dependency · 0 flow'`, 5000);
+        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').click()`);
+        await until(`/· 3 flow$/.test(${lines})`, 5000);
+        await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').focus()`);
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`,
+        );
+        assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T02');
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`,
+        );
+        assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
+        await evaluate(`document.querySelector('[data-testid="wg-zoom-in"]').click()`);
+        await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1.25)'`, 5000);
+        await evaluate(`document.querySelector('[data-testid="wg-zoom-reset"]').click()`);
+        await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1)'`, 5000);
+        await evaluate(`document.activeElement?.blur()`);
         // Lineage: focusing a step highlights everything it waits for and everything waiting for it; the rest dims.
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
         await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
@@ -353,9 +439,9 @@ test(
 
         // Simple theme keeps the plain skin.
         assert.equal(await evaluate(`document.querySelector('.wg-root').getAttribute('data-skin')`), 'plain');
-        // F-164: one flow in queue order, the rank on every card (no swimlanes by dependency depth).
+        // F-164-T28 changed the requirement (rows by dependency depth): every card still carries its queue rank.
         assert.deepEqual(
-          await evaluate(`[...document.querySelectorAll('.wg-node .wg-rank')].map(el => el.textContent.trim())`),
+          await evaluate(`[...document.querySelectorAll('.wg-node .wg-rank')].map(el => el.textContent.trim()).sort()`),
           ['1', '2', '3', '4'],
         );
 
@@ -397,6 +483,79 @@ test(
         );
         await until(`!document.querySelector('[data-testid="wg-detail"]')`, 5000);
         assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
+
+        // F-164-T25: the areas panel lists the areas in the solution order with progress and problems; a click
+        // filters the Workshop to that area, the same click clears it. The Now lane shows pinned steps with their home.
+        await until(`document.querySelectorAll('[data-testid="wg-areas"] button[data-area]').length === 2`, 10000);
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="wg-areas"] button[data-area]')].map((b) => b.dataset.area)`,
+          ),
+          ['alpha:api', 'beta:ui'],
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-areas"]').innerText`),
+          /Invented API[\s\S]*1[\s\S]*1[\s\S]*2 h/,
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-areas"]').innerText`),
+          /invented area problem/,
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-now"]').innerText`),
+          /F-003-T01[\s\S]*beta:ui/,
+        );
+        // F-164-T36 (owner 2026-12-04, replaces T25's filter): a click picks the area; every card stays with its
+        // number in the whole queue, the others are dimmed, and the area's cards show their place inside it.
+        const nodeIds = `[...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => n.dataset.nodeId)`;
+        const ranksBefore = await evaluate(
+          `[...document.querySelectorAll('nerv-work-graph .wg-node .wg-rank')].map((r) => r.textContent.trim())`,
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node.outside').length === 2`, 10000);
+        assert.equal((await evaluate(nodeIds)).length, 4);
+        assert.deepEqual(
+          (
+            await evaluate(
+              `[...document.querySelectorAll('nerv-work-graph .wg-node.outside')].map((n) => n.dataset.nodeId)`,
+            )
+          ).sort(),
+          ['beta:F-002-T01', 'beta:F-003-T01'],
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('nerv-work-graph .wg-node .wg-rank')].map((r) => r.textContent.trim())`,
+          ),
+          ranksBefore,
+        );
+        // B-209: the finished step comes after the open one, so the open step is first in its area.
+        assert.deepEqual(
+          JSON.parse(
+            await evaluate(
+              `JSON.stringify(Object.fromEntries([...document.querySelectorAll('nerv-work-graph .wg-node:not(.outside)')].map((n) => [n.dataset.nodeId, n.querySelector('.wg-area-pos')?.textContent.trim()])))`,
+            ),
+          ),
+          { 'alpha:F-001-T02': '#1 in this area', 'alpha:F-001-T01': '#2 in this area' },
+        );
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').getAttribute('aria-pressed')`,
+          ),
+          'true',
+        );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with an area picked and the others dimmed');
+        // The Dim / Hide switch (kept server-side): Hide leaves only the area's cards, numbers unchanged.
+        await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').click()`);
+        await until(`JSON.stringify(${nodeIds}) === '["alpha:F-001-T01","alpha:F-001-T02"]'`, 10000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').getAttribute('aria-checked')`),
+          'true',
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node.outside').length === 0`, 10000);
+        assert.equal((await evaluate(nodeIds)).length, 4);
 
         // Goal filter ("time to reach goal").
         await evaluate(
@@ -700,7 +859,7 @@ test(
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
-        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
 
@@ -744,6 +903,21 @@ test(
           await evaluate(`(document.querySelector('[data-testid="wg-status"]')?.innerText || '').trim()`),
           '',
           'no error status: the graph rendered',
+        );
+        // B-217: the line canvas covers only what can be seen (it was the whole 22,000 px stage, redrawn on every
+        // hover); scrolled to the end, it follows and still draws the lines there.
+        const canvas = `document.querySelector('nerv-work-graph canvas')`;
+        assert.ok(
+          await evaluate(`${canvas}.height <= innerHeight + 1000 && ${canvas}.width <= innerWidth + 1000`),
+          await evaluate(`${canvas}.width + 'x' + ${canvas}.height`),
+        );
+        await evaluate(
+          `(() => { const v = document.querySelector('[data-testid="wg-view"]'); v.scrollTop = v.scrollHeight; scrollTo(0, document.body.scrollHeight); })()`,
+        );
+        await until(`${canvas}.offsetTop > 2000`, 5000);
+        await until(
+          `(() => { const c = ${canvas}; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()`,
+          5000,
         );
 
         // Axe on the card in Simple dark.

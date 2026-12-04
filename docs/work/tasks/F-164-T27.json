@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Rename, add and remove areas; move a step to another area",
   "goal": "The owner edits the areas from the Workshop",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From the panel: rename, add, remove an area; dropping a step into another area asks \"move to area X?\" and retags it; each through the coordinator area-edit job as a reviewed PR in the owning repository, behind an Orange card",
     "Owner 2026-12-03 (\"ok\"): option B with a Now lane: a drag within an area changes the place inside it and travels with the area; a drag into another area retags the step after a \"move to area X?\" confirmation; a drag above every area pins it in Now, keeping its home area (progress and label); out of Now returns it to its old place; ranks recomputed: Now, then area by area",
-    "Tests committed failing first"
+    "Tests committed failing first",
+    "Built 2026-12-04: the edits sit in the arrange mode (𖣂 nerv:F-164-T26); a title rename only (an id rename stays a job option, not offered); a pinned step dropped below the line of another area of its repository asks \"Move X to area Y?\"; each edit is one Orange card, not drafted"
   ],
   "dependsOn": [
     "F-164-T25",
@@ -54,6 +55,10 @@
     {
       "pr": 972,
       "note": "Planned"
+    },
+    {
+      "pr": 1009,
+      "note": "Area edits"
     }
   ]
 }

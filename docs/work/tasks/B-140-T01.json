@@ -4,13 +4,14 @@
   "parent": "B-140",
   "title": "Give the update check's network git commands their own budget, retry a failed fetch, name the command in a timeout",
   "goal": "A slow remote no longer makes \"Update now\" refuse with \"Update check timed out.\"",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "fetch and ls-remote run with a 60 s budget, local git commands with 15 s",
     "A failed git fetch is retried once; other commands run once",
     "A timeout names the command and the budget, e.g. \"git fetch from origin did not finish within 60 s.\"",
     "lifecycleGit retries a failed fetch once and names the command in a timeout",
-    "Safety checks unchanged: no credential prompt, bounded output, SHA validation, sanitized reason"
+    "Safety checks unchanged: no credential prompt, bounded output, SHA validation, sanitized reason",
+    "B-202-T01 sweep 2026-12-04: closed on #765 merged, CI green on cdce051c; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-25 when opened: one runner, one wrapper, three tests. Not a measurement.",
-    "reviewed": "2026-11-25",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25 when opened: one runner, one wrapper, three tests. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

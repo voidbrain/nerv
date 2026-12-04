@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "B-206-T01",
+  "parent": "B-206",
+  "title": "Drop placeholder the size of the dragged row; rows behind stop blinking",
+  "goal": "The owner sees where the row lands, with no flashing",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-04: \"object behind blinks. what about creating projection of \\\"to be dropped\\\" obj for its volume?\"",
+    "A placeholder with the dragged row height and the STYLE-GUIDE drop tokens sits at the drop position; the other rows move only when the target slot changes, not on every pointer move; reduced motion respected",
+    "A browser test committed failing first (rows do not change transform between pointer moves inside one slot); axe clean in Simple and Eva, dark and light; keyboard and touch reordering unchanged"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/sortable-list.ts",
+    "web/src/styles.css",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/B-206.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "angular",
+    "css",
+    "browser-testing",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1001,
+      "note": "recorded"
+    },
+    {
+      "pr": 1004,
+      "note": "Implemented"
+    }
+  ]
+}

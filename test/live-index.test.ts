@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { liveIndexAgeMinutes, readLiveIndexAnswer, type LiveIndexView } from '../src/live-index.ts';
 import type { SolutionOrderView } from '../src/solution-order.ts';
+import type { LiveIndexAreasView } from '../src/workshop-areas.ts';
+import type { LiveIndexRunwayView } from '../src/workshop-runway.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
 const REF = { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'] };
@@ -35,6 +37,18 @@ const TOOLS = [
     annotations: READ_ONLY,
   },
   {
+    name: 'solution_areas',
+    description: 'Areas across repositories in the solution area order.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'runway',
+    description: 'Agent runway per repository.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: READ_ONLY,
+  },
+  {
     name: 'rebuild_now',
     description: 'Rebuilds the cache.',
     inputSchema: { type: 'object', properties: {} },
@@ -42,6 +56,50 @@ const TOOLS = [
   },
 ];
 const SNAPSHOT = '2026-03-02T10:00:00.000Z';
+// F-164-T25: the areas as coordinator:F-035-T02 serves them (invented).
+const RUNWAY = {
+  runway: [
+    {
+      repo: 'alpha',
+      agentHours: 3.5,
+      atLeast: true,
+      unestimated: ['alpha:F-001-T03'],
+      blocks: [{ kind: 'owner', id: 'alpha:F-001-T09' }],
+      unblockOwnerHours: 0.5,
+    },
+  ],
+  nothingToDo: [{ repo: 'beta', why: 'every agent step is blocked: owner step' }],
+};
+const AREA_ITEMS = [
+  {
+    rank: 1,
+    ref: 'beta:core',
+    repo: 'beta',
+    id: 'core',
+    known: true,
+    title: 'Beta core',
+    scope: '',
+    acceptance: '',
+    note: 'first',
+    done: 2,
+    open: 3,
+    hoursLeft: 4.5,
+  },
+  {
+    rank: 2,
+    ref: 'alpha:ghost',
+    repo: 'alpha',
+    id: 'ghost',
+    known: false,
+    title: null,
+    scope: '',
+    acceptance: '',
+    note: '',
+    done: 0,
+    open: 0,
+    hoursLeft: 0,
+  },
+];
 // F-164-T15: the order as the index serves it (coordinator:F-032-T05 adds base).
 const ORDER_BASE = 'b'.repeat(64);
 const ORDER_ITEMS = [
@@ -148,7 +206,11 @@ async function fakeIndex() {
             ? { ...head, ref: args.ref, items: args.ref === 'alpha:F-000-T01' ? [blocked] : [] }
             : name === 'solution_order'
               ? { ...head, items: ORDER_ITEMS, base: ORDER_BASE, problem: null, source: null }
-              : { ...head, ref: args.ref, item: null, steps: [] };
+              : name === 'solution_areas'
+                ? { ...head, items: AREA_ITEMS, unordered: [], problems: ['alpha: docs/areas.json: invented problem'] }
+                : name === 'runway'
+                  ? { ...head, ...RUNWAY }
+                  : { ...head, ref: args.ref, item: null, steps: [] };
       json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
     })();
   });
@@ -164,7 +226,7 @@ async function fakeIndex() {
   };
 }
 
-test('an answer is read only in the contract version it knows, with safe links only', () => {
+test('an answer is read only in the contract version it knows', () => {
   assert.throws(() => readLiveIndexAnswer({ version: 2, snapshot: SNAPSHOT, unknown: [] }), /version 2/);
   assert.throws(() => readLiveIndexAnswer('not an answer'), /not a live index answer/);
   const a = readLiveIndexAnswer({
@@ -173,10 +235,7 @@ test('an answer is read only in the contract version it knows, with safe links o
     unknown: [{ repo: 'gamma', message: 'gone' }],
     steps: turn,
   });
-  assert.deepEqual(a.unknown, [{ repo: 'gamma', reason: 'gone' }]);
-  assert.equal(a.items.length, 40);
-  assert.equal(a.items[0]!.url, 'https://github.com/example/alpha/blob/abc123/docs/BACKLOG.md');
-  assert.equal(a.items[1]!.url, null, 'a link that is not on GitHub is dropped');
+  assert.deepEqual(a, { snapshot: SNAPSHOT, unknown: [{ repo: 'gamma', reason: 'gone' }] });
   assert.equal(liveIndexAgeMinutes(SNAPSHOT, Date.parse(SNAPSHOT) + 7 * 60_000 + 30_000), 7);
   assert.equal(liveIndexAgeMinutes(null, Date.now()), null);
 });
@@ -222,55 +281,35 @@ test(
         commands: [
           'nerv tools add coordinator http://127.0.0.1:7380/mcp',
           'nerv tools grant coordinator/waiting_on_me',
-          'nerv tools grant coordinator/blocked_by',
         ],
       });
       assert.equal(idx.state.calls.length, 0);
 
-      // Registered and one read granted: only the missing grant is asked for.
+      // Registered: only the missing grant is asked for. F-164-T23: the card's status needs waiting_on_me alone; the
+      // owner's steps are the Workshop's List view, read from work_graph.
       assert.equal((await cli('tools', 'add', 'coordinator', idx.url)).status, 0);
-      assert.equal((await cli('tools', 'grant', 'coordinator/waiting_on_me')).status, 0);
-      assert.deepEqual(await card(), { state: 'not-set-up', commands: ['nerv tools grant coordinator/blocked_by'] });
+      assert.deepEqual(await card(), { state: 'not-set-up', commands: ['nerv tools grant coordinator/waiting_on_me'] });
       // A tool that writes cannot be granted as a read.
       assert.match((await cli('tools', 'grant', 'coordinator/rebuild_now')).stderr, /cannot be granted as a read/);
       // A read tool granted as anything but a read is not used by the card.
-      assert.equal((await cli('tools', 'grant', 'coordinator/blocked_by', '--effect', 'write-external')).status, 0);
+      assert.equal((await cli('tools', 'grant', 'coordinator/waiting_on_me', '--effect', 'write-external')).status, 0);
       const wrong = await card();
       assert.equal(wrong.state, 'failed');
-      assert.match(wrong.state === 'failed' ? wrong.reason : '', /blocked_by is granted as write-external/);
+      assert.match(wrong.state === 'failed' ? wrong.reason : '', /waiting_on_me is granted as write-external/);
       assert.equal(idx.state.calls.length, 0, 'nothing is called through a grant that is not a read');
-      assert.equal((await cli('tools', 'revoke', 'coordinator/blocked_by')).status, 0);
-      assert.equal((await cli('tools', 'grant', 'coordinator/blocked_by')).status, 0);
+      assert.equal((await cli('tools', 'revoke', 'coordinator/waiting_on_me')).status, 0);
+      assert.equal((await cli('tools', 'grant', 'coordinator/waiting_on_me')).status, 0);
       assert.equal((await cli('tools', 'grant', 'coordinator/record_lookup')).status, 0);
 
-      // Ready: every owner step, read from the structured answer (its text is far past 8000 characters).
+      // Ready: the status, read from the structured answer (its text is far past 8000 characters).
       const ready = await card();
       assert.equal(ready.state, 'ready', JSON.stringify(ready));
       if (ready.state !== 'ready') return;
       assert.equal(ready.snapshot, SNAPSHOT);
       assert.equal(ready.screen, idx.url.replace(/mcp$/, ''));
       assert.deepEqual(ready.unknown, [{ repo: 'gamma', reason: 'no BACKLOG.md' }]);
-      assert.equal(ready.turn.length, 40);
-      assert.deepEqual(ready.turn[0], {
-        key: 'alpha:F-000-T01',
-        repo: 'alpha',
-        title: 'Choose the paint colour',
-        ownerKind: 'decision',
-        url: 'https://github.com/example/alpha/blob/abc123/docs/BACKLOG.md',
-        blocks: [
-          {
-            key: 'beta:F-010',
-            repo: 'beta',
-            title: 'Paint the hall',
-            url: 'https://github.com/example/beta/blob/abc123/docs/BACKLOG.md',
-          },
-        ],
-      });
-      assert.deepEqual(ready.turn[1]!.blocks, []);
-      assert.ok(
-        idx.state.calls.some((c) => c.name === 'blocked_by' && c.args.ref === 'alpha:F-000-T01'),
-        'blocked_by is asked for each owner step',
-      );
+      assert.deepEqual(Object.keys(ready).sort(), ['screen', 'snapshot', 'state', 'unknown']);
+      assert.ok(!idx.state.calls.some((c) => c.name === 'blocked_by'), 'the card no longer asks blocked_by');
 
       // A contract version this NERV does not know is refused, never shown half-read.
       idx.state.version = 2;
@@ -300,6 +339,64 @@ test(
           { ref: 'alpha:F-000-T01', note: '' },
         ],
         base: ORDER_BASE,
+      });
+
+      // F-164-T25: the areas panel reads solution_areas through its own read grant.
+      const areas = async () => {
+        const res = await fetch(`http://127.0.0.1:${port}/api/live-index/areas`, {
+          headers: { authorization: 'Bearer ' + token },
+        });
+        assert.equal(res.status, 200);
+        return (await res.json()) as LiveIndexAreasView;
+      };
+      assert.deepEqual(await areas(), {
+        state: 'not-set-up',
+        commands: ['nerv tools grant coordinator/solution_areas'],
+      });
+      assert.equal((await cli('tools', 'grant', 'coordinator/solution_areas')).status, 0);
+      assert.deepEqual(await areas(), {
+        state: 'ready',
+        areas: [
+          {
+            rank: 1,
+            ref: 'beta:core',
+            repo: 'beta',
+            id: 'core',
+            title: 'Beta core',
+            known: true,
+            done: 2,
+            open: 3,
+            hoursLeft: 4.5,
+          },
+          {
+            rank: 2,
+            ref: 'alpha:ghost',
+            repo: 'alpha',
+            id: 'ghost',
+            title: 'ghost',
+            known: false,
+            done: 0,
+            open: 0,
+            hoursLeft: 0,
+          },
+        ],
+        problems: ['alpha: docs/areas.json: invented problem'],
+      });
+
+      // F-164-T31: the runway panel reads the coordinator's runway through its own read grant.
+      const runway = async () => {
+        const res = await fetch(`http://127.0.0.1:${port}/api/live-index/runway`, {
+          headers: { authorization: 'Bearer ' + token },
+        });
+        assert.equal(res.status, 200);
+        return (await res.json()) as LiveIndexRunwayView;
+      };
+      assert.deepEqual(await runway(), { state: 'not-set-up', commands: ['nerv tools grant coordinator/runway'] });
+      assert.equal((await cli('tools', 'grant', 'coordinator/runway')).status, 0);
+      assert.deepEqual(await runway(), {
+        state: 'ready',
+        ...RUNWAY,
+        unknown: [{ repo: 'gamma', reason: 'no BACKLOG.md' }],
       });
 
       // The index stops: the card says it is not running, never that nothing waits.

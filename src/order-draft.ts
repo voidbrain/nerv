@@ -6,6 +6,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { parseReorderRequest } from './solution-order.ts';
 import type { OrderDraft } from './workshop-order.ts';
+import { parsePositionsRequest, type PositionsRequest } from './workshop-positions.ts';
 
 export const ORDER_DRAFT_SCHEMA = `CREATE TABLE IF NOT EXISTS workshop_order_draft(
   id INTEGER PRIMARY KEY CHECK(id = 1),
@@ -72,10 +73,44 @@ export class OrderDraftStore {
   }
 }
 
+/** F-164-T26: the positions draft (Now pins, area positions, area order), like the order draft: one row, dropped after commit. */
+export class PositionsDraftStore {
+  private readonly db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS workshop_positions_draft(id INTEGER PRIMARY KEY CHECK(id = 1), request TEXT NOT NULL, updated TEXT NOT NULL)',
+    );
+  }
+
+  get(): { request: PositionsRequest; updated: string } | null {
+    const row = this.db.prepare('SELECT request, updated FROM workshop_positions_draft WHERE id = 1').get() as
+      { request: string; updated: string } | undefined;
+    return row ? { request: JSON.parse(row.request) as PositionsRequest, updated: row.updated } : null;
+  }
+
+  save(input: unknown, now = new Date()): { request: PositionsRequest; updated: string } {
+    const request = parsePositionsRequest(input);
+    this.db
+      .prepare(
+        'INSERT INTO workshop_positions_draft(id, request, updated) VALUES(1, ?, ?) ' +
+          'ON CONFLICT(id) DO UPDATE SET request = excluded.request, updated = excluded.updated',
+      )
+      .run(JSON.stringify(request), now.toISOString());
+    return this.get()!;
+  }
+
+  drop(): void {
+    this.db.prepare('DELETE FROM workshop_positions_draft WHERE id = 1').run();
+  }
+}
+
 /** F-164: the Workshop's view settings, shared between the Mac and the phone (server-side, not a source of truth). */
 export interface WorkshopViews {
   showDone: boolean;
   expanded: boolean;
+  /** F-164-T36: with an area picked, hide the other areas' cards instead of dimming them. */
+  hideOthers: boolean;
 }
 
 export class WorkshopViewStore {
@@ -88,10 +123,15 @@ export class WorkshopViewStore {
   get(): WorkshopViews {
     const row = this.db.prepare('SELECT settings FROM workshop_views WHERE id = 1').get() as
       { settings: string } | undefined;
-    return { showDone: false, expanded: false, ...(row ? (JSON.parse(row.settings) as Partial<WorkshopViews>) : {}) };
+    return {
+      showDone: false,
+      expanded: false,
+      hideOthers: false,
+      ...(row ? (JSON.parse(row.settings) as Partial<WorkshopViews>) : {}),
+    };
   }
 
-  /** Merges a change: only `showDone` and `expanded`, each a boolean. */
+  /** Merges a change: only `showDone`, `expanded` and `hideOthers`, each a boolean. */
   save(input: unknown): WorkshopViews {
     const v = input as Record<string, unknown> | null;
     if (
@@ -99,9 +139,11 @@ export class WorkshopViewStore {
       typeof v !== 'object' ||
       Array.isArray(v) ||
       !Object.keys(v).length ||
-      Object.entries(v).some(([k, val]) => !['showDone', 'expanded'].includes(k) || typeof val !== 'boolean')
+      Object.entries(v).some(
+        ([k, val]) => !['showDone', 'expanded', 'hideOthers'].includes(k) || typeof val !== 'boolean',
+      )
     )
-      throw new Error('Workshop views take showDone and expanded, each true or false.');
+      throw new Error('Workshop views take showDone, expanded and hideOthers, each true or false.');
     const next = { ...this.get(), ...(v as Partial<WorkshopViews>) };
     this.db
       .prepare(

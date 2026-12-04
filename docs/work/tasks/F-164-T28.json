@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "Situation tree: all open work in one vertical layered layout, flow and dependency lines",
   "goal": "See the whole situation at once, top to bottom in doing order",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Replaces the Graph view's grid layout: every open step of every project at once (goal and area filters optional), in rows by dependency depth, top = what can start now, bottom = goals; nodes in a row sit side by side where there is room",
     "Two kinds of line, each switchable: dependency lines (prerequisite to dependent) and flow lines (the solution order, next to next), drawn differently and explained in a legend",
     "Compact one-line nodes (B-203 format), area colour labels, zoom and pan, click opens the side panel; keyboard moves between nodes along the lines",
     "Owner 2026-12-03 (\"Flow a Where a\", \"maybe we can dinamically switch btwn tree, matrix, maybe masonry, where dimensions are steps? time? other?\", \"flow lines and dependencies lines\")",
-    "Tests committed failing first; axe clean; phone width; a browser test covers both line kinds"
+    "Tests committed failing first; axe clean; phone width; a browser test covers both line kinds",
+    "Built 2026-12-04: rows by depth among the shown steps (Show done and the area pick as before), as many cards per row as the canvas has room for; a cycle never hangs the layout; flow lines dashed in the muted token; area colours from theme tokens (eva00–03, info, ok, warn) on each card's leading edge; pan by scrolling the canvas; the line switches and zoom are per page, not stored (the stored layout choice is F-164-T29)"
   ],
   "dependsOn": [
     "B-203-T01"
@@ -55,6 +56,10 @@
     {
       "pr": 976,
       "note": "Planned"
+    },
+    {
+      "pr": 1010,
+      "note": "Situation tree"
     }
   ]
 }

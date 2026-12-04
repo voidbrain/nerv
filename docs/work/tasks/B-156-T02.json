@@ -4,10 +4,11 @@
   "parent": "B-156",
   "title": "Scheduled runs in their own concurrency group",
   "goal": "ci.yml gives a scheduled run its own group",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A scheduled run's group is CI-schedule",
-    "Superseded PR heads are still cancelled"
+    "Superseded PR heads are still cancelled",
+    "B-202-T01 sweep 2026-12-04: closed on #805 merged, CI green on 457a5afc; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "B-156-T01"
@@ -33,8 +34,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: 0.25 h agent. Implemented the same day; PR #805 CI run 45801615629 passed. Remaining: the 2026-11-30 scheduled run.",
-    "reviewed": "2026-11-26",
+    "basis": "Estimated 2026-11-26: 0.25 h agent. Implemented the same day; PR #805 CI run 45801615629 passed. Remaining: the 2026-11-30 scheduled run. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
     "agentHours": 0,
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25

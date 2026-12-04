@@ -23,10 +23,22 @@ export interface RankedNode {
 }
 
 /** The order item a node belongs to: the node itself when listed on its own, else its record when listed. */
-export function orderItemOf(node: { id: string; parent: string | null }, items: ReadonlySet<string>): string | null {
+export function orderItemOf(
+  node: { id: string; parent: string | null; repo?: string },
+  items: ReadonlySet<string>,
+): string | null {
   if (items.has(node.id)) return node.id;
-  if (node.parent && items.has(node.parent)) return node.parent;
+  const record = recordRef(node);
+  if (record && items.has(record)) return record;
   return null;
+}
+
+/** B-205: a node's record as the order names it, "repo:F-001"; the live work_graph gives the parent without the repo. */
+function recordRef(node: { id: string; parent: string | null; repo?: string }): string | null {
+  if (!node.parent) return null;
+  if (node.parent.includes(':')) return node.parent;
+  const repo = node.repo ?? node.id.slice(0, node.id.indexOf(':'));
+  return repo ? `${repo}:${node.parent}` : node.parent;
 }
 
 /**
@@ -194,7 +206,7 @@ export function unrankedRecords(
   const byRecord = new Map<string, UnrankedRecord>();
   for (const node of nodes) {
     if (node.state === 'done' || orderItemOf(node, items) !== null) continue;
-    const ref = node.parent ?? node.id;
+    const ref = recordRef(node) ?? node.id;
     const entry = byRecord.get(ref) ?? { ref, steps: 0, hours: 0 };
     entry.steps += 1;
     entry.hours += node.remainingHours ?? 0;
@@ -211,4 +223,20 @@ export function unrankedRecords(
 export function newlyRanked(draft: readonly string[], committed: readonly string[]): string[] {
   const have = new Set(committed);
   return draft.filter((ref) => !have.has(ref));
+}
+
+/**
+ * B-209: the queue every view numbers: the coordinator's placement (coordinator:F-035-T06: Now pins, then area by
+ * area in the area order, each area by its positions). Null when the coordinator serves no placement (a cache from
+ * before F-035-T06), so the old solution order stays in use there. Finished steps come last, so the open steps are
+ * numbered without gaps.
+ */
+export function placedIds(nodes: readonly { id: string; placement: number | null; state: string }[]): string[] | null {
+  if (!nodes.some((n) => n.placement !== null)) return null;
+  const done = (n: { state: string }) => (n.state === 'done' ? 1 : 0);
+  return [...nodes]
+    .sort(
+      (a, b) => done(a) - done(b) || (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id),
+    )
+    .map((n) => n.id);
 }

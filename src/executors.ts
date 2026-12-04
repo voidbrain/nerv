@@ -6,7 +6,9 @@ import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
 import { pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
-import { openReorderPr } from './solution-order-job.ts';
+import { openAreaEditPrs, openPositionsPr, openReorderPr } from './solution-order-job.ts';
+import { parseAreaEditRequest } from './area-edit.ts';
+import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
@@ -173,6 +175,10 @@ export const builtinTools: Tool[] = [
   { name: 'coding.push_pr', effect: 'write-external' },
   // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
   { name: 'solution.reorder_pr', effect: 'write-external' },
+  // F-164-T26: the positions and area order PR, Orange like the reorder PR; it never merges.
+  { name: 'solution.positions_pr', effect: 'write-external' },
+  // F-164-T27: an area edit's PRs (one per repository touched), Orange like the reorder PR; they never merge.
+  { name: 'solution.area_edit_pr', effect: 'write-external' },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -268,6 +274,8 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'desktop.replay': 'agency',
   'coding.push_pr': 'agency',
   'solution.reorder_pr': 'agency',
+  'solution.positions_pr': 'agency',
+  'solution.area_edit_pr': 'agency',
   'coding.start_job': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
@@ -603,6 +611,20 @@ const rawToolDocs: ToolDoc[] = [
     about:
       'Opens the coordinator solution-order reorder PR behind Orange owner approval: re-validates the proposed order against the base the card loaded, commits it in a temporary worktree and pushes; never merges.',
     args: '{"refs": string[], "base": string, "deps"?: {ref: string[]}, "added"?: string[]}',
+  },
+  {
+    name: 'solution.positions_pr',
+    effect: 'write-external',
+    about:
+      'Opens the coordinator PR for the Now pins, area positions and area order behind Orange owner approval: re-validates them against the bases the Workshop loaded, commits in a temporary worktree and pushes; never merges.',
+    args: '{"positions"?: {"now": string[], "areas": {area: string[]}}, "positionsBase"?: string, "areaOrder"?: string[], "areasBase"?: string}',
+  },
+  {
+    name: 'solution.area_edit_pr',
+    effect: 'write-external',
+    about:
+      "Renames, adds or removes an area of a project, or moves a step to another area, through the coordinator's area-edit job behind Orange owner approval: one PR per repository the edit touches, from temporary worktrees; never merges.",
+    args: '{"repo": string, "op": {"kind": "rename"|"add"|"remove"|"move-step", "area"?: string, "to"?: string, "title"?: string, "after"?: string, "solutionAfter"?: string, "moveTo"?: string, "step"?: string, "from"?: string}}',
   },
   {
     name: 'coding.start_job',
@@ -1477,6 +1499,18 @@ function executeRaw(
         opener: backend.codingPrOpener,
       });
     }
+    case 'solution.positions_pr':
+      return openPositionsPr({
+        checkout: solutionCheckout(backend),
+        ...parsePositionsRequest(args),
+        opener: backend.codingPrOpener,
+      });
+    case 'solution.area_edit_pr':
+      return openAreaEditPrs({
+        checkout: solutionCheckout(backend),
+        ...parseAreaEditRequest(args),
+        opener: backend.codingPrOpener,
+      });
     case 'coding.stop_job': {
       only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');

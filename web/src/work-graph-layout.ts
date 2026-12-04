@@ -1,5 +1,5 @@
-// F-164 (Workshop v2, one order): the Workshop graph laid out by queue order, not by dependency depth. Cards flow in
-// rank order left to right, then the next row (one column on the phone: top to bottom); dependency lines join them.
+// F-164-T28 (Workshop v2): the Workshop graph as the situation tree: rows by dependency depth, the queue order inside a
+// row (one column on the phone), dependency lines and flow lines (queue order, next to next).
 import type { WorkGraphEdge, WorkGraphNode } from '../../src/live-index.ts';
 
 export interface PlacedNode {
@@ -13,11 +13,24 @@ export interface PlacedNode {
 }
 
 export interface PlacedEdge {
-  edge: WorkGraphEdge;
+  /** `dependency`: prerequisite to dependent; `flow`: one step to the next in the queue order. */
+  kind: 'dependency' | 'flow';
+  from: string;
+  to: string;
   path: string;
-  /** The arrow tip at the dependent card and the unit direction it points in. */
+  /** The arrow tip at the second card and the unit direction it points in. */
   tip: { x: number; y: number; dx: number; dy: number };
   critical: boolean;
+}
+
+/** F-164-T29: a heading on the stage: a matrix row or column, or a treemap project, area or record. */
+export interface LayoutHead {
+  kind: 'row' | 'col' | 'project' | 'area' | 'record';
+  key: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface WorkGraphLayout {
@@ -25,70 +38,251 @@ export interface WorkGraphLayout {
   height: number;
   nodes: PlacedNode[];
   edges: PlacedEdge[];
+  heads: LayoutHead[];
 }
 
-export const NODE_W = 196;
-const NODE_H = 66;
+/** Cards: a line of state, repository icon, step ID and hours, then the title on up to two lines. */
+const NODE_W = 300;
+const NODE_H = 58;
 const COL_GAP = 40;
-const ROW_GAP = 30;
+const ROW_GAP = 34;
 const PAD = 12;
 
-/** Places `nodes` in `order` (ids; nodes it does not name follow, by ID), `columns` cards per row. */
-export function layoutWorkGraph(
+/**
+ * F-164-T28, the situation tree: rows by dependency depth among the shown nodes (top: what can start now; a step sits
+ * one row below its deepest prerequisite), the queue `order` inside a row (nodes it does not name follow, by ID), at
+ * most `columns` cards side by side (a longer row wraps under itself). A node keeps its queue place as its rank.
+ * Dependency lines join prerequisite to dependent; flow lines join each node to the next in the queue.
+ */
+export function layoutSituationTree(
   nodes: readonly WorkGraphNode[],
   edges: readonly WorkGraphEdge[],
   order: readonly string[],
   columns: number,
 ): WorkGraphLayout {
-  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [] };
+  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
   const cols = Math.max(1, Math.floor(columns));
   const pos = new Map(order.map((id, i) => [id, i]));
-  const sorted = [...nodes].sort(
+  const queue = [...nodes].sort(
     (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
   );
-  const placed: PlacedNode[] = sorted.map((node, i) => ({
-    node,
-    rank: i + 1,
-    x: PAD + (i % cols) * (NODE_W + COL_GAP),
-    y: PAD + Math.floor(i / cols) * (NODE_H + ROW_GAP),
-    width: NODE_W,
-    height: NODE_H,
-  }));
-  const byId = new Map(placed.map((p) => [p.node.id, p]));
-  const placedEdges: PlacedEdge[] = [];
-  for (const edge of edges) {
-    const a = byId.get(edge.from);
-    const b = byId.get(edge.to);
-    if (!a || !b) continue;
-    let path: string;
-    let tip: PlacedEdge['tip'];
-    if (a.y === b.y) {
-      const forward = b.x > a.x;
-      const x1 = forward ? a.x + a.width : a.x;
-      const x2 = forward ? b.x : b.x + b.width;
-      const y = a.y + a.height / 2;
-      const bend = Math.abs(b.x - a.x) > NODE_W + COL_GAP ? NODE_H / 2 + ROW_GAP / 2 : 0;
-      path = `M ${x1} ${y} C ${x1} ${y + bend}, ${x2} ${y + bend}, ${x2} ${y}`;
-      tip = bend ? { x: x2, y, dx: 0, dy: -1 } : { x: x2, y, dx: forward ? 1 : -1, dy: 0 };
-    } else {
-      const down = b.y > a.y;
-      const x1 = a.x + a.width / 2;
-      const y1 = down ? a.y + a.height : a.y;
-      const x2 = b.x + b.width / 2;
-      const y2 = down ? b.y : b.y + b.height;
-      const dy = (y2 - y1) / 2;
-      path = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
-      tip = { x: x2, y: y2, dx: 0, dy: down ? 1 : -1 };
-    }
-    placedEdges.push({ edge, path, tip, critical: a.node.onCriticalPath && b.node.onCriticalPath });
+  const ids = new Set(queue.map((n) => n.id));
+  const needs = new Map<string, string[]>();
+  for (const e of edges) if (ids.has(e.from) && ids.has(e.to)) needs.set(e.to, [...(needs.get(e.to) ?? []), e.from]);
+  const depthOf = new Map<string, number>();
+  const visiting = new Set<string>();
+  const depth = (id: string): number => {
+    const known = depthOf.get(id);
+    if (known !== undefined) return known;
+    if (visiting.has(id)) return 0; // a cycle: the line still shows, the layout never hangs
+    visiting.add(id);
+    const d = Math.max(-1, ...(needs.get(id) ?? []).map(depth)) + 1;
+    visiting.delete(id);
+    depthOf.set(id, d);
+    return d;
+  };
+  const rows = new Map<number, WorkGraphNode[]>();
+  for (const n of queue) rows.set(depth(n.id), [...(rows.get(depth(n.id)) ?? []), n]);
+  const placed: PlacedNode[] = [];
+  let line = 0;
+  let usedCols = 1;
+  for (const d of [...rows.keys()].sort((a, b) => a - b)) {
+    const row = rows.get(d)!;
+    usedCols = Math.max(usedCols, Math.min(cols, row.length));
+    row.forEach((node, i) =>
+      placed.push({
+        node,
+        rank: queue.indexOf(node) + 1,
+        x: PAD + (i % cols) * (NODE_W + COL_GAP),
+        y: PAD + (line + Math.floor(i / cols)) * (NODE_H + ROW_GAP),
+        width: NODE_W,
+        height: NODE_H,
+      }),
+    );
+    line += Math.ceil(row.length / cols);
   }
-  const rows = Math.ceil(placed.length / cols);
-  const usedCols = Math.min(cols, placed.length);
   return {
     width: PAD * 2 + usedCols * NODE_W + (usedCols - 1) * COL_GAP,
-    height: PAD * 2 + rows * NODE_H + (rows - 1) * ROW_GAP,
+    height: PAD * 2 + line * NODE_H + (line - 1) * ROW_GAP,
     nodes: placed,
-    edges: placedEdges,
+    edges: lines(placed, edges, queue),
+    heads: [],
+  };
+}
+
+/** Nodes in the queue `order` (nodes it does not name follow, by ID). */
+function queued(nodes: readonly WorkGraphNode[], order: readonly string[]): WorkGraphNode[] {
+  const pos = new Map(order.map((id, i) => [id, i]));
+  return [...nodes].sort(
+    (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
+  );
+}
+
+/** Dependency lines between placed nodes, and flow lines from each node to the next in the queue. */
+function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: readonly WorkGraphNode[]): PlacedEdge[] {
+  const byId = new Map(placed.map((p) => [p.node.id, p]));
+  const out: PlacedEdge[] = [];
+  const join = (kind: PlacedEdge['kind'], from: string, to: string) => {
+    const a = byId.get(from)!;
+    const b = byId.get(to)!;
+    out.push({
+      kind,
+      from,
+      to,
+      ...route(a, b),
+      critical: kind === 'dependency' && a.node.onCriticalPath && b.node.onCriticalPath,
+    });
+  };
+  for (const e of edges) if (byId.has(e.from) && byId.has(e.to)) join('dependency', e.from, e.to);
+  for (let i = 1; i < queue.length; i++) join('flow', queue[i - 1]!.id, queue[i]!.id);
+  return out;
+}
+
+export type MatrixRows = 'area' | 'project';
+export type MatrixCols = 'state' | 'kanban';
+export type KanbanColumn = 'planned' | 'progress' | 'pr' | 'done';
+const STATE_COLUMNS = ['available', 'locked', 'blocked', 'done'];
+const KANBAN_COLUMNS: KanbanColumn[] = ['planned', 'progress', 'pr', 'done'];
+const HEAD_W = 150;
+const HEAD_H = 28;
+const CELL_GAP = 8;
+
+/**
+ * F-164-T29, the Kanban preset (owner 2026-12-04): done; else In progress while a NERV coding job runs on the step
+ * (`running`: "repo:STEP" ids); else In PR when its task names an open PR; else Planned.
+ */
+export function kanbanColumn(
+  node: Pick<WorkGraphNode, 'id' | 'state' | 'prs'>,
+  running: ReadonlySet<string>,
+): KanbanColumn {
+  if (node.state === 'done') return 'done';
+  if (running.has(node.id)) return 'progress';
+  if (node.prs.some((p) => p.state === 'open')) return 'pr';
+  return 'planned';
+}
+
+/**
+ * F-164-T29, the matrix: a row per area ("repo:area") or project in the order its first step comes in the queue, a
+ * column per state or Kanban column (every column, empty or not); a cell's cards stacked in queue order.
+ */
+export function layoutMatrix(
+  nodes: readonly WorkGraphNode[],
+  edges: readonly WorkGraphEdge[],
+  order: readonly string[],
+  rows: MatrixRows,
+  cols: MatrixCols,
+  running: ReadonlySet<string>,
+): WorkGraphLayout {
+  const queue = queued(nodes, order);
+  const rowOf = (n: WorkGraphNode) => (rows === 'project' ? n.repo : `${n.repo}:${n.area}`);
+  const colOf = (n: WorkGraphNode): string => (cols === 'kanban' ? kanbanColumn(n, running) : n.state);
+  const colKeys: string[] = cols === 'kanban' ? KANBAN_COLUMNS : STATE_COLUMNS;
+  const rowKeys = [...new Set(queue.map(rowOf))];
+  const cells = new Map<string, WorkGraphNode[]>();
+  for (const n of queue) {
+    const k = `${rowOf(n)}\u0000${colOf(n)}`;
+    cells.set(k, [...(cells.get(k) ?? []), n]);
+  }
+  const colX = (i: number) => PAD + HEAD_W + COL_GAP / 2 + i * (NODE_W + COL_GAP);
+  const placed: PlacedNode[] = [];
+  const heads: LayoutHead[] = [];
+  let y = PAD + HEAD_H + CELL_GAP;
+  for (const r of rowKeys) {
+    const tallest = Math.max(1, ...colKeys.map((c) => cells.get(`${r}\u0000${c}`)?.length ?? 0));
+    const height = tallest * NODE_H + (tallest - 1) * CELL_GAP;
+    colKeys.forEach((c, i) =>
+      (cells.get(`${r}\u0000${c}`) ?? []).forEach((node, j) =>
+        placed.push({
+          node,
+          rank: queue.indexOf(node) + 1,
+          x: colX(i),
+          y: y + j * (NODE_H + CELL_GAP),
+          width: NODE_W,
+          height: NODE_H,
+        }),
+      ),
+    );
+    heads.push({ kind: 'row', key: r, x: PAD, y, width: HEAD_W, height });
+    y += height + ROW_GAP;
+  }
+  colKeys.forEach((c, i) => heads.push({ kind: 'col', key: c, x: colX(i), y: PAD, width: NODE_W, height: HEAD_H }));
+  return {
+    width: colX(colKeys.length) - COL_GAP + PAD,
+    height: y - ROW_GAP + PAD,
+    nodes: placed,
+    edges: lines(placed, edges, queue),
+    heads,
+  };
+}
+
+const LABEL_H = 18;
+
+/** F-164-T29: a treemap group has a label strip when it is tall and wide enough for one. */
+export function treemapLabelled(h: { height: number; width: number }): boolean {
+  return h.height > LABEL_H * 3 && h.width > 40;
+}
+
+/**
+ * F-164-T29, the treemap: the canvas split by project, then area, then record, then step (slice and dice, the
+ * direction turning at each level), every part sized by its hours left (an unestimated or done step counts a little,
+ * so it still shows). A group keeps a label strip on top when it has room. No lines: selecting a step highlights its
+ * lineage instead.
+ */
+export function layoutTreemap(nodes: readonly WorkGraphNode[], width: number, height: number): WorkGraphLayout {
+  const weight = (n: WorkGraphNode) => (n.state === 'done' ? 0.25 : Math.max(n.remainingHours ?? 0, 0.5));
+  const levels: { kind: LayoutHead['kind']; key: (n: WorkGraphNode) => string }[] = [
+    { kind: 'project', key: (n) => n.repo },
+    { kind: 'area', key: (n) => `${n.repo}:${n.area}` },
+    { kind: 'record', key: (n) => `${n.repo}:${n.parent ?? n.stepId}` },
+  ];
+  const placed: PlacedNode[] = [];
+  const heads: LayoutHead[] = [];
+  const split = (items: readonly WorkGraphNode[], level: number, x: number, y: number, w: number, h: number) => {
+    const across = level % 2 === 0;
+    const groups = new Map<string, WorkGraphNode[]>();
+    const keyOf = level < levels.length ? levels[level]!.key : (n: WorkGraphNode) => n.id;
+    for (const n of items) groups.set(keyOf(n), [...(groups.get(keyOf(n)) ?? []), n]);
+    const total = items.reduce((s, n) => s + weight(n), 0);
+    let at = 0;
+    for (const [key, group] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+      const share = group.reduce((s, n) => s + weight(n), 0) / total;
+      const [gx, gy, gw, gh] = across ? [x + at * w, y, share * w, h] : [x, y + at * h, w, share * h];
+      at += share;
+      if (level === levels.length) {
+        placed.push({ node: group[0]!, rank: 0, x: gx, y: gy, width: gw, height: gh });
+        continue;
+      }
+      heads.push({ kind: levels[level]!.kind, key, x: gx, y: gy, width: gw, height: gh });
+      const label = treemapLabelled({ height: gh, width: gw }) ? LABEL_H : 0;
+      split(group, level + 1, gx, gy + label, gw, gh - label);
+    }
+  };
+  if (nodes.length) split(nodes, 0, 0, 0, width, height);
+  return { width, height, nodes: placed, edges: [], heads };
+}
+
+/** A curve from card a to card b: side to side within a row (bowed below when cards lie between), else top to bottom. */
+function route(a: PlacedNode, b: PlacedNode): Pick<PlacedEdge, 'path' | 'tip'> {
+  if (a.y === b.y) {
+    const forward = b.x > a.x;
+    const x1 = forward ? a.x + a.width : a.x;
+    const x2 = forward ? b.x : b.x + b.width;
+    const y = a.y + a.height / 2;
+    const bend = Math.abs(b.x - a.x) > NODE_W + COL_GAP ? NODE_H / 2 + ROW_GAP / 2 : 0;
+    return {
+      path: `M ${x1} ${y} C ${x1} ${y + bend}, ${x2} ${y + bend}, ${x2} ${y}`,
+      tip: bend ? { x: x2, y, dx: 0, dy: -1 } : { x: x2, y, dx: forward ? 1 : -1, dy: 0 },
+    };
+  }
+  const down = b.y > a.y;
+  const x1 = a.x + a.width / 2;
+  const y1 = down ? a.y + a.height : a.y;
+  const x2 = b.x + b.width / 2;
+  const y2 = down ? b.y : b.y + b.height;
+  const dy = (y2 - y1) / 2;
+  return {
+    path: `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`,
+    tip: { x: x2, y: y2, dx: 0, dy: down ? 1 : -1 },
   };
 }
 
@@ -126,18 +320,118 @@ export function stackTail<T extends { state: string; remainingHours: number | nu
 
 /** F-164: a step's lineage: itself, every prerequisite it waits for and every step that waits for it, all levels. */
 export function lineage(nodes: readonly { id: string; dependsOn: string[] }[], id: string): Set<string> {
+  return new Set(lineageRoles(nodes, id).keys());
+}
+
+/** F-164-T19: where a step stands to the focused one: itself, a step it needs, or a step that waits on it. */
+export type LineageRole = 'self' | 'needs' | 'waits' | 'same';
+
+/** F-164-T32: what hover and focus highlight: the dependency chain, the step's area or its record. */
+export type HighlightMode = 'chain' | 'area' | 'record';
+
+/** The steps a focused one highlights in `mode`: its chain (F-164-T19), or the others of its project's area or record. */
+export function highlightRoles(
+  nodes: readonly { id: string; repo: string; parent: string | null; area: string; dependsOn: string[] }[],
+  id: string,
+  mode: HighlightMode,
+): Map<string, LineageRole> {
+  if (mode === 'chain') return lineageRoles(nodes, id);
+  const focus = nodes.find((n) => n.id === id);
+  const key = (n: (typeof nodes)[number]) => `${n.repo}\u0000${mode === 'area' ? n.area : n.parent}`;
+  const out = new Map<string, LineageRole>([[id, 'self']]);
+  if (focus) for (const n of nodes) if (n.id !== id && key(n) === key(focus)) out.set(n.id, 'same');
+  return out;
+}
+
+/** The focused step's lineage with each step's role: what it needs upstream, what waits on it downstream. */
+export function lineageRoles(
+  nodes: readonly { id: string; dependsOn: string[] }[],
+  id: string,
+): Map<string, LineageRole> {
   const up = new Map(nodes.map((n) => [n.id, n.dependsOn]));
   const down = new Map<string, string[]>();
   for (const n of nodes) for (const p of n.dependsOn) down.set(p, [...(down.get(p) ?? []), n.id]);
-  const out = new Set<string>([id]);
-  for (const edges of [up, down]) {
+  const out = new Map<string, LineageRole>([[id, 'self']]);
+  for (const [edges, role] of [
+    [up, 'needs'],
+    [down, 'waits'],
+  ] as const) {
     const queue = [id];
     while (queue.length)
       for (const next of edges.get(queue.shift()!) ?? [])
         if (!out.has(next)) {
-          out.add(next);
+          out.set(next, role);
           queue.push(next);
         }
   }
   return out;
+}
+
+/**
+ * F-164-T19: a line's part in the highlight: a dependency line among the steps the focused one needs is "needs", among
+ * those waiting on it "waits", between two other highlighted steps "same" (F-164-T32); an order line into or out of the focused step is "order"; any other line none (dims).
+ */
+export function lineRole(
+  e: Pick<PlacedEdge, 'kind' | 'from' | 'to'>,
+  roles: ReadonlyMap<string, LineageRole>,
+  focus: string,
+): 'needs' | 'waits' | 'same' | 'order' | null {
+  if (e.kind === 'flow') return e.from === focus || e.to === focus ? 'order' : null;
+  const from = roles.get(e.from);
+  const to = roles.get(e.to);
+  if (from === 'needs' && (to === 'needs' || to === 'self')) return 'needs';
+  if (to === 'waits' && (from === 'waits' || from === 'self')) return 'waits';
+  return from && to ? 'same' : null;
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+export interface Seen {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * B-217: the part of the stage the line canvas covers, in stage pixels: what the clips (window, scroll boxes) show of
+ * the stage, plus `margin` each way, inside the stage. Kept while what shows stays inside `current`, so a short scroll
+ * draws nothing again.
+ */
+export function seenWindow(
+  stage: Box,
+  clips: readonly Box[],
+  zoom: number,
+  size: { width: number; height: number },
+  current: Seen,
+  margin = 400,
+): Seen {
+  const left = Math.max(stage.left, ...clips.map((c) => c.left));
+  const top = Math.max(stage.top, ...clips.map((c) => c.top));
+  const right = Math.min(stage.right, ...clips.map((c) => c.right));
+  const bottom = Math.min(stage.bottom, ...clips.map((c) => c.bottom));
+  if (right <= left || bottom <= top) return { x: 0, y: 0, width: 0, height: 0 };
+  const x0 = (left - stage.left) / zoom;
+  const y0 = (top - stage.top) / zoom;
+  const x1 = (right - stage.left) / zoom;
+  const y1 = (bottom - stage.top) / zoom;
+  const inside =
+    current.width > 0 &&
+    x0 >= current.x &&
+    y0 >= current.y &&
+    x1 <= current.x + current.width &&
+    y1 <= current.y + current.height;
+  if (inside) return current;
+  const x = Math.max(0, Math.floor(x0 - margin));
+  const y = Math.max(0, Math.floor(y0 - margin));
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(size.width, Math.ceil(x1 + margin)) - x),
+    height: Math.max(0, Math.min(size.height, Math.ceil(y1 + margin)) - y),
+  };
 }

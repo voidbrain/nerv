@@ -174,12 +174,22 @@ export interface StoreApi {
   ): Promise<import('./live-index.ts').LiveIndexGraphView>;
   /** F-164-T14: a record or step of any repository, read through the `record_document` read grant and rendered. */
   liveIndexRecord?(ref: unknown): Promise<import('./live-index.ts').LiveIndexRecordView>;
+  /** F-164-T25: the solution's areas in order with progress, read through the `solution_areas` read grant. */
+  liveIndexAreas?(): Promise<import('./workshop-areas.ts').LiveIndexAreasView>;
+  /** F-164-T31: the agent runway per repository, read through the `runway` read grant. */
+  liveIndexRunway?(): Promise<import('./workshop-runway.ts').LiveIndexRunwayView>;
   /** F-150: the coordinator's solution order, read by the reorder job on the configured checkout. */
   liveIndexOrder?(): Promise<import('./solution-order.ts').SolutionOrderView>;
   /** F-150: validates a proposed order against the base the card loaded (read-only); the gated PR re-validates. */
   proposeOrder?(input: unknown): Promise<import('./solution-order.ts').OrderProposal>;
   /** F-164: the Workshop's order draft in NERV's SQLite (operational state, committed as one reorder PR). */
   orderDrafts?(): import('./order-draft.ts').OrderDraftStore;
+  /** F-164-T26: the Now pins, area positions and area order, read by the coordinator's reorder job from origin. */
+  liveIndexPositions?(): Promise<import('./workshop-positions.ts').PositionsView>;
+  proposePositions?(input: unknown): Promise<import('./workshop-positions.ts').PositionsProposal>;
+  positionsDrafts?(): import('./order-draft.ts').PositionsDraftStore;
+  /** F-164-T27: checks an area edit with the coordinator's area-edit job against origin. */
+  proposeAreaEdit?(input: unknown): Promise<import('./area-edit.ts').AreaEditProposal>;
   /** F-164: the Workshop's view settings (show done, expanded), shared between devices. */
   workshopViews?(): import('./order-draft.ts').WorkshopViewStore;
   /** F-164: a step's record Markdown, rendered and sanitised, from a configured repository checkout. */

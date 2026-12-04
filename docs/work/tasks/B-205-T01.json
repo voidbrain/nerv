@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-205-T01",
+  "parent": "B-205",
+  "title": "Match order items with the live parent shape",
+  "goal": "The Workshop ranks by the solution order",
+  "status": "closed",
+  "acceptance": [
+    "A test with the live shape (parent without repository) fails first: ranking by an order that differs from ID order, and the unranked list naming records with their repository",
+    "orderItemOf and unrankedRecords qualify the parent with the node's repository; existing tests unchanged"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/B-204.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-04.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0.75,
+    "estimateAgentHours": 0.75
+  },
+  "areas": [
+    "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 995,
+      "note": "fix"
+    }
+  ]
+}

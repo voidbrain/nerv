@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "Your turn moves into the Workshop as its List view",
   "goal": "Owner decisions and checks sit with the graph, with their context and filters",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The Your turn tab is retired: the Workshop switch becomes Graph · List · Tree (docs/decisions/workshop-v2.md, 5b); List shows every step marked for the owner (decisions, checks, purchases, hardware) in queue order",
     "Each row shows its project with icon and capitalised name, the step and record IDs, the kind (decide, do), the area and owner hours; a click opens the same task panel as the graph (the record rendered inside NERV), never the raw JSON",
     "The panel links the procedure or document the step names (its ownerLink), rendered inside NERV, with Open on GitHub beside it",
     "Filters shared with the graph and tree: project, area, kind; a removed tab leaves no dead state, helpers or tests",
-    "Owner feedback 2026-12-03 (\"source link opens json … no feat / step reference, no link to doc / procedure, no related area, no filters … integrate it with graph\"); Italian and English; STYLE-GUIDE tokens only; phone width; axe clean; tests committed failing first"
+    "Owner feedback 2026-12-03 (\"source link opens json … no feat / step reference, no link to doc / procedure, no related area, no filters … integrate it with graph\"); Italian and English; STYLE-GUIDE tokens only; phone width; axe clean; tests committed failing first",
+    "Built 2026-12-04: the card opens on the Workshop; the Graph · List · Tree switch; List reads the graph's nodes (ownerKind set, not done) in queue order, within the picked area, with a kind filter; the task panel reads the step's own document through record_document and links its ownerLink (a docs/ Markdown path only) rendered inside NERV, with Open on GitHub beside it. The Your turn tab, its turn list, the per-step blocked_by reads and their strings and tests are gone; the card's status needs only waiting_on_me; the unreadable-projects warning moved into the Workshop. The project filter is the Workshop's existing Project select. A flaky phone-width test found on the way is B-207"
   ],
   "dependsOn": [
     "F-164-T15"
@@ -52,6 +53,10 @@
     {
       "pr": 967,
       "note": "Step opened from the owner feedback"
+    },
+    {
+      "pr": 1016,
+      "note": "List view"
     }
   ],
   "areas": [

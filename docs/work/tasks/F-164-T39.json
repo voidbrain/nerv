@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-164-T39",
+  "parent": "F-164",
+  "title": "An area click: dim on hover, hide on click",
+  "goal": "Picking an area needs no separate Hide switch",
+  "status": "planned",
+  "acceptance": [
+    "Owner feedback 2026-12-04 in chat, on the live Workshop (\"areas, we should have defined a switch dim / hide. can substitute with dim on hover, hide on click?\")",
+    "Hovering an area in the areas panel dims the steps of the other areas; clicking it hides them; clicking it again shows every step; the Hide other areas switch is removed with its state, strings and tests",
+    "Keyboard focus does what hover does, Enter what a click does; Italian and English; axe clean; phone width; tests committed failing first",
+    "Owner 2026-12-04 in chat: \"shift click areas will multiselect tasks?\" (assumed: several areas shown together, cheap to change): Shift-click (or Shift+Enter) adds an area to the pick or takes it out, so several areas show together and the rest dim or hide; a plain click picks one area again"
+  ],
+  "dependsOn": [
+    "F-164-T36"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1024,
+      "note": "area multi-pick recorded"
+    }
+  ]
+}

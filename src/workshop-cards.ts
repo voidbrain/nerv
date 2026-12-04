@@ -1,0 +1,45 @@
+/**
+ * F-164-T34: how a Workshop card names its repository: the manifest's icon (🚦), else its label, served by the live
+ * index (coordinator:F-033-T11, `repos` on the work_graph answer); the label is the name read aloud. F-164-T35: when a
+ * step can start (coordinator:F-033-T12). No framework.
+ */
+
+export interface RepoName {
+  id: string;
+  /** The manifest's icon, or null when it has none. */
+  emoji: string | null;
+  label: string;
+}
+
+/** The `repos` of a work_graph answer in their contract shape; an older index sends none. */
+export function readRepoNames(value: unknown): RepoName[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && typeof r.id === 'string' && !!r.id)
+    .slice(0, 100)
+    .map((r) => ({
+      id: (r.id as string).slice(0, 60),
+      emoji: typeof r.emoji === 'string' && r.emoji.trim() && r.emoji.length <= 16 ? r.emoji : null,
+      label: typeof r.label === 'string' && r.label.trim() ? r.label.slice(0, 60) : (r.id as string).slice(0, 60),
+    }));
+}
+
+/** The mark a card shows for a repository (its icon, else its label, else its id) and the name read aloud. */
+export function repoMark(repos: readonly RepoName[], id: string): { mark: string; name: string } {
+  const r = repos.find((x) => x.id === id);
+  return { mark: r?.emoji ?? r?.label ?? id, name: r?.label ?? id };
+}
+
+/**
+ * F-164-T35: when a step can start: now when it is Ready, else after the hours of unfinished work on its longest chain
+ * of prerequisites (at least that, when one has no estimate); null when done or the index sends no start.
+ */
+export function startsAfter(node: {
+  state: string;
+  earliestStart: number | null;
+  earliestStartAtLeast: boolean;
+}): { now: true } | { now: false; hours: number; atLeast: boolean } | null {
+  if (node.state === 'available') return { now: true };
+  if (node.state === 'done' || node.earliestStart === null) return null;
+  return { now: false, hours: node.earliestStart, atLeast: node.earliestStartAtLeast };
+}

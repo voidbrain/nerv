@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-205-T02",
+  "parent": "B-205",
+  "title": "Owner: the Workshop matrix starts with the order's first items",
+  "goal": "The fix holds on the owner's data",
+  "status": "closed",
+  "acceptance": [
+    "After the NERV update, open the Workshop matrix: rank 1 is a step of coordinator:F-032 or its prerequisite, not coordinator:B-010",
+    "2026-12-04, verified by the owner in chat: after the update the Workshop matrix starts with coordinator:F-032-T04, T01, T02, T03 (owner's pasted list, \"now first in matrix are these\")"
+  ],
+  "dependsOn": [
+    "B-205-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/B-204.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03. Not a measurement. Closed 2026-12-04.",
+    "reviewed": "2026-12-03",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "procedure"
+  },
+  "areas": [
+    "ci-and-tests"
+  ],
+  "ownerLink": "https://github.com/voidbrain/nerv/pull/995",
+  "prs": [
+    {
+      "pr": 997,
+      "note": "closed"
+    }
+  ]
+}

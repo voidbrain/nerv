@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-164-T45",
+  "parent": "F-164",
+  "title": "The Order tab and the Arrange switch retire",
+  "goal": "One place to prioritise: the cards",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 (\"t41 move in matrix/tree. yes … probably kanban and other visualizations too?\", \"it's not a move but a 'save' or after 15 mins\"): a card's Move up / Move down buttons (left / right in the Matrix) and drag change the queue order in Graph, Matrix (state and Kanban columns), Tree and List; the Treemap has none (its tiles are placed by size); in Kanban a move reorders within the column, never changes the state; each move only drafts in SQLite as the Order tab does today: Commit positions, or 15 quiet minutes, opens the one Coordinator PR behind the Orange card; then the Order tab and the Arrange switch retire with their state, strings and tests. Selecting several and \"Prioritise these\" stay in F-164-T04",
+    "The area order moves with up / down buttons in the areas panel; area edits are in the Edit dialog (F-164-T43); then the Order tab, the Arrange switch and lane, their state, strings and tests are removed, and NERV no longer edits the old solution order",
+    "Tests updated for the removed surfaces; Italian and English; axe clean"
+  ],
+  "dependsOn": [
+    "F-164-T41",
+    "F-164-T43",
+    "F-164-T58"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

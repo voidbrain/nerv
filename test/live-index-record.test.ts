@@ -42,6 +42,28 @@ const DOCS: Record<string, unknown> = {
     truncated: false,
     source: source('beta', 'docs/work/tasks/F-002-T01.json'),
   },
+  // F-164-T23: an owner step names its procedure; only a docs/ Markdown path of the same repository is passed on.
+  'beta:F-002-T02': {
+    kind: 'step',
+    format: 'json',
+    text: '{"id": "F-002-T02", "ownerLink": "docs/acceptance/paint.md"}\n',
+    truncated: false,
+    source: source('beta', 'docs/work/tasks/F-002-T02.json'),
+  },
+  'beta:F-002-T03': {
+    kind: 'step',
+    format: 'json',
+    text: '{"id": "F-002-T03", "ownerLink": "docs/../../etc/passwd.md"}\n',
+    truncated: false,
+    source: source('beta', 'docs/work/tasks/F-002-T03.json'),
+  },
+  'beta:F-002-T04': {
+    kind: 'step',
+    format: 'json',
+    text: '{"id": "F-002-T04", "ownerLink": "https://example.com/x.md"}\n',
+    truncated: false,
+    source: source('beta', 'docs/work/tasks/F-002-T04.json'),
+  },
 };
 
 function fakeIndex(): Promise<Server> {
@@ -161,6 +183,19 @@ describe('F-164-T14 the join: the task panel reads any repository through record
       assert.match(String(none.data.reason), /beta:F-009/);
       assert.equal((await get('ref=../etc')).status, 400);
       assert.equal((await get('ref=beta:F-002&x=1')).status, 400);
+    } finally {
+      await close();
+    }
+  });
+
+  it("F-164-T23: passes on an owner step's procedure link, only as a docs/ Markdown path; none for a record", async () => {
+    const { get, close } = await setup(true);
+    try {
+      assert.equal((await get('ref=beta:F-002-T02')).data.ownerLink, 'docs/acceptance/paint.md');
+      assert.equal((await get('ref=beta:F-002-T03')).data.ownerLink, null);
+      assert.equal((await get('ref=beta:F-002-T04')).data.ownerLink, null);
+      assert.equal((await get('ref=beta:F-002-T01')).data.ownerLink, null);
+      assert.equal((await get('ref=beta:F-002')).data.ownerLink, null);
     } finally {
       await close();
     }

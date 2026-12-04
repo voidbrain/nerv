@@ -35,3 +35,34 @@ export function gapShifts(ids: readonly string[], dragged: string, to: number, h
     });
   return shifts;
 }
+
+/** A row's place in the list's layout, unmoved by any drag transform, relative to the list's top. */
+export interface SlotBox {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * B-206: the insertion index among the other rows for a pointer at `y` (relative to the list's top), from their
+ * layout boxes measured once when the drag starts, so a row still sliding never moves the boundary back.
+ */
+export function dropSlot(others: readonly SlotBox[], y: number): number {
+  const i = others.findIndex((b) => y < (b.top + b.bottom) / 2);
+  return i === -1 ? others.length : i;
+}
+
+/**
+ * B-206: where the dragged row lands, relative to the list's top: the top of the row it goes before when it moves up,
+ * else just under the row it goes after once that row slid up by the dragged row's height.
+ */
+export function landingTop(
+  others: readonly SlotBox[],
+  from: number,
+  to: number,
+  draggedTop: number,
+  draggedHeight: number,
+): number {
+  if (to === from) return draggedTop;
+  if (to < from) return others[to]!.top;
+  return others[to - 1]!.bottom - draggedHeight;
+}

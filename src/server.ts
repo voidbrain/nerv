@@ -629,6 +629,18 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndexGraph(query));
+      } else if (req.method === 'GET' && path === '/api/live-index/areas') {
+        if (!store.liveIndexAreas) {
+          reply(404, { error: 'Areas unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexAreas());
+      } else if (req.method === 'GET' && path === '/api/live-index/runway') {
+        if (!store.liveIndexRunway) {
+          reply(404, { error: 'Runway unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexRunway());
       } else if (req.method === 'GET' && path === '/api/live-index/order') {
         // F-150: the solution order the card reorders, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown solution order query.');
@@ -681,6 +693,42 @@ export function makeServer(
         const drafts = store.orderDrafts();
         if (req.method === 'GET') reply(200, { draft: drafts.get() });
         else if (req.method === 'PUT') reply(200, { draft: drafts.save(await body(req, 40000)) });
+        else if (req.method === 'DELETE') {
+          drafts.drop();
+          reply(200, { draft: null });
+        } else reply(405, { error: 'Method not allowed.' });
+      } else if (req.method === 'POST' && path === '/api/live-index/areas/propose') {
+        // F-164-T27: checks an area edit with the coordinator's area-edit job; the gated PRs re-validate at run.
+        if (!store.proposeAreaEdit) {
+          reply(404, { error: 'Area edits unavailable.' });
+          return;
+        }
+        reply(200, await store.proposeAreaEdit(await body(req, 8000)));
+      } else if (req.method === 'GET' && path === '/api/live-index/positions') {
+        // F-164-T26: Now pins, area positions and area order, read by the coordinator's reorder job (read-only on git).
+        if (url.search) throw new Error('Unknown positions query.');
+        if (!store.liveIndexPositions) {
+          reply(404, { error: 'Solution positions unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexPositions());
+      } else if (req.method === 'POST' && path === '/api/live-index/positions/propose') {
+        // F-164-T26: checks a positions change against origin; the gated PR re-validates at run.
+        if (!store.proposePositions) {
+          reply(404, { error: 'Solution positions unavailable.' });
+          return;
+        }
+        reply(200, await store.proposePositions(await body(req, 80000)));
+      } else if (path === '/api/live-index/positions/draft') {
+        // F-164-T26: the positions draft: saved at once, kept across reloads and devices, dropped after commit.
+        if (url.search) throw new Error('Unknown positions draft query.');
+        if (!store.positionsDrafts) {
+          reply(404, { error: 'Positions draft unavailable.' });
+          return;
+        }
+        const drafts = store.positionsDrafts();
+        if (req.method === 'GET') reply(200, { draft: drafts.get() });
+        else if (req.method === 'PUT') reply(200, { draft: drafts.save(await body(req, 80000)) });
         else if (req.method === 'DELETE') {
           drafts.drop();
           reply(200, { draft: null });

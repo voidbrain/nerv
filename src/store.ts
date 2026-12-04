@@ -1,4 +1,4 @@
-import { OrderDraftStore, WorkshopViewStore } from './order-draft.ts';
+import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
@@ -1058,6 +1058,12 @@ export class Store {
   orderDrafts(): OrderDraftStore {
     this.orderDraftStore ??= new OrderDraftStore(this.db);
     return this.orderDraftStore;
+  }
+  private positionsDraftStore?: PositionsDraftStore;
+  /** F-164-T26: the Workshop's positions draft, in this database. */
+  positionsDrafts(): PositionsDraftStore {
+    this.positionsDraftStore ??= new PositionsDraftStore(this.db);
+    return this.positionsDraftStore;
   }
   close() {
     this.db.close();

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "implemented",
+  "status": "closed",
   "privacy": "Neutral invented messages, devices and receipts only; no tokens, push endpoints, chat IDs or personal data in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
@@ -13,7 +13,8 @@
     "dispatchPushReminders (src/store-push.ts) or its successor pushes brief-kind items with a short title and a body cut to the push payload limit; the full text stays in the app",
     "The Telegram loop (src/telegram.ts) treats a pushed brief like a pushed reminder: Telegram only through claimFallback; no device, or every push failed, sends at once as today",
     "Approvals, replies and chat stay on Telegram (owner decision 2026-11-25); watch and session-limit notices share the brief kind and follow the same order (stated in the guide)",
-    "F-133-T01 passes unedited; test/push-first.test.ts still passes"
+    "F-133-T01 passes unedited; test/push-first.test.ts still passes",
+    "B-202-T01 sweep 2026-12-04: closed on #786 merged, CI green on bad1112b; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-133-T01"
@@ -40,8 +41,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: the fallback claim and receipt exist (F-004-T09, F-124-T01); the work is the dispatch for brief kinds, the payload cut and the Telegram loop guard. Not a measurement. 2026-11-26: implemented: addBrief queues a brief-kind item for the phone in its inbox write and pushes it after commit (formatBriefPushPayload: first line as title ≤80, rest ≤240); the Telegram loop leaves pushed briefs to claimFallback, which sends a brief's own text; a brief read in the app (B-149) or tapped never falls back. Remaining: CI. Review fixes 2026-11-26: pre-stop update notices (beforeStop) go to Telegram at once; a brief push dispatch that throws is recorded failed and logged, so Telegram sends at once.",
-    "reviewed": "2026-11-26",
+    "basis": "Estimated 2026-11-26: the fallback claim and receipt exist (F-004-T09, F-124-T01); the work is the dispatch for brief kinds, the payload cut and the Telegram loop guard. Not a measurement. 2026-11-26: implemented: addBrief queues a brief-kind item for the phone in its inbox write and pushes it after commit (formatBriefPushPayload: first line as title ≤80, rest ≤240); the Telegram loop leaves pushed briefs to claimFallback, which sends a brief's own text; a brief read in the app (B-149) or tapped never falls back. Remaining: CI. Review fixes 2026-11-26: pre-stop update notices (beforeStop) go to Telegram at once; a brief push dispatch that throws is recorded failed and logged, so Telegram sends at once. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
     "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3

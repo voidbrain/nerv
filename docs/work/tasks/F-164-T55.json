@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-164-T55",
+  "parent": "F-164",
+  "title": "Treemap drill-down: projects first, click to open areas, records, steps",
+  "goal": "The treemap is readable",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat, with screenshots: \"treemap. totally impossible to understand and to read. zoom max is 200 but i cant read particulars\"; \"zoom out i just see noise\"; \"when i zoom out the area shrinks with the zoom. so what is it for?\" Cause: about 500 step boxes on one canvas, and zoom only scales the picture",
+    "Owner 2026-12-04 chose \"Drill-down\": the treemap shows projects; a click opens one project's areas, then a record's steps, with a breadcrumb back; a box shows its label only when the label fits, otherwise its name on hover and focus; zoom is off in this layout; selecting a step still highlights its lineage",
+    "Bricks first (F-178): if the Bricks graph component has been adopted (F-164-T48) the change lands there and NERV adopts it; tests committed failing first; Italian and English; axe clean; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "docs/decisions/workshop-v2.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1037,
+      "note": "recorded"
+    }
+  ]
+}

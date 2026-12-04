@@ -2,13 +2,14 @@
   "version": 1,
   "id": "F-148-T06",
   "parent": "F-148",
-  "title": "Owner: watch Misato and a consultant think on the dashboard",
+  "title": "Agent check: watch Misato and a consultant think on the dashboard",
   "goal": "The owner sees a named, timed thinking state appear and disappear on the dashboard",
   "status": "planned",
   "acceptance": [
     "After the update reaches NERV-01 (`nerv update` or the dashboard's update button), open the dashboard with `nerv open` and keep the Marduk Institute · Pilots panel and the Sorties list in view. In the chat box paste: `pianifica una cena per sabato con tre ospiti`. Expected while NERV works: at the top of the Pilots panel a line such as `● Generic pilot · Consultant (gemma4:26b) · S-1A2B · thinking 3 s` whose seconds count up by themselves (a specialist shows its own name, e.g. `Pilot Ada`), a THINKING badge on that pilot's card (the Generic pilot card when no specialist matched), then `● Misato · Planner (<model>) · S-1A2B · thinking N s` while Misato plans; the sortie card shows the same line under its title. (No consultant line appears if no consultant is configured: `nerv models` shows roles.consultant.) Expected after the answer: the lines and the badge are gone, and the EVA cages header still says how many EVA jobs are active (`0 active` if none ran), never counting the thinking",
     "Second check: paste the same chat request again and, while a thinking line is counting, run in a terminal: `nerv service stop && nerv service start` (there is no `nerv service restart`; these two are the restart). Expected: once the dashboard reconnects (a few seconds after the start), no thinking line or THINKING badge is left; nothing stays counting",
-    "Report what you see (or a screenshot) in chat; the agent records the result in F-148's Verification"
+    "Report what you see (or a screenshot) in chat; the agent records the result in F-148's Verification",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "F-148-T04"
@@ -21,25 +22,27 @@
   ],
   "privacy": "Neutral invented pilots, sorties and models only; no owner data or tokens in Git, tests or logs.",
   "validation": [
-    "Owner check, recorded in F-148 Verification"
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "The owner decides whether the display is enough; the agent records the result"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-26: two short checks on the Mac. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
   "prs": [
     {
       "pr": 847
+    },
+    {
+      "pr": 1002,
+      "note": "owner check became agent work"
     }
   ],
   "areas": [

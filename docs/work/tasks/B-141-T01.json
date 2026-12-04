@@ -36,8 +36,8 @@
   "effort": {
     "size": "small",
     "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-11-25 when opened from the owner report. Not a measurement.",
-    "reviewed": "2026-11-26",
+    "basis": "Estimated 2026-11-25 when opened from the owner report. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes an owner visual check on the dashboard and the phone.",
+    "reviewed": "2026-12-04",
     "agentHours": 1.5,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-208-T01",
+  "parent": "B-208",
+  "title": "Show a card's place in the picked area without pushing its hours out",
+  "goal": "A card in the picked area keeps every part inside its border",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: with an area picked, a card's top line fits its border at the card's width (the \"#1 in this area\" text pushed the hours out)",
+    "The place reads \"1/13\" (position and count in the area), its full words for screen readers and in the title; Italian and English; axe clean",
+    "Owner 2026-12-04 (B-213): the project icon moves into the card's coloured zone, so the title line no longer holds the project name, which leaves room for the ID, hours and start"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-208.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}

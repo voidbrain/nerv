@@ -1,5 +1,16 @@
 import { BxDonutChart, BxStackedBarChart, type ChartTone } from '@voidbrain/bricks/components';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+  type OnInit,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { liveIndexCharts } from '../../src/live-index-charts.ts';
 import { liveIndexAgeMinutes, type LiveIndexGraphView, type LiveIndexView } from '../../src/live-index.ts';
 import {
@@ -15,6 +26,7 @@ import {
   movedItem,
   newlyRanked,
   unrankedRecords,
+  placedIds,
   rankNodes,
   reapplyDraft,
   type OrderDraft,
@@ -27,6 +39,12 @@ import { SortableList, type SortableItem } from './sortable-list.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
+import { AreasPanel } from './areas-panel.ts';
+import { PositionsArranger } from './positions-arranger.ts';
+import { RunwayPanel } from './runway-panel.ts';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
+import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
+import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -48,7 +66,17 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
  */
 @Component({
   selector: 'nerv-live-index-card',
-  imports: [Panel, WorkGraphView, SortableList, BxDonutChart, BxStackedBarChart],
+  imports: [
+    RouterLink,
+    Panel,
+    WorkGraphView,
+    AreasPanel,
+    PositionsArranger,
+    RunwayPanel,
+    SortableList,
+    BxDonutChart,
+    BxStackedBarChart,
+  ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
       <span panel-meta class="meta">
@@ -59,18 +87,8 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
         <button type="button" (click)="refresh()" [disabled]="reading() || graphReading()">{{ t().refresh }}</button>
       </span>
 
+      @if (page()) {
       <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'list'"
-          [attr.aria-selected]="tab() === 'list'"
-          data-testid="li-tab-list"
-          (click)="switchTab('list')"
-        >
-          {{ t().wgTabList }}
-        </button>
         <button
           type="button"
           role="tab"
@@ -106,66 +124,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
         </button>
       </div>
 
-      @if (tab() === 'list') {
-        <div role="status" aria-live="polite">
-          @switch (view()?.state) {
-            @case (undefined) {
-              <p class="meta">{{ problem() || t().liLoading }}</p>
-            }
-            @case ('offline') {
-              <p class="warn">{{ t().liOffline }}</p>
-              <p class="meta">{{ reason() }}</p>
-            }
-            @case ('failed') {
-              <p class="warn">{{ t().liFailed }} {{ reason() }}</p>
-            }
-            @case ('not-set-up') {
-              <p>{{ t().liNotSetUp }}</p>
-              <pre><code>{{ commands() }}</code></pre>
-            }
-          }
-        </div>
-        @if (ready(); as r) {
-          @if (r.unknown.length) {
-            <p class="warn">
-              {{ t().liUnknown }}:
-              @for (u of r.unknown; track u.repo; let last = $last) {
-                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
-              }
-            </p>
-          }
-          <h3>{{ eva() ? t().liTurnEva : t().liTurn }} · {{ r.turn.length }}</h3>
-          <ul class="rows">
-            @for (s of r.turn; track s.key) {
-              <li [attr.data-key]="s.key">
-                <span class="kind">{{ kind(s.ownerKind) }}</span>
-                <span class="title">{{ s.title }} <span class="repo">{{ s.repo }}</span></span>
-                @if (s.url) {
-                  <a [href]="s.url" target="_blank" rel="noopener"
-                    >{{ t().liSource }}<span class="sr-only"> · {{ s.title }}</span></a
-                  >
-                }
-                @if (s.blocks.length) {
-                  <ul class="blocks" [attr.aria-label]="t().liUnblocks">
-                    @for (b of s.blocks; track b.key) {
-                      <li>
-                        {{ t().liUnblocks }}: {{ b.title }} <span class="repo">{{ b.repo }}</span>{{ ' ' }}
-                        @if (b.url) {
-                          <a [href]="b.url" target="_blank" rel="noopener"
-                            >{{ t().liSource }}<span class="sr-only"> · {{ b.title }}</span></a
-                          >
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
-              </li>
-            } @empty {
-              <li class="empty">{{ t().liNothing }}</li>
-            }
-          </ul>
-        }
-      } @else if (tab() === 'graph') {
+      @if (tab() === 'graph') {
         <div role="status" aria-live="polite" data-testid="wg-status">
           @switch (graphView()?.state) {
             @case (undefined) {
@@ -185,6 +144,14 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           }
         </div>
         @if (graphReady(); as gr) {
+          @if (gr.unknown.length) {
+            <p class="warn" data-testid="wg-unknown">
+              {{ t().liUnknown }}:
+              @for (u of gr.unknown; track u.repo; let last = $last) {
+                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
+              }
+            </p>
+          }
           <div class="wg-filters">
             <label class="wg-field">
               <span>{{ t().wgFilterRepo }}</span>
@@ -254,11 +221,36 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             </p>
           }
 
-          <nerv-work-graph
-            [graph]="gr.graph"
-            [skin]="eva() ? 'eva-skill-tree' : 'plain'"
-            [order]="rankedIds()"
-          />
+          <div class="wg-split">
+            <div class="wg-side">
+              <nerv-areas-panel
+                [view]="areasView()"
+                [now]="now()"
+                [selected]="selectedArea()"
+                (pick)="pickArea($event)"
+              />
+              <nerv-positions-arranger
+                [nodes]="gr.graph.nodes"
+                [areas]="areaList()"
+                [selected]="selectedArea()"
+                (pick)="pickArea($event)"
+              />
+              <nerv-runway-panel
+                [view]="runwayView()"
+                [nodes]="gr.graph.nodes"
+                [sourceProblems]="gr.graph.sourceProblems"
+                (open)="workGraph()?.selectNode($event)"
+              />
+            </div>
+            <nerv-work-graph
+              [graph]="gr.graph"
+              [skin]="eva() ? 'eva-skill-tree' : 'plain'"
+              [order]="rankedIds()"
+              [area]="selectedArea()"
+              [running]="runningSteps()"
+              [fill]="true"
+            />
+          </div>
         }
       } @else if (tab() === 'charts') {
         <div role="status" aria-live="polite" data-testid="li-charts-status">
@@ -421,9 +413,55 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           </div>
         }
       }
+      } @else {
+        <!-- The dashboard keeps a short status; the Workshop is its own page. -->
+        <div role="status" aria-live="polite">
+          @switch (view()?.state) {
+            @case ('offline') {
+              <p class="warn">{{ t().liOffline }}</p>
+              <p class="meta">{{ viewReason() }}</p>
+            }
+            @case ('failed') {
+              <p class="warn">{{ t().liFailed }} {{ viewReason() }}</p>
+            }
+            @case ('not-set-up') {
+              <p>{{ t().liNotSetUp }}</p>
+              <pre><code>{{ viewCommands() }}</code></pre>
+            }
+          }
+        </div>
+        @if (ready(); as r) {
+          @if (r.unknown.length) {
+            <p class="warn">
+              {{ t().liUnknown }}:
+              @for (u of r.unknown; track u.repo; let last = $last) {
+                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
+              }
+            </p>
+          }
+        }
+        <p><a routerLink="/workshop" data-testid="li-open-workshop">{{ t().liOpenWorkshop }}</a></p>
+      }
     </nerv-panel>
   `,
   styles: `
+    /* The areas panel beside the Workshop; above it, as a strip, on the phone. */
+    .wg-split {
+      display: grid;
+      grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .wg-side {
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+    }
+    @media (max-width: 640px) {
+      .wg-split {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
     /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
     /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
     .charts {
@@ -473,8 +511,12 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       color: var(--muted);
       font-size: 12px;
     }
+    /* As wide as its words: on the Workshop page a full-width line under the fixed task panel leaves axe unsure of
+       the panel text above it. */
     .warn {
       color: var(--warn);
+      width: fit-content;
+      max-width: 100%;
     }
     a {
       color: var(--accent);
@@ -611,14 +653,16 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     }
   `,
 })
-export class LiveIndexCard {
+export class LiveIndexCard implements OnInit {
+  /** F-164-T30: on the Workshop page the card is the whole Workshop; on the dashboard, a short status and a link. */
+  readonly page = input(false, { transform: booleanAttribute });
   private readonly session = inject(Session);
   private readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
   protected readonly t = inject(Language).t;
   protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
-  protected readonly tab = signal<'list' | 'graph' | 'order' | 'charts'>('list');
+  protected readonly tab = signal<'graph' | 'order' | 'charts'>('graph');
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
   protected readonly orderView = signal<SolutionOrderView | null>(null);
@@ -646,12 +690,26 @@ export class LiveIndexCard {
   protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
   protected readonly filterArea = signal('');
+  /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
+  protected readonly areasView = signal<LiveIndexAreasView | null>(null);
+  protected readonly runningSteps = signal<string[]>([]);
+  /** F-164-T31: the agent runway per project, read when the Workshop opens. */
+  protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
+  protected readonly workGraph = viewChild(WorkGraphView);
+  protected readonly selectedArea = signal('');
+  protected readonly areaList = computed(() => {
+    const v = this.areasView();
+    return v?.state === 'ready' ? v.areas : [];
+  });
+  protected readonly now = computed(() => {
+    const v = this.graphView();
+    return v?.state === 'ready' ? nowLane(v.graph.nodes) : [];
+  });
   protected readonly filterTarget = signal('');
   /** B-191: the Goal select's options, captured from the last unfiltered graph. The filtered graph shrinks with
    *  each chosen goal, and an option list built from it hides every other goal behind a "None" first. */
   protected readonly goalIds = signal<string[]>([]);
   /** The service itself could not answer (the card's own request failed). */
-  protected readonly problem = signal('');
   protected readonly graphProblem = signal('');
   protected readonly reading = signal(false);
   protected readonly graphReading = signal(false);
@@ -690,17 +748,17 @@ export class LiveIndexCard {
     };
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));
-  protected readonly reason = computed(() => {
+  protected readonly viewReason = computed(() => {
     const v = this.view();
     return v && 'reason' in v ? v.reason : '';
+  });
+  protected readonly viewCommands = computed(() => {
+    const v = this.view();
+    return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
   });
   protected readonly graphReason = computed(() => {
     const v = this.graphView();
     return v && 'reason' in v ? v.reason : '';
-  });
-  protected readonly commands = computed(() => {
-    const v = this.view();
-    return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
   });
   protected readonly graphCommands = computed(() => {
     const v = this.graphView();
@@ -726,9 +784,9 @@ export class LiveIndexCard {
     return !!d && !!this.orderBase() && draftConflicts(d, this.orderBase());
   });
   private readonly rankInput = computed(() => this.graphReady()?.graph.nodes ?? []);
-  /** F-164: the one queue order every view shows (derived; the coordinator serves no rank yet). */
+  /** F-164: the old solution order, as the Order tab edits it; the views number by placement (B-209). */
   protected readonly ranked = computed(() => rankNodes(this.rankInput(), this.order()));
-  protected readonly rankedIds = computed(() => this.ranked().map((r) => r.id));
+  protected readonly rankedIds = computed(() => placedIds(this.rankInput()) ?? this.ranked().map((r) => r.id));
   /** B-197: open work the order does not place yet, one entry per record, folded into one stack by default. */
   protected readonly unranked = computed(() => unrankedRecords(this.rankInput(), this.order()));
   protected readonly unrankedOpen = signal(false);
@@ -790,15 +848,51 @@ export class LiveIndexCard {
     });
   }
 
-  protected kind(ownerKind: string): string {
-    const t = this.t();
-    return ownerKind === 'decision' ? t.liDecision : ownerKind === 'both' ? t.liBoth : t.liProcedure;
+  /** F-164-T30: the Workshop page opens on the Workshop tab; the dashboard card reads only the index's status. */
+  ngOnInit(): void {
+    if (this.page()) this.switchTab('graph');
   }
 
-  protected switchTab(next: 'list' | 'graph' | 'order' | 'charts'): void {
+  protected switchTab(next: 'graph' | 'order' | 'charts'): void {
     this.tab.set(next);
     if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
     if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
+    if (next === 'graph' && !this.areasView()) void this.readAreas();
+    if (next === 'graph') void this.readRunning();
+    if (next === 'graph' && !this.runwayView()) void this.readRunway();
+  }
+
+  /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */
+  protected pickArea(ref: string): void {
+    this.selectedArea.update((current) => (current === ref ? '' : ref));
+  }
+
+  protected async readRunway(): Promise<void> {
+    try {
+      this.runwayView.set((await this.session.request('live-index/runway')) as LiveIndexRunwayView);
+    } catch (e) {
+      this.runwayView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
+  }
+
+  /** F-164-T29: the steps a coding job is running on, In progress in the Kanban preset; read when the Workshop opens. */
+  protected async readRunning(): Promise<void> {
+    try {
+      const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
+      this.runningSteps.set(
+        r.jobs.filter((j) => j.state === 'running' && j.stepId).map((j) => `${j.repoId}:${j.stepId}`),
+      );
+    } catch {
+      /* No job list: nothing shows In progress. */
+    }
+  }
+
+  protected async readAreas(): Promise<void> {
+    try {
+      this.areasView.set((await this.session.request('live-index/areas')) as LiveIndexAreasView);
+    } catch (e) {
+      this.areasView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
   }
 
   protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', ev: Event): void {
@@ -813,7 +907,9 @@ export class LiveIndexCard {
   /** Refresh reads the current tab; the periodic read (force false) never discards unsaved moves or a waiting card. */
   protected async refresh(force = true): Promise<void> {
     await this.read();
+    if (!this.page()) return;
     if (this.tab() === 'graph' || this.tab() === 'charts') await this.readGraph();
+    if (this.tab() === 'graph') await this.readAreas();
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();
@@ -828,10 +924,8 @@ export class LiveIndexCard {
       if (v.state === 'off') void this.modules.load();
       this.readAt.set(Date.now());
       this.view.set(v);
-      this.problem.set('');
     } catch (e) {
       this.view.set(null);
-      this.problem.set(e instanceof Error ? e.message : 'Request failed');
     } finally {
       this.reading.set(false);
     }

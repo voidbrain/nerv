@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "F-164-T34",
+  "parent": "F-164",
+  "title": "Cards show the full step id; the repository shortens to its icon",
+  "goal": "Hover shows what the owner asks about",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\")",
+    "Owner screenshot 2026-12-03: cards read \"coordinator:F-03…\", so the step was unreadable and the queue rank looked like a step number. A card shows the repository as its icon (🚦, 𖣂, 🦺 …) with the name for screen readers, and the full step id (F-035-T03); the rank badge gets the label \"Rank\" for screen readers and a tooltip",
+    "Keyboard focus does the same as hover; Italian and English; axe clean; tests committed failing first",
+    "Owner 2026-12-04 in chat (\"to save space in card, we can: move number sort of pre, in top left margin card? ... use proj icon instead of full name, so 🚦 F-032-T04 can stay not truncated. maybe 2-3 lines for title? 2 and truncate may be ok\"): the rank moves out of the title line into a small badge on the card's top-left corner; the repository is its icon so \"🚦 F-032-T04\" never truncates; the title gets up to 2 lines, then truncates with the full title on hover and focus; cards stay one height per row",
+    "Built 2026-12-04: icons come from the live index (coordinator:F-033-T11, `repos` on work_graph, landed first; the label stands in when a repository has no icon); cards are 58 px high: a line of state, icon, step ID, area place and hours, then the title on two lines; hover or focus lifts the card and shows the whole title. The \"hover distinguishes blockers and blocked\" idea of the first quote is F-164-T32 and T33"
+  ],
+  "dependsOn": [
+    "coordinator:F-033-T11"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-04: +0.5 h for the corner rank and two-line titles.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 994,
+      "note": "recorded"
+    },
+    {
+      "pr": 997,
+      "note": "card layout"
+    },
+    {
+      "pr": 1012,
+      "note": "Card IDs and icons"
+    }
+  ]
+}

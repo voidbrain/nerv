@@ -2,16 +2,17 @@
   "version": 1,
   "id": "F-166-T05",
   "parent": "F-166",
-  "title": "Evaluations tab: every evaluation report with date, subject, model and result",
-  "goal": "Evaluation results are seen, not only stored as files",
+  "title": "Gap review proposals on the Summary tab",
+  "goal": "The Gap review leaves the dashboard file and lives in NERV",
   "status": "planned",
   "acceptance": [
-    "A tab lists the evaluation reports of every project (NERV docs/evaluations, skill evaluations such as F-153 and F-146, Gauntlet runs as the coordinator serves them): date, what was evaluated, model, result and a link that opens the report inside NERV; filters by project and model",
-    "Owner 2026-12-03 (\"record all, dont move. not urgent\"): evaluations were only files",
-    "Italian and English; STYLE-GUIDE tokens; axe clean; tests committed failing first"
+    "🚦 Coordinator:F-033-T05 (2026-12-04): Gap review is the one dashboard section NERV neither shows nor plans",
+    "The Summary tab lists the coordinator gap_review proposals (kind, where with a link to the step, evidence, proposal, owning repository); Not set up shows the grant command; Italian and English; axe clean; tests committed failing first",
+    "Owner 2026-12-03 (\"ok\", F-164-T30): the Workshop is the one planning page: this lands as a tab of the Workshop page (/workshop) beside Steps, Order and Charts, not on the dashboard"
   ],
   "dependsOn": [
-    "F-166-T01"
+    "F-166-T02",
+    "coordinator:F-033-T10"
   ],
   "resources": [
     "src/**",
@@ -36,20 +37,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 2.5,
-    "baselineAgentHours": 2.5,
-    "estimateAgentHours": 2.5
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
   },
-  "areas": [
-    "backlog-integration"
-  ],
   "prs": [
     {
-      "pr": 975,
-      "note": "Owner additions 2026-12-03"
+      "pr": 1003,
+      "note": "recorded"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }

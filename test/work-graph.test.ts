@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer, type LiveIndexGraphView, type WorkGraphNode } from '../src/live-index.ts';
 import { Runtime } from '../src/runtime.ts';
-import { layoutWorkGraph } from '../web/src/work-graph-layout.ts';
+import { layoutSituationTree } from '../web/src/work-graph-layout.ts';
 import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
@@ -54,6 +54,12 @@ const SAMPLE_GRAPH = {
       areas: ['api'],
       area: 'misc',
       areaRank: null,
+      pinned: false,
+      block: null,
+      earliestStart: null,
+      earliestStartAtLeast: false,
+      prs: [],
+      placement: null,
       ownerKind: null,
       remainingHours: 0,
       agentHours: 0,
@@ -83,6 +89,12 @@ const SAMPLE_GRAPH = {
       areas: ['api', 'work-graph'],
       area: 'misc',
       areaRank: null,
+      pinned: false,
+      block: null,
+      earliestStart: null,
+      earliestStartAtLeast: false,
+      prs: [],
+      placement: null,
       ownerKind: null,
       remainingHours: 2,
       agentHours: 2,
@@ -112,6 +124,12 @@ const SAMPLE_GRAPH = {
       areas: ['ui'],
       area: 'misc',
       areaRank: null,
+      pinned: false,
+      block: null,
+      earliestStart: null,
+      earliestStartAtLeast: false,
+      prs: [],
+      placement: null,
       ownerKind: 'procedure',
       remainingHours: 0.5,
       agentHours: 0,
@@ -292,21 +310,37 @@ test('F-160-T01: CLI read grant + tools process + GET /api/live-index/graph acro
   }
 });
 
-// F-164 changed the requirement (owner, 2026-12-02): the graph follows the queue order, not swimlanes by depth.
-test('F-160-T02, F-164: layoutWorkGraph places every node once in the given order and draws every edge', () => {
+// F-164-T28 changed the requirement again (owner 2026-12-03, "Flow a Where a"): the situation tree, rows by dependency
+// depth (top: what can start now), the queue order inside a row, a row wrapped where there is no room.
+test('F-160-T02, F-164-T28: layoutSituationTree places every node once by depth, draws every edge and the flow', () => {
   const order = ['beta:F-002-T01', 'alpha:F-001-T01', 'alpha:F-001-T02'];
-  const laid = layoutWorkGraph(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, order, 4);
+  const laid = layoutSituationTree(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, order, 4);
+  // The chain alpha T01 -> T02 -> beta: one row each, top to bottom; each keeps its place in the queue as its rank.
   assert.deepEqual(
-    laid.nodes.map((p) => p.node.id),
+    laid.nodes.map((p) => [p.node.id, p.rank]),
+    [
+      ['alpha:F-001-T01', 2],
+      ['alpha:F-001-T02', 3],
+      ['beta:F-002-T01', 1],
+    ],
+  );
+  assert.ok(laid.nodes[0]!.y < laid.nodes[1]!.y && laid.nodes[1]!.y < laid.nodes[2]!.y);
+  assert.equal(laid.edges.filter((e) => e.kind === 'dependency').length, 2);
+  assert.equal(laid.edges.filter((e) => e.kind === 'flow').length, 2);
+  // Nodes the order does not name still show; a cycle never hangs the layout.
+  assert.equal(layoutSituationTree(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, [], 1).nodes.length, 3);
+  const cyclic = [
+    { from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false },
+    { from: 'alpha:F-001-T02', to: 'alpha:F-001-T01', crossRepo: false },
+  ];
+  assert.equal(layoutSituationTree(SAMPLE_GRAPH.nodes, cyclic, order, 2).nodes.length, 3);
+  // A row wider than the room wraps under itself, still above the next depth.
+  const flat = layoutSituationTree(SAMPLE_GRAPH.nodes, [], order, 2);
+  assert.deepEqual(
+    flat.nodes.map((p) => p.node.id),
     order,
   );
-  assert.deepEqual(
-    laid.nodes.map((p) => p.rank),
-    [1, 2, 3],
-  );
-  assert.equal(laid.edges.length, 2);
-  // Nodes the order does not name still show, after the ordered ones.
-  assert.equal(layoutWorkGraph(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, [], 1).nodes.length, 3);
+  assert.ok(flat.nodes[2]!.y > flat.nodes[0]!.y);
 });
 
 // B-189: the whole-solution answer (~1.6 MB, 841 nodes) is far past the old ~31 KB structured cap, so the tools

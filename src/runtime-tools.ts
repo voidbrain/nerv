@@ -2,10 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
+import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
+import { readRunwayAnswer, type LiveIndexRunwayView } from './workshop-runway.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
 import {
   readLiveIndexAnswer,
   readRecordDocumentAnswer,
+  ownerLinkOf,
   readWorkGraphAnswer,
   type LiveIndexRecordView,
   type LiveIndexGraphQuery,
@@ -230,12 +233,15 @@ export async function readModules(options: { home?: string; toolsProcess: () => 
 /** F-147: the server id and address the live index is registered under (`nerv tools add`). */
 const LIVE_INDEX_SERVER = 'coordinator';
 const LIVE_INDEX_URL = 'http://127.0.0.1:7380/mcp';
-/** The tools the card calls; `record_lookup` is granted too, for chat, but the card does not need it. */
-const CARD_TOOLS = ['waiting_on_me', 'blocked_by'] as const;
+/**
+ * The tool the card's status calls (the snapshot's age and the unreadable projects); `blocked_by` and `record_lookup`
+ * may be granted too, for chat. F-164-T23: the owner's steps are the Workshop's List view, read from `work_graph`.
+ */
+const CARD_TOOLS = ['waiting_on_me'] as const;
 /** A failure the tools process reports when the index's machine or port does not answer. */
 const OFFLINE = /is unreachable|could not be reached|did not answer in time/;
 
-/** The card's view: the owner's turn and what each step unblocks, or why it cannot be shown. */
+/** The card's status: the index's screen, the snapshot and the projects it could not read, or why it cannot be read. */
 export async function readLiveIndex(options: {
   home?: string;
   toolsProcess: () => ProcessClient;
@@ -274,19 +280,7 @@ export async function readLiveIndex(options: {
   };
   try {
     const waiting = await call('waiting_on_me', {});
-    // One at a time: the tools process's queue is shared with Misato's calls.
-    const blocks: Awaited<ReturnType<typeof call>>[] = [];
-    for (const s of waiting.items) blocks.push(await call('blocked_by', { ref: s.key }));
-    return {
-      state: 'ready',
-      screen,
-      snapshot: waiting.snapshot,
-      unknown: waiting.unknown,
-      turn: waiting.items.map((s, i) => ({
-        ...s,
-        blocks: blocks[i]!.items.map(({ key, repo, title, url }) => ({ key, repo, title, url })),
-      })),
-    };
+    return { state: 'ready', screen, snapshot: waiting.snapshot, unknown: waiting.unknown };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The index could not be read.').slice(0, 300);
     return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
@@ -383,7 +377,12 @@ export async function readLiveIndexRecord(
   const doc = readRecordDocumentAnswer(out.structured);
   if (!doc) return { state: 'missing', reason: `the live index has no ${ref}` };
   const markdown = doc.format === 'json' ? '```json\n' + doc.text + '\n```\n' : doc.text;
-  return { state: 'ready', html: renderMarkdown(markdown), truncated: doc.truncated };
+  return {
+    state: 'ready',
+    html: renderMarkdown(markdown),
+    truncated: doc.truncated,
+    ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
+  };
 }
 
 /**
@@ -429,5 +428,94 @@ export async function readLiveIndexOrder(options: {
     return { state: 'ready', ...readLiveIndexOrderAnswer(out.structured) };
   } catch (e) {
     return { state: 'failed', reason: (e instanceof Error ? e.message : 'The order could not be read.').slice(0, 300) };
+  }
+}
+
+/** F-164-T31: the agent runway per repository (coordinator `runway`), through a read grant. */
+export async function readLiveIndexRunway(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+}): Promise<LiveIndexRunwayView> {
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'runway');
+  if (server?.off) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is switched off in NERV's tools` };
+  if (!server || !grant)
+    return {
+      state: 'not-set-up',
+      commands: [
+        ...(server ? [] : [`nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL}`]),
+        `nerv tools grant ${LIVE_INDEX_SERVER}/runway`,
+      ],
+    };
+  if (!isHttpServer(server)) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is not registered by its URL` };
+  if (grant.effect !== 'read')
+    return {
+      state: 'failed',
+      reason: `runway is granted as ${grant.effect}; the runway is read only through a read grant (nerv tools revoke, then nerv tools grant)`,
+    };
+  try {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'runway', args: {}, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+      error?: string;
+      structured?: unknown;
+    };
+    if (out.error) throw new Error(out.error);
+    if (out.structured === undefined) throw new Error('runway sent no structured answer');
+    return { state: 'ready', ...readRunwayAnswer(out.structured) };
+  } catch (e) {
+    return {
+      state: 'failed',
+      reason: (e instanceof Error ? e.message : 'The runway could not be read.').slice(0, 300),
+    };
+  }
+}
+
+/** F-164-T25: the solution's areas in order with progress (coordinator `solution_areas`), through a read grant. */
+export async function readLiveIndexAreas(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+}): Promise<LiveIndexAreasView> {
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'solution_areas');
+  if (server?.off) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is switched off in NERV's tools` };
+  if (!server || !grant)
+    return {
+      state: 'not-set-up',
+      commands: [
+        ...(server ? [] : [`nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL}`]),
+        `nerv tools grant ${LIVE_INDEX_SERVER}/solution_areas`,
+      ],
+    };
+  if (!isHttpServer(server)) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is not registered by its URL` };
+  if (grant.effect !== 'read')
+    return {
+      state: 'failed',
+      reason: `solution_areas is granted as ${grant.effect}; the areas are read only through a read grant (nerv tools revoke, then nerv tools grant)`,
+    };
+  try {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'solution_areas', args: {}, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+      error?: string;
+      structured?: unknown;
+    };
+    if (out.error) throw new Error(out.error);
+    if (out.structured === undefined) throw new Error('solution_areas sent no structured answer');
+    return { state: 'ready', ...readSolutionAreasAnswer(out.structured) };
+  } catch (e) {
+    return { state: 'failed', reason: (e instanceof Error ? e.message : 'The areas could not be read.').slice(0, 300) };
   }
 }

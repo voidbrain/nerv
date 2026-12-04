@@ -4,10 +4,13 @@
   "parent": "F-164",
   "title": "Hover and focus highlight the connecting lines too",
   "goal": "The path is visible, not only the cards",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Hovering or focusing a card highlights the lines to and from its connected cards (dependencies and, when shown, order), not only the cards; the other lines dim",
-    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
+    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
+    "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\"): the steps the hovered or focused one needs (its blockers) and the steps that wait on it (blocked by it) look different, each with a text tag or icon (\"needs\", \"waits\"), never colour alone; the connecting lines take the same two styles",
+    "Built 2026-12-04: a blocker card's tag reads \"needed\" (\"serve\"), not \"needs\", so it reads right on the blocker's own card; one that waits reads \"waits\" (\"attende\"). Blockers keep the accent border and solid lines; waiting steps get the info colour and dotted lines (the card's border keeps one style, as B-201 requires); the order lines into and out of the focused card stay lit; every other line fades",
+    "Owner 2026-12-04 (\"hover in / out animation very slow. do we need to optimize?\"): measured, 240 cards and 200 lines: a hover is drawn within two frames (about 33 ms), so the drawing needs no optimising; the card fade is 100 ms instead of 200 ms (the style guide says so)"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,14 +36,24 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement.",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement. Re-estimated 2026-12-03: +0.5 h for the needs and waits styles.",
     "reviewed": "2026-12-03",
-    "agentHours": 0.5,
+    "agentHours": 1,
     "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 1
   },
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 994,
+      "note": "recorded"
+    },
+    {
+      "pr": 1015,
+      "note": "lines and needed/waits"
+    }
   ]
 }

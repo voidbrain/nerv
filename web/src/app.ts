@@ -20,6 +20,13 @@ export const routes: Routes = [
     loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
     title: 'NERV · Dashboard',
   },
+  {
+    // F-164-T30: the Workshop, the one planning page, in the same signed-in shell.
+    path: 'workshop',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { workshop: true },
+    title: 'NERV · Workshop',
+  },
   { path: '**', redirectTo: '' },
 ];
 

@@ -4,10 +4,11 @@
   "id": "F-090-T04",
   "title": "Resume automatically when a session limit resets",
   "goal": "`serve` notices an interrupted coding session and resumes it once after its reset time",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "`serve` records a session that stopped at its usage limit with its reset time and runs the headless resume adapter once after it, with the identity recheck",
-    "Restart-survival and once-only tests; needs-attention on change"
+    "Restart-survival and once-only tests; needs-attention on change",
+    "B-202-T01 sweep 2026-12-04: closed on #676 merged, CI green on 85c4ecce, #906 merged, CI green on 4a612fc2; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-090-T02"
@@ -33,8 +34,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-18 when the owner approved adding the live binding the owner check needs. Not a measurement.",
-    "reviewed": "2026-11-23",
+    "basis": "Estimated 2026-11-18 when the owner approved adding the live binding the owner check needs. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
     "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
