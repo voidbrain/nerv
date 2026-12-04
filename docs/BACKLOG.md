@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 544.75 h agent + 24.75 h owner across 490 open steps of 85 features and 77 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 545.75 h agent + 24.75 h owner across 491 open steps of 85 features and 77 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2976,7 +2976,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🔴 Large | 7.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI (Implemented; verification pending).
 
@@ -2990,11 +2990,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
 |---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-178-t01"></a>F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-178-T02](#f-178-t02), [F-178-T03](#f-178-t03), [F-178-T04](#f-178-t04) | [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory |
+| 🟢 Small | <a id="f-178-t01"></a>F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-178-T02](#f-178-t02), [F-178-T03](#f-178-t03), [F-178-T04](#f-178-t04), [F-178-T05](#f-178-t05) | [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory |
 | 🟡 Medium | <a id="f-178-t02"></a>F-178-T02 — A check fails on a NERV component that copies a Bricks one | 1.5 h | 0 h | 1.5 h | Planned | [F-178-T01](#f-178-t01) | — | — |
 | 🟡 Medium | <a id="f-178-t03"></a>F-178-T03 — Tabs, switches and disclosures come from Bricks | 3 h | 0 h | 3 h | Planned | [F-178-T01](#f-178-t01) | — | — |
 | 🟡 Medium | <a id="f-178-t04"></a>F-178-T04 — The task panel is a Bricks dialog | 2 h | 0 h | 2 h | Planned | [F-178-T01](#f-178-t01) | — | — |
-| 🔴 Large | **Total** | 7.5 h | 0 h (0 of 4 steps recorded) | 6.5 h | 0 of 4 completed | | | |
+| 🟢 Small | <a id="f-178-t05"></a>F-178-T05 — Mode Auto: NERV follows the device's light or dark setting | 1 h | 0 h | 1 h | Planned | [F-178-T01](#f-178-t01) | — | [PR #1027](https://github.com/voidbrain/nerv/pull/1027) recorded |
+| 🔴 Large | **Total** | 8.5 h | 0 h (0 of 5 steps recorded) | 7.5 h | 0 of 5 completed | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3003,7 +3004,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-178-T01: [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory. Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021) |
+| PR / evidence | Steps: F-178-T01: [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory · F-178-T05: [PR #1027](https://github.com/voidbrain/nerv/pull/1027) recorded. Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
