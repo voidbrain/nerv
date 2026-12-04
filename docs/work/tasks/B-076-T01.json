@@ -31,8 +31,8 @@
   "effort": {
     "size": "small",
     "estimate": "1 h",
-    "basis": "Estimated 2026-11-18: read the CI log, reproduce under load, fix or bound, one test. Not a measurement. Re-estimated 2026-11-19 to 1.25 h: 0.25 h left to watch the next five CI runs.",
-    "reviewed": "2026-11-19",
+    "basis": "Estimated 2026-11-18: read the CI log, reproduce under load, fix or bound, one test. Not a measurement. Re-estimated 2026-11-19 to 1.25 h: 0.25 h left to watch the next five CI runs. Kept open 2026-12-04 in the B-202-T01 sweep: its check \"the next five CI runs pass without reruns\" is not established from the run history; B-219 recorded new CI flakes on 2026-12-04.",
+    "reviewed": "2026-12-04",
     "agentHours": 0.25,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1.25,

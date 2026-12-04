@@ -4,11 +4,12 @@
   "parent": "B-145",
   "title": "Update only changed values in the sections that rewrote the most DOM",
   "goal": "The questions strip, Misato's apartment, the flow and the EVA heartbeat status write nothing on a poll that changes nothing, so Web Inspector keeps what the owner expanded",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails first: each of those sections rendered twice with the same state writes nothing",
     "One changed value changes only the nodes that show it; no node is replaced",
-    "The rule is written in the style guide and the Frontend area notes"
+    "The rule is written in the style guide and the Frontend area notes",
+    "B-202-T01 sweep 2026-12-04: closed on #771 merged, CI green on 833eee6a; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "3 h",
-    "basis": "Estimated 2026-11-25: measure mutations per section, fix the top ones with value-only writes, a linkedom test helper. Not a measurement.",
-    "reviewed": "2026-11-25",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: measure mutations per section, fix the top ones with value-only writes, a linkedom test helper. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },

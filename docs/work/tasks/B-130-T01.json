@@ -4,10 +4,11 @@
   "parent": "B-130",
   "title": "An unused Misato's Apt keeps its normal look in a finished sortie's flow",
   "goal": "Misato's Apt is unlit, not skipped, when a finished sortie never needed approval (owner option c)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails first: stepState for a finished granted sortie returns no state for the Apt",
-    "Forwarded skip and the consult rule are unchanged; Sync → Plug stays lit, the Apt routes unlit"
+    "Forwarded skip and the consult rule are unchanged; Sync → Plug stays lit, the Apt routes unlit",
+    "B-202-T01 sweep 2026-12-04: closed on #731 merged, CI green on 03316fbd; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-11-24: one line and a test. Not a measurement.",
-    "reviewed": "2026-11-24",
-    "agentHours": 0.25,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-24: one line and a test. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25
   },

@@ -4,9 +4,10 @@
   "parent": "F-088",
   "title": "Report and conflicts",
   "goal": "The owner learns what happened",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Report of copied, skipped and conflicting files; a partial copy resumes next insert"
+    "Report of copied, skipped and conflicting files; a partial copy resumes next insert",
+    "B-202-T01 sweep 2026-12-04: closed on #566 merged, CI green on 41f0951c; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-088-T02"
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement.",
-    "reviewed": "2026-11-14",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
