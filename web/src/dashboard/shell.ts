@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, effect, inject, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
 import { LanguagePanel } from '../language-panel.ts';
 import { LiveFeed } from '../live-feed.ts';
@@ -50,7 +50,7 @@ const ACCENT_KEY = {
   host: { class: 'dash', '[style]': 'theme.tokens()', '[attr.data-theme]': 'theme.choice().theme' },
   template: `
     <header class="dash-head">
-      <a class="dash-brand" routerLink="/">NERV <span>{{ t().dashBrand }}</span></a>
+      <a class="dash-brand" routerLink="/">NERV <span>{{ workshop ? t().wsBrand : t().dashBrand }}</span></a>
       <p class="feed" role="status">{{ feedLabel() }}</p>
       <nav [attr.aria-label]="t().dashViews">
         <a routerLink="/">{{ t().simpleView }}</a>
@@ -89,9 +89,21 @@ const ACCENT_KEY = {
       </div>
     </header>
     <main>
-      <h1 class="sr-only">{{ t().dashTitle }}</h1>
+      <h1 class="sr-only">{{ workshop ? t().wsTitle : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
+      } @else if (workshop) {
+        @if (problemText(); as text) {
+          <p role="alert" class="problem">{{ text }}</p>
+        }
+        <p class="ws-bar"><a routerLink="/full" data-testid="ws-back">{{ t().wsBack }}</a></p>
+        @if (!modules.loaded()) {
+          <p class="meta" role="status">{{ t().modLoading }}</p>
+        } @else if (modules.shown('coordinator')) {
+          <nerv-live-index-card page />
+        } @else {
+          <p class="meta">{{ t().wsOff }}</p>
+        }
       } @else {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -206,6 +218,12 @@ const ACCENT_KEY = {
     nav a {
       color: inherit;
     }
+    .ws-bar {
+      margin: 0 0 12px;
+    }
+    .ws-bar a {
+      color: var(--accent);
+    }
     .theme {
       display: flex;
       flex-wrap: wrap;
@@ -294,6 +312,8 @@ const ACCENT_KEY = {
   `,
 })
 export class DashboardShell {
+  /** F-164-T30: /workshop shows only the Workshop, in this same shell (sign-in, language, theme). */
+  protected readonly workshop = inject(ActivatedRoute).snapshot.data['workshop'] === true;
   protected readonly session = inject(Session);
   protected readonly feed = inject(LiveFeed);
   protected readonly modules = inject(Modules);
@@ -339,6 +359,8 @@ export class DashboardShell {
     effect(() => {
       const signedIn = !!this.session.token();
       untracked(() => (signedIn ? this.feed.start() : this.feed.stop()));
+      // F-164-T30: the dashboard reads the modules through its Modules panel; the Workshop page reads them here.
+      if (signedIn && this.workshop) untracked(() => void this.modules.load());
     });
     effect(() => {
       const language = this.feed.language();

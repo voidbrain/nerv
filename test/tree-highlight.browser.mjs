@@ -64,7 +64,7 @@ test('tree rows highlight like the graph: needed, waits, the chosen switch', { t
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
         await page('Page.navigate', { url: 'about:blank' });
-        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
         await until(`!!document.querySelector('[data-testid="wg-hl-chain"]')`, 30000);

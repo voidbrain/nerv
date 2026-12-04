@@ -10,3 +10,5 @@ input[type=datetime-local]{min-width:0;max-width:100%;-webkit-appearance:none;ap
 /* B-187: checkboxes must not inherit text-field width:100% and UA left margin, which pushed the push-to-talk checkbox 4 px outside its card. */
 input[type=checkbox]{display:inline-block;width:auto;margin:0;padding:0;accent-color:var(--accent)}
 .tts-toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+/* On the phone the Workshop task panel is full screen: the page under it is out of sight and out of reach until it closes. */
+@media (max-width:640px){html.wg-sheet-open nerv-app{visibility:hidden}html.wg-sheet-open .wg-panel{visibility:visible}}

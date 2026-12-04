@@ -101,7 +101,7 @@ test(
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
-          await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-order"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-order"]'));
           await until(`document.querySelectorAll('nerv-sortable-list li[data-item-id]').length === 3`, 30000);

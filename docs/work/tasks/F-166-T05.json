@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "🚦 Coordinator:F-033-T05 (2026-12-04): Gap review is the one dashboard section NERV neither shows nor plans",
-    "The Summary tab lists the coordinator gap_review proposals (kind, where with a link to the step, evidence, proposal, owning repository); Not set up shows the grant command; Italian and English; axe clean; tests committed failing first"
+    "The Summary tab lists the coordinator gap_review proposals (kind, where with a link to the step, evidence, proposal, owning repository); Not set up shows the grant command; Italian and English; axe clean; tests committed failing first",
+    "Owner 2026-12-03 (\"ok\", F-164-T30): the Workshop is the one planning page: this lands as a tab of the Workshop page (/workshop) beside Steps, Order and Charts, not on the dashboard"
   ],
   "dependsOn": [
     "F-166-T02",

@@ -128,7 +128,7 @@ test(
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
-        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         const rows = `document.querySelectorAll('nerv-live-index-card [data-testid="wg-list-row"]').length`;
         await until(`!!document.querySelector('nerv-live-index-card [data-testid="wg-view-list"]')`, 30000);
         await evaluate(`document.querySelector('nerv-live-index-card [data-testid="wg-view-list"]').click()`);
