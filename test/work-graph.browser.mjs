@@ -505,11 +505,14 @@ test(
           ),
           ranksBefore,
         );
+        // B-209: the finished step comes after the open one, so the open step is first in its area.
         assert.deepEqual(
-          await evaluate(
-            `[...document.querySelectorAll('nerv-work-graph .wg-node:not(.outside) .wg-area-pos')].map((r) => r.textContent.trim())`,
+          JSON.parse(
+            await evaluate(
+              `JSON.stringify(Object.fromEntries([...document.querySelectorAll('nerv-work-graph .wg-node:not(.outside)')].map((n) => [n.dataset.nodeId, n.querySelector('.wg-area-pos')?.textContent.trim()])))`,
+            ),
           ),
-          ['#1 in this area', '#2 in this area'],
+          { 'alpha:F-001-T02': '#1 in this area', 'alpha:F-001-T01': '#2 in this area' },
         );
         assert.equal(
           await evaluate(
