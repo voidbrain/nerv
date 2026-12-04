@@ -43,8 +43,8 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h agent",
-    "basis": "Implemented 2026-11-23; live Update now on NERV-01 remains.",
-    "reviewed": "2026-11-23",
+    "basis": "Implemented 2026-11-23; live Update now on NERV-01 remains. Kept open 2026-12-04 in the B-202-T01 sweep: no PR is recorded on the step; the change still has to be found and named.",
+    "reviewed": "2026-12-04",
     "agentHours": 0.25,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 0.25

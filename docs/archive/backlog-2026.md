@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 1 | 8 |
+| [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 4 | 17 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
 | [2026-11-09 – 2026-11-15](#archive-week-2026-11-09) | 22 | 20 |
@@ -8191,6 +8191,416 @@ nerv chat "quali genetiche ho?"
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
+
+</details>
+
+---
+
+### B-066
+
+**Worker-link heartbeat verification awaits nervous SQLite IPC on every frame**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#510, #512) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | `Peer.receive` in `src/worker-link.ts` awaits `registry.bases()` and `registry.main()` on the serial `this.incoming` chain for every frame, making four `nervous` SQLite IPC calls per `worker.ping` round-trip in `serve` (`src/runtime.ts`) while `expire()` caps its wait on `this.incoming` at one `timeoutMs`. Under SQLite or IPC contention, an already-received pong stalls behind `nervous` IPC and drops the session, driving repeated timing workarounds in B-046 (PR #293, PR #361) and B-060-T02 ([PR #411](https://github.com/voidbrain/nerv/pull/411)). |
+| **Reproduce** | Compare the options in [worker heartbeat liveness](../decisions/worker-heartbeat-liveness.md), or run `test/worker-link.test.ts` (`B-046`) with a 150 ms heartbeat budget when `nervous` IPC latency exceeds `timeoutMs / 2`. |
+| **Check** | Owner chooses Option A (in-memory registry snapshot inside `WorkerLink`, invalidated on registry changes) or Option B (decouple socket arrival liveness from the async `nervous` IPC queue); B-066-T02 implements the chosen design and adds a slow-registry regression in `test/worker-link.test.ts` (restoring a tight budget there). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#510, #512) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)), more Windows worker-link failures, each passed on rerun or on a later push (main green): [run 45651684473](https://github.com/voidbrain/nerv/actions/runs/45651684473) attempt 1 (PR #760): "F-014: oversized frame closes the channel without execution" (`worker-link-admission.test.ts:54`) and "F-014: actual outbound WebSocket…" (`worker-link.test.ts:9`); [run 45660215244](https://github.com/voidbrain/nerv/actions/runs/45660215244) (PR #762): "B-046: a healthy session survives an event-loop stall…" (`worker-link-heartbeat.test.ts:330`); [run 45661798517](https://github.com/voidbrain/nerv/actions/runs/45661798517) (PR #764): "B-045: publishing a negotiated worker accepts an immediate admitted burst…" (`worker-link-admission.test.ts:278`) and "B-066-T02: worker-link heartbeats survive slow registry IPC…" (`worker-link-heartbeat.test.ts:202`); [run 45662008670](https://github.com/voidbrain/nerv/actions/runs/45662008670) (PR #763): "F-014: global worker connection bound rejects excess upgrades…" (`worker-link-admission.test.ts:104`); [run 45664200978](https://github.com/voidbrain/nerv/actions/runs/45664200978) attempt 1 (PR #763): "F-014: cancellation during planning fences execution…" (`worker-link-admission.test.ts:169`); [run 45677154639](https://github.com/voidbrain/nerv/actions/runs/45677154639) attempt 1 (PR #764): "F-014: cancellation of a deferred approval stands down its card…" (`worker-link-admission.test.ts:201`); and [run 45715497349](https://github.com/voidbrain/nerv/actions/runs/45715497349) (PR #777, with the B-126 fix; its merged run 45717488957 was green): `worker-link-heartbeat.test.ts:202` again ("live session must not drop while registry IPC is slow"). Still not closable; B-066-T03 is next. 2026-11-25 reconciliation ([#758](https://github.com/voidbrain/nerv/pull/758)): again on Windows, [run 45618960815](https://github.com/voidbrain/nerv/actions/runs/45618960815) attempt 1 (PR #749, gauntlet pin, unrelated; heads with B-118-T04): "B-045: publishing a negotiated worker accepts an immediate admitted burst…" (`worker-link-admission.test.ts:278`), "B-046: an overlapping ping from a peer on earlier code is answered…" (`worker-link-heartbeat.test.ts:253`) and "F-014 review: destination revocation is rechecked inside the scheduler…" (`worker-link.test.ts:200`) cancelled at their 30 s timeout; attempt 2 green; main green. 2026-11-25 reconciliation: again on Windows, [run 45461777302](https://github.com/voidbrain/nerv/actions/runs/45461777302) attempt 2 (PR #721, unrelated): "F-014: actual outbound WebSocket, signed identities…" (`worker-link.test.ts:9`), "F-014: an asleep peer missing signed heartbeats is disconnected…" (`worker-link-heartbeat.test.ts:7`) and "F-014: oversized frame closes the channel without execution" (`worker-link-admission.test.ts:54`) each timed out at 30 s; passed on rerun. Still not closable; B-066-T03 is next. Evidence from 2026-11-24 and earlier: [archive](evidence-2026.md#b-066-moved-2026-11-25), [before that](evidence-2026.md#b-066-moved-2026-11-24).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #684](https://github.com/voidbrain/nerv/pull/684) (F-006-T11 fixture race); [PR #464](https://github.com/voidbrain/nerv/pull/464) (merged; CI green); [PR #414](https://github.com/voidbrain/nerv/pull/414) (opened record & decision doc); prior context: [PR #411](https://github.com/voidbrain/nerv/pull/411) (B-060-T02), [PR #293](https://github.com/voidbrain/nerv/pull/293) and [PR #361](https://github.com/voidbrain/nerv/pull/361) (B-046).; [#736](https://github.com/voidbrain/nerv/pull/736); [#758](https://github.com/voidbrain/nerv/pull/758) |
+| Opened | 2026-11-14 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### B-072
+
+**Windows CI: native TLS tests fail when openssl takes over 15 s**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#507) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-11-18 on PR #504 (docs and tools only, no `src/` change): the `windows` job failed `native-auth.test.ts` and `native-recovery.test.ts` with "Native TLS setup failed. Install openssl…", and passed on a rerun of the same commit (same runner image `windows-2025-vs2026` 20261103 as the last green run). `initializeNativeTLS` (`src/native-auth.ts`) runs `openssl req -newkey rsa:2048` with `timeout: 15000` and reports a timeout as a missing openssl. |
+| **Reproduce** | Run `npm test` on the Windows runner under load; or call `initializeNativeTLS` with `openssl` replaced by a script that sleeps 16 s. |
+| **Check** | A committed test fails first: a slow key generation is reported as a timeout, not as missing openssl; the timeout no longer breaks a loaded Windows runner (longer bound or key generated once per test run); the Windows job passes without reruns. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#507) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-18: B-072-T01 implemented: test committed failing first (`test/native-auth.test.ts` "B-072: …"); `initializeNativeTLS` waits up to 60 s (was 15 s), reports a timeout, a missing openssl and a failed openssl apart, and removes the files a failed run created. Verification: the Windows job passes without reruns. Opened 2026-11-18. Failed run: job 134479807958 of run 44208231306; passed on rerun.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #507](https://github.com/voidbrain/nerv/pull/507) (merged; CI green after one rerun of the windows job, which failed on B-073, not B-072); [PR #505](https://github.com/voidbrain/nerv/pull/505) opened it; CI run 44208231306 (failed, then passed on rerun) |
+| Opened | 2026-11-18 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-18 |
+
+</details>
+
+---
+
+### B-094
+
+**Remote action wording: a doubled full stop, "queued" for a finished job, "offline" for a revoked base**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#527, #530, #535, #545) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-11-18 in F-005-T27: (1) a refusal read "nothing was sent.." because `remoteOutcomeText` added a full stop after a reason that already ended one; (2) after a worker had run the job ("Calvary ran reminders.add …"), Misato replied that the reminder was "queued" / "in the queue for processing", under-claiming a finished action; (3) for revoked NERV-03 the planner said "No base by that id is online" and Misato called it offline, not revoked. |
+| **Reproduce** | Send a job to a stopped worker and cancel it; send one to a worker; send one to a revoked base. |
+| **Check** | (1) Test committed failing first, one full stop (B-094-T01). (3) The planner tells a revoked base from an offline one (B-094-T02). (2) The reply after a `kaji.result` grant says the worker ran it (B-094-T03). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#527, #530, #535, #545) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-19: B-094-T03 merged: PR #545, CI run 44516436567 passed every job on attempt 2. Windows failed twice on tests this change does not reach: run 44509417871 a B-066 worker-link failure ("Worker connection lost", F-014 and F-026 tests), and the first attempt of 44516436567 the Dummy Plug test (`test/dummy-plug.test.ts`) cancelled at its 20 s limit; each passed on rerun. Next: owner live check: a job to a worker, Misato's reply names its result. 2026-11-19: B-094-T03 implemented: when a granted `kaji.run` is in the sortie, the planner's finish reads the sortie's `kaji.result` texts (read-only `sorties.remoteResults` RPC) and appends them to Misato's reply; with none recorded the reply is unchanged. Test committed failing first: `test/kaji-run.test.ts` (the fake model holds the reply until the result is recorded) and `test/remote-outcome-text.test.ts`. System cases policy, ledger, conversation, channels and bases rerun and passed at this source (again after merging main with B-098-T01) (`gauntlet:all --execute`; stress and browser stay with B-086-T05). Next: CI on PR #545, then a live check of a job to a worker. 2026-11-19: B-094-T02 verified and closed: PR #535 merged, CI run 44486070427 passed every job (Windows after one rerun of a B-066 worker-link failure); B-094-T04 closed: stress and browser system cases passed at main `16bfcc0f`. Next: B-094-T03. 2026-11-19: B-094-T02 implemented: `kaji.run` to a revoked base is answered "<id> (<name>) is revoked: it is no longer one of your bases and runs nothing." (`revokedBases` on the planning host; test committed failing first in `test/kaji-run.test.ts`). The "queued" reply split to B-094-T03: in the live trace the `kaji.result` was recorded before `misato.reply`, but Misato only saw the queued observation. 2026-11-18: B-094-T01 closed on a live check (NERV-01 at 228ab45): a job to NERV-03 approved while its service was stopped, then `workers cancel-outbox`, gave "NERV-03 refused reminders.add: Cancelled before dispatch; nothing was sent." with one full stop (before the fix: "sent.."). A cancel during a network drop is reported uncertain instead, since a dispatch had started; Calvary confirmed it never received that job. 2026-11-18: B-094-T01 implemented; B-094-T02 open. Opened 2026-11-18.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #535](https://github.com/voidbrain/nerv/pull/535) B-094-T02 (`test/kaji-run.test.ts`); [PR #545](https://github.com/voidbrain/nerv/pull/545) B-094-T03 (`test/kaji-run.test.ts`, `test/remote-outcome-text.test.ts`); Test: `test/remote-outcome-text.test.ts` (committed failing first) |
+| Opened | 2026-11-18 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-19 |
+
+</details>
+
+---
+
+### B-120
+
+**`kaji promote` starts the service before removing its marker, so the service can refuse to start**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#717) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-11-24 by the F-016-T08 fixtures: after a finished swap, `promoteCoordinator` (`src/coordinator-promote.ts`) called `service.start()` and only then removed `coordinator-promotion.json`. `serve` refuses to start while that file exists (`assertNoPromotionInProgress`), so the started service could exit at once: launchd retries after 10 s, systemd on failure, a Windows task not at all. The resumed path (activation already committed) had the same order. |
+| **Reproduce** | Run `nerv kaji promote` with a service whose start runs `serve` before the CLI removes the marker; the service refuses with "A coordinator promotion is in progress". In tests: `test/coordinator-partition.test.ts` starts `serve` the way `serve` checks the marker. |
+| **Check** | A committed test fails first: the service `kaji promote` starts after a finished or resumed swap is not refused by the marker. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#717) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-24 reconciliation: [PR #717](https://github.com/voidbrain/nerv/pull/717) merged on green CI (CodeQL's failure on that PR is the tag-filter finding B-123 fixes, not this change). B-120-T01 stays implemented until the live promotion with the installed service (F-016-T09) passes. 2026-11-24 (#717 review should-fix 1): a start that failed, or a CLI that died, after the marker was removed left the service down, and re-running `kaji promote` stopped at "already the active coordinator". Now a base already active at the new epoch starts the service again on a re-run (idempotent start); the decision's recovery text says so. Test first: a10429ff (`test/coordinator-partition.test.ts`, "a service start that fails after the swap") failed with "This base is already the active coordinator at epoch 3"; fix c45c5db1. 2026-11-24 (B-120-T01, [PR #717](https://github.com/voidbrain/nerv/pull/717)): the marker is removed before the service starts, on the finished and the resumed path (a refusal already removed it first). Test first: commit f9a75fbd (`test/coordinator-partition.test.ts`) failed on main in all five scenarios with "A coordinator promotion is in progress"; the fix (4010a1b8) makes them pass.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #717](https://github.com/voidbrain/nerv/pull/717) (Test: `test/coordinator-partition.test.ts`) |
+| Opened | 2026-11-24 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-24 |
+
+</details>
+
+---
+
+### B-140
+
+**"Update now" refused with "Update check timed out.": every update-check git command, the network ones included, was killed after 5 s**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#765) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-11-25 ~18:15 CET: "Update now" in the PWA on NERV-01 was refused with "Update check timed out." `runUpdateGit` (`src/update-availability.ts`) killed every git command of the update check after a fixed 5000 ms, including `git ls-remote origin` to GitHub. A slow GitHub (several HTTP 500s that day), a fetch after many commits or a loaded machine exceeds that; a moment later `git ls-remote` answered in 0.6–0.9 s. The message did not say which command or which budget. |
+| **Reproduce** | With a `git` on PATH whose `ls-remote` answers after 6 s, `checkUpdateAvailability` reports `offline` with "Update check timed out." (`test/update-availability.test.ts`, B-140 tests). |
+| **Check** | A network git command (`fetch`, `ls-remote`) slower than 5 s but within 60 s is not a timeout; local commands keep their own 15 s budget; a failed `git fetch` is tried once more; a timeout says e.g. "git ls-remote from origin did not finish within 60 s."; "Update now" on NERV-01 is no longer refused for a slow remote. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#765) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)): [#765](https://github.com/voidbrain/nerv/pull/765) merged on green CI (run 45682980735; attempt 1 lost `native-macos` with no runner). Remaining: "Update now" on NERV-01 after the update. 2026-11-25 (B-140-T01, [PR #765](https://github.com/voidbrain/nerv/pull/765)): `runUpdateGit` gives `fetch` and `ls-remote` a 60 s budget and local commands (`rev-parse`, `cat-file`, `merge-base`, `rev-list`) 15 s, retries a failed `fetch` once (`retryFetchOnce`), and a timeout names the command and budget (`gitTimeoutMessage`). Unchanged: no credential prompt (`GIT_TERMINAL_PROMPT=0`), the 4 KiB output bound, SHA validation and reason sanitizing. Other git call sites checked: `lifecycleGit` (`src/nerv-update.ts`, the outside updater's fetch and check) already had 120 s for every command; it now retries a failed fetch once and names the command in a timeout instead of "Lifecycle command timed out". The lifecycle's own `fetch` step (`src/node-lifecycle-mac.ts`) already has 120 s and runs only when the commit is missing; its local git commands keep the 15 s lifecycle default. Test: `test/update-availability.test.ts` (B-140 tests; 80201e54 failed before the fix with "Update check timed out."). Next: merge, then "Update now" on NERV-01 (real-device check).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#765](https://github.com/voidbrain/nerv/pull/765); Test: `test/update-availability.test.ts` (B-140 tests); owner report 2026-11-25 |
+| Opened | 2026-11-25 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### B-143
+
+**A relative reminder time counts from the model step that writes the call, not from when the owner asked**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#768) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-11-25, NERV-01, sortie `148eef28`: "Remember me to drink water in 2 minutes" asked at 19:16:25; the consultant took 69 s, `tools.read` ran at 19:18:28 and `reminders.add` at 19:19:18; the reminder's `due` was 19:20:28 instead of about 19:18:25, two minutes late. The model computes the absolute time from the "Now" in its prompt, which the brain process set to the start of each planning step (`new Date()` in `src/brain-process.ts`); `reconcileReminderArgs` (`src/reminder-time.ts`) kept the model's time for a relative request. |
+| **Reproduce** | Ask "remind me to drink water in 2 minutes" on a slow model route: the stored `due` is 2 minutes after the step that proposed `reminders.add`, not after the request. |
+| **Check** | "in N minutes/hours" ("tra/fra N minuti/ore") is due N after the request time, whatever time the model wrote; Misato's prompt gives the request time as "Now"; a committed test fails first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#768) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)): [#768](https://github.com/voidbrain/nerv/pull/768) merged on green CI (run 45688663403). Remaining: a live "in 2 minutes" reminder on NERV-01 after the update. 2026-11-25 (B-143-T01): the request time is the sortie's `created` (the sortie opens with the request; `misato.request` follows within milliseconds), or the moment an answer to Misato's question arrives. `RuntimePlanning.loop` reads it once and sends it as `requestedAt` with each `misato.step`; the brain process uses it as Misato's "Now". `parseReminderRequest` computes "in N minutes/hours" ("tra/fra N minuti/ore") from that time instead of keeping the model's `due`, both in the coordinator and in the `reminders.add`/`reminders.update` executors (sortie `created`). Clock times, dates and parts of day are unchanged. Next: CI, review and merge, then a live check on NERV-01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Test: `test/misato.test.ts` (B-143 test, committed failing first); owner report 2026-11-25, NERV-01, sortie `148eef28` (events 1482–1498); [#768](https://github.com/voidbrain/nerv/pull/768) |
+| Opened | 2026-11-25 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### B-144
+
+**The dashboard rewrites the EVA cages on every poll, so their images reload with no change**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#769) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-11-25: "evas img refresh for nothing". `live.js` polls and calls `renderAll`, whose `renderCages` (`web/public/dashboard/dashboard.js`) rebuilt the cages' `innerHTML` every time, so each EVA image and heartbeat canvas was replaced and reloaded although nothing had changed. |
+| **Reproduce** | Open the live dashboard with no EVA activity and watch the EVA cage images: they flicker or reload at each poll. |
+| **Check** | Rendering the cages twice with the same state leaves the DOM in place; a changed state still updates it; a committed test fails first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#769) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)): [#769](https://github.com/voidbrain/nerv/pull/769) merged on green CI (run 45687648864). Remaining: the owner watches the EVA cages through several polls after the update. 2026-11-25 (B-144-T01): `renderCages` keeps the markup it last wrote (`renderCages.shown`) and returns without touching the DOM when a poll produces the same markup, so the EVA images and heartbeat canvases stay; the heartbeat status text keeps being updated by `drawHeartbeats`. Next: CI, review and merge, then the owner's visual check on the live dashboard.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Test: `test/dashboard-cages.test.ts` (committed failing first); owner report 2026-11-25; [#769](https://github.com/voidbrain/nerv/pull/769) |
+| Opened | 2026-11-25 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### B-145
+
+**The dashboard rewrites whole sections on every poll, so Web Inspector collapses what the owner expanded**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#771) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-11-25: Web Inspector can't be used on the dashboard; nodes he expands collapse again. Each poll redrew sections whatever had changed (innerHTML, className, classList remove-then-add). B-144 fixed this only for the EVA cages. Measured in headless Chrome on an in-memory store, two polls with no change: 1961 DOM mutations, almost all from the EVA heartbeat status (1682), the questions strip (99), the flow (90) and Misato's apartment (18). |
+| **Reproduce** | Open the live dashboard, open Web Inspector, expand a node in the questions strip, the flow or an EVA cage header, and wait for a poll: the node collapses. |
+| **Check** | Rendering each of those sections twice with the same state writes nothing; one changed value changes only the nodes that show it; a committed test fails first. Remaining sections (Health, Bases, Sorties, Models, Lilith, Settings…) still rebuild once per poll: they move to the Angular workspace with F-130, not here (owner, 2026-11-25). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#771) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)): [#771](https://github.com/voidbrain/nerv/pull/771) merged on green CI (run 45694149387). Remaining: the owner's Web Inspector check after the update. 2026-11-25 (B-145-T01): `dashboard.js` gains `setText`, `setAttr` and `patchHTML` (write only a changed value; patch markup in place, rows keyed by `data-key` or `id`). The questions strip (simulation and live), Misato's apartment, the flow (step classes toggled to their value, time tags, MAGI values, edges) and the EVA heartbeat status use them. Headless Chrome, same fixture, two polls: 1961 → 81 mutations (the clock, a running timer and one rebuild per not-yet-migrated section). The rule is in the style guide and the Frontend area notes. Next: CI, review and merge, then the owner's Web Inspector check on the live dashboard.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Test: `test/dashboard-live-views.test.mjs` with helper `test/fixtures/live-view.mjs` (committed failing first); owner report 2026-11-25; relates to B-144 ([#769](https://github.com/voidbrain/nerv/pull/769)); [#771](https://github.com/voidbrain/nerv/pull/771) |
+| Opened | 2026-11-25 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### B-156
+
+**A push to main cancelled the weekly scheduled full CI run**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#805) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | `.github/workflows/ci.yml` put every run on `main` in one concurrency group (`CI-refs/heads/main`) with `cancel-in-progress`, so a push to `main` cancelled the weekly scheduled full run: run 45243110680 of 2026-11-23 had `full-suite` and `native-macos` cancelled (last scheduled success 2026-11-16). The full-run freshness rule still forced a full run on 2026-11-26, so nothing went unchecked. Coordinator dormant-checks sweep of 2026-11-26, finding W2, proposal 13. |
+| **Reproduce** | On main, the concurrency group (the workflow name, then the PR number or else the ref) gives the same value for a push and a scheduled run on `main`. |
+| **Check** | `test/verification-policy.test.mjs` "B-156: …" (B-156-T01, committed failing first and not edited) evaluates the group for a push and a schedule on `main` and requires them to differ; `cancel-in-progress` stays for superseded PR heads. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#805) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-26: owner in chat accepted the sweep's fixes ("Accept all fixes"). B-156-T01 and B-156-T02 implemented: a scheduled run's group is `CI-schedule`; pushes and PRs keep theirs. Remaining: CI on the PR; the scheduled run of 2026-11-30 completes.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Coordinator report `docs/audits/2026-11-26-dormant-checks.md` (W2); run 45243110680; `.github/workflows/ci.yml` `concurrency`; [#805](https://github.com/voidbrain/nerv/pull/805) |
+| Opened | 2026-11-26 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### F-008
+
+**FPV batteries: registry, charge state, resistance checks and storage reminders**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#472, #476, #544, #554, #597, #603, #802) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-14: integrate FPV battery management in NERV rather than a separate app (supersedes "Integrate the FPV app"). Batteries are numbered with an optional colour series (red, yellow, blue…), LiPo 6S or LiHV 3S today; the owner wants charge state set by chat ("carica le batterie 7 e 8 blu"), cycle counts, per-cell resistance checks when new and periodically, storage reminders, and advice when a cell degrades. The old standalone app `~/Projects/one-more-battery` holds the starting data model. |
+| **Reproduce** | `nerv chat "carica le batterie 7 e 8 blu"`, then ask which batteries are charged and when each needs a resistance check. |
+| **Check** | Batteries registered with number, series, type, brand, mAh and date, with a required first resistance record (one value per cell, in order); charged / discharged / stored set by chat in Italian and English, asking when a battery is ambiguous; cycles counted; a battery left charged or discharged gets the evening reminder and the follow-ups until stored; a resistance check falls due by the decided interval; advice when a cell grows past the decided limits or reaches the retirement value; invented test data. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered F-008-T06.
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#472, #476, #544, #554, #597, #603, #802) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. Owner decision 2026-11-26 (chat): "accept all 17 proposals" of the cross-project audit (coordinator `docs/audits/2026-11-26-cross-project.md`), proposal 1 ([#802](https://github.com/voidbrain/nerv/pull/802)): F-008-T12 cancelled; the owner accepted the recommendation to cancel the live checks of NERV FPV code due for removal, reason: the code moves to FPVBuddy ([F-101](../work/records/F-008.md#f-101)). Remaining: F-008-T14 (implemented) closes on its CI evidence. 2026-11-20: F-008-T13 implemented (`parseBatteryRegisterPhrase` & `applyChatPhrase` registration in `src/batteries.ts`, `batteries add` in `src/cli-commands.ts`, `POST /api/batteries` + `batteries.register` RPC in `src/server.ts`/`src/store.ts`/`src/runtime.ts`, and always-visible `<nerv-battery-cards>` with add form in `web/src/battery-cards.ts`/`web/src/main.ts`/`web/src/i18n.ts`; tested in `test/batteries.test.ts` and `test/battery-cards.test.ts`). 2026-11-20: F-008-T14 implemented (`parseBatteryStatusPhrase` and widened `formatBatteryStateLines` in `src/batteries.ts`; deterministic intercept in `src/telegram.ts` via `store.batteryCards()` without a model call; tested in `test/telegram.test.ts`). 2026-11-20: found while discussing F-101: the only way to add a battery is `nerv batteries import` of a one-more-battery export; no chat phrase, CLI command or dashboard form registers one, and the dashboard panel hides while none exist. Added F-008-T13 (registration) before the live check F-008-T12, and F-008-T14 (status list in Telegram, owner choice in the [FPV packs decision](../decisions/fpv-packs.md)). Earlier evidence: [moved 2026-11-22](evidence-2026.md#f-008-moved-2026-11-22).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#802](https://github.com/voidbrain/nerv/pull/802) (F-008-T12 cancelled); [PR #603](https://github.com/voidbrain/nerv/pull/603) F-008-T13 (`src/batteries.ts`, `src/cli-commands.ts`, `src/server.ts`, `web/src/battery-cards.ts`, `test/batteries.test.ts`, `test/battery-cards.test.ts`); [PR #597](https://github.com/voidbrain/nerv/pull/597) F-008-T14 (`src/batteries.ts`, `src/telegram.ts`, `test/telegram.test.ts`); [PR #554](https://github.com/voidbrain/nerv/pull/554) F-008-T11 (`src/battery-health.ts`, `src/server.ts`, `web/src/battery-cards.ts`, `test/battery-cards.test.ts`, `test/angular.browser.mjs`); [PR #544](https://github.com/voidbrain/nerv/pull/544) F-008-T10 (`src/battery-health.ts`, `src/batteries.ts`, `test/battery-health.test.ts`); [PR #472](https://github.com/voidbrain/nerv/pull/472); [PR #476](https://github.com/voidbrain/nerv/pull/476) (merged; CI green); F-008-T07 Italian/English battery charge-state & cycle chat (`applyChatPhrase`, `parseBatteryChatCommand`, `formatBatteryStateLines` in `src/batteries.ts`, `batteries.list`/`batteries.chat` in `src/executors.ts`, `batteries status` and `batteries chat` in `src/cli.ts`, verified in `test/batteries.test.ts`, 2026-11-15); F-008-T06 battery registry and `one-more-battery` importer (`src/batteries.ts`, `Store.batteries` in `src/store.ts`, `batteries` CLI in `src/cli.ts`, verified in `test/batteries.test.ts`, 2026-11-15); Rescoped by the owner 2026-11-14 ([plan](../design/fpv-and-cooking-plan-2026-11-14.md), [PR #408](https://github.com/voidbrain/nerv/pull/408)); earlier: [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment, PR #313 priority |
+| Opened | 2026-11-01 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### F-099
+
+**FPV build knowledge: components and wiring from cited sources**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#485, #690) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-14: "Smoke FC is iFlight BLITZ Mini F7 V1.2 and the ELRS receiver is BetaFPV SuperD: what is the wiring?" The owner keeps a component library and wiring in a diyfpv.com build and can export it as a PNG. NERV cannot read the build, and a wiring answer must come from the owner's build or the manufacturer's documents, never be invented. |
+| **Reproduce** | Ask the wiring question with the two components named. |
+| **Check** | Feasibility first: what NERV can read (the build link, the PNG export, a component list) and which sources it cites; then wiring answers that cite the build or a manufacturer document and say when they do not know. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#485, #690) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-23: F-099-T04 implemented: `nerv fpv-read-build <link>` reads a diyfpv.com build link read-only through the F-089 adapter (`createCdpPageReader` in `src/browser-cdp-driver.ts` opens a new tab in the dedicated profile, reads headings and tables, closes it) into the saved build note (`parseDiyfpvBuild` in `src/diyfpv-build.ts`, page structure v1, every part and wire cited per table row, wiring unverified). A missing or changed structure, an empty cell or a wire to an unlisted part fails with a message and saves nothing. Evidence: `test/diyfpv-build.test.ts` (invented pages, reader to store join) and `test/diyfpv-read.browser.mjs` (headless Chrome, invented client-rendered page). Not checked: structure v1 against a real diyfpv.com build page; the owner runs it once on his own build (owner step below). F-099-T02 closed 2026-11-15: ([PR #454](https://github.com/voidbrain/nerv/pull/454)) a saved local build note per drone plus cited manufacturer pinouts are the truth; a diyfpv.com PNG is a visual check that refuses unreadable labels; the owner also wants the diyfpv.com link read directly, through the F-089 browser adapter (F-099-T04). 2026-11-15: F-099-T01 closed with `docs/design/fpv-build-knowledge-feasibility.md` (probed `https://builder.diyfpv.com/build/b4ee9ef3fb8c`, documented PNG vs. structured source limits, located iFlight BLITZ Mini F7 V1.2 and BetaFPV SuperD manufacturer docs, recommended saved build note + cited manufacturer docs with strict PNG ambiguity refusal; no wiring answered yet). F-099-T02 is the owner's decision; T03 is estimated after it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #690](https://github.com/voidbrain/nerv/pull/690) (F-099-T04); [PR #485](https://github.com/voidbrain/nerv/pull/485) (merged; CI green); Owner request 2026-11-14; [plan](../design/fpv-and-cooking-plan-2026-11-14.md); [PR #408](https://github.com/voidbrain/nerv/pull/408) |
+| Opened | 2026-11-14 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-18 |
+
+</details>
+
+---
+
+### F-106
+
+**Per-turn prompt size on the local route, then deferred domain tool loading**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#509, #562, #569) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it.
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-11-16 on the [token-cost review](../reviews/token/2026-11-16.md) (F-104-T03): `src/executors.ts` sends 30+ tool schemas (`toolDocs`) to Misato on every turn and every domain adds more (`fleet.chat` in [PR #500](https://github.com/voidbrain/nerv/pull/500)); on the local route's 4–16K context that is real pressure, but no number measures it: the review asserts the cost without a prompt-size measurement and `work-usage` token attribution is unknown. A byte-stable prefix (system text and tool schemas before the per-turn inbox, memory and clock) is also assumed, not checked; it decides cloud prompt caching and Ollama prefix reuse. |
+| **Reproduce** | Count the entries of `toolDocs` in `src/executors.ts`; nothing logs the prompt size of a Misato turn. |
+| **Check** | A bounded local sample of prompt size per Misato turn (route, estimated tokens, tool-schema share; no request text stored) with a report; a committed test that the prompt prefix is identical across two turns up to the per-turn context; domain tool schemas (`fpv.*`, `pantry.*`, `gmail.*`, `batteries.*`, `fleet.*`) offered by intent or category rather than all at once, with the measured prompt size before and after cited here; Misato still reaches every tool it needs (regressions in `test/misato.test.ts`). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-04: Closed 2026-12-04 in the B-202-T01 sweep: every step closed on merged PRs (#509, #562, #569) with green CI on each merge commit; acceptance met by the committed tests that CI ran; non-test code uses what the PRs added; no open flake record names it. 2026-11-19: F-106-T03 implemented: `detectToolDomains` & `filterToolsByIntent` (`src/misato.ts`, wired in `src/brain-process.ts`) offer core tools always (`28` of `42`) and defer `fpv.*`, `pantry.*`, `gmail.*`, `batteries.*`, `fleet.*` (`14` tools) until named in the request, context, or step history; measured via `F-106-T01` `measureMisatoPrompt` on a core turn: `3,787` → `3,072` estimated prompt tokens (`2,461` → `1,746` tool-schema tokens, `64.99%` → `56.85%` share); verified in `test/misato.test.ts` (21 pass), awaiting CI and merge. 2026-11-19: F-106-T01 implemented: `src/prompt-samples.ts` (`measureMisatoPrompt`, `PromptSampleStore` with per-route rate limit, `maxSamples`/`maxAgeMs` retention caps, zero text columns, and `summarizeLastDay`), wired through `src/brain-process.ts` (`misato.step`), `src/runtime-tools.ts`, `src/runtime.ts`, and `Store.doctor()` (`src/store.ts` `promptSizes`); verified in `test/prompt-samples.test.ts` (3 pass), awaiting CI and merge. 2026-11-18: F-106-T02 closed (PR #509 on green CI). 2026-11-18: F-106-T02 implemented in [PR #509](https://github.com/voidbrain/nerv/pull/509): the prefix moved, because `Now:` was the third line of the system text, before the tool schemas. The clock and the language line now follow the fixed rules, so the system text and every tool schema are a byte-identical prefix across turns (test: `test/misato.test.ts` "F-106: the system text and tool schemas are a byte-identical prefix…"). Planned 2026-11-16 with the owner: F-106-T01 measure prompt size per turn on the local route; F-106-T02 prefix stability test (and the fix if the prefix moves); F-106-T03 deferred domain tool loading, measured against T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #569](https://github.com/voidbrain/nerv/pull/569) F-106-T03 (`src/misato.ts`, `src/brain-process.ts`, `test/misato.test.ts`); [PR #562](https://github.com/voidbrain/nerv/pull/562) F-106-T01 (`src/prompt-samples.ts`, `src/brain-process.ts`, `src/runtime-tools.ts`, `src/runtime.ts`, `src/store.ts`, `test/prompt-samples.test.ts`); owner decision 2026-11-16 (F-104-T03); [token-cost review](../reviews/token/2026-11-16.md); opened in [PR #502](https://github.com/voidbrain/nerv/pull/502) |
+| Opened | 2026-11-16 |
+| Verification | Merged green CI and the committed regression tests; no device or live check was part of the acceptance |
+| Reviewed | 2026-11-18 |
 
 </details>
 

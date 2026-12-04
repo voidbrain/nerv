@@ -4,9 +4,10 @@
   "parent": "F-109",
   "title": "Store a pilot's call name and second name through a validated interface",
   "goal": "Names saved, validated and returned by the pilots API",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Regression test on the interface and on the API"
+    "Regression test on the interface and on the API",
+    "B-202-T01 sweep 2026-12-04: closed on #590 merged, CI green on 49325828; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-109-T01"
@@ -31,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-18. Not a measurement.",
-    "reviewed": "2026-11-18",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-18. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

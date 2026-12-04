@@ -4,10 +4,11 @@
   "parent": "B-066",
   "title": "Decouple worker-link frame verification from per-frame nervous IPC",
   "goal": "Implement the Option chosen in B-066-T01 so slow SQLite IPC never causes false heartbeat session loss",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Worker-link heartbeats survive slow registry IPC without dropping live sessions",
-    "A regression with a delayed RegistryPort / IPC stub fails before the fix and passes after it, with the registry delay more than twice the heartbeat budget in test/worker-link.test.ts (changed 2026-11-18, B-066-T03: the strict 150 ms budget lost sessions on Windows CI)"
+    "A regression with a delayed RegistryPort / IPC stub fails before the fix and passes after it, with the registry delay more than twice the heartbeat budget in test/worker-link.test.ts (changed 2026-11-18, B-066-T03: the strict 150 ms budget lost sessions on Windows CI)",
+    "B-202-T01 sweep 2026-12-04: closed on no PR; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "B-066-T01"
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-11-14 at agent speed (harness 8.14.3: small fix 0.5 h). Not a measurement.",
-    "reviewed": "2026-11-14",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-14 at agent speed (harness 8.14.3: small fix 0.5 h). Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
