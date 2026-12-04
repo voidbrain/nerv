@@ -18,7 +18,15 @@ import { lineage, recordDocOf, resolveDocLink, stackTail } from './work-graph-la
 import { treeGoals, treeRows } from './work-graph-tree.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
-import { layoutSituationTree } from './work-graph-layout.ts';
+import {
+  layoutMatrix,
+  layoutSituationTree,
+  layoutTreemap,
+  treemapLabelled,
+  type LayoutHead,
+  type MatrixCols,
+  type MatrixRows,
+} from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
 import { repoMark, startsAfter } from '../../src/workshop-cards.ts';
@@ -31,6 +39,28 @@ import { blockText } from './runway-panel.ts';
  * slack, node detail panel, and optional Eva skill-tree skin. Mirrors bricks `bx-work-graph`
  * contract and uses CSS tokens only so it swaps into `@voidbrain/bricks` cleanly when F-130-T18 lands.
  */
+/** F-164-T29: the graph's layout, kept in this browser. */
+interface LayoutChoice {
+  kind: 'tree' | 'matrix' | 'treemap';
+  rows: MatrixRows;
+  cols: MatrixCols;
+}
+const LAYOUT_KEY = 'nerv.workshop.layout';
+
+function readLayoutChoice(): LayoutChoice {
+  const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state' };
+  try {
+    const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
+    return {
+      kind: v?.kind === 'matrix' || v?.kind === 'treemap' ? v.kind : fallback.kind,
+      rows: v?.rows === 'project' ? 'project' : fallback.rows,
+      cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 /** F-164-T28: area colours, theme tokens only (each set for every theme and mode). */
 const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'];
 
@@ -168,7 +198,39 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           </ul>
         </div>
       } @else {
-          <div class="wg-legend" data-testid="wg-legend" role="group" [attr.aria-label]="t().wgLines">
+          <div class="wg-legend" data-testid="wg-legend">
+            <span class="wg-group" role="group" [attr.aria-label]="t().wgLayout">
+              @for (k of layoutKinds; track k) {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  [attr.data-testid]="'wg-layout-' + k"
+                  [class.active]="layoutChoice().kind === k"
+                  [attr.aria-pressed]="layoutChoice().kind === k"
+                  (click)="setLayout({ kind: k })"
+                >
+                  {{ layoutWord(k) }}
+                </button>
+              }
+            </span>
+            @if (layoutChoice().kind === 'matrix') {
+              <label class="wg-bar-label">
+                {{ t().wgMatrixRows }}
+                <select class="wg-btn" data-testid="wg-matrix-rows" [value]="layoutChoice().rows" (change)="onMatrix('rows', $event)">
+                  <option value="area">{{ t().wgByArea }}</option>
+                  <option value="project">{{ t().wgByProject }}</option>
+                </select>
+              </label>
+              <label class="wg-bar-label">
+                {{ t().wgMatrixCols }}
+                <select class="wg-btn" data-testid="wg-matrix-cols" [value]="layoutChoice().cols" (change)="onMatrix('cols', $event)">
+                  <option value="state">{{ t().wgByState }}</option>
+                  <option value="kanban">{{ t().wgKanban }}</option>
+                </select>
+              </label>
+            }
+            @if (layoutChoice().kind !== 'treemap') {
+            <span class="wg-group" role="group" [attr.aria-label]="t().wgLines">
             <button
               type="button"
               role="switch"
@@ -191,6 +253,8 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             >
               <span class="wg-line-key flow" aria-hidden="true"></span> {{ t().wgLinesFlow }}
             </button>
+            </span>
+            }
             <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
               <button type="button" class="wg-btn wg-zoom-step" data-sign="−" data-testid="wg-zoom-out" (click)="zoomBy(-1)">
                 <span class="wg-sr">{{ t().wgZoomOut }}</span>
@@ -223,10 +287,31 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                 [attr.height]="layout().height"
               ></canvas>
 
+              @for (h of layout().heads; track h.kind + ' ' + h.key) {
+                <div
+                  class="wg-head"
+                  [class]="'wg-head wg-head-' + h.kind"
+                  [attr.data-testid]="'wg-head-' + h.kind"
+                  [style.left.px]="h.x"
+                  [style.top.px]="h.y"
+                  [style.width.px]="h.width"
+                  [style.height.px]="h.height"
+                >
+                  @if (headLabelled(h)) {
+                    <span class="wg-head-text">
+                      @if (headMark(h); as m) {
+                        <span aria-hidden="true">{{ m }}</span>
+                      }
+                      {{ headText(h) }}</span
+                    >
+                  }
+                </div>
+              }
               @for (p of layout().nodes; track p.node.id) {
                 <button
                   type="button"
                   class="wg-node wg-node-box"
+                  [class.wg-tm]="layoutChoice().kind === 'treemap'"
                   [class.critical]="p.node.onCriticalPath"
                   [class.selected]="selectedId() === p.node.id"
                   [class.lineage]="inLineage(p.node.id) === true"
@@ -477,6 +562,48 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-stage {
       position: relative;
       transform-origin: 0 0;
+    }
+    .wg-head {
+      position: absolute;
+      box-sizing: border-box;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .wg-head-text {
+      display: block;
+      padding: 2px 4px;
+      background: var(--panel2);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .wg-head-row,
+    .wg-head-col {
+      border-bottom: 1px solid var(--border);
+    }
+    .wg-head-project,
+    .wg-head-area,
+    .wg-head-record {
+      border: 1px solid var(--border);
+    }
+    .wg-node-box.wg-tm {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      padding: 2px 4px;
+      overflow: hidden;
+      border-width: 1px;
+      border-inline-start-width: 4px;
+      border-radius: 2px;
+    }
+    .wg-node-box.wg-tm .wg-rank,
+    .wg-node-box.wg-tm .wg-node-title,
+    .wg-node-box.wg-tm .wg-starts,
+    .wg-node-box.wg-tm .wg-area-pos {
+      display: none;
     }
     .wg-legend {
       display: flex;
@@ -976,6 +1103,8 @@ export class WorkGraphView {
   readonly order = input<readonly string[]>([]);
   /** F-164-T36: the picked area ("repo:area"), or '': its cards show their place in it, the others dim or hide. */
   readonly area = input('');
+  /** F-164-T29: the steps a NERV coding job is running on ("repo:STEP"), In progress in the Kanban preset. */
+  readonly running = input<readonly string[]>([]);
   readonly nodeSelect = output<string>();
 
   protected readonly t = inject(Language).t;
@@ -1001,9 +1130,18 @@ export class WorkGraphView {
   private readonly lineageSet = computed(() =>
     this.focusedId() ? lineage(this.graph().nodes, this.focusedId()) : null,
   );
-  protected readonly layout = computed(() =>
-    layoutSituationTree(this.shown().visible, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns()),
-  );
+  /** F-164-T29: Tree, Matrix or Treemap and the matrix's rows and columns, remembered on this device. */
+  protected readonly layoutKinds = ['tree', 'matrix', 'treemap'] as const;
+  protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
+  protected readonly layout = computed(() => {
+    const c = this.layoutChoice();
+    const nodes = this.shown().visible;
+    if (c.kind === 'matrix')
+      return layoutMatrix(nodes, this.graph().edges, this.order(), c.rows, c.cols, new Set(this.running()));
+    if (c.kind === 'treemap')
+      return layoutTreemap(nodes, Math.max(280, this.wrapWidth() - 12), this.narrow() ? 640 : 560);
+    return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
+  });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
   protected readonly lines = signal({ dependency: true, flow: true });
   protected readonly drawn = computed(() => this.layout().edges.filter((e) => this.lines()[e.kind]));
@@ -1041,6 +1179,7 @@ export class WorkGraphView {
   private readonly wrap = viewChild<ElementRef<HTMLElement>>('wrap');
   /** F-164-T28: as many cards side by side as the canvas has room for (300 px each, 40 px apart). */
   private readonly columns = signal(4);
+  private readonly wrapWidth = signal(1200);
   private readonly theme = inject(ThemeService);
 
   constructor() {
@@ -1077,9 +1216,10 @@ export class WorkGraphView {
     effect((cleanup) => {
       const el = this.wrap()?.nativeElement;
       if (!el || typeof ResizeObserver !== 'function') return;
-      const watch = new ResizeObserver(() =>
-        this.columns.set(Math.max(1, Math.floor((el.clientWidth - 32 + 40) / 340))),
-      );
+      const watch = new ResizeObserver(() => {
+        this.columns.set(Math.max(1, Math.floor((el.clientWidth - 32 + 40) / 340)));
+        this.wrapWidth.set(el.clientWidth);
+      });
       watch.observe(el);
       cleanup(() => watch.disconnect());
     });
@@ -1304,6 +1444,53 @@ export class WorkGraphView {
     return s.now
       ? t.wgStartsNowLong
       : (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
+  }
+
+  protected setLayout(change: Partial<LayoutChoice>): void {
+    const next = { ...this.layoutChoice(), ...change };
+    this.layoutChoice.set(next);
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
+
+  protected onMatrix(which: 'rows' | 'cols', ev: Event): void {
+    const value = (ev.target as HTMLSelectElement).value;
+    if (which === 'rows' && (value === 'area' || value === 'project')) this.setLayout({ rows: value });
+    if (which === 'cols' && (value === 'state' || value === 'kanban')) this.setLayout({ cols: value });
+  }
+
+  protected layoutWord(kind: LayoutChoice['kind']): string {
+    const t = this.t();
+    return kind === 'matrix' ? t.wgLayoutMatrix : kind === 'treemap' ? t.wgLayoutTreemap : t.wgLayoutTree;
+  }
+
+  /** A treemap group shows its name only where the layout left it a label strip. */
+  protected headLabelled(h: LayoutHead): boolean {
+    return h.kind === 'row' || h.kind === 'col' || treemapLabelled(h);
+  }
+
+  /** A project heading's icon, beside its name; none when the project has no icon. */
+  protected headMark(h: LayoutHead): string {
+    if (h.kind !== 'project' && !(h.kind === 'row' && !h.key.includes(':'))) return '';
+    const r = repoMark(this.graph().repos, h.key);
+    return r.mark === r.name ? '' : r.mark;
+  }
+
+  protected headText(h: LayoutHead): string {
+    const t = this.t();
+    const kanban: Record<string, string> = {
+      planned: t.wgKanbanPlanned,
+      progress: t.wgKanbanProgress,
+      pr: t.wgKanbanPr,
+      done: t.wgKanbanDone,
+    };
+    if (h.kind === 'col') return kanban[h.key] ?? this.stateWord(h.key as WorkGraphNodeState);
+    if (h.kind === 'project' || (h.kind === 'row' && !h.key.includes(':')))
+      return repoMark(this.graph().repos, h.key).name;
+    return h.kind === 'row' ? h.key : h.key.slice(h.key.indexOf(':') + 1);
   }
 
   protected stateWord(state: WorkGraphNodeState): string {
