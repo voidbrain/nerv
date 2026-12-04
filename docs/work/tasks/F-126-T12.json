@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-126-T12",
   "parent": "F-126",
-  "title": "Night: qwen4 35b-a3b on Neo Tokyo-3 beside inkling-2-mini",
+  "title": "From 2026-12-08: recheck for a Qwen 4 build that fits Neo Tokyo-3, then a night run",
   "goal": "Know whether the new Qwen beats the current main model",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"qwen 4 35b is now available on ollama\"; \"maybe qwen 4 35b a3b on Tabgha / Calvary too? can be useful?\"",
     "Neo Tokyo-3 only: at 4 bits a 35B model needs about 20 GB however few parameters are active (a3b makes it fast, not small), so it fits Neo Tokyo-3's ~24 GB like inkling-2-mini (20 GB) and does not fit Tabgha (12 GB) or Calvary; the exact Ollama tag and size are checked before the pull",
+    "Owner 2026-12-04: \"probably too new, wait some days before rechecking for qwen4 usable on mac (ipotetical inkling from qwen4 would appear?)\". Not before 2026-12-08 (assumption for \"some days\", cheap to move): recheck Hugging Face and Ollama for builds of at most about 20 GB, including a tuned build such as an inkling on Qwen 4; on 2026-12-04 community GGUFs already existed (one labelled 15 GB) but were a day old and unchecked",
     "One night run of the same packs as F-126-T11 on qwen4 35b-a3b; the morning report compares quality, speed and memory with inkling-2-mini and qwen3-coder:30b and recommends keep or switch; switching the configured model stays the owner's call"
   ],
   "dependsOn": [
@@ -44,10 +45,5 @@
   "areas": [
     "models-and-pilots"
   ],
-  "prs": [
-    {
-      "pr": 1032,
-      "note": "recorded"
-    }
-  ]
+  "prs": []
 }
