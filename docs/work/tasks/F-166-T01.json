@@ -45,6 +45,10 @@
     {
       "pr": 929,
       "note": "plan"
+    },
+    {
+      "pr": 1047,
+      "note": "closed: hand-off already served"
     }
   ],
   "areas": [
