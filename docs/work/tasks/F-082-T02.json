@@ -4,10 +4,11 @@
   "parent": "F-082",
   "title": "Checklist card in the dashboard chat",
   "goal": "Showing a list renders a validated checklist card whose ticks update the store",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The card is a registered component with validated data, not generated HTML",
-    "Ticking updates the store and other open cards; keyboard and screen-reader accessible (AXE passes)"
+    "Ticking updates the store and other open cards; keyboard and screen-reader accessible (AXE passes)",
+    "B-202-T01 sweep 2026-12-04: closed on #483 merged, CI green on 80bdc522; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-082-T01"
@@ -33,9 +34,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement. Re-estimated 2026-11-15 from 1 h to 0.5 h: `node tools/work-items.mjs calibrate` since 2026-11-14 shows F-007-T04, F-050-T02 and F-054-T03 (bounded product steps of the same shape) at 0.08-0.17x their baselines (stated actuals, n=3); security, distributed and isolation steps not revised.",
-    "reviewed": "2026-11-18",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement. Re-estimated 2026-11-15 from 1 h to 0.5 h: `node tools/work-items.mjs calibrate` since 2026-11-14 shows F-007-T04, F-050-T02 and F-054-T03 (bounded product steps of the same shape) at 0.08-0.17x their baselines (stated actuals, n=3); security, distributed and isolation steps not revised. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 0.5

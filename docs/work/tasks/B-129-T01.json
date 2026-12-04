@@ -4,12 +4,13 @@
   "parent": "B-129",
   "title": "Run doctor calls GET /api/doctor and shows the answer next to the button",
   "goal": "The live dashboard's Run doctor reports what the service says, never a canned pass",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails first: render helper and a browser test on the production build against the real server",
     "The answer (ok or problems, revision and skew, database checks, update status) stays next to the button until the next run, escaped, tokens only",
     "Unreachable and 401 are said as such; Maya's line only points to Health; the demo says it checked nothing",
-    "The guide documents what Run doctor verifies"
+    "The guide documents what Run doctor verifies",
+    "B-202-T01 sweep 2026-12-04: closed on #731 merged, CI green on 03316fbd; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-11-24: one render helper, the live call, a browser test. Not a measurement.",
-    "reviewed": "2026-11-24",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-24: one render helper, the live call, a browser test. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

@@ -39,8 +39,8 @@
   "effort": {
     "size": "medium",
     "estimate": "2 h",
-    "basis": "Estimated 2026-11-26: a small matcher and one prompt insertion point in the planner, plus tests that staged and retired skills never apply; the insertion point carries the uncertainty. Not a measurement.",
-    "reviewed": "2026-11-26",
+    "basis": "Estimated 2026-11-26: a small matcher and one prompt insertion point in the planner, plus tests that staged and retired skills never apply; the insertion point carries the uncertainty. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: no PR is recorded on the step.",
+    "reviewed": "2026-12-04",
     "agentHours": 2,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2

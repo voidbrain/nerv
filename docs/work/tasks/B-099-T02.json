@@ -4,11 +4,12 @@
   "parent": "B-099",
   "title": "EVA jobs can run as a dedicated job user; everything it runs ends with the job",
   "goal": "With eva.jobUser configured, an EVA job runs as that user (sudo, narrow rule), in a shared folder, from a read-only runtime copy; at the end every process of that user is killed and the table is checked",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Tests with a stand-in sudo: the job runs through `sudo -n -u <user> sandbox-exec`, its instance lives under the shared folder, and at the end `kill -KILL -1` runs as that user and `ps -U <user>` is checked; a survivor makes the end uncertain",
     "run-tools-03 with a job user runs from a read-only runtime copy (node, src, node_modules, package.json) in the shared folder, refreshed when the revision changes",
-    "Without eva.jobUser nothing changes; config validation refuses a user name or folder that is not plain"
+    "Without eva.jobUser nothing changes; config validation refuses a user name or folder that is not plain",
+    "B-202-T01 sweep 2026-12-04: closed on #570 merged, CI green on 9e87fe85; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "B-099-T01"
@@ -46,10 +47,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h",
-    "basis": "Estimated 2026-11-19 from the review of PR #549; owner setup apart. Not a measurement. Re-planned 2026-11-19 with the owner: split into T02 (code), T03 (owner setup) and T04 (live check on NERV-01).",
-    "reviewed": "2026-11-19",
-    "agentHours": 4,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-19 from the review of PR #549; owner setup apart. Not a measurement. Re-planned 2026-11-19 with the owner: split into T02 (code), T03 (owner setup) and T04 (live check on NERV-01). Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4
   },
