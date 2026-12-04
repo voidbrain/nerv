@@ -52,6 +52,10 @@
     {
       "pr": 919,
       "note": "recorded in"
+    },
+    {
+      "pr": 1005,
+      "note": "waits on bricks:F-022"
     }
   ],
   "areas": [
