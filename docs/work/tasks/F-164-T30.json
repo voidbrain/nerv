@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "The Workshop is the one planning page: Charts, Summary and Evaluations become its tabs",
   "goal": "Everything for planning in one place",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Charts (F-149), Summary (F-166-T02) and Evaluations (F-166-T05) are Workshop tabs beside Graph, List and Calendar; the live index card keeps a short status and a link to the Workshop",
     "Routes and deep links keep working (old tab links redirect); Italian and English; axe clean; phone width",
     "Owner 2026-12-03 (\"ok\"): the Workshop is the centralized page for planning",
     "Tests committed failing first",
-    "Owner 2026-12-03 (\"ok but maybe better enlarge the area\", on the Tree view after one-line rows): the Workshop page fills the window: every view (Tree, Graph, Matrix, List, Calendar, Charts) uses the full width and the height below the page bar, scrolling inside the view rather than the page; on the phone the same, below the tabs. Today the Workshop is one card inside the long dashboard, below the at-a-glance tiles and approvals"
+    "Owner 2026-12-03 (\"ok but maybe better enlarge the area\", on the Tree view after one-line rows): the Workshop page fills the window: every view (Tree, Graph, Matrix, List, Calendar, Charts) uses the full width and the height below the page bar, scrolling inside the view rather than the page; on the phone the same, below the tabs. Today the Workshop is one card inside the long dashboard, below the at-a-glance tiles and approvals",
+    "Built 2026-12-04: /workshop is the Workshop page, in the same signed-in shell (sign-in, language, theme), titled \"NERV · Workshop\", with a link back to the dashboard; its tabs are Steps (Graph · List · Tree, formerly \"Workshop · graph\"), Order and Charts; the view fills the width and the height below the page bar (measured from the view's top to the window's bottom, at least 320 px) and scrolls inside, on the Mac and the phone; on the phone the open task panel hides the page under it. The dashboard card keeps the snapshot age, the index screen link, the unreadable projects and an Open the Workshop link, and reads nothing else. No old tab link existed to redirect: /full keeps working. Summary (F-166-T02) and Evaluations (F-166-T05) are not built yet: each lands as a Workshop tab, recorded in their acceptance"
   ],
   "dependsOn": [
     "F-164-T23"

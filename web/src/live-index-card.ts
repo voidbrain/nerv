@@ -413,7 +413,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
         }
       }
       } @else {
-        <!-- F-164-T30: the dashboard keeps a short status; the Workshop is its own page. -->
+        <!-- The dashboard keeps a short status; the Workshop is its own page. -->
         <div role="status" aria-live="polite">
           @switch (view()?.state) {
             @case ('offline') {
