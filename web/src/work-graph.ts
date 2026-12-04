@@ -812,10 +812,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       z-index: 1;
       box-sizing: border-box;
       /* The rank on the top-left corner; a line of state, repository icon, step ID and hours; the title on up to two
-         lines, in full on hover and focus; the area's colour on the leading edge. One height per row. */
+         lines, in full on hover and focus; the area's colour on the leading edge. One height per row; the top line sits at
+         the top whatever the title's length, so a row lines up. */
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 2px;
       height: var(--wg-card-h);
       padding: 2px 8px 2px 12px;

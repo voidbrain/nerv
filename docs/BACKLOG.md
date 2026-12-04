@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 1 | 32 | 8 |
+| **This week** | 18 | 1 | 33 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 81 |
+| **Open** | 85 | 82 |
 | **Require Human 🧑** | 18 | 30 |
 
 ### Require Human 🧑
@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 551.25 h agent + 24.5 h owner across 496 open steps of 85 features and 81 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 551.75 h agent + 24.5 h owner across 497 open steps of 85 features and 82 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5267,6 +5267,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-216-T01: [PR #1029](https://github.com/voidbrain/nerv/pull/1029) fix. Fix: [#1029](https://github.com/voidbrain/nerv/pull/1029) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+### <a id="b-218"></a>[🐞 B-218](#top)
+
+**A card with a one-line title places its lines differently from one with a two-line title**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-218-T01 — Every card keeps its top and meta lines in the same place, whatever its title's length (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "cards with 2 rows of desc elements position different from cards with 1 row. fix". The card centres its contents (`justify-content: center`), so a shorter title moves the top line down and the meta line up. |
+| **Reproduce** | Workshop, Graph: compare a card with a two-line title to its one-line neighbours (top line 6 px vs 13 px from the top). |
+| **Check** | B-218-T01: the test passes; the owner sees the cards of a row line up. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-218-t01"></a>B-218-T01 — Every card keeps its top and meta lines in the same place, whatever its title's length | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [PR #1031](https://github.com/voidbrain/nerv/pull/1031) fix |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-218.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-218-T01: [PR #1031](https://github.com/voidbrain/nerv/pull/1031) fix. Fix: [#1031](https://github.com/voidbrain/nerv/pull/1031) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |

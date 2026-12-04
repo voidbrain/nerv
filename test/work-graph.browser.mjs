@@ -366,6 +366,22 @@ test(
         );
         assert.ok(frames[0] && frames[1], JSON.stringify(frames));
         assert.equal(frames[0], frames[1], 'a critical card looks like any card until it is focused');
+        // B-218: a one-line and a two-line title leave the top line at the top and the meta line at the bottom of every card.
+        const firstTitle = `document.querySelector('nerv-work-graph .wg-node-box .wg-node-title')`;
+        const shortTitle = await evaluate(`${firstTitle}.textContent`);
+        await evaluate(
+          `${firstTitle}.textContent = 'A title long enough to wrap onto a second line of the card, as real step titles do'`,
+        );
+        const rows = await evaluate(
+          `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node-box')].map((c) => { const top = c.querySelector('.wg-node-top'), title = c.querySelector('.wg-node-title'), meta = c.querySelector('.wg-node-meta'); return [Math.round(title.getBoundingClientRect().height), Math.round(top.getBoundingClientRect().top - c.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().bottom - meta.getBoundingClientRect().bottom)]; }))`,
+        ).then(JSON.parse);
+        assert.ok(
+          new Set(rows.map((r) => r[0])).size > 1,
+          'the fixture has one- and two-line titles: ' + JSON.stringify(rows),
+        );
+        assert.equal(new Set(rows.map((r) => r[1])).size, 1, 'top line: ' + JSON.stringify(rows));
+        assert.equal(new Set(rows.map((r) => r[2])).size, 1, 'meta line: ' + JSON.stringify(rows));
+        await evaluate(`${firstTitle}.textContent = ${JSON.stringify(shortTitle)}`);
         // F-164-T28: the situation tree. Rows by dependency depth (a prerequisite above its dependent), dependency and
         // flow lines each with a switch and a legend; arrow keys move along the lines; zoom changes the stage scale.
         const top = (id) => `document.querySelector('.wg-node[data-node-id="${id}"]').getBoundingClientRect().top`;
