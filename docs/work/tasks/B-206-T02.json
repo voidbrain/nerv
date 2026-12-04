@@ -36,9 +36,14 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
-  "ownerLink": "docs/work/records/B-201.md",
+  "ownerLink": "docs/work/records/B-206.md",
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1001,
+      "note": "recorded"
+    }
+  ]
 }
