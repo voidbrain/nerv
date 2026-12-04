@@ -740,10 +740,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       border-color: var(--accent);
       box-shadow: inset 0 0 0 1px var(--accent);
     }
-    /* A step that waits on the focused one: dotted, in the info colour, and tagged in words. */
+    /* A step that waits on the focused one: the info colour, tagged in words; one border style for every card. */
     .wg-node.waits {
       border-color: var(--info);
-      border-style: dotted;
       box-shadow: inset 0 0 0 1px var(--info);
     }
     .wg-role {
