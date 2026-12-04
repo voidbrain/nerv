@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Failing test first: with an area picked, a card's top line fits its border at the card's width (the \"#1 in this area\" text pushed the hours out)",
-    "The place reads \"1/13\" (position and count in the area), its full words for screen readers and in the title; Italian and English; axe clean"
+    "The place reads \"1/13\" (position and count in the area), its full words for screen readers and in the title; Italian and English; axe clean",
+    "Owner 2026-12-04 found the same top line overflow with a long project name: with no icon served, a name like \"Alpha Works\" pushes \"now\" under the hours (axe: partially obscured); the name truncates with its full text on hover, or the icon stands alone (B-212)"
   ],
   "resources": [
     "web/src/**",

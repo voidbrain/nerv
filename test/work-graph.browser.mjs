@@ -194,6 +194,11 @@ const GRAPH = {
   gaps: { recordsWithoutSteps: [], missingEstimate: [], danglingPrerequisites: [], brokenChains: [] },
   problems: [{ kind: 'unreadable-repository', repo: 'gamma', message: 'gamma: HTTP 404' }],
   facets: { repos: ['alpha', 'beta'], lanes: ['agent', 'night', 'owner'], areas: ['api', 'ui', 'work-graph'] },
+  // B-212: the names the coordinator serves (coordinator:F-033-T11); charts and cards show them, not the IDs.
+  repos: [
+    { id: 'alpha', emoji: '🧪', label: 'Alpha Works' },
+    { id: 'beta', emoji: null, label: 'Beta' },
+  ],
   goal: null,
 };
 
@@ -687,8 +692,8 @@ test(
           ['Available|1', 'Blocked|1', 'Locked|1', 'Total|3'],
         );
         assert.equal(tables[1].length, 2, 'one table row per repository');
-        assert.match(tables[1][0], /^alpha\|/);
-        assert.match(tables[1][1], /^beta\|/);
+        assert.match(tables[1][0], /^Alpha Works\|/);
+        assert.match(tables[1][1], /^Beta\|/);
         assert.match(
           await evaluate(`document.querySelector('[data-testid="li-charts"]').innerText`),
           /does not serve merged PRs yet/,
@@ -718,7 +723,7 @@ test(
           5000,
         );
         const repoLabels = await evaluate(
-          `[...document.querySelectorAll('[data-testid="li-charts"] bx-stacked-bar-chart svg text')].filter(t => ['alpha', 'beta'].includes(t.textContent.trim())).map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })`,
+          `[...document.querySelectorAll('[data-testid="li-charts"] bx-stacked-bar-chart svg text')].filter(t => ['Alpha Works', 'Beta'].includes(t.textContent.trim())).map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })`,
         );
         assert.equal(repoLabels.length, 2, 'one axis label per repository');
         assert.ok(repoLabels[1][0] > repoLabels[0][0], 'repositories run left to right: vertical bars');
