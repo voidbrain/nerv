@@ -14,7 +14,14 @@ import {
 } from '@angular/core';
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
-import { lineageRoles, lineRole, recordDocOf, resolveDocLink, stackTail } from './work-graph-layout.ts';
+import {
+  highlightRoles,
+  lineRole,
+  recordDocOf,
+  resolveDocLink,
+  stackTail,
+  type HighlightMode,
+} from './work-graph-layout.ts';
 import { treeGoals, treeRows } from './work-graph-tree.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
@@ -46,6 +53,17 @@ interface LayoutChoice {
   cols: MatrixCols;
 }
 const LAYOUT_KEY = 'nerv.workshop.layout';
+
+const HIGHLIGHT_KEY = 'nerv.workshop.highlight';
+
+function readHighlight(): HighlightMode {
+  try {
+    const v = localStorage.getItem(HIGHLIGHT_KEY);
+    return v === 'area' || v === 'record' ? v : 'chain';
+  } catch {
+    return 'chain';
+  }
+}
 
 function readLayoutChoice(): LayoutChoice {
   const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state' };
@@ -210,6 +228,20 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   (click)="setLayout({ kind: k })"
                 >
                   {{ layoutWord(k) }}
+                </button>
+              }
+            </span>
+            <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
+              @for (k of highlightModes; track k) {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  [attr.data-testid]="'wg-hl-' + k"
+                  [class.active]="highlight() === k"
+                  [attr.aria-pressed]="highlight() === k"
+                  (click)="setHighlight(k)"
+                >
+                  {{ k === 'area' ? t().wgHighlightArea : k === 'record' ? t().wgHighlightRecord : t().wgHighlightChain }}
                 </button>
               }
             </span>
@@ -1158,8 +1190,11 @@ export class WorkGraphView {
   });
   /** F-164: the focused or hovered step whose lineage is highlighted (the rest dims). */
   protected readonly focusedId = signal('');
+  /** F-164-T32: what hover and focus highlight, remembered on this device. */
+  protected readonly highlightModes = ['chain', 'area', 'record'] as const;
+  protected readonly highlight = signal<HighlightMode>(readHighlight());
   private readonly roles = computed(() =>
-    this.focusedId() ? lineageRoles(this.graph().nodes, this.focusedId()) : null,
+    this.focusedId() ? highlightRoles(this.graph().nodes, this.focusedId(), this.highlight()) : null,
   );
   /** F-164-T19: each drawn line's part in the highlight while a step is focused (none: the line dims). */
   private readonly lineRoles = computed(() => {
@@ -1170,7 +1205,8 @@ export class WorkGraphView {
     const r = this.lineRoles();
     if (!r) return null;
     const n = (k: string) => r.filter((x) => x === k).length;
-    return `${n('needs')} needs · ${n('waits')} waits · ${n('order')} order`;
+    const same = n('same') ? ` · ${n('same')} same` : '';
+    return `${n('needs')} needs · ${n('waits')} waits · ${n('order')} order${same}`;
   });
   /** F-164-T29: Tree, Matrix or Treemap and the matrix's rows and columns, remembered on this device. */
   protected readonly layoutKinds = ['tree', 'matrix', 'treemap'] as const;
@@ -1247,7 +1283,7 @@ export class WorkGraphView {
         const role = roles?.[i];
         ctx.globalAlpha = roles && !role ? 0.2 : 1;
         ctx.strokeStyle = ctx.fillStyle =
-          role === 'needs'
+          role === 'needs' || role === 'same'
             ? colour.critical
             : role === 'waits'
               ? colour.waits
@@ -1256,7 +1292,7 @@ export class WorkGraphView {
                 : e.kind === 'flow'
                   ? colour.flow
                   : colour.plain;
-        ctx.lineWidth = role === 'needs' || role === 'waits' || e.critical ? 3 : 1.5;
+        ctx.lineWidth = role === 'needs' || role === 'waits' || role === 'same' || e.critical ? 3 : 1.5;
         ctx.setLineDash(role === 'waits' ? [2, 4] : e.kind === 'flow' ? [6, 4] : []);
         ctx.stroke(new Path2D(e.path));
         ctx.setLineDash([]);
@@ -1514,6 +1550,15 @@ export class WorkGraphView {
     this.layoutChoice.set(next);
     try {
       localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
+
+  protected setHighlight(mode: HighlightMode): void {
+    this.highlight.set(mode);
+    try {
+      localStorage.setItem(HIGHLIGHT_KEY, mode);
     } catch {
       /* Private mode: the choice lasts this page. */
     }

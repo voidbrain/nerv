@@ -324,7 +324,24 @@ export function lineage(nodes: readonly { id: string; dependsOn: string[] }[], i
 }
 
 /** F-164-T19: where a step stands to the focused one: itself, a step it needs, or a step that waits on it. */
-export type LineageRole = 'self' | 'needs' | 'waits';
+export type LineageRole = 'self' | 'needs' | 'waits' | 'same';
+
+/** F-164-T32: what hover and focus highlight: the dependency chain, the step's area or its record. */
+export type HighlightMode = 'chain' | 'area' | 'record';
+
+/** The steps a focused one highlights in `mode`: its chain (F-164-T19), or the others of its project's area or record. */
+export function highlightRoles(
+  nodes: readonly { id: string; repo: string; parent: string | null; area: string; dependsOn: string[] }[],
+  id: string,
+  mode: HighlightMode,
+): Map<string, LineageRole> {
+  if (mode === 'chain') return lineageRoles(nodes, id);
+  const focus = nodes.find((n) => n.id === id);
+  const key = (n: (typeof nodes)[number]) => `${n.repo}\u0000${mode === 'area' ? n.area : n.parent}`;
+  const out = new Map<string, LineageRole>([[id, 'self']]);
+  if (focus) for (const n of nodes) if (n.id !== id && key(n) === key(focus)) out.set(n.id, 'same');
+  return out;
+}
 
 /** The focused step's lineage with each step's role: what it needs upstream, what waits on it downstream. */
 export function lineageRoles(
@@ -352,17 +369,17 @@ export function lineageRoles(
 
 /**
  * F-164-T19: a line's part in the highlight: a dependency line among the steps the focused one needs is "needs", among
- * those waiting on it "waits"; an order line into or out of the focused step is "order"; any other line none (dims).
+ * those waiting on it "waits", between two other highlighted steps "same" (F-164-T32); an order line into or out of the focused step is "order"; any other line none (dims).
  */
 export function lineRole(
   e: Pick<PlacedEdge, 'kind' | 'from' | 'to'>,
   roles: ReadonlyMap<string, LineageRole>,
   focus: string,
-): 'needs' | 'waits' | 'order' | null {
+): 'needs' | 'waits' | 'same' | 'order' | null {
   if (e.kind === 'flow') return e.from === focus || e.to === focus ? 'order' : null;
   const from = roles.get(e.from);
   const to = roles.get(e.to);
   if (from === 'needs' && (to === 'needs' || to === 'self')) return 'needs';
   if (to === 'waits' && (from === 'waits' || from === 'self')) return 'waits';
-  return null;
+  return from && to ? 'same' : null;
 }
