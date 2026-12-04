@@ -7,7 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
-    "The Frontend area note and the style guide say Bricks first and name the domains; the F-178 record lists every NERV-local UI piece with the Bricks step that replaces it; no calendar or Gantt exists anywhere (the work graph decision excludes calendar dates; forecast weeks are a matrix column mode, F-164-T38)"
+    "The Frontend area note and the style guide say Bricks first and name the domains; the F-178 record lists every NERV-local UI piece with the Bricks step that replaces it; no calendar or Gantt is built yet, but F-170-T02 plans a Gantt-style timeline and week view and F-170-T03 a calendar of owner sessions and night slots: both are built in Bricks first (bricks:F-024); forecast weeks are a matrix column mode (F-164-T38); panels, modals and dialogs, in the Workshop and in every old dashboard section F-130 converts, come from Bricks (card, dialog, disclosure)"
   ],
   "resources": [
     "web/src/**",
