@@ -201,7 +201,8 @@ for (const phase of ['accepted', 'backup', 'registry', 'key', 'config'])
         const script = `import {readFileSync} from 'node:fs';import {applyRootMigration} from ${JSON.stringify(pathToFileURL(resolve('src/root-migration.ts')).href)};const plan=JSON.parse(readFileSync(process.argv[1],'utf8'));await applyRootMigration(plan,{confirm:plan.digest,confirmedStopped:true,backupConfirmed:true,onPhase:p=>{if(p===process.argv[2])process.exit(19);}});`;
         const child = spawnSync(process.execPath, ['--input-type=module', '-e', script, planFile, phase], {
           encoding: 'utf8',
-          timeout: 15000,
+          // B-204: this child had its own 15 s bound, which B-074's shared bound missed; Windows CI killed it (status null).
+          timeout: CLI_TIMEOUT_MS,
         });
         assert.equal(child.status, 19, child.stderr);
         const interrupted = rootMigrationStatus(f.home, f.plan.digest);
