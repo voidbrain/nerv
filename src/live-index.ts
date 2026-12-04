@@ -352,3 +352,52 @@ export function readRecordDocumentAnswer(value: unknown): RecordDocument | null 
   const url = typeof source?.url === 'string' && /^https:\/\//.test(source.url) ? source.url : null;
   return { kind: d.kind, format: d.format, text: d.text, truncated: d.truncated, url };
 }
+
+/** F-169-T01: one hit of the coordinator's `search` (coordinator:F-036): an open record or step, by its text. */
+export interface SearchHit {
+  ref: string;
+  kind: 'record' | 'step';
+  title: string;
+  snippet: string;
+}
+
+/** The search box's answer: hits, or why it cannot search. */
+export type LiveIndexSearchView =
+  { state: 'ready'; hits: SearchHit[]; truncated: boolean; skipped: string[] } | { state: 'missing'; reason: string };
+
+const SEARCH_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
+
+/** F-169-T01: parses a `search` structured answer; refuses any hit that is not repo:ID with text fields. */
+export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated: boolean; skipped: string[] } {
+  const a = value as Record<string, unknown> | null;
+  if (!a || typeof a !== 'object' || typeof a.version !== 'number' || !Array.isArray(a.hits))
+    throw new Error('not a search answer');
+  const hits = a.hits.map((h: unknown): SearchHit => {
+    const x = h as Record<string, unknown> | null;
+    if (
+      !x ||
+      typeof x.ref !== 'string' ||
+      !SEARCH_REF.test(x.ref) ||
+      (x.kind !== 'record' && x.kind !== 'step') ||
+      typeof x.title !== 'string' ||
+      typeof x.snippet !== 'string'
+    )
+      throw new Error('the index sent a malformed search hit');
+    return { ref: x.ref, kind: x.kind, title: x.title.slice(0, 300), snippet: x.snippet.slice(0, 300) };
+  });
+  const skipped = Array.isArray(a.skipped) ? a.skipped.filter((r): r is string => typeof r === 'string') : [];
+  return { hits, truncated: a.truncated === true, skipped };
+}
+
+/** F-169-T01: hits in queue order: a step by its rank, a record by its first ranked step, the rest last by ref. */
+export function orderHits(hits: readonly SearchHit[], order: readonly string[]): SearchHit[] {
+  const pos = new Map<string, number>();
+  order.forEach((id, i) => {
+    if (!pos.has(id)) pos.set(id, i);
+    const record = id.replace(/-T\d{2}$/, '');
+    if (!pos.has(record)) pos.set(record, i);
+  });
+  return [...hits].sort(
+    (a, b) => (pos.get(a.ref) ?? Infinity) - (pos.get(b.ref) ?? Infinity) || a.ref.localeCompare(b.ref),
+  );
+}
