@@ -23,11 +23,22 @@ export interface PlacedEdge {
   critical: boolean;
 }
 
+/** F-164-T29: a heading on the stage: a matrix row or column, or a treemap project, area or record. */
+export interface LayoutHead {
+  kind: 'row' | 'col' | 'project' | 'area' | 'record';
+  key: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface WorkGraphLayout {
   width: number;
   height: number;
   nodes: PlacedNode[];
   edges: PlacedEdge[];
+  heads: LayoutHead[];
 }
 
 /** Cards: a line of state, repository icon, step ID and hours, then the title on up to two lines. */
@@ -49,7 +60,7 @@ export function layoutSituationTree(
   order: readonly string[],
   columns: number,
 ): WorkGraphLayout {
-  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [] };
+  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
   const cols = Math.max(1, Math.floor(columns));
   const pos = new Map(order.map((id, i) => [id, i]));
   const queue = [...nodes].sort(
@@ -90,12 +101,31 @@ export function layoutSituationTree(
     );
     line += Math.ceil(row.length / cols);
   }
+  return {
+    width: PAD * 2 + usedCols * NODE_W + (usedCols - 1) * COL_GAP,
+    height: PAD * 2 + line * NODE_H + (line - 1) * ROW_GAP,
+    nodes: placed,
+    edges: lines(placed, edges, queue),
+    heads: [],
+  };
+}
+
+/** Nodes in the queue `order` (nodes it does not name follow, by ID). */
+function queued(nodes: readonly WorkGraphNode[], order: readonly string[]): WorkGraphNode[] {
+  const pos = new Map(order.map((id, i) => [id, i]));
+  return [...nodes].sort(
+    (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
+  );
+}
+
+/** Dependency lines between placed nodes, and flow lines from each node to the next in the queue. */
+function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: readonly WorkGraphNode[]): PlacedEdge[] {
   const byId = new Map(placed.map((p) => [p.node.id, p]));
-  const placedEdges: PlacedEdge[] = [];
+  const out: PlacedEdge[] = [];
   const join = (kind: PlacedEdge['kind'], from: string, to: string) => {
     const a = byId.get(from)!;
     const b = byId.get(to)!;
-    placedEdges.push({
+    out.push({
       kind,
       from,
       to,
@@ -105,12 +135,125 @@ export function layoutSituationTree(
   };
   for (const e of edges) if (byId.has(e.from) && byId.has(e.to)) join('dependency', e.from, e.to);
   for (let i = 1; i < queue.length; i++) join('flow', queue[i - 1]!.id, queue[i]!.id);
+  return out;
+}
+
+export type MatrixRows = 'area' | 'project';
+export type MatrixCols = 'state' | 'kanban';
+export type KanbanColumn = 'planned' | 'progress' | 'pr' | 'done';
+const STATE_COLUMNS = ['available', 'locked', 'blocked', 'done'];
+const KANBAN_COLUMNS: KanbanColumn[] = ['planned', 'progress', 'pr', 'done'];
+const HEAD_W = 150;
+const HEAD_H = 28;
+const CELL_GAP = 8;
+
+/**
+ * F-164-T29, the Kanban preset (owner 2026-12-04): done; else In progress while a NERV coding job runs on the step
+ * (`running`: "repo:STEP" ids); else In PR when its task names an open PR; else Planned.
+ */
+export function kanbanColumn(
+  node: Pick<WorkGraphNode, 'id' | 'state' | 'prs'>,
+  running: ReadonlySet<string>,
+): KanbanColumn {
+  if (node.state === 'done') return 'done';
+  if (running.has(node.id)) return 'progress';
+  if (node.prs.some((p) => p.state === 'open')) return 'pr';
+  return 'planned';
+}
+
+/**
+ * F-164-T29, the matrix: a row per area ("repo:area") or project in the order its first step comes in the queue, a
+ * column per state or Kanban column (every column, empty or not); a cell's cards stacked in queue order.
+ */
+export function layoutMatrix(
+  nodes: readonly WorkGraphNode[],
+  edges: readonly WorkGraphEdge[],
+  order: readonly string[],
+  rows: MatrixRows,
+  cols: MatrixCols,
+  running: ReadonlySet<string>,
+): WorkGraphLayout {
+  const queue = queued(nodes, order);
+  const rowOf = (n: WorkGraphNode) => (rows === 'project' ? n.repo : `${n.repo}:${n.area}`);
+  const colOf = (n: WorkGraphNode): string => (cols === 'kanban' ? kanbanColumn(n, running) : n.state);
+  const colKeys: string[] = cols === 'kanban' ? KANBAN_COLUMNS : STATE_COLUMNS;
+  const rowKeys = [...new Set(queue.map(rowOf))];
+  const cells = new Map<string, WorkGraphNode[]>();
+  for (const n of queue) {
+    const k = `${rowOf(n)}\u0000${colOf(n)}`;
+    cells.set(k, [...(cells.get(k) ?? []), n]);
+  }
+  const colX = (i: number) => PAD + HEAD_W + COL_GAP / 2 + i * (NODE_W + COL_GAP);
+  const placed: PlacedNode[] = [];
+  const heads: LayoutHead[] = [];
+  let y = PAD + HEAD_H + CELL_GAP;
+  for (const r of rowKeys) {
+    const tallest = Math.max(1, ...colKeys.map((c) => cells.get(`${r}\u0000${c}`)?.length ?? 0));
+    const height = tallest * NODE_H + (tallest - 1) * CELL_GAP;
+    colKeys.forEach((c, i) =>
+      (cells.get(`${r}\u0000${c}`) ?? []).forEach((node, j) =>
+        placed.push({
+          node,
+          rank: queue.indexOf(node) + 1,
+          x: colX(i),
+          y: y + j * (NODE_H + CELL_GAP),
+          width: NODE_W,
+          height: NODE_H,
+        }),
+      ),
+    );
+    heads.push({ kind: 'row', key: r, x: PAD, y, width: HEAD_W, height });
+    y += height + ROW_GAP;
+  }
+  colKeys.forEach((c, i) => heads.push({ kind: 'col', key: c, x: colX(i), y: PAD, width: NODE_W, height: HEAD_H }));
   return {
-    width: PAD * 2 + usedCols * NODE_W + (usedCols - 1) * COL_GAP,
-    height: PAD * 2 + line * NODE_H + (line - 1) * ROW_GAP,
+    width: colX(colKeys.length) - COL_GAP + PAD,
+    height: y - ROW_GAP + PAD,
     nodes: placed,
-    edges: placedEdges,
+    edges: lines(placed, edges, queue),
+    heads,
   };
+}
+
+const LABEL_H = 18;
+
+/**
+ * F-164-T29, the treemap: the canvas split by project, then area, then record, then step (slice and dice, the
+ * direction turning at each level), every part sized by its hours left (an unestimated or done step counts a little,
+ * so it still shows). A group keeps a label strip on top when it has room. No lines: selecting a step highlights its
+ * lineage instead.
+ */
+export function layoutTreemap(nodes: readonly WorkGraphNode[], width: number, height: number): WorkGraphLayout {
+  const weight = (n: WorkGraphNode) => (n.state === 'done' ? 0.25 : Math.max(n.remainingHours ?? 0, 0.5));
+  const levels: { kind: LayoutHead['kind']; key: (n: WorkGraphNode) => string }[] = [
+    { kind: 'project', key: (n) => n.repo },
+    { kind: 'area', key: (n) => `${n.repo}:${n.area}` },
+    { kind: 'record', key: (n) => `${n.repo}:${n.parent ?? n.stepId}` },
+  ];
+  const placed: PlacedNode[] = [];
+  const heads: LayoutHead[] = [];
+  const split = (items: readonly WorkGraphNode[], level: number, x: number, y: number, w: number, h: number) => {
+    const across = level % 2 === 0;
+    const groups = new Map<string, WorkGraphNode[]>();
+    const keyOf = level < levels.length ? levels[level]!.key : (n: WorkGraphNode) => n.id;
+    for (const n of items) groups.set(keyOf(n), [...(groups.get(keyOf(n)) ?? []), n]);
+    const total = items.reduce((s, n) => s + weight(n), 0);
+    let at = 0;
+    for (const [key, group] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+      const share = group.reduce((s, n) => s + weight(n), 0) / total;
+      const [gx, gy, gw, gh] = across ? [x + at * w, y, share * w, h] : [x, y + at * h, w, share * h];
+      at += share;
+      if (level === levels.length) {
+        placed.push({ node: group[0]!, rank: 0, x: gx, y: gy, width: gw, height: gh });
+        continue;
+      }
+      heads.push({ kind: levels[level]!.kind, key, x: gx, y: gy, width: gw, height: gh });
+      const label = gh > LABEL_H * 3 && gw > 40 ? LABEL_H : 0;
+      split(group, level + 1, gx, gy + label, gw, gh - label);
+    }
+  };
+  if (nodes.length) split(nodes, 0, 0, 0, width, height);
+  return { width, height, nodes: placed, edges: [], heads };
 }
 
 /** A curve from card a to card b: side to side within a row (bowed below when cards lie between), else top to bottom. */

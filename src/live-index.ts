@@ -112,6 +112,8 @@ export interface WorkGraphNode {
   /** F-164-T35 (coordinator:F-033-T12): unfinished hours on the longest chain of prerequisites; at least, when one has no estimate. */
   earliestStart: number | null;
   earliestStartAtLeast: boolean;
+  /** F-164-T29 (coordinator:F-033-T13): the PRs the step or record lists; none from an older index. */
+  prs: { number: number; state: string | null; ci: string | null }[];
   onCriticalPath: boolean;
   dependsOn: string[];
   unlocks: string[];
@@ -252,6 +254,14 @@ export function readWorkGraphAnswer(value: unknown): {
           slack: numOrNull(n.slack),
           earliestStart: numOrNull(n.earliestStart),
           earliestStartAtLeast: n.earliestStartAtLeast === true,
+          prs: (Array.isArray(n.prs) ? (n.prs as Record<string, unknown>[]) : [])
+            .filter((p) => p && typeof p.number === 'number' && Number.isInteger(p.number) && p.number > 0)
+            .slice(0, 20)
+            .map((p) => ({
+              number: p.number as number,
+              state: typeof p.state === 'string' ? text(p.state, 20) : null,
+              ci: typeof p.ci === 'string' ? text(p.ci, 20) : null,
+            })),
           onCriticalPath: Boolean(n.onCriticalPath),
           dependsOn: strList(n.dependsOn, 120),
           unlocks: strList(n.unlocks, 120),
