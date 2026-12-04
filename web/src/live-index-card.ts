@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { liveIndexCharts } from '../../src/live-index-charts.ts';
+import { repoMark } from '../../src/workshop-cards.ts';
 import { liveIndexAgeMinutes, type LiveIndexGraphView, type LiveIndexView } from '../../src/live-index.ts';
 import {
   orderDepsFromGraph,
@@ -743,7 +744,8 @@ export class LiveIndexCard implements OnInit {
     const c = liveIndexCharts(gr.graph.nodes);
     return {
       records: c.records.map((r) => ({ label: word[r.state], value: r.value, tone: STATE_TONE[r.state] })),
-      repos: c.repos,
+      // B-212: each project by the name the coordinator serves, not its repository ID.
+      repos: c.repos.map((id) => repoMark(gr.graph.repos, id).name),
       steps: c.steps.map((s) => ({ name: word[s.state], values: s.values, tone: STATE_TONE[s.state] })),
     };
   });
