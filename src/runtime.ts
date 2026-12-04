@@ -67,6 +67,7 @@ import {
   readLiveIndexGraph,
   readLiveIndexOrder,
   readLiveIndexAreas,
+  readLiveIndexRunway,
   readLiveIndexRecord,
   readModules,
   type ExternalToolsCache,
@@ -83,6 +84,7 @@ import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
 import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
+import type { LiveIndexRunwayView } from './workshop-runway.ts';
 import {
   remoteOutcomeText,
   type ActReply,
@@ -694,6 +696,10 @@ export class Runtime implements StoreApi {
   /** F-164-T25: the solution's areas in order with progress, from the live index. */
   liveIndexAreas(): Promise<LiveIndexAreasView> {
     return readLiveIndexAreas({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+
+  liveIndexRunway(): Promise<LiveIndexRunwayView> {
+    return readLiveIndexRunway({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   /** F-164-T15: the solution order from the live index (coordinator `solution_order`), not the checkout. */
   liveIndexOrder(): Promise<SolutionOrderView> {

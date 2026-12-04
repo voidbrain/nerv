@@ -21,6 +21,8 @@ import { Language } from './language.ts';
 import { layoutSituationTree } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
+import type { StepBlock } from '../../src/workshop-runway.ts';
+import { blockText } from './runway-panel.ts';
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -340,6 +342,16 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             @if (sel.areas.length) {
               <dt>{{ t().wgAreas }}</dt>
               <dd>{{ sel.areas.join(', ') }}</dd>
+            }
+            @if (sel.block; as b) {
+              <dt>{{ t().wgBlockedBy }}</dt>
+              <dd data-testid="wg-block">
+                @if (hasNode(b.id)) {
+                  <button type="button" class="wg-chip" (click)="selectNode(b.id)">{{ blockWords(b) }}</button>
+                } @else {
+                  {{ blockWords(b) }}
+                }
+              </dd>
             }
             @if (sel.dependsOn.length) {
               <dt>{{ t().wgDependsOn }}</dt>
@@ -1111,7 +1123,8 @@ export class WorkGraphView {
     this.selectNode(id);
   }
 
-  protected selectNode(id: string): void {
+  /** Opens a step's panel; F-164-T31: the runway panel opens a block's step here too. */
+  selectNode(id: string): void {
     const node = this.graph().nodes.find((n) => n.id === id);
     if (!node) return;
     this.selectedId.set(id);
@@ -1210,6 +1223,14 @@ export class WorkGraphView {
   protected areaColour(n: WorkGraphNode): string {
     const area = n.areas[0];
     return area ? `var(${this.areaColours().get(area) ?? '--border'})` : 'var(--border)';
+  }
+
+  protected hasNode(id: string): boolean {
+    return this.graph().nodes.some((n) => n.id === id);
+  }
+
+  protected blockWords(b: StepBlock): string {
+    return blockText(this.t(), b);
   }
 
   protected stateWord(state: WorkGraphNodeState): string {
