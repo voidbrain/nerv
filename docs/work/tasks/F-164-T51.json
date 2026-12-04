@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-164-T51",
+  "parent": "F-164",
+  "title": "The areas panel follows the steps on screen; clicking an area jumps to its steps",
+  "goal": "Know where you are in the solution while scrolling",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04: \"scroll areas together with steps?(is it always possible?)\", then \"y\" to both: a side column that stays in view, and areas that follow the steps",
+    "Every area with steps on screen is marked in view in the panel (one block when the view is grouped by area: List, Kanban, Matrix by area; several at once in the tree and treemap, whose areas are scattered), and the panel scrolls to keep the first one visible",
+    "Clicking an area brings its first step on screen, then the next on each further click, as well as picking the area; keyboard too; Italian and English",
+    "Built on bricks:F-017-T13 (on-screen steps, scrollTo, in-view row) after F-164-T48 adopts the Bricks graph; tests across panel and graph"
+  ],
+  "dependsOn": [
+    "F-164-T50",
+    "F-164-T48"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
