@@ -359,6 +359,13 @@ test(
         for (let i = 0; i < 100 && !store.workshopViews().get().showDone; i++)
           await new Promise((r) => setTimeout(r, 50));
         assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false, hideOthers: false });
+        // B-216: with nothing hovered, focused or selected, a critical-path card has the plain frame: the accent frame
+        // means focus or selection only; "critical" is said in words and by the thicker line.
+        const frames = await evaluate(
+          `(() => { const plain = ':not(.lineage):not(.selected):not(.dim):not(.waits):not(.needs)'; const f = (n) => n && getComputedStyle(n).borderTopColor + ' ' + getComputedStyle(n).boxShadow; return [f(document.querySelector('nerv-work-graph .wg-node.critical' + plain)), f(document.querySelector('nerv-work-graph .wg-node:not(.critical)' + plain))]; })()`,
+        );
+        assert.ok(frames[0] && frames[1], JSON.stringify(frames));
+        assert.equal(frames[0], frames[1], 'a critical card looks like any card until it is focused');
         // F-164-T28: the situation tree. Rows by dependency depth (a prerequisite above its dependent), dependency and
         // flow lines each with a switch and a legend; arrow keys move along the lines; zoom changes the stage scale.
         const top = (id) => `document.querySelector('.wg-node[data-node-id="${id}"]').getBoundingClientRect().top`;
