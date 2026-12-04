@@ -54,7 +54,11 @@ test(
     const asked = [];
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
-      liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      // The graph answers late, so a result can be clicked before the Workshop has its cards (review of #1048).
+      liveIndexGraph: async () => {
+        await new Promise((done) => setTimeout(done, 4000));
+        return { state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph };
+      },
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
       liveIndexRecord: (ref) => ({ state: 'ready', html: `<p>Record ${ref}</p>`, truncated: false, ownerLink: null }),
       liveIndexSearch: (q) => {
@@ -94,6 +98,16 @@ test(
         await evaluate(type('paint'));
         await until(`${hits}.length === 2`, 10000);
         assert.deepEqual(asked, ['paint']);
+        // A result clicked while the graph is still loading opens once the cards are there; no "not in the graph".
+        assert.equal(
+          await evaluate(`!!document.querySelector('nerv-work-graph')`),
+          false,
+          'the graph is still loading',
+        );
+        await evaluate(`${hits}[0].click()`);
+        await until(`document.querySelector('#wg-panel-title')?.textContent.trim() === 'Paint the shed'`, 15000);
+        assert.doesNotMatch(await evaluate(`document.body.textContent`), /is not in the Workshop graph/);
+        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         const first = await evaluate(`${hits}[0].textContent.replace(/\\s+/g, ' ').trim()`);
         for (const part of ['alpha:F-001', 'Record', 'Invented shed record', 'paint the shed'])
           assert.ok(first.includes(part), `${part} in "${first}"`);
