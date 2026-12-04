@@ -7,6 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Failing test first (a layout unit test): no line of the Graph view's situation tree crosses a card other than its two ends; a line between cards that are not neighbours runs in the gaps between rows and columns, lines sharing a gap are spaced apart, and every line ends in an arrowhead at its target",
+    "Owner 2026-12-04: \"why if i hover 6, the dashed blue arrow to 8 has double arrows? 6 points at 8 and 8 points at 6? if i hover 8, the same line is solid orange with no arrows\": when a dependency line and an order line join the same two cards they no longer share one route; every arrowhead shows at its target in every highlight state, never hidden under a thick line or a card (cause to confirm first with a failing test)",
     "The owner's screenshots 2026-12-04 no longer reproduce: no faint solid line from 1 to 7 through the column, no dashed piece with no arrow from 7 to 18, and hovering 1 no longer paints its whole column dotted blue",
     "Italian and English unchanged; axe clean; tests committed failing first"
   ],
