@@ -217,6 +217,11 @@ export function layoutMatrix(
 
 const LABEL_H = 18;
 
+/** F-164-T29: a treemap group has a label strip when it is tall and wide enough for one. */
+export function treemapLabelled(h: { height: number; width: number }): boolean {
+  return h.height > LABEL_H * 3 && h.width > 40;
+}
+
 /**
  * F-164-T29, the treemap: the canvas split by project, then area, then record, then step (slice and dice, the
  * direction turning at each level), every part sized by its hours left (an unestimated or done step counts a little,
@@ -248,7 +253,7 @@ export function layoutTreemap(nodes: readonly WorkGraphNode[], width: number, he
         continue;
       }
       heads.push({ kind: levels[level]!.kind, key, x: gx, y: gy, width: gw, height: gh });
-      const label = gh > LABEL_H * 3 && gw > 40 ? LABEL_H : 0;
+      const label = treemapLabelled({ height: gh, width: gw }) ? LABEL_H : 0;
       split(group, level + 1, gx, gy + label, gw, gh - label);
     }
   };

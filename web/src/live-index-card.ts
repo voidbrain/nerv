@@ -30,6 +30,7 @@ import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
 import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 
@@ -294,6 +295,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               [skin]="eva() ? 'eva-skill-tree' : 'plain'"
               [order]="rankedIds()"
               [area]="selectedArea()"
+              [running]="runningSteps()"
             />
           </div>
         }
@@ -702,6 +704,7 @@ export class LiveIndexCard {
   protected readonly filterArea = signal('');
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
+  protected readonly runningSteps = signal<string[]>([]);
   /** F-164-T31: the agent runway per project, read when the Workshop opens. */
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
@@ -868,6 +871,7 @@ export class LiveIndexCard {
     if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
     if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
     if (next === 'graph' && !this.areasView()) void this.readAreas();
+    if (next === 'graph') void this.readRunning();
     if (next === 'graph' && !this.runwayView()) void this.readRunway();
   }
 
@@ -881,6 +885,18 @@ export class LiveIndexCard {
       this.runwayView.set((await this.session.request('live-index/runway')) as LiveIndexRunwayView);
     } catch (e) {
       this.runwayView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
+  }
+
+  /** F-164-T29: the steps a coding job is running on, In progress in the Kanban preset; read when the Workshop opens. */
+  protected async readRunning(): Promise<void> {
+    try {
+      const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
+      this.runningSteps.set(
+        r.jobs.filter((j) => j.state === 'running' && j.stepId).map((j) => `${j.repoId}:${j.stepId}`),
+      );
+    } catch {
+      /* No job list: nothing shows In progress. */
     }
   }
 
