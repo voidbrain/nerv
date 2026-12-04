@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-215-T01",
+  "parent": "B-215",
+  "title": "After a reload the colour menu shows the stored colour",
+  "goal": "The menus show what the page uses",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"i set theme green. it goes green. i reload the page. it says orange\"",
+    "Failing browser test first (test/dashboard-shell.browser.mjs): after a reload the Theme, Mode and Colour menus show the stored choice and the page keeps the stored colour",
+    "Cause: the Colour menu's options come from a loop, so its bound value is set before the options exist and the menu falls back to the first option (Orange); every other menu in web/src built the same way is checked"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-215.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}
