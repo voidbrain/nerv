@@ -130,6 +130,14 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           }
         </div>
         @if (graphReady(); as gr) {
+          @if (gr.unknown.length) {
+            <p class="warn" data-testid="wg-unknown">
+              {{ t().liUnknown }}:
+              @for (u of gr.unknown; track u.repo; let last = $last) {
+                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
+              }
+            </p>
+          }
           <div class="wg-filters">
             <label class="wg-field">
               <span>{{ t().wgFilterRepo }}</span>
