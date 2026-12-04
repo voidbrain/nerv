@@ -4,10 +4,11 @@
   "parent": "F-164",
   "title": "Owner: share the cards and lines through Bricks with Boards and a Sephiroth view?",
   "goal": "One drawing of boxes and lines across NERV",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner 2026-12-04 in chat: \"are these blocks and lines Bricks elements? will be reused for flowchart and sephiroth too?\" Today no: the Workshop draws its own cards and lines (web/src/work-graph.ts), which began as a copy of bricks bx-work-graph (bricks:F-017) and has grown its own layouts and highlights; F-130-T20 swaps only the panel, combobox and sortable list; Boards (F-175, with bricks:F-021-T07) plan their own boxes and arrows; no record names a Sephiroth view",
-    "Decision for the owner: move the card, the line routing (after B-210) and the highlight into one Bricks component used by the Workshop, Boards and a Sephiroth view, or keep them apart; the answer becomes steps in this backlog and Bricks'"
+    "Owner 2026-12-04 in chat: \"are these blocks and lines Bricks elements? will be reused for flowchart and sephiroth too?\" Today no: the Workshop draws its own cards and lines (web/src/work-graph.ts), which began as a copy of bricks bx-work-graph (bricks:F-017) and has grown its own layouts and highlights; F-130-T20 swaps only the panel, combobox and sortable list; Boards (F-175, with bricks:F-021-T07) plan their own boxes and arrows; the Sephirot sortie flow of the old dashboard moves to Angular in F-130-T07",
+    "Decision for the owner: move the card, the line routing (after B-210) and the highlight into one Bricks component used by the Workshop, Boards and a Sephiroth view, or keep them apart; the answer becomes steps in this backlog and Bricks'",
+    "Owner 2026-12-04 in chat: \"well yes, briks, i would say\": one Bricks graph component for the Workshop, the Sephirot (F-130-T07) and Boards (F-175): bricks:F-017-T08 (routed lines), bricks:F-017-T09 (highlight and kept focus), bricks:F-017-T10 (any node and edge kind) before the bricks:F-017-T05 release; NERV adopts it in F-164-T48"
   ],
   "dependsOn": [
     "B-210-T01"
@@ -36,14 +37,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
+    "estimate": "0.25 h owner, answered 2026-12-04",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
     "reviewed": "2026-12-04",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
     "ownerKind": "decision",
-    "ownerHours": 0.25
+    "ownerHours": 0
   },
   "areas": [
     "workshop-and-planning"

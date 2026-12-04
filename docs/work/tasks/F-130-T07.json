@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Stage nodes, edges, MAGI result and timeline match live.js for the same sortie; no simulated stages in live mode",
-    "A test from a recorded sortie fixture to the rendered stages"
+    "A test from a recorded sortie fixture to the rendered stages",
+    "Owner 2026-12-04 in chat (F-164-T47): the Sephirot is drawn with the shared Bricks graph component (bricks:F-017-T10, a fixed map layout), not its own lines"
   ],
   "dependsOn": [
     "F-130-T06",
