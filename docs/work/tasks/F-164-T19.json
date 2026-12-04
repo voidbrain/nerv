@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Hover and focus highlight the connecting lines too",
   "goal": "The path is visible, not only the cards",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Hovering or focusing a card highlights the lines to and from its connected cards (dependencies and, when shown, order), not only the cards; the other lines dim",
     "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
-    "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\"): the steps the hovered or focused one needs (its blockers) and the steps that wait on it (blocked by it) look different, each with a text tag or icon (\"needs\", \"waits\"), never colour alone; the connecting lines take the same two styles"
+    "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\"): the steps the hovered or focused one needs (its blockers) and the steps that wait on it (blocked by it) look different, each with a text tag or icon (\"needs\", \"waits\"), never colour alone; the connecting lines take the same two styles",
+    "Built 2026-12-04: a blocker card's tag reads \"needed\" (\"serve\"), not \"needs\", so it reads right on the blocker's own card; one that waits reads \"waits\" (\"attende\"). Blockers keep the accent border and solid lines; waiting steps get the info colour and dotted lines (the card's border keeps one style, as B-201 requires); the order lines into and out of the focused card stay lit; every other line fades"
   ],
   "dependsOn": [],
   "resources": [
@@ -48,6 +49,10 @@
     {
       "pr": 994,
       "note": "recorded"
+    },
+    {
+      "pr": 1015,
+      "note": "lines and needed/waits"
     }
   ]
 }
