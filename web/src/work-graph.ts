@@ -822,13 +822,13 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       cursor: pointer;
       /* Emphasis never changes the border width or style (nothing moves); it eases in and out. */
       transition:
-        border-color 200ms ease-out,
-        box-shadow 200ms ease-out,
-        opacity 200ms ease-out;
+        border-color 100ms ease-out,
+        box-shadow 100ms ease-out,
+        opacity 100ms ease-out;
     }
     .wg-node-box .wg-node-title,
     .wg-node-box .wg-node-id {
-      transition: color 200ms ease-out;
+      transition: color 100ms ease-out;
     }
     /* Outside the focused step's lineage: muted, never faded below the theme's text contrast. */
     .wg-node.dim .wg-node-title,

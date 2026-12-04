@@ -2,17 +2,19 @@
   "version": 1,
   "id": "F-164-T41",
   "parent": "F-164",
-  "title": "Reorder inside the views; the Order tab and the Arrange switch retire",
-  "goal": "One place to prioritise: the cards themselves",
+  "title": "Move buttons on the cards in every view, and Pin to Now in the task panel",
+  "goal": "Prioritise from the cards themselves, without the Arrange lane",
   "status": "planned",
   "acceptance": [
     "Owner feedback 2026-12-04 in chat, on the live Workshop (\"is tasks queue a duplication of matrix/tree visualizations? matrix and tree card should already have planned drag and drop, maybe can add move up (left in matrix) / down buttons to cards to prioritize? do we really need duplications?\", \"why the arrange button to activate drag and drop?\")",
-    "Decision for the owner first: proposed: drag a card, or its Move up / Move down buttons (left / right in the Matrix), changes the queue order in Graph, Matrix and Tree; the move drafts as the Order tab does today and opens the same Coordinator PR; then the Order tab and the Arrange switch retire with their state, strings and tests",
+    "Owner 2026-12-04 (\"t41 move in matrix/tree. yes … probably kanban and other visualizations too?\", \"it's not a move but a 'save' or after 15 mins\"): a card's Move up / Move down buttons (left / right in the Matrix) and drag change the queue order in Graph, Matrix (state and Kanban columns), Tree and List; the Treemap has none (its tiles are placed by size); in Kanban a move reorders within the column, never changes the state; each move only drafts in SQLite as the Order tab does today: Commit positions, or 15 quiet minutes, opens the one Coordinator PR behind the Orange card; then the Order tab and the Arrange switch retire with their state, strings and tests. Selecting several and \"Prioritise these\" stay in F-164-T04",
+    "Split 2026-12-04 into small steps (this one, F-164-T44 drag, F-164-T45 retire Order and Arrange): here a card's Move earlier / Move later buttons (left / right in the Matrix) in Graph, Matrix (state and Kanban columns), Tree and List move it one place inside its area (inside Now when pinned); the task panel has Pin to Now / Unpin; each move drafts the positions as the Arrange lane does (F-164-T26) and a Workshop bar shows the draft with Commit positions; 15 quiet minutes commit it; the numbers follow at once (B-209)",
     "Keyboard: the buttons are the keyboard path; Italian and English; axe clean; phone width; tests committed failing first"
   ],
   "dependsOn": [
     "F-164-T26",
-    "F-164-T29"
+    "F-164-T29",
+    "B-209-T01"
   ],
   "resources": [
     "web/src/live-index-card.ts",
@@ -40,12 +42,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "5 h agent",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
     "reviewed": "2026-12-04",
-    "agentHours": 5,
-    "baselineAgentHours": 5,
-    "estimateAgentHours": 5
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
   },
   "areas": [
     "workshop-and-planning"
