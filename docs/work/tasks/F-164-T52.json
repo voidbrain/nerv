@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-164-T52",
+  "parent": "F-164",
+  "title": "Your to-do leaves the Workshop switch for its own tab; the switch is Graph · Tree",
+  "goal": "Views of the steps and the owner's to-do are not mixed",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"Graph and Tree are visualiations of same thing, list is the list of owner todo. at least that's what i see. should not be mixed. icon on colored area instead of title here too, will be draggable?\"",
+    "Changes the adopted design docs/decisions/workshop-v2.md, 5b (F-164-T23 put Your turn in the switch as List), at the owner's word; the decision file is updated in the same change",
+    "The owner's to-do (every step marked for the owner, its kind filter, rows and task panel) becomes its own Live Index tab beside Workshop, named \"Your turn\" / \"Il tuo turno\" (assumption, cheap to rename); the Workshop switch keeps Graph and Tree (Matrix and Treemap stay layouts of Graph)",
+    "The tab keeps its count, the drag of F-164-T44 and the area zone of B-213; tests across the tab and the task panel committed failing first; Italian and English; axe clean",
+    "Owner 2026-12-04: \"collapse all, chain, area .. critical path, are they useful in list view?\" No: the to-do ignores Collapse/Expand all, Show done and the Chain · Area · Record highlight, and the critical-path hours describe the graph. The tab shows only what acts on it: the area pick, its kind filter and its own count with owner hours; the graph's controls stay with Graph and Tree"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1036,
+      "note": "recorded"
+    }
+  ]
+}
