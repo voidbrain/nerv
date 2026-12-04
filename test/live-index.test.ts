@@ -226,7 +226,7 @@ async function fakeIndex() {
   };
 }
 
-test('an answer is read only in the contract version it knows, with safe links only', () => {
+test('an answer is read only in the contract version it knows', () => {
   assert.throws(() => readLiveIndexAnswer({ version: 2, snapshot: SNAPSHOT, unknown: [] }), /version 2/);
   assert.throws(() => readLiveIndexAnswer('not an answer'), /not a live index answer/);
   const a = readLiveIndexAnswer({
@@ -235,10 +235,7 @@ test('an answer is read only in the contract version it knows, with safe links o
     unknown: [{ repo: 'gamma', message: 'gone' }],
     steps: turn,
   });
-  assert.deepEqual(a.unknown, [{ repo: 'gamma', reason: 'gone' }]);
-  assert.equal(a.items.length, 40);
-  assert.equal(a.items[0]!.url, 'https://github.com/example/alpha/blob/abc123/docs/BACKLOG.md');
-  assert.equal(a.items[1]!.url, null, 'a link that is not on GitHub is dropped');
+  assert.deepEqual(a, { snapshot: SNAPSHOT, unknown: [{ repo: 'gamma', reason: 'gone' }] });
   assert.equal(liveIndexAgeMinutes(SNAPSHOT, Date.parse(SNAPSHOT) + 7 * 60_000 + 30_000), 7);
   assert.equal(liveIndexAgeMinutes(null, Date.now()), null);
 });
@@ -284,55 +281,35 @@ test(
         commands: [
           'nerv tools add coordinator http://127.0.0.1:7380/mcp',
           'nerv tools grant coordinator/waiting_on_me',
-          'nerv tools grant coordinator/blocked_by',
         ],
       });
       assert.equal(idx.state.calls.length, 0);
 
-      // Registered and one read granted: only the missing grant is asked for.
+      // Registered: only the missing grant is asked for. F-164-T23: the card's status needs waiting_on_me alone; the
+      // owner's steps are the Workshop's List view, read from work_graph.
       assert.equal((await cli('tools', 'add', 'coordinator', idx.url)).status, 0);
-      assert.equal((await cli('tools', 'grant', 'coordinator/waiting_on_me')).status, 0);
-      assert.deepEqual(await card(), { state: 'not-set-up', commands: ['nerv tools grant coordinator/blocked_by'] });
+      assert.deepEqual(await card(), { state: 'not-set-up', commands: ['nerv tools grant coordinator/waiting_on_me'] });
       // A tool that writes cannot be granted as a read.
       assert.match((await cli('tools', 'grant', 'coordinator/rebuild_now')).stderr, /cannot be granted as a read/);
       // A read tool granted as anything but a read is not used by the card.
-      assert.equal((await cli('tools', 'grant', 'coordinator/blocked_by', '--effect', 'write-external')).status, 0);
+      assert.equal((await cli('tools', 'grant', 'coordinator/waiting_on_me', '--effect', 'write-external')).status, 0);
       const wrong = await card();
       assert.equal(wrong.state, 'failed');
-      assert.match(wrong.state === 'failed' ? wrong.reason : '', /blocked_by is granted as write-external/);
+      assert.match(wrong.state === 'failed' ? wrong.reason : '', /waiting_on_me is granted as write-external/);
       assert.equal(idx.state.calls.length, 0, 'nothing is called through a grant that is not a read');
-      assert.equal((await cli('tools', 'revoke', 'coordinator/blocked_by')).status, 0);
-      assert.equal((await cli('tools', 'grant', 'coordinator/blocked_by')).status, 0);
+      assert.equal((await cli('tools', 'revoke', 'coordinator/waiting_on_me')).status, 0);
+      assert.equal((await cli('tools', 'grant', 'coordinator/waiting_on_me')).status, 0);
       assert.equal((await cli('tools', 'grant', 'coordinator/record_lookup')).status, 0);
 
-      // Ready: every owner step, read from the structured answer (its text is far past 8000 characters).
+      // Ready: the status, read from the structured answer (its text is far past 8000 characters).
       const ready = await card();
       assert.equal(ready.state, 'ready', JSON.stringify(ready));
       if (ready.state !== 'ready') return;
       assert.equal(ready.snapshot, SNAPSHOT);
       assert.equal(ready.screen, idx.url.replace(/mcp$/, ''));
       assert.deepEqual(ready.unknown, [{ repo: 'gamma', reason: 'no BACKLOG.md' }]);
-      assert.equal(ready.turn.length, 40);
-      assert.deepEqual(ready.turn[0], {
-        key: 'alpha:F-000-T01',
-        repo: 'alpha',
-        title: 'Choose the paint colour',
-        ownerKind: 'decision',
-        url: 'https://github.com/example/alpha/blob/abc123/docs/BACKLOG.md',
-        blocks: [
-          {
-            key: 'beta:F-010',
-            repo: 'beta',
-            title: 'Paint the hall',
-            url: 'https://github.com/example/beta/blob/abc123/docs/BACKLOG.md',
-          },
-        ],
-      });
-      assert.deepEqual(ready.turn[1]!.blocks, []);
-      assert.ok(
-        idx.state.calls.some((c) => c.name === 'blocked_by' && c.args.ref === 'alpha:F-000-T01'),
-        'blocked_by is asked for each owner step',
-      );
+      assert.deepEqual(Object.keys(ready).sort(), ['screen', 'snapshot', 'state', 'unknown']);
+      assert.ok(!idx.state.calls.some((c) => c.name === 'blocked_by'), 'the card no longer asks blocked_by');
 
       // A contract version this NERV does not know is refused, never shown half-read.
       idx.state.version = 2;
