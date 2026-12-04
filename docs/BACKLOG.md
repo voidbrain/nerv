@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 17 | 1 | 26 | 8 |
+| **This week** | 18 | 1 | 27 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 75 |
+| **Open** | 85 | 76 |
 | **Require Human 🧑** | 18 | 30 |
 
 ### Require Human 🧑
@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 533.25 h agent + 25 h owner across 484 open steps of 84 features and 75 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 543.75 h agent + 24.75 h owner across 489 open steps of 85 features and 76 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2970,6 +2970,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-178"></a>[✨ F-178](#top)
+
+**Bricks first: NERV's own UI components and views move into Bricks**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things". Why it was missed: the Workshop graph, combobox and sortable list began as copies of Bricks components while NERV could not consume Bricks; after F-130-T18 made Bricks a dependency the habit of building in NERV first and letting Bricks catch up continued (bricks:F-022 "catches up with NERV"), no rule said a new view starts in Bricks, and F-164's layouts and highlights (T19, T29, T32, T33) were added to the local copy without checking Bricks. |
+| **Reproduce** | Inventory 2026-12-04: NERV-local, with what replaces it: the work graph with its situation tree, matrix (Kanban columns), treemap, tree and list views, lines and highlight (`web/src/work-graph*.ts`) -> bricks:F-017-T08 to T11, adopted in F-164-T48; panel, combobox, sortable list -> F-130-T20; Workshop tabs, switches, disclosures -> F-178-T03; task panel dialog -> F-178-T04; the old dashboard's timeline and Sephirot -> bx-timeline and the shared graph in F-130-T07. Already from Bricks: stat, donut and stacked bar charts. Calendar, Gantt: none built; F-170-T02 (Gantt-style timeline, week view) and F-170-T03 (calendar of owner sessions and night slots) are planned, Bricks first (bricks:F-024). Panels, modals and dialogs of every old dashboard section F-130 converts: Bricks card, dialog and disclosure. |
+| **Check** | F-178-T02's check passes with no unlisted copy; the record's inventory is empty. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-178-t01"></a>F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-178-T02](#f-178-t02), [F-178-T03](#f-178-t03), [F-178-T04](#f-178-t04) | [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory |
+| 🟡 Medium | <a id="f-178-t02"></a>F-178-T02 — A check fails on a NERV component that copies a Bricks one | 1.5 h | 0 h | 1.5 h | Planned | [F-178-T01](#f-178-t01) | — | — |
+| 🟡 Medium | <a id="f-178-t03"></a>F-178-T03 — Tabs, switches and disclosures come from Bricks | 3 h | 0 h | 3 h | Planned | [F-178-T01](#f-178-t01) | — | — |
+| 🟡 Medium | <a id="f-178-t04"></a>F-178-T04 — The task panel is a Bricks dialog | 2 h | 0 h | 2 h | Planned | [F-178-T01](#f-178-t01) | — | — |
+| 🔴 Large | **Total** | 7.5 h | 0 h (0 of 4 steps recorded) | 6.5 h | 0 of 4 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-178.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-178-T01: [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory. Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
 ### <a id="f-049"></a>[✨ F-049](#top)
 
 **EVA instances: an EVA is a class, each job gets a fresh sandbox**
@@ -4357,7 +4398,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 3 h | — | [F-164-T47](#f-164-t47) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3 h | — | [F-164-T48](#f-164-t48) | 🤖 | — | — |
 
 💻 **→** Next: B-210-T01 — Lines run in the gaps between cards, never behind one (Planned).
 
@@ -4371,7 +4412,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-210-t01"></a>B-210-T01 — Lines run in the gaps between cards, never behind one | 3 h | 0 h | 3 h | Planned | — | [F-164-T47](#f-164-t47) |
+| 🟡 Medium | <a id="b-210-t01"></a>B-210-T01 — Lines run in the gaps between cards, never behind one | 3 h | 0 h | 3 h | Planned | — | [F-164-T48](#f-164-t48) |
 | 🟡 Medium | **Total** | 3 h | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
 
 <details>
@@ -5035,6 +5076,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Pending |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+### <a id="b-211"></a>[🐞 B-211](#top)
+
+**A dimmed card keeps its number, area place and area edge bright**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-211-T01 — A dimmed card dims every part, not only its text (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "when hover, other blocks dims only description titles, position, #in area stays active colors and the lateral left bar color too". The dim rule (F-164-T19) mutes only the title and ID. |
+| **Reproduce** | Workshop, Graph: hover a card; the other cards keep their orange number badge, "#k in this area" and coloured left edge. |
+| **Check** | B-211-T01: the browser test passes; the owner looks once after the update. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-211-t01"></a>B-211-T01 — A dimmed card dims every part, not only its text | 1 h | 0 h | 1 h | Planned |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-211.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
@@ -6253,7 +6332,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 95.5 h agent + 0.75 h owner | [B-203-T01](#b-203-t01), [F-170-T02](#f-170-t02), [B-209-T01](#b-209-t01), [B-210-T01](#b-210-t01), `coordinator:F-032-T01`, `coordinator:F-032-T04`, `coordinator:F-035-T06`, `coordinator:F-035-T08`, `coordinator:F-035-T07`, `coordinator:F-033-T13`, `coordinator:F-033-T08`, `coordinator:F-033-T11`, `coordinator:F-033-T12` | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 98.5 h agent + 0.5 h owner | [B-203-T01](#b-203-t01), [F-170-T02](#f-170-t02), [B-209-T01](#b-209-t01), [B-210-T01](#b-210-t01), `coordinator:F-032-T01`, `coordinator:F-032-T04`, `coordinator:F-035-T06`, `coordinator:F-035-T08`, `coordinator:F-035-T07`, `coordinator:F-033-T13`, `coordinator:F-033-T08`, `coordinator:F-033-T11`, `coordinator:F-033-T12` | — | 🤖 | — | — |
 
 💻 **→** Next: F-164-T03 (data from the coordinator and the harness).
 
@@ -6310,16 +6389,17 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-164-t43"></a>F-164-T43 — Edit an area from an Edit button and a dialog | 2 h | 0 h | 2 h | Planned | [F-164-T27](#f-164-t27) | [F-164-T45](#f-164-t45) | workshop-and-planning | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-164-t44"></a>F-164-T44 — Drag a card to a new place in Graph, Matrix, Tree and List | 2.5 h | 0 h | 2.5 h | Planned | [F-164-T41](#f-164-t41) | — | workshop-and-planning | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-164-t45"></a>F-164-T45 — The Order tab and the Arrange switch retire | 1.5 h | 0 h | 1.5 h | Planned | [F-164-T41](#f-164-t41), [F-164-T43](#f-164-t43) | — | workshop-and-planning | ⏳ 🤖 | — |
-| 🟡 Medium | <a id="f-164-t46"></a>F-164-T46 — A clicked card keeps its lines lit while you scroll | 2 h | 0 h | 2 h | Planned | [F-164-T19](#f-164-t19) | — | workshop-and-planning | ⏳ 🤖 | — |
-| 🟢 Small | <a id="f-164-t47"></a>F-164-T47 — Owner: share the cards and lines through Bricks with Boards and a Sephiroth view? | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-210-T01](#b-210-t01) | — | workshop-and-planning | ⏳ 🤔 | — |
-| 🟣 Very large | **Total** | 97.5 h (45 of 47 steps) | 0 h (0 of 47 steps recorded) | 95.5 h agent + 0.75 h owner | 2 of 47 completed | | | | | |
+| 🟡 Medium | <a id="f-164-t46"></a>F-164-T46 — A clicked card keeps its lines lit while you scroll | 2 h | 0 h | 2 h | Planned | [F-164-T19](#f-164-t19) | [F-164-T48](#f-164-t48) | workshop-and-planning | ⏳ 🤖 | — |
+| 🟡 Medium | <a id="f-164-t48"></a>F-164-T48 — The Workshop draws with the Bricks graph component | 3 h | 0 h | 3 h | Planned | [F-164-T46](#f-164-t46), [B-210-T01](#b-210-t01) | — | workshop-and-planning | ⏳ 🤖 | — |
+| 🟣 Very large | **Total** | 100.5 h (46 of 48 steps) | 0 h (0 of 48 steps recorded) | 98.5 h agent + 0.5 h owner | 3 of 48 completed | | | | | |
 
-<details><summary>Done steps (2)</summary>
+<details><summary>Done steps (3)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
 | 🟢 Small | <a id="f-164-t02"></a>F-164-T02 — Owner: approve the Workshop v2 design | — | 0 h | Verified | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
 | — | <a id="f-164-t08"></a>F-164-T08 — Area minimap | 2 h | 0 h | Completed | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
+| — | <a id="f-164-t47"></a>F-164-T47 — Owner: share the cards and lines through Bricks with Boards and a Sephiroth view? | 0 h | 0 h | Completed | — |
 
 </details>
 

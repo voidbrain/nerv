@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-178-T01",
+  "parent": "F-178",
+  "title": "Bricks first: the rule and the inventory of NERV-local UI",
+  "goal": "Every agent finds the rule before UI work, and the copies to move are listed",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
+    "The Frontend area note and the style guide say Bricks first and name the domains; the F-178 record lists every NERV-local UI piece with the Bricks step that replaces it; no calendar or Gantt is built yet, but F-170-T02 plans a Gantt-style timeline and week view and F-170-T03 a calendar of owner sessions and night slots: both are built in Bricks first (bricks:F-024); forecast weeks are a matrix column mode (F-164-T38); panels, modals and dialogs, in the Workshop and in every old dashboard section F-130 converts, come from Bricks (card, dialog, disclosure)"
+  ],
+  "resources": [
+    "web/src/**",
+    "docs/agents/areas/frontend.md",
+    "docs/STYLE-GUIDE.md",
+    "tools/**",
+    "test/**",
+    "docs/work/records/F-178.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1021,
+      "note": "rule and inventory"
+    }
+  ]
+}

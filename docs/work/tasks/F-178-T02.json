@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-178-T02",
+  "parent": "F-178",
+  "title": "A check fails on a NERV component that copies a Bricks one",
+  "goal": "The rule cannot be missed again",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
+    "`npm run check:conventions` fails when a web/src component, or a role it hand-builds (tablist, switch, dialog, a disclosure's aria-expanded, a sortable list, a graph or chart drawing), has a Bricks counterpart, unless the F-178 record lists it as an interim with the Bricks step that replaces it; the message names the Bricks component",
+    "A failing test first for the check"
+  ],
+  "resources": [
+    "web/src/**",
+    "docs/agents/areas/frontend.md",
+    "docs/STYLE-GUIDE.md",
+    "tools/**",
+    "test/**",
+    "docs/work/records/F-178.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "dependsOn": [
+    "F-178-T01"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}
