@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 17 | 1 | 21 | 8 |
+| **This week** | 17 | 1 | 22 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 70 |
+| **Open** | 84 | 71 |
 | **Require Human 🧑** | 18 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 496.25 h agent + 31 h owner across 466 open steps of 84 features and 70 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 497.75 h agent + 31.25 h owner across 468 open steps of 84 features and 71 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5269,6 +5269,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="b-206"></a>[🐞 B-206](#top)
+
+**Dragging in the order list makes the rows behind blink; a drop placeholder the size of the dragged row**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-206-T01 — Drop placeholder the size of the dragged row; rows behind stop blinking (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in a 𖣂 nerv session, after moving coordinator:F-035 up (F-032-T03 check): "drag and drop orders works but object behind blinks. what about creating projection of \"to be dropped\" obj for its volume?". Assumed surface: the sortable order list (`web/src/sortable-list.ts`), where the other rows slide by `transform` (`.item.shifting`, 120 ms) on every pointer move. |
+| **Reproduce** | In the Workshop order list, drag an item several places up or down slowly: the rows it passes flash as they shift. |
+| **Check** | While dragging, a placeholder with the dragged row size marks the drop position and the other rows move once per slot change, never flashing; a browser test committed failing first; the owner drags once without blinking. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="b-206-t01"></a>B-206-T01 — Drop placeholder the size of the dragged row; rows behind stop blinking | 1.5 h | 0 h | 1.5 h | Planned | — | [B-206-T02](#b-206-t02) | workshop-and-planning | 🤖 | [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded |
+| 🟢 Small | <a id="b-206-t02"></a>B-206-T02 — Owner: drag one item in the order list; nothing behind blinks | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-206-T01](#b-206-t01) | — | workshop-and-planning | ⏳ 🧑‍🔧 | [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded |
+| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h agent + 0.25 h owner | 0 of 2 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-206.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-206-T01: [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded · B-206-T02: [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded. Plan: [#1001](https://github.com/voidbrain/nerv/pull/1001) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
 
 </details>
 
