@@ -4,15 +4,18 @@
   "parent": "F-164",
   "title": "Layout switch: Tree, Matrix (Kanban preset), Treemap",
   "goal": "Look at the same work by depth, time, area or state",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A layout switch on the graph: Tree (T28, by dependency depth), Matrix (rows by area or project, columns by state or by forecast week from F-170; the Kanban preset is columns planned, in progress, in PR, done) and Treemap (rectangles per project, area and record, sized by hours left; selecting a card highlights its lineage, as a treemap has no room for lines)",
     "Flow and dependency lines available in Tree and Matrix; the choice is remembered on this device",
     "Owner 2026-12-03 (\"ok\"): tree, matrix and treemap (instead of masonry); sunburst goes to Charts (F-149-T04); force-directed and a second Gantt rejected",
-    "Tests committed failing first; axe clean; phone width"
+    "Tests committed failing first; axe clean; phone width",
+    "Owner 2026-12-04 (\"ok\"): the Kanban preset reads In PR as a step whose task names an open PR (coordinator:F-033-T13, `prs` on work_graph nodes, landed first), In progress as a step with a running NERV coding job, Planned every other open step, Done done; a running job wins over an open PR",
+    "Built 2026-12-04: the switch (Situation tree, Matrix, Treemap) sits in the graph's legend row beside the line switches; the choice, the matrix rows (area or project) and columns (state or Kanban) are kept in this browser's local storage; the treemap splits slice-and-dice by project, area, record and step, sized by hours left (done or unestimated steps count a little so they show). The forecast-week columns wait on F-170 and moved to F-164-T38"
   ],
   "dependsOn": [
-    "F-164-T28"
+    "F-164-T28",
+    "coordinator:F-033-T13"
   ],
   "resources": [
     "web/src/live-index-card.ts",
