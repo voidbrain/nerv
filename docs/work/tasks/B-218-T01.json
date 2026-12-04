@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-218-T01",
+  "parent": "B-218",
+  "title": "Every card keeps its top and meta lines in the same place, whatever its title's length",
+  "goal": "Cards in a row line up",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"cards with 2 rows of desc elements position different from cards with 1 row. fix\"",
+    "Failing browser test first (test/work-graph.browser.mjs): with a one-line and a two-line title, the top line sits the same distance from every card's top and the meta line from its bottom"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/**",
+    "docs/work/records/B-218.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ]
+}
