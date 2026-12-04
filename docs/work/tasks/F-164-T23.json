@@ -53,6 +53,10 @@
     {
       "pr": 967,
       "note": "Step opened from the owner feedback"
+    },
+    {
+      "pr": 1016,
+      "note": "List view"
     }
   ],
   "areas": [
