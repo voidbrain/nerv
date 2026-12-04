@@ -2,14 +2,15 @@
   "version": 1,
   "id": "F-090-T15",
   "parent": "F-090",
-  "title": "Try Pi Agent as a coding runner beside OpenCode",
+  "title": "Agent: try Pi Agent as a coding runner beside OpenCode",
   "goal": "Know whether Pi Agent (minimal core, extensions, any model) finishes coding jobs with fewer tokens than OpenCode at the same quality, before adding it as a runner",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-03 in the 𖣂 NERV chat: \"Pi Agent. try\" (after a Medium article reporting much lower token use than Codex at the same quality)",
     "The same three neutral coding tasks run headless with OpenCode and with Pi Agent on the same local model (qwen3-coder:30b): completion, checks passed, tokens, time and rework recorded in docs/decisions/",
     "Owner 2026-12-03 (\"fine\"): if Hugging Face has published the Pi or OpenCode harness adapter for Qwen3.8-27B (huggingface.co/blog/harness-adapters-at-scale), the same tasks also run on Qwen3.8-27B plus that adapter in its own runner, compared with the current local model on completion and tokens; if none is published, the write-up says so",
-    "A recommendation (add Pi as an F-090 runner, or not) for the owner; no runner code until the owner decides"
+    "A recommendation (add Pi as an F-090 runner, or not) for the owner; no runner code until the owner decides",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "F-090-T14"
@@ -24,7 +25,8 @@
   ],
   "privacy": "Neutral invented tasks only; no secrets, tokens or personal data in Git or sent to a model provider.",
   "validation": [
-    "npm run check:fast"
+    "npm run check:fast",
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "Installing Pi (curl | sh from pi.dev) is a download and run of an outside script: ask the owner before it, naming the source",
@@ -32,13 +34,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent + 0.25 h owner",
-    "basis": "Estimated 2026-12-03 at agent speed: install approval, three tasks on two runners, write-up. Not a measurement. 2026-12-03: +0.5 h for the adapter comparison.",
-    "reviewed": "2026-12-03",
+    "estimate": "2.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
     "agentHours": 2.5,
-    "ownerHours": 0.25,
     "days": 1,
-    "baselineAgentHours": 2,
+    "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5
   },
   "prs": [

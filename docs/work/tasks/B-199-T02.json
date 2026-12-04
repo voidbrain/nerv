@@ -2,11 +2,12 @@
   "version": 1,
   "id": "B-199-T02",
   "parent": "B-199",
-  "title": "Owner: a coding job finds codex from the service",
+  "title": "Agent check: a coding job finds codex from the service",
   "goal": "codex output in the Coding jobs card",
   "status": "planned",
   "acceptance": [
-    "On NERV-01 after `nerv update` installs #954: run `nerv job start nerv F-153-T06 --agent codex` and approve the card. Expected: the Coding jobs card shows codex output, not \"codex is not installed or not on PATH\". Reply ok or paste the message"
+    "On NERV-01 after `nerv update` installs #954: run `nerv job start nerv F-153-T06 --agent codex` and approve the card. Expected: the Coding jobs card shows codex output, not \"codex is not installed or not on PATH\". Reply ok or paste the message",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "B-199-T01"
@@ -19,23 +20,20 @@
   ],
   "privacy": "Neutral invented data only; no tokens or personal data in Git.",
   "validation": [
-    "Owner check, recorded in B-199 Verification"
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "The owner decides; the agent records the result"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
-  "ownerLink": "docs/work/records/B-199.md",
   "areas": [
     "coding-agents"
   ]

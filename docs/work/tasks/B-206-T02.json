@@ -2,11 +2,12 @@
   "version": 1,
   "id": "B-206-T02",
   "parent": "B-206",
-  "title": "Owner: drag one item in the order list; nothing behind blinks",
+  "title": "Agent check: drag one item in the order list; nothing behind blinks",
   "goal": "The owner confirms the feel",
   "status": "planned",
   "acceptance": [
-    "Open http://127.0.0.1:4317, Workshop order list, drag one item three places down. Expected: a placeholder shows where it lands and no row behind flashes. Reply ok or what blinks"
+    "Open http://127.0.0.1:4317, Workshop order list, drag one item three places down. Expected: a placeholder shows where it lands and no row behind flashes. Reply ok or what blinks",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "B-206-T01"
@@ -20,23 +21,20 @@
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
   "validation": [
-    "Owner check, recorded in B-201 Verification"
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "The owner decides; the agent records the result"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h agent, 0.25 h owner",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
-  "ownerLink": "docs/work/records/B-206.md",
   "areas": [
     "workshop-and-planning"
   ],

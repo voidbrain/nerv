@@ -2,11 +2,12 @@
   "version": 1,
   "id": "B-184-T02",
   "parent": "B-184",
-  "title": "Owner: open the full dashboard with nerv open full",
+  "title": "Agent check: open the full dashboard with nerv open full",
   "goal": "The owner confirms the full dashboard opens signed in",
   "status": "planned",
   "acceptance": [
-    "On NERV-01 after the lifecycle update, in Terminal: `nerv open full`. Expected: the browser opens http://127.0.0.1:4317/full (the #code part disappears at once) on the full dashboard, signed in, with no sign-in box. Then `nerv open --print`. Expected: one line http://127.0.0.1:4317/#code=… (32 hex characters), as before"
+    "On NERV-01 after the lifecycle update, in Terminal: `nerv open full`. Expected: the browser opens http://127.0.0.1:4317/full (the #code part disappears at once) on the full dashboard, signed in, with no sign-in box. Then `nerv open --print`. Expected: one line http://127.0.0.1:4317/#code=… (32 hex characters), as before",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "B-184-T01"
@@ -19,21 +20,19 @@
   ],
   "privacy": "The owner keeps the printed code to themselves; nothing from it goes into Git.",
   "validation": [
-    "Owner check, recorded in B-184 Verification"
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "The owner decides; the agent records the result"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-27: two commands on the Mac. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
   "areas": [
     "old-dashboard-migration"

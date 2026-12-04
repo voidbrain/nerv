@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-149-T02",
   "parent": "F-149",
-  "title": "Owner: look at the charts on the live index card",
+  "title": "Agent check: look at the charts on the live index card",
   "goal": "The owner confirms the charts read right",
   "status": "planned",
   "acceptance": [
     "F-149-T01 writes the page with the chat text to send and what each chart should show, and sets it as ownerLink",
-    "The owner's result is recorded in F-149"
+    "The owner's result is recorded in F-149",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "F-149-T01"
@@ -25,21 +26,20 @@
     "npm run check:fast",
     "npm test",
     "npm run build",
-    "CI"
+    "CI",
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h agent, 0.25 h owner",
-    "basis": "One chat request and a look. Estimated 2026-11-26. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
   "prs": [
     {

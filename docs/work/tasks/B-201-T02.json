@@ -2,11 +2,12 @@
   "version": 1,
   "id": "B-201-T02",
   "parent": "B-201",
-  "title": "Owner: hover on the Workshop moves nothing and dims smoothly",
+  "title": "Agent check: hover on the Workshop moves nothing and dims smoothly",
   "goal": "The owner confirms the feel",
   "status": "planned",
   "acceptance": [
-    "After `nerv update`: open the dashboard Workshop matrix and move the pointer slowly across several cards. Expected: no card grows or shifts; the cards outside the lineage fade over a moment instead of switching at once. Reply ok, or what still jumps"
+    "After `nerv update`: open the dashboard Workshop matrix and move the pointer slowly across several cards. Expected: no card grows or shifts; the cards outside the lineage fade over a moment instead of switching at once. Reply ok, or what still jumps",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "B-201-T01"
@@ -20,23 +21,20 @@
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
   "validation": [
-    "Owner check, recorded in B-201 Verification"
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "The owner decides; the agent records the result"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h agent, 0.25 h owner",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
-  "ownerLink": "docs/work/records/B-201.md",
   "areas": [
     "workshop-and-planning"
   ]

@@ -2,12 +2,13 @@
   "version": 1,
   "id": "B-123-T02",
   "parent": "B-123",
-  "title": "Owner: Update now shows the updater's status in Health",
+  "title": "Agent check: Update now shows the updater's status in Health",
   "goal": "A real Update now on NERV-01 shows the updater's progress and outcome beside the button, after a reload too, until dismissed",
   "status": "planned",
   "acceptance": [
     "Update now on NERV-01 shows \"Update in progress\" with its step, then \"Update completed · now on <sha>\" (or refused/failed with reasons and recovery) under the Update availability row",
-    "A reload keeps the status; Dismiss hides it and it stays hidden after a reload"
+    "A reload keeps the status; Dismiss hides it and it stays hidden after a reload",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "B-123-T01"
@@ -22,21 +23,20 @@
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "validation": [
-    "Owner-observed check on NERV-01: the Health row and ~/.nerv/updater-status.json"
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-25 in the reconciliation: one Update now, a reload and Dismiss. Not a measurement. 2026-11-26: the updater-status.json and inbox half moved to B-123-T03 (agent, read-only), owner-step triage.",
-    "reviewed": "2026-11-26",
-    "ownerHours": 0.25,
-    "agentHours": 0,
-    "ownerKind": "procedure"
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
-  "ownerLink": "docs/acceptance/b123-update-status.md",
   "areas": [
     "updates-and-reliability"
   ]
