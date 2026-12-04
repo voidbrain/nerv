@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 562.75 h agent + 24.75 h owner across 505 open steps of 85 features and 82 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 569.75 h agent + 24.75 h owner across 508 open steps of 85 features and 82 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6747,7 +6747,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 10.75 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 17.75 h agent + 0.25 h owner | `bricks:F-006-T10`, `bricks:F-006-T11`, `bricks:F-006-T12` | — | 🤖 | — | — |
 
 💻 **→** Next: F-174-T01 — Design: web terminals, window layout and what moves over from herdr (Planned).
 
@@ -6761,13 +6761,16 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-174-t01"></a>F-174-T01 — Design: web terminals, window layout and what moves over from herdr | 1.5 h | 0 h | 1.5 h | Planned | — | [F-174-T02](#f-174-t02) | coding-agents | 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned; [PR #1039](https://github.com/voidbrain/nerv/pull/1039) owner page decisions |
+| 🟡 Medium | <a id="f-174-t01"></a>F-174-T01 — Design: web terminals, window layout and what moves over from herdr | 1.5 h | 0 h | 1.5 h | Planned | — | [F-174-T02](#f-174-t02), [F-174-T07](#f-174-t07) | coding-agents | 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned; [PR #1039](https://github.com/voidbrain/nerv/pull/1039) owner page decisions |
 | 🟡 Medium | <a id="f-174-t02"></a>F-174-T02 — A terminal window per session on the owner base | 3.5 h | 0 h | 3.5 h | Planned | [F-174-T01](#f-174-t01) | [F-174-T03](#f-174-t03), [F-174-T04](#f-174-t04) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
 | 🟡 Medium | <a id="f-174-t03"></a>F-174-T03 — Windows with magnetic borders: move, resize, snap, saved layouts | 3 h | 0 h | 3 h | Planned | [F-174-T02](#f-174-t02) | [F-174-T05](#f-174-t05) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
 | 🟢 Small | <a id="f-174-t04"></a>F-174-T04 — Drag a file onto a terminal to paste its path | 1 h | 0 h | 1 h | Planned | [F-174-T02](#f-174-t02) | [F-174-T06](#f-174-t06) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
 | 🟡 Medium | <a id="f-174-t05"></a>F-174-T05 — What herdr shows, in NERV: agent status, last line, usage bar | 1.75 h | 0 h | 1.75 h | Planned | [F-174-T03](#f-174-t03) | [F-174-T06](#f-174-t06) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
 | 🟢 Small | <a id="f-174-t06"></a>F-174-T06 — Owner: live coding in NERV instead of herdr | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-174-T04](#f-174-t04), [F-174-T05](#f-174-t05) | — | coding-agents | ⏳ 🧑‍🔧 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
-| 🟣 Very large | **Total** | 10.75 h | 0 h (0 of 6 steps recorded) | 10.75 h agent + 0.25 h owner | 0 of 6 completed | | | | | |
+| 🟡 Medium | <a id="f-174-t07"></a>F-174-T07 — Coding page: folder tree and code viewer for each project and worktree | 3.5 h | 0 h | 3.5 h | Planned | [F-174-T01](#f-174-t01), `bricks:F-006-T10`, `bricks:F-006-T11` | [F-174-T08](#f-174-t08), [F-174-T09](#f-174-t09) | coding-agents | ⏳ 🤖 | [PR #1040](https://github.com/voidbrain/nerv/pull/1040) recorded |
+| 🟡 Medium | <a id="f-174-t08"></a>F-174-T08 — Coding page: git graph of each project, commits in lanes, click for the diff | 2.5 h | 0 h | 2.5 h | Planned | [F-174-T07](#f-174-t07), `bricks:F-006-T12` | — | coding-agents | ⏳ 🤖 | [PR #1040](https://github.com/voidbrain/nerv/pull/1040) recorded |
+| 🟢 Small | <a id="f-174-t09"></a>F-174-T09 — Design: suggestions and errors in the editor through language servers, TypeScript first | 1 h | 0 h | 1 h | Planned | [F-174-T07](#f-174-t07) | — | coding-agents | ⏳ 🤖 | [PR #1040](https://github.com/voidbrain/nerv/pull/1040) recorded |
+| 🟣 Very large | **Total** | 17.75 h | 0 h (0 of 9 steps recorded) | 17.75 h agent + 0.25 h owner | 0 of 9 completed | | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6776,7 +6779,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-174-T01: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned; [PR #1039](https://github.com/voidbrain/nerv/pull/1039) owner page decisions · F-174-T02: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T03: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T04: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T05: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T06: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned. Plan: [#985](https://github.com/voidbrain/nerv/pull/985) |
+| PR / evidence | Steps: F-174-T01: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned; [PR #1039](https://github.com/voidbrain/nerv/pull/1039) owner page decisions · F-174-T02: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T03: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T04: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T05: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T06: [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned · F-174-T07: [PR #1040](https://github.com/voidbrain/nerv/pull/1040) recorded · F-174-T08: [PR #1040](https://github.com/voidbrain/nerv/pull/1040) recorded · F-174-T09: [PR #1040](https://github.com/voidbrain/nerv/pull/1040) recorded. Plan: [#985](https://github.com/voidbrain/nerv/pull/985) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
