@@ -186,6 +186,8 @@ export interface StoreApi {
   liveIndexPositions?(): Promise<import('./workshop-positions.ts').PositionsView>;
   proposePositions?(input: unknown): Promise<import('./workshop-positions.ts').PositionsProposal>;
   positionsDrafts?(): import('./order-draft.ts').PositionsDraftStore;
+  /** F-164-T27: checks an area edit with the coordinator's area-edit job against origin. */
+  proposeAreaEdit?(input: unknown): Promise<import('./area-edit.ts').AreaEditProposal>;
   /** F-164: the Workshop's view settings (show done, expanded), shared between devices. */
   workshopViews?(): import('./order-draft.ts').WorkshopViewStore;
   /** F-164: a step's record Markdown, rendered and sanitised, from a configured repository checkout. */
