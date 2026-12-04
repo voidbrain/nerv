@@ -4,7 +4,7 @@
   "parent": "B-206",
   "title": "Drop placeholder the size of the dragged row; rows behind stop blinking",
   "goal": "The owner sees where the row lands, with no flashing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04: \"object behind blinks. what about creating projection of \\\"to be dropped\\\" obj for its volume?\"",
     "A placeholder with the dragged row height and the STYLE-GUIDE drop tokens sits at the drop position; the other rows move only when the target slot changes, not on every pointer move; reduced motion respected",
