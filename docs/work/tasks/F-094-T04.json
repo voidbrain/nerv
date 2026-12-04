@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-094-T04",
   "parent": "F-094",
-  "title": "Owner check on the Mac",
+  "title": "Agent check: open, then save as, in a Mac app",
   "goal": "A real open and save as works",
   "status": "planned",
   "acceptance": [
-    "Owner asks for open, then save as, in an app they use"
+    "Owner asks for open, then save as, in an app they use",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "F-094-T03"
@@ -21,21 +22,27 @@
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens, screenshots of the owner's screen or personal data in Git.",
   "validation": [
-    "Owner-observed check recorded in docs/acceptance"
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "A change of gate class, data leaving the base, or a material effort increase goes to the owner"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement.",
-    "reviewed": "2026-11-14",
-    "ownerHours": 0.25,
-    "agentHours": 0,
-    "ownerKind": "procedure"
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 1002,
+      "note": "owner check became agent work"
+    }
   ]
 }

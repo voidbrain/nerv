@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-167-T02",
   "parent": "F-167",
-  "title": "Owner: switch the language from the header",
+  "title": "Agent check: switch the language from the header",
   "goal": "It works as one setting",
   "status": "planned",
   "acceptance": [
-    "The owner switches to English and back from the header; Misato answers in the chosen language; recorded"
+    "The owner switches to English and back from the header; Misato answers in the chosen language; recorded",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [
     "F-167-T01"
@@ -25,22 +26,29 @@
     "npm run check:fast",
     "npm test",
     "npm run build",
-    "CI"
+    "CI",
+    "Evidence (screenshot, command output or log) in the record"
   ],
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "ownerHours": 0.25
+    "estimate": "0.5 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
   "prs": [
     {
       "pr": 929,
       "note": "plan"
+    },
+    {
+      "pr": 1002,
+      "note": "owner check became agent work"
     }
   ],
   "areas": [
