@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
-import { lineage, recordDocOf, resolveDocLink, stackTail } from './work-graph-layout.ts';
+import { lineageRoles, lineRole, recordDocOf, resolveDocLink, stackTail } from './work-graph-layout.ts';
 import { treeGoals, treeRows } from './work-graph-tree.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
@@ -275,6 +275,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               role="group"
               [attr.aria-label]="t().wgTabGraph + ' (' + graph().nodes.length + ')'"
               [attr.data-lines]="lineCount()"
+              [attr.data-highlight]="highlightCount()"
               [style.width.px]="layout().width"
               [style.height.px]="layout().height"
               [style.transform]="'scale(' + zoom() + ')'"
@@ -316,6 +317,8 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   [class.selected]="selectedId() === p.node.id"
                   [class.lineage]="inLineage(p.node.id) === true"
                   [class.dim]="inLineage(p.node.id) === false"
+                  [class.needs]="roleOf(p.node.id) === 'needs'"
+                  [class.waits]="roleOf(p.node.id) === 'waits'"
                   [class.outside]="outside(p.node)"
                   [attr.data-node-id]="p.node.id"
                   [attr.data-state]="p.node.state"
@@ -338,6 +341,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     [attr.aria-label]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)"
                     >{{ rankOf().get(p.node.id) ?? p.rank }}</span
                   >
+                  @if (roleOf(p.node.id); as role) {
+                    <span class="wg-role" data-testid="wg-role">{{
+                      role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
+                    }}</span>
+                  }
                   <span class="wg-node-top">
                     @if (skin() === 'eva-skill-tree') {
                       <svg class="wg-eva-glyph" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
@@ -686,6 +694,29 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node.lineage {
       border-color: var(--accent);
       box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    /* F-164-T19: a step that waits on the focused one: dotted, in the info colour, and tagged in words. */
+    .wg-node.waits {
+      border-color: var(--info);
+      border-style: dotted;
+      box-shadow: inset 0 0 0 1px var(--info);
+    }
+    .wg-role {
+      position: absolute;
+      top: -8px;
+      right: 8px;
+      z-index: 2;
+      padding: 0 6px;
+      border-radius: 9px;
+      border: 1px solid var(--accent);
+      background: var(--panel2);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .wg-node.waits .wg-role {
+      border-style: dotted;
+      border-color: var(--info);
     }
     .wg-stack {
       justify-self: start;
@@ -1127,9 +1158,20 @@ export class WorkGraphView {
   });
   /** F-164: the focused or hovered step whose lineage is highlighted (the rest dims). */
   protected readonly focusedId = signal('');
-  private readonly lineageSet = computed(() =>
-    this.focusedId() ? lineage(this.graph().nodes, this.focusedId()) : null,
+  private readonly roles = computed(() =>
+    this.focusedId() ? lineageRoles(this.graph().nodes, this.focusedId()) : null,
   );
+  /** F-164-T19: each drawn line's part in the highlight while a step is focused (none: the line dims). */
+  private readonly lineRoles = computed(() => {
+    const roles = this.roles();
+    return roles ? this.drawn().map((e) => lineRole(e, roles, this.focusedId())) : null;
+  });
+  protected readonly highlightCount = computed(() => {
+    const r = this.lineRoles();
+    if (!r) return null;
+    const n = (k: string) => r.filter((x) => x === k).length;
+    return `${n('needs')} needs · ${n('waits')} waits · ${n('order')} order`;
+  });
   /** F-164-T29: Tree, Matrix or Treemap and the matrix's rows and columns, remembered on this device. */
   protected readonly layoutKinds = ['tree', 'matrix', 'treemap'] as const;
   protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
@@ -1187,6 +1229,7 @@ export class WorkGraphView {
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
       this.drawn();
+      const roles = this.lineRoles();
       this.theme.choice();
       const canvas = this.edgesCanvas()?.nativeElement;
       const ctx = canvas?.getContext('2d');
@@ -1196,12 +1239,25 @@ export class WorkGraphView {
         plain: css.getPropertyValue('--border').trim(),
         critical: css.getPropertyValue('--accent').trim(),
         flow: css.getPropertyValue('--muted').trim(),
+        waits: css.getPropertyValue('--info').trim(),
       };
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const e of this.drawn()) {
-        ctx.strokeStyle = ctx.fillStyle = e.critical ? colour.critical : e.kind === 'flow' ? colour.flow : colour.plain;
-        ctx.lineWidth = e.critical ? 3 : 1.5;
-        ctx.setLineDash(e.kind === 'flow' ? [6, 4] : []);
+      this.drawn().forEach((e, i) => {
+        // F-164-T19: while a step is focused, what it needs is solid, what waits on it dotted, the rest faint.
+        const role = roles?.[i];
+        ctx.globalAlpha = roles && !role ? 0.2 : 1;
+        ctx.strokeStyle = ctx.fillStyle =
+          role === 'needs'
+            ? colour.critical
+            : role === 'waits'
+              ? colour.waits
+              : e.critical
+                ? colour.critical
+                : e.kind === 'flow'
+                  ? colour.flow
+                  : colour.plain;
+        ctx.lineWidth = role === 'needs' || role === 'waits' || e.critical ? 3 : 1.5;
+        ctx.setLineDash(role === 'waits' ? [2, 4] : e.kind === 'flow' ? [6, 4] : []);
         ctx.stroke(new Path2D(e.path));
         ctx.setLineDash([]);
         const { x, y, dx, dy } = e.tip;
@@ -1210,7 +1266,8 @@ export class WorkGraphView {
         ctx.lineTo(x - dx * 7 - dy * 4, y - dy * 7 + dx * 4);
         ctx.lineTo(x - dx * 7 + dy * 4, y - dy * 7 - dx * 4);
         ctx.fill();
-      }
+      });
+      ctx.globalAlpha = 1;
     });
     const destroy = inject(DestroyRef);
     effect((cleanup) => {
@@ -1258,8 +1315,14 @@ export class WorkGraphView {
 
   /** True in the focused step's lineage, false outside it, null when no step is focused. */
   protected inLineage(id: string): boolean | null {
-    const set = this.lineageSet();
-    return set ? set.has(id) : null;
+    const roles = this.roles();
+    return roles ? roles.has(id) : null;
+  }
+
+  /** F-164-T19: "needs" for a step the focused one needs, "waits" for one waiting on it, else ''. */
+  protected roleOf(id: string): string {
+    const role = this.roles()?.get(id);
+    return role === 'needs' || role === 'waits' ? role : '';
   }
 
   protected toggleTree(key: string): void {

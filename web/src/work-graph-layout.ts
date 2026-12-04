@@ -320,18 +320,49 @@ export function stackTail<T extends { state: string; remainingHours: number | nu
 
 /** F-164: a step's lineage: itself, every prerequisite it waits for and every step that waits for it, all levels. */
 export function lineage(nodes: readonly { id: string; dependsOn: string[] }[], id: string): Set<string> {
+  return new Set(lineageRoles(nodes, id).keys());
+}
+
+/** F-164-T19: where a step stands to the focused one: itself, a step it needs, or a step that waits on it. */
+export type LineageRole = 'self' | 'needs' | 'waits';
+
+/** The focused step's lineage with each step's role: what it needs upstream, what waits on it downstream. */
+export function lineageRoles(
+  nodes: readonly { id: string; dependsOn: string[] }[],
+  id: string,
+): Map<string, LineageRole> {
   const up = new Map(nodes.map((n) => [n.id, n.dependsOn]));
   const down = new Map<string, string[]>();
   for (const n of nodes) for (const p of n.dependsOn) down.set(p, [...(down.get(p) ?? []), n.id]);
-  const out = new Set<string>([id]);
-  for (const edges of [up, down]) {
+  const out = new Map<string, LineageRole>([[id, 'self']]);
+  for (const [edges, role] of [
+    [up, 'needs'],
+    [down, 'waits'],
+  ] as const) {
     const queue = [id];
     while (queue.length)
       for (const next of edges.get(queue.shift()!) ?? [])
         if (!out.has(next)) {
-          out.add(next);
+          out.set(next, role);
           queue.push(next);
         }
   }
   return out;
+}
+
+/**
+ * F-164-T19: a line's part in the highlight: a dependency line among the steps the focused one needs is "needs", among
+ * those waiting on it "waits"; an order line into or out of the focused step is "order"; any other line none (dims).
+ */
+export function lineRole(
+  e: Pick<PlacedEdge, 'kind' | 'from' | 'to'>,
+  roles: ReadonlyMap<string, LineageRole>,
+  focus: string,
+): 'needs' | 'waits' | 'order' | null {
+  if (e.kind === 'flow') return e.from === focus || e.to === focus ? 'order' : null;
+  const from = roles.get(e.from);
+  const to = roles.get(e.to);
+  if (from === 'needs' && (to === 'needs' || to === 'self')) return 'needs';
+  if (to === 'waits' && (from === 'waits' || from === 'self')) return 'waits';
+  return null;
 }
