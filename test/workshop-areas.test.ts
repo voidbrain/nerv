@@ -69,3 +69,22 @@ describe('F-164-T25 Now lane and area filter', () => {
     assert.deepEqual(areaFilterAfter(core, 'alpha:docs'), { repo: 'alpha', area: 'docs' });
   });
 });
+
+describe('F-164-T25 work_graph nodes carry pinned and placement (coordinator:F-035-T06)', () => {
+  it('reads them, and defaults an older index to unpinned with no placement', async () => {
+    const { readWorkGraphAnswer } = await import('../src/live-index.ts');
+    const node = (extra: Record<string, unknown>) => ({
+      id: 'alpha:F-001-T01',
+      repo: 'alpha',
+      state: 'available',
+      ...extra,
+    });
+    const read = (n: Record<string, unknown>) =>
+      readWorkGraphAnswer({ version: 1, nodes: [node(n)], edges: [], problems: [] }).graph.nodes[0]!;
+    assert.deepEqual(
+      [read({ pinned: true, placement: 3 }).pinned, read({ pinned: true, placement: 3 }).placement],
+      [true, 3],
+    );
+    assert.deepEqual([read({}).pinned, read({}).placement], [false, null]);
+  });
+});
