@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { fillTemplate, gapShifts, moveItem } from './sortable-list-layout.ts';
+import { dropSlot, fillTemplate, gapShifts, landingTop, moveItem, type SlotBox } from './sortable-list-layout.ts';
 
 /**
  * F-150: a list the user reorders by pointer or touch drag, by move up/down buttons, or by a keyboard grab
@@ -90,13 +90,26 @@ let nextSortableId = 0;
         </li>
       }
     </ul>
+    @if (placeholder(); as p) {
+      <div class="placeholder" aria-hidden="true" [style.top.px]="p.top" [style.height.px]="p.height"></div>
+    }
     <p class="sr-only" [id]="instructionsId">{{ instructions() }}</p>
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
   `,
   styles: `
     :host {
       display: block;
+      position: relative;
       min-width: 0;
+    }
+    /* B-206: the slot where the dragged row lands, the size of the row, under the row that follows the pointer. */
+    .placeholder {
+      position: absolute;
+      inset-inline: 0;
+      border: 1px dashed var(--accent);
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      pointer-events: none;
     }
     .list {
       list-style: none;
@@ -251,6 +264,10 @@ export class SortableList {
   /** Where in the row the pointer grabbed it, so the row keeps that spot under the pointer when the layout shifts. */
   private grabInRow = 0;
   private dropAt = -1;
+  /** B-206: the other rows' layout boxes and the dragged row's, relative to the host, measured when the drag starts. */
+  private slots: SlotBox[] = [];
+  private draggedBox: SlotBox = { top: 0, bottom: 0 };
+  protected readonly placeholder = signal<{ top: number; height: number } | null>(null);
   protected readonly announcement = signal('');
 
   private grabStart: readonly string[] | null = null;
@@ -323,6 +340,13 @@ export class SortableList {
     this.dragHeight = rect && next ? Math.abs(next.getBoundingClientRect().top - rect.top) : (rect?.height ?? 0);
     this.shifts.set({});
     this.dragOffset.set(0);
+    const origin = this.host.getBoundingClientRect().top;
+    const boxOf = (r: HTMLElement): SlotBox => {
+      const b = r.getBoundingClientRect();
+      return { top: b.top - origin, bottom: b.bottom - origin };
+    };
+    this.slots = rows.filter((r) => r !== row).map(boxOf);
+    this.draggedBox = row ? boxOf(row) : { top: 0, bottom: 0 };
     this.dragging.set(id);
   }
 
@@ -334,24 +358,15 @@ export class SortableList {
       const layoutTop = row.getBoundingClientRect().top - this.dragOffset();
       this.dragOffset.set(event.clientY - this.grabInRow - layoutTop);
     }
-    // The insertion index counts only the other rows: the dragged row keeps its slot until it is dropped.
-    const others = Array.from(this.host.querySelectorAll<HTMLElement>('.item')).filter(
-      (row) => row.dataset['itemId'] !== id,
-    );
-    let to = others.length;
+    // The insertion index counts only the other rows, from their layout boxes taken at grab time (B-206).
+    const to = dropSlot(this.slots, event.clientY - this.host.getBoundingClientRect().top);
     const shifts = this.shifts();
-    for (let i = 0; i < others.length; i++) {
-      const box = others[i]!.getBoundingClientRect();
-      // Measured where the row sits in the layout, not where it slid to, so the gap never feeds back on itself.
-      const top = box.top - (shifts[others[i]!.dataset['itemId']!] ?? 0);
-      if (event.clientY < top + box.height / 2) {
-        to = i;
-        break;
-      }
-    }
     if (to === this.dropAt && Object.keys(shifts).length) return;
     this.dropAt = to;
     this.shifts.set(gapShifts(this.order(), id, to, this.dragHeight));
+    const height = this.draggedBox.bottom - this.draggedBox.top;
+    const from = this.order().indexOf(id);
+    this.placeholder.set({ top: landingTop(this.slots, from, to, this.draggedBox.top, height), height });
     const count = this.order().length;
     this.announcement.set(this.fill(this.movedText(), { label: this.labelOf(id), pos: to + 1, count }));
   }
@@ -387,6 +402,8 @@ export class SortableList {
     this.dragPointer = -1;
     this.dragOffset.set(0);
     this.shifts.set({});
+    this.placeholder.set(null);
+    this.slots = [];
   }
 
   private applyMove(id: string, delta: number): boolean {
