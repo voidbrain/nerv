@@ -1,0 +1,80 @@
+/**
+ * F-164-T25: the Workshop's areas panel, pure parts. The coordinator serves the areas in the solution area order
+ * (`solution_areas`, coordinator:F-035-T02) and each work-graph node's `pinned` and `placement`
+ * (coordinator:F-035-T06); NERV reads them, lists the Now lane and sets the area filter. No framework, no I/O.
+ */
+
+export interface WorkshopArea {
+  rank: number;
+  /** "repo:area". */
+  ref: string;
+  repo: string;
+  id: string;
+  /** The project's title; the id when the area is not in the project's list. */
+  title: string;
+  known: boolean;
+  done: number;
+  open: number;
+  hoursLeft: number;
+}
+
+export type LiveIndexAreasView =
+  | { state: 'ready'; areas: WorkshopArea[]; problems: string[] }
+  | { state: 'not-set-up'; commands: string[] }
+  | { state: 'failed'; reason: string };
+
+const AREA_REF = /^[a-z][a-z0-9-]*:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+
+/** A `solution_areas` answer read in its contract shape: areas in rank order and the problems it names. */
+export function readSolutionAreasAnswer(value: unknown): { areas: WorkshopArea[]; problems: string[] } {
+  const a = value as Record<string, unknown> | null;
+  if (!a || typeof a !== 'object' || !Array.isArray(a.items)) throw new Error('the live index sent no area list');
+  if (a.problems !== undefined && !Array.isArray(a.problems)) throw new Error('the live index sent malformed problems');
+  const areas = a.items.slice(0, 200).map((raw) => {
+    const item = raw as Record<string, unknown>;
+    if (!item || typeof item.ref !== 'string' || !AREA_REF.test(item.ref))
+      throw new Error('the live index sent a malformed area');
+    const [repo, id] = item.ref.split(':') as [string, string];
+    return {
+      rank: count(item.rank),
+      ref: item.ref,
+      repo,
+      id,
+      title: typeof item.title === 'string' && item.title ? item.title.slice(0, 120) : id,
+      known: item.known === true,
+      done: count(item.done),
+      open: count(item.open),
+      hoursLeft: count(item.hoursLeft),
+    };
+  });
+  areas.sort((x, y) => x.rank - y.rank);
+  const problems = ((a.problems as unknown[] | undefined) ?? [])
+    .filter((p): p is string => typeof p === 'string')
+    .slice(0, 50)
+    .map((p) => p.slice(0, 300));
+  return { areas, problems };
+}
+
+export interface NowNode {
+  id: string;
+  repo: string;
+  title: string;
+  area: string;
+  pinned: boolean;
+  placement: number | null;
+}
+
+/** The Now lane: pinned nodes in placement order, each with its home area ("repo:area"). */
+export function nowLane(nodes: readonly NowNode[]): (NowNode & { home: string })[] {
+  return nodes
+    .filter((n) => n.pinned)
+    .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id))
+    .map((n) => ({ ...n, home: `${n.repo}:${n.area}` }));
+}
+
+/** The repository and area filter after a click on an area: the same area again clears it. */
+export function areaFilterAfter(current: { repo: string; area: string }, ref: string): { repo: string; area: string } {
+  const [repo, area] = ref.split(':') as [string, string];
+  return current.repo === repo && current.area === area ? { repo: '', area: '' } : { repo, area };
+}

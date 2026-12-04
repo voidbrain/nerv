@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { liveIndexAgeMinutes, readLiveIndexAnswer, type LiveIndexView } from '../src/live-index.ts';
 import type { SolutionOrderView } from '../src/solution-order.ts';
+import type { LiveIndexAreasView } from '../src/workshop-areas.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
 const REF = { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'] };
@@ -35,6 +36,12 @@ const TOOLS = [
     annotations: READ_ONLY,
   },
   {
+    name: 'solution_areas',
+    description: 'Areas across repositories in the solution area order.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: READ_ONLY,
+  },
+  {
     name: 'rebuild_now',
     description: 'Rebuilds the cache.',
     inputSchema: { type: 'object', properties: {} },
@@ -42,6 +49,37 @@ const TOOLS = [
   },
 ];
 const SNAPSHOT = '2026-03-02T10:00:00.000Z';
+// F-164-T25: the areas as coordinator:F-035-T02 serves them (invented).
+const AREA_ITEMS = [
+  {
+    rank: 1,
+    ref: 'beta:core',
+    repo: 'beta',
+    id: 'core',
+    known: true,
+    title: 'Beta core',
+    scope: '',
+    acceptance: '',
+    note: 'first',
+    done: 2,
+    open: 3,
+    hoursLeft: 4.5,
+  },
+  {
+    rank: 2,
+    ref: 'alpha:ghost',
+    repo: 'alpha',
+    id: 'ghost',
+    known: false,
+    title: null,
+    scope: '',
+    acceptance: '',
+    note: '',
+    done: 0,
+    open: 0,
+    hoursLeft: 0,
+  },
+];
 // F-164-T15: the order as the index serves it (coordinator:F-032-T05 adds base).
 const ORDER_BASE = 'b'.repeat(64);
 const ORDER_ITEMS = [
@@ -148,7 +186,9 @@ async function fakeIndex() {
             ? { ...head, ref: args.ref, items: args.ref === 'alpha:F-000-T01' ? [blocked] : [] }
             : name === 'solution_order'
               ? { ...head, items: ORDER_ITEMS, base: ORDER_BASE, problem: null, source: null }
-              : { ...head, ref: args.ref, item: null, steps: [] };
+              : name === 'solution_areas'
+                ? { ...head, items: AREA_ITEMS, unordered: [], problems: ['alpha: docs/areas.json: invented problem'] }
+                : { ...head, ref: args.ref, item: null, steps: [] };
       json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
     })();
   });
@@ -300,6 +340,48 @@ test(
           { ref: 'alpha:F-000-T01', note: '' },
         ],
         base: ORDER_BASE,
+      });
+
+      // F-164-T25: the areas panel reads solution_areas through its own read grant.
+      const areas = async () => {
+        const res = await fetch(`http://127.0.0.1:${port}/api/live-index/areas`, {
+          headers: { authorization: 'Bearer ' + token },
+        });
+        assert.equal(res.status, 200);
+        return (await res.json()) as LiveIndexAreasView;
+      };
+      assert.deepEqual(await areas(), {
+        state: 'not-set-up',
+        commands: ['nerv tools grant coordinator/solution_areas'],
+      });
+      assert.equal((await cli('tools', 'grant', 'coordinator/solution_areas')).status, 0);
+      assert.deepEqual(await areas(), {
+        state: 'ready',
+        areas: [
+          {
+            rank: 1,
+            ref: 'beta:core',
+            repo: 'beta',
+            id: 'core',
+            title: 'Beta core',
+            known: true,
+            done: 2,
+            open: 3,
+            hoursLeft: 4.5,
+          },
+          {
+            rank: 2,
+            ref: 'alpha:ghost',
+            repo: 'alpha',
+            id: 'ghost',
+            title: 'ghost',
+            known: false,
+            done: 0,
+            open: 0,
+            hoursLeft: 0,
+          },
+        ],
+        problems: ['alpha: docs/areas.json: invented problem'],
       });
 
       // The index stops: the card says it is not running, never that nothing waits.

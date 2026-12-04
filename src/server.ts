@@ -629,6 +629,12 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndexGraph(query));
+      } else if (req.method === 'GET' && path === '/api/live-index/areas') {
+        if (!store.liveIndexAreas) {
+          reply(404, { error: 'Areas unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexAreas());
       } else if (req.method === 'GET' && path === '/api/live-index/order') {
         // F-150: the solution order the card reorders, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown solution order query.');
