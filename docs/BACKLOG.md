@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 1 | 27 | 8 |
+| **This week** | 18 | 1 | 28 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 76 |
+| **Open** | 85 | 77 |
 | **Require Human 🧑** | 18 | 30 |
 
 ### Require Human 🧑
@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 543.75 h agent + 24.75 h owner across 489 open steps of 85 features and 76 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 544.75 h agent + 24.75 h owner across 490 open steps of 85 features and 77 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5114,6 +5114,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+### <a id="b-213"></a>[🐞 B-213](#top)
+
+**Area colours repeat: 44 areas share 7 colours, keyed by area ID across projects**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-213-T01 — Each area keeps one colour of its own, shown in the areas panel too (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "card panel color is area. but then area should have the same color. how many areas rn and how many colors? duplications? (ok if no, evaluate larger to use like done in graphs)". Measured 2026-12-04: 44 areas in 9 projects (NERV 15, Grover 5, Coordinator 4, Hobo 4, OpenBando 4, Harness 3, Bricks 3, FPVBuddy 3, Gauntlet 3) and 7 colours (`AREA_TOKENS` in web/src/work-graph.ts), so each colour marks about six areas. The colour is keyed by the area ID alone, so `maintenance` (6 projects), `bricks-adoption` (3), `live-index-migration` and `grover-alerts` (2 each) share one colour across projects; it is assigned in the order areas first appear in the queue, so a reorder recolours areas; two of the seven are state colours (`--ok`, `--warn`) that the state dot also uses; the areas panel shows no colour. |
+| **Reproduce** | Workshop, Graph: cards of NERV's areas and other projects' areas share edge colours; the areas panel names areas without colours. |
+| **Check** | B-213-T01: no two areas of one project look alike; the panel shows each area's colour; the owner looks once after the update. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-213-t01"></a>B-213-T01 — Each area keeps one colour of its own, shown in the areas panel too | 1 h | 0 h | 1 h | Planned |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-213.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Recorded in [#1022](https://github.com/voidbrain/nerv/pull/1022) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
