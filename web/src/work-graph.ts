@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -17,7 +18,7 @@ import { lineage, recordDocOf, resolveDocLink, stackTail } from './work-graph-la
 import { treeGoals, treeRows } from './work-graph-tree.ts';
 import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import { Language } from './language.ts';
-import { layoutWorkGraph } from './work-graph-layout.ts';
+import { layoutSituationTree } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
 
@@ -27,6 +28,9 @@ import { areaPositions } from '../../src/workshop-areas.ts';
  * slack, node detail panel, and optional Eva skill-tree skin. Mirrors bricks `bx-work-graph`
  * contract and uses CSS tokens only so it swaps into `@voidbrain/bricks` cleanly when F-130-T18 lands.
  */
+/** F-164-T28: area colours, theme tokens only (each set for every theme and mode). */
+const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'];
+
 @Component({
   selector: 'nerv-work-graph',
   template: `
@@ -161,13 +165,52 @@ import { areaPositions } from '../../src/workshop-areas.ts';
           </ul>
         </div>
       } @else {
-          <div class="wg-canvas-wrap" data-testid="wg-svg-wrap">
+          <div class="wg-legend" data-testid="wg-legend" role="group" [attr.aria-label]="t().wgLines">
+            <button
+              type="button"
+              role="switch"
+              class="wg-btn"
+              data-testid="wg-lines-deps"
+              [attr.aria-checked]="lines().dependency"
+              [class.active]="lines().dependency"
+              (click)="toggleLines('dependency')"
+            >
+              <span class="wg-line-key dependency" aria-hidden="true"></span> {{ t().wgLinesDependency }}
+            </button>
+            <button
+              type="button"
+              role="switch"
+              class="wg-btn"
+              data-testid="wg-lines-flow"
+              [attr.aria-checked]="lines().flow"
+              [class.active]="lines().flow"
+              (click)="toggleLines('flow')"
+            >
+              <span class="wg-line-key flow" aria-hidden="true"></span> {{ t().wgLinesFlow }}
+            </button>
+            <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
+              <button type="button" class="wg-btn wg-zoom-step" data-sign="−" data-testid="wg-zoom-out" (click)="zoomBy(-1)">
+                <span class="wg-sr">{{ t().wgZoomOut }}</span>
+              </button>
+              <button type="button" class="wg-btn" data-testid="wg-zoom-reset" [attr.aria-label]="t().wgZoomReset" (click)="zoom.set(1)">
+                {{ zoomPercent() }}
+              </button>
+              <button type="button" class="wg-btn wg-zoom-step" data-sign="+" data-testid="wg-zoom-in" (click)="zoomBy(1)">
+                <span class="wg-sr">{{ t().wgZoomIn }}</span>
+              </button>
+            </span>
+          </div>
+          <div #wrap class="wg-canvas-wrap" data-testid="wg-svg-wrap">
+            <div class="wg-zoom-box" [style.width.px]="layout().width * zoom()" [style.height.px]="layout().height * zoom()">
             <div
               class="wg-stage"
+              data-testid="wg-stage"
               role="group"
               [attr.aria-label]="t().wgTabGraph + ' (' + graph().nodes.length + ')'"
+              [attr.data-lines]="lineCount()"
               [style.width.px]="layout().width"
               [style.height.px]="layout().height"
+              [style.transform]="'scale(' + zoom() + ')'"
             >
               <canvas
                 #edges
@@ -177,7 +220,7 @@ import { areaPositions } from '../../src/workshop-areas.ts';
                 [attr.height]="layout().height"
               ></canvas>
 
-              @for (p of layout().nodes; track p.node.id; let idx = $index) {
+              @for (p of layout().nodes; track p.node.id) {
                 <button
                   type="button"
                   class="wg-node wg-node-box"
@@ -189,13 +232,14 @@ import { areaPositions } from '../../src/workshop-areas.ts';
                   [attr.data-node-id]="p.node.id"
                   [attr.data-state]="p.node.state"
                   [attr.data-critical]="p.node.onCriticalPath ? 'true' : 'false'"
+                  [style.--wg-area]="areaColour(p.node)"
                   [style.left.px]="p.x"
                   [style.top.px]="p.y"
                   [style.width.px]="p.width"
                   [style.height.px]="p.height"
                   [attr.aria-haspopup]="'dialog'"
                   (click)="openNode(p.node.id, $event)"
-                  (keydown)="onNodeKey($event, idx)"
+                  (keydown)="onNodeKey($event, p.node.id)"
                   (focus)="focusedId.set(p.node.id)"
                   (mouseenter)="focusedId.set(p.node.id)"
                   (mouseleave)="focusedId.set('')"
@@ -222,6 +266,9 @@ import { areaPositions } from '../../src/workshop-areas.ts';
                         }
                       </svg>
                     }
+                    @if (skin() !== 'eva-skill-tree') {
+                      <span class="wg-tree-dot" aria-hidden="true"></span>
+                    }
                     <span class="wg-rank" [attr.aria-label]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)">{{
                       rankOf().get(p.node.id) ?? p.rank
                     }}</span>
@@ -231,10 +278,11 @@ import { areaPositions } from '../../src/workshop-areas.ts';
                     }
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">{{ shortTitle(p.node.title) }}</span>
-                  <span class="wg-sr">{{ p.node.title }}</span>
-                  <span class="wg-node-meta">{{ nodeMeta(p.node) }}</span>
+                  <span class="wg-node-meta">{{ nodeHours(p.node) }}</span>
+                  <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }}</span>
                 </button>
               }
+            </div>
             </div>
           </div>
           @if (shown().stack; as st) {
@@ -402,6 +450,31 @@ import { areaPositions } from '../../src/workshop-areas.ts';
     }
     .wg-stage {
       position: relative;
+      transform-origin: 0 0;
+    }
+    .wg-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .wg-line-key {
+      display: inline-block;
+      width: 22px;
+      vertical-align: middle;
+      border-top: 2px solid var(--border);
+    }
+    .wg-line-key.flow {
+      border-top: 2px dashed var(--muted);
+    }
+    .wg-zoom-step::before {
+      content: attr(data-sign);
+    }
+    .wg-zoom {
+      display: inline-flex;
+      gap: 2px;
+      margin-inline-start: auto;
     }
     .wg-svg {
       position: absolute;
@@ -414,16 +487,16 @@ import { areaPositions } from '../../src/workshop-areas.ts';
       position: absolute;
       z-index: 1;
       box-sizing: border-box;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      align-content: center;
-      gap: 2px;
-      /* Room kept for the drag handle and selection checkbox (left) and the ⋯ menu (right). */
-      padding: 6px 28px 6px 28px;
+      /* F-164-T28: one line: rank, ID, short title, hours; the area's colour on the leading edge. */
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 8px;
       text-align: left;
       background: var(--panel);
       color: var(--text);
       border: 1.5px solid var(--border);
+      border-inline-start: 5px solid var(--wg-area, var(--border));
       border-radius: 6px;
       cursor: pointer;
       /* Emphasis never changes the border width or style (nothing moves); it eases in and out. */
@@ -471,9 +544,17 @@ import { areaPositions } from '../../src/workshop-areas.ts';
     }
     .wg-node-top {
       display: flex;
+      flex: 0 0 auto;
       align-items: center;
       gap: 5px;
       min-width: 0;
+    }
+    .wg-node-box .wg-node-title {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .wg-node-box .wg-node-meta {
+      flex: 0 0 auto;
     }
     .wg-rank {
       flex: 0 0 auto;
@@ -657,13 +738,16 @@ import { areaPositions } from '../../src/workshop-areas.ts';
       border-radius: 50%;
       background: var(--muted);
     }
-    .wg-tree-card[data-state='done'] .wg-tree-dot {
+    .wg-tree-card[data-state='done'] .wg-tree-dot,
+    .wg-node-box[data-state='done'] .wg-tree-dot {
       background: var(--ok);
     }
-    .wg-tree-card[data-state='available'] .wg-tree-dot {
+    .wg-tree-card[data-state='available'] .wg-tree-dot,
+    .wg-node-box[data-state='available'] .wg-tree-dot {
       background: var(--accent);
     }
-    .wg-tree-card[data-state='blocked'] .wg-tree-dot {
+    .wg-tree-card[data-state='blocked'] .wg-tree-dot,
+    .wg-node-box[data-state='blocked'] .wg-tree-dot {
       background: var(--warn);
     }
     .wg-sr {
@@ -853,8 +937,23 @@ export class WorkGraphView {
     this.focusedId() ? lineage(this.graph().nodes, this.focusedId()) : null,
   );
   protected readonly layout = computed(() =>
-    layoutWorkGraph(this.shown().visible, this.graph().edges, this.order(), this.narrow() ? 1 : 4),
+    layoutSituationTree(this.shown().visible, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns()),
   );
+  /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
+  protected readonly lines = signal({ dependency: true, flow: true });
+  protected readonly drawn = computed(() => this.layout().edges.filter((e) => this.lines()[e.kind]));
+  protected readonly lineCount = computed(() => {
+    const d = this.drawn();
+    const deps = d.filter((e) => e.kind === 'dependency').length;
+    return `${deps} dependency · ${d.length - deps} flow`;
+  });
+  protected readonly zoom = signal(1);
+  protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100) + '%');
+  /** Each area of the solution in its own colour, from the theme's tokens, in the order the areas first appear. */
+  private readonly areaColours = computed(() => {
+    const seen = [...new Set(this.order().flatMap((id) => this.graph().nodes.find((n) => n.id === id)?.areas ?? []))];
+    return new Map(seen.map((a, i) => [a, AREA_TOKENS[i % AREA_TOKENS.length]!]));
+  });
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
   protected readonly mode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
@@ -874,13 +973,16 @@ export class WorkGraphView {
   );
 
   private readonly edgesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('edges');
+  private readonly wrap = viewChild<ElementRef<HTMLElement>>('wrap');
+  /** F-164-T28: as many cards side by side as the canvas has room for (300 px each, 40 px apart). */
+  private readonly columns = signal(4);
   private readonly theme = inject(ThemeService);
 
   constructor() {
     void this.readViews();
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
-      const layout = this.layout();
+      this.drawn();
       this.theme.choice();
       const canvas = this.edgesCanvas()?.nativeElement;
       const ctx = canvas?.getContext('2d');
@@ -889,12 +991,15 @@ export class WorkGraphView {
       const colour = {
         plain: css.getPropertyValue('--border').trim(),
         critical: css.getPropertyValue('--accent').trim(),
+        flow: css.getPropertyValue('--muted').trim(),
       };
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const e of layout.edges) {
-        ctx.strokeStyle = ctx.fillStyle = e.critical ? colour.critical : colour.plain;
+      for (const e of this.drawn()) {
+        ctx.strokeStyle = ctx.fillStyle = e.critical ? colour.critical : e.kind === 'flow' ? colour.flow : colour.plain;
         ctx.lineWidth = e.critical ? 3 : 1.5;
+        ctx.setLineDash(e.kind === 'flow' ? [6, 4] : []);
         ctx.stroke(new Path2D(e.path));
+        ctx.setLineDash([]);
         const { x, y, dx, dy } = e.tip;
         ctx.beginPath();
         ctx.moveTo(x, y);
@@ -903,11 +1008,21 @@ export class WorkGraphView {
         ctx.fill();
       }
     });
+    const destroy = inject(DestroyRef);
+    effect((cleanup) => {
+      const el = this.wrap()?.nativeElement;
+      if (!el || typeof ResizeObserver !== 'function') return;
+      const watch = new ResizeObserver(() =>
+        this.columns.set(Math.max(1, Math.floor((el.clientWidth - 32 + 40) / 340))),
+      );
+      watch.observe(el);
+      cleanup(() => watch.disconnect());
+    });
     if (typeof matchMedia !== 'function') return;
     const media = matchMedia('(max-width: 640px)');
     const onChange = () => this.narrow.set(media.matches);
     media.addEventListener('change', onChange);
-    inject(DestroyRef).onDestroy(() => media.removeEventListener('change', onChange));
+    destroy.onDestroy(() => media.removeEventListener('change', onChange));
   }
 
   private readonly session = inject(Session);
@@ -1049,27 +1164,52 @@ export class WorkGraphView {
     else if (/^(https?:|mailto:)/.test(href)) window.open(href, '_blank', 'noopener');
   }
 
-  protected onNodeKey(ev: KeyboardEvent, idx: number): void {
+  /**
+   * F-164-T28: keys move along the lines: Down to the first step waiting on this one, Up to its first prerequisite
+   * (each falls back to the next or previous in the queue), Right and Left to the next and previous in the queue.
+   */
+  protected onNodeKey(ev: KeyboardEvent, id: string): void {
     if (ev.key === 'Escape') {
       this.focusedId.set('');
       return;
     }
-    const nodes = this.layout().nodes;
-    const delta =
-      ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0;
-    if (!delta) return;
-    ev.preventDefault();
-    const nextIdx = (idx + delta + nodes.length) % nodes.length;
-    const nextId = nodes[nextIdx]?.node.id;
+    const edges = this.layout().edges;
+    const flow = (forward: boolean) =>
+      edges.find((e) => e.kind === 'flow' && (forward ? e.from === id : e.to === id))?.[forward ? 'to' : 'from'];
+    const dep = (down: boolean) =>
+      edges.find((e) => e.kind === 'dependency' && (down ? e.from === id : e.to === id))?.[down ? 'to' : 'from'];
+    const nextId =
+      ev.key === 'ArrowDown'
+        ? (dep(true) ?? flow(true))
+        : ev.key === 'ArrowUp'
+          ? (dep(false) ?? flow(false))
+          : ev.key === 'ArrowRight'
+            ? flow(true)
+            : ev.key === 'ArrowLeft'
+              ? flow(false)
+              : undefined;
+    if (ev.key.startsWith('Arrow')) ev.preventDefault();
     if (!nextId) return;
     const stage = (ev.currentTarget as Element | null)?.closest('.wg-stage');
-    const el = stage?.querySelector<HTMLButtonElement>(`[data-node-id="${CSS.escape(nextId)}"]`);
-    el?.focus();
+    stage?.querySelector<HTMLButtonElement>(`[data-node-id="${CSS.escape(nextId)}"]`)?.focus();
   }
 
   /** Cards sit 40 px apart in queue order: a title is cut to the card (its sides keep room for controls) so its text never runs under the next card. */
   protected shortTitle(title: string): string {
     return title.length > 20 ? title.slice(0, 19).trimEnd() + '…' : title;
+  }
+
+  protected toggleLines(kind: 'dependency' | 'flow'): void {
+    this.lines.update((l) => ({ ...l, [kind]: !l[kind] }));
+  }
+
+  protected zoomBy(step: 1 | -1): void {
+    this.zoom.update((z) => Math.min(2, Math.max(0.5, Math.round(z * (step > 0 ? 1.25 : 0.8) * 100) / 100)));
+  }
+
+  protected areaColour(n: WorkGraphNode): string {
+    const area = n.areas[0];
+    return area ? `var(${this.areaColours().get(area) ?? '--border'})` : 'var(--border)';
   }
 
   protected stateWord(state: WorkGraphNodeState): string {
@@ -1102,16 +1242,5 @@ export class WorkGraphView {
       : n.estimateMissing
         ? '?'
         : `${n.remainingHours ?? 0}${tr.wgHours}`;
-  }
-
-  protected nodeMeta(n: WorkGraphNode): string {
-    const tr = this.t();
-    const est = this.nodeHours(n);
-    const slack = n.onCriticalPath
-      ? tr.wgCritical
-      : n.slack !== null
-        ? `+${n.slack}${tr.wgHours} ${tr.wgSlack}`
-        : this.stateWord(n.state);
-    return `${this.stateWord(n.state)} · ${est} · ${slack}`;
   }
 }

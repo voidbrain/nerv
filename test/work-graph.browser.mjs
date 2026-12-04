@@ -355,6 +355,9 @@ test(
         );
         await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
+        // The switch changes the view at once; the service stores it when the PUT lands.
+        for (let i = 0; i < 100 && !store.workshopViews().get().showDone; i++)
+          await new Promise((r) => setTimeout(r, 50));
         assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false, hideOthers: false });
         // F-164-T28: the situation tree. Rows by dependency depth (a prerequisite above its dependent), dependency and
         // flow lines each with a switch and a legend; arrow keys move along the lines; zoom changes the stage scale.
@@ -387,9 +390,9 @@ test(
         );
         assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
         await evaluate(`document.querySelector('[data-testid="wg-zoom-in"]').click()`);
-        await until(`/scale\(1\.25\)/.test(document.querySelector('[data-testid="wg-stage"]').style.transform)`, 5000);
+        await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1.25)'`, 5000);
         await evaluate(`document.querySelector('[data-testid="wg-zoom-reset"]').click()`);
-        await until(`/scale\(1\)/.test(document.querySelector('[data-testid="wg-stage"]').style.transform)`, 5000);
+        await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1)'`, 5000);
         await evaluate(`document.activeElement?.blur()`);
         // Lineage: focusing a step highlights everything it waits for and everything waiting for it; the rest dims.
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
@@ -413,9 +416,9 @@ test(
 
         // Simple theme keeps the plain skin.
         assert.equal(await evaluate(`document.querySelector('.wg-root').getAttribute('data-skin')`), 'plain');
-        // F-164: one flow in queue order, the rank on every card (no swimlanes by dependency depth).
+        // F-164-T28 changed the requirement (rows by dependency depth): every card still carries its queue rank.
         assert.deepEqual(
-          await evaluate(`[...document.querySelectorAll('.wg-node .wg-rank')].map(el => el.textContent.trim())`),
+          await evaluate(`[...document.querySelectorAll('.wg-node .wg-rank')].map(el => el.textContent.trim()).sort()`),
           ['1', '2', '3', '4'],
         );
 
