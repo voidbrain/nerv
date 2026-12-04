@@ -4,11 +4,12 @@
   "parent": "B-212",
   "title": "The steps chart names projects as the coordinator does",
   "goal": "Gauntlet and Harness, not gauntlet-protocol and project-harness",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"charts in NERV, why labels on STEPS BY REPOSITORY AND STATE show proj names not capitalized? … Gauntlet and Harness instead of gauntlet-protocol and project-harness\"",
     "Failing browser test first (test/work-graph.browser.mjs, the index's repos with labels): the chart's axis and table name each repository by the label the coordinator serves (coordinator:F-033-T11, .solution.json), the ID only when none is served",
-    "The icon-only axis with the name on hover is a Bricks chart variant first (bricks:F-019), adopted in F-149"
+    "The icon-only axis with the name on hover is a Bricks chart variant first (bricks:F-019), adopted in F-149",
+    "Built 2026-12-04: the card maps the chart's repositories through repoMark to the served label; the browser test passes"
   ],
   "resources": [
     "web/src/live-index-card.ts",
