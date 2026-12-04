@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-164-T58",
+  "parent": "F-164",
+  "title": "List layout: every open step, top down, in queue order",
+  "goal": "The whole queue read as a simple list",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"graph / list / tree (kanban) … list will be moved out since it is human to do list … but a simple top down list of the order is nice too. planned?\"; \"simple top down list of the order i mean the whole tasks view\". Not planned before: the Order tab, the nearest thing, retires in F-164-T45",
+    "A List layout beside Situation tree, Kanban (F-164-T54) and Treemap: one row per open step in rank order (rank, repository icon, step ID, title, status, hours, area colour, earliest start), Show done and the area and repository filters as in the graph; a click opens the task panel",
+    "Move up / down (F-164-T41) and drag (F-164-T44) reorder it like the other layouts; F-164-T45 retires the Order tab only once this list exists (assumption, cheap to undo)",
+    "Not the owner's to-do: that becomes its own tab (F-164-T52)",
+    "Bricks first (F-178): the row list comes from Bricks if a list component exists there; tests committed failing first; Italian and English; axe clean; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "docs/decisions/workshop-v2.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1041,
+      "note": "recorded"
+    }
+  ]
+}
