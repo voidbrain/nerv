@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner steps (checks, decisions) are placed into sessions on the owner's calendar availability, each with its copy-paste steps; a session can be moved; agents' work that waits on an owner step shows the session date",
     "Owner 2026-12-03 (\"calendar will allow me plan human and nite slots\", \"1 yes\"): night slots on the same calendar: each night shows what the night queue will run (steps, estimated hours, model), from the queue order and the night speed; the owner can move a step into or out of a night slot, and a step that needs a human session is never placed in a night slot",
-    "Bricks first (F-178): the calendar of owner sessions and night slots is a Bricks component (bricks:F-024)"
+    "Bricks first (F-178): the calendar of owner sessions and night slots is a Bricks component (bricks:F-024)",
+    "Owner 2026-12-04 in chat (\"how do i see … human planned for a future date and not planned?\", then \"human checks to be done but i still not assigned to a future slot\"): owner steps not yet placed in a future session are listed as Not scheduled, beside the sessions on the calendar and as a filter in the Workshop's List view (owner steps), with their hours, so none is forgotten; placing one in a session moves it out of the list"
   ],
   "dependsOn": [
     "F-170-T02"
@@ -50,6 +51,10 @@
     },
     {
       "pr": 965
+    },
+    {
+      "pr": 1023,
+      "note": "Not scheduled list recorded"
     }
   ],
   "areas": [
