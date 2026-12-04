@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 1 | 30 | 8 |
+| **This week** | 18 | 1 | 31 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 79 |
+| **Open** | 85 | 80 |
 | **Require Human 🧑** | 18 | 30 |
 
 ### Require Human 🧑
@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 546.75 h agent + 24.75 h owner across 493 open steps of 85 features and 79 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 547.25 h agent + 24.75 h owner across 494 open steps of 85 features and 80 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5229,6 +5229,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-215-T01: [PR #1028](https://github.com/voidbrain/nerv/pull/1028) fix. Fix: [#1028](https://github.com/voidbrain/nerv/pull/1028) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+### <a id="b-216"></a>[🐞 B-216](#top)
+
+**A critical-path card has the same orange frame as a focused or selected one, so it looks selected**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-216-T01 — A critical-path card no longer looks selected (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "why is nerv:B-099-T02 selected even if no hover? is it its Available · critical state?". Yes: `.wg-node.critical` uses the accent frame that `.lineage` and `.selected` use. |
+| **Reproduce** | Workshop, Graph, nothing hovered: every critical-path card is framed in the accent colour. |
+| **Check** | B-216-T01: the test passes; the owner sees no frame on B-099-T02 until hovering it. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-216-t01"></a>B-216-T01 — A critical-path card no longer looks selected | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [PR #1029](https://github.com/voidbrain/nerv/pull/1029) fix |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-216.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-216-T01: [PR #1029](https://github.com/voidbrain/nerv/pull/1029) fix. Fix: [#1029](https://github.com/voidbrain/nerv/pull/1029) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
