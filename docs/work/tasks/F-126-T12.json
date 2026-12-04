@@ -2,13 +2,15 @@
   "version": 1,
   "id": "F-126-T12",
   "parent": "F-126",
-  "title": "Night: qwen4 35b-a3b on Neo Tokyo-3 beside inkling-2-mini",
+  "title": "From 2026-12-08: recheck for a Qwen 4 build that fits Neo Tokyo-3, then a night run",
   "goal": "Know whether the new Qwen beats the current main model",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"qwen 4 35b is now available on ollama\"; \"maybe qwen 4 35b a3b on Tabgha / Calvary too? can be useful?\"",
-    "Neo Tokyo-3 only: at 4 bits a 35B model needs about 20 GB however few parameters are active (a3b makes it fast, not small), so it fits Neo Tokyo-3's ~24 GB like inkling-2-mini (20 GB) and does not fit Tabgha (12 GB) or Calvary; the exact Ollama tag and size are checked before the pull",
-    "One night run of the same packs as F-126-T11 on qwen4 35b-a3b; the morning report compares quality, speed and memory with inkling-2-mini and qwen3-coder:30b and recommends keep or switch; switching the configured model stays the owner's call"
+    "Owner 2026-12-04: \"qwen 4 35b a3b on neo tokyo 3? i think there is a more powerful for the mac? a3b should be good for rpi\"",
+    "Sizes checked 2026-12-04 on ollama.com/library/qwen4/tags: one model only, 35B total / 3B active (MoE, text and image, 1M context); q4_K_M 37 GB, nvfp4 36 GB, bf16 114 GB. None fits Neo Tokyo-3 (36 GB, about 24 GB usable); Tabgha (12 GB) and Calvary are far smaller. A3B makes it fast, not small: all 35B weights stay in memory, so it is not a Raspberry Pi-class model",
+    "Owner 2026-12-04: \"probably too new, wait some days before rechecking for qwen4 usable on mac (ipotetical inkling from qwen4 would appear?)\". Not before 2026-12-08 (assumption for \"some days\", cheap to move): recheck Hugging Face and Ollama for builds of at most about 20 GB, including a tuned build such as an inkling on Qwen 4; on 2026-12-04 community GGUFs already existed (one labelled 15 GB) but were a day old and unchecked",
+    "If a build fits: one night run of the F-126-T11 packs beside inkling-2-mini and qwen3-coder:30b, with a keep-or-switch recommendation (switching stays the owner's call); if none by then, move the date or close this step as not runnable here and note it"
   ],
   "dependsOn": [
     "F-126-T11"
@@ -48,6 +50,14 @@
     {
       "pr": 1032,
       "note": "recorded"
+    },
+    {
+      "pr": 1033,
+      "note": "sizes (closed, folded into #1034)"
+    },
+    {
+      "pr": 1034,
+      "note": "sizes corrected; wait until 2026-12-08"
     }
   ]
 }
