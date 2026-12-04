@@ -5139,10 +5139,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status |
-|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-213-t01"></a>B-213-T01 — Each area keeps one colour of its own, shown in the areas panel too | 1 h | 0 h | 1 h | Planned |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed |
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-213-t01"></a>B-213-T01 — Each area keeps one colour of its own, shown in the areas panel too | 1 h | 0 h | 1 h | Planned | [PR #1026](https://github.com/voidbrain/nerv/pull/1026) area band in the panel recorded |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -5151,7 +5151,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Recorded in [#1022](https://github.com/voidbrain/nerv/pull/1022) |
+| PR / evidence | Steps: B-213-T01: [PR #1026](https://github.com/voidbrain/nerv/pull/1026) area band in the panel recorded. Recorded in [#1022](https://github.com/voidbrain/nerv/pull/1022) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
