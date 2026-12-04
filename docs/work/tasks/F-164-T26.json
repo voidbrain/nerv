@@ -4,15 +4,17 @@
   "parent": "F-164",
   "title": "Drag to reorder: areas, steps within an area, to Now and back",
   "goal": "The owner reorders the solution by dragging",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Drag (and keyboard move) areas, steps within an area, a step to Now and out of it; each change becomes one reviewed PR through the coordinator reorder job, behind an Orange card, as the order does today",
     "Owner 2026-12-03 (\"ok\"): option B with a Now lane: a drag within an area changes the place inside it and travels with the area; a drag into another area retags the step after a \"move to area X?\" confirmation; a drag above every area pins it in Now, keeping its home area (progress and label); out of Now returns it to its old place; ranks recomputed: Now, then area by area",
-    "Tests committed failing first; a join test across the panel and the job"
+    "Tests committed failing first; a join test across the panel and the job",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"1\"): the area drag goes through coordinator:F-035-T08 (the reorder job's show-areas / propose-areas), landed first; positions and area order are drafted together and committed as one PR, by Commit positions or after 15 quiet minutes, as the order is"
   ],
   "dependsOn": [
     "F-164-T25",
-    "coordinator:F-035-T06"
+    "coordinator:F-035-T06",
+    "coordinator:F-035-T08"
   ],
   "resources": [
     "web/src/live-index-card.ts",
@@ -54,6 +56,10 @@
     {
       "pr": 972,
       "note": "Planned"
+    },
+    {
+      "pr": 1007,
+      "note": "Arrange mode"
     }
   ]
 }

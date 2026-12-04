@@ -28,6 +28,7 @@ import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
+import { PositionsArranger } from './positions-arranger.ts';
 import { areaFilterAfter, nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
@@ -50,7 +51,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
  */
 @Component({
   selector: 'nerv-live-index-card',
-  imports: [Panel, WorkGraphView, AreasPanel, SortableList, BxDonutChart, BxStackedBarChart],
+  imports: [Panel, WorkGraphView, AreasPanel, PositionsArranger, SortableList, BxDonutChart, BxStackedBarChart],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
       <span panel-meta class="meta">
@@ -257,12 +258,20 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           }
 
           <div class="wg-split">
-            <nerv-areas-panel
-              [view]="areasView()"
-              [now]="now()"
-              [selected]="selectedArea()"
-              (pick)="pickArea($event)"
-            />
+            <div class="wg-side">
+              <nerv-areas-panel
+                [view]="areasView()"
+                [now]="now()"
+                [selected]="selectedArea()"
+                (pick)="pickArea($event)"
+              />
+              <nerv-positions-arranger
+                [nodes]="gr.graph.nodes"
+                [areas]="areaList()"
+                [selected]="selectedArea()"
+                (pick)="pickArea($event)"
+              />
+            </div>
             <nerv-work-graph
               [graph]="gr.graph"
               [skin]="eva() ? 'eva-skill-tree' : 'plain'"
@@ -440,6 +449,11 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
       gap: 12px;
       align-items: start;
+    }
+    .wg-side {
+      display: grid;
+      gap: 12px;
+      min-width: 0;
     }
     @media (max-width: 640px) {
       .wg-split {
@@ -673,6 +687,10 @@ export class LiveIndexCard {
   protected readonly selectedArea = computed(() =>
     this.filterRepo() && this.filterArea() ? `${this.filterRepo()}:${this.filterArea()}` : '',
   );
+  protected readonly areaList = computed(() => {
+    const v = this.areasView();
+    return v?.state === 'ready' ? v.areas : [];
+  });
   protected readonly now = computed(() => {
     const v = this.graphView();
     return v?.state === 'ready' ? nowLane(v.graph.nodes) : [];

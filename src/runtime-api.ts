@@ -182,6 +182,10 @@ export interface StoreApi {
   proposeOrder?(input: unknown): Promise<import('./solution-order.ts').OrderProposal>;
   /** F-164: the Workshop's order draft in NERV's SQLite (operational state, committed as one reorder PR). */
   orderDrafts?(): import('./order-draft.ts').OrderDraftStore;
+  /** F-164-T26: the Now pins, area positions and area order, read by the coordinator's reorder job from origin. */
+  liveIndexPositions?(): Promise<import('./workshop-positions.ts').PositionsView>;
+  proposePositions?(input: unknown): Promise<import('./workshop-positions.ts').PositionsProposal>;
+  positionsDrafts?(): import('./order-draft.ts').PositionsDraftStore;
   /** F-164: the Workshop's view settings (show done, expanded), shared between devices. */
   workshopViews?(): import('./order-draft.ts').WorkshopViewStore;
   /** F-164: a step's record Markdown, rendered and sanitised, from a configured repository checkout. */

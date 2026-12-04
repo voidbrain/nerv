@@ -19,6 +19,10 @@ The owner's order of work, top = next.
 <!-- order:end -->
 `;
 
+/** F-164-T26: the solution area order the fake coordinator starts with. */
+export const AREAS_TEXT =
+  '{\n  "items": [\n    { "ref": "alpha:core", "note": "first" },\n    { "ref": "beta:core" },\n    { "ref": "alpha:docs" }\n  ]\n}\n';
+
 const git = (args: string[], cwd?: string) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' });
 
 /** A fresh fake coordinator checkout with a bare `origin` remote; the caller removes `root` when done. */
@@ -35,6 +39,7 @@ export function makeFakeCoordinator() {
   );
   mkdirSync(join(checkout, 'docs'));
   writeFileSync(join(checkout, 'docs/solution-order.md'), ORDER_TEXT);
+  writeFileSync(join(checkout, 'docs/solution-areas.json'), AREAS_TEXT);
   mkdirSync(join(checkout, 'tools'));
   cpSync(fileURLToPath(new URL('./reorder-job.mjs', import.meta.url)), join(checkout, 'tools/reorder.mjs'));
   git(['add', '.'], checkout);
@@ -42,7 +47,13 @@ export function makeFakeCoordinator() {
   git(['init', '--bare', '-b', 'main', remote]);
   git(['remote', 'add', 'origin', remote], checkout);
   git(['push', '-u', 'origin', 'main'], checkout);
-  return { root, checkout, remote, orderFile: join(checkout, 'docs/solution-order.md') };
+  return {
+    root,
+    checkout,
+    remote,
+    orderFile: join(checkout, 'docs/solution-order.md'),
+    areasFile: join(checkout, 'docs/solution-areas.json'),
+  };
 }
 
 /** A NERV home whose config.json names the coordinator checkout. */
