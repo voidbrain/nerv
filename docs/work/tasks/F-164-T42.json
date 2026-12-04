@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner feedback 2026-12-04 in chat, on the live Workshop (\"lateral panel sections, like AREA ORDER, make them expandable? what are they? areas, step of the areas\")",
     "Now, Areas, Area order and Agent runway each fold under its heading, the choice kept on this device; each heading has one line saying what it lists",
-    "Italian and English; axe clean (disclosure buttons with aria-expanded); phone width; tests committed failing first"
+    "Italian and English; axe clean (disclosure buttons with aria-expanded); phone width; tests committed failing first",
+    "Owner 2026-12-04 (Bricks first, F-178): the folds use bx-disclosure (F-178-T03)"
   ],
   "dependsOn": [
     "F-164-T26"
