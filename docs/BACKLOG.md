@@ -6072,7 +6072,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🔴 Large | 4.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-169-T01 — Search across records and steps (Planned).
+💻 **→** Next: F-169-T01 — Search across records and steps (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6084,7 +6084,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-169-t01"></a>F-169-T01 — Search across records and steps | 2 h | 0 h | 2 h | Planned | — | [F-169-T02](#f-169-t02) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects |
+| 🟡 Medium | <a id="f-169-t01"></a>F-169-T01 — Search across records and steps | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-169-T02](#f-169-t02) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented |
 | 🟡 Medium | <a id="f-169-t02"></a>F-169-T02 — Owner notes on an item | 2 h | 0 h | 2 h | Planned | [F-169-T01](#f-169-t01) | [F-169-T03](#f-169-t03) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
 | 🟢 Small | <a id="f-169-t03"></a>F-169-T03 — Agent check: try search and a note | 0.5 h | 0 h | 0.5 h | Planned | [F-169-T02](#f-169-t02) | — | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
 | 🔴 Large | **Total** | 4.5 h | 0 h (0 of 3 steps recorded) | 4.5 h | 0 of 3 completed | | | | |
@@ -6096,7 +6096,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
+| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |

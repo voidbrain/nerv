@@ -69,11 +69,18 @@ import {
   readLiveIndexAreas,
   readLiveIndexRunway,
   readLiveIndexRecord,
+  readLiveIndexSearch,
   readModules,
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
-import type { LiveIndexGraphQuery, LiveIndexGraphView, LiveIndexRecordView, LiveIndexView } from './live-index.ts';
+import type {
+  LiveIndexGraphQuery,
+  LiveIndexGraphView,
+  LiveIndexRecordView,
+  LiveIndexSearchView,
+  LiveIndexView,
+} from './live-index.ts';
 import {
   proposeAreaEditFromOrigin,
   proposeFromOrigin,
@@ -689,6 +696,9 @@ export class Runtime implements StoreApi {
   }
   liveIndexGraph(query?: LiveIndexGraphQuery): Promise<LiveIndexGraphView> {
     return readLiveIndexGraph({ home: this.home, toolsProcess: () => this.toolsProcess() }, query);
+  }
+  liveIndexSearch(query: unknown): Promise<LiveIndexSearchView> {
+    return readLiveIndexSearch({ home: this.home, toolsProcess: () => this.toolsProcess() }, query);
   }
   liveIndexRecord(ref: unknown): Promise<LiveIndexRecordView> {
     return readLiveIndexRecord({ home: this.home, toolsProcess: () => this.toolsProcess() }, ref);

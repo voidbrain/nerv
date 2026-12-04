@@ -1620,6 +1620,19 @@ export class WorkGraphView {
     this.selectNode(id);
   }
 
+  /** F-169-T01: opens a step, or a record's first step in queue order; false when the graph has neither. */
+  openRef(ref: string): boolean {
+    const pos = new Map(this.order().map((id, i) => [id, i]));
+    const rank = (n: WorkGraphNode) => (n.state === 'done' ? 1e6 : 0) + (pos.get(n.id) ?? 1e5);
+    const node =
+      this.graph().nodes.find((n) => n.id === ref) ??
+      this.graph()
+        .nodes.filter((n) => `${n.repo}:${n.parent}` === ref)
+        .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))[0];
+    if (node) this.selectNode(node.id);
+    return Boolean(node);
+  }
+
   /** Opens a step's panel; F-164-T31: the runway panel opens a block's step here too. */
   selectNode(id: string): void {
     const node = this.graph().nodes.find((n) => n.id === id);

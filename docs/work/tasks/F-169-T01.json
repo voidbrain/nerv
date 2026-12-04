@@ -4,11 +4,13 @@
   "parent": "F-169",
   "title": "Search across records and steps",
   "goal": "Any item is found by text in a second",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners",
     "Full-text search over the live index (titles, record text, step acceptance), served by the coordinator or indexed in NERV (decide in the step, smallest change); Italian and English; results open the task panel (F-164-T10); a join test",
-    "Owner 2026-12-04 in chat (\"did we plan a search for the WORK ACROSS PROJECTS section? should add if no\"): the search box sits on the Work across projects section (Lavoro tra i progetti) and searches every repository there"
+    "Owner 2026-12-04 in chat (\"did we plan a search for the WORK ACROSS PROJECTS section? should add if no\"): the search box sits on the Work across projects section (Lavoro tra i progetti) and searches every repository there",
+    "2026-12-04, implemented: the coordinator serves the search (coordinator:F-036-T01, coordinator#217: `git grep` over every repository's open records and steps at the indexed commit; ID, title and text, as written, Italian or English). NERV: GET /api/live-index/search through the `search` read grant (src/runtime-tools.ts readLiveIndexSearch, src/live-index.ts readSearchAnswer and orderHits); the box (web/src/live-index-search.ts, Bricks bx-input type search) sits above the Workshop tabs; results follow the queue order and open the step, or a record's first open step, in the task panel; a result with no card says so. Tests committed failing first: test/live-index-search.test.ts (the join: fake index, real tools process, the route) and test/workshop-search.browser.mjs (typing, queue order, the panel, axe, phone width). The owner grants it once: `nerv tools grant coordinator/search` (docs/guides/remote-mcp.md)",
+    "Review: design-reviewer (Sonnet, fresh context) on #1048, 2026-12-04: one blocker fixed: a result clicked while the graph was still loading said \"not in the Workshop graph\"; it now waits as a pending ref and opens once the graph view has its cards (browser test with a slow graph, committed failing first); the label's global margin removed; route 400, text-only rendering, label and live region, 16 px phone font and i18n parity checked OK"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,7 +38,7 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
+    "reviewed": "2026-12-04",
     "agentHours": 2,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
@@ -49,6 +51,10 @@
     {
       "pr": 1000,
       "note": "search on Work across projects"
+    },
+    {
+      "pr": 1048,
+      "note": "implemented"
     }
   ],
   "areas": [

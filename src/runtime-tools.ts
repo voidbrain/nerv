@@ -8,9 +8,11 @@ import { isHttpServer, toolName, type McpTool } from './mcp.ts';
 import {
   readLiveIndexAnswer,
   readRecordDocumentAnswer,
+  readSearchAnswer,
   ownerLinkOf,
   readWorkGraphAnswer,
   type LiveIndexRecordView,
+  type LiveIndexSearchView,
   type LiveIndexGraphQuery,
   type LiveIndexGraphView,
   type LiveIndexView,
@@ -383,6 +385,41 @@ export async function readLiveIndexRecord(
     truncated: doc.truncated,
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
   };
+}
+
+/**
+ * F-169-T01: the Work across projects search, over every repository's open records and steps, through the
+ * coordinator's `search` read grant (coordinator:F-036).
+ */
+export async function readLiveIndexSearch(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  query: unknown,
+): Promise<LiveIndexSearchView> {
+  const q = typeof query === 'string' ? query.trim() : '';
+  if (q.length < 2 || q.length > 200) throw new Error('A search needs 2 to 200 characters.');
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'search');
+  if (!server || server.off || !isHttpServer(server))
+    return {
+      state: 'missing',
+      reason: `the live index is not set up on this Mac (nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL})`,
+    };
+  if (!grant || grant.effect !== 'read')
+    return { state: 'missing', reason: `NERV may not search yet: run nerv tools grant ${LIVE_INDEX_SERVER}/search` };
+  const out = (await options
+    .toolsProcess()
+    .call(
+      'tools.call',
+      { server: LIVE_INDEX_SERVER, tool: 'search', args: { query: q }, fingerprint: grant.fingerprint },
+      20_000,
+    )
+    .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+    error?: string;
+    structured?: unknown;
+  };
+  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300) };
+  return { state: 'ready', ...readSearchAnswer(out.structured) };
 }
 
 /**
