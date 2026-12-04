@@ -1,0 +1,71 @@
+// F-164-T25: the areas panel's pure parts: the solution_areas answer read in its contract shape, the Now lane, and
+// the area filter a click sets or clears.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { areaFilterAfter, nowLane, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
+
+describe('F-164-T25 solution_areas answer', () => {
+  it('reads areas in rank order and the problems; an unknown area shows its id as the title', () => {
+    const v = readSolutionAreasAnswer({
+      items: [
+        { rank: 2, ref: 'alpha:x', repo: 'alpha', id: 'x', known: false, title: null, done: 0, open: 1, hoursLeft: 1 },
+        {
+          rank: 1,
+          ref: 'beta:core',
+          repo: 'beta',
+          id: 'core',
+          known: true,
+          title: 'Core',
+          done: 1,
+          open: 2,
+          hoursLeft: 2.5,
+        },
+      ],
+      problems: ['p'],
+    });
+    assert.deepEqual(
+      v.areas.map((a) => [a.ref, a.title, a.done, a.open, a.hoursLeft]),
+      [
+        ['beta:core', 'Core', 1, 2, 2.5],
+        ['alpha:x', 'x', 0, 1, 1],
+      ],
+    );
+    assert.deepEqual(v.problems, ['p']);
+  });
+  it('refuses a malformed answer', () => {
+    for (const bad of [null, {}, { items: [{ ref: 'no colon' }] }, { items: [], problems: 'x' }])
+      assert.throws(() => readSolutionAreasAnswer(bad), Error);
+  });
+});
+
+describe('F-164-T25 Now lane and area filter', () => {
+  const node = (id: string, area: string, pinned: boolean, placement: number | null) => ({
+    id,
+    repo: id.split(':')[0]!,
+    title: `Invented ${id}`,
+    area,
+    pinned,
+    placement,
+  });
+  it('the Now lane lists pinned steps by placement, each with its home area', () => {
+    const lane = nowLane([
+      node('alpha:F-001-T02', 'core', true, 2),
+      node('alpha:F-001-T01', 'core', false, 1),
+      node('beta:F-003-T01', 'docs', true, 1),
+    ]);
+    assert.deepEqual(
+      lane.map((n) => [n.id, n.home]),
+      [
+        ['beta:F-003-T01', 'beta:docs'],
+        ['alpha:F-001-T02', 'alpha:core'],
+      ],
+    );
+  });
+  it('a click filters to the area; the same click clears it; another area switches', () => {
+    const none = { repo: '', area: '' };
+    const core = areaFilterAfter(none, 'beta:core');
+    assert.deepEqual(core, { repo: 'beta', area: 'core' });
+    assert.deepEqual(areaFilterAfter(core, 'beta:core'), none);
+    assert.deepEqual(areaFilterAfter(core, 'alpha:docs'), { repo: 'alpha', area: 'docs' });
+  });
+});
