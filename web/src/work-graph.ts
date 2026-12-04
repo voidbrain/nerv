@@ -487,7 +487,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       position: absolute;
       z-index: 1;
       box-sizing: border-box;
-      /* F-164-T28: one line: rank, ID, short title, hours; the area's colour on the leading edge. */
+      /* One line: state, rank, ID, short title, hours; the area's colour on the leading edge. */
       display: flex;
       align-items: center;
       gap: 6px;
