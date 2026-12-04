@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 1 | 33 | 8 |
+| **This week** | 18 | 1 | 34 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 82 |
+| **Open** | 85 | 83 |
 | **Require Human 🧑** | 19 | 30 |
 
 ### Require Human 🧑
@@ -54,7 +54,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 575.75 h agent + 24.75 h owner across 512 open steps of 85 features and 82 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
+**Remaining effort:** 577.75 h agent + 24.75 h owner across 513 open steps of 85 features and 83 other records. 172.75 h of actual effort recorded on 162 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2469,6 +2469,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="b-219"></a>[🐞 B-219](#top)
+
+**CI flakes: an axe contrast check on the evaluation page, and an empty Node coverage file, fail green code**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-219-T01 — Find and fix both CI flakes: evaluation page contrast under axe, and the empty coverage file (Planned).
+
+| | |
+|---|---|
+| **Issue** | CI on NERV#1043 (records only) failed twice on main's code, on two different checks: (1) Angular bilingual browser acceptance, test/evaluation.browser.mjs "waiting flow accessibility": axe color-contrast on `div[title="Victory"] > .he[lang="he"][dir="rtl"]` (main passed the same test an hour earlier, so likely measured mid-transition); (2) on the rerun, test:coverage exited 1 with 0 of 2005 tests failing: "Could not report code coverage. ERR_OPERATION_FAILED: coverage file is empty" (a Node coverage-writer race). |
+| **Reproduce** | Run 47409117291 (NERV#1043): first attempt, validate › Angular bilingual browser acceptance; second attempt, validate › Run npm run test:coverage. |
+| **Check** | B-219-T01: each cause found and fixed with a test that fails without the fix (or the contrast fixed for real if it is not a timing issue); 20 consecutive green CI runs of both steps. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-219-t01"></a>B-219-T01 — Find and fix both CI flakes: evaluation page contrast under axe, and the empty coverage file | 2 h | 0 h | 2 h | Planned | ci-and-tests | [PR #1044](https://github.com/voidbrain/nerv/pull/1044) recorded |
+| 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-219.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-219-T01: [PR #1044](https://github.com/voidbrain/nerv/pull/1044) recorded. Run [47409117291](https://github.com/voidbrain/nerv/actions/runs/47409117291) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
 
 </details>
 
