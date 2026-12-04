@@ -2,7 +2,7 @@
   "version": 1,
   "parent": "F-099",
   "id": "F-099-T04",
-  "status": "implemented",
+  "status": "closed",
   "title": "Read a diyfpv.com build through the browser adapter",
   "goal": "NERV reads the parts and wiring of a diyfpv.com build link",
   "capabilities": [
@@ -11,7 +11,8 @@
   "privacy": "Owner builds stay local-only; tests use invented builds.",
   "acceptance": [
     "The build link is read locally through the F-089 browser adapter into the saved build note, read-only",
-    "Missing or changed page structure fails with a message, never a guessed part or wire; invented test pages"
+    "Missing or changed page structure fails with a message, never a guessed part or wire; invented test pages",
+    "B-202-T01 sweep 2026-12-04: closed on #690 merged, CI green on 8551c669; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "F-099-T03",
@@ -29,9 +30,9 @@
   ],
   "effort": {
     "size": "small",
-    "reviewed": "2026-11-15",
-    "basis": "Estimated 2026-11-15 at agent speed (harness 8.14.3: implementation steps 0.75 h, decision revisions 0.5 h). Not a measurement.",
-    "estimate": "0.75 h",
+    "reviewed": "2026-12-04",
+    "basis": "Estimated 2026-11-15 at agent speed (harness 8.14.3: implementation steps 0.75 h, decision revisions 0.5 h). Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "estimate": "0 remaining",
     "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75,

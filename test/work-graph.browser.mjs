@@ -364,6 +364,29 @@ test(
         for (let i = 0; i < 100 && !store.workshopViews().get().showDone; i++)
           await new Promise((r) => setTimeout(r, 50));
         assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false, hideOthers: false });
+        // B-216: with nothing hovered, focused or selected, a critical-path card has the plain frame: the accent frame
+        // means focus or selection only; "critical" is said in words and by the thicker line.
+        const frames = await evaluate(
+          `(() => { const plain = ':not(.lineage):not(.selected):not(.dim):not(.waits):not(.needs)'; const f = (n) => n && getComputedStyle(n).borderTopColor + ' ' + getComputedStyle(n).boxShadow; return [f(document.querySelector('nerv-work-graph .wg-node.critical' + plain)), f(document.querySelector('nerv-work-graph .wg-node:not(.critical)' + plain))]; })()`,
+        );
+        assert.ok(frames[0] && frames[1], JSON.stringify(frames));
+        assert.equal(frames[0], frames[1], 'a critical card looks like any card until it is focused');
+        // B-218: a one-line and a two-line title leave the top line at the top and the meta line at the bottom of every card.
+        const firstTitle = `document.querySelector('nerv-work-graph .wg-node-box .wg-node-title')`;
+        const shortTitle = await evaluate(`${firstTitle}.textContent`);
+        await evaluate(
+          `${firstTitle}.textContent = 'A title long enough to wrap onto a second line of the card, as real step titles do'`,
+        );
+        const rows = await evaluate(
+          `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node-box')].map((c) => { const top = c.querySelector('.wg-node-top'), title = c.querySelector('.wg-node-title'), meta = c.querySelector('.wg-node-meta'); return [Math.round(title.getBoundingClientRect().height), Math.round(top.getBoundingClientRect().top - c.getBoundingClientRect().top), Math.round(c.getBoundingClientRect().bottom - meta.getBoundingClientRect().bottom)]; }))`,
+        ).then(JSON.parse);
+        assert.ok(
+          new Set(rows.map((r) => r[0])).size > 1,
+          'the fixture has one- and two-line titles: ' + JSON.stringify(rows),
+        );
+        assert.equal(new Set(rows.map((r) => r[1])).size, 1, 'top line: ' + JSON.stringify(rows));
+        assert.equal(new Set(rows.map((r) => r[2])).size, 1, 'meta line: ' + JSON.stringify(rows));
+        await evaluate(`${firstTitle}.textContent = ${JSON.stringify(shortTitle)}`);
         // F-164-T28: the situation tree. Rows by dependency depth (a prerequisite above its dependent), dependency and
         // flow lines each with a switch and a legend; arrow keys move along the lines; zoom changes the stage scale.
         const top = (id) => `document.querySelector('.wg-node[data-node-id="${id}"]').getBoundingClientRect().top`;
@@ -885,6 +908,21 @@ test(
           await evaluate(`(document.querySelector('[data-testid="wg-status"]')?.innerText || '').trim()`),
           '',
           'no error status: the graph rendered',
+        );
+        // B-217: the line canvas covers only what can be seen (it was the whole 22,000 px stage, redrawn on every
+        // hover); scrolled to the end, it follows and still draws the lines there.
+        const canvas = `document.querySelector('nerv-work-graph canvas')`;
+        assert.ok(
+          await evaluate(`${canvas}.height <= innerHeight + 1000 && ${canvas}.width <= innerWidth + 1000`),
+          await evaluate(`${canvas}.width + 'x' + ${canvas}.height`),
+        );
+        await evaluate(
+          `(() => { const v = document.querySelector('[data-testid="wg-view"]'); v.scrollTop = v.scrollHeight; scrollTo(0, document.body.scrollHeight); })()`,
+        );
+        await until(`${canvas}.offsetTop > 2000`, 5000);
+        await until(
+          `(() => { const c = ${canvas}; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()`,
+          5000,
         );
 
         // Axe on the card in Simple dark.

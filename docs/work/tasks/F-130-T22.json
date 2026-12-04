@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-130-T22",
+  "parent": "F-130",
+  "title": "Home, Dashboard, Workshop and Coding fit the window: the page never scrolls, panels scroll inside",
+  "goal": "Each page reads as one screen",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"final version of the four pages will not scroll\" (the pages: Home, Dashboard, Workshop, Coding; nerv:F-174-T01)",
+    "On a desktop window each page fills the height below its bar with no page scroll; a panel or view that holds more scrolls inside itself; the dense Dashboard lays its panels in a grid that fits, with a panel opening larger in place rather than growing the page; the Workshop already does this (F-164-T30) and the check covers it",
+    "On the phone the page may scroll in one column (assumption; B-182 still requires no page wider than the screen); a browser test fails when any of the four pages scrolls at 1440x900",
+    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1045,
+      "note": "recorded"
+    }
+  ]
+}

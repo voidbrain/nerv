@@ -4,11 +4,12 @@
   "parent": "B-143",
   "title": "Anchor relative reminder times to the request time",
   "goal": "\"in 2 minutes\" is due 2 minutes after the owner asked, however long the model rounds take",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails first: \"in 2 minutes\" with a model due anchored to a later step is stored at request time + 2 minutes (English and Italian, minutes and hours)",
     "Misato's prompt \"Now\" is the request time (sortie created, or when an answer to her question arrived)",
-    "Clock times, dates and parts of day keep their current handling"
+    "Clock times, dates and parts of day keep their current handling",
+    "B-202-T01 sweep 2026-12-04: closed on #768 merged, CI green on da4e96be; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-25: read the sortie evidence, a deterministic relative-time rule, the request time through coordinator, brain and executors, and a failing-first test. Not a measurement.",
-    "reviewed": "2026-11-25",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: read the sortie evidence, a deterministic relative-time rule, the request time through coordinator, brain and executors, and a failing-first test. Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

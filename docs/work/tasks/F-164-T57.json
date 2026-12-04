@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-164-T57",
+  "parent": "F-164",
+  "title": "Talk to Misato from the Workshop: a floating chat popover",
+  "goal": "Ask about the work without leaving the Workshop",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"a chat (float button click to expand popover?) in the workshop too, to talk to misato? (ex: what step is the counter panel? when will be the fix on?)\"",
+    "The Workshop adopts 🧱 bricks:F-006-T09 (bx-chat-popover): the button opens a chat that sends to the existing admin /api/chat (the same Misato and gate as the dashboard chat); the selected card, if any, is the context chip and goes with the message (\"About: nerv:F-164-T49\")",
+    "Misato answers the two example questions from the live index: \"what step is the counter panel?\" names nerv:F-164-T49 with its status (record_lookup / work_graph read grants, named in the step's PR with the `nerv tools grant` command the owner runs if one is missing); \"when will the fix be on?\" answers the step's state and its earliest start in hours (coordinator:F-033-T12) and, once F-170-T02 lands, a date",
+    "Assumption (cheap to undo): one conversation per page load, not kept; actions Misato proposes go through the usual approval cards",
+    "Gauntlet cases in Italian and English for both questions; tests across the popover, /api/chat and the context committed failing first; axe clean; phone width (a bottom sheet)"
+  ],
+  "dependsOn": [
+    "bricks:F-006-T09"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "src/server.ts",
+    "src/misato.ts",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1038,
+      "note": "recorded"
+    }
+  ]
+}

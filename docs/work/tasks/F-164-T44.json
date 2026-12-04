@@ -9,7 +9,8 @@
     "Owner 2026-12-04 (\"t41 move in matrix/tree. yes … probably kanban and other visualizations too?\", \"it's not a move but a 'save' or after 15 mins\"): a card's Move up / Move down buttons (left / right in the Matrix) and drag change the queue order in Graph, Matrix (state and Kanban columns), Tree and List; the Treemap has none (its tiles are placed by size); in Kanban a move reorders within the column, never changes the state; each move only drafts in SQLite as the Order tab does today: Commit positions, or 15 quiet minutes, opens the one Coordinator PR behind the Orange card; then the Order tab and the Arrange switch retire with their state, strings and tests. Selecting several and \"Prioritise these\" stay in F-164-T04",
     "Dragging a card onto another of its area (or of Now) places it there, the same draft as the move buttons (F-164-T41); a drop into another area asks \"move to area X?\" as the Arrange lane does; the Treemap has no drag; touch drag on the phone",
     "Italian and English; axe clean; tests committed failing first",
-    "Owner 2026-12-04 (Bricks first, F-178): drag on the graph is built in Bricks first (bricks:F-017-T10); NERV wires the drop to the positions draft"
+    "Owner 2026-12-04 (Bricks first, F-178): drag on the graph is built in Bricks first (bricks:F-017-T10); NERV wires the drop to the positions draft",
+    "Owner 2026-12-04 in chat: \"Graph and Tree are visualiations of same thing, list is the list of owner todo. at least that's what i see. should not be mixed. icon on colored area instead of title here too, will be draggable?\": the List drag applies in the owner's to-do tab (F-164-T52)"
   ],
   "dependsOn": [
     "F-164-T41"

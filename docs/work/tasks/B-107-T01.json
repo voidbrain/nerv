@@ -34,8 +34,8 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h",
-    "basis": "Fixed 2026-11-23 from owner report; owner live check remains.",
-    "reviewed": "2026-11-23",
+    "basis": "Fixed 2026-11-23 from owner report; owner live check remains. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner confirming on the live dashboard.",
+    "reviewed": "2026-12-04",
     "agentHours": 1,
     "baselineAgentHours": 1,
     "estimateAgentHours": 0.25

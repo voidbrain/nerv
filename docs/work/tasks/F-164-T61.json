@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-164-T61",
+  "parent": "F-164",
+  "title": "Task panel: each prerequisite shows its status, and a calendar wait its date",
+  "goal": "The panel answers \"is the prerequisite done?\" at a glance",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-04 in chat: \"coordinator:F-024-T08 · Available, in details Depends on coordinator:F-024-T07. is F-024-T07 closed? … Depends on can keep dependency chain but should update relatives statuses\"",
+    "In the task panel, every Depends on and Unlocks entry shows its status beside the ID (closed with the date, implemented to verify, planned, owner) with an icon and words, not colour alone, and a click opens it; a step waiting for a date (coordinator:F-033-T15) says \"Waits until 15 Dec\" instead of Available",
+    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph-layout.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "docs/decisions/workshop-v2.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1043,
+      "note": "recorded"
+    }
+  ]
+}

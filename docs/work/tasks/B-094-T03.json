@@ -4,10 +4,11 @@
   "id": "B-094-T03",
   "title": "A remote result that arrived before Misato's reply is in that reply",
   "goal": "Misato's final reply after a kaji.run reports the worker's outcome when its kaji.result is already recorded, instead of \"queued\"",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test committed failing first across planner and store: a kaji.result recorded before the final reply makes that reply carry the result text (ran, refused or uncertain); with no result yet the reply keeps saying the result follows",
-    "Design: a read-only nervous RPC returns the sortie's kaji.result texts; the planner's finish appends them to Misato's reply for a sortie with a queued kaji.run step"
+    "Design: a read-only nervous RPC returns the sortie's kaji.result texts; the planner's finish appends them to Misato's reply for a sortie with a queued kaji.run step",
+    "B-202-T01 sweep 2026-12-04: closed on #545 merged, CI green on f66efbcc; acceptance met by the committed tests named above, which that CI ran; non-test code calls what the PR added (checked by listing its new exports); no open flake record names it"
   ],
   "dependsOn": [
     "B-094-T02"
@@ -41,10 +42,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-19 after reading the path (S-B094 events: kaji.result recorded before misato.reply). Not a measurement.",
-    "reviewed": "2026-11-19",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-19 after reading the path (S-B094 events: kaji.result recorded before misato.reply). Not a measurement. Closed 2026-12-04 in the B-202-T01 sweep; the implementing agent's elapsed time is not recorded here.",
+    "reviewed": "2026-12-04",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
