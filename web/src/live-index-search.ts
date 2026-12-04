@@ -69,7 +69,7 @@ const TYPE_PAUSE_MS = 300;
       --bx-control-bg: var(--bg);
       --bx-text-muted: var(--muted);
     }
-    /* B-182: a phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
+    /* A phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {
       :host {
         --bx-font-size-md: var(--control-font);
@@ -85,6 +85,9 @@ const TYPE_PAUSE_MS = 300;
     .meta {
       font-size: 0.8rem;
       color: var(--muted);
+    }
+    label {
+      margin: 0;
     }
     .warn {
       color: var(--warn);

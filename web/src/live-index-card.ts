@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   signal,
@@ -845,6 +846,15 @@ export class LiveIndexCard implements OnInit {
   });
 
   constructor() {
+    // F-169-T01: the pending result opens once the graph view exists with its cards; only then can it be missing.
+    effect(() => {
+      const ref = this.pendingRef();
+      const view = this.workGraph();
+      const ready = this.graphView()?.state === 'ready';
+      if (!ref || !view || !ready) return;
+      this.pendingRef.set('');
+      if (!view.openRef(ref)) this.notInGraph.set(ref);
+    });
     void this.read();
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
@@ -871,13 +881,14 @@ export class LiveIndexCard implements OnInit {
   /** F-169-T01: a search result whose step or record has no card in the graph (it names the ref). */
   protected readonly notInGraph = signal('');
 
+  /** F-169-T01: a search result waiting for the graph's cards (review of #1048: the graph may still be loading). */
+  private readonly pendingRef = signal('');
+
   /** F-169-T01: a search result opens its step, or its record's first step, in the Workshop's task panel. */
   protected openFound(ref: string): void {
     this.notInGraph.set('');
+    this.pendingRef.set(ref);
     this.switchTab('graph');
-    setTimeout(() => {
-      if (!this.workGraph()?.openRef(ref)) this.notInGraph.set(ref);
-    });
   }
 
   /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */
