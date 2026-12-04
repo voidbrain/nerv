@@ -57,6 +57,10 @@
     {
       "pr": 976,
       "note": "Planned"
+    },
+    {
+      "pr": 1014,
+      "note": "layout switch"
     }
   ]
 }
