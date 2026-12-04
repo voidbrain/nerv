@@ -150,7 +150,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
             @if (draft()) {
               <p class="meta" data-testid="wg-arrange-draft">{{ t().wgPosDraft }}</p>
               <div class="actions">
-                <button type="button" [disabled]="busy()" (click)="commit()">
+                <button type="button" data-testid="wg-pos-commit" [disabled]="busy()" (click)="commit()">
                   {{ t().wgPosCommit }}
                 </button>
                 <button type="button" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
