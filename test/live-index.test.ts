@@ -12,6 +12,7 @@ import { makeServer } from '../src/server.ts';
 import { liveIndexAgeMinutes, readLiveIndexAnswer, type LiveIndexView } from '../src/live-index.ts';
 import type { SolutionOrderView } from '../src/solution-order.ts';
 import type { LiveIndexAreasView } from '../src/workshop-areas.ts';
+import type { LiveIndexRunwayView } from '../src/workshop-runway.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
 const REF = { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'] };
@@ -42,6 +43,12 @@ const TOOLS = [
     annotations: READ_ONLY,
   },
   {
+    name: 'runway',
+    description: 'Agent runway per repository.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: READ_ONLY,
+  },
+  {
     name: 'rebuild_now',
     description: 'Rebuilds the cache.',
     inputSchema: { type: 'object', properties: {} },
@@ -50,6 +57,19 @@ const TOOLS = [
 ];
 const SNAPSHOT = '2026-03-02T10:00:00.000Z';
 // F-164-T25: the areas as coordinator:F-035-T02 serves them (invented).
+const RUNWAY = {
+  runway: [
+    {
+      repo: 'alpha',
+      agentHours: 3.5,
+      atLeast: true,
+      unestimated: ['alpha:F-001-T03'],
+      blocks: [{ kind: 'owner', id: 'alpha:F-001-T09' }],
+      unblockOwnerHours: 0.5,
+    },
+  ],
+  nothingToDo: [{ repo: 'beta', why: 'every agent step is blocked: owner step' }],
+};
 const AREA_ITEMS = [
   {
     rank: 1,
@@ -188,7 +208,9 @@ async function fakeIndex() {
               ? { ...head, items: ORDER_ITEMS, base: ORDER_BASE, problem: null, source: null }
               : name === 'solution_areas'
                 ? { ...head, items: AREA_ITEMS, unordered: [], problems: ['alpha: docs/areas.json: invented problem'] }
-                : { ...head, ref: args.ref, item: null, steps: [] };
+                : name === 'runway'
+                  ? { ...head, ...RUNWAY }
+                  : { ...head, ref: args.ref, item: null, steps: [] };
       json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
     })();
   });
@@ -382,6 +404,22 @@ test(
           },
         ],
         problems: ['alpha: docs/areas.json: invented problem'],
+      });
+
+      // F-164-T31: the runway panel reads the coordinator's runway through its own read grant.
+      const runway = async () => {
+        const res = await fetch(`http://127.0.0.1:${port}/api/live-index/runway`, {
+          headers: { authorization: 'Bearer ' + token },
+        });
+        assert.equal(res.status, 200);
+        return (await res.json()) as LiveIndexRunwayView;
+      };
+      assert.deepEqual(await runway(), { state: 'not-set-up', commands: ['nerv tools grant coordinator/runway'] });
+      assert.equal((await cli('tools', 'grant', 'coordinator/runway')).status, 0);
+      assert.deepEqual(await runway(), {
+        state: 'ready',
+        ...RUNWAY,
+        unknown: [{ repo: 'gamma', reason: 'no BACKLOG.md' }],
       });
 
       // The index stops: the card says it is not running, never that nothing waits.
