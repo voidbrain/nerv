@@ -43,5 +43,11 @@
   },
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 1032,
+      "note": "recorded"
+    }
   ]
 }
