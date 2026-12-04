@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
+import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
 import {
   readLiveIndexAnswer,
@@ -429,5 +430,48 @@ export async function readLiveIndexOrder(options: {
     return { state: 'ready', ...readLiveIndexOrderAnswer(out.structured) };
   } catch (e) {
     return { state: 'failed', reason: (e instanceof Error ? e.message : 'The order could not be read.').slice(0, 300) };
+  }
+}
+
+/** F-164-T25: the solution's areas in order with progress (coordinator `solution_areas`), through a read grant. */
+export async function readLiveIndexAreas(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+}): Promise<LiveIndexAreasView> {
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'solution_areas');
+  if (server?.off) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is switched off in NERV's tools` };
+  if (!server || !grant)
+    return {
+      state: 'not-set-up',
+      commands: [
+        ...(server ? [] : [`nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL}`]),
+        `nerv tools grant ${LIVE_INDEX_SERVER}/solution_areas`,
+      ],
+    };
+  if (!isHttpServer(server)) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is not registered by its URL` };
+  if (grant.effect !== 'read')
+    return {
+      state: 'failed',
+      reason: `solution_areas is granted as ${grant.effect}; the areas are read only through a read grant (nerv tools revoke, then nerv tools grant)`,
+    };
+  try {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'solution_areas', args: {}, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+      error?: string;
+      structured?: unknown;
+    };
+    if (out.error) throw new Error(out.error);
+    if (out.structured === undefined) throw new Error('solution_areas sent no structured answer');
+    return { state: 'ready', ...readSolutionAreasAnswer(out.structured) };
+  } catch (e) {
+    return { state: 'failed', reason: (e instanceof Error ? e.message : 'The areas could not be read.').slice(0, 300) };
   }
 }
