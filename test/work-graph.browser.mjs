@@ -443,7 +443,11 @@ test(
           /F-003-T01[\s\S]*beta:ui/,
         );
         await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
-        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 1`, 10000);
+        // Only the area's steps stay (Show done is on from the check above, so its done step shows too).
+        await until(
+          `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => n.dataset.nodeId)) === '["alpha:F-001-T01","alpha:F-001-T02"]'`,
+          10000,
+        );
         assert.equal(
           await evaluate(
             `document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').getAttribute('aria-pressed')`,
@@ -451,7 +455,7 @@ test(
           'true',
         );
         await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
-        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 3`, 10000);
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 10000);
 
         // Goal filter ("time to reach goal").
         await evaluate(
