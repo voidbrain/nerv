@@ -1,5 +1,5 @@
 import { BxDonutChart, BxStackedBarChart, type ChartTone } from '@voidbrain/bricks/components';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { liveIndexCharts } from '../../src/live-index-charts.ts';
 import { liveIndexAgeMinutes, type LiveIndexGraphView, type LiveIndexView } from '../../src/live-index.ts';
 import {
@@ -29,6 +29,8 @@ import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
 import { PositionsArranger } from './positions-arranger.ts';
+import { RunwayPanel } from './runway-panel.ts';
+import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
@@ -51,7 +53,16 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
  */
 @Component({
   selector: 'nerv-live-index-card',
-  imports: [Panel, WorkGraphView, AreasPanel, PositionsArranger, SortableList, BxDonutChart, BxStackedBarChart],
+  imports: [
+    Panel,
+    WorkGraphView,
+    AreasPanel,
+    PositionsArranger,
+    RunwayPanel,
+    SortableList,
+    BxDonutChart,
+    BxStackedBarChart,
+  ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
       <span panel-meta class="meta">
@@ -270,6 +281,12 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
                 [areas]="areaList()"
                 [selected]="selectedArea()"
                 (pick)="pickArea($event)"
+              />
+              <nerv-runway-panel
+                [view]="runwayView()"
+                [nodes]="gr.graph.nodes"
+                [sourceProblems]="gr.graph.sourceProblems"
+                (open)="workGraph()?.selectNode($event)"
               />
             </div>
             <nerv-work-graph
@@ -685,6 +702,9 @@ export class LiveIndexCard {
   protected readonly filterArea = signal('');
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
+  /** F-164-T31: the agent runway per project, read when the Workshop opens. */
+  protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
+  protected readonly workGraph = viewChild(WorkGraphView);
   protected readonly selectedArea = signal('');
   protected readonly areaList = computed(() => {
     const v = this.areasView();
@@ -848,11 +868,20 @@ export class LiveIndexCard {
     if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
     if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
     if (next === 'graph' && !this.areasView()) void this.readAreas();
+    if (next === 'graph' && !this.runwayView()) void this.readRunway();
   }
 
   /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */
   protected pickArea(ref: string): void {
     this.selectedArea.update((current) => (current === ref ? '' : ref));
+  }
+
+  protected async readRunway(): Promise<void> {
+    try {
+      this.runwayView.set((await this.session.request('live-index/runway')) as LiveIndexRunwayView);
+    } catch (e) {
+      this.runwayView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
   }
 
   protected async readAreas(): Promise<void> {

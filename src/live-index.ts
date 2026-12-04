@@ -6,6 +6,7 @@
  * answer's shape and reading, shared by the service and the card; the service's read is `readLiveIndex` (runtime-tools).
  */
 import { readRepoNames, type RepoName } from './workshop-cards.ts';
+import { readStepBlock, type StepBlock } from './workshop-runway.ts';
 
 const VERSION = 1;
 
@@ -94,6 +95,8 @@ export interface WorkGraphNode {
   areaRank: number | null;
   /** F-035-T06 (coordinator): pinned in the Now lane, and the node's place: Now, then area by area, then the rest. */
   pinned: boolean;
+  /** F-164-T31 (coordinator:F-033-T08): the first block the step's chain reaches; null when none or not sent. */
+  block: StepBlock | null;
   placement: number | null;
   ownerKind: string | null;
   remainingHours: number | null;
@@ -158,6 +161,8 @@ export interface WorkGraphData {
   goal: WorkGraphGoal | null;
   /** F-164-T34 (coordinator:F-033-T11): each repository's icon and label; none from an older index. */
   repos: RepoName[];
+  /** F-164-T31: problems the index found in a repository's files (the old page's Source problems). */
+  sourceProblems: { repo: string; message: string }[];
 }
 
 export interface LiveIndexGraphQuery {
@@ -224,6 +229,7 @@ export function readWorkGraphAnswer(value: unknown): {
           area: text(n.area, 40) || 'misc',
           areaRank: numOrNull(n.areaRank),
           pinned: n.pinned === true,
+          block: readStepBlock(n.block),
           placement: numOrNull(n.placement),
           ownerKind: typeof n.ownerKind === 'string' ? text(n.ownerKind, 20) : null,
           remainingHours: numOrNull(n.remainingHours),
@@ -252,6 +258,9 @@ export function readWorkGraphAnswer(value: unknown): {
       .filter((e) => e && typeof e.from === 'string' && typeof e.to === 'string')
       .map((e) => ({ from: text(e.from, 120), to: text(e.to, 120), crossRepo: Boolean(e.crossRepo) })),
     repos: readRepoNames(a.repos),
+    sourceProblems: (Array.isArray(a.sourceProblems) ? (a.sourceProblems as Record<string, unknown>[]) : [])
+      .slice(0, 200)
+      .map((p) => ({ repo: text(p?.repo, 60), message: text(p?.message, 300) })),
     criticalPath: strList(a.criticalPath, 120),
     totalHours: numOrNull(a.totalHours) ?? 0,
     partial: Boolean(a.partial),
