@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-219-T01",
+  "parent": "B-219",
+  "title": "Find and fix both CI flakes: evaluation page contrast under axe, and the empty coverage file",
+  "goal": "Green code passes CI the first time",
+  "status": "planned",
+  "acceptance": [
+    "The evaluation page's Hebrew \"Victory\" text: settle whether axe measured it mid-transition (disable motion in the browser test or wait for the end) or its contrast is really low (fix the token), with a test that fails before the fix",
+    "test:coverage: when no test failed and only the coverage report could not be written, find the cause (parallel writers to one temp dir, a child killed early) and fix it; never hide a real coverage drop; a test or a scripted repeat shows it",
+    "20 consecutive green CI runs of both steps recorded as evidence"
+  ],
+  "resources": [
+    "test/**",
+    "web/src/**",
+    "package.json",
+    ".github/workflows/**",
+    "docs/work/records/B-219.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/mobile-viewport.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-04",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
