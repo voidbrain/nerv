@@ -240,7 +240,7 @@ const underDialog = (html: string): string =>
     </section>
   `,
   styles: `
-    /* F-149, F-166-T13: the bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
+    /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
     /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
     .charts {
       display: grid;
