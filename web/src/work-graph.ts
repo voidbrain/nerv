@@ -1679,17 +1679,13 @@ export class WorkGraphView {
     });
     effect((cleanup) => {
       const el = this.viewBox()?.nativeElement;
-      if (!el || !this.fill() || typeof ResizeObserver !== 'function') return;
-      const measure = () =>
-        this.viewMax.set(Math.max(320, Math.floor(innerHeight - (el.getBoundingClientRect().top + scrollY) - 16)));
-      const watch = new ResizeObserver(measure);
-      watch.observe(document.body);
+      if (!el || !this.fill()) return;
+      // B-226: as tall as the window less 64 px (as the side column), so scrolled to, it fills the window; it was
+      // only what was left below the header, about four rows.
+      const measure = () => this.viewMax.set(Math.max(320, innerHeight - 64));
       addEventListener('resize', measure);
       measure();
-      cleanup(() => {
-        watch.disconnect();
-        removeEventListener('resize', measure);
-      });
+      cleanup(() => removeEventListener('resize', measure));
     });
     if (typeof matchMedia !== 'function') return;
     const media = matchMedia('(max-width: 640px)');

@@ -4,11 +4,12 @@
   "parent": "B-226",
   "title": "The steps view is as tall as the window, not what is left below the header",
   "goal": "More than four rows of steps",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"steps area still too small ... showing just 4 rows. at least other 3-4 can go till bottom\"",
     "The steps view (wg-view, fill) is the window height less 64 px (as the side column, F-164-T50), at least 320 px; scrolled to, it fits the window and fills to its bottom",
-    "A failing browser test committed first (test/workshop-steps-fill.browser.mjs: 466 px on a 1000 px window before)"
+    "A failing browser test committed first (test/workshop-steps-fill.browser.mjs: 466 px on a 1000 px window before)",
+    "2026-12-05, implemented: the view height is max(320, window height less 64 px), measured on resize; the ResizeObserver on the page is gone (nothing else depended on it). Test: test/workshop-steps-fill.browser.mjs, committed failing first (466 px on a 1000 px window, now 936)"
   ],
   "resources": [
     "src/**",
