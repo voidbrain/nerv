@@ -4,7 +4,7 @@
   "parent": "F-169",
   "title": "A compact Workshop header: search and chips on one line, less empty space",
   "goal": "More of the window for the work",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat, with a screenshot of the Workshop header: \"large window, there is space for search and chips in same line\", \"maybe we can compact some space here too\"",
     "On a wide window the search box and its scope chips share one line (the box takes the free width, no label line above it: the placeholder and an accessible label name it); the tabs, the Project · Lane · Area · Goal filters and the flagged-gaps line sit closer, with the gaps from the STYLE-GUIDE spacing scale, so the steps start well above where they do today; on the phone the box and the chips wrap to two lines; the STYLE-GUIDE Workshop lines are updated",

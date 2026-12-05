@@ -33,10 +33,10 @@ export interface SearchFound {
   imports: [BxInput, BxSelect],
   template: `
     <div class="search" role="search" data-testid="li-search">
-      <label for="li-search-input">{{ t().liSearch }}</label>
       <bx-input
         inputId="li-search-input"
         type="search"
+        [ariaLabel]="t().liSearch"
         [placeholder]="t().liSearchHint"
         [value]="query()"
         (valueChange)="onQuery($event)"
@@ -135,11 +135,25 @@ export interface SearchFound {
         --bx-font-size-md: var(--control-font);
       }
     }
+    /* F-169-T09: one line on a wide window: the box takes the free width, the chips and the status follow; on the
+       phone they wrap. */
     .search {
-      display: grid;
-      gap: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bx-space-1) var(--bx-space-2);
       min-width: 0;
-      margin-bottom: 8px;
+    }
+    bx-input {
+      flex: 3 1 16rem;
+      min-width: 0;
+    }
+    /* The simple page's global input rule puts 9 px above every field; on this line the field sits level. */
+    bx-input ::ng-deep input {
+      margin-top: 0;
+    }
+    .new-record {
+      flex-basis: 100%;
     }
     label,
     .meta {
@@ -151,6 +165,8 @@ export interface SearchFound {
     }
     /* One line that keeps its height whether it says anything or not, so the views below never move. */
     .meta {
+      flex: 1 1 10rem;
+      min-width: 0;
       min-height: 1.4em;
       overflow: hidden;
       white-space: nowrap;
