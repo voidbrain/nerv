@@ -4,13 +4,15 @@
   "parent": "F-164",
   "title": "Implemented steps read \"to verify\", not \"now\", and never look like work to start",
   "goal": "The first cards are work that can start",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat, area \"Live index replaces the files\": the agent named coordinator:F-033-T14 as next, but the graph's first 15 did not include it. Cause: 11 of the first 13 cards (B-010-T01, F-032-T04, F-033-T01, F-033-T10, F-035-T01, T02, T06, T07, project-harness:F-096-T06…) are implemented and only wait for verification, yet show the same orange \"now\" as work to start",
+    "Owner 2026-12-05 in chat: \"i would use ready or next instead of now\": a step to start reads \"ready\" (\"pronta\"; long form \"Ready to start\" / \"Pronta per partire\"); \"next\" is not used because several steps are often ready at once",
     "An implemented step shows a \"to verify\" marker (icon and words, not colour alone) instead of \"now\" and its hours; the counters and the critical path do not count it as work to start; the List and Kanban show it in its own group or column",
     "Owner 2026-12-04 in chat: \"done tasks but waiting to be merged or other, can be shown somehow? greyed, dimmed, different background (parallel diagonals?)\": a card or row whose work is done but not finished (an open PR waiting to merge, implemented and waiting for verification) gets a diagonal-stripe background from a theme token and dimmed text, with its words (\"In PR #n\", \"To verify\") so it never relies on the pattern alone; hover and focus restore full contrast",
     "A switch hides steps that only wait for verification (assumption: shown by default, cheap to flip)",
-    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width",
+    "2026-12-05, implemented: src/workshop-cards.ts toVerify (implemented and not done); startsAfter answers nothing for it, so it never reads ready; the card's hours become \"✓ To verify\" or \"In PR #n\" (an open PR first), with diagonal stripes from --panel and --panel2 and muted text, full contrast on hover and focus; tree rows say the same words; Kanban has a To verify column; a Hide to verify switch, off by default, remembered on this device (localStorage nerv.workshop.hideVerify); now → ready. Tests: test/workshop-cards.test.ts and test/workshop-verify.browser.mjs (Italian and English, contrast on both stripe colours measured since axe cannot read a gradient, axe), committed failing first; test/card-ids.browser.mjs expects ready (deliberate). Not here: the critical path and runway are computed by the coordinator, which still counts implemented steps as remaining work (coordinator:F-033-T18); the counters are F-164-T49, which leaves steps to verify out"
   ],
   "dependsOn": [],
   "resources": [
@@ -54,6 +56,10 @@
     {
       "pr": 1042,
       "note": "recorded"
+    },
+    {
+      "pr": PRN,
+      "note": "implemented"
     }
   ]
 }

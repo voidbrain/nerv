@@ -2,7 +2,7 @@
 // (coordinator:F-033-T11, `repos` on the work_graph answer), with the label for screen readers. Neutral invented data.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { readWorkGraphAnswer, type WorkGraphNodeState } from '../src/live-index.ts';
 import { repoMark, startsAfter, toVerify } from '../src/workshop-cards.ts';
 import { kanbanColumn } from '../web/src/work-graph-layout.ts';
 
@@ -72,7 +72,7 @@ describe('F-164-T35 when a step can start', () => {
 describe('F-164-T59 steps that only wait for verification', () => {
   const step = (
     status: string,
-    state = 'available',
+    state: WorkGraphNodeState = 'available',
     prs: { number: number; state: string | null; ci: null }[] = [],
   ) => ({
     id: 'alpha:F-001-T01',

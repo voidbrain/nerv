@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const STEPS = [
   { n: 1, status: 'implemented' },
@@ -79,6 +80,37 @@ for (const language of ['en', 'it']) {
         const striped = async (n) =>
           /** @type {boolean} */ (await evaluate(`${card(n)}.classList.contains('waiting')`));
         assert.deepEqual([await striped(1), await striped(2), await striped(3)], [true, true, false]);
+        // axe cannot measure text over the stripes (a gradient); the lowest contrast of every text in a striped card
+        // against both stripe colours is measured here instead, and must reach WCAG AA.
+        const lowest = /** @type {number} */ (
+          await evaluate(`(() => {
+            const ink = document.createElement('canvas').getContext('2d');
+            const rgb = (c) => { ink.clearRect(0, 0, 1, 1); ink.fillStyle = c; ink.fillRect(0, 0, 1, 1); return [...ink.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+            const lum = (c) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+            const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+            let low = Infinity;
+            for (const card of document.querySelectorAll('.wg-node-box.waiting')) {
+              const css = getComputedStyle(card);
+              const raw = [css.getPropertyValue('--panel'), css.getPropertyValue('--panel2')].map((v) => v.trim());
+              if (raw.some((v) => !v)) return -1;
+              const stripes = raw.map(rgb);
+              for (const el of card.querySelectorAll('span')) {
+                if (!el.textContent.trim() || el.classList.contains('wg-sr') || el.closest('.wg-rank, .wg-role')) continue;
+                for (const bg of stripes) low = Math.min(low, ratio(rgb(getComputedStyle(el).color), bg));
+              }
+            }
+            return low;
+          })()`)
+        );
+        assert.ok(lowest >= 4.5, 'text on the stripes reaches 4.5:1, lowest ' + lowest.toFixed(2));
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(
+          await evaluate(
+            axeRun('nerv-live-index-card', { '.wg-node-box.waiting': 'measured above against both stripe colours' }),
+          ),
+          { violations: [], undecided: [] },
+          'axe on striped and plain cards',
+        );
         // the switch: shown by default, hides the steps to verify, remembered after a reload
         const sw = `document.querySelector('[data-testid="wg-hide-verify"]')`;
         assert.equal(await evaluate(`${sw}.getAttribute('aria-checked')`), 'false');
