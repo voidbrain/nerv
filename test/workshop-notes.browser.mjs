@@ -38,10 +38,21 @@ for (const language of ['en', 'it']) {
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });
     const store = new Store(':memory:', undefined, { home });
+    const proposed = [];
+    const acted = [];
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
       workshopViews: () => ({ showDone: false, expanded: true, hideOthers: false }),
+      // F-169-T04: the notes go to their records behind the owner's card; here the card is only asked for.
+      proposeNotes: async (input) => {
+        proposed.push(input);
+        return { ok: true, title: 'docs(F-001-T02): owner notes from the NERV Workshop', repos: ['alpha'] };
+      },
+      act: (action) => {
+        acted.push(action);
+        return { outcome: 'approval', sortieId: 's1', actionId: 'a1', approvalId: 'p1' };
+      },
     });
     const token = 'c'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -87,6 +98,25 @@ for (const language of ['en', 'it']) {
         );
         await evaluate(`${card}.click()`);
         await until(`!!document.querySelector('[data-testid="wg-note-remove"]')`, 10000);
+        // F-169-T04: Write the notes into their records asks for the owner's card with the saved notes, words and date.
+        const send = `document.querySelector('[data-testid="wg-notes-commit"]')`;
+        assert.match(
+          await evaluate(`${send}.textContent`),
+          language === 'it' ? /nei record \(1\)/ : /into their records \(1\)/,
+        );
+        await evaluate(`${send}.click()`);
+        await until(
+          `/${language === 'it' ? 'In attesa della tua approvazione' : 'Waiting on your approval'}/.test(document.querySelector('[data-testid="wg-notes-state"]').textContent)`,
+          10000,
+        );
+        const [{ notes }] = proposed;
+        assert.deepEqual(
+          notes.map((/** @type {{ ref: string }} */ n) => n.ref),
+          ['alpha:F-001-T02'],
+        );
+        assert.match(notes[0].updated, /^\d{4}-\d{2}-\d{2}T/);
+        assert.equal(acted[0].tool, 'solution.notes_pr');
+        assert.deepEqual(acted[0].args, { notes });
         await evaluate(`document.querySelector('[data-testid="wg-note-remove"]').click()`);
         await until(`!${mark}`, 10000);
         assert.deepEqual(store.stepNotes().list(), []);

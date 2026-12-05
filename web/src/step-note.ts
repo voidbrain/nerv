@@ -4,7 +4,8 @@ import { Language } from './language.ts';
 
 /**
  * F-169-T02: the owner's note on a step, in the task panel: the note as saved, a field to write or replace it, and a
- * button to remove it. The Workshop saves it in NERV (`/api/live-index/notes`).
+ * button to remove it. The Workshop saves it in NERV (`/api/live-index/notes`). F-169-T04: a button sends every note
+ * into its step's record, one PR per repository behind the owner's card.
  */
 @Component({
   selector: 'nerv-step-note',
@@ -25,6 +26,12 @@ import { Language } from './language.ts';
         [maxLength]="2000"
         (send)="save.emit($event)"
       />
+      @if (count()) {
+        <button type="button" class="remove" data-testid="wg-notes-commit" (click)="commit.emit()">
+          {{ t().wgNotesCommit.replace('{n}', '' + count()) }}
+        </button>
+      }
+      <p class="state" role="status" aria-live="polite" data-testid="wg-notes-state">{{ commitState() }}</p>
     </section>
   `,
   styles: `
@@ -51,6 +58,11 @@ import { Language } from './language.ts';
       color: var(--text);
       white-space: pre-wrap;
     }
+    .state {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
     .remove {
       justify-self: start;
       padding: 4px 10px;
@@ -65,5 +77,9 @@ export class StepNote {
   readonly note = input('');
   readonly save = output<string>();
   readonly remove = output<void>();
+  /** F-169-T04: how many notes NERV holds, the sending's state in words, and the request to send them. */
+  readonly count = input(0);
+  readonly commitState = input('');
+  readonly commit = output<void>();
   protected readonly t = inject(Language).t;
 }
