@@ -48,6 +48,8 @@ import {
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
 import { repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
+import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
+import { BxTag } from '@voidbrain/bricks/components';
 import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
@@ -116,7 +118,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
 
 @Component({
   selector: 'nerv-work-graph',
-  imports: [StepNote],
+  imports: [StepNote, BxTag],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -209,6 +211,14 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           }
         </span>
       </div>
+      <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
+        @let c = counts();
+        <bx-tag>{{ countText(t().wgCountAll, c.total) }}</bx-tag>
+        <bx-tag>{{ countText(t().wgCountShown, c.shown) }}</bx-tag>
+        @if (c.selected; as sel) {
+          <bx-tag>{{ countText(t().wgCountSelected, sel) }}</bx-tag>
+        }
+      </p>
       }
 
       <div
@@ -713,6 +723,15 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       align-items: center;
       gap: 8px 12px;
       font-size: 12px;
+    }
+    /* The counter line under the toolbar: total, shown, selected. */
+    .wg-counts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
     }
     .wg-group {
       display: inline-flex;
@@ -1450,6 +1469,19 @@ export class WorkGraphView {
     );
     return stackTail(ordered, { ...this.views(), head: 10 });
   });
+  /** F-164-T49: open steps and hours in the graph, in what the filters and the area pick leave, and selected. */
+  protected readonly counts = computed(() =>
+    workshopCounts(
+      this.graph().nodes,
+      this.shown().visible.filter((n) => !(this.area() && this.outside(n))),
+      this.selectedId() ? [this.selectedId()] : null,
+    ),
+  );
+  protected countText(template: string, c: Count): string {
+    const n = (x: number) => x.toLocaleString(this.language.lang() === 'it' ? 'it-IT' : 'en-US');
+    const main = template.replace('{n}', n(c.steps)).replace('{h}', n(c.hours));
+    return c.verify ? `${main} · ${this.t().wgCountVerify.replace('{n}', n(c.verify))}` : main;
+  }
   /** F-164: the focused or hovered step whose lineage is highlighted (the rest dims). */
   protected readonly focusedId = signal('');
   /** F-164-T32: what hover and focus highlight, remembered on this device. */
