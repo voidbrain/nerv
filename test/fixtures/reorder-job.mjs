@@ -9,9 +9,6 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const START = '<!-- order:start -->';
-const END = '<!-- order:end -->';
-const ITEM = /^(\d+)\. ([a-z][a-z0-9-]*:[BF]-\d{3}(?:-T\d{2})?)(?: — (.+))?$/;
 const REF = /^[a-z][a-z0-9-]*:[BF]-\d{3}(?:-T\d{2})?$/;
 
 /**
@@ -105,25 +102,26 @@ if (o.command.endsWith('-positions')) {
   answer({ ok: true, content, base: hash(content), title: 'Reorder solution positions and Now pins' });
 }
 const manifest = JSON.parse(readFileSync(resolve(o.checkout, '.solution.json'), 'utf8'));
-const content = readFileSync(resolve(o.checkout, manifest.order ?? 'docs/solution-order.md'), 'utf8').replace(
+// F-164-T16: the order is JSON, { items: [{ ref, note }] }, as the coordinator keeps it (coordinator:F-032-T04).
+const content = readFileSync(resolve(o.checkout, manifest.order ?? 'docs/solution-order.json'), 'utf8').replace(
   /\r\n/g,
   '\n',
 );
-const start = content.indexOf(START) + START.length;
-const end = content.indexOf(END);
-const block = content.slice(start, end);
 /** @type {{ref: string, note: string}[]} */
-const items = [];
-for (const line of block.split('\n').map((l) => l.trim())) {
-  if (!line) continue;
-  const m = ITEM.exec(line);
-  if (!m) {
-    console.log(JSON.stringify({ ok: false, message: `order: ${line}: write a numbered item` }));
-    process.exit(1);
-  }
-  items.push({ ref: m[2], note: m[3] ?? '' });
+let items = [];
+try {
+  items = JSON.parse(content).items.map((/** @type {{ref: string, note?: string}} */ i) => ({
+    ref: i.ref,
+    note: i.note ?? '',
+  }));
+} catch {
+  console.log(JSON.stringify({ ok: false, message: 'order: not valid JSON with items' }));
+  process.exit(1);
 }
-const base = createHash('sha256').update(block).digest('hex');
+/** @param {{ref: string, note: string}[]} list */
+const orderJson = (list) =>
+  JSON.stringify({ items: list.map(({ ref, note }) => (note ? { ref, note } : { ref })) }, null, 2) + '\n';
+const base = hash(orderJson(items));
 const repos = [manifest.id ?? 'solution', ...(manifest.repositories ?? []).map((r) => r.id)];
 /**
  * @param {string} message
@@ -167,14 +165,10 @@ for (const [a, bs] of Object.entries(dependsOn))
     const after = Math.sign((pos.get(a) ?? 0) - (pos.get(b) ?? 0));
     if (before !== 0 && after !== 0 && before !== after) fail(`${a} depends on ${b}`);
   }
-const lines = refs.map(
-  (ref, i) => `${i + 1}. ${ref}${current.get(ref)?.note ? ` — ${current.get(ref)?.note}` : ''}`,
-);
-const next = `${content.slice(0, start)}\n${lines.join('\n')}\n${content.slice(end)}`;
+const next = orderJson(refs.map((ref) => ({ ref, note: current.get(ref)?.note ?? '' })));
 const moves = refs
   .map((ref, i) => ({ ref, from: current.has(ref) ? items.findIndex((x) => x.ref === ref) + 1 : null, to: i + 1 }))
   .filter((m) => m.from !== m.to);
-const nextBlock = next.slice(next.indexOf(START) + START.length, next.indexOf(END));
 console.log(
   JSON.stringify({
     ok: true,
@@ -183,6 +177,6 @@ console.log(
       ? `Reorder solution order: ${moves.map((m) => (m.from === null ? `add ${m.ref} at ${m.to}` : `${m.ref} ${m.from}→${m.to}`)).join(', ')}`
       : null,
     moves,
-    base: createHash('sha256').update(nextBlock).digest('hex'),
+    base: hash(next),
   }),
 );

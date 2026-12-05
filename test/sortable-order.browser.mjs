@@ -22,7 +22,7 @@ import {
   advanceRemoteOrder,
   fakeLiveIndexOrder,
   makeFakeCoordinator,
-  ORDER_TEXT,
+  orderJson,
   writeSolutionHome,
 } from './fixtures/solution-order.ts';
 
@@ -287,7 +287,14 @@ test(
         );
 
         // The order changed on origin under the draft: it shows as conflicting; Re-apply puts it on the new base.
-        advanceRemoteOrder(fake, ORDER_TEXT.replace('2. beta:F-002', '2. beta:F-002 — changed'));
+        advanceRemoteOrder(
+          fake,
+          orderJson([
+            { ref: 'alpha:F-001', note: 'first note' },
+            { ref: 'beta:F-002', note: 'changed' },
+            { ref: 'alpha:F-003', note: 'third note' },
+          ]),
+        );
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button')?.click()`);
         await until(`!!document.querySelector('[data-testid="li-order-conflict"]')`, 30000);
