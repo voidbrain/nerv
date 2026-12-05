@@ -137,9 +137,12 @@ test(
         );
         assert.equal(await evaluate(`document.querySelector('[data-testid="wg-matrix-rows"]').value`), 'project');
 
-        // Treemap: projects, areas and records; no lines; a focused step highlights its lineage.
+        // Treemap (F-164-T55: one level at a time): projects, then alpha's area, record and steps; no lines; a focused
+        // step highlights its lineage.
         await evaluate(click('[data-testid="wg-layout-treemap"]'));
         await until(`document.querySelectorAll('[data-testid="wg-head-project"]').length === 2`, 10000);
+        for (const kind of ['project', 'area', 'record']) await evaluate(click(`[data-testid="wg-head-${kind}"]`));
+        await until(`!!document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]')`, 10000);
         assert.equal(
           await evaluate(`document.querySelector('[data-testid="wg-stage"]').dataset.lines`),
           '0 dependency · 0 flow',
