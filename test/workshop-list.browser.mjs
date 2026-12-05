@@ -1,8 +1,9 @@
 // @ts-check
-// F-164-T23: Your turn moves into the Workshop as its List view, in Chrome (run `npm run build` first): no Your turn
-// tab; Graph · List · Tree; List shows every open owner step in queue order with its project, step and record IDs,
-// kind, area and owner hours; the kind filter; a click opens the task panel, which links the step's procedure,
-// rendered inside NERV, with Open on GitHub beside it. Axe clean; phone width. Neutral invented data.
+// F-164-T23, F-164-T52: the owner's to-do is its own Your turn tab beside the Workshop, whose switch is Graph · Tree
+// (F-164-T52 changed F-164-T23's List view at the owner's word), in Chrome (run `npm run build` first): the tab shows
+// every open owner step in queue order with its project, step and record IDs, kind, area and owner hours, its own
+// count with owner hours, and the kind filter, without the graph's controls; a click opens the task panel, which links
+// the step's procedure, rendered inside NERV, with Open on GitHub beside it. Axe clean; phone width. Neutral data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -85,24 +86,41 @@ test(
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-        // The Workshop opens first; the Your turn tab is gone.
-        await until(`!!document.querySelector('[data-testid="wg-view-list"]')`, 30000);
+        // The Workshop opens first; its switch is Graph · Tree; Your turn is a tab with its count.
+        const todoTab = `document.querySelector('[data-testid="li-tab-todo"]')`;
+        await until(`!!${todoTab} && !!document.querySelector('[data-testid="wg-view-tree"]')`, 30000);
         assert.equal(
           await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').getAttribute('aria-selected')`),
           'true',
         );
-        assert.equal(await evaluate(`!!document.querySelector('[data-testid="li-tab-list"]')`), false);
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-view-list"]')`), false);
         assert.deepEqual(
           await evaluate(
             `[...document.querySelectorAll('nerv-work-graph .wg-bar [role="group"]')[0].querySelectorAll('button')].map((b) => b.textContent.trim())`,
           ),
-          ['Graph', 'List', 'Tree'],
+          ['Graph', 'Tree'],
         );
+        assert.equal(await evaluate(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim()`), 'Your turn (2)');
 
-        // List: the open owner steps in queue order, each with project, IDs, kind, area and owner hours.
-        await evaluate(`document.querySelector('[data-testid="wg-view-list"]').click()`);
+        // Your turn: the open owner steps in queue order, each with project, IDs, kind, area and owner hours; its own
+        // count with owner hours; none of the graph's controls.
+        await evaluate(`${todoTab}.click()`);
         await until(`${rows}.length === 2`, 10000);
+        assert.equal(await evaluate(`${todoTab}.getAttribute('aria-selected')`), 'true');
         assert.deepEqual(await evaluate(`${rows}.map((r) => r.dataset.nodeId)`), ['alpha:F-001-T02', 'beta:F-010-T01']);
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[data-testid="wg-todo-count"]').textContent.replace(/\\s+/g, ' ').trim()`,
+          ),
+          '2 steps · 1.5 h for you',
+        );
+        for (const id of ['wg-view-graph', 'wg-view-tree', 'wg-collapse-all', 'wg-show-done', 'wg-hl-chain'])
+          assert.equal(
+            await evaluate(`!!document.querySelector('[data-testid="${id}"]')`),
+            false,
+            `${id} not in the to-do`,
+          );
+        assert.doesNotMatch(await evaluate(`document.querySelector('nerv-work-graph').textContent`), /Critical path/);
         const first = await evaluate(`${rows}[0].textContent.replace(/\\s+/g, ' ').trim()`);
         for (const part of ['Alpha', 'F-001-T02', 'F-001', 'Decide', 'core', '1 h', 'Choose the paint colour'])
           assert.ok(first.includes(part), `${part} in "${first}"`);
