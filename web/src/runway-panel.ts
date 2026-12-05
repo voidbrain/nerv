@@ -1,7 +1,9 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { LiveIndexRunwayView, StepBlock } from '../../src/workshop-runway.ts';
+import { BxDisclosure } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
+import { sectionOpen, setSectionOpen } from './side-sections.ts';
 
 type Texts = ReturnType<Language['t']>;
 
@@ -26,9 +28,12 @@ export function blockText(t: Texts, b: StepBlock): string {
  */
 @Component({
   selector: 'nerv-runway-panel',
+  imports: [BxDisclosure],
   template: `
     <section class="runway" data-testid="wg-runway" [attr.aria-label]="t().wgRunway">
-      <h3 class="head">{{ t().wgRunway }}</h3>
+      <div data-testid="wg-sec-runway">
+      <bx-disclosure [summary]="t().wgRunway" [open]="runwayOpen()" (openChange)="setRunwayOpen($event)">
+      <p class="what">{{ t().wgRunwayWhat }}</p>
       @switch (view()?.state) {
         @case (undefined) {
           <p class="meta">{{ t().wgLoading }}</p>
@@ -91,12 +96,23 @@ export function blockText(t: Texts, b: StepBlock): string {
           }
         </ul>
       }
+      </bx-disclosure>
+      </div>
     </section>
   `,
   styles: `
     :host {
       display: block;
       min-width: 0;
+    }
+    bx-disclosure {
+      --bx-disclosure-fg: var(--muted);
+      --bx-disclosure-indent: 0;
+    }
+    .what {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 0.85rem;
     }
     .runway {
       display: grid;
@@ -174,6 +190,12 @@ export class RunwayPanel {
   /** The work_graph answer's source problems, then the repositories the runway could not read. */
   readonly sourceProblems = input<readonly { repo: string; message: string }[]>([]);
   readonly open = output<string>();
+  /** F-164-T69: the runway folds, folded by default; the choice is kept on this device. */
+  protected readonly runwayOpen = signal(sectionOpen('runway'));
+  protected setRunwayOpen(open: boolean): void {
+    this.runwayOpen.set(open);
+    setSectionOpen('runway', open);
+  }
 
   protected readonly t = inject(Language).t;
   protected readonly steps = computed(() => new Set(this.nodes().map((n) => n.id)));
