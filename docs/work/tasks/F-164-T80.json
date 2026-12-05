@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-164-T80",
+  "parent": "F-164",
+  "title": "Treemap colours by Category (the step's task type)",
+  "goal": "Read the treemap by kind of work at a glance",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-164-T74 on 2026-12-05 (queue 1 batch 5): the owner asked for Project, Area or Category; Category needs the category F-164-T22 shows",
+    "The treemap's Colour by switch gains Category: boxes coloured by the step's category (a project, area or record box by its steps' most common category), the legend names each with its icon (F-164-T22)",
+    "Remembered on this device with the other choices; Italian and English; axe contrast; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-164-T22"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
