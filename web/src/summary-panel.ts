@@ -280,7 +280,7 @@ const underDialog = (html: string): string =>
       color: var(--text);
       min-width: 7em;
     }
-    /* F-166-T09: what the review looks for, on its own line under the name. */
+    /* What the review looks for, on its own line under the name. */
     .help {
       flex-basis: 100%;
       font-size: 0.8rem;
@@ -296,7 +296,7 @@ const underDialog = (html: string): string =>
       min-height: 24px;
       cursor: pointer;
     }
-    /* F-166-T08: a result reads in a large dialog over the page; the document scrolls inside it. */
+    /* A result reads in a large dialog over the page; the document scrolls inside it. */
     bx-dialog {
       --bx-dialog-width: 1200px;
       --bx-dialog-bg: var(--panel);
