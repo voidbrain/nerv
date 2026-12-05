@@ -18,6 +18,16 @@ export function readWorkshopDoc(
   repo: unknown,
   file: unknown,
 ): WorkshopDoc {
+  const text = workshopDocText(repos, repo, file);
+  return typeof text === 'string' ? { state: 'ready', html: renderMarkdown(text) } : text;
+}
+
+/** F-169-T06: the same document as plain text (Explain's procedure), or why it cannot be read. */
+export function workshopDocText(
+  repos: readonly { id: string; localPath: string }[],
+  repo: unknown,
+  file: unknown,
+): string | { state: 'missing'; reason: string } {
   if (typeof repo !== 'string' || !REPO.test(repo)) throw new Error('repo must be a short lowercase name.');
   if (typeof file !== 'string' || !FILE.test(file) || file.split('/').includes('..'))
     throw new Error('file must be a Markdown path under docs/.');
@@ -26,5 +36,5 @@ export function readWorkshopDoc(
   if (!insideWorktree(checkout.localPath, file)) return { state: 'missing', reason: `${file} is not in ${repo}` };
   const path = join(checkout.localPath, file);
   if (statSync(path).size > MAX_BYTES) return { state: 'missing', reason: `${file} is too large to show here` };
-  return { state: 'ready', html: renderMarkdown(readFileSync(path, 'utf8')) };
+  return readFileSync(path, 'utf8');
 }

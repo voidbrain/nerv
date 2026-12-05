@@ -9,6 +9,7 @@ import { isHttpServer, toolName, type McpTool } from './mcp.ts';
 import {
   readLiveIndexAnswer,
   readRecordDocumentAnswer,
+  type RecordDocument,
   readSearchAnswer,
   SEARCH_FIELDS,
   SEARCH_KINDS,
@@ -345,26 +346,21 @@ export async function readLiveIndexGraph(
 
 const RECORD_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
 
-/**
- * F-164-T14: a record's Markdown (or a step's JSON) for the task panel, from any repository of the solution, through
- * the coordinator's `record_document` read grant; rendered with the coding job view's sanitising renderer.
- */
-export async function readLiveIndexRecord(
+/** F-169-T06: a record's or step's text through `record_document`, or why it cannot be read. */
+export async function liveIndexRecordDocument(
   options: { home?: string; toolsProcess: () => ProcessClient },
   ref: unknown,
-): Promise<LiveIndexRecordView> {
+): Promise<RecordDocument | { reason: string }> {
   if (typeof ref !== 'string' || !RECORD_REF.test(ref)) throw new Error('ref must be repo:ID, a record or a step.');
   const tools = options.home ? readConfig(options.home).tools : undefined;
   const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
   const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'record_document');
   if (!server || server.off || !isHttpServer(server))
     return {
-      state: 'missing',
       reason: `the live index is not set up on this Mac (nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL})`,
     };
   if (!grant || grant.effect !== 'read')
     return {
-      state: 'missing',
       reason: `NERV may not read records yet: run nerv tools grant ${LIVE_INDEX_SERVER}/record_document`,
     };
   const out = (await options
@@ -378,9 +374,22 @@ export async function readLiveIndexRecord(
     error?: string;
     structured?: unknown;
   };
-  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300) };
+  if (out.error) return { reason: out.error.slice(0, 300) };
   const doc = readRecordDocumentAnswer(out.structured);
-  if (!doc) return { state: 'missing', reason: `the live index has no ${ref}` };
+  if (!doc) return { reason: `the live index has no ${ref}` };
+  return doc;
+}
+
+/**
+ * F-164-T14: a record's Markdown (or a step's JSON) for the task panel, from any repository of the solution, through
+ * the coordinator's `record_document` read grant; rendered with the coding job view's sanitising renderer.
+ */
+export async function readLiveIndexRecord(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  ref: unknown,
+): Promise<LiveIndexRecordView> {
+  const doc = await liveIndexRecordDocument(options, ref);
+  if ('reason' in doc) return { state: 'missing', reason: doc.reason };
   const markdown = doc.format === 'json' ? '```json\n' + doc.text + '\n```\n' : doc.text;
   return {
     state: 'ready',
