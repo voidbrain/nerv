@@ -1,3 +1,4 @@
+import type { WorkGraphGaps } from './live-index.ts';
 /**
  * F-164-T34: how a Workshop card names its repository: the manifest's icon (🚦), else its label, served by the live
  * index (coordinator:F-033-T11, `repos` on the work_graph answer); the label is the name read aloud. F-164-T35: when a
@@ -59,12 +60,7 @@ export interface ChainGap {
 }
 
 /** F-164-T64: the kinds of gap that are not zero, in a fixed order; a step with several broken links counts once. */
-export function chainGaps(gaps: {
-  recordsWithoutSteps: string[];
-  missingEstimate: string[];
-  danglingPrerequisites: { from: string }[];
-  brokenChains: { from: string }[];
-}): ChainGap[] {
+export function chainGaps(gaps: WorkGraphGaps): ChainGap[] {
   const all: ChainGap[] = [
     { kind: 'noSteps', ids: gaps.recordsWithoutSteps },
     { kind: 'noEstimate', ids: gaps.missingEstimate },
