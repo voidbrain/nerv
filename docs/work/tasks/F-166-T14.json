@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-166-T14",
+  "parent": "F-166",
+  "title": "Projects compared: icons and state marks, words on hover",
+  "goal": "The table reads at a glance on one screen",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, with a screenshot of Projects compared: \"too dense. you can use just icons for projects, name on hover. avoid Yo/ur/s\"; \"you can put a green check if last maintenance, token.. etc done and in time, x if due. details on hover (on click?)\"; \"a tooltip on columns to explain? maintenance, token, architecture..\"; \"due and overdue?\"",
+    "Project column: the icon only, the name on hover and focus and for screen readers; no header or cell ever breaks inside a word (short headers that fit, or the header as an icon with its name), and the table fits a 1440 px window without horizontal scroll",
+    "Each procedure cell is a mark, not a date: ✓ fine (done and in time), • due (should run now, still inside its limit), ✗ overdue (past its limit, or its last run failed), ? unknown or never run; each mark has its word for screen readers and is never colour alone; hover or focus shows the last run date, the next due date and the evidence; a click opens the project's review list (as a row click does today)",
+    "Every column header has a short explanation on hover and focus (what the procedure checks and how often), from the same text as the reviews' \"looks for\" lines (F-166-T09); one legend line under the table says what ✓ • ✗ ? mean, Italian and English",
+    "Last audit and Audit are one column; numbers (open steps, your turn, runway, versions) stay as numbers",
+    "Tests committed failing first: marks per state, no word break at 1440 px, axe; Italian and English"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "F-166-T07"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
