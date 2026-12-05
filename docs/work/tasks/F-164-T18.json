@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Order arrows beside dependency arrows, each with its own switch",
   "goal": "See the sequence 1, 2, 3 apart from what blocks what",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "An order arrow joins each step to the next in queue order, drawn in a style distinct from the dependency arrow (line, head and colour token), with a legend",
     "Two switches, Dependencies and Order, show or hide each kind; both on by default; remembered per viewer like the other view settings",
-    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
+    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
+    "2026-12-05, implemented: F-164-T28 already drew order (flow) lines beside dependency lines in a distinct style (dashed, muted token) with a legend and a switch for each, both on by default; this step adds what was missing: the two switches are remembered on this device (localStorage nerv.workshop.lines), like the layout and highlight choices. Test: test/workshop-lines.browser.mjs (Order turned off stays off after a reload), committed failing first. No new text"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,12 +37,18 @@
     "size": "small",
     "estimate": "2 h",
     "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement.",
-    "reviewed": "2026-12-03",
+    "reviewed": "2026-12-05",
     "agentHours": 2,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 0,
+      "note": "implemented"
+    }
   ]
 }
