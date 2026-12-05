@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import type { RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import { summaryRows, type LiveIndexHealthView } from '../../src/workshop-health.ts';
+import { reviewJob, summaryRows, type LiveIndexHealthView } from '../../src/workshop-health.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
@@ -63,6 +63,21 @@ const underCard = (html: string): string =>
                   }
                   @if (v.overdue) {
                     <span class="flag">{{ t().smOverdue }}</span>
+                  }
+                  @if (canLaunch(r.repo, v.kind)) {
+                    @if (launched().get(r.repo + ':' + v.kind); as said) {
+                      <span class="meta" role="status" data-testid="li-summary-launched">{{ said }}</span>
+                    } @else {
+                      <button
+                        type="button"
+                        class="open"
+                        data-testid="li-summary-launch"
+                        [attr.aria-label]="t().smLaunch + ' · ' + kindName(v.kind) + ' · ' + r.label"
+                        (click)="launch(r.repo, v.kind)"
+                      >
+                        {{ t().smLaunch }}
+                      </button>
+                    }
                   }
                   @if (v.result?.endsWith('.md')) {
                     <button
@@ -210,6 +225,26 @@ export class SummaryPanel {
   private readonly session = inject(Session);
   /** F-166-T06: the review result open on a project's card, rendered by the service from that repository. */
   protected readonly shown = signal<{ repo: string; file: string; html: string; note: string } | null>(null);
+
+  /** F-166-T03: what a Launch said, by "repo:kind": proposed (the card waits for the owner) or why it was refused. */
+  protected readonly launched = signal<ReadonlyMap<string, string>>(new Map());
+
+  protected canLaunch(repo: string, kind: string): boolean {
+    return reviewJob(repo, kind) !== null;
+  }
+
+  protected async launch(repo: string, kind: string): Promise<void> {
+    const job = reviewJob(repo, kind);
+    if (!job) return;
+    const say = (text: string) => this.launched.update((m) => new Map(m).set(`${repo}:${kind}`, text));
+    say(this.t().wgLoading);
+    try {
+      await this.session.request('actions', { method: 'POST', body: JSON.stringify(job) });
+      say(this.t().smLaunched);
+    } catch (e) {
+      say(`${this.t().liFailed} ${e instanceof Error ? e.message : ''}`);
+    }
+  }
 
   protected async openResult(repo: string, file: string): Promise<void> {
     this.shown.set({ repo, file, html: '', note: this.t().wgDocLoading });
