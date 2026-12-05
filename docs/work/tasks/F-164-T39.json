@@ -10,7 +10,7 @@
     "Hovering an area in the areas panel dims the steps of the other areas; clicking it hides them; clicking it again shows every step; the Hide other areas switch is removed with its state, strings and tests",
     "Keyboard focus does what hover does, Enter what a click does; Italian and English; axe clean; phone width; tests committed failing first",
     "Owner 2026-12-04 in chat: \"shift click areas will multiselect tasks?\" (assumed: several areas shown together, cheap to change): Shift-click (or Shift+Enter) adds an area to the pick or takes it out, so several areas show together and the rest dim or hide; a plain click picks one area again",
-    "2026-12-05, implemented: hover or focus dims, a click or Enter hides the other areas' steps, Shift adds or takes out an area (src/workshop-areas.ts pickAreas; areaPositions numbers each picked area); the Hide other areas switch, its saved setting and strings are gone. test/workshop-area-pick.browser.mjs (en, it, axe); the phone check waits on B-238, found here (the page already scrolls sideways at 390 px on main)"
+    "2026-12-05, implemented: hover or focus dims, a click or Enter hides the other areas' steps, Shift adds or takes out an area (src/workshop-areas.ts pickAreas; areaPositions numbers each picked area); the Hide other areas switch, its saved setting and strings are gone. test/workshop-area-pick.browser.mjs (en, it, axe); the phone check waits on B-239, found here (the page already scrolls sideways at 390 px on main)"
   ],
   "dependsOn": [
     "F-164-T36"
