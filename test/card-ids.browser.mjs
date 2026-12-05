@@ -110,10 +110,11 @@ test(
           );
         };
         await check();
-        // F-164-T35: when each step can start, on the card and in its panel.
+        // F-164-T35: when each step can start, on the card and in its panel. F-164-T59 (owner 2026-12-05, deliberate):
+        // "ready" instead of "now".
         assert.equal(
           await evaluate(`${card('coordinator:F-035-T03')}.querySelector('.wg-starts').textContent.trim()`),
-          'now',
+          'ready',
         );
         assert.equal(
           await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-starts').textContent.trim()`),

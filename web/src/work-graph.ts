@@ -40,7 +40,7 @@ import {
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
-import { repoMark, startsAfter } from '../../src/workshop-cards.ts';
+import { repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 
@@ -84,6 +84,14 @@ function readLayoutChoice(): LayoutChoice {
 }
 
 const LINES_KEY = 'nerv.workshop.lines';
+const VERIFY_KEY = 'nerv.workshop.hideVerify';
+function readHideVerify(): boolean {
+  try {
+    return localStorage.getItem(VERIFY_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 /** F-164-T18: which kinds of line are drawn, remembered on this device; both on by default. */
 function readLines(): { dependency: boolean; flow: boolean } {
@@ -152,6 +160,17 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             (click)="setViews({ showDone: !views().showDone })"
           >
             {{ t().wgShowDone }}
+          </button>
+          <button
+            type="button"
+            class="wg-btn"
+            role="switch"
+            data-testid="wg-hide-verify"
+            [attr.aria-checked]="hideVerify()"
+            [class.active]="hideVerify()"
+            (click)="toggleHideVerify()"
+          >
+            {{ t().wgHideVerify }}
           </button>
           @if (area()) {
             <button
@@ -446,6 +465,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   [class.needs]="roleOf(p.node.id) === 'needs'"
                   [class.waits]="roleOf(p.node.id) === 'waits'"
                   [class.outside]="outside(p.node)"
+                  [class.waiting]="!!waitingWords(p.node)"
                   [attr.data-node-id]="p.node.id"
                   [attr.data-state]="p.node.state"
                   [attr.data-critical]="p.node.onCriticalPath ? 'true' : 'false'"
@@ -849,6 +869,21 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box .wg-node-title,
     .wg-node-box .wg-node-id {
       transition: color 100ms ease-out;
+    }
+    /* Done but not finished (to verify, or in an open PR): diagonal stripes and muted text, with the words on
+       the card so the pattern is never the only cue; hover and focus restore full contrast. */
+    .wg-node-box.waiting {
+      background: repeating-linear-gradient(135deg, var(--panel) 0 8px, var(--panel2) 8px 16px);
+    }
+    .wg-node-box.waiting .wg-node-title,
+    .wg-node-box.waiting .wg-node-id {
+      color: var(--muted);
+    }
+    .wg-node-box.waiting:hover .wg-node-title,
+    .wg-node-box.waiting:focus .wg-node-title,
+    .wg-node-box.waiting:hover .wg-node-id,
+    .wg-node-box.waiting:focus .wg-node-id {
+      color: var(--text);
     }
     /* Outside the focused step's lineage: muted, never faded below the theme's text contrast. */
     .wg-node.dim .wg-node-title,
@@ -1330,8 +1365,9 @@ export class WorkGraphView {
   protected readonly views = signal<WorkshopViews>({ showDone: false, expanded: false, hideOthers: false });
   protected readonly shown = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
-    const nodes =
-      this.area() && this.views().hideOthers ? this.graph().nodes.filter((n) => !this.outside(n)) : this.graph().nodes;
+    const nodes = (
+      this.area() && this.views().hideOthers ? this.graph().nodes.filter((n) => !this.outside(n)) : this.graph().nodes
+    ).filter((n) => !this.hideVerify() || !toVerify(n));
     const ordered = [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
@@ -1371,6 +1407,23 @@ export class WorkGraphView {
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
   protected readonly lines = signal(readLines());
+  /** F-164-T59: hide the steps that only wait for verification; shown by default, remembered on this device. */
+  protected readonly hideVerify = signal(readHideVerify());
+  protected toggleHideVerify(): void {
+    this.hideVerify.update((v) => !v);
+    try {
+      localStorage.setItem(VERIFY_KEY, JSON.stringify(this.hideVerify()));
+    } catch {
+      // storage unavailable: the switch still works for this visit
+    }
+  }
+  /** F-164-T59: done but not finished, in words: implemented and waiting for verification, or in an open PR. */
+  protected waitingWords(n: WorkGraphNode): string {
+    if (n.state === 'done') return '';
+    const pr = n.prs.find((x) => x.state === 'open');
+    if (pr) return this.t().wgInPr.replace('{n}', String(pr.number));
+    return toVerify(n) ? '✓ ' + this.t().wgVerify : '';
+  }
   protected readonly drawn = computed(() => this.layout().edges.filter((e) => this.lines()[e.kind]));
   protected readonly lineCount = computed(() => {
     const d = this.drawn();
@@ -1870,6 +1923,7 @@ export class WorkGraphView {
       planned: t.wgKanbanPlanned,
       progress: t.wgKanbanProgress,
       pr: t.wgKanbanPr,
+      verify: t.wgKanbanVerify,
       done: t.wgKanbanDone,
     };
     if (h.kind === 'col') return kanban[h.key] ?? this.stateWord(h.key as WorkGraphNodeState);
@@ -1900,6 +1954,8 @@ export class WorkGraphView {
 
   /** The hours a card shows: actual when done, else what remains ("?" without an estimate). */
   protected nodeHours(n: WorkGraphNode): string {
+    const waiting = this.waitingWords(n);
+    if (waiting) return waiting;
     const tr = this.t();
     return n.state === 'done'
       ? n.actualHours !== null
