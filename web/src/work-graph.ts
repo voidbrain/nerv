@@ -927,7 +927,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       display: grid;
       gap: 6px;
     }
-    /* F-164-T76: each part in its own column, the same width on every row. */
+    /* Each part in its own column, the same width on every row. */
     .wg-list-row {
       width: 100%;
       display: grid;
