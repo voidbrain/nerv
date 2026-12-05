@@ -188,6 +188,8 @@ export type KanbanColumn = 'planned' | 'progress' | 'pr' | 'verify' | 'done';
 const STATE_COLUMNS = ['available', 'locked', 'blocked', 'done'];
 const KANBAN_COLUMNS: KanbanColumn[] = ['planned', 'progress', 'pr', 'verify', 'done'];
 const HEAD_W = 150;
+/** F-164-T73: the narrowest a Kanban card gets so that every column fits the window. */
+const MATRIX_MIN_W = 150;
 const HEAD_H = 28;
 const CELL_GAP = 8;
 
@@ -219,6 +221,7 @@ export function layoutMatrix(
   rows: MatrixRows,
   cols: MatrixCols,
   running: ReadonlySet<string>,
+  width = Infinity,
 ): WorkGraphLayout {
   const queue = queued(nodes, order);
   const rowOf = (n: WorkGraphNode) => (rows === 'project' ? n.repo : `${n.repo}:${n.area}`);
@@ -230,7 +233,12 @@ export function layoutMatrix(
     const k = `${rowOf(n)}\u0000${colOf(n)}`;
     cells.set(k, [...(cells.get(k) ?? []), n]);
   }
-  const colX = (i: number) => PAD + HEAD_W + COL_GAP / 2 + i * (NODE_W + COL_GAP);
+  // F-164-T73: the columns share the width they are given, their cards no narrower than MATRIX_MIN_W, no wider than NODE_W.
+  const nodeW = Math.max(
+    MATRIX_MIN_W,
+    Math.min(NODE_W, Math.floor((width - 2 * PAD - HEAD_W + COL_GAP / 2) / colKeys.length - COL_GAP)),
+  );
+  const colX = (i: number) => PAD + HEAD_W + COL_GAP / 2 + i * (nodeW + COL_GAP);
   const placed: PlacedNode[] = [];
   const heads: LayoutHead[] = [];
   let y = PAD + HEAD_H + CELL_GAP;
@@ -244,7 +252,7 @@ export function layoutMatrix(
           rank: queue.indexOf(node) + 1,
           x: colX(i),
           y: y + j * (NODE_H + CELL_GAP),
-          width: NODE_W,
+          width: nodeW,
           height: NODE_H,
         }),
       ),
@@ -252,7 +260,7 @@ export function layoutMatrix(
     heads.push({ kind: 'row', key: r, x: PAD, y, width: HEAD_W, height });
     y += height + ROW_GAP;
   }
-  colKeys.forEach((c, i) => heads.push({ kind: 'col', key: c, x: colX(i), y: PAD, width: NODE_W, height: HEAD_H }));
+  colKeys.forEach((c, i) => heads.push({ kind: 'col', key: c, x: colX(i), y: PAD, width: nodeW, height: HEAD_H }));
   return {
     width: colX(colKeys.length) - COL_GAP + PAD,
     height: y - ROW_GAP + PAD,

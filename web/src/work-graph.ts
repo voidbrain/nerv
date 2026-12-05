@@ -1805,7 +1805,16 @@ export class WorkGraphView {
     if (c.kind === 'list')
       return layoutList(nodes, this.graph().edges, this.order(), Math.max(280, this.wrapWidth() - 12));
     if (c.kind === 'matrix')
-      return layoutMatrix(nodes, this.graph().edges, this.order(), c.rows, c.cols, new Set(this.running()));
+      return layoutMatrix(
+        nodes,
+        this.graph().edges,
+        this.order(),
+        c.rows,
+        c.cols,
+        new Set(this.running()),
+        // the wrap's padding and border, and room for a vertical scroll bar that may appear once the cards are in
+        (this.wrapWidth() - 28) / this.zoom(),
+      );
     if (c.kind === 'treemap')
       return layoutTreemap(nodes, Math.max(280, this.wrapWidth() - 12), this.narrow() ? 640 : 560, this.treemapPath());
     return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
