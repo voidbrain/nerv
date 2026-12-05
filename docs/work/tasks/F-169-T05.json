@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-169-T05",
   "parent": "F-169",
-  "title": "Search results: project icon, area, hours and state; matching words marked; hover shows the card",
+  "title": "Search filters the Workshop in place: matching cards and areas, words marked, scopes",
   "goal": "A search result says enough to choose without opening it, and points at its card",
   "status": "planned",
   "acceptance": [
@@ -11,7 +11,8 @@
     "Hovering or focusing a result highlights its card on the graph (the same highlight as hovering the card); scope chips narrow the search to records, steps or areas",
     "When nothing is found, the box offers New record with the query as its title: the owner picks the project, and a draft record goes to that project as one PR behind an approval card; nothing is written without it (no new-item flow exists yet: this step builds the smallest one, and splits it off if it grows past 2 h)",
     "Tests committed failing first; Italian and English; phone width; axe",
-    "Owner 2026-12-05 in chat, more on search: scopes for ID, title and description only (beside records, steps, areas); results shown as small cards (the Workshop card look) in a popover under the box, so the page never moves while searching (\"Searching... pulls up / down the rest of page\"); several IDs in one query, separated by spaces, commas or semicolons, list each of those items"
+    "Owner 2026-12-05 in chat, more on search: scopes for ID, title and description only (beside records, steps, areas); results shown as small cards (the Workshop card look) in a popover under the box, so the page never moves while searching (\"Searching... pulls up / down the rest of page\"); several IDs in one query, separated by spaces, commas or semicolons, list each of those items",
+    "Owner 2026-12-05 in chat, replacing the popover of the line above: \"search, instead of popover, filter directly in tasks / areas area\": typing filters the Workshop's own views (graph, list, tree) and its areas panel to the matching steps, records and areas, the others hidden or dimmed as the area pick does; each match keeps its card (icon, area, hours, state) with the query's words marked; clearing the box restores the view; the page does not jump while results arrive; an item outside the loaded graph is listed under the views with what it is. The popover and the separate result cards are dropped"
   ],
   "dependsOn": [
     "F-169-T01",
@@ -51,6 +52,10 @@
     {
       "pr": 1058,
       "note": "plan"
+    },
+    {
+      "pr": 1064,
+      "note": "search filters in place (owner)"
     }
   ],
   "areas": [

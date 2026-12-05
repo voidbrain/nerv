@@ -108,3 +108,35 @@ export function summaryRows(
     };
   });
 }
+
+/** F-166-T03: each periodic review's procedure, as the harness names it. */
+const PROCEDURES: Record<string, string> = {
+  audit: 'docs/agents/audit.md',
+  maintenance: 'docs/agents/maintenance.md',
+  token: 'docs/agents/rule-review.md',
+  architecture: 'docs/agents/architecture-review.md',
+  skills: 'docs/agents/skills.md',
+};
+
+/**
+ * F-166-T03: Launch on the Summary tab: a `coding.start_job` proposal that runs a review's procedure in its repository,
+ * behind the approval card; the agent commits on the job's branch and stops. Null for an unknown kind or repository.
+ */
+export function reviewJob(
+  repo: string,
+  kind: string,
+): { request: string; tool: 'coding.start_job'; args: { repoId: string; agent: 'claude'; prompt: string } } | null {
+  const procedure = Object.hasOwn(PROCEDURES, kind) ? PROCEDURES[kind] : undefined;
+  if (!procedure || !REPO.test(repo)) return null;
+  return {
+    request: `Run the ${kind} review in ${repo}`,
+    tool: 'coding.start_job',
+    args: {
+      repoId: repo,
+      agent: 'claude',
+      prompt:
+        `Run this repository's periodic ${kind} review: follow ${procedure} and AGENTS.md, write its dated result ` +
+        'document, commit on this branch and stop; do not push or open a pull request.',
+    },
+  };
+}
