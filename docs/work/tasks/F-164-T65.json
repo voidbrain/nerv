@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-164-T65",
+  "parent": "F-164",
+  "title": "The Now lane: hover lights the card, a click opens it, and what is running on it shows",
+  "goal": "A step in the Now lane leads to its card and says what is happening on it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, on the Workshop side column: \"will i have a \\\"done\\\" in the session area?\"; \"active tasks \\\"now\\\" final name will be? running?\"; \"hover on items here should activate in graph area, clicking should open details, what doing actually possibly\"",
+    "Hovering or focusing a Now lane item lights its card in the graph, list and tree exactly as hovering the card does; a click or Enter opens its task panel; Escape returns focus to the item",
+    "Name (assumption, cheap to undo; the owner may rename): the lane keeps \"Now\" (Adesso), the steps pinned to start next; a step with running evidence shows a \"Running\" marker in it with its source and age (a NERV coding job, an open PR, a live claim), from F-164-T05; never a bare \"running\" without evidence",
+    "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-164-T05"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
