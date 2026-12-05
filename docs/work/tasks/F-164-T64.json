@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-164-T64",
+  "parent": "F-164",
+  "title": "One summary line: the longest chain across all projects and what it does not count yet",
+  "goal": "The owner reads one plain sentence instead of \"Flagged gaps: 22 / 0 / 0 / 0\" and \"Critical path: 16.75 h (partial)\"",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"Flagged gaps: 22 / 0 / 0 / 0, Critical path: 16.75 h (partial): explain again. is 'must be clearer' planned?\", then on hearing the two lines are linked: \"so unify\"",
+    "The Workshop's critical path and gaps become one sentence, for example \"Longest chain across all projects: 16.75 h, not counting 22 records with no steps yet\"; each kind of gap named in words only when it is not zero (no steps, no estimate, a prerequisite that names nothing, a broken chain), never as bare numbers separated by slashes",
+    "Each count opens the list of what it counts (the records or steps, each opening the task panel); \"partial\" is never shown alone, the sentence says what is not counted",
+    "With a goal picked, the goal's own line says the same for its chain",
+    "Tests committed failing first; Italian and English; phone width; STYLE-GUIDE tokens only"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": PRN,
+      "note": "plan"
+    }
+  ]
+}
