@@ -744,3 +744,7 @@ Code: B-201-T01 (#981), B-203-T01 (#982), F-164-T07 (#966), F-164-T15 (#978), F-
 Reconciled in the F-169-T05 PR. PRs #989, #1000–#1064 (65) merged with no failing check; Implemented steps stay open for their checks; harness 11.1.0 skipped (template backlog open).
 
 Each PR names itself in its step's `prs` (the draft's "no record" lines read only record files). Code: F-164 Workshop steps (T17–T19, T23, T25–T36, T59), F-166-T02/T03/T06 Summary tab, F-169-T01/T02 search and notes, bug fixes B-204, B-206, B-207, B-209, B-212, B-214–B-218, B-220, B-076-T07. The rest are planning docs. Harness 11.1.0 is not an agent-speed release.
+
+## 2026-12-05 — main `01357c9`
+
+Reconciled in the F-164-T73 PR. PRs #1065–#1100 (35) merged with no failing check; #1065 is named in F-164-T12's step. Implemented steps stay open for their checks; harness 12.0.0 not reconciled here.
