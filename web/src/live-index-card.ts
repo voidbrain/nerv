@@ -112,6 +112,7 @@ function readSideHidden(): boolean {
       </span>
 
       @if (page()) {
+      <div class="li-head">
       <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)" />
       <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
         <button
@@ -158,6 +159,7 @@ function readSideHidden(): boolean {
         >
           {{ t().liTabSummary }}
         </button>
+      </div>
       </div>
 
       @if (tab() === 'graph' || tab() === 'todo') {
@@ -586,11 +588,21 @@ function readSideHidden(): boolean {
       padding: 2px 8px;
       font-size: 12px;
     }
+    /* F-169-T09: the search, its chips and the main tabs share one line on a wide window, and wrap on the phone. */
+    .li-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bx-space-1) var(--bx-space-3);
+      margin-bottom: var(--bx-space-2);
+    }
+    .li-head nerv-live-index-search {
+      flex: 1 1 32rem;
+    }
     .view-tabs {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
+      gap: var(--bx-space-1);
     }
     .tab-btn {
       padding: 4px 10px;
@@ -625,8 +637,8 @@ function readSideHidden(): boolean {
     .wg-filters {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px 12px;
-      margin-bottom: 8px;
+      gap: var(--bx-space-1) var(--bx-space-3);
+      margin-bottom: var(--bx-space-1);
     }
     .wg-field {
       display: grid;
