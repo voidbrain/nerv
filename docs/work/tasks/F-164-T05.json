@@ -6,7 +6,8 @@
   "goal": "The owner sees at a glance what is in progress and by whom",
   "status": "planned",
   "acceptance": [
-    "A marker and label (agent or owner, PR link) on in-progress steps in every view; Italian and English"
+    "A marker and label (agent or owner, PR link) on in-progress steps in every view; Italian and English",
+    "Owner 2026-12-05 in chat: \"will a 'working on this' status on the working cards be useful? updated? honest?\": the marker names its source and age and is shown only from evidence: a NERV coding job running on the step (\"running in NERV, job n, since 10:42\"), an open PR naming it (\"In PR #n\"), or a live claim lease (\"claimed by <session>, renewed 5 min ago\"); an expired lease or a finished job drops it; never a bare \"working on\". A session outside NERV with no claim is not shown, and the legend says so"
   ],
   "dependsOn": [
     "F-164-T03"
@@ -44,6 +45,10 @@
   "prs": [
     {
       "pr": 925,
+      "note": "plan"
+    },
+    {
+      "pr": 0,
       "note": "plan"
     }
   ],
