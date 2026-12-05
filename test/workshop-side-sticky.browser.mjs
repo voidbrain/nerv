@@ -11,7 +11,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 test(
   'the side column stays in view on a wide screen and above the steps on the phone',
@@ -60,7 +60,10 @@ test(
         problems: [],
         areas: Array.from({ length: 30 }, (_, i) => area(i + 1, `a${i + 1}`)),
       }),
-      workshopViews: () => ({ showDone: false, expanded: true, hideOthers: false }),
+      workshopViews: () => ({
+        get: () => ({ showDone: false, expanded: true, hideOthers: false }),
+        save: (v) => v,
+      }),
     });
     const token = 's'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -77,8 +80,9 @@ test(
         await until(`!!document.querySelector('.wg-node-box') && !!${side}`, 30000);
 
         // Wide: after scrolling the page well past the column's start, its top is still in the window.
-        await evaluate(`window.scrollTo(0, ${side}.getBoundingClientRect().top + window.scrollY + 1200)`);
-        await until(`window.scrollY > 600`, 5000);
+        // The steps scroll inside their own view; the page scrolls by what the card adds around them.
+        await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+        await until(`window.scrollY > 300`, 5000);
         const wide = await evaluate(
           `(() => { const r = ${side}.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight, scrolls: ${side}.scrollHeight > ${side}.clientHeight }; })()`,
         );
@@ -86,9 +90,17 @@ test(
         assert.ok(wide.bottom <= wide.h + 1, `the column fits the window: ${JSON.stringify(wide)}`);
         assert.equal(wide.scrolls, true, 'thirty areas scroll inside the column');
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
+        // Text out of view inside the column's own scroll is undecided for axe; textContrast measures it instead.
+        assert.deepEqual(
+          await evaluate(
+            axeRun('nerv-live-index-card', { '.wg-side': 'out of view in its own scroll; measured by textContrast' }),
+          ),
+          { violations: [], undecided: [] },
+          'axe',
+        );
+        assert.deepEqual(await evaluate(textContrast('.wg-side')), [], 'side column text contrast');
 
-        // Phone: one column, the side above the steps, scrolling away with the page.
+        // Phone: one column, the side above the steps, scrolling with the page.
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 800,
@@ -97,8 +109,11 @@ test(
         });
         await evaluate(`window.scrollTo(0, 0)`);
         await until(`${side}.getBoundingClientRect().bottom <= ${steps}.getBoundingClientRect().top`, 5000);
-        await evaluate(`window.scrollTo(0, ${steps}.getBoundingClientRect().top + window.scrollY + 400)`);
-        assert.ok(await evaluate(`${side}.getBoundingClientRect().bottom < 0`), 'on the phone it scrolls away');
+        assert.equal(
+          await evaluate(`getComputedStyle(${side}).position`),
+          'static',
+          'on the phone it scrolls with the page',
+        );
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

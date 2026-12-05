@@ -4,10 +4,11 @@
   "parent": "F-164",
   "title": "The Workshop's side column (areas, order, runway) stays in view while the page scrolls",
   "goal": "Areas and steps on screen together",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04: \"scroll areas together with steps?(is it always possible?)\", then \"y\" to both: a side column that stays in view, and areas that follow the steps",
-    "On a wide screen the side column sticks below the toolbar and scrolls inside itself when taller than the window; on the phone (one column) it keeps its place above the steps; failing browser test first (its top stays in the window after a page scroll); axe clean"
+    "On a wide screen the side column sticks below the toolbar and scrolls inside itself when taller than the window; on the phone (one column) it keeps its place above the steps; failing browser test first (its top stays in the window after a page scroll); axe clean",
+    "2026-12-05, implemented: on a wide screen the side column (.wg-side) is sticky 8 px from the top, at most the window height less 64 px, and scrolls inside itself; at 640 px and below it is static above the steps, as before. The steps already scroll inside their own view, so the page scrolls little; the column no longer stretches the page with a long area list. Test: test/workshop-side-sticky.browser.mjs (committed failing first: the column's top was 1,200 px above the window; refined while making it pass to scroll to the page's end, accept by name the column text out of view in its own scroll for axe and measure it with textContrast, and check the phone column is static rather than scrolled away, as the area strip there is short)"
   ],
   "dependsOn": [],
   "resources": [
