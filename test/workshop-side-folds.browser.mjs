@@ -67,7 +67,7 @@ for (const [language, words] of /** @type {const} */ ([
           },
         ],
       }),
-      liveIndexRunway: () => ({ state: 'ready', runway: [], nothingToDo: [] }),
+      liveIndexRunway: () => ({ state: 'ready', runway: [], nothingToDo: [], unknown: [] }),
     });
     const token = 't'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -89,12 +89,23 @@ for (const [language, words] of /** @type {const} */ ([
 
         // Defaults: Now and Areas open, Done and Runway folded; each says what it lists.
         assert.deepEqual(await evaluate(opens), [true, false, true, false]);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-arrange"] .toggle').getAttribute('aria-expanded')`),
+          'false',
+          'Arrange starts folded',
+        );
+        assert.ok(
+          (await evaluate(
+            `document.querySelector('[data-testid="wg-arrange"] .what')?.textContent.trim().length ?? 0`,
+          )) > 10,
+          'Arrange says what it is for',
+        );
         for (const [id, word] of [
           ['wg-sec-now', words.now],
           ['wg-sec-areas', words.areas],
           ['wg-sec-runway', words.runway],
         ]) {
-          assert.ok((await evaluate(`${sec(id)}.querySelector('summary').textContent`)).includes(word), id);
+          await until(`${sec(id)}.querySelector('summary').textContent.includes(${JSON.stringify(word)})`, 5000);
           assert.ok(
             (await evaluate(`${sec(id)}.querySelector('.what')?.textContent.trim().length ?? 0`)) > 10,
             `${id} says what it lists`,
@@ -113,7 +124,7 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await until(`JSON.stringify(${opens}) === '[true,false,false,true]'`, 5000);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-arrange"] .toggle').getAttribute('aria-pressed')`),
+          await evaluate(`document.querySelector('[data-testid="wg-arrange"] .toggle').getAttribute('aria-expanded')`),
           'true',
           'Arrange stays open',
         );

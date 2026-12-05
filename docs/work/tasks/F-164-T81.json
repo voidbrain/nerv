@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-164-T81",
+  "parent": "F-164",
+  "title": "A Queues section in the side column",
+  "goal": "The side column fits without scrolling",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-164-T69 on 2026-12-05: queues and Parked come with F-164-T12",
+    "Queues lists Queue 1, Queue 2, Parked and Not ranked with their step counts; a click filters the steps view to that queue",
+    "A bx-disclosure fold like the other side column sections, with one line saying what it lists, kept on this device",
+    "Italian and English; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-164-T12",
+    "F-164-T69"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}

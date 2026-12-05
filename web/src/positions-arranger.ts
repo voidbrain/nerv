@@ -13,6 +13,7 @@ import {
 } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
 import { Language } from './language.ts';
+import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import { Session } from './session.ts';
 import { SortableList, type SortableItem } from './sortable-list.ts';
 
@@ -30,9 +31,10 @@ const QUIET_COMMIT_MS = 15 * 60_000;
   imports: [SortableList],
   template: `
     <section class="arrange" data-testid="wg-arrange" [attr.aria-label]="t().wgArrange">
-      <button type="button" class="toggle" [attr.aria-pressed]="open()" (click)="toggle()">
+      <button type="button" class="toggle" [attr.aria-expanded]="open()" (click)="toggle()">
         {{ t().wgArrange }}
       </button>
+      <p class="what">{{ t().wgArrangeWhat }}</p>
       @if (open()) {
         @switch (view()?.state) {
           @case (undefined) {
@@ -210,7 +212,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
     .toggle:focus-visible,
     .actions button:hover,
     .actions button:focus-visible,
-    .toggle[aria-pressed='true'] {
+    .toggle[aria-expanded='true'] {
       border-color: var(--accent);
     }
     .actions button:disabled {
@@ -256,6 +258,11 @@ const QUIET_COMMIT_MS = 15 * 60_000;
       min-width: 0;
       font: inherit;
     }
+    .what {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
     .meta {
       margin: 0;
       color: var(--muted);
@@ -279,7 +286,8 @@ export class PositionsArranger {
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
-  protected readonly open = signal(false);
+  /** F-164-T42: Arrange folds, folded by default; the choice is kept on this device. */
+  protected readonly open = signal(sectionOpen('arrange'));
   protected readonly view = signal<PositionsView | null>(null);
   protected readonly draft = signal<PositionsRequest | null>(null);
   protected readonly state = signal<'idle' | 'saving' | 'waiting' | 'done' | 'error'>('idle');
@@ -300,6 +308,7 @@ export class PositionsArranger {
       if (this.quietTimer !== null) clearTimeout(this.quietTimer);
       if (this.pollTimer !== null) clearInterval(this.pollTimer);
     });
+    if (this.open()) void this.load();
   }
 
   private readonly ready = computed(() => {
@@ -334,6 +343,7 @@ export class PositionsArranger {
 
   protected toggle(): void {
     this.open.update((o) => !o);
+    setSectionOpen('arrange', this.open());
     if (this.open() && !this.view()) void this.load();
   }
 
