@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-164-T63",
+  "parent": "F-164",
+  "title": "Generate a second queue from the order automatically, as a draft to edit",
+  "goal": "Two agents get two independent queues without the owner splitting the order by hand",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"we planned manual multiple queues with the ability to manually decide the next elements in queue. can have a 'generate queue 2'? to do it auto?\"",
+    "A Generate queue N action fills a new queue from the order: in order, the next ready steps that keep the queue rules (F-164-T12: never two jobs in one repository except docs-only steps; a step whose prerequisite is in another queue is skipped, not waited on), until each queue has about the same agent hours ahead; owner steps and Parked steps stay out",
+    "The result is a draft shown \"not yet committed\", edited with the same Move to queue N as a manual queue, and committed as one reorder PR; nothing runs until the owner commits it",
+    "Each choice says why in words (\"different repository\", \"waits on queue 1's F-…\"); tests committed failing first; Italian and English; phone width"
+  ],
+  "dependsOn": [
+    "F-164-T12"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed, on top of F-164-T12's queues and drafts. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1054,
+      "note": "plan"
+    }
+  ]
+}
