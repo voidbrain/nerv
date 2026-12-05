@@ -4,7 +4,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
   input,
   signal,
@@ -14,7 +13,13 @@ import {
 import { RouterLink } from '@angular/router';
 import { liveIndexCharts } from '../../src/live-index-charts.ts';
 import { repoMark } from '../../src/workshop-cards.ts';
-import { liveIndexAgeMinutes, type LiveIndexGraphView, type LiveIndexView } from '../../src/live-index.ts';
+import {
+  liveIndexAgeMinutes,
+  matchesFound,
+  outsideHits,
+  type LiveIndexGraphView,
+  type LiveIndexView,
+} from '../../src/live-index.ts';
 import {
   orderDepsFromGraph,
   reorderOutcome,
@@ -46,7 +51,7 @@ import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
 import { SummaryPanel } from './summary-panel.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
-import { LiveIndexSearch } from './live-index-search.ts';
+import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
@@ -80,6 +85,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     RunwayPanel,
     SummaryPanel,
     LiveIndexSearch,
+    LiveIndexSearchOutside,
     SortableList,
     BxDonutChart,
     BxStackedBarChart,
@@ -95,10 +101,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       </span>
 
       @if (page()) {
-      <nerv-live-index-search [order]="rankedIds()" (open)="openFound($event)" />
-      @if (notInGraph()) {
-        <p class="meta" role="status">{{ notInGraph() }} {{ t().liSearchNotInGraph }} {{ t().wgTabGraph }}</p>
-      }
+      <nerv-live-index-search (found)="onFound($event)" />
       <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
         <button
           type="button"
@@ -246,7 +249,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           <div class="wg-split">
             <div class="wg-side">
               <nerv-areas-panel
-                [view]="areasView()"
+                [view]="shownAreasView()"
                 [now]="now()"
                 [selected]="selectedArea()"
                 (pick)="pickArea($event)"
@@ -269,10 +272,18 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               [skin]="eva() ? 'eva-skill-tree' : 'plain'"
               [order]="rankedIds()"
               [area]="selectedArea()"
+              [found]="foundRefs()"
+              [query]="searchFound()?.query ?? ''"
               [running]="runningSteps()"
               [fill]="true"
             />
           </div>
+          <nerv-live-index-search-outside
+            [hits]="outside()"
+            [query]="searchFound()?.query ?? ''"
+            [repos]="gr.graph.repos"
+            [areas]="areaList()"
+          />
         }
       } @else if (tab() === 'charts') {
         <div role="status" aria-live="polite" data-testid="li-charts-status">
@@ -726,6 +737,31 @@ export class LiveIndexCard implements OnInit {
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
   protected readonly selectedArea = signal('');
+  /** F-169-T05: what the search box found; it filters the views and the areas in place. */
+  protected readonly searchFound = signal<SearchFound | null>(null);
+  protected readonly foundRefs = computed(() => this.searchFound()?.hits.map((h) => h.ref) ?? null);
+  /** The areas panel while searching: the areas found, and those holding a found step or record. */
+  protected readonly shownAreasView = computed(() => {
+    const v = this.areasView();
+    const refs = this.foundRefs();
+    const g = this.graphView();
+    if (!refs || v?.state !== 'ready') return v;
+    const found = new Set(refs);
+    const nodes = g?.state === 'ready' ? g.graph.nodes : [];
+    const held = new Set(nodes.filter((n) => matchesFound(n, found)).map((n) => `${n.repo}:${n.area}`));
+    return { ...v, areas: v.areas.filter((a) => found.has(a.ref) || held.has(a.ref)) };
+  });
+  /** Found items the loaded graph has no card or area for, listed under the views. */
+  protected readonly outside = computed(() => {
+    const f = this.searchFound();
+    const g = this.graphView();
+    if (!f) return [];
+    return outsideHits(
+      f.hits,
+      g?.state === 'ready' ? g.graph.nodes : [],
+      this.areaList().map((a) => a.ref),
+    );
+  });
   protected readonly areaList = computed(() => {
     const v = this.areasView();
     return v?.state === 'ready' ? v.areas : [];
@@ -869,15 +905,6 @@ export class LiveIndexCard implements OnInit {
   });
 
   constructor() {
-    // F-169-T01: the pending result opens once the graph view exists with its cards; only then can it be missing.
-    effect(() => {
-      const ref = this.pendingRef();
-      const view = this.workGraph();
-      const ready = this.graphView()?.state === 'ready';
-      if (!ref || !view || !ready) return;
-      this.pendingRef.set('');
-      if (!view.openRef(ref)) this.notInGraph.set(ref);
-    });
     void this.read();
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
@@ -903,17 +930,10 @@ export class LiveIndexCard implements OnInit {
     if (next === 'summary' && !this.healthView()) void this.readHealth();
   }
 
-  /** F-169-T01: a search result whose step or record has no card in the graph (it names the ref). */
-  protected readonly notInGraph = signal('');
-
-  /** F-169-T01: a search result waiting for the graph's cards (review of #1048: the graph may still be loading). */
-  private readonly pendingRef = signal('');
-
-  /** F-169-T01: a search result opens its step, or its record's first step, in the Workshop's task panel. */
-  protected openFound(ref: string): void {
-    this.notInGraph.set('');
-    this.pendingRef.set(ref);
-    this.switchTab('graph');
+  /** F-169-T05: a search filters the Workshop views, so an answer shows them. */
+  protected onFound(found: SearchFound | null): void {
+    this.searchFound.set(found);
+    if (found && this.tab() !== 'graph') this.switchTab('graph');
   }
 
   /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */

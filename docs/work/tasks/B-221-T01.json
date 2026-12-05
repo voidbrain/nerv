@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-221-T01",
+  "parent": "B-221",
+  "title": "Fix the three failing Workshop browser tests on main",
+  "goal": "The Workshop browser tests pass again",
+  "status": "planned",
+  "acceptance": [
+    "The failures are already committed tests failing on main (test/workshop-page, workshop-layouts, work-graph browser tests): find each cause; fix the code, or update an expectation only where a requirement deliberately changed (F-166-T02 added the Summary tab), naming it",
+    "The three tests pass on the owner's Mac and in CI"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/workshop-page.browser.mjs",
+    "test/workshop-layouts.browser.mjs",
+    "test/work-graph.browser.mjs",
+    "docs/work/records/B-221.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

@@ -10,6 +10,8 @@ import {
   readLiveIndexAnswer,
   readRecordDocumentAnswer,
   readSearchAnswer,
+  SEARCH_FIELDS,
+  SEARCH_KINDS,
   ownerLinkOf,
   readWorkGraphAnswer,
   type LiveIndexRecordView,
@@ -395,9 +397,28 @@ export async function readLiveIndexRecord(
 export async function readLiveIndexSearch(
   options: { home?: string; toolsProcess: () => ProcessClient },
   query: unknown,
+  scope?: unknown,
 ): Promise<LiveIndexSearchView> {
   const q = typeof query === 'string' ? query.trim() : '';
   if (q.length < 2 || q.length > 200) throw new Error('A search needs 2 to 200 characters.');
+  // F-169-T05: a narrowed scope goes to the index; the whole of a list is the default, so an older index still answers
+  const args: Record<string, unknown> = { query: q };
+  const s = (scope ?? {}) as Record<string, unknown>;
+  for (const [key, known] of [
+    ['kinds', SEARCH_KINDS],
+    ['fields', SEARCH_FIELDS],
+  ] as const) {
+    const v = s[key];
+    if (v === undefined) continue;
+    if (
+      !Array.isArray(v) ||
+      !v.length ||
+      new Set(v).size !== v.length ||
+      v.some((x) => !(known as readonly unknown[]).includes(x))
+    )
+      throw new Error(`Search ${key} must be distinct names of: ${known.join(', ')}.`);
+    if (v.length < known.length) args[key] = v;
+  }
   const tools = options.home ? readConfig(options.home).tools : undefined;
   const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
   const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'search');
@@ -410,11 +431,7 @@ export async function readLiveIndexSearch(
     return { state: 'missing', reason: `NERV may not search yet: run nerv tools grant ${LIVE_INDEX_SERVER}/search` };
   const out = (await options
     .toolsProcess()
-    .call(
-      'tools.call',
-      { server: LIVE_INDEX_SERVER, tool: 'search', args: { query: q }, fingerprint: grant.fingerprint },
-      20_000,
-    )
+    .call('tools.call', { server: LIVE_INDEX_SERVER, tool: 'search', args, fingerprint: grant.fingerprint }, 20_000)
     .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
     error?: string;
     structured?: unknown;
