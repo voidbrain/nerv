@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 19 | 4 | 38 | 17 |
+| **This week** | 19 | 4 | 39 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 78 |
+| **Open** | 83 | 79 |
 | **Require Human 🧑** | 21 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 589.25 h agent + 24.75 h owner across 500 open steps of 83 features and 75 other records. 165.5 h of actual effort recorded on 149 steps. Generated from the task files.
+**Remaining effort:** 590.25 h agent + 24.75 h owner across 501 open steps of 83 features and 76 other records. 165.5 h of actual effort recorded on 149 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1551,6 +1551,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
+
+</details>
+
+---
+### <a id="b-223"></a>[🐞 B-223](#top)
+
+**A step to verify still reads as active work: it stays in the Now lane, and its task panel says Available**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-223-T01 — A step to verify leaves the Now lane and its task panel says To verify (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a Workshop screenshot: "nerv:F-164-T59 is to verify, is still in the active tasks, details says Available". F-164-T59 made implemented steps read "to verify" on their cards, but two places were left out: the Now lane (`nowLane` in src/workshop-areas.ts lists every pinned step, so a pinned step stays there once implemented) and the task panel's state word (it prints the graph state, `available`, not "To verify"). |
+| **Reproduce** | Pin a step in Now, mark it implemented: it stays in Now; open it: the panel says Available. |
+| **Check** | B-223-T01: a step to verify leaves the Now lane (or shows there as to verify, never as active), and its task panel says To verify; tests committed failing first; Italian and English. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-223-t01"></a>B-223-T01 — A step to verify leaves the Now lane and its task panel says To verify | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-223.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
 
 </details>
 
