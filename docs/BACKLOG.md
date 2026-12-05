@@ -2618,25 +2618,25 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 ---
 ### <a id="b-238"></a>[🐞 B-238](#top)
 
-**A dependency line stops in mid-air when its other end is far off screen**
+**List view lines: cut off, segmented, wrongly joined and looping**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-238-T01 — List view: cards fixed at the left in two lines, lines in a gutter on the right; a line to an off-screen card ends in a marker (Planned).
+💻 **→** Next: B-238-T01 — List view: lines drawn whole and joined right, in a gutter on the right; cards fixed at the left in two lines (Planned).
 
 | | |
 |---|---|
-| **Issue** | Owner 2026-12-06 in chat, with a screenshot of the List view around cards 266-270: "dep line cut out". An orange dependency line ends abruptly in the empty gutter instead of reaching its card. Likely cause, to confirm with a failing test: since B-217-T01 (#1030) the line canvas covers only what shows plus 400 px each way (seenWindow in web/src/work-graph-layout.ts), so a line whose other end lies outside that window is clipped at the canvas edge. |
-| **Reproduce** | Workshop, List view: scroll to a card whose dependency is more than a screen away; its line ends in the gutter. |
-| **Check** | B-238-T01: a line whose other end is off screen runs to the edge of the view (with a marker that names the far card) instead of stopping mid-gutter; failing test committed first; B-217's frame times kept. |
+| **Issue** | Owner 2026-12-06 in chat, with a screenshot of the List view around cards 266-270: "dep line cut out". An orange dependency line ends abruptly in the empty gutter instead of reaching its card. Owner 2026-12-06: it is a drawing glitch (lines that end on screen, segmented, wrongly joined, looping), not an off-screen end. |
+| **Reproduce** | Workshop, List view, all steps shown: lines near cards 175-177, 250 and 266-271. |
+| **Check** | B-238-T01: every line drawn whole, edge to edge, arrowhead on the target, no gaps or loops; cards fixed at the left in two lines, lines in a right gutter; failing tests committed first; B-217 frame times kept. |
 
 **Steps**
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-238-t01"></a>B-238-T01 — List view: cards fixed at the left in two lines, lines in a gutter on the right; a line to an off-screen card ends in a marker | 3 h | 0 h | 3 h | Planned | workshop-and-planning |
+| 🟡 Medium | <a id="b-238-t01"></a>B-238-T01 — List view: lines drawn whole and joined right, in a gutter on the right; cards fixed at the left in two lines | 3 h | 0 h | 3 h | Planned | workshop-and-planning |
 | 🟡 Medium | **Total** | 3 h | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | |
 
 <details>
@@ -2646,7 +2646,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner screenshot in chat 2026-12-06; [#1128](https://github.com/voidbrain/nerv/pull/1128) |
+| PR / evidence | Owner screenshot in chat 2026-12-06; [#1128](https://github.com/voidbrain/nerv/pull/1128); [#1129](https://github.com/voidbrain/nerv/pull/1129) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
