@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-164-T70",
+  "parent": "F-164",
+  "title": "One compact toolbar: icon buttons, every control in a fixed place",
+  "goal": "A quieter toolbar",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"very noisy, needs all? can use icon buttons, same elements moves\" (screenshots: three rows of text buttons; Dependency and Flow move when Matrix adds Rows and Columns)",
+    "One line: the view picker (Graph, Tree, Kanban, Treemap, List, Timeline) as a menu or icon group; Collapse all, Expand all, Show done, Hide to verify and the line switches as icon toggles with a name (aria-label and tooltip); Chain, Area and Record (what lights up on hover and click, F-164-T32) become icons, not text buttons",
+    "Owner 2026-12-05 in chat, on Chain, Area and Record: \"icon / icons\": three small icon toggles (chain, area, record), one active, each with its name (aria-label and tooltip); no text",
+    "Controls a view does not use are disabled in place, never removed, so nothing moves when the view changes; zoom stays at the right end",
+    "Counters as muted text at the end of the line, not chips; \"shown\" appears only when a filter hides steps (see B-227)",
+    "Bricks first: icon buttons and toggles from Bricks (record a bricks step if one is missing); Italian and English; axe; phone width",
+    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
+  ],
+  "dependsOn": [
+    "F-169-T09"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}

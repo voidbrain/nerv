@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat, with a screenshot of the Workshop header: \"large window, there is space for search and chips in same line\", \"maybe we can compact some space here too\"",
     "On a wide window the search box and its scope chips share one line (the box takes the free width, no label line above it: the placeholder and an accessible label name it); the tabs, the Project · Lane · Area · Goal filters and the flagged-gaps line sit closer, with the gaps from the STYLE-GUIDE spacing scale, so the steps start well above where they do today; on the phone the box and the chips wrap to two lines; the STYLE-GUIDE Workshop lines are updated",
-    "A browser test: at 1440 px the box and the chips have the same top, and the steps view starts higher than before (a measured bound); at 390 px nothing scrolls sideways; Italian and English; axe clean; tests committed failing first"
+    "A browser test: at 1440 px the box and the chips have the same top, and the steps view starts higher than before (a measured bound); at 390 px nothing scrolls sideways; Italian and English; axe clean; tests committed failing first",
+    "2026-12-05: the compact line also holds the three main tabs (Steps, Your turn, Summary); the view toolbar below it is F-164-T70. Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
   ],
   "resources": [
     "src/**",
