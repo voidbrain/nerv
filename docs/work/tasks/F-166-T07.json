@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-166-T07",
+  "parent": "F-166",
+  "title": "Summary as one comparative table, a row per project",
+  "goal": "Projects compared at a glance",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"summary. why single cards instead of a comparative table?\"",
+    "One table (bricks bx-data-table): a row per project; columns harness version, Bricks version (F-166-T11), last audit, open steps, yours, agent runway hours; sortable; reviews below as a second table (F-166-T09, T10); on the phone the table scrolls inside itself or becomes rows",
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

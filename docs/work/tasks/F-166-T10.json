@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-166-T10",
+  "parent": "F-166",
+  "title": "A review result has a checked state: to check, accepted, declined",
+  "goal": "The owner sees which results still need a look",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"also a status for checked, to check? (sort of if i accepted / declined results, it is checked) is it planned?\": not planned before",
+    "Each review with a result shows To check until the owner marks it Accepted or Declined (with an optional note); the mark is stored in NERV per result document and date, so a newer run is To check again; Summary counts the results to check",
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
