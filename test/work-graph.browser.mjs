@@ -567,25 +567,24 @@ test(
         await until(`document.querySelectorAll('nerv-work-graph .wg-node.outside').length === 0`, 10000);
         assert.equal((await evaluate(nodeIds)).length, 4);
 
-        // Goal filter ("time to reach goal").
-        await evaluate(
-          `(() => { const s = document.querySelector('[data-testid="wg-filter-goal"]'); s.value = 'beta:F-002-T01'; s.dispatchEvent(new Event('change')); })()`,
-        );
+        // Goal filter ("time to reach goal"). F-164-T62 (deliberate): the filter is a type-to-search combobox.
+        const goalBox = `document.querySelector('[data-testid="wg-filter-goal"] input[role="combobox"]')`;
+        const goalPick = (/** @type {string} */ v) =>
+          `(() => { const i = ${goalBox}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${JSON.stringify(v)})).click(); })()`;
+        await evaluate(goalPick('beta:F-002-T01'));
         await until(`!!document.querySelector('[data-testid="wg-goal-summary"]')`, 10000);
         assert.match(await evaluate(`document.querySelector('[data-testid="wg-goal-summary"]').innerText`), /2\.5/);
         // B-191: with a goal chosen, the Goal select still lists every step — options come from the unfiltered graph.
         assert.match(
           await evaluate(
-            `[...document.querySelectorAll('[data-testid="wg-filter-goal"] option')].map((o) => o.value).join(',')`,
+            `(() => { const i = ${goalBox}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); const v = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent.trim()).join(','); i.blur(); return v; })()`,
           ),
           /beta:F-003-T01/,
           'another goal stays selectable without clearing first',
         );
 
         // Clear goal filter back to full graph.
-        await evaluate(
-          `(() => { const s = document.querySelector('[data-testid="wg-filter-goal"]'); s.value = ''; s.dispatchEvent(new Event('change')); })()`,
-        );
+        await evaluate(goalPick('None'));
         await until(`!document.querySelector('[data-testid="wg-goal-summary"]')`, 10000);
 
         // Axe check in Simple dark.
