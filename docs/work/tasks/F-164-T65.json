@@ -2,12 +2,12 @@
   "version": 1,
   "id": "F-164-T65",
   "parent": "F-164",
-  "title": "Completion donuts and done hours: Now pins, areas and the situation tree",
+  "title": "Titles on Now pins; completion donuts on areas and active steps; done hours and days on areas",
   "goal": "Each pin, area and tree group shows how much is done, in hours and days, at a glance",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-05 in chat: in the Now section pins show only IDs (\"nerv:F-164-T59\", \"nerv:workshop-and-planning\"), no title; \"can we add here (and where needed …, like situation tree) very little donut for completion? in areas too?\"; areas read \"done 4 · open 66 · 100.75 h\": \"show done hours too? a little table; approx to days (quarter precision) when > 24 h?\"; and \"all tasks in the workshop - graph - situation tree are 0/100 done i think\"",
-    "Now pins show the step's or area's title beside its ID; each pin, area card and situation-tree group shows a small completion donut (done hours over total, the Bricks donut; the share also in words for screen readers)",
+    "Owner 2026-12-05, narrowing: a donut only where a share means something: on areas (Now area pins, area cards, situation-tree area groups: done hours over total) and on active steps (a step a coding job is running on: time spent over its estimate, past 100% said in words); no donut on other step cards, whose state already says it (waiting, blocked, in PR, to verify, done). Now pins show the step's or area's title beside its ID. The share also in words for screen readers; Bricks donut",
     "Areas show a small table: done and open steps, done and remaining hours; hours over 24 also read as days rounded to a quarter (\"4.25 d\", the day length stated once)",
     "Bricks first for the donut; Italian and English; phone; axe; tests committed failing first",
     "Owner 2026-12-05, clarifying \"0/100\": not a fault seen on screen; most areas are expected at about 0% done today, a few higher from landed PRs; the donut shows that honestly (0% reads 0%, never hidden)"
