@@ -15,7 +15,10 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
-const AXE = axeRun('nerv-live-index-card');
+// The implemented step's card is striped; its text contrast on both stripes is measured in workshop-verify.
+const AXE = axeRun('nerv-live-index-card', {
+  '.wg-node-box.waiting': 'striped card, measured in workshop-verify.browser.mjs',
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 const day = (n) =>
   new Date(Date.now() - n * 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
