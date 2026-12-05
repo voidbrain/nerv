@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Workshop filters: Project, Lane, Area and Goal with type-to-search, descriptions included",
   "goal": "Find a project, area or goal by typing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat, on the Project, Lane, Area and Goal dropdowns: \"search in the dropdowns\"; \"search in the dropdowns also in description?\"",
     "The four filters use bx-combobox (bricks:F-018-T02, type-to-filter) instead of plain selects; each option carries its description as the hint (an area's scope, a goal's title, a project's label) and typing matches it too (bricks:F-018-T03)",
-    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width",
+    "2026-12-05 (queue 1 batch 5): built on bx-combobox from Bricks 0.10.0 (the bump is in the same PR); browser test test/workshop-filters.browser.mjs; work-graph.browser.mjs drives the Goal combobox now (deliberate; that file fails on the Mac before this change, B-221-T01)."
   ],
   "dependsOn": [
     "bricks:F-018-T03"
