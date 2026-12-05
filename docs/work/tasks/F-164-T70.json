@@ -12,10 +12,12 @@
     "Controls a view does not use are disabled in place, never removed, so nothing moves when the view changes; zoom stays at the right end",
     "Counters as muted text at the end of the line, not chips; \"shown\" appears only when a filter hides steps (see B-227)",
     "Bricks first: icon buttons and toggles from Bricks (record a bricks step if one is missing); Italian and English; axe; phone width",
-    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
+    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
+    "2026-12-05: Bricks has no icon-only button or icon toggle and none of the toolbar icons; recorded as 🧱 Bricks:F-006-T14 (bricks#110), which this step waits on"
   ],
   "dependsOn": [
-    "F-169-T09"
+    "F-169-T09",
+    "bricks:F-006-T14"
   ],
   "resources": [
     "web/src/live-index-card.ts",
