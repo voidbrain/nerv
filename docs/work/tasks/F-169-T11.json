@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-169-T11",
+  "parent": "F-169",
+  "title": "Search: an Ideas chip, and idea hits that open the idea",
+  "goal": "An idea such as the solar patrol wing is found from the Workshop search",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: searching \"fixed wing\" did not find the fixed-wing idea in 🚦 Coordinator (\"future project in Blueprint. evaluation was run on it\")",
+    "The scope chips gain Ideas (after Areas); an idea hit shows its project icon, title, matching line and the records it names, and opens the idea file; ideas do not filter the steps views (they have no card)",
+    "Italian and English; axe; tests committed failing first"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-169.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "coordinator:F-036-T03"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

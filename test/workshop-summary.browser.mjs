@@ -36,6 +36,9 @@ for (const [language, words] of /** @type {const} */ ([
       behind: 'behind',
       noBricks: 'none',
       gapHelp: 'What one project lacks that the others have',
+      dec2: /\b2 Dec\b/,
+      dec5: /\b5 Dec\b/,
+      december: /December/,
     },
   ],
   [
@@ -51,6 +54,9 @@ for (const [language, words] of /** @type {const} */ ([
       behind: 'indietro',
       noBricks: 'nessuna',
       gapHelp: 'Cosa manca a un progetto che gli altri hanno',
+      dec2: /\b2 dic\b/,
+      dec5: /\b5 dic\b/,
+      december: /dicembre/,
     },
   ],
 ])) {
@@ -153,8 +159,11 @@ for (const [language, words] of /** @type {const} */ ([
         const row = (repo) =>
           `[...${table}.querySelectorAll('tbody tr')].find((r) => r.textContent.includes(${JSON.stringify(repo)}))`;
         const alpha = await evaluate(`${row('Alpha')}.textContent.replace(/\\s+/g, ' ')`);
-        for (const part of ['🅰️ Alpha', '3.5 h', '11.1.0', '2026-12-02', words.overdue])
+        for (const part of ['🅰️ Alpha', '3.5 h', '11.1.0', words.overdue])
           assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        // F-166-T15 (owner 2026-12-05, "format dates (everywhere)"): days read as NERV writes them, never ISO
+        assert.match(alpha, words.dec2, `the last audit as a day: ${alpha}`);
+        assert.doesNotMatch(alpha, /\d{4}-\d{2}-\d{2}/, `no ISO date: ${alpha}`);
         assert.match(await evaluate(`${row('Beta')}.textContent`), /–/, 'a procedure a project does not run reads –');
         // F-166-T11: the Bricks version beside the harness version, marked when behind the newest release
         assert.ok(heads.includes('Bricks'), `a Bricks column: ${heads}`);
@@ -163,7 +172,8 @@ for (const [language, words] of /** @type {const} */ ([
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
-        assert.ok(solution.includes(words.gap) && solution.includes('2026-12-05'), solution);
+        assert.ok(solution.includes(words.gap) && words.dec5.test(solution), solution);
+        assert.doesNotMatch(solution, /\d{4}-\d{2}-\d{2}/, `no ISO date: ${solution}`);
         assert.ok(solution.includes(words.gapHelp), `the solution table says what each check looks for: ${solution}`);
         // F-166-T13: no Charts tab; the Summary shows the charts after the two tables
         assert.equal(
@@ -189,6 +199,18 @@ for (const [language, words] of /** @type {const} */ ([
         assert.ok(
           reviews.includes(words.kind) && reviews.includes(words.help),
           `name and what it looks for: ${reviews}`,
+        );
+        assert.doesNotMatch(
+          await evaluate(
+            `[...${card('alpha')}.querySelectorAll('[aria-hidden="true"]')].map((e) => e.textContent).join(' ')`,
+          ),
+          /\d{4}-\d{2}-\d{2}/,
+          'the reviews show no ISO date',
+        );
+        assert.match(
+          await evaluate(`${card('alpha')}.querySelector('time')?.getAttribute('title') ?? ''`),
+          words.december,
+          'the full date on hover',
         );
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
