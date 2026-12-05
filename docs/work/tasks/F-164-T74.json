@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Treemap colours: by project or by first-level area, with a switch",
   "goal": "Read the treemap at a glance",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"heatmap, maybe can be colored? per project or per internal first level? switch areas and task type?\" (assumption: the Treemap layout; the owner said heatmap)",
     "Boxes are coloured by a switch: Project, Area (the first level inside a project) or Category (the step's task type); a small legend names each colour; colours from the STYLE-GUIDE chart palette tokens, distinguishable in light and dark, never colour alone (the name stays in the box)",
-    "Remembered on this device; Italian and English; axe contrast; tests committed failing first"
+    "Remembered on this device; Italian and English; axe contrast; tests committed failing first",
+    "2026-12-05 (queue 1 batch 5): built Project and Area; Category waits for the step category F-164-T22 serves, so it is F-164-T80 (assumption, cheap to undo). Colours are the area palette tokens the cards already use (the style guide names no separate chart palette). NERV-local interim until bricks:F-017-T14 (F-178)."
   ],
   "dependsOn": [],
   "resources": [
