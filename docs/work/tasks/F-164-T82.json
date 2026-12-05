@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-164-T82",
+  "parent": "F-164",
+  "title": "Your turn as cards, like the step cards, with dependency lines where they help",
+  "goal": "The owner sees which of their steps wait on which, the same way as the agent steps",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, on Your turn: \"since here (Your turn) steps are not always mandatory, can be cards like tasks, dependency arrows if needed\"",
+    "Now, Waiting and Blocked (F-164-T75) show owner steps as the same cards as the Workshop views (area zone, project icon, ID, kind, title, hours and slack); a step that waits on another draws the dependency line between their cards; groups and counts stay",
+    "Built from the Bricks card and graph components (record a Bricks step if one is missing); Italian and English; axe; phone width; failing tests first",
+    "Assumption (cheap to undo): \"not always mandatory\" means the cards can show that a step may wait (its slack); nothing is hidden"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "B-233-T01"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
