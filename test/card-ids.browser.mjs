@@ -42,12 +42,13 @@ test(
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
-        { ...step('coordinator:F-035-T03', LONG), earliestStart: 0 },
+        { ...step('coordinator:F-035-T03', LONG), earliestStart: 0, slack: 10 },
         {
           ...step('gamma-project:F-104-T12', 'Short'),
           state: 'locked',
           earliestStart: 6.5,
           earliestStartAtLeast: true,
+          onCriticalPath: true,
         },
       ],
       edges: [],
@@ -99,8 +100,9 @@ test(
           );
           assert.ok(corner[0] < 16 && corner[1] < 16, JSON.stringify(corner));
           assert.match(await evaluate(`${c}.querySelector('.wg-rank').getAttribute('title')`), /^Rank \d+$/);
-          // The title: two lines at most, its full text as the tooltip; one height for every card of a row.
-          assert.equal(await evaluate(`getComputedStyle(${c}.querySelector('.wg-node-title')).webkitLineClamp`), '2');
+          // The title: three lines at most (F-164-T67, owner 2026-12-05: was two), its full text as the tooltip; one
+          // height for every card of a row.
+          assert.equal(await evaluate(`getComputedStyle(${c}.querySelector('.wg-node-title')).webkitLineClamp`), '3');
           assert.equal(await evaluate(`${c}.querySelector('.wg-node-title').getAttribute('title')`), LONG);
           assert.equal(
             await evaluate(
@@ -116,9 +118,35 @@ test(
           await evaluate(`${card('coordinator:F-035-T03')}.querySelector('.wg-starts').textContent.trim()`),
           'ready',
         );
+        // F-164-T77 (owner 2026-12-05, deliberate): "⏱ 4 h · 9 h before it": the clock named for screen readers, then
+        // the slack ("can wait 10 h") or "critical path".
         assert.equal(
           await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-starts').textContent.trim()`),
-          'after ≥6.5 h',
+          '· ≥6.5 h before it',
+        );
+        assert.equal(
+          await evaluate(
+            `${card('gamma-project:F-104-T12')}.querySelector('.wg-node-meta').textContent.replace(/\\s+/g, ' ').trim()`,
+          ),
+          '⏱ 2h',
+        );
+        assert.equal(
+          await evaluate(
+            `${card('gamma-project:F-104-T12')}.querySelector('.wg-node-meta [role="img"]').getAttribute('aria-label')`,
+          ),
+          'Time',
+        );
+        assert.equal(
+          await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-slack').textContent.trim()`),
+          'critical path',
+        );
+        assert.equal(
+          await evaluate(`${card('coordinator:F-035-T03')}.querySelector('.wg-slack').textContent.trim()`),
+          'can wait 10 h',
+        );
+        assert.match(
+          await evaluate(`${card('coordinator:F-035-T03')}.textContent`),
+          /Can wait 10 h before it delays the longest chain/,
         );
         await evaluate(`${card('gamma-project:F-104-T12')}.click()`);
         await until(`!!document.querySelector('[data-testid="wg-starts"]')`, 10000);
