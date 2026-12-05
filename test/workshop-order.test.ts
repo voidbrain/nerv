@@ -123,17 +123,18 @@ describe('F-164 one order for every view', () => {
       { from: 'beta:F-010-T01', to: 'alpha:F-002-T01', kind: 'dependsOn' },
     ] as never;
     const order = rankNodes(NODES, ORDER).map((r) => r.id);
-    // F-164-T28 changed the requirement (owner 2026-12-03, "Flow a Where a"): rows by dependency depth, the queue order
-    // inside each row, and flow lines next to next in the queue beside the dependency lines.
+    // F-164-T53 changed the requirement (owner 2026-12-04, "Pack rows"; F-164-T28 had rows by dependency depth):
+    // cards fill each row in queue order, a prerequisite in a later rank never pushes its dependent down a row.
     const wide = layoutSituationTree(nodes, edges, order, 3);
-    const at = (id: string) => wide.nodes.find((p) => p.node.id === id)!;
-    const startable = order.filter((id) => !['alpha:F-001-T02', 'alpha:F-002-T01'].includes(id));
     assert.deepEqual(
-      wide.nodes.filter((p) => p.y === at(startable[0]!).y).map((p) => p.node.id),
-      startable,
+      wide.nodes.map((p) => p.node.id),
+      order,
     );
-    assert.ok(at('alpha:F-001-T02').y > at('alpha:F-001-T01').y);
-    assert.ok(at('alpha:F-002-T01').y > at('beta:F-010-T01').y);
+    wide.nodes.forEach((p, i) => {
+      assert.equal(p.rank, i + 1);
+      assert.equal(p.x, wide.nodes[i % 3]!.x);
+      assert.equal(p.y, wide.nodes[Math.floor(i / 3) * 3]!.y);
+    });
     assert.equal(wide.edges.filter((e) => e.kind === 'dependency').length, 2);
     assert.deepEqual(
       wide.edges.filter((e) => e.kind === 'flow').map((e) => [e.from, e.to]),
