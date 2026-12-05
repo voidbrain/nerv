@@ -211,7 +211,6 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           }
         </span>
       </div>
-      }
       <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
         @let c = counts();
         <bx-tag>{{ countText(t().wgCountAll, c.total) }}</bx-tag>
@@ -220,6 +219,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           <bx-tag>{{ countText(t().wgCountSelected, sel) }}</bx-tag>
         }
       </p>
+      }
 
       <div
         #view
@@ -710,7 +710,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       gap: 8px 12px;
       font-size: 12px;
     }
-    /* F-164-T49: the counter line under the toolbar: total, shown, selected. */
+    /* The counter line under the toolbar: total, shown, selected. */
     .wg-counts {
       display: flex;
       flex-wrap: wrap;
