@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 4 | 46 | 17 |
+| **This week** | 20 | 4 | 47 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 86 |
+| **Open** | 84 | 87 |
 | **Require Human 🧑** | 22 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 624.5 h agent + 25 h owner across 531 open steps of 84 features and 83 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 624.75 h agent + 25 h owner across 532 open steps of 84 features and 84 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1776,6 +1776,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Owner chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1089](https://github.com/voidbrain/nerv/pull/1089) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="b-232"></a>[🐞 B-232](#top)
+
+**Hovering a card underlines the other cards' titles, as if they matched a search**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.25 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-232-T01 — Dimmed cards are muted, not underlined like a search match (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat: "when i hover a card, other underlined?" Hovering or focusing a card dims the cards outside its lineage, but a merge joined the dimmed rule to the search-match rule, so they turn bold with an orange underline instead of muted. |
+| **Reproduce** | Workshop, Situation tree: hover any card; the other cards' titles are underlined in orange. |
+| **Check** | B-232-T01: dimmed titles muted, no underline; test/workshop-dim.browser.mjs committed failing first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-232-t01"></a>B-232-T01 — Dimmed cards are muted, not underlined like a search match | 0.25 h | 0 h | 0.25 h | Implemented; verification pending | workshop-and-planning |
+| 🟢 Small | **Total** | 0.25 h | 0 h (0 of 1 steps recorded) | 0.25 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-232.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1096](https://github.com/voidbrain/nerv/pull/1096) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
