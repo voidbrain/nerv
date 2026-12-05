@@ -131,7 +131,7 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       await until(`!!${card('beta:F-010-T01')} && /Hall wiring/.test(${areasText})`, 30000);
       assert.equal(
-        await evaluate(`document.querySelector('label[for="li-search-input"]').textContent.trim()`),
+        await evaluate(`document.querySelector('#li-search-input').getAttribute('aria-label')`),
         'Search across projects',
       );
       const top = await evaluate(graphTop);
