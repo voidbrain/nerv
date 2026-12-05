@@ -353,19 +353,39 @@ export function readRecordDocumentAnswer(value: unknown): RecordDocument | null 
   return { kind: d.kind, format: d.format, text: d.text, truncated: d.truncated, url };
 }
 
-/** F-169-T01: one hit of the coordinator's `search` (coordinator:F-036): an open record or step, by its text. */
+/** F-169-T05: a hit's state in words, as the index's work_graph gives it (coordinator:F-036-T02). */
+export const SEARCH_STATES = ['ready', 'to verify', 'waiting', 'blocked', 'done'] as const;
+export type SearchState = (typeof SEARCH_STATES)[number];
+
+/**
+ * F-169-T01: one hit of the coordinator's `search` (coordinator:F-036): an open record or step, by its text.
+ * F-169-T05: or an area; with the area, remaining hours and state the index gives (null from an older index).
+ */
 export interface SearchHit {
   ref: string;
-  kind: 'record' | 'step';
+  kind: 'record' | 'step' | 'area';
   title: string;
   snippet: string;
+  area: string | null;
+  remainingHours: number | null;
+  state: SearchState | null;
 }
 
 /** The search box's answer: hits, or why it cannot search. */
 export type LiveIndexSearchView =
   { state: 'ready'; hits: SearchHit[]; truncated: boolean; skipped: string[] } | { state: 'missing'; reason: string };
 
+/** F-169-T05: the scope chips: which kinds of item, and which of their fields, a search reads. */
+export const SEARCH_KINDS = ['records', 'steps', 'areas'] as const;
+export const SEARCH_FIELDS = ['id', 'title', 'description'] as const;
+export interface SearchScope {
+  kinds?: (typeof SEARCH_KINDS)[number][];
+  fields?: (typeof SEARCH_FIELDS)[number][];
+}
+
 const SEARCH_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
+const AREA_LABEL = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const AREA_REF = /^[a-z][a-z0-9-]{0,39}:[a-z0-9][a-z0-9-]{0,39}$/;
 
 /** F-169-T01: parses a `search` structured answer; refuses any hit that is not repo:ID with text fields. */
 export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated: boolean; skipped: string[] } {
@@ -374,30 +394,84 @@ export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated
     throw new Error('not a search answer');
   const hits = a.hits.map((h: unknown): SearchHit => {
     const x = h as Record<string, unknown> | null;
+    const hours = x?.remainingHours ?? null;
     if (
       !x ||
       typeof x.ref !== 'string' ||
-      !SEARCH_REF.test(x.ref) ||
-      (x.kind !== 'record' && x.kind !== 'step') ||
+      !(x.kind === 'area' ? AREA_REF : SEARCH_REF).test(x.ref) ||
+      (x.kind !== 'record' && x.kind !== 'step' && x.kind !== 'area') ||
       typeof x.title !== 'string' ||
-      typeof x.snippet !== 'string'
+      typeof x.snippet !== 'string' ||
+      !(x.area == null || (typeof x.area === 'string' && AREA_LABEL.test(x.area))) ||
+      !(hours === null || (typeof hours === 'number' && Number.isFinite(hours) && hours >= 0)) ||
+      !(x.state == null || SEARCH_STATES.includes(x.state as SearchState))
     )
       throw new Error('the index sent a malformed search hit');
-    return { ref: x.ref, kind: x.kind, title: x.title.slice(0, 300), snippet: x.snippet.slice(0, 300) };
+    return {
+      ref: x.ref,
+      kind: x.kind,
+      title: x.title.slice(0, 300),
+      snippet: x.snippet.slice(0, 300),
+      area: (x.area as string | null | undefined) ?? null,
+      remainingHours: hours as number | null,
+      state: (x.state as SearchState | null | undefined) ?? null,
+    };
   });
   const skipped = Array.isArray(a.skipped) ? a.skipped.filter((r): r is string => typeof r === 'string') : [];
   return { hits, truncated: a.truncated === true, skipped };
 }
 
-/** F-169-T01: hits in queue order: a step by its rank, a record by its first ranked step, the rest last by ref. */
-export function orderHits(hits: readonly SearchHit[], order: readonly string[]): SearchHit[] {
-  const pos = new Map<string, number>();
-  order.forEach((id, i) => {
-    if (!pos.has(id)) pos.set(id, i);
-    const record = id.replace(/-T\d{2}$/, '');
-    if (!pos.has(record)) pos.set(record, i);
-  });
-  return [...hits].sort(
-    (a, b) => (pos.get(a.ref) ?? Infinity) - (pos.get(b.ref) ?? Infinity) || a.ref.localeCompare(b.ref),
+/** F-169-T05: a query of IDs only (spaces, commas or semicolons between): the index lists them in that order. */
+export function isIdQuery(query: string): boolean {
+  const tokens = query.split(/[\s,;]+/).filter(Boolean);
+  return tokens.length > 0 && tokens.every((t) => /^(?:[a-z][a-z0-9-]*:)?[BF]-\d+(?:-T\d+)?$/.test(t));
+}
+
+/** F-169-T05: a text in parts, each word of the query (letters or digits, any case) marked where it occurs. */
+export function searchMarks(text: string, query: string): { text: string; mark: boolean }[] {
+  const words = [
+    ...new Set(
+      query
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean),
+    ),
+  ];
+  if (!text) return [];
+  if (!words.length) return [{ text, mark: false }];
+  const escaped = words.sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const out: { text: string; mark: boolean }[] = [];
+  let last = 0;
+  for (const m of text.matchAll(new RegExp(escaped.join('|'), 'giu'))) {
+    if (m.index > last) out.push({ text: text.slice(last, m.index), mark: false });
+    out.push({ text: m[0], mark: true });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last), mark: false });
+  return out;
+}
+
+/** F-169-T05: the search filters the Workshop in place: a step matches when its ID, its record or its area was found. */
+export function matchesFound(
+  node: { id: string; repo: string; parent: string | null; area: string },
+  found: ReadonlySet<string>,
+): boolean {
+  return (
+    found.has(node.id) ||
+    (node.parent !== null && found.has(`${node.repo}:${node.parent}`)) ||
+    found.has(`${node.repo}:${node.area}`)
   );
+}
+
+/** F-169-T05: the hits the loaded graph has no card or area for, listed under the views; in the order they came. */
+export function outsideHits(
+  hits: readonly SearchHit[],
+  nodes: readonly { id: string; repo: string; parent: string | null; area: string }[],
+  areaRefs: readonly string[],
+): SearchHit[] {
+  const placed = new Set([
+    ...nodes.flatMap((n) => [n.id, n.parent ? `${n.repo}:${n.parent}` : n.id, `${n.repo}:${n.area}`]),
+    ...areaRefs,
+  ]);
+  return hits.filter((h) => !placed.has(h.ref));
 }

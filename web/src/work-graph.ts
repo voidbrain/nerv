@@ -27,7 +27,14 @@ import {
   type Seen,
 } from './work-graph-layout.ts';
 import { treeGoals, treeRows } from './work-graph-tree.ts';
-import type { WorkGraphData, WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
+import {
+  isIdQuery,
+  matchesFound,
+  searchMarks,
+  type WorkGraphData,
+  type WorkGraphNode,
+  type WorkGraphNodeState,
+} from '../../src/live-index.ts';
 import { Language } from './language.ts';
 import {
   layoutMatrix,
@@ -254,7 +261,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   <span class="wg-node-id">{{ n.stepId }}</span>
                   <span class="wg-list-record">{{ recordIdOf(n) }}</span>
                   <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
-                  <span class="wg-node-title">{{ n.title }}</span>
+                  <span class="wg-node-title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ n.area }}</span>
                   <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
                 </button>
@@ -304,6 +311,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     [class.dim]="inLineage(r.node.id) === false"
                     [class.needs]="roleOf(r.node.id) === 'needs'"
                     [class.waits]="roleOf(r.node.id) === 'waits'"
+                    [class.outside]="outside(r.node)"
                     [attr.aria-haspopup]="'dialog'"
                     (click)="openNode(r.node.id, $event)"
                     (focus)="focusedId.set(r.node.id)"
@@ -317,7 +325,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                       <span class="wg-sr">{{ t().wgCritical }}</span>
                     }
                     <span class="wg-node-id">{{ r.node.id }}</span>
-                    <span class="wg-node-title" [attr.title]="r.node.title">{{ r.node.title }}</span>
+                    <span class="wg-node-title" [attr.title]="r.node.title">@for (part of titleParts(r.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                     @if (roleOf(r.node.id); as role) {
                       <span class="wg-role" data-testid="wg-role">{{
                         role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
@@ -536,7 +544,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                       <span class="wg-starts" aria-hidden="true">{{ s }}</span>
                     }
                   </span>
-                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">{{ p.node.title }}</span>
+                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }}</span>
                 </button>
               }
@@ -902,6 +910,14 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     /* Outside the focused step's lineage: muted, never faded below the theme's text contrast. */
     .wg-node.dim .wg-node-title,
     .wg-node.dim .wg-node-id,
+    .wg-node-title mark {
+      background: none;
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-color: var(--accent);
+      text-decoration-thickness: 2px;
+    }
     .wg-node.outside .wg-node-title,
     .wg-node.outside .wg-node-id,
     .wg-node.outside .wg-node-meta {
@@ -1367,6 +1383,10 @@ export class WorkGraphView {
   readonly order = input<readonly string[]>([]);
   /** F-164-T36: the picked area ("repo:area"), or '': its cards show their place in it, the others dim or hide. */
   readonly area = input('');
+  /** F-169-T05: the refs the search box found (steps, records, areas), or null: only their cards show. */
+  readonly found = input<readonly string[] | null>(null);
+  /** F-169-T05: the search's words, marked on the cards' titles. */
+  readonly query = input('');
   /** F-164-T29: the steps a NERV coding job is running on ("repo:STEP"), In progress in the Kanban preset. */
   readonly running = input<readonly string[]>([]);
   /** F-164-T30: on the Workshop page the view fills the window below the page bar and scrolls inside. */
@@ -1385,7 +1405,9 @@ export class WorkGraphView {
   protected readonly shown = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     const nodes = (
-      this.area() && this.views().hideOthers ? this.graph().nodes.filter((n) => !this.outside(n)) : this.graph().nodes
+      (this.area() && this.views().hideOthers) || this.found()
+        ? this.graph().nodes.filter((n) => !this.outside(n))
+        : this.graph().nodes
     ).filter((n) => !this.hideVerify() || !toVerify(n));
     const ordered = [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
@@ -1467,7 +1489,7 @@ export class WorkGraphView {
   private readonly openOwnerSteps = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     return this.graph()
-      .nodes.filter((n) => n.ownerKind && n.state !== 'done' && !(this.area() && this.outside(n)))
+      .nodes.filter((n) => n.ownerKind && n.state !== 'done' && !this.outside(n))
       .sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
   });
   protected readonly listKinds = computed(() => [...new Set(this.openOwnerSteps().map((n) => n.ownerKind!))].sort());
@@ -1478,8 +1500,19 @@ export class WorkGraphView {
   protected readonly ownerLink = signal('');
   protected readonly rankOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
   protected readonly areaPos = computed(() => areaPositions(this.order(), this.graph().nodes, this.area()));
-  protected outside(n: { repo: string; area: string }): boolean {
-    return !!this.area() && `${n.repo}:${n.area}` !== this.area();
+  protected outside(n: WorkGraphNode): boolean {
+    const found = this.foundSet();
+    return (!!this.area() && `${n.repo}:${n.area}` !== this.area()) || (!!found && !matchesFound(n, found));
+  }
+  /** F-169-T05: the refs the search found, or null when nothing is searched. */
+  private readonly foundSet = computed(() => {
+    const f = this.found();
+    return f ? new Set(f) : null;
+  });
+  /** F-169-T05: a card title in parts, the query's words marked; one plain part when nothing is searched. */
+  protected titleParts(title: string): { text: string; mark: boolean }[] {
+    const q = this.query();
+    return q && this.found() && !isIdQuery(q) ? searchMarks(title, q) : [{ text: title, mark: false }];
   }
   protected readonly goals = computed(() => treeGoals(this.graph().nodes, this.graph().criticalPath, this.rankOf()));
   protected readonly goal = linkedSignal<string[], string>({
@@ -1737,19 +1770,6 @@ export class WorkGraphView {
   protected openNode(id: string, ev: Event): void {
     this.opener = ev.currentTarget as HTMLElement | null;
     this.selectNode(id);
-  }
-
-  /** F-169-T01: opens a step, or a record's first step in queue order; false when the graph has neither. */
-  openRef(ref: string): boolean {
-    const pos = new Map(this.order().map((id, i) => [id, i]));
-    const rank = (n: WorkGraphNode) => (n.state === 'done' ? 1e6 : 0) + (pos.get(n.id) ?? 1e5);
-    const node =
-      this.graph().nodes.find((n) => n.id === ref) ??
-      this.graph()
-        .nodes.filter((n) => `${n.repo}:${n.parent}` === ref)
-        .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))[0];
-    if (node) this.selectNode(node.id);
-    return Boolean(node);
   }
 
   /** Opens a step's panel; F-164-T31: the runway panel opens a block's step here too. */
