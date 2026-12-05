@@ -30,6 +30,8 @@ for (const [language, words] of /** @type {const} */ ([
       audit: 'Health check',
       help: "Whether the project's rules and checks still catch what they should",
       gap: 'Gap review',
+      behind: 'behind',
+      noBricks: 'none',
       gapHelp: 'What one project lacks that the others have',
     },
   ],
@@ -43,6 +45,8 @@ for (const [language, words] of /** @type {const} */ ([
       audit: 'Controllo generale',
       help: 'Se regole e controlli del progetto colgono ancora ciò che devono',
       gap: 'Revisione delle lacune',
+      behind: 'indietro',
+      noBricks: 'nessuna',
       gapHelp: 'Cosa manca a un progetto che gli altri hanno',
     },
   ],
@@ -95,6 +99,8 @@ for (const [language, words] of /** @type {const} */ ([
           {
             repo: 'alpha',
             harnessVersion: '11.1.0',
+            bricksVersion: '0.9.2',
+            latestBricks: '0.10.0',
             lastAudit: '2026-12-02',
             reviews: [
               { kind: 'audit', last: '2026-12-02', days: 7, due: '2026-12-09', overdue: false },
@@ -107,6 +113,8 @@ for (const [language, words] of /** @type {const} */ ([
           {
             repo: 'beta',
             harnessVersion: null,
+            bricksVersion: null,
+            latestBricks: '0.10.0',
             lastAudit: null,
             reviews: [{ kind: 'audit', last: null, days: 7, due: null, overdue: true }],
           },
@@ -145,6 +153,10 @@ for (const [language, words] of /** @type {const} */ ([
         for (const part of ['🅰️ Alpha', '3.5 h', '11.1.0', '2026-12-02', words.overdue])
           assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
         assert.match(await evaluate(`${row('Beta')}.textContent`), /–/, 'a procedure a project does not run reads –');
+        // F-166-T11: the Bricks version beside the harness version, marked when behind the newest release
+        assert.ok(heads.includes('Bricks'), `a Bricks column: ${heads}`);
+        assert.ok(alpha.includes(`0.9.2 · ${words.behind} 0.10.0`), `alpha is behind: ${alpha}`);
+        assert.ok((await evaluate(`${row('Beta')}.textContent`)).includes(words.noBricks), 'beta uses no Bricks');
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
