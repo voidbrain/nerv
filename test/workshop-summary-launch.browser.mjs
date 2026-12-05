@@ -22,7 +22,6 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Summary',
       overdue: 'overdue',
-      open: 'Open steps',
       kind: 'Maintenance',
       result: 'Open result',
       close: 'Close',
@@ -35,7 +34,6 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Riepilogo',
       overdue: 'in ritardo',
-      open: 'Passi aperti',
       kind: 'Manutenzione',
       result: 'Apri risultato',
       close: 'Chiudi',
@@ -137,9 +135,13 @@ for (const [language, words] of /** @type {const} */ ([
           10000,
         );
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-        await until(`!!${card('beta')}`, 10000);
+        // F-166-T07 (deliberate, owner 2026-12-05): the numbers moved to one table; a project's reviews open when chosen
+        const choose = `[...document.querySelectorAll('[data-testid="li-summary-projects"] tbody tr')].find((r) => r.textContent.includes('Alpha'))?.querySelector('button')`;
+        await until(`!!${choose}`, 10000);
+        await evaluate(`${choose}.click()`);
+        await until(`!!${card('alpha')}`, 10000);
         const alpha = await evaluate(`${card('alpha')}.textContent.replace(/\\s+/g, ' ')`);
-        for (const part of ['🅰️ Alpha', words.open, '2 (1', '3.5 h', '11.1.0', '2026-12-02', words.kind, '2026-11-27'])
+        for (const part of ['🅰️ Alpha', words.kind, '2026-11-27'])
           assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),

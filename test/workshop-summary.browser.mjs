@@ -1,7 +1,9 @@
 // @ts-check
-// F-166-T02: the Workshop's Summary tab, in Chrome (run `npm run build` first): one card per project with its label,
-// open steps (yours among them), agent runway, harness version and last audit, then its periodic reviews with last
-// and next run, an overdue one said in words; Italian and English; axe clean; phone width. Neutral invented data.
+// F-166-T02, F-166-T07: the Workshop's Summary tab, in Chrome (run `npm run build` first): one table with a row per
+// project (label, open steps, yours, agent runway, harness version, last audit, then a column per procedure: those every
+// project runs first, those only some run after, marked), a solution-wide table, and a chosen project's reviews with
+// last and next run, an overdue one said in words; Italian and English; axe clean; phone width. Neutral invented data.
+// F-166-T07 (deliberate, owner 2026-12-05): one comparative table replaces the card per project.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -17,8 +19,17 @@ const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { tab: 'Summary', overdue: 'overdue', open: 'Open steps', kind: 'Maintenance' }],
-  ['it', { tab: 'Riepilogo', overdue: 'in ritardo', open: 'Passi aperti', kind: 'Manutenzione' }],
+  ['en', { tab: 'Summary', overdue: 'overdue', open: 'Open steps', kind: 'Maintenance', gap: 'Gap review' }],
+  [
+    'it',
+    {
+      tab: 'Riepilogo',
+      overdue: 'in ritardo',
+      open: 'Passi aperti',
+      kind: 'Manutenzione',
+      gap: 'Revisione delle lacune',
+    },
+  ],
 ])) {
   test(`the Summary tab shows each project's numbers and reviews (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-summary-web-'));
@@ -73,9 +84,18 @@ for (const [language, words] of /** @type {const} */ ([
               { kind: 'audit', last: '2026-12-02', days: 7, due: '2026-12-09', overdue: false },
               { kind: 'maintenance', last: '2026-11-20', days: 7, due: '2026-11-27', overdue: true },
             ],
+            activities: [
+              { kind: 'ci', trigger: 'event', last: '2026-12-01', next: null, state: 'overdue', evidence: null },
+            ],
           },
-          { repo: 'beta', harnessVersion: null, lastAudit: null, reviews: [] },
+          {
+            repo: 'beta',
+            harnessVersion: null,
+            lastAudit: null,
+            reviews: [{ kind: 'audit', last: null, days: 7, due: null, overdue: true }],
+          },
         ],
+        solution: [{ kind: 'gap-review', last: '2026-12-05', next: null, state: 'due', evidence: null, gaps: 2 }],
       }),
     });
     const token = 's'.repeat(32);
@@ -96,16 +116,32 @@ for (const [language, words] of /** @type {const} */ ([
           10000,
         );
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-        await until(`!!${card('beta')}`, 10000);
-        const alpha = await evaluate(`${card('alpha')}.textContent.replace(/\\s+/g, ' ')`);
-        for (const part of ['🅰️ Alpha', words.open, '2 (1', '3.5 h', '11.1.0', '2026-12-02', words.kind, '2026-11-27'])
+        const table = `document.querySelector('[data-testid="li-summary-projects"]')`;
+        await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
+        const heads = await evaluate(`[...${table}.querySelectorAll('th')].map((h) => h.textContent.trim())`);
+        assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
+        const shared = heads.indexOf('Audit');
+        const some = heads.findIndex((h) => h.endsWith('*'));
+        assert.ok(shared > 0 && some > shared, `the shared procedure before the project-only one, marked: ${heads}`);
+        const row = (repo) =>
+          `[...${table}.querySelectorAll('tbody tr')].find((r) => r.textContent.includes(${JSON.stringify(repo)}))`;
+        const alpha = await evaluate(`${row('Alpha')}.textContent.replace(/\s+/g, ' ')`);
+        for (const part of ['🅰️ Alpha', '3.5 h', '11.1.0', '2026-12-02', words.overdue])
           assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        assert.match(await evaluate(`${row('Beta')}.textContent`), /–/, 'a procedure a project does not run reads –');
+        const solution = await evaluate(
+          `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\s+/g, ' ')`,
+        );
+        assert.ok(solution.includes(words.gap) && solution.includes('2026-12-05'), solution);
+        // choosing a project opens its reviews below the tables
+        await evaluate(`${row('Alpha')}.querySelector('button').click()`);
+        await until(`!!${card('alpha')}`, 10000);
+        assert.ok((await evaluate(`${card('alpha')}.textContent`)).includes(words.kind));
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
           words.overdue,
           'an overdue review is said in words',
         );
-        assert.match(await evaluate(`${card('beta')}.textContent`), /Beta/);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
         await page('Emulation.setDeviceMetricsOverride', {
