@@ -12,7 +12,7 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexGaps } from '../src/runtime-tools.ts';
-import { readGapAnswer } from '../src/workshop-gaps.ts';
+import { gapKey, readGapAnswer } from '../src/workshop-gaps.ts';
 
 const TOOL = {
   name: 'gap_review',
@@ -65,8 +65,9 @@ describe('F-166-T05 gap_review answers are read only in the contract shape', () 
   it('reads each proposal with the repository its proposal names, and refuses malformed answers', () => {
     assert.deepEqual(readGapAnswer({ version: 1, gaps: GAPS, notServed: NOT_SERVED }), {
       gaps: [
-        { ...GAPS[0], owner: 'beta' },
-        { ...GAPS[1], owner: 'gamma' },
+        // F-166-T17 (deliberate, owner 2026-12-05): each proposal carries its key for the owner's Accept or Decline
+        { ...GAPS[0], owner: 'beta', key: gapKey(GAPS[0]) },
+        { ...GAPS[1], owner: 'gamma', key: gapKey(GAPS[1]) },
       ],
       notServed: NOT_SERVED,
     });
