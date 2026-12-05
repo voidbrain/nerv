@@ -1,8 +1,9 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { summaryRows, type LiveIndexHealthView } from '../../src/workshop-health.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
+import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
@@ -101,6 +102,46 @@ const underCard = (html: string): string =>
         </article>
       }
     </section>
+    <section class="gaps" data-testid="li-summary-gaps" aria-labelledby="li-summary-gaps-title">
+      <h3 id="li-summary-gaps-title" class="name">{{ t().smGaps }}</h3>
+      @switch (gaps()?.state) {
+        @case (undefined) {
+          <p class="meta">{{ t().wgLoading }}</p>
+        }
+        @case ('not-set-up') {
+          <p class="meta">{{ t().liNotSetUp }}</p>
+          <pre><code>{{ gapCommands() }}</code></pre>
+        }
+        @case ('failed') {
+          <p class="warn">{{ t().liFailed }} {{ gapReason() }}</p>
+        }
+      }
+      @if (gapRows(); as list) {
+        @if (list.length) {
+          <ul class="gap-list">
+            @for (g of list; track g.kind + g.where) {
+              <li class="gap" data-testid="li-summary-gap">
+                <div class="gap-head">
+                  <strong>{{ g.kind }}</strong>
+                  @if (g.where.includes(':')) {
+                    <button type="button" class="open" data-testid="li-summary-gap-where" (click)="open.emit(g.where)">
+                      {{ g.where }}
+                    </button>
+                  } @else {
+                    <span>{{ g.where }}</span>
+                  }
+                  <span class="meta">{{ g.owner }}</span>
+                </div>
+                <p class="meta">{{ g.evidence }}</p>
+                <p><span class="meta">{{ t().smProposal }}:</span> {{ g.proposal }}</p>
+              </li>
+            }
+          </ul>
+        } @else if (gaps()?.state === 'ready') {
+          <p class="meta">{{ t().smNoGaps }}</p>
+        }
+      }
+    </section>
   `,
   styles: `
     :host {
@@ -162,6 +203,37 @@ const underCard = (html: string): string =>
       color: var(--text);
       min-width: 7em;
     }
+    .gaps {
+      display: grid;
+      gap: 6px;
+      margin-top: 12px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .gap-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 6px;
+    }
+    .gap {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--panel2);
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .gap p {
+      margin: 2px 0 0;
+    }
+    .gap-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      align-items: baseline;
+    }
     .open {
       font: inherit;
       font-size: 0.8rem;
@@ -205,6 +277,9 @@ export class SummaryPanel {
   readonly runway = input<LiveIndexRunwayView | null>(null);
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   readonly repos = input<readonly RepoName[]>([]);
+  /** F-166-T05: the coordinator's gap review; a gap's record or step opens in the Workshop's task panel. */
+  readonly gaps = input<LiveIndexGapsView | null>(null);
+  readonly open = output<string>();
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
@@ -237,6 +312,20 @@ export class SummaryPanel {
     if (v?.state !== 'ready') return [];
     const r = this.runway();
     return summaryRows(v.projects, r?.state === 'ready' ? r.runway : [], this.nodes(), this.repos());
+  });
+  protected readonly gapRows = computed(() => {
+    const v = this.gaps();
+    if (v?.state !== 'ready') return null;
+    const names = new Map(this.repos().map((r) => [r.id, (r.emoji ? r.emoji + ' ' : '') + r.label]));
+    return v.gaps.map((g) => ({ ...g, owner: names.get(g.repo) ?? g.repo }));
+  });
+  protected readonly gapCommands = computed(() => {
+    const v = this.gaps();
+    return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
+  });
+  protected readonly gapReason = computed(() => {
+    const v = this.gaps();
+    return v?.state === 'failed' ? v.reason : '';
   });
   protected readonly commands = computed(() => {
     const v = this.view();
