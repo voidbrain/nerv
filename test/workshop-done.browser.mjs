@@ -66,7 +66,8 @@ for (const [language, words] of /** @type {const} */ ([
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-    const toggle = `document.querySelector('[data-testid="wg-done-toggle"]')`;
+    const toggle = `document.querySelector('[data-testid="wg-done"] summary')`;
+    const open = `document.querySelector('[data-testid="wg-done"] details').open`;
     const rows = `[...document.querySelectorAll('[data-testid="wg-done"] [data-testid="wg-done-item"]')]`;
     const login = async () =>
       (
@@ -80,13 +81,12 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`!!${toggle}`, 30000);
 
         // Collapsed by default, with its count.
-        assert.equal(await evaluate(`${toggle}.getAttribute('aria-expanded')`), 'false');
+        assert.equal(await evaluate(open), false);
         assert.match(await evaluate(`${toggle}.textContent`), new RegExp(`${words.done}.*2`));
-        assert.equal(await evaluate(`${rows}.length`), 0);
 
         // Open: newest first, icon, ID, title and day; implemented reads "to verify"; nine days ago is not listed.
         await evaluate(`${toggle}.click()`);
-        await until(`${rows}.length === 2`, 5000);
+        await until(`${open} && ${rows}.length === 2`, 5000);
         const texts = await evaluate(`${rows}.map((r) => r.textContent.replace(/\\s+/g, ' ').trim())`);
         assert.match(texts[0], /🚦/);
         assert.match(texts[0], /alpha:F-001-T02/);
