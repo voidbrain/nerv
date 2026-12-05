@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-166-T16",
+  "parent": "F-166",
+  "title": "Solution-wide checks: the same marks and panel",
+  "goal": "Once-per-solution checks read like the projects",
+  "status": "planned",
+  "acceptance": [
+    "The solution-wide table of F-166-T07 (cross-project audit, gap review, suitable models) uses the marks and the in-place panel of F-166-T14; a check not served yet reads ? with \"not served yet\" on hover",
+    "Italian and English; axe; tests committed failing first",
+    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "F-166-T14"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
