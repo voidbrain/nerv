@@ -10,7 +10,8 @@
     "Each result shows the project icon (repo name for screen readers), area, remaining hours and state in words (ready, waiting, blocked, to verify), from coordinator:F-036-T02's hits; the words of the query are marked in the title and snippet (<mark>, not colour alone)",
     "Hovering or focusing a result highlights its card on the graph (the same highlight as hovering the card); scope chips narrow the search to records, steps or areas",
     "When nothing is found, the box offers New record with the query as its title: the owner picks the project, and a draft record goes to that project as one PR behind an approval card; nothing is written without it (no new-item flow exists yet: this step builds the smallest one, and splits it off if it grows past 2 h)",
-    "Tests committed failing first; Italian and English; phone width; axe"
+    "Tests committed failing first; Italian and English; phone width; axe",
+    "Owner 2026-12-05 in chat, more on search: scopes for ID, title and description only (beside records, steps, areas); results shown as small cards (the Workshop card look) in a popover under the box, so the page never moves while searching (\"Searching... pulls up / down the rest of page\"); several IDs in one query, separated by spaces, commas or semicolons, list each of those items"
   ],
   "dependsOn": [
     "F-169-T01",

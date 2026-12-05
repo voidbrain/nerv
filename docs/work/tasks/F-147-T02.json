@@ -7,11 +7,13 @@
   "status": "planned",
   "acceptance": [
     "On NERV-01 after the update, with the index running (coordinator:F-024-T07), type in chat: `cosa aspetta me?` Expected: a card titled in Italian listing the owner steps waiting on you, each with a link to its source file and the index's snapshot time, and a link that opens the index screen. Then type `cosa blocca coordinator:F-024?` Expected: a card listing the steps whose dependsOn names it, or a line saying there are none",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-05, agent run on NERV-01 (`nerv chat \"cosa aspetta me?\"`, sortie 9a70733a): refused: the plan read reminders.list and approvals.list first, then coordinator.waiting_on_me was sent to EVA-03 because the conversation was tainted (B-175). The check waits for B-175-T06 (opting a read grant into tainted conversations), then is run again"
   ],
   "dependsOn": [
     "F-147-T01",
-    "coordinator:F-024-T07"
+    "coordinator:F-024-T07",
+    "B-175-T06"
   ],
   "resources": [
     "docs/work/records/F-147.md"
