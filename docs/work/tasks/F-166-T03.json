@@ -4,9 +4,10 @@
   "parent": "F-166",
   "title": "Launch a procedure as a coding job",
   "goal": "An overdue procedure starts from one button",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "\"Launch\" proposes a coding.start_job (F-090-T07) with the procedure's prompt in that repository, behind the Blue card; the result lands in the inbox and the row updates"
+    "\"Launch\" proposes a coding.start_job (F-090-T07) with the procedure's prompt in that repository, behind the Blue card; the result lands in the inbox and the row updates",
+    "2026-12-05, implemented: each review on the Summary tab with a known procedure (audit, maintenance, token in rule-review.md, architecture, skills) shows Launch, which posts a coding.start_job proposal (Claude, a prompt that names the procedure, commits on the job's branch and stops, no push) to /api/actions, so the approval card decides; the row then says the card waits, or why it was refused (a repository outside codingRepos is refused before the card). The job's result reaches the inbox as every coding job's does; the row's dates change when the index reads the merged result. Tests: test/review-launch.test.ts and test/workshop-summary-launch.browser.mjs (Italian and English, the proposal that reaches the gate, axe), committed failing first"
   ],
   "dependsOn": [
     "F-166-T02",
@@ -46,6 +47,10 @@
     {
       "pr": 929,
       "note": "plan"
+    },
+    {
+      "pr": 1062,
+      "note": "implemented"
     }
   ],
   "areas": [
