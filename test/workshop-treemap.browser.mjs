@@ -15,6 +15,10 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
+// The step in an open PR is a striped card; its text contrast on both stripes is measured in workshop-verify.
+const AXE_STEPS = axeRun('nerv-live-index-card', {
+  '.wg-node-box.waiting': 'striped card, measured in workshop-verify.browser.mjs',
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -114,7 +118,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
           await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
           await evaluate(`document.activeElement?.blur()`);
-          assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the steps');
+          assert.deepEqual(await evaluate(AXE_STEPS), NO_FINDINGS, 'axe on the steps');
 
           // The breadcrumb goes back a level, or to all projects.
           await evaluate(`document.querySelectorAll('[data-testid="wg-tm-crumb"]')[1].click()`);
