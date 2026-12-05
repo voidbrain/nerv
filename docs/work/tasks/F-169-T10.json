@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-169-T10",
+  "parent": "F-169",
+  "title": "Workshop top: one header line, filters beside the search, the gap line folded into one muted line",
+  "goal": "The steps view starts near the top of the window",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, with a screenshot of the Workshop top: \"Snapshot age: 0 min · Open the index screen (on this machine) · Refresh can go in the header\"; \"16.75 h, not counting 22 records with no steps yet [22] what is this?\"; \"steps, your turn summary can go close to work across projects\"; \"search and filters can go one line\"; \"chart cannot start mid page\"",
+    "Page header: one line holds NERV Workshop, Connected · live, snapshot age, the index-screen link, Refresh (icon button with a name), Simple view, Old dashboard and the language/theme/mode/colour pickers; \"Back to the dashboard\" joins that line; no empty lines above the panel",
+    "The Steps, Your turn, Order and Summary tabs sit on the \"Work across projects\" title line",
+    "On a wide window the search box, its scope chips and the Project, Lane, Area and Goal filters share one line (the filters as compact pickers with their name as placeholder and accessible label); on the phone they wrap",
+    "The longest-chain and records-with-no-steps lines become one muted line that says what it means, e.g. \"Longest chain 16.75 h · 22 records have no steps yet, so their time is not counted\", with the 22 as a link that lists them; or it moves into Summary if the owner prefers (cheap to undo; state the choice in the PR)",
+    "A browser test at 1440 px: the steps view starts within the top quarter of the window; at 390 px nothing scrolls sideways; Italian and English; axe clean; tests committed failing first",
+    "The view toolbar (Graph, Tree, Collapse all...) is F-164-T70, not this step"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-169.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "F-169-T09"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
