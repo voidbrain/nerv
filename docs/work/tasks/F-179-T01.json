@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-179-T01",
+  "parent": "F-179",
+  "title": "The update card and the chronicle list the merged PRs and steps that enter",
+  "goal": "The owner knows what an update brings before approving it, and can read it again afterwards",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"possible to add 'release notes' when nerv update? to know what entered?\"",
+    "The lifecycle update reads the first-parent merges between the installed commit and the candidate (git, no network beyond the fetch it already does) and lists each PR number, title and the backlog IDs it names, newest first; the approval card shows the list (long lists folded after 10), and the result is kept in the chronicle so it can be read after the update",
+    "Words for an empty or unreadable range, never an empty card; Italian and English; tests on a fixture repository committed failing first"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-179.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1060,
+      "note": "plan"
+    }
+  ]
+}
