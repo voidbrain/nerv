@@ -735,6 +735,21 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposePositions(await body(req, 80000)));
+      } else if (path === '/api/live-index/notes') {
+        // F-169-T02: the owner's notes on steps: saved at once, shown on the cards.
+        if (!store.stepNotes) {
+          reply(404, { error: 'Notes unavailable.' });
+          return;
+        }
+        const notes = store.stepNotes();
+        if (req.method === 'DELETE') {
+          if ([...url.searchParams.keys()].some((k) => k !== 'ref')) throw new Error('Unknown notes query.');
+          notes.drop(url.searchParams.get('ref'));
+          reply(200, { notes: notes.list() });
+        } else if (url.search) throw new Error('Unknown notes query.');
+        else if (req.method === 'GET') reply(200, { notes: notes.list() });
+        else if (req.method === 'PUT') reply(200, { note: notes.save(await body(req, 8000)) });
+        else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/positions/draft') {
         // F-164-T26: the positions draft: saved at once, kept across reloads and devices, dropped after commit.
         if (url.search) throw new Error('Unknown positions draft query.');
