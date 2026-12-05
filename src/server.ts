@@ -785,6 +785,17 @@ export function makeServer(
         else if (req.method === 'GET') reply(200, { notes: notes.list() });
         else if (req.method === 'PUT') reply(200, { note: notes.save(await body(req, 8000)) });
         else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/review-marks') {
+        // F-166-T10: the owner's Accepted or Declined on a review result, kept per result document and run day.
+        if (url.search) throw new Error('Unknown review marks query.');
+        if (!store.reviewMarks) {
+          reply(404, { error: 'Review marks unavailable.' });
+          return;
+        }
+        const marks = store.reviewMarks();
+        if (req.method === 'GET') reply(200, { marks: marks.list() });
+        else if (req.method === 'PUT') reply(200, { mark: marks.save(await body(req, 4000)) });
+        else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/positions/draft') {
         // F-164-T26: the positions draft: saved at once, kept across reloads and devices, dropped after commit.
         if (url.search) throw new Error('Unknown positions draft query.');

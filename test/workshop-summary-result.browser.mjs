@@ -1,4 +1,5 @@
 // @ts-check
+// F-166-T10: a result reads To check until the owner accepts or declines it in the dialog; the Summary counts them.
 // F-166-T08: Open result opens a large dialog over the page; Escape or Close closes it.
 // F-166-T06 (from the F-166-T02 test): Open result on the Summary tab, in Chrome (run `npm run build` first): one card per project with its label,
 // open steps (yours among them), agent runway, harness version and last audit, then its periodic reviews with last
@@ -26,6 +27,11 @@ for (const [language, words] of /** @type {const} */ ([
       kind: 'Keep the rules working', // F-166-T09 (deliberate): reviews named by what they do
       result: 'Open result',
       close: 'Close',
+      toCheck: 'To check',
+      count: 'Results to check: 1',
+      none: 'Results to check: 0',
+      accept: 'Accept',
+      accepted: 'Accepted',
     },
   ],
   [
@@ -36,6 +42,11 @@ for (const [language, words] of /** @type {const} */ ([
       kind: 'Regole in ordine',
       result: 'Apri risultato',
       close: 'Chiudi',
+      toCheck: 'Da controllare',
+      count: 'Risultati da controllare: 1',
+      none: 'Risultati da controllare: 0',
+      accept: 'Accetta',
+      accepted: 'Accettato',
     },
   ],
 ])) {
@@ -139,6 +150,10 @@ for (const [language, words] of /** @type {const} */ ([
           words.overdue,
           'an overdue review is said in words',
         );
+        const mark = `${card('alpha')}.querySelector('[data-testid="li-summary-mark"]')`;
+        assert.equal(await evaluate(`${mark}?.textContent.trim()`), words.toCheck, 'a result reads To check');
+        const count = `document.querySelector('[data-testid="li-summary-to-check"]')?.textContent.trim()`;
+        assert.equal(await evaluate(count), words.count);
         const buttons = `${card('alpha')}.querySelectorAll('[data-testid="li-summary-open-result"]')`;
         assert.equal(await evaluate(`${buttons}.length`), 1, 'only the review with a result has the button');
         assert.equal(await evaluate(`${buttons}[0].textContent.trim()`), words.result);
@@ -187,8 +202,26 @@ for (const [language, words] of /** @type {const} */ ([
         const close = `document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]')`;
         await until(`!!${close}`, 10000);
         assert.equal(await evaluate(`${close}.textContent.trim()`), words.close);
+        // the dialog's close event comes a task after Close: open again only once it has come
+        await evaluate(
+          `document.querySelector('dialog[open]').addEventListener('close', () => (window.__closed = true), { once: true })`,
+        );
         await evaluate(`${close}.click()`);
+        await until(`!document.querySelector('dialog[open]') && window.__closed === true`, 10000);
+        // accept it with a note: the dialog closes, the review reads Accepted with the note, nothing is left to check
+        await evaluate(`${buttons}[0].click()`);
+        const note = `document.querySelector('dialog[open] [data-testid="li-summary-mark-note"] input')`;
+        await until(`!!${note}`, 10000);
+        await evaluate(
+          `(() => { const i = ${note}; i.value = 'Invented note'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+        );
+        const accept = `document.querySelector('dialog[open] [data-testid="li-summary-accept"]')`;
+        assert.equal(await evaluate(`${accept}.textContent.trim()`), words.accept);
+        await evaluate(`${accept}.click()`);
         await until(`!document.querySelector('dialog[open]')`, 10000);
+        await until(`${mark}?.textContent.includes(${JSON.stringify(words.accepted)})`, 10000);
+        assert.match(await evaluate(`${mark}.textContent`), /Invented note/);
+        await until(`${count} === ${JSON.stringify(words.none)}`, 10000);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,

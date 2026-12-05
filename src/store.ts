@@ -1,5 +1,6 @@
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
+import { ReviewMarkStore } from './review-marks.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
@@ -1086,6 +1087,12 @@ export class Store {
   stepNotes(): StepNoteStore {
     this.stepNoteStore ??= new StepNoteStore(this.db);
     return this.stepNoteStore;
+  }
+  private reviewMarkStore?: ReviewMarkStore;
+  /** F-166-T10: the owner's marks on review results, in this database. */
+  reviewMarks(): ReviewMarkStore {
+    this.reviewMarkStore ??= new ReviewMarkStore(this.db);
+    return this.reviewMarkStore;
   }
   close() {
     this.db.close();
