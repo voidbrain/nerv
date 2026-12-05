@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { repoMark, startsAfter } from '../src/workshop-cards.ts';
+import { repoMark, startsAfter, toVerify } from '../src/workshop-cards.ts';
+import { kanbanColumn } from '../web/src/work-graph-layout.ts';
 
 describe('F-164-T34 repository marks on cards', () => {
   const read = (top: Record<string, unknown>) => readWorkGraphAnswer({ version: 1, nodes: [], edges: [], ...top });
@@ -65,5 +66,41 @@ describe('F-164-T35 when a step can start', () => {
     });
     assert.equal(startsAfter(node({ state: 'done', earliestStart: null })), null);
     assert.equal(startsAfter(node({ state: 'locked' })), null);
+  });
+});
+
+describe('F-164-T59 steps that only wait for verification', () => {
+  const step = (
+    status: string,
+    state = 'available',
+    prs: { number: number; state: string | null; ci: null }[] = [],
+  ) => ({
+    id: 'alpha:F-001-T01',
+    status,
+    state,
+    prs,
+    earliestStart: 0,
+    earliestStartAtLeast: false,
+  });
+
+  it('an implemented step that is not done is to verify; a planned, closed or verified one is not', () => {
+    assert.equal(toVerify(step('implemented')), true);
+    assert.equal(toVerify(step('Implemented', 'locked')), true);
+    assert.equal(toVerify(step('planned')), false);
+    assert.equal(toVerify(step('implemented', 'done')), false);
+  });
+
+  it('a step to verify never reads as ready to start', () => {
+    assert.equal(startsAfter(step('implemented')), null);
+    assert.deepEqual(startsAfter(step('planned')), { now: true });
+  });
+
+  it('Kanban: its own To verify column; an open PR still reads In PR', () => {
+    assert.equal(kanbanColumn(step('implemented'), new Set()), 'verify');
+    assert.equal(
+      kanbanColumn(step('implemented', 'available', [{ number: 7, state: 'open', ci: null }]), new Set()),
+      'pr',
+    );
+    assert.equal(kanbanColumn(step('planned'), new Set()), 'planned');
   });
 });
