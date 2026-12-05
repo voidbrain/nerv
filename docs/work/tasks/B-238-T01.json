@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-238-T01",
+  "parent": "B-238",
+  "title": "A line to an off-screen card runs to the view edge with a marker, never stops mid-gutter",
+  "goal": "Every dependency line visibly leads somewhere",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat, with a screenshot of the List view (cards 266-270): \"dep line cut out\"",
+    "Cause confirmed first with a failing test (likely the B-217-T01 canvas window clipping a line whose other end lies outside it)",
+    "A line whose other end is off screen runs to the edge of the view and ends in a small marker naming the far card (its number and ID; click scrolls to it); lines between visible cards unchanged; B-217-T01 frame times kept",
+    "Same in Graph, Tree and List; Italian and English; axe clean"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/B-238.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
