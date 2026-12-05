@@ -1003,7 +1003,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       position: absolute;
       z-index: 1;
       box-sizing: border-box;
-      /* The rank on the top-left corner; a line of state, repository icon, step ID and hours; the title on up to two
+      /* The rank on the top-left corner; a line of state, repository icon, step ID and hours; the title on up to three
          lines, in full on hover and focus; the area's colour on the leading edge. One height per row; the top line sits at
          the top whatever the title's length, so a row lines up. */
       display: flex;
@@ -1089,8 +1089,13 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node.outside {
       border-style: dashed;
     }
+    /* On a narrow card the area position gives way first, cut with an ellipsis, so the top line stays inside the card. */
     .wg-area-pos {
-      flex: 0 0 auto;
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: var(--accent);
       font-size: 11px;
       font-weight: 700;
@@ -1150,8 +1155,8 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box .wg-node-title {
       display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
       white-space: normal;
       line-height: 1.25;
     }
@@ -1781,7 +1786,7 @@ export class WorkGraphView {
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   /** B-217: the part of the stage the line canvas covers (what can be seen plus a margin), never the whole stage. */
   protected readonly seen = signal<Seen>({ x: 0, y: 0, width: 0, height: 0 });
-  /** F-164-T28: as many cards side by side as the canvas has room for (300 px each, 40 px apart). */
+  /** F-164-T28, F-164-T67: as many cards side by side as the canvas has room for (220 px each, 28 px apart). */
   /** F-164-T17: cards per row from the canvas width at the current zoom; one on the phone. */
   private readonly columns = computed(() => columnsFor(this.wrapWidth(), this.zoom()));
   private readonly wrapWidth = signal(1200);
