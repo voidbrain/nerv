@@ -102,6 +102,7 @@ The coordinator serves the first two in `work_graph` (`inProgress: { by, kind, u
 - **Stacks never break the queue order** (owner 2026-12-02): (a) a lane, area or project row collapses to one block with its recap while the other rows keep their positions; (b) the queue's **tail** beyond the first N (the next 10) collapses into one "+ 26 more · 41 h" stack, expandable; (c) consecutive items of the same group (same record, same area, same state) fold into one stack in their place. A stack sits where its first item would be, so reading order stays the queue order. Collapse all / Expand all act on every stack.
 - Expand on click or Enter/Space. Collapse state is **stored server-side in NERV**, shared between the Mac and the phone (nothing in the coordinator).
 - Dependency depth is no longer a layout axis; it remains only in the lines between cards and in the tree.
+- Layouts (F-164-T29; named at the owner's word in F-164-T54): Situation tree, Kanban (rows by area or project; columns by state or the Stages preset: Planned, In progress, In PR, Done) and Treemap. "Matrix" elsewhere on this page means the old card grid, now the Situation tree.
 
 ### Critical-path tree (new, switchable)
 
