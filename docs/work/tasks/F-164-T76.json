@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-164-T76",
+  "parent": "F-164",
+  "title": "Your turn rows aligned in columns, without the repeated record ID",
+  "goal": "A list that reads at a glance",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, on the Your turn tab: \"i should align items (icons, titles, feat is duplicated)\" (screenshot: the project icon, name, step ID, record ID, kind and title start at a different place on every row; the record ID repeats the start of the step ID)",
+    "Rows are a grid: icon, project, step ID, kind (Do or Decide), title, area, hours each in its own column, the same width on every row; the record ID is dropped (the step ID names it; the record stays in the panel)",
+    "Phone width: icon, step ID and title, the rest on a second line; Italian and English; axe; a browser test checks the columns line up"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}

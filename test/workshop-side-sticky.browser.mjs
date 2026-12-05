@@ -1,7 +1,9 @@
 // @ts-check
-// F-164-T50: the Workshop's side column (Now, areas, order, runway) stays in view while the page scrolls on a wide
-// screen, scrolling inside itself when taller than the window; on the phone it keeps its place above the steps.
-// In Chrome (run `npm run build` first). Neutral invented data.
+// F-164-T50, F-164-T68: on a wide screen the Workshop fills the window and the page never scrolls: the side column
+// (Now, areas, order, runway) and the steps view each scroll inside themselves, and the steps view takes all the
+// height the header and toolbar leave, at 1440x900 and 1440x1000; on the phone the side column keeps its place above
+// the steps in one scrolling column. In Chrome (run `npm run build` first). Neutral invented data.
+// F-164-T68 (deliberate, owner 2026-12-05, "whole page not scrollable"): the wide page no longer scrolls.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -79,16 +81,25 @@ test(
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('.wg-node-box') && !!${side}`, 30000);
 
-        // Wide: after scrolling the page well past the column's start, its top is still in the window.
-        // The steps scroll inside their own view; the page scrolls by what the card adds around them.
-        await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`);
-        await until(`window.scrollY > 300`, 5000);
-        const wide = await evaluate(
-          `(() => { const r = ${side}.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight, scrolls: ${side}.scrollHeight > ${side}.clientHeight }; })()`,
-        );
-        assert.ok(wide.top >= 0 && wide.top < 100, `the column's top stays in the window: ${JSON.stringify(wide)}`);
-        assert.ok(wide.bottom <= wide.h + 1, `the column fits the window: ${JSON.stringify(wide)}`);
-        assert.equal(wide.scrolls, true, 'thirty areas scroll inside the column');
+        // Wide: the page is the window's height and never scrolls; the column and the steps scroll inside themselves.
+        for (const height of [900, 1000]) {
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await until(`innerHeight === ${height}`, 5000);
+          const wide = await evaluate(
+            `(() => { const v = document.querySelector('[data-testid="wg-view"]').getBoundingClientRect(); const r = ${side}.getBoundingClientRect(); return { page: document.documentElement.scrollHeight, h: innerHeight, top: r.top, bottom: r.bottom, scrolls: ${side}.scrollHeight > ${side}.clientHeight, view: v.bottom, viewScrolls: document.querySelector('[data-testid="wg-view"]').scrollHeight > document.querySelector('[data-testid="wg-view"]').clientHeight }; })()`,
+          );
+          const said = JSON.stringify(wide);
+          assert.ok(wide.page <= wide.h + 1, `the page does not scroll: ${said}`);
+          assert.ok(wide.top >= 0 && wide.bottom <= wide.h + 1, `the column fits the window: ${said}`);
+          assert.equal(wide.scrolls, true, `thirty areas scroll inside the column: ${said}`);
+          assert.ok(wide.view <= wide.h + 1 && wide.view >= wide.h - 48, `the steps view fills to the bottom: ${said}`);
+          assert.equal(wide.viewScrolls, true, `forty steps scroll inside the view: ${said}`);
+        }
         await evaluate(AXE_SOURCE);
         // Text out of view inside the column's own scroll is undecided for axe; textContrast measures it instead.
         assert.deepEqual(
