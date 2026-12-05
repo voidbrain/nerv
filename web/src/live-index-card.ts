@@ -492,14 +492,25 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       gap: 12px;
       align-items: start;
     }
+    /* F-164-T50: on a wide screen the side column stays in view as the page scrolls, and scrolls inside itself. */
     .wg-side {
       display: grid;
       gap: 12px;
       min-width: 0;
+      position: sticky;
+      top: 8px;
+      max-height: calc(100vh - 64px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     @media (max-width: 640px) {
       .wg-split {
         grid-template-columns: minmax(0, 1fr);
+      }
+      .wg-side {
+        position: static;
+        max-height: none;
+        overflow-y: visible;
       }
     }
     /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
