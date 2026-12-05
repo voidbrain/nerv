@@ -1,5 +1,12 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { BxDialog, BxInput } from '@voidbrain/bricks/components';
+import {
+  BxDialog,
+  BxDonutChart,
+  BxInput,
+  BxStackedBarChart,
+  type DonutChartSlice,
+  type StackedBarSeries,
+} from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import type { RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
@@ -30,7 +37,7 @@ const underDialog = (html: string): string =>
 
 @Component({
   selector: 'nerv-summary-panel',
-  imports: [BxDataTable, BxDialog, BxInput],
+  imports: [BxDataTable, BxDialog, BxInput, BxDonutChart, BxStackedBarChart],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       @switch (view()?.state) {
@@ -66,6 +73,36 @@ const underDialog = (html: string): string =>
           [columns]="solutionColumns()"
           [rows]="solutionRows()"
         />
+      }
+      @if (charts(); as c) {
+        <div class="charts" data-testid="li-charts">
+          <bx-donut-chart
+            [label]="t().liChartRecords"
+            [slices]="c.records"
+            [emptyText]="t().liChartEmpty"
+            [tableLabel]="t().liChartTable"
+            [legendLabel]="t().liChartLegend"
+            [sliceHeader]="t().liChartState"
+            [valueHeader]="t().liChartCount"
+            [shareHeader]="t().liChartShare"
+            [totalLabel]="t().liChartTotal"
+            [otherLabel]="t().liChartOther"
+          />
+          <bx-stacked-bar-chart
+            [label]="t().liChartSteps"
+            [categories]="c.repos"
+            [series]="c.steps"
+            [emptyText]="t().liChartEmpty"
+            [tableLabel]="t().liChartTable"
+            [legendLabel]="t().liChartLegend"
+            [categoryHeader]="t().liChartRepo"
+            [totalHeader]="t().liChartTotal"
+          />
+          <section class="chart-missing" aria-labelledby="li-chart-prs">
+            <h3 id="li-chart-prs">{{ t().liChartPrs }}</h3>
+            <p class="meta">{{ t().liChartPrsMissing }}</p>
+          </section>
+        </div>
       }
       @if (chosenRow(); as r) {
         <article class="project" data-testid="li-summary-project" [attr.data-repo]="r.repo">
@@ -203,6 +240,42 @@ const underDialog = (html: string): string =>
     </section>
   `,
   styles: `
+    /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
+    /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+      align-items: start;
+      gap: 16px;
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-surface-sunken: var(--bg);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+      --bx-info: var(--info);
+      --bx-blue: var(--blue);
+      --bx-green: var(--green);
+      --bx-orange: var(--orange);
+      --bx-chart-bg: var(--panel2);
+      --bx-chart-fg: var(--text);
+      --bx-chart-axis: var(--muted);
+      --bx-chart-grid: var(--border);
+      --bx-chart-border: var(--border);
+      --bx-disclosure-fg: var(--text);
+      --bx-control-fg: var(--text);
+    }
+    .chart-missing h3 {
+      margin: 0;
+      font-size: 13px;
+      color: var(--title);
+    }
     :host {
       display: block;
       min-width: 0;
@@ -356,6 +429,12 @@ export class SummaryPanel {
   readonly runway = input<LiveIndexRunwayView | null>(null);
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   readonly repos = input<readonly RepoName[]>([]);
+  /** F-166-T13: records by state and steps per project by state, drawn after the two tables. */
+  readonly charts = input<{
+    records: DonutChartSlice[];
+    repos: string[];
+    steps: StackedBarSeries[];
+  } | null>(null);
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);

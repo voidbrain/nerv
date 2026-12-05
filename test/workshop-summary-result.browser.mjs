@@ -13,9 +13,12 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
 
-const AXE = axeRun('nerv-live-index-card');
+// F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
+// with textContrast (F-149-T01).
+const CHART_SVG = 'measured by textContrast against the chart background';
+const AXE = axeRun('nerv-live-index-card', { 'bx-donut-chart svg': CHART_SVG, 'bx-stacked-bar-chart svg': CHART_SVG });
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -222,6 +225,11 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${mark}?.textContent.includes(${JSON.stringify(words.accepted)})`, 10000);
         assert.match(await evaluate(`${mark}.textContent`), /Invented note/);
         await until(`${count} === ${JSON.stringify(words.none)}`, 10000);
+        // The card scrolls inside itself on a wide screen and focus went back to Open result further down; axe cannot
+        // decide the contrast of text the scroll edge cuts, so it reads the tab from its top, as the other Summary tests do.
+        await evaluate(
+          `document.querySelectorAll('nerv-live-index-card nerv-panel').forEach((p) => (p.scrollTop = 0))`,
+        );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
@@ -230,6 +238,7 @@ for (const [language, words] of /** @type {const} */ ([
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
+        await svgStill(evaluate, 'nerv-live-index-card');
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
         assert.deepEqual(errors, [], 'no page errors');
       });

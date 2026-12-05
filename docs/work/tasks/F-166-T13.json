@@ -4,12 +4,13 @@
   "parent": "F-166",
   "title": "Charts move into the Summary tab",
   "goal": "One place for how the solution is doing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: (on Charts) \"or some worth move to the summary?\"; then \"yes\"",
     "The Charts tab is gone; Summary shows the project table, the solution-wide table and then the charts (records by state, steps per project, merged PRs over time); old links to the Charts tab open Summary",
     "Tests updated on purpose (the tab requirement changed, named here); Italian and English",
-    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
+    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
+    "2026-12-05, implemented: the Charts tab and its tab state are removed; the Summary tab draws the project table, the solution-wide table, then the charts. The tab was never in the address or a saved setting, so no old link opens it; nothing to redirect. Tests changed on purpose: test/work-graph.browser.mjs reaches the charts through Summary; the Summary tests accept the charts' SVG text, which axe cannot decide and work-graph.browser.mjs measures with textContrast"
   ],
   "resources": [
     "src/**",
