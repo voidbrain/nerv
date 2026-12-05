@@ -4,6 +4,9 @@
 // every open owner step in queue order with its project, step and record IDs, kind, area and owner hours, its own
 // count with owner hours, and the kind filter, without the graph's controls; a click opens the task panel, which links
 // the step's procedure, rendered inside NERV, with Open on GitHub beside it. Axe clean; phone width. Neutral data.
+// F-164-T76 (owner 2026-12-05, "i should align items (icons, titles, feat is duplicated)"): the rows are a grid, each
+// part in its own column at the same place on every row, and the record ID is dropped (the step ID names it); on the
+// phone icon, step ID and title share the first line, the rest goes on a second.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -125,6 +128,14 @@ test(
         for (const part of ['Alpha', 'F-001-T02', 'F-001', 'Decide', 'core', '1 h', 'Choose the paint colour'])
           assert.ok(first.includes(part), `${part} in "${first}"`);
         assert.match(await evaluate(`${rows}[1].textContent`), /Do[\s\S]*docs[\s\S]*0\.5 h/);
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-work-graph .wg-list-record').length`), 0);
+        const columns = ['.wg-list-icon', '.wg-list-project', '.wg-node-id', '.wg-list-kind', '.wg-node-title', '.wg-list-area', '.wg-node-meta'];
+        const lefts = (sel) =>
+          `${rows}.map((r) => Math.round(r.querySelector('${sel}').getBoundingClientRect().left))`;
+        for (const sel of columns) {
+          const at = await evaluate(lefts(sel));
+          assert.equal(new Set(at).size, 1, `${sel} starts at the same place on every row: ${at}`);
+        }
 
         // The kind filter.
         await evaluate(
@@ -161,6 +172,11 @@ test(
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
+        const tops = await evaluate(
+          `(() => { const r = ${rows}[0]; const top = (sel) => Math.round(r.querySelector(sel).getBoundingClientRect().top); return ['.wg-list-icon', '.wg-node-id', '.wg-node-title', '.wg-list-kind', '.wg-node-meta'].map(top); })()`,
+        );
+        assert.equal(new Set(tops.slice(0, 3)).size, 1, `icon, step ID and title on the first line: ${tops}`);
+        assert.ok(tops[3] > tops[0] && tops[4] > tops[0], `the rest on a second line: ${tops}`);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
         assert.deepEqual(errors, [], 'no page errors');
       });
