@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-164-T65",
+  "parent": "F-164",
+  "title": "Completion donuts and done hours: Now pins, areas and the situation tree",
+  "goal": "Each pin, area and tree group shows how much is done, in hours and days, at a glance",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: in the Now section pins show only IDs (\"nerv:F-164-T59\", \"nerv:workshop-and-planning\"), no title; \"can we add here (and where needed …, like situation tree) very little donut for completion? in areas too?\"; areas read \"done 4 · open 66 · 100.75 h\": \"show done hours too? a little table; approx to days (quarter precision) when > 24 h?\"; and \"all tasks in the workshop - graph - situation tree are 0/100 done i think\"",
+    "Now pins show the step's or area's title beside its ID; each pin, area card and situation-tree group shows a small completion donut (done hours over total, the Bricks donut; the share also in words for screen readers)",
+    "Areas show a small table: done and open steps, done and remaining hours; hours over 24 also read as days rounded to a quarter (\"4.25 d\", the day length stated once)",
+    "First check the situation tree's progress the owner reads as 0/100 everywhere: if it is wrong, a B- record with a failing test before this step's fix",
+    "Bricks first for the donut; Italian and English; phone; axe; tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1061,
+      "note": "plan"
+    }
+  ]
+}

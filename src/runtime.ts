@@ -69,6 +69,7 @@ import {
   readLiveIndexAreas,
   readLiveIndexRunway,
   readLiveIndexHealth,
+  readLiveIndexGaps,
   readLiveIndexRecord,
   readLiveIndexSearch,
   readModules,
@@ -715,6 +716,9 @@ export class Runtime implements StoreApi {
   }
   liveIndexHealth(): Promise<import('./workshop-health.ts').LiveIndexHealthView> {
     return readLiveIndexHealth({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+  liveIndexGaps(): Promise<import('./workshop-gaps.ts').LiveIndexGapsView> {
+    return readLiveIndexGaps({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   /** F-164-T15: the solution order from the live index (coordinator `solution_order`), not the checkout. */
   liveIndexOrder(): Promise<SolutionOrderView> {

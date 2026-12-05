@@ -46,6 +46,7 @@ import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
 import { SummaryPanel } from './summary-panel.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
+import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { LiveIndexSearch } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
@@ -329,6 +330,8 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           [runway]="runwayView()"
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
+          [gaps]="gapsView()"
+          (open)="openFound($event)"
         />
       } @else {
         <div role="status" aria-live="polite" data-testid="li-order-status">
@@ -901,6 +904,7 @@ export class LiveIndexCard implements OnInit {
     if ((next === 'graph' || next === 'summary') && !this.runwayView()) void this.readRunway();
     if (next === 'summary' && !this.graphView()) void this.readGraph();
     if (next === 'summary' && !this.healthView()) void this.readHealth();
+    if (next === 'summary' && !this.gapsView()) void this.readGaps();
   }
 
   /** F-169-T01: a search result whose step or record has no card in the graph (it names the ref). */
@@ -931,6 +935,16 @@ export class LiveIndexCard implements OnInit {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.repos : [];
   });
+
+  /** F-166-T05: the Summary tab's gap review, read when the tab opens and on Refresh. */
+  protected readonly gapsView = signal<LiveIndexGapsView | null>(null);
+  protected async readGaps(): Promise<void> {
+    try {
+      this.gapsView.set((await this.session.request('live-index/gaps')) as LiveIndexGapsView);
+    } catch (e) {
+      this.gapsView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
+  }
 
   protected async readHealth(): Promise<void> {
     try {
@@ -983,7 +997,8 @@ export class LiveIndexCard implements OnInit {
     if (!this.page()) return;
     if (this.tab() === 'graph' || this.tab() === 'charts') await this.readGraph();
     if (this.tab() === 'graph') await this.readAreas();
-    if (this.tab() === 'summary') await Promise.all([this.readHealth(), this.readGraph(), this.readRunway()]);
+    if (this.tab() === 'summary')
+      await Promise.all([this.readHealth(), this.readGaps(), this.readGraph(), this.readRunway()]);
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();
