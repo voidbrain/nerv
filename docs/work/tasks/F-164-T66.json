@@ -9,7 +9,8 @@
     "Owner 2026-12-05 in chat, on the Workshop side column: \"will i have a \\\"done\\\" in the session area?\"; \"active tasks \\\"now\\\" final name will be? running?\"; \"hover on items here should activate in graph area, clicking should open details, what doing actually possibly\"",
     "Below the Now lane, a Done section lists the steps closed or implemented in the last 7 days, newest first, each with its project icon, ID, title and day; implemented steps read \"to verify\" (F-164-T59); a click opens the task panel, hover lights the card when it is shown",
     "Collapsed by default with its count; the setting is remembered like the other side column sections (F-164-T42)",
-    "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first"
+    "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first",
+    "2026-12-05, blocked before code: the work graph serves no day a step was closed or implemented (no field in 🚦 Coordinator work_graph nodes, and no Coordinator record plans one), so \"the last 7 days\", \"newest first\" and \"its day\" cannot be built; the same field F-164-T71 needs. Next: a Coordinator record serves a closing day per node, then this step is unblocked"
   ],
   "dependsOn": [],
   "resources": [

@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat: \"summary. why single cards instead of a comparative table?\"",
     "One table (bricks bx-data-table): a row per project; columns harness version, Bricks version (F-166-T11), last audit, open steps, yours, agent runway hours; sortable; reviews below as a second table (F-166-T09, T10); on the phone the table scrolls inside itself or becomes rows",
-    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean",
+    "Owner 2026-12-05 in chat: \"maybe Suitable models dont fit in projects where only have here all the procedures. maybe worth add a second table?\"; \"models and a few once-per-solution checks don't belong to any single project\": two tables. 1) per project: one row per project, the shared procedures as columns, plus a column for each procedure only some projects run (from the F-180-T01 inventory). 2) solution-wide: suitable models and the once-per-solution checks (cross-project audit, gap review), one row each with last run, result and next due"
   ],
   "resources": [
     "src/**",

@@ -102,7 +102,7 @@ The coordinator serves the first two in `work_graph` (`inProgress: { by, kind, u
 - **Stacks never break the queue order** (owner 2026-12-02): (a) a lane, area or project row collapses to one block with its recap while the other rows keep their positions; (b) the queue's **tail** beyond the first N (the next 10) collapses into one "+ 26 more · 41 h" stack, expandable; (c) consecutive items of the same group (same record, same area, same state) fold into one stack in their place. A stack sits where its first item would be, so reading order stays the queue order. Collapse all / Expand all act on every stack.
 - Expand on click or Enter/Space. Collapse state is **stored server-side in NERV**, shared between the Mac and the phone (nothing in the coordinator).
 - Dependency depth is no longer a layout axis; it remains only in the lines between cards and in the tree.
-- Layouts (F-164-T29; named at the owner's word in F-164-T54): Situation tree, Kanban (rows by area or project; columns by state or the Stages preset: Planned, In progress, In PR, Done) and Treemap. "Matrix" elsewhere on this page means the old card grid, now the Situation tree.
+- Layouts (F-164-T29; named at the owner's word in F-164-T54): Situation tree, Kanban (rows by area or project; columns by state or the Stages preset: Planned, In progress, In PR, Done), Treemap and List (F-164-T58: every step top down, dependencies as arcs on the side). "Matrix" elsewhere on this page means the old card grid, now the Situation tree.
 
 ### Critical-path tree (new, switchable)
 
@@ -192,6 +192,31 @@ NERV reads the new fields with a fallback when they are absent (an older coordin
 └───────────────────────────┘
  ★ critical path; long press selects
 ```
+
+### Page layout (owner decision 2026-12-05)
+
+The owner, 2026-12-05 in chat: "in final design they should have close expand i think and whole page not scrollable"; Order "dont become a view in steps?"; then "yes, record it". This replaces the Mac mock-up above where they differ.
+
+```
+┌ NERV header ··· ● 2 agents: F-164-T53 · F-119-T12 ··· usage: Claude 41% · Codex 12% ┐
+├ [search ···] chips │ Steps · Your turn · Summary │ view ▾ │ icon toggles │ 638 steps · 822 h ┤
+├──────────────┬─────────────────────────────────────┬──────────────┐
+│ ▾ Running (2)│ steps view: all the height left,    │ task panel   │
+│ ▾ Done today │ scrolls inside itself               │ (click opens,│
+│ ▾ Queues     │                                     │  Escape      │
+│ ▸ Areas      │                                     │  closes)     │
+│ ▸ Runway     │                                     │              │
+└──────────────┴─────────────────────────────────────┴──────────────┘
+Steps views: Graph · Tree · Kanban · Treemap · List (= the order) · Timeline
+Summary: the project table, the solution-wide table, the charts
+```
+
+- **The page fills the window and never scrolls;** the side column, the steps view and the task panel each scroll inside themselves (F-164-T68).
+- **Side column sections** collapse and expand, remembered on the device: Running (the Now lane, F-164-T65) and Done (F-164-T66) first, then Queues (a click filters the steps to that queue), Areas, and Runway last, collapsed by default (F-164-T69).
+- **Three main tabs:** Steps, Your turn, Summary. Order becomes the List view, where the steps are moved (F-164-T45, T58). Timeline is a Steps view, and the side column collapses on its own while it shows (F-170-T02). Charts move into Summary (F-166-T13).
+- **One compact toolbar line** with search, chips, the tabs, the view and icon toggles; every control stays in its place whatever the view (F-164-T70, F-169-T09).
+- **A header strip on every page** shows the running agents next to the usage bar; a click opens the coding page (F-170-T07, F-170-T06).
+- **Phone:** one column; the sections become a collapsible strip above the steps, and the panel opens full screen.
 
 ## 10. Accessibility and language
 

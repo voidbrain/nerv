@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-166-T13",
+  "parent": "F-166",
+  "title": "Charts move into the Summary tab",
+  "goal": "One place for how the solution is doing",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: (on Charts) \"or some worth move to the summary?\"; then \"yes\"",
+    "The Charts tab is gone; Summary shows the project table, the solution-wide table and then the charts (records by state, steps per project, merged PRs over time); old links to the Charts tab open Summary",
+    "Tests updated on purpose (the tab requirement changed, named here); Italian and English",
+    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

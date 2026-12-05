@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { liveIndexCharts } from '../../src/live-index-charts.ts';
-import { repoMark } from '../../src/workshop-cards.ts';
+import { chainGaps, type ChainGap, repoMark } from '../../src/workshop-cards.ts';
 import {
   liveIndexAgeMinutes,
   matchesFound,
@@ -236,7 +236,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               {{ goal.openSteps.length }} · {{ goal.agentHours }} {{ t().wgAgentHours }} · {{ goal.ownerHours }}
               {{ t().wgOwnerHours }} · {{ t().wgCriticalPath }}: {{ goal.criticalPathHours }} {{ t().wgHours }}
               @if (goal.partial) {
-                ({{ t().wgPartial }})
+                , {{ t().wgNotCounting }} {{ t().wgGoalLeftOut }}
               }
             </p>
           }
@@ -250,13 +250,51 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             </p>
           }
 
-          @if (gapCount() > 0) {
-            <p class="meta" data-testid="wg-gaps">
-              {{ t().wgGaps }}: {{ gr.graph.gaps.recordsWithoutSteps.length }} /
-              {{ gr.graph.gaps.missingEstimate.length }} / {{ gr.graph.gaps.danglingPrerequisites.length }} /
-              {{ gr.graph.gaps.brokenChains.length }}
-            </p>
-          }
+          <table class="wg-chain" data-testid="wg-chain">
+            <caption class="wg-sr">{{ t().wgChainCaption }}</caption>
+            <tbody>
+              <tr>
+                <th scope="row">{{ t().wgChainAll }}</th>
+                <td>
+                  {{ gr.graph.totalHours }} {{ t().wgHours }}{{ leftOut() ? ', ' + t().wgNotCounting + ' ' + leftOut() : '' }}
+                </td>
+              </tr>
+              @for (g of chainGapList(); track g.kind) {
+                <tr>
+                  <th scope="row">{{ gapWord(g.kind) }}</th>
+                  <td>
+                    <button
+                      type="button"
+                      class="wg-chain-count"
+                      data-testid="wg-chain-count"
+                      [attr.aria-expanded]="chainOpen() === g.kind"
+                      (click)="chainOpen.set(chainOpen() === g.kind ? '' : g.kind)"
+                    >
+                      {{ g.ids.length }}
+                    </button>
+                    @if (chainOpen() === g.kind) {
+                      <span class="wg-chain-items">
+                        @for (id of g.ids; track id) {
+                          @if (nodeIds().has(id)) {
+                            <button
+                              type="button"
+                              class="wg-chain-count"
+                              data-testid="wg-chain-item"
+                              (click)="workGraph()?.selectNode(id)"
+                            >
+                              {{ id }}
+                            </button>
+                          } @else {
+                            <span data-testid="wg-chain-item">{{ id }}</span>
+                          }
+                        }
+                      </span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
 
           <div class="wg-split">
             <div class="wg-side">
@@ -653,6 +691,48 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       font-size: var(--control-font, 13px);
       max-width: 100%;
     }
+    /* The longest chain and what it does not count yet: one small table, each row in words, counts open their list. */
+    .wg-chain {
+      border-collapse: collapse;
+      font-size: 13px;
+      color: var(--text);
+      margin: 4px 0;
+    }
+    .wg-chain th {
+      text-align: start;
+      font-weight: 400;
+      color: var(--muted);
+      padding: 2px 12px 2px 0;
+      vertical-align: top;
+    }
+    .wg-chain td {
+      padding: 2px 0;
+      overflow-wrap: anywhere;
+    }
+    .wg-chain-count {
+      font: inherit;
+      color: var(--accent);
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 6px;
+      min-height: 24px;
+      cursor: pointer;
+    }
+    .wg-chain-items {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-inline-start: 6px;
+    }
+    .wg-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     .wg-goal-box {
       padding: 8px 10px;
       background: var(--panel2);
@@ -817,12 +897,22 @@ export class LiveIndexCard implements OnInit {
     const v = this.graphView();
     return v?.state === 'ready' ? v : null;
   });
-  protected readonly gapCount = computed(() => {
+  /** F-164-T64: the kinds of gap the longest chain does not count yet, the one whose list is open, and the words. */
+  protected readonly chainGapList = computed(() => {
     const g = this.graphReady()?.graph.gaps;
-    if (!g) return 0;
-    return (
-      g.recordsWithoutSteps.length + g.missingEstimate.length + g.danglingPrerequisites.length + g.brokenChains.length
-    );
+    return g ? chainGaps(g) : [];
+  });
+  protected readonly chainOpen = signal('');
+  protected readonly nodeIds = computed(() => new Set(this.graphReady()?.graph.nodes.map((n) => n.id) ?? []));
+  protected gapWord(kind: ChainGap['kind']): string {
+    const t = this.t();
+    return { noSteps: t.wgGapNoSteps, noEstimate: t.wgGapNoEstimate, dangling: t.wgGapDangling, broken: t.wgGapBroken }[
+      kind
+    ];
+  }
+  protected readonly leftOut = computed(() => {
+    const parts = this.chainGapList().map((g) => `${g.ids.length} ${this.gapWord(g.kind).toLowerCase()}`);
+    return parts.length || !this.graphReady()?.graph.partial ? parts.join(', ') : this.t().wgGoalLeftOut;
   });
   /** F-149-T01: records by state (donut) and steps per repository by state (stacked bar), from the work graph read. */
   protected readonly charts = computed(() => {
