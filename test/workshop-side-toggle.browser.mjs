@@ -63,27 +63,39 @@ test(
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]').length === 10`, 30000);
         const state = `(() => { const b = document.querySelector('[data-testid="wg-side-toggle"]'); const g = document.querySelector('nerv-work-graph').getBoundingClientRect(); const side = document.querySelector('nerv-areas-panel'); return { expanded: b.getAttribute('aria-expanded'), name: b.getAttribute('aria-label') || b.textContent.trim(), left: Math.round(b.getBoundingClientRect().left), top: Math.round(b.getBoundingClientRect().top), graphWidth: Math.round(g.width), areas: !!side && side.getBoundingClientRect().width > 0 }; })()`;
-      await until(`!!document.querySelector('[data-testid="wg-side-toggle"]')`, 10000);
-      const open = await evaluate(state);
-      assert.equal(open.expanded, 'true');
-      assert.equal(open.name, 'Hide the side column');
-      assert.equal(open.areas, true);
-      await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').click()`);
-      await until(`document.querySelector('[data-testid="wg-side-toggle"]').getAttribute('aria-expanded') === 'false'`, 5000);
-      const hidden = await evaluate(state);
-      assert.equal(hidden.name, 'Show the side column');
-      assert.equal(hidden.areas, false, 'the side column is hidden');
-      assert.ok(hidden.graphWidth > open.graphWidth + 150, `the steps take the width: ${open.graphWidth} -> ${hidden.graphWidth}`);
-      assert.deepEqual([hidden.left, hidden.top], [open.left, open.top], 'the button stays in place');
-      await evaluate(AXE_SOURCE);
-      assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the side column hidden');
-      // Remembered on this device: a reload keeps it hidden; the same button brings it back.
-      await page('Page.reload', {});
-      await until(`document.querySelector('[data-testid="wg-side-toggle"]')?.getAttribute('aria-expanded') === 'false'`, 30000);
-      await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').click()`);
-      await until(`document.querySelector('[data-testid="wg-side-toggle"]').getAttribute('aria-expanded') === 'true'`, 5000);
-      assert.equal((await evaluate(state)).areas, true);
-      assert.deepEqual(errors, [], 'no page errors');
+        await until(`!!document.querySelector('[data-testid="wg-side-toggle"]')`, 10000);
+        const open = await evaluate(state);
+        assert.equal(open.expanded, 'true');
+        assert.equal(open.name, 'Hide the side column');
+        assert.equal(open.areas, true);
+        await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').click()`);
+        await until(
+          `document.querySelector('[data-testid="wg-side-toggle"]').getAttribute('aria-expanded') === 'false'`,
+          5000,
+        );
+        const hidden = await evaluate(state);
+        assert.equal(hidden.name, 'Show the side column');
+        assert.equal(hidden.areas, false, 'the side column is hidden');
+        assert.ok(
+          hidden.graphWidth > open.graphWidth + 150,
+          `the steps take the width: ${open.graphWidth} -> ${hidden.graphWidth}`,
+        );
+        assert.deepEqual([hidden.left, hidden.top], [open.left, open.top], 'the button stays in place');
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the side column hidden');
+        // Remembered on this device: a reload keeps it hidden; the same button brings it back.
+        await page('Page.reload', {});
+        await until(
+          `document.querySelector('[data-testid="wg-side-toggle"]')?.getAttribute('aria-expanded') === 'false'`,
+          30000,
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').click()`);
+        await until(
+          `document.querySelector('[data-testid="wg-side-toggle"]').getAttribute('aria-expanded') === 'true'`,
+          5000,
+        );
+        assert.equal((await evaluate(state)).areas, true);
+        assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
       await new Promise((done) => {
