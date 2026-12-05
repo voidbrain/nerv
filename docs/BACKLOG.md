@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 577.25 h agent + 24.75 h owner across 494 open steps of 83 features and 73 other records. 165 h of actual effort recorded on 148 steps. Generated from the task files.
+**Remaining effort:** 580.25 h agent + 24.75 h owner across 495 open steps of 83 features and 73 other records. 165 h of actual effort recorded on 148 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2399,19 +2399,19 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-179-T01 — The update card and the chronicle list the merged PRs and steps that enter (Planned).
+💻 **→** Next: F-179-T01 — An update says what entered: merged PRs and steps, at the end of the update and in the chronicle (Planned).
 
 | | |
 |---|---|
 | **Issue** | Owner 2026-12-05 in chat: "possible to add 'release notes' when nerv update? to know what entered?". A lifecycle update moves the install folder to a newer main, but nothing says which merged PRs and backlog steps came with it. |
-| **Reproduce** | Run the lifecycle update: the approval card and the result name commits, not the merged work. |
-| **Check** | The update's approval card lists what enters (each merged PR between the installed and the candidate commit: number, title, the backlog steps it names), and the same list stays readable after the update; Italian and English. |
+| **Reproduce** | Run the lifecycle update: its result names commits, not the merged work. |
+| **Check** | The update prints what entered (each merged PR between the installed and the new commit: number, title, the backlog steps it names) when it ends, and the chronicle keeps the list; Italian and English. |
 
 **Feature steps**
 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-179-t01"></a>F-179-T01 — The update card and the chronicle list the merged PRs and steps that enter | 3 h | 0 h | 3 h | Planned | [PR #1060](https://github.com/voidbrain/nerv/pull/1060) plan |
+| 🟡 Medium | <a id="f-179-t01"></a>F-179-T01 — An update says what entered: merged PRs and steps, at the end of the update and in the chronicle | 3 h | 0 h | 3 h | Planned | [PR #1060](https://github.com/voidbrain/nerv/pull/1060) plan |
 | 🟡 Medium | **Total** | 3 h | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | |
 
 <details>
@@ -6347,7 +6347,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 12.5 h | `coordinator:F-036-T02` | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 15.5 h | `coordinator:F-036-T02` | — | 🤖 | — | — |
 
 💻 **→** Next: F-169-T01 — Search across records and steps (Implemented; verification pending).
 
@@ -6362,11 +6362,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-169-t01"></a>F-169-T01 — Search across records and steps | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-169-T02](#f-169-t02), [F-169-T05](#f-169-t05) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented |
-| 🟡 Medium | <a id="f-169-t02"></a>F-169-T02 — Owner notes on an item | 2 h | 0 h | 2 h | Implemented; verification pending | [F-169-T01](#f-169-t01) | [F-169-T03](#f-169-t03), [F-169-T04](#f-169-t04) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented |
+| 🟡 Medium | <a id="f-169-t02"></a>F-169-T02 — Owner notes on an item | 2 h | 0 h | 2 h | Implemented; verification pending | [F-169-T01](#f-169-t01) | [F-169-T03](#f-169-t03), [F-169-T04](#f-169-t04), [F-169-T06](#f-169-t06) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented |
 | 🟢 Small | <a id="f-169-t03"></a>F-169-T03 — Agent check: try search and a note | 0.5 h | 0 h | 0.5 h | Planned | [F-169-T02](#f-169-t02) | — | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
 | 🟡 Medium | <a id="f-169-t04"></a>F-169-T04 — An owner note becomes evidence in the step's record | 3 h | 0 h | 3 h | Planned | [F-169-T02](#f-169-t02) | — | backlog-integration | — |
 | 🔴 Large | <a id="f-169-t05"></a>F-169-T05 — Search results: project icon, area, hours and state; matching words marked; hover shows the card | 5 h | 0 h | 5 h | Planned | [F-169-T01](#f-169-t01), `coordinator:F-036-T02` | — | backlog-integration | [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan |
-| 🟣 Very large | **Total** | 12.5 h | 0 h (0 of 5 steps recorded) | 12.5 h | 0 of 5 completed | | | | |
+| 🟡 Medium | <a id="f-169-t06"></a>F-169-T06 — Explain: plain words on a step that waits on the owner, and on a procedure | 3 h | 0 h | 3 h | Planned | [F-169-T02](#f-169-t02) | — | backlog-integration | [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan |
+| 🟣 Very large | **Total** | 15.5 h | 0 h (0 of 6 steps recorded) | 15.5 h | 0 of 6 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6375,7 +6376,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-169-T05: [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
+| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-169-T05: [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan · F-169-T06: [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |
