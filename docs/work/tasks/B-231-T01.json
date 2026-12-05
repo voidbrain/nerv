@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-231-T01",
+  "parent": "B-231",
+  "title": "Kanban: the Done column is empty while the live index counts closed steps",
+  "goal": "A Done column that shows what is done",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"coordinator live index area says 8 closed. none on kanban close col\"",
+    "The Done column is empty because Show done is off and done steps are filtered first. When the layout has a Done column, it either shows the done steps or says in place how many are hidden, with a one-click Show done",
+    "A failing browser test first: Show done off, Kanban by State, 8 done steps in an area: the Done column says 8 and offers Show done"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-231.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
