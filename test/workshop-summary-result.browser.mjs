@@ -1,0 +1,181 @@
+// @ts-check
+// F-166-T06 (from the F-166-T02 test): Open result on the Summary tab, in Chrome (run `npm run build` first): one card per project with its label,
+// open steps (yours among them), agent runway, harness version and last audit, then its periodic reviews with last
+// and next run, an overdue one said in words; Italian and English; axe clean; phone width. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const AXE = axeRun('nerv-live-index-card');
+const NO_FINDINGS = { violations: [], undecided: [] };
+
+for (const [language, words] of /** @type {const} */ ([
+  [
+    'en',
+    {
+      tab: 'Summary',
+      overdue: 'overdue',
+      open: 'Open steps',
+      kind: 'Maintenance',
+      result: 'Open result',
+      close: 'Close',
+    },
+  ],
+  [
+    'it',
+    {
+      tab: 'Riepilogo',
+      overdue: 'in ritardo',
+      open: 'Passi aperti',
+      kind: 'Manutenzione',
+      result: 'Apri risultato',
+      close: 'Chiudi',
+    },
+  ],
+])) {
+  test(`the Summary tab opens a review's result document (${language})`, { timeout: 180000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-summary-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-summary-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const node = (id, state, /** @type {string | null} */ ownerKind = null) => ({
+      id,
+      repo: id.split(':')[0],
+      stepId: id.split(':')[1],
+      parent: id.split(':')[1].slice(0, 5),
+      kind: 'step',
+      title: `Invented step ${id}`,
+      state,
+      ownerKind,
+      areas: ['core'],
+      area: 'core',
+      remainingHours: 1,
+      dependsOn: [],
+      source: { file: `docs/work/tasks/${id.split(':')[1]}.json`, url: null },
+    });
+    const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+      version: 1,
+      nodes: [
+        node('alpha:F-001-T01', 'available'),
+        node('alpha:F-001-T02', 'locked', 'decision'),
+        node('beta:F-002-T01', 'done'),
+      ],
+      edges: [],
+      repos: [
+        { id: 'alpha', emoji: '🅰️', label: 'Alpha' },
+        { id: 'beta', emoji: null, label: 'Beta' },
+      ],
+    });
+    const store = new Store(':memory:', undefined, { home });
+    Object.assign(store, {
+      liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+      liveIndexRunway: () => ({
+        state: 'ready',
+        runway: [{ repo: 'alpha', agentHours: 3.5, atLeast: true, unestimated: [], blocks: [], unblockOwnerHours: 1 }],
+        nothingToDo: [],
+        unknown: [],
+      }),
+      workshopDoc: (repo, file) =>
+        repo === 'alpha' && file === 'docs/audits/2026-12-02-full.md'
+          ? { state: 'ready', html: '<h1>Invented audit</h1><p>Nothing found.</p>' }
+          : { state: 'missing', reason: 'no such file' },
+      liveIndexHealth: () => ({
+        state: 'ready',
+        projects: [
+          {
+            repo: 'alpha',
+            harnessVersion: '11.1.0',
+            lastAudit: '2026-12-02',
+            reviews: [
+              {
+                kind: 'audit',
+                last: '2026-12-02',
+                days: 7,
+                due: '2026-12-09',
+                overdue: false,
+                result: 'docs/audits/2026-12-02-full.md',
+              },
+              { kind: 'maintenance', last: '2026-11-20', days: 7, due: '2026-11-27', overdue: true },
+            ],
+          },
+          { repo: 'beta', harnessVersion: null, lastAudit: null, reviews: [] },
+        ],
+      }),
+    });
+    const token = 's'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const card = (repo) => `document.querySelector('[data-testid="li-summary-project"][data-repo="${repo}"]')`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        await until(`!!document.querySelector('[data-testid="li-tab-summary"]')`, 30000);
+        // the language arrives from the service just after the first render
+        await until(
+          `document.querySelector('[data-testid="li-tab-summary"]').textContent.trim() === ${JSON.stringify(words.tab)}`,
+          10000,
+        );
+        await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
+        await until(`!!${card('beta')}`, 10000);
+        const alpha = await evaluate(`${card('alpha')}.textContent.replace(/\\s+/g, ' ')`);
+        for (const part of ['🅰️ Alpha', words.open, '2 (1', '3.5 h', '11.1.0', '2026-12-02', words.kind, '2026-11-27'])
+          assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        assert.equal(
+          await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
+          words.overdue,
+          'an overdue review is said in words',
+        );
+        const buttons = `${card('alpha')}.querySelectorAll('[data-testid="li-summary-open-result"]')`;
+        assert.equal(await evaluate(`${buttons}.length`), 1, 'only the review with a result has the button');
+        assert.equal(await evaluate(`${buttons}[0].textContent.trim()`), words.result);
+        await evaluate(`${buttons}[0].click()`);
+        // the document's headings sit under the card's title: its h1 becomes an h4
+        await until(`!!document.querySelector('[data-testid="li-summary-doc"] h4')`, 10000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="li-summary-doc"] h4').textContent`),
+          'Invented audit',
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="li-summary-doc"]').textContent`),
+          /docs\/audits\/2026-12-02-full\.md/,
+          'the document view names its file',
+        );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the result open');
+        const close = `document.querySelector('[data-testid="li-summary-doc-close"]')`;
+        assert.equal(await evaluate(`${close}.textContent.trim()`), words.close);
+        await evaluate(`${close}.click()`);
+        await until(`!document.querySelector('[data-testid="li-summary-doc"]')`, 10000);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+        await until(`document.documentElement.scrollWidth <= 391`, 10000);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+}
