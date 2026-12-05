@@ -47,7 +47,7 @@ import {
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
-import { repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
+import { depStatus, type DepStatus, repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
 import { BxTag } from '@voidbrain/bricks/components';
 import { StepNote } from './step-note.ts';
@@ -724,7 +724,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               <dt>{{ t().wgDependsOn }}</dt>
               <dd class="wg-chips">
                 @for (d of sel.dependsOn; track d) {
-                  <button type="button" class="wg-chip" (click)="selectNode(d)">{{ d }}</button>
+                  <button type="button" class="wg-chip" data-testid="wg-dep" (click)="selectNode(d)">
+                    {{ d }} <span class="wg-dep-status" [attr.data-s]="depOf(d)">{{ depWord(d) }}</span>
+                  </button>
                 }
               </dd>
             }
@@ -732,7 +734,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               <dt>{{ t().wgUnlocks }}</dt>
               <dd class="wg-chips">
                 @for (u of sel.unlocks; track u) {
-                  <button type="button" class="wg-chip" (click)="selectNode(u)">{{ u }}</button>
+                  <button type="button" class="wg-chip" data-testid="wg-unlock" (click)="selectNode(u)">
+                    {{ u }} <span class="wg-dep-status" [attr.data-s]="depOf(u)">{{ depWord(u) }}</span>
+                  </button>
                 }
               </dd>
             }
@@ -1158,6 +1162,32 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box:focus .wg-node-title {
       -webkit-line-clamp: none;
       line-clamp: none;
+    }
+    /* Where a step named in the task panel stands: an icon (never read aloud) before the words, never colour alone. */
+    .wg-dep-status {
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .wg-dep-status::before {
+      content: '? ' / '';
+    }
+    .wg-dep-status[data-s='done']::before {
+      content: '✓ ' / '';
+    }
+    .wg-dep-status[data-s='verify']::before {
+      content: '◐ ' / '';
+    }
+    .wg-dep-status[data-s='owner']::before {
+      content: '● ' / '';
+    }
+    .wg-dep-status[data-s='ready']::before {
+      content: '▶ ' / '';
+    }
+    .wg-dep-status[data-s='waiting']::before {
+      content: '… ' / '';
+    }
+    .wg-dep-status[data-s='blocked']::before {
+      content: '⚠ ' / '';
     }
     .wg-node-box .wg-node-meta {
       flex: 0 0 auto;
@@ -2294,6 +2324,24 @@ export class WorkGraphView {
     if (h.kind === 'project' || (h.kind === 'row' && !h.key.includes(':')))
       return repoMark(this.graph().repos, h.key).name;
     return h.kind === 'row' ? h.key : h.key.slice(h.key.indexOf(':') + 1);
+  }
+
+  /** F-164-T61: where a step named in the panel stands, in words; its icon comes from the stylesheet. */
+  protected depOf(id: string): DepStatus {
+    return depStatus(this.graph().nodes.find((n) => n.id === id));
+  }
+
+  protected depWord(id: string): string {
+    const t = this.t();
+    return {
+      done: t.wgDepDone,
+      verify: t.wgVerify,
+      owner: t.wgDepOwner,
+      ready: t.wgDepReady,
+      waiting: t.wgDepWaiting,
+      blocked: t.wgDepBlocked,
+      unknown: t.wgDepUnknown,
+    }[this.depOf(id)];
   }
 
   protected stateWord(state: WorkGraphNodeState): string {
