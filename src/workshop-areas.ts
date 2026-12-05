@@ -74,6 +74,24 @@ export function nowLane(nodes: readonly NowNode[]): (NowNode & { home: string })
 }
 
 /**
+ * F-164-T66: the Done section: the steps closed or implemented on `today` or the 6 days before (the index's 7 days,
+ * coordinator:F-033-T29), newest first; an implemented one waits to be verified.
+ */
+export function doneLane<
+  T extends { id: string; kind: string; status: string; implementedOn: string | null; closedOn: string | null },
+>(nodes: readonly T[], today: string): (T & { day: string; verify: boolean })[] {
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - 6 * 86400000).toISOString().slice(0, 10);
+  return nodes
+    .filter((n) => n.kind === 'step')
+    .map((n) => {
+      const verify = n.status.toLowerCase() === 'implemented';
+      return { ...n, day: (verify ? n.implementedOn : n.closedOn) ?? '', verify };
+    })
+    .filter((n) => n.day >= since && n.day <= today)
+    .sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id));
+}
+
+/**
  * F-164-T36: each node's place inside the picked area ("repo:area"), in queue order (nodes the order does not name
  * follow by ID, as the cards do); empty without an area. The card keeps its number in the whole queue beside it.
  */
