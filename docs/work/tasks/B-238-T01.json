@@ -2,11 +2,12 @@
   "version": 1,
   "id": "B-238-T01",
   "parent": "B-238",
-  "title": "A line to an off-screen card runs to the view edge with a marker, never stops mid-gutter",
+  "title": "List view: cards on the left, lines in a gutter on the right; a line to an off-screen card ends in a marker",
   "goal": "Every dependency line visibly leads somewhere",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-06 in chat, with a screenshot of the List view (cards 266-270): \"dep line cut out\"",
+    "Owner 2026-12-06 in chat: \"better items on left, lines on right?\": in the List view the cards start at the left edge and the dependency and order lines run in a gutter on the right of the cards (the free width), so reading starts with the number and ID and lines never cross the text",
     "Cause confirmed first with a failing test (likely the B-217-T01 canvas window clipping a line whose other end lies outside it)",
     "A line whose other end is off screen runs to the edge of the view and ends in a small marker naming the far card (its number and ID; click scrolls to it); lines between visible cards unchanged; B-217-T01 frame times kept",
     "Same in Graph, Tree and List; Italian and English; axe clean"
@@ -29,12 +30,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
+    "estimate": "2.5 h agent",
     "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
     "reviewed": "2026-12-06",
-    "agentHours": 1.5,
-    "baselineAgentHours": 1.5,
-    "estimateAgentHours": 1.5,
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5,
     "ownerHours": 0
   },
   "dependsOn": [],
