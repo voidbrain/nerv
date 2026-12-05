@@ -6,6 +6,7 @@ import type { RepoRunway } from './workshop-runway.ts';
 
 const REPO = /^[a-z][a-z0-9-]{0,39}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const RESULT = /^docs\/[A-Za-z0-9._/-]{1,200}$/;
 
 export interface Review {
   kind: string;
@@ -13,6 +14,8 @@ export interface Review {
   days: number | null;
   due: string | null;
   overdue: boolean;
+  /** F-166-T06: the review's result document in its repository, when the index names one. */
+  result?: string;
 }
 
 export interface ProjectHealth {
@@ -52,7 +55,11 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[] } 
         const y = r as Record<string, unknown> | null;
         if (!y || typeof y.kind !== 'string' || !REPO.test(y.kind))
           throw new Error('the index sent a malformed review');
+        const result = y.result ?? null;
+        if (result !== null && (typeof result !== 'string' || !RESULT.test(result) || result.split('/').includes('..')))
+          throw new Error('the index sent a malformed result path');
         return {
+          ...(result ? { result } : {}),
           kind: y.kind,
           last: dayOrNull(y.last),
           days: typeof y.days === 'number' && Number.isFinite(y.days) ? y.days : null,

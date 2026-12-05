@@ -1,15 +1,20 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import type { RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { summaryRows, type LiveIndexHealthView } from '../../src/workshop-health.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import { Language } from './language.ts';
+import { Session } from './session.ts';
 
 /**
  * F-166-T02: the Workshop's Summary tab: per project its harness version, last audit, open steps (yours among them)
  * and agent runway, then each periodic review with its last run and its next, overdue ones said in words. Data only
  * from the live index (`project_health`, `runway`, `work_graph`).
  */
+/** The document's headings go under the card's h3 title (h1 becomes h4, deeper ones h5 and h6), so heading order holds. */
+const underCard = (html: string): string =>
+  html.replace(/<(\/?)h([1-6])\b/g, (_, slash: string, n: string) => `<${slash}h${Math.min(6, Number(n) + 3)}`);
+
 @Component({
   selector: 'nerv-summary-panel',
   template: `
@@ -59,11 +64,39 @@ import { Language } from './language.ts';
                   @if (v.overdue) {
                     <span class="flag">{{ t().smOverdue }}</span>
                   }
+                  @if (v.result?.endsWith('.md')) {
+                    <button
+                      type="button"
+                      class="open"
+                      data-testid="li-summary-open-result"
+                      [attr.aria-label]="t().smOpenResult + ' · ' + kindName(v.kind) + ' · ' + r.label"
+                      (click)="openResult(r.repo, v.result!)"
+                    >
+                      {{ t().smOpenResult }}
+                    </button>
+                  }
                 </li>
               }
             </ul>
           } @else {
             <p class="meta">{{ t().smNoReviews }}</p>
+          }
+          @if (shown(); as d) {
+            @if (d.repo === r.repo) {
+              <section class="doc" data-testid="li-summary-doc" [attr.aria-label]="d.file">
+                <div class="doc-head">
+                  <span class="meta">{{ d.file }}</span>
+                  <button type="button" class="open" data-testid="li-summary-doc-close" (click)="shown.set(null)">
+                    {{ t().smCloseResult }}
+                  </button>
+                </div>
+                @if (d.html) {
+                  <div class="doc-body" [innerHTML]="d.html"></div>
+                } @else {
+                  <p class="meta" role="status">{{ d.note }}</p>
+                }
+              </section>
+            }
           }
         </article>
       }
@@ -129,6 +162,37 @@ import { Language } from './language.ts';
       color: var(--text);
       min-width: 7em;
     }
+    .open {
+      font: inherit;
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 6px;
+      min-height: 24px;
+      cursor: pointer;
+    }
+    .doc {
+      display: grid;
+      gap: 4px;
+      border-top: 1px solid var(--border);
+      padding-top: 6px;
+      min-width: 0;
+    }
+    .doc-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 8px;
+      align-items: center;
+    }
+    .doc-body {
+      max-height: 60vh;
+      overflow: auto;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
     .overdue .flag,
     .warn {
       color: var(--warn);
@@ -143,6 +207,31 @@ export class SummaryPanel {
   readonly repos = input<readonly RepoName[]>([]);
 
   protected readonly t = inject(Language).t;
+  private readonly session = inject(Session);
+  /** F-166-T06: the review result open on a project's card, rendered by the service from that repository. */
+  protected readonly shown = signal<{ repo: string; file: string; html: string; note: string } | null>(null);
+
+  protected async openResult(repo: string, file: string): Promise<void> {
+    this.shown.set({ repo, file, html: '', note: this.t().wgDocLoading });
+    try {
+      const r = (await this.session.request(`live-index/doc?${new URLSearchParams({ repo, file }).toString()}`)) as
+        { state: 'ready'; html: string } | { state: 'missing'; reason: string };
+      if (this.shown()?.file !== file) return;
+      this.shown.set(
+        r.state === 'ready'
+          ? { repo, file, html: underCard(r.html), note: '' }
+          : { repo, file, html: '', note: `${this.t().wgDocMissing} ${r.reason}` },
+      );
+    } catch (e) {
+      if (this.shown()?.file === file)
+        this.shown.set({
+          repo,
+          file,
+          html: '',
+          note: `${this.t().wgDocMissing} ${e instanceof Error ? e.message : ''}`,
+        });
+    }
+  }
   protected readonly rows = computed(() => {
     const v = this.view();
     if (v?.state !== 'ready') return [];

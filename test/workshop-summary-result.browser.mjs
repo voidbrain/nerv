@@ -140,9 +140,10 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(await evaluate(`${buttons}.length`), 1, 'only the review with a result has the button');
         assert.equal(await evaluate(`${buttons}[0].textContent.trim()`), words.result);
         await evaluate(`${buttons}[0].click()`);
-        await until(`!!document.querySelector('[data-testid="li-summary-doc"] h1')`, 10000);
+        // the document's headings sit under the card's title: its h1 becomes an h4
+        await until(`!!document.querySelector('[data-testid="li-summary-doc"] h4')`, 10000);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="li-summary-doc"] h1').textContent`),
+          await evaluate(`document.querySelector('[data-testid="li-summary-doc"] h4').textContent`),
           'Invented audit',
         );
         assert.match(
