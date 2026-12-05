@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 4 | 48 | 17 |
+| **This week** | 20 | 4 | 50 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 88 |
+| **Open** | 84 | 90 |
 | **Require Human 🧑** | 22 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 642.25 h agent + 25 h owner across 542 open steps of 84 features and 85 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 644.25 h agent + 25 h owner across 544 open steps of 84 features and 87 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1852,6 +1852,82 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Owner screenshot in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1096](https://github.com/voidbrain/nerv/pull/1096) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="b-234"></a>[🐞 B-234](#top)
+
+**Workshop filter menus: option names and descriptions overlap, names show the area ID**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-234-T01 — Filter menus: names and descriptions on their own lines, area names, no overlap (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a screenshot of the Area filter: "issues on rich ui selects". In the open menu of the Area filter (bx-combobox, F-164-T62, #1109) each option's name (the area ID: adoption, alerts, app, backlog-integration) and its description (What bricks ships for each project; Alerts for NERV) are drawn on top of each other and of the next option; names are muted grey like disabled options; descriptions wrap but rows do not grow. |
+| **Reproduce** | Workshop, Area filter: open it; desktop width. |
+| **Check** | B-234-T01: each option's name and description on their own lines, no overlap; names in body colour; the area's name shown, its ID only as a fallback; failing browser test committed first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-234-t01"></a>B-234-T01 — Filter menus: names and descriptions on their own lines, area names, no overlap | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-234.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="b-235"></a>[🐞 B-235](#top)
+
+**Simple theme: the Workshop page still scrolls, showing empty background below the panels**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-235-T01 — The Workshop fills the window in every theme; the page never scrolls (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a screenshot: "page scrollable, on \"simple view\" background". F-164-T68 made the Workshop fill the window with only its panels scrolling, but in the Simple theme the page itself scrolls past the Workshop and shows a large empty area of the page background below it. |
+| **Reproduce** | Theme Simple, Workshop page, desktop width: scroll the page down. |
+| **Check** | B-235-T01: in every theme (simple, eva, base, plain; light and dark) the Workshop page does not scroll and nothing shows below it; failing browser test committed first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-235-t01"></a>B-235-T01 — The Workshop fills the window in every theme; the page never scrolls | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-235.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
