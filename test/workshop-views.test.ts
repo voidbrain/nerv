@@ -2,22 +2,56 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
-import { lineage, stackTail, seenWindow } from '../web/src/work-graph-layout.ts';
+import { lineage, windowSteps, seenWindow } from '../web/src/work-graph-layout.ts';
 
-// F-164 part 3 (design 5b): show done, the "+ N more · H h" tail stack, collapse/expand all, lineage. Invented data.
+// F-164 part 3 (design 5b): show done, the window of 10 and its blocks (F-164-T20, T21), collapse/expand all,
+// lineage. Invented data.
 const node = (id: string, state = 'available', remainingHours: number | null = 2) => ({ id, state, remainingHours });
 
 describe('F-164 views', () => {
-  it('hides done steps unless shown, keeps the next 10 and folds the rest into one stack with its hours', () => {
-    const nodes = [node('a', 'done'), ...Array.from({ length: 13 }, (_, i) => node(`s${i}`))];
-    const folded = stackTail(nodes, { showDone: false, expanded: false, head: 10 });
-    assert.equal(folded.visible.length, 10);
-    assert.equal(folded.visible[0]!.id, 's0');
-    assert.deepEqual(folded.stack, { count: 3, hours: 6 });
-    const open = stackTail(nodes, { showDone: true, expanded: true, head: 10 });
-    assert.equal(open.visible.length, 14);
-    assert.equal(open.stack, null);
-    assert.equal(stackTail(nodes.slice(0, 5), { showDone: false, expanded: false, head: 10 }).stack, null);
+  // F-164-T20 and T21 (owner 2026-12-05, option A) replace the fixed "next 10 + one stack": a window of 10 moves
+  // through the order, and the steps before and after it fold into one inline block each, with its count and hours.
+  it('hides done steps unless shown, shows a window of 10 and folds the steps before and after it', () => {
+    const nodes = [node('a', 'done'), ...Array.from({ length: 25 }, (_, i) => node(`s${i}`))];
+    const base = { showDone: false, expanded: false, start: 0, openBefore: false, openAfter: false, size: 10 };
+    const first = windowSteps(nodes, base);
+    assert.deepEqual(
+      first.visible.map((n) => n.id),
+      Array.from({ length: 10 }, (_, i) => `s${i}`),
+    );
+    assert.deepEqual([first.before, first.after], [null, { count: 15, hours: 30 }]);
+    assert.deepEqual([first.from, first.to, first.total], [1, 10, 25]);
+    const second = windowSteps(nodes, { ...base, start: 10 });
+    assert.equal(second.visible[0]!.id, 's10');
+    assert.deepEqual(
+      [second.before, second.after],
+      [
+        { count: 10, hours: 20 },
+        { count: 5, hours: 10 },
+      ],
+    );
+    assert.deepEqual([second.from, second.to], [11, 20]);
+    const last = windowSteps(nodes, { ...base, start: 20 });
+    assert.deepEqual([last.from, last.to, last.after], [21, 25, null]);
+  });
+
+  it('clamps a window past the end, opens one block in place, and Expand all shows every step', () => {
+    const nodes = [node('a', 'done'), ...Array.from({ length: 25 }, (_, i) => node(`s${i}`))];
+    const base = { showDone: false, expanded: false, start: 10, openBefore: false, openAfter: false, size: 10 };
+    assert.deepEqual(
+      [windowSteps(nodes, { ...base, start: 90 }).from, windowSteps(nodes, { ...base, start: -5 }).from],
+      [21, 1],
+    );
+    const before = windowSteps(nodes, { ...base, openBefore: true });
+    assert.deepEqual([before.visible.length, before.before, before.after], [20, null, { count: 5, hours: 10 }]);
+    const after = windowSteps(nodes, { ...base, openAfter: true });
+    assert.deepEqual([after.visible.length, after.before, after.after], [15, { count: 10, hours: 20 }, null]);
+    const all = windowSteps(nodes, { ...base, expanded: true, showDone: true });
+    assert.deepEqual(
+      [all.visible.length, all.before, all.after, all.from, all.to, all.total],
+      [26, null, null, 1, 26, 26],
+    );
+    assert.equal(windowSteps(nodes.slice(0, 5), base).after, null);
   });
 
   it('lineage is every upstream prerequisite and downstream dependent, through every level', () => {
