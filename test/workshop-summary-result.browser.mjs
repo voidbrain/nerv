@@ -173,7 +173,11 @@ for (const [language, words] of /** @type {const} */ ([
           code: 'Escape',
           windowsVirtualKeyCode: 27,
         });
-        await until(`!document.querySelector('dialog[open]')`, 10000);
+        // closed, and the page has drawn it closed (the document is gone), before it opens again
+        await until(
+          `!document.querySelector('dialog[open]') && !document.querySelector('[data-testid="li-summary-doc"]')`,
+          10000,
+        );
         assert.equal(
           await evaluate(`document.activeElement?.getAttribute('data-testid')`),
           'li-summary-open-result',
