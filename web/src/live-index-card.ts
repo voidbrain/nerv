@@ -1,4 +1,4 @@
-import { BxDonutChart, BxStackedBarChart, type ChartTone } from '@voidbrain/bricks/components';
+import type { ChartTone } from '@voidbrain/bricks/components';
 import {
   booleanAttribute,
   Component,
@@ -88,8 +88,6 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     LiveIndexSearch,
     LiveIndexSearchOutside,
     SortableList,
-    BxDonutChart,
-    BxStackedBarChart,
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
@@ -136,17 +134,6 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           (click)="switchTab('order')"
         >
           {{ t().liTabOrder }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'charts'"
-          [attr.aria-selected]="tab() === 'charts'"
-          data-testid="li-tab-charts"
-          (click)="switchTab('charts')"
-        >
-          {{ t().liTabCharts }}
         </button>
         <button
           type="button"
@@ -336,55 +323,6 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             [areas]="areaList()"
           />
         }
-      } @else if (tab() === 'charts') {
-        <div role="status" aria-live="polite" data-testid="li-charts-status">
-          @switch (graphView()?.state) {
-            @case (undefined) {
-              <p class="meta">{{ graphProblem() || t().wgLoading }}</p>
-            }
-            @case ('offline') {
-              <p class="warn">{{ t().liOffline }}</p>
-              <p class="meta">{{ graphReason() }}</p>
-            }
-            @case ('failed') {
-              <p class="warn">{{ t().liFailed }} {{ graphReason() }}</p>
-            }
-            @case ('not-set-up') {
-              <p>{{ t().liNotSetUp }}</p>
-              <pre><code>{{ graphCommands() }}</code></pre>
-            }
-          }
-        </div>
-        @if (charts(); as c) {
-          <div class="charts" data-testid="li-charts">
-            <bx-donut-chart
-              [label]="t().liChartRecords"
-              [slices]="c.records"
-              [emptyText]="t().liChartEmpty"
-              [tableLabel]="t().liChartTable"
-              [legendLabel]="t().liChartLegend"
-              [sliceHeader]="t().liChartState"
-              [valueHeader]="t().liChartCount"
-              [shareHeader]="t().liChartShare"
-              [totalLabel]="t().liChartTotal"
-              [otherLabel]="t().liChartOther"
-            />
-            <bx-stacked-bar-chart
-              [label]="t().liChartSteps"
-              [categories]="c.repos"
-              [series]="c.steps"
-              [emptyText]="t().liChartEmpty"
-              [tableLabel]="t().liChartTable"
-              [legendLabel]="t().liChartLegend"
-              [categoryHeader]="t().liChartRepo"
-              [totalHeader]="t().liChartTotal"
-            />
-            <section class="chart-missing" aria-labelledby="li-chart-prs">
-              <h3 id="li-chart-prs">{{ t().liChartPrs }}</h3>
-              <p class="meta">{{ t().liChartPrsMissing }}</p>
-            </section>
-          </div>
-        }
       } @else if (tab() === 'summary') {
         <nerv-summary-panel
           [view]="healthView()"
@@ -392,6 +330,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           [runway]="runwayView()"
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
+          [charts]="charts()"
         />
       } @else {
         <div role="status" aria-live="polite" data-testid="li-order-status">
@@ -564,40 +503,6 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
         max-height: none;
         overflow-y: visible;
       }
-    }
-    /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
-    /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
-    .charts {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-      align-items: start;
-      gap: 16px;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-info: var(--info);
-      --bx-blue: var(--blue);
-      --bx-green: var(--green);
-      --bx-orange: var(--orange);
-      --bx-chart-bg: var(--panel2);
-      --bx-chart-fg: var(--text);
-      --bx-chart-axis: var(--muted);
-      --bx-chart-grid: var(--border);
-      --bx-chart-border: var(--border);
-      --bx-disclosure-fg: var(--text);
-      --bx-control-fg: var(--text);
-    }
-    .chart-missing h3 {
-      margin: 0;
     }
     h3 {
       margin: 12px 0 4px;
@@ -807,7 +712,7 @@ export class LiveIndexCard implements OnInit {
   protected readonly t = inject(Language).t;
   protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
-  protected readonly tab = signal<'graph' | 'todo' | 'order' | 'charts' | 'summary'>('graph');
+  protected readonly tab = signal<'graph' | 'todo' | 'order' | 'summary'>('graph');
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
   /** F-164-T52: the Your turn tab's count: every open step marked for the owner. */
@@ -1039,10 +944,10 @@ export class LiveIndexCard implements OnInit {
     if (this.page()) this.switchTab('graph');
   }
 
-  protected switchTab(next: 'graph' | 'todo' | 'order' | 'charts' | 'summary'): void {
+  protected switchTab(next: 'graph' | 'todo' | 'order' | 'summary'): void {
     this.tab.set(next);
     if (next === 'todo') next = 'graph';
-    if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
+    if ((next === 'graph' || next === 'order') && !this.graphView()) void this.readGraph();
     if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
     if (next === 'graph' && !this.areasView()) void this.readAreas();
     if (next === 'graph') void this.readRunning();
@@ -1135,7 +1040,7 @@ export class LiveIndexCard implements OnInit {
     await this.read();
     if (!this.page()) return;
     const graphTab = this.tab() === 'graph' || this.tab() === 'todo';
-    if (graphTab || this.tab() === 'charts') await this.readGraph();
+    if (graphTab) await this.readGraph();
     if (graphTab) await this.readAreas();
     if (this.tab() === 'summary')
       await Promise.all([this.readHealth(), this.readGaps(), this.readGraph(), this.readRunway()]);
