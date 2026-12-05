@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-226-T01",
+  "parent": "B-226",
+  "title": "The steps view is as tall as the window, not what is left below the header",
+  "goal": "More than four rows of steps",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"steps area still too small ... showing just 4 rows. at least other 3-4 can go till bottom\"",
+    "The steps view (wg-view, fill) is the window height less 64 px (as the side column, F-164-T50), at least 320 px; scrolled to, it fits the window and fills to its bottom",
+    "A failing browser test committed first (test/workshop-steps-fill.browser.mjs: 466 px on a 1000 px window before)"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-226.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
