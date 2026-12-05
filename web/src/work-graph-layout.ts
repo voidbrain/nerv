@@ -348,6 +348,26 @@ export function layoutTreemap(
   };
 }
 
+/** F-164-T74: what the treemap's boxes are coloured by. */
+export type TreemapColour = 'project' | 'area';
+
+/**
+ * F-164-T74: the key a treemap box is coloured by, a project or a first-level area; null for a project box coloured by
+ * area, which holds many. `path` is the level open, as layoutTreemap takes it.
+ */
+export function treemapColourKey(
+  by: TreemapColour,
+  box: Pick<LayoutHead, 'kind' | 'key'> | WorkGraphNode,
+  path: readonly string[],
+): string | null {
+  const repoOf = (key: string) => key.split(':')[0]!;
+  if ('id' in box) return by === 'project' ? box.repo : box.area;
+  if (by === 'project') return repoOf(box.key);
+  if (box.kind === 'project') return null;
+  const area = box.kind === 'area' ? box.key : (path[1] ?? '');
+  return area.slice(area.indexOf(':') + 1) || null;
+}
+
 /** A curve from card a to card b: side to side within a row (bowed below when cards lie between), else top to bottom. */
 function route(a: PlacedNode, b: PlacedNode): Pick<PlacedEdge, 'path' | 'tip'> {
   if (a.y === b.y) {

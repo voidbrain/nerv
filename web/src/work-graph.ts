@@ -43,6 +43,8 @@ import {
   layoutMatrix,
   layoutSituationTree,
   layoutTreemap,
+  treemapColourKey,
+  type TreemapColour,
   type LayoutHead,
   type MatrixCols,
   type MatrixRows,
@@ -69,6 +71,8 @@ interface LayoutChoice {
   kind: 'tree' | 'matrix' | 'treemap' | 'list';
   rows: MatrixRows;
   cols: MatrixCols;
+  /** F-164-T74: what the treemap's boxes are coloured by. */
+  colour: TreemapColour;
 }
 const LAYOUT_KEY = 'nerv.workshop.layout';
 
@@ -84,13 +88,14 @@ function readHighlight(): HighlightMode {
 }
 
 function readLayoutChoice(): LayoutChoice {
-  const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state' };
+  const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state', colour: 'project' };
   try {
     const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
     return {
       kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
       rows: v?.rows === 'project' ? 'project' : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
+      colour: v?.colour === 'area' ? 'area' : fallback.colour,
     };
   } catch {
     return fallback;
@@ -442,6 +447,20 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   </button>
                 }
               </nav>
+              <label class="wg-bar-label">
+                {{ t().wgTmColour }}
+                <select class="wg-btn" data-testid="wg-tm-colour" [value]="layoutChoice().colour" (change)="onTreemapColour($event)">
+                  <option value="project">{{ t().wgByProject }}</option>
+                  <option value="area">{{ t().wgByArea }}</option>
+                </select>
+              </label>
+              @if (treemapLegend().length) {
+                <ul class="wg-tm-legend" data-testid="wg-tm-legend" [attr.aria-label]="t().wgTmLegend">
+                  @for (l of treemapLegend(); track l.key) {
+                    <li><span class="wg-tm-swatch" aria-hidden="true" [style.background]="l.colour"></span>{{ l.name }}</li>
+                  }
+                </ul>
+              }
             }
             @if (layoutChoice().kind === 'matrix') {
               <label class="wg-bar-label">
@@ -548,6 +567,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     [class]="'wg-head wg-drill wg-head-' + h.kind"
                     [attr.data-testid]="'wg-head-' + h.kind"
                     [attr.data-key]="h.key"
+                    [style.--wg-tm-colour]="treemapColour(h)"
                     [attr.title]="headText(h)"
                     [attr.aria-label]="headText(h)"
                     [style.left.px]="h.x"
@@ -584,7 +604,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   [attr.data-node-id]="p.node.id"
                   [attr.data-state]="p.node.state"
                   [attr.data-critical]="p.node.onCriticalPath ? 'true' : 'false'"
-                  [style.--wg-area]="areaColour(p.node)"
+                  [style.--wg-area]="layoutChoice().kind === 'treemap' ? (treemapColour(p.node) ?? areaColour(p.node)) : areaColour(p.node)"
                   [style.left.px]="p.x"
                   [style.top.px]="p.y"
                   [style.width.px]="p.width"
@@ -1061,6 +1081,30 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       color: var(--text);
       pointer-events: auto;
       cursor: pointer;
+    }
+    /* A treemap box's colour is a stripe on its leading edge; its name stays in the box. */
+    .wg-drill[style*='--wg-tm-colour'] {
+      border-inline-start: 6px solid var(--wg-tm-colour);
+    }
+    .wg-tm-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: var(--text);
+      font-size: 0.85em;
+    }
+    .wg-tm-legend li {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wg-tm-swatch {
+      inline-size: 12px;
+      block-size: 12px;
+      border-radius: 2px;
     }
     .wg-drill:hover {
       border-color: var(--accent);
@@ -2518,6 +2562,47 @@ export class WorkGraphView {
       /* Private mode: the choice lasts this page. */
     }
   }
+
+  protected onTreemapColour(ev: Event): void {
+    const value = (ev.target as HTMLSelectElement).value;
+    if (value === 'project' || value === 'area') this.setLayout({ colour: value });
+  }
+
+  /** F-164-T74: a treemap box's colour: its project's or its area's token; null when it has none. */
+  protected treemapColour(box: LayoutHead | WorkGraphNode): string | null {
+    const key = treemapColourKey(this.layoutChoice().colour, box, this.treemapPath());
+    return key === null ? null : this.treemapToken(key);
+  }
+
+  private treemapToken(key: string): string | null {
+    if (this.layoutChoice().colour === 'area') {
+      const token = this.areaColours().get(key);
+      return token ? `var(${token})` : null;
+    }
+    const i = this.graph().repos.findIndex((r) => r.id === key);
+    return i < 0 ? null : `var(${AREA_TOKENS[i % AREA_TOKENS.length]!})`;
+  }
+
+  /** F-164-T74: each colour on the treemap now, with what it stands for. */
+  protected readonly treemapLegend = computed(() => {
+    if (this.layoutChoice().kind !== 'treemap') return [];
+    const l = this.layout();
+    const keys = new Set<string>();
+    for (const box of [...l.heads, ...l.nodes.map((p) => p.node)]) {
+      const key = treemapColourKey(this.layoutChoice().colour, box, this.treemapPath());
+      if (key !== null) keys.add(key);
+    }
+    return [...keys].flatMap((key) => {
+      const colour = this.treemapToken(key);
+      if (!colour) return [];
+      const head = { kind: 'project' as const, key, x: 0, y: 0, width: 0, height: 0 };
+      const name =
+        this.layoutChoice().colour === 'area'
+          ? key
+          : [this.headMark(head), this.headText(head)].filter(Boolean).join(' ');
+      return [{ key, colour, name }];
+    });
+  });
 
   protected onMatrix(which: 'rows' | 'cols', ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
