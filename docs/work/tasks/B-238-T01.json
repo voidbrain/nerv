@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-238-T01",
+  "parent": "B-238",
+  "title": "List view: cards fixed at the left in two lines, lines in a gutter on the right; a line to an off-screen card ends in a marker",
+  "goal": "Every dependency line visibly leads somewhere",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat, with a screenshot of the List view (cards 266-270): \"dep line cut out\"",
+    "Owner 2026-12-06 in chat: \"better items on left, lines on right?\": in the List view the cards start at the left edge and the dependency and order lines run in a gutter on the right of the cards (the free width), so reading starts with the number and ID and lines never cross the text",
+    "Owner 2026-12-06 in chat, with two screenshots of the List view (12 steps shown: rows start at the left; all 626 shown: rows start mid-screen and their text is cut): \"so they dont jump. 2 rows per card?\": the cards keep the same left edge and width whatever is shown (the line gutter has a fixed place on the right and never pushes them); each row is two lines: number, state, project icon, ID, hours, wait and slack on the first, the full title on the second, never cut by an ellipsis; state (Available, Locked) stays at the end of the first line",
+    "A browser test: the first card's left edge is the same with 12 and with every step shown",
+    "Cause confirmed first with a failing test (likely the B-217-T01 canvas window clipping a line whose other end lies outside it)",
+    "A line whose other end is off screen runs to the edge of the view and ends in a small marker naming the far card (its number and ID; click scrolls to it); lines between visible cards unchanged; B-217-T01 frame times kept",
+    "Same in Graph, Tree and List; Italian and English; axe clean"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/B-238.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
