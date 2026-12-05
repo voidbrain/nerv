@@ -47,7 +47,12 @@ const ACCENT_KEY = {
 @Component({
   selector: 'nerv-dashboard',
   imports: [RouterLink, SignIn, Panel, BxStat, LiveIndexCard, CodingJobsCard, LanguagePanel, ModelsPanel, ModulesPanel],
-  host: { class: 'dash', '[style]': 'theme.tokens()', '[attr.data-theme]': 'theme.choice().theme' },
+  host: {
+    class: 'dash',
+    '[class.ws]': 'workshop',
+    '[style]': 'theme.tokens()',
+    '[attr.data-theme]': 'theme.choice().theme',
+  },
   template: `
     <header class="dash-head">
       <a class="dash-brand" routerLink="/">NERV <span>{{ workshop ? t().wsBrand : t().dashBrand }}</span></a>
@@ -169,6 +174,31 @@ const ACCENT_KEY = {
       color: var(--text);
       font-family: system-ui, sans-serif;
       padding: 16px;
+    }
+    /* F-164-T68: on a wide screen the Workshop page is the window's height and never scrolls; its card takes the
+       height the header leaves, and its panels scroll inside themselves. The phone keeps one scrolling column. */
+    @media (min-width: 641px) {
+      :host(.ws) {
+        box-sizing: border-box;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      :host(.ws) main {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      :host(.ws) nerv-live-index-card {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
     }
     /* Bricks stat drawn with the workspace tokens, so it looks as the old nerv-stat did. */
     bx-stat {

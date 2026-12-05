@@ -77,6 +77,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
  */
 @Component({
   selector: 'nerv-live-index-card',
+  host: { '[class.page]': 'page()' },
   imports: [
     RouterLink,
     Panel,
@@ -537,6 +538,35 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     </nerv-panel>
   `,
   styles: `
+    /* F-164-T68: on the Workshop page of a wide screen the card fills the height the page leaves; what is not the
+       steps view keeps its height, the side column and the steps share the rest and scroll inside themselves, and
+       another tab scrolls inside the card. */
+    @media (min-width: 641px) {
+      :host(.page) nerv-panel {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: auto;
+      }
+      :host(.page) nerv-panel > * {
+        flex: none;
+      }
+      :host(.page) nerv-panel > .wg-split {
+        flex: 1 1 0;
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+      }
+      :host(.page) .wg-side {
+        position: static;
+        max-height: none;
+        min-height: 0;
+      }
+      :host(.page) nerv-work-graph {
+        min-height: 0;
+      }
+    }
     /* The areas panel beside the Workshop; above it, as a strip, on the phone. */
     .wg-split {
       display: grid;

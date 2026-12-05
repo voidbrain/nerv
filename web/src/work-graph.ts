@@ -130,6 +130,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
 
 @Component({
   selector: 'nerv-work-graph',
+  host: { '[class.fill]': 'fill()' },
   imports: [StepNote, BxTag],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
@@ -232,7 +233,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
         class="wg-view"
         data-testid="wg-view"
         [class.fill]="fill()"
-        [style.max-height.px]="fill() ? viewMax() : null"
+        [style.max-height.px]="fill() && narrow() ? viewMax() : null"
       >
       @if (!graph().nodes.length) {
         <p class="wg-empty">{{ t().wgEmpty }}</p>
@@ -804,6 +805,27 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       grid-template-columns: minmax(0, 1fr);
       gap: 10px;
       margin-top: 8px;
+    }
+    /* F-164-T68: on a wide screen a filling view takes all the height its host is given and scrolls inside itself. */
+    @media (min-width: 641px) {
+      :host(.fill) {
+        display: flex;
+        flex-direction: column;
+      }
+      :host(.fill) .wg-root {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      :host(.fill) .wg-root > * {
+        flex: none;
+        min-width: 0;
+      }
+      :host(.fill) .wg-root > .wg-view {
+        flex: 1 1 0;
+        min-height: 0;
+      }
     }
     .wg-bar {
       display: flex;
@@ -1783,7 +1805,8 @@ export class WorkGraphView {
   private readonly columns = computed(() => columnsFor(this.wrapWidth(), this.zoom()));
   private readonly wrapWidth = signal(1200);
   private readonly viewBox = viewChild<ElementRef<HTMLElement>>('view');
-  /** F-164-T30: the view's height when it fills the window: from its top to the window's bottom, at least 320 px. */
+  /** F-164-T30: on the phone, the view's height when it fills the window: from its top to the window's bottom, at
+   * least 320 px (F-164-T68: a wide screen gives it the height by layout). */
   protected readonly viewMax = signal(600);
   private readonly theme = inject(ThemeService);
 
