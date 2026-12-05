@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-164-T17",
   "parent": "F-164",
-  "title": "The matrix fits as many cards per row as the width allows",
+  "title": "The situation tree fits as many cards per row as the width allows",
   "goal": "No fixed four columns",
   "status": "implemented",
   "acceptance": [
