@@ -38,6 +38,7 @@ import {
 } from '../../src/live-index.ts';
 import { Language } from './language.ts';
 import {
+  layoutList,
   layoutMatrix,
   layoutSituationTree,
   layoutTreemap,
@@ -62,7 +63,7 @@ import { blockText } from './runway-panel.ts';
  */
 /** F-164-T29: the graph's layout, kept in this browser ('matrix' is the Kanban layout, F-164-T54). */
 interface LayoutChoice {
-  kind: 'tree' | 'matrix' | 'treemap';
+  kind: 'tree' | 'matrix' | 'treemap' | 'list';
   rows: MatrixRows;
   cols: MatrixCols;
 }
@@ -84,7 +85,7 @@ function readLayoutChoice(): LayoutChoice {
   try {
     const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
     return {
-      kind: v?.kind === 'matrix' || v?.kind === 'treemap' ? v.kind : fallback.kind,
+      kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
       rows: v?.rows === 'project' ? 'project' : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
     };
@@ -456,6 +457,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             >
               <span class="wg-line-key dependency" aria-hidden="true"></span> {{ t().wgLinesDependency }}
             </button>
+            @if (layoutChoice().kind !== 'list') {
             <button
               type="button"
               role="switch"
@@ -467,6 +469,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             >
               <span class="wg-line-key flow" aria-hidden="true"></span> {{ t().wgLinesFlow }}
             </button>
+            }
             </span>
             }
             @if (layoutChoice().kind !== 'treemap') {
@@ -554,6 +557,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   type="button"
                   class="wg-node wg-node-box"
                   [class.wg-tm]="layoutChoice().kind === 'treemap'"
+                  [class.wg-row]="layoutChoice().kind === 'list'"
                   [class.critical]="p.node.onCriticalPath"
                   [class.selected]="selectedId() === p.node.id"
                   [class.lineage]="inLineage(p.node.id) === true"
@@ -632,6 +636,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     }
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
+                  @if (layoutChoice().kind === 'list') {
+                    <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
+                  }
                   <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }}</span>
                 </button>
               }
@@ -1163,6 +1170,27 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       -webkit-line-clamp: none;
       line-clamp: none;
     }
+    /* The List layout: one line per step, rank first, the title cut to one line, the state in words at the end. */
+    .wg-node-box.wg-row {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 8px;
+    }
+    .wg-node-box.wg-row .wg-rank {
+      position: static;
+    }
+    .wg-node-box.wg-row .wg-node-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+    .wg-row-state {
+      flex: none;
+      font-size: 11px;
+      color: var(--muted);
+    }
     /* Where a step named in the task panel stands: an icon (never read aloud) before the words, never colour alone. */
     .wg-dep-status {
       font-weight: 400;
@@ -1654,11 +1682,13 @@ export class WorkGraphView {
   });
   /** F-164-T29: Tree, Kanban or Treemap and Kanban's rows and columns, remembered on this device. F-164-T54: Kanban
    * was Matrix; its stored kind stays 'matrix', so a remembered choice is kept. */
-  protected readonly layoutKinds = ['tree', 'matrix', 'treemap'] as const;
+  protected readonly layoutKinds = ['tree', 'matrix', 'treemap', 'list'] as const;
   protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
     const nodes = this.shown().visible;
+    if (c.kind === 'list')
+      return layoutList(nodes, this.graph().edges, this.order(), Math.max(280, this.wrapWidth() - 12));
     if (c.kind === 'matrix')
       return layoutMatrix(nodes, this.graph().edges, this.order(), c.rows, c.cols, new Set(this.running()));
     if (c.kind === 'treemap')
@@ -2287,6 +2317,7 @@ export class WorkGraphView {
 
   protected layoutWord(kind: LayoutChoice['kind']): string {
     const t = this.t();
+    if (kind === 'list') return t.wgLayoutList;
     return kind === 'matrix' ? t.wgLayoutKanban : kind === 'treemap' ? t.wgLayoutTreemap : t.wgLayoutTree;
   }
 
