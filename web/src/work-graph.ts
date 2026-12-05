@@ -61,7 +61,7 @@ import { blockText } from './runway-panel.ts';
  * slack, node detail panel, and optional Eva skill-tree skin. Mirrors bricks `bx-work-graph`
  * contract and uses CSS tokens only so it swaps into `@voidbrain/bricks` cleanly when F-130-T18 lands.
  */
-/** F-164-T29: the graph's layout, kept in this browser. */
+/** F-164-T29: the graph's layout, kept in this browser ('matrix' is the Kanban layout, F-164-T54). */
 interface LayoutChoice {
   kind: 'tree' | 'matrix' | 'treemap';
   rows: MatrixRows;
@@ -1553,7 +1553,8 @@ export class WorkGraphView {
     const same = n('same') ? ` · ${n('same')} same` : '';
     return `${n('needs')} needs · ${n('waits')} waits · ${n('order')} order${same}`;
   });
-  /** F-164-T29: Tree, Matrix or Treemap and the matrix's rows and columns, remembered on this device. */
+  /** F-164-T29: Tree, Kanban or Treemap and Kanban's rows and columns, remembered on this device. F-164-T54: Kanban
+   * was Matrix; its stored kind stays 'matrix', so a remembered choice is kept. */
   protected readonly layoutKinds = ['tree', 'matrix', 'treemap'] as const;
   protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
   protected readonly layout = computed(() => {
@@ -2186,7 +2187,7 @@ export class WorkGraphView {
 
   protected layoutWord(kind: LayoutChoice['kind']): string {
     const t = this.t();
-    return kind === 'matrix' ? t.wgLayoutMatrix : kind === 'treemap' ? t.wgLayoutTreemap : t.wgLayoutTree;
+    return kind === 'matrix' ? t.wgLayoutKanban : kind === 'treemap' ? t.wgLayoutTreemap : t.wgLayoutTree;
   }
 
   /** A treemap group shows its name only where the layout left it a label strip. */
