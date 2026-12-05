@@ -944,6 +944,8 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       flex: 0 0 auto;
       font-size: 12px;
       font-weight: 700;
+      /* A set line height: an emoji mark (taller in the macOS emoji font) never makes one card's top line taller. */
+      line-height: 1.25;
     }
     .wg-node-box .wg-node-id {
       flex: 0 0 auto;
