@@ -4,10 +4,11 @@
   "parent": "F-169",
   "title": "Agent check: try search and a note",
   "goal": "Both work in real use",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner searches for two items and leaves a note on one; recorded",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-05, done by the agent on a development NERV built from main 411a506f (a throwaway home, a test session on 127.0.0.1:4399) reading the real live index with its read grants: searching \"owner notes\" found 41 items and \"Explain\" 12, the Workshop filtered to them with the words marked on the cards (screenshot in the session); a note saved on nerv:F-169-T06 showed its mark and text, was still there after a reload, and was removed. The owner's live service was not used: signing in there needs the owner's session, which an agent does not type"
   ],
   "dependsOn": [
     "F-169-T02"
@@ -34,12 +35,15 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement. Closed 2026-12-05 by the agent check on a development NERV.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0,
+    "actualAgentHours": 0.5,
+    "actualSource": "stated"
   },
   "prs": [
     {
