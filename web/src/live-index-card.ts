@@ -55,7 +55,7 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
-import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { doneLane, nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
@@ -295,7 +295,10 @@ function readSideHidden(): boolean {
                 [now]="now()"
                 [selected]="selectedArea()"
                 [colours]="areaColours()"
+                [done]="doneSteps()"
                 (pick)="pickArea($event)"
+                (openStep)="workGraph()?.selectNode($event)"
+                (lightStep)="workGraph()?.light($event)"
               />
               <nerv-positions-arranger
                 [nodes]="gr.graph.nodes"
@@ -842,6 +845,14 @@ export class LiveIndexCard implements OnInit {
   protected readonly areaColours = computed(() => {
     const v = this.graphView();
     return v?.state === 'ready' ? areaTokens(this.rankedIds(), v.graph.nodes) : new Map<string, string>();
+  });
+  /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first, with their project's mark. */
+  protected readonly doneSteps = computed(() => {
+    const v = this.graphView();
+    if (v?.state !== 'ready') return [];
+    const d = new Date();
+    const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    return doneLane(v.graph.nodes, today).map((n) => ({ ...n, mark: repoMark(v.graph.repos, n.repo).mark }));
   });
   protected readonly now = computed(() => {
     const v = this.graphView();

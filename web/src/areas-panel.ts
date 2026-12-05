@@ -1,4 +1,5 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
+import { BxDisclosure } from '@voidbrain/bricks/components';
 import type { LiveIndexAreasView, NowNode } from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
 
@@ -8,8 +9,20 @@ import { Language } from './language.ts';
  * others dim or hide), again to clear it. Beside the graph on the Mac, a strip above it on the phone. Data only from the
  * live index (coordinator:F-035); the card owns the pick.
  */
+/** F-164-T66: which side column sections are open, kept on this device. */
+const SECTIONS_KEY = 'nerv.workshop.sections';
+function readSections(): Record<string, boolean> {
+  try {
+    const v = JSON.parse(localStorage.getItem(SECTIONS_KEY) ?? 'null') as unknown;
+    return v && typeof v === 'object' ? (v as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
 @Component({
   selector: 'nerv-areas-panel',
+  imports: [BxDisclosure],
   template: `
     <section class="areas" data-testid="wg-areas" [attr.aria-label]="t().wgAreas">
       <h3 class="head">{{ t().wgNow }}</h3>
@@ -23,6 +36,37 @@ import { Language } from './language.ts';
           <li class="empty">{{ t().wgNowEmpty }}</li>
         }
       </ol>
+      <div class="done" data-testid="wg-done">
+        <bx-disclosure [summary]="t().wgDone + ' (' + done().length + ')'" [open]="doneOpen()" (openChange)="setDoneOpen($event)">
+          <ol class="done-list" [attr.aria-label]="t().wgDone">
+            @for (d of done(); track d.id) {
+              <li data-testid="wg-done-item">
+                <button
+                  type="button"
+                  class="done-item"
+                  (click)="openStep.emit(d.id)"
+                  (mouseenter)="lightStep.emit(d.id)"
+                  (mouseleave)="lightStep.emit('')"
+                  (focus)="lightStep.emit(d.id)"
+                  (blur)="lightStep.emit('')"
+                >
+                  <span class="line">
+                    <span class="mark">{{ d.mark }}</span>
+                    <span class="id">{{ d.id }}</span>
+                    <span class="day">{{ d.day }}</span>
+                    @if (d.verify) {
+                      <span class="verify">{{ t().wgVerify }}</span>
+                    }
+                  </span>
+                  <span class="done-title">{{ d.title }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li class="empty">{{ t().wgDoneEmpty }}</li>
+            }
+          </ol>
+        </bx-disclosure>
+      </div>
       <h3 class="head">{{ t().wgAreas }}</h3>
       @switch (view()?.state) {
         @case (undefined) {
@@ -121,6 +165,49 @@ import { Language } from './language.ts';
       color: var(--muted);
       font-size: 0.85rem;
     }
+    .done bx-disclosure {
+      --bx-disclosure-fg: var(--muted);
+      --bx-disclosure-indent: 0;
+      font-size: 0.8rem;
+    }
+    .done-list {
+      margin-block-start: 4px;
+    }
+    .done-item {
+      display: grid;
+      gap: 2px;
+      inline-size: 100%;
+      padding: 4px 6px;
+      text-align: start;
+      font: inherit;
+      font-size: 0.85rem;
+      color: var(--text);
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .done-item:hover,
+    .done-item:focus-visible {
+      border-color: var(--accent);
+    }
+    .line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+    .day {
+      color: var(--muted);
+    }
+    .verify {
+      color: var(--warn);
+    }
+    .done-title {
+      overflow-wrap: anywhere;
+    }
+    .done-list .empty {
+      color: var(--muted);
+    }
     .area {
       display: grid;
       gap: 2px;
@@ -183,6 +270,20 @@ export class AreasPanel {
   readonly pick = output<string>();
   /** F-164-T40: each area's colour token (by area ID), the same the cards' leading edge uses: the cards' legend. */
   readonly colours = input<ReadonlyMap<string, string>>(new Map());
+  /** F-164-T66: the steps finished in the last 7 days, newest first, each with its project's mark. */
+  readonly done = input<readonly { id: string; title: string; day: string; verify: boolean; mark: string }[]>([]);
+  readonly openStep = output<string>();
+  readonly lightStep = output<string>();
+  /** F-164-T66: Done is collapsed by default; the choice is kept on this device. */
+  protected readonly doneOpen = signal(readSections().done === true);
+  protected setDoneOpen(open: boolean): void {
+    this.doneOpen.set(open);
+    try {
+      localStorage.setItem(SECTIONS_KEY, JSON.stringify({ ...readSections(), done: open }));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
 
   protected readonly t = inject(Language).t;
   protected ready(): Extract<LiveIndexAreasView, { state: 'ready' }> | null {

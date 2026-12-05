@@ -2364,6 +2364,11 @@ export class WorkGraphView {
     this.selectNode(id);
   }
 
+  /** F-164-T66: lights a step's card and lineage from outside the graph, as hovering it does ('' ends it). */
+  light(id: string): void {
+    this.focusedId.set(id);
+  }
+
   /** Opens a step's panel; F-164-T31: the runway panel opens a block's step here too. */
   selectNode(id: string): void {
     const node = this.graph().nodes.find((n) => n.id === id);
