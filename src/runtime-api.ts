@@ -198,6 +198,8 @@ export interface StoreApi {
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
   proposeNotes?(input: unknown): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }>;
+  /** F-169-T07: checks a new record's project against its origin before the Orange card. */
+  proposeNewRecord?(input: unknown): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }>;
   /** F-164-T27: checks an area edit with the coordinator's area-edit job against origin. */
   proposeAreaEdit?(input: unknown): Promise<import('./area-edit.ts').AreaEditProposal>;
   /** F-164: the Workshop's view settings (show done, expanded), shared between devices. */

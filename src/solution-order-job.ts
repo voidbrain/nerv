@@ -7,7 +7,7 @@
  * checkout's working tree.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { gitCommandEnv, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
@@ -28,6 +28,7 @@ import {
 } from './workshop-positions.ts';
 import { areaEditArgs, readAreaEditAnswer, type AreaEditProposal, type AreaEditRequest } from './area-edit.ts';
 import { noteEvidence, type NotesPrRequest } from './step-notes.ts';
+import { draftRecord, nextRecordId, type NewRecordRequest } from './new-record.ts';
 
 /** config.json `solution`: the coordinator checkout the reorder job runs against. */
 export interface SolutionConfig {
@@ -578,4 +579,112 @@ export function openNotesPrs(
     }
   }
   return { prUrl: prUrls[0]!, prUrls, branch, title: notesTitle(options.notes), committed };
+}
+
+/**
+ * F-169-T07: where a new record goes in `repo`: its checkout, fetched, and its record and task folders as origin's
+ * .harness.json names them; a project that keeps no record sources is refused.
+ */
+function recordSourcesAt(checkout: string, baseBranch: string, repo: string) {
+  const local = repoCheckout(resolve(checkout), solutionAtOrigin(checkout, baseBranch), repo);
+  if (local !== resolve(checkout)) git(['-C', local, 'fetch', '-q', 'origin', baseBranch]);
+  let items: { enabled?: boolean; records?: string; tasks?: string } | undefined;
+  try {
+    items = (
+      JSON.parse(git(['-C', local, 'show', `origin/${baseBranch}:.harness.json`])) as { workItems?: typeof items }
+    ).workItems;
+  } catch {
+    items = undefined;
+  }
+  if (!items?.enabled) throw new Error(`${repo} keeps no record sources (workItems in .harness.json)`);
+  return { local, records: items.records ?? 'docs/work/records', tasks: items.tasks ?? 'docs/work/tasks' };
+}
+
+/** F-169-T07: the next free record ID in a tree: record and task file names, the ledger and archive headings. */
+function nextIdIn(dir: string, records: string, tasks: string): string {
+  const names = (sub: string) => (existsSync(join(dir, sub)) ? readdirSync(join(dir, sub)) : []);
+  const archive = names('docs/archive')
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => `docs/archive/${f}`);
+  const texts = ['docs/BACKLOG.md', ...archive]
+    .filter((f) => existsSync(join(dir, f)))
+    .map((f) => readFileSync(join(dir, f), 'utf8'));
+  return nextRecordId([...names(records), ...names(tasks)], texts);
+}
+
+const newRecordTitle = (id: string, title: string) => `docs(${id}): new record from the NERV Workshop: ${title}`;
+
+/** F-169-T07: checks the project against origin as it is now and names the record's ID and the PR's title. */
+export function proposeNewRecordFromOrigin(
+  options: { checkout: string; baseBranch?: string } & NewRecordRequest,
+): { ok: true; id: string; title: string } | { ok: false; message: string } {
+  const baseBranch = options.baseBranch ?? 'main';
+  try {
+    const { local, records, tasks } = recordSourcesAt(options.checkout, baseBranch, options.repo);
+    const tmp = mkdtempSync(join(tmpdir(), 'nerv-new-record-'));
+    try {
+      extractFromOrigin(local, baseBranch, [records, tasks, 'docs/BACKLOG.md', 'docs/archive'], tmp);
+      const id = nextIdIn(tmp, records, tasks);
+      return { ok: true, id, title: newRecordTitle(id, options.title) };
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * F-169-T07: writes the draft record and its first step into the picked project as one PR from a temporary worktree
+ * of its origin; never another repository, never the working copy. Never merges; only behind the approved Orange gate.
+ */
+export function openNewRecordPr(
+  options: { checkout: string; opener?: CodingJobPrOpener; baseBranch?: string } & NewRecordRequest,
+): { prUrl: string; branch: string; id: string; title: string } {
+  const baseBranch = options.baseBranch ?? 'main';
+  const { local, records, tasks } = recordSourcesAt(options.checkout, baseBranch, options.repo);
+  const branch = `new-record/${Date.now()}`;
+  const tmp = mkdtempSync(join(tmpdir(), 'nerv-new-record-pr-'));
+  const worktreePath = join(tmp, 'wt');
+  try {
+    git(['-C', local, 'worktree', 'add', '-b', branch, worktreePath, `origin/${baseBranch}`]);
+    const id = nextIdIn(worktreePath, records, tasks);
+    const title = newRecordTitle(id, options.title);
+    const draft = draftRecord(id, options.title, new Date().toISOString().slice(0, 10));
+    const files = [`${records}/${id}.md`, `${tasks}/${id}-T01.json`];
+    for (const [f, text] of [
+      [files[0]!, draft.record],
+      [files[1]!, draft.step],
+    ] as const) {
+      mkdirSync(dirname(join(worktreePath, f)), { recursive: true });
+      writeFileSync(join(worktreePath, f), text);
+    }
+    git(['-C', worktreePath, 'add', ...files]);
+    git(['-C', worktreePath, 'commit', '-m', title]);
+    const pushed = pushBranchAndOpenPr(
+      {
+        worktreePath,
+        branch,
+        baseBranch,
+        title,
+        body: `A new record drafted from the NERV Workshop search (it found no open work with these words), approved by the owner.\nFiles: ${files.join(', ')}`,
+      },
+      options.opener,
+    );
+    return { prUrl: pushed.prUrl, branch, id, title };
+  } catch (e) {
+    throw new Error(`${e instanceof Error ? e.message : String(e)} (${options.repo}).`);
+  } finally {
+    try {
+      git(['-C', local, 'worktree', 'remove', '--force', worktreePath]);
+    } catch {
+      /* already gone */
+    }
+    try {
+      git(['-C', local, 'branch', '-D', branch]);
+    } catch {
+      /* never created */
+    }
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }

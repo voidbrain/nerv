@@ -81,7 +81,7 @@ for (const [language, words] of /** @type {const} */ ([
       const type = (sel, text) =>
         `(() => { const i = document.querySelector(${JSON.stringify(sel)}); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input')); })()`;
       const pick = (repo) =>
-        `(() => { const s = ${q('li-new-record-repo')}; s.value = ${JSON.stringify(repo)}; s.dispatchEvent(new Event('change')); })()`;
+        `(() => { const s = document.querySelector('#li-new-record-repo'); s.value = ${JSON.stringify(repo)}; s.dispatchEvent(new Event('change')); })()`;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           const login = await (
@@ -96,10 +96,10 @@ for (const [language, words] of /** @type {const} */ ([
           await until(`!!${q('li-new-record')}`, 10000);
           assert.equal(await evaluate(`${q('li-new-record')}.textContent.trim()`), words.offer);
           await evaluate(`${q('li-new-record')}.click()`);
-          await until(`!!${q('li-new-record-repo')}`, 5000);
+          await until(`!!document.querySelector('#li-new-record-repo')`, 5000);
           assert.equal(await evaluate(`document.querySelector('#li-new-record-title').value`), 'Water the roses');
           assert.deepEqual(
-            await evaluate(`[...${q('li-new-record-repo')}.options].map((o) => o.value)`),
+            await evaluate(`[...document.querySelector('#li-new-record-repo').options].map((o) => o.value)`),
             ['', 'alpha', 'beta'],
             'the owner picks the project; none is picked for them',
           );

@@ -88,6 +88,7 @@ import {
   proposeFromOrigin,
   proposePositionsFromOrigin,
   proposeNotesFromOrigin,
+  proposeNewRecordFromOrigin,
   showPositionsFromOrigin,
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
@@ -129,6 +130,7 @@ import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
+import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
 import { ExplainCache, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
@@ -743,6 +745,12 @@ export class Runtime implements StoreApi {
     input: unknown,
   ): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }> {
     return proposeNotesFromOrigin({ checkout: this.solutionCheckout(), ...parseNotesPrRequest(input) });
+  }
+  /** F-169-T07: checks a new record's project against its origin before the Orange card. */
+  async proposeNewRecord(
+    input: unknown,
+  ): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }> {
+    return proposeNewRecordFromOrigin({ checkout: this.solutionCheckout(), ...parseNewRecordRequest(input) });
   }
   async proposeAreaEdit(input: unknown): Promise<AreaEditProposal> {
     return proposeAreaEditFromOrigin({ checkout: this.solutionCheckout(), ...parseAreaEditRequest(input) });
