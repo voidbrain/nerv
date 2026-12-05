@@ -59,6 +59,8 @@ test('a dimmed card is muted, never underlined like a search match', { timeout: 
       await until(`!!${card('F-003-T01')}`, 30000);
       await evaluate(`${card('F-001-T01')}.focus()`);
       await until(`${card('F-003-T01')}.classList.contains('dim')`, 5000);
+      // The colour changes over a 100 ms transition: wait for it to end.
+      await new Promise((done) => setTimeout(done, 300));
       const look = (id) =>
         evaluate(
           `(() => { const t = getComputedStyle(${card(id)}.querySelector('.wg-node-title')); return JSON.stringify({ line: t.textDecorationLine, color: t.color }); })()`,
