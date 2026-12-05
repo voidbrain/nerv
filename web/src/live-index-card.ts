@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { liveIndexCharts } from '../../src/live-index-charts.ts';
-import { chainGaps, type ChainGap, repoMark } from '../../src/workshop-cards.ts';
+import { areaTokens, chainGaps, type ChainGap, repoMark } from '../../src/workshop-cards.ts';
 import {
   liveIndexAgeMinutes,
   matchesFound,
@@ -311,6 +311,7 @@ function readSideHidden(): boolean {
                 [view]="shownAreasView()"
                 [now]="now()"
                 [selected]="selectedArea()"
+                [colours]="areaColours()"
                 (pick)="pickArea($event)"
               />
               <nerv-positions-arranger
@@ -852,6 +853,11 @@ export class LiveIndexCard implements OnInit {
   protected readonly areaList = computed(() => {
     const v = this.areasView();
     return v?.state === 'ready' ? v.areas : [];
+  });
+  /** F-164-T40: each area's colour token, as the cards' leading edge takes it, for the areas panel's legend. */
+  protected readonly areaColours = computed(() => {
+    const v = this.graphView();
+    return v?.state === 'ready' ? areaTokens(this.rankedIds(), v.graph.nodes) : new Map<string, string>();
   });
   protected readonly now = computed(() => {
     const v = this.graphView();

@@ -48,7 +48,12 @@ import { Language } from './language.ts';
                 [class.unknown]="!a.known"
                 (click)="pick.emit(a.ref)"
               >
-                <span class="title">{{ a.title }}</span>
+                <span class="title">
+                  @if (colours().get(a.id); as c) {
+                    <span class="swatch" data-testid="wg-area-swatch" aria-hidden="true" [style.background]="'var(' + c + ')'"></span>
+                  }
+                  {{ a.title }}</span
+                >
                 <span class="repo">{{ a.repo }}</span>
                 <span class="progress">
                   {{ t().wgAreaDone }} {{ a.done }} · {{ t().wgAreaOpen }} {{ a.open }} · {{ a.hoursLeft }} h
@@ -144,6 +149,13 @@ import { Language } from './language.ts';
     .title {
       font-weight: 600;
     }
+    .swatch {
+      display: inline-block;
+      inline-size: 10px;
+      block-size: 10px;
+      margin-inline-end: 6px;
+      border-radius: 2px;
+    }
     .warn {
       color: var(--warn);
       font-size: 0.85rem;
@@ -169,6 +181,8 @@ export class AreasPanel {
   /** The picked area ("repo:area"), or ''. */
   readonly selected = input('');
   readonly pick = output<string>();
+  /** F-164-T40: each area's colour token (by area ID), the same the cards' leading edge uses: the cards' legend. */
+  readonly colours = input<ReadonlyMap<string, string>>(new Map());
 
   protected readonly t = inject(Language).t;
   protected ready(): Extract<LiveIndexAreasView, { state: 'ready' }> | null {
