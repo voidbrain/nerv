@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 4 | 50 | 17 |
+| **This week** | 20 | 4 | 51 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 90 |
+| **Open** | 84 | 91 |
 | **Require Human 🧑** | 22 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 647.25 h agent + 25 h owner across 546 open steps of 84 features and 87 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 648.25 h agent + 25 h owner across 547 open steps of 84 features and 88 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1928,6 +1928,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="b-236"></a>[🐞 B-236](#top)
+
+**Card top line cuts the hours and slack to "2h r… can …"**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-236-T01 — Card top line: the hours stay whole; the wait and slack get their own line (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-05 of the Graph view: on every card the top line holds the number, state dot, project icon, step ID, "⏱ 2h", the wait before it and "can wait …" (F-164-T77), so the time text ends in ellipses ("⏱ 2h r… can …", "1… ca…") and says nothing. |
+| **Reproduce** | Workshop, Graph view, desktop width: any card with a wait before it. |
+| **Check** | B-236-T01: the card's own hours stay whole on the top line; the wait and slack move to a line of their own (or the tooltip) and are never cut mid-word; failing browser test committed first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-236-t01"></a>B-236-T01 — Card top line: the hours stay whole; the wait and slack get their own line | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-236.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1125](https://github.com/voidbrain/nerv/pull/1125) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
