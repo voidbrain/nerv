@@ -1046,7 +1046,10 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     }
     /* Outside the focused step's lineage: muted, never faded below the theme's text contrast. */
     .wg-node.dim .wg-node-title,
-    .wg-node.dim .wg-node-id,
+    .wg-node.dim .wg-node-id {
+      color: var(--muted);
+    }
+    /* A search match inside a title. */
     .wg-node-title mark {
       background: none;
       color: inherit;
