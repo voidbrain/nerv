@@ -643,6 +643,14 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndexHealth());
+      } else if (req.method === 'GET' && path === '/api/live-index/gaps') {
+        // F-166-T05: the Summary tab's Gap review, through the index's gap_review read grant.
+        if (url.search) throw new Error('Unknown gaps query.');
+        if (!store.liveIndexGaps) {
+          reply(404, { error: 'Gap review unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexGaps());
       } else if (req.method === 'GET' && path === '/api/live-index/runway') {
         if (!store.liveIndexRunway) {
           reply(404, { error: 'Runway unavailable.' });
@@ -740,6 +748,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposeNotes(await body(req, 120000)));
+      } else if (req.method === 'POST' && path === '/api/live-index/records/propose') {
+        // F-169-T07: checks the picked project against its origin; the gated PR writes the record.
+        if (!store.proposeNewRecord) {
+          reply(404, { error: 'New records unavailable.' });
+          return;
+        }
+        reply(200, await store.proposeNewRecord(await body(req, 4000)));
       } else if (req.method === 'GET' && path === '/api/live-index/positions') {
         // F-164-T26: Now pins, area positions and area order, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown positions query.');

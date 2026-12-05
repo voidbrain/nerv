@@ -4,10 +4,11 @@
   "parent": "F-166",
   "title": "Agent check: the Summary tab",
   "goal": "It replaces the file dashboard for daily use",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner reads the tab and launches one procedure; recorded",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-05, done by the agent on a development NERV built from main f1e9dfd0 (a throwaway home, a test session on 127.0.0.1:4399, read grants on the real live index; the owner's service and token were not used): the Summary tab showed one card per project (open steps and yours, agent runway, harness version, last audit, and the five reviews with last and next date, overdue in words, Launch and Open result); Launch on Hobo's overdue audit proposed the coding job and the card waited for approval (\"Proposed: approve the card to start the job.\", one approval card in that NERV, not approved, discarded with the throwaway home). Before codingRepos named hobo, the gate refused it in words. Screenshots in that session. Found: B-228 (Launch says \"Reading the work graph…\" while proposing and calls a refusal an unreadable index); OpenBando's runway reads \"at least 0 h\" and most projects show harness 10.27.0 while Coordinator shows 11.0.0, both data from the live index, reported to the coordinator"
   ],
   "dependsOn": [
     "F-166-T03"
@@ -36,8 +37,8 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "reviewed": "2026-12-05",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

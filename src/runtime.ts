@@ -69,6 +69,7 @@ import {
   readLiveIndexAreas,
   readLiveIndexRunway,
   readLiveIndexHealth,
+  readLiveIndexGaps,
   readLiveIndexRecord,
   liveIndexRecordDocument,
   readLiveIndexSearch,
@@ -88,6 +89,7 @@ import {
   proposeFromOrigin,
   proposePositionsFromOrigin,
   proposeNotesFromOrigin,
+  proposeNewRecordFromOrigin,
   showPositionsFromOrigin,
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
@@ -129,6 +131,7 @@ import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
+import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
 import { ExplainCache, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
@@ -719,6 +722,9 @@ export class Runtime implements StoreApi {
   liveIndexHealth(): Promise<import('./workshop-health.ts').LiveIndexHealthView> {
     return readLiveIndexHealth({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
+  liveIndexGaps(): Promise<import('./workshop-gaps.ts').LiveIndexGapsView> {
+    return readLiveIndexGaps({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
   /** F-164-T15: the solution order from the live index (coordinator `solution_order`), not the checkout. */
   liveIndexOrder(): Promise<SolutionOrderView> {
     return readLiveIndexOrder({ home: this.home, toolsProcess: () => this.toolsProcess() });
@@ -743,6 +749,12 @@ export class Runtime implements StoreApi {
     input: unknown,
   ): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }> {
     return proposeNotesFromOrigin({ checkout: this.solutionCheckout(), ...parseNotesPrRequest(input) });
+  }
+  /** F-169-T07: checks a new record's project against its origin before the Orange card. */
+  async proposeNewRecord(
+    input: unknown,
+  ): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }> {
+    return proposeNewRecordFromOrigin({ checkout: this.solutionCheckout(), ...parseNewRecordRequest(input) });
   }
   async proposeAreaEdit(input: unknown): Promise<AreaEditProposal> {
     return proposeAreaEditFromOrigin({ checkout: this.solutionCheckout(), ...parseAreaEditRequest(input) });

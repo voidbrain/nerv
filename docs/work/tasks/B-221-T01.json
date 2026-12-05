@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The failures are already committed tests failing on main (test/workshop-page, workshop-layouts, work-graph browser tests): find each cause; fix the code, or update an expectation only where a requirement deliberately changed (F-166-T02 added the Summary tab), naming it",
-    "The three tests pass on the owner's Mac and in CI"
+    "The three tests pass on the owner's Mac and in CI",
+    "2026-12-05: B-189 in test/work-graph.browser.mjs (Simple dark axe on the 841-node graph) also fails on plain main on the Mac: \"background color could not be determined because it partially overlaps other elements\" on the title of card iota:F-831-T01 after the scroll to the end; passes in CI"
   ],
   "resources": [
     "web/src/**",

@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
-import { BxInput } from '@voidbrain/bricks/components';
+import { BxInput, BxSelect } from '@voidbrain/bricks/components';
 import {
   isIdQuery,
   SEARCH_FIELDS,
@@ -30,7 +30,7 @@ export interface SearchFound {
  */
 @Component({
   selector: 'nerv-live-index-search',
-  imports: [BxInput],
+  imports: [BxInput, BxSelect],
   template: `
     <div class="search" role="search" data-testid="li-search">
       <label for="li-search-input">{{ t().liSearch }}</label>
@@ -87,6 +87,37 @@ export interface SearchFound {
           }
         }
       </div>
+      @if (offer()) {
+        <div class="new-record">
+          @if (!drafting()) {
+            <button type="button" class="chip" data-testid="li-new-record" (click)="startDraft()">
+              {{ t().liNewRecord }}
+            </button>
+          } @else {
+            <div class="new-form">
+              <label for="li-new-record-repo">{{ t().liNewRecordProject }}</label>
+              <bx-select
+                selectId="li-new-record-repo"
+                [options]="repoOptions()"
+                [value]="draftRepo()"
+                (valueChange)="draftRepo.set($event)"
+              />
+              <label for="li-new-record-title">{{ t().liNewRecordTitle }}</label>
+              <bx-input inputId="li-new-record-title" [value]="draftTitle()" (valueChange)="draftTitle.set($event)" />
+              <button
+                type="button"
+                class="chip"
+                data-testid="li-new-record-send"
+                [disabled]="!draftRepo()"
+                (click)="sendDraft()"
+              >
+                {{ t().liNewRecordSend }}
+              </button>
+            </div>
+          }
+          <p class="note" role="status" aria-live="polite" data-testid="li-new-record-state">{{ draftState() }}</p>
+        </div>
+      }
     </div>
   `,
   styles: `
@@ -150,11 +181,35 @@ export interface SearchFound {
     .sep {
       color: var(--muted);
     }
+    .new-record,
+    .new-form {
+      display: grid;
+      gap: 4px;
+      justify-items: start;
+      min-width: 0;
+    }
+    .new-form {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: stretch;
+      max-width: 480px;
+      width: 100%;
+    }
+    .new-form .chip {
+      justify-self: start;
+    }
+    .note {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class LiveIndexSearch {
   /** F-169-T05: what was found, for the card's views; null when the box asks nothing. */
   readonly found = output<SearchFound | null>();
+  /** F-169-T07: the projects a new record can go to, from the graph the card read. */
+  readonly repos = input<readonly RepoName[]>([]);
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
@@ -169,6 +224,57 @@ export class LiveIndexSearch {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  /** F-169-T07: a search that found nothing offers its words as a new record, in the project the owner picks. */
+  protected readonly offer = computed(() => {
+    const v = this.view();
+    return !this.busy() && v?.state === 'ready' && !v.hits.length;
+  });
+  protected readonly drafting = signal(false);
+  protected readonly draftRepo = signal('');
+  protected readonly draftTitle = signal('');
+  protected readonly draftState = signal('');
+  protected readonly repoOptions = computed(() => [
+    { value: '', label: this.t().liNewRecordPick },
+    ...this.repos().map((r) => ({ value: r.id, label: r.label })),
+  ]);
+
+  protected startDraft(): void {
+    this.draftTitle.set(this.query().trim());
+    this.drafting.set(true);
+  }
+
+  /** Checks the project against its origin, then asks for the owner's Orange card; nothing is written before it. */
+  protected async sendDraft(): Promise<void> {
+    const t = this.t();
+    const request = { repo: this.draftRepo(), title: this.draftTitle() };
+    this.draftState.set(t.liNewRecordSending);
+    try {
+      const proposal = (await this.session.request('live-index/records/propose', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      })) as { ok: true; title: string } | { ok: false; message: string };
+      if (!proposal.ok) return void this.draftState.set(`${t.liNewRecordFailed} ${proposal.message}`);
+      const act = (await this.session.request('actions', {
+        method: 'POST',
+        body: JSON.stringify({
+          request: proposal.title,
+          tool: 'solution.new_record_pr',
+          args: request,
+          stage: 'production',
+        }),
+      })) as { outcome: string; reason?: string };
+      this.draftState.set(
+        act.outcome === 'approval'
+          ? t.liNewRecordWaiting
+          : act.outcome === 'grant'
+            ? t.liNewRecordSent
+            : `${t.liNewRecordFailed} ${act.reason ?? ''}`,
+      );
+    } catch (e) {
+      this.draftState.set(`${t.liNewRecordFailed} ${e instanceof Error ? e.message : ''}`);
+    }
   }
 
   protected kindLabel(k: string): string {
@@ -189,6 +295,8 @@ export class LiveIndexSearch {
 
   protected onQuery(value: string): void {
     this.query.set(value);
+    this.drafting.set(false);
+    this.draftState.set('');
     clearTimeout(this.timer);
     const q = value.trim();
     if (q.length < 2) {
