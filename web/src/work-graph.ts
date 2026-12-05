@@ -38,17 +38,17 @@ import {
 } from '../../src/live-index.ts';
 import { Language } from './language.ts';
 import {
+  layoutList,
   layoutMatrix,
   layoutSituationTree,
   layoutTreemap,
-  treemapLabelled,
   type LayoutHead,
   type MatrixCols,
   type MatrixRows,
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
-import { repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
+import { depStatus, type DepStatus, repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
 import { BxTag } from '@voidbrain/bricks/components';
 import { StepNote } from './step-note.ts';
@@ -63,7 +63,7 @@ import { blockText } from './runway-panel.ts';
  */
 /** F-164-T29: the graph's layout, kept in this browser ('matrix' is the Kanban layout, F-164-T54). */
 interface LayoutChoice {
-  kind: 'tree' | 'matrix' | 'treemap';
+  kind: 'tree' | 'matrix' | 'treemap' | 'list';
   rows: MatrixRows;
   cols: MatrixCols;
 }
@@ -85,7 +85,7 @@ function readLayoutChoice(): LayoutChoice {
   try {
     const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
     return {
-      kind: v?.kind === 'matrix' || v?.kind === 'treemap' ? v.kind : fallback.kind,
+      kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
       rows: v?.rows === 'project' ? 'project' : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
     };
@@ -214,12 +214,6 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             >
               {{ k === 'area' ? t().wgHighlightArea : k === 'record' ? t().wgHighlightRecord : t().wgHighlightChain }}
             </button>
-          }
-        </span>
-        <span class="wg-summary">
-          {{ t().wgCriticalPath }}: <strong>{{ graph().totalHours }} {{ t().wgHours }}</strong>
-          @if (graph().partial) {
-            ({{ t().wgPartial }})
           }
         </span>
       </div>
@@ -403,6 +397,31 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                 </button>
               }
             </span>
+            @if (layoutChoice().kind === 'treemap') {
+              <nav class="wg-group wg-crumbs" [attr.aria-label]="t().wgTreemapPath">
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="wg-tm-crumb"
+                  [attr.aria-current]="treemapPath().length ? null : 'location'"
+                  (click)="treemapPath.set([])"
+                >
+                  {{ t().wgTreemapAll }}
+                </button>
+                @for (k of treemapPath(); track k; let i = $index) {
+                  <span aria-hidden="true">›</span>
+                  <button
+                    type="button"
+                    class="wg-btn"
+                    data-testid="wg-tm-crumb"
+                    [attr.aria-current]="i === treemapPath().length - 1 ? 'location' : null"
+                    (click)="treemapPath.set(treemapPath().slice(0, i + 1))"
+                  >
+                    {{ crumbText(i, k) }}
+                  </button>
+                }
+              </nav>
+            }
             @if (layoutChoice().kind === 'matrix') {
               <label class="wg-bar-label">
                 {{ t().wgMatrixRows }}
@@ -432,6 +451,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             >
               <span class="wg-line-key dependency" aria-hidden="true"></span> {{ t().wgLinesDependency }}
             </button>
+            @if (layoutChoice().kind !== 'list') {
             <button
               type="button"
               role="switch"
@@ -443,8 +463,10 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             >
               <span class="wg-line-key flow" aria-hidden="true"></span> {{ t().wgLinesFlow }}
             </button>
+            }
             </span>
             }
+            @if (layoutChoice().kind !== 'treemap') {
             <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
               <button type="button" class="wg-btn wg-zoom-step" data-sign="−" data-testid="wg-zoom-out" (click)="zoomBy(-1)">
                 <span class="wg-sr">{{ t().wgZoomOut }}</span>
@@ -456,6 +478,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                 <span class="wg-sr">{{ t().wgZoomIn }}</span>
               </button>
             </span>
+            }
           </div>
           <div #wrap class="wg-canvas-wrap" data-testid="wg-svg-wrap">
             <div class="wg-zoom-box" [style.width.px]="layout().width * zoom()" [style.height.px]="layout().height * zoom()">
@@ -482,30 +505,53 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               ></canvas>
 
               @for (h of layout().heads; track h.kind + ' ' + h.key) {
-                <div
-                  class="wg-head"
-                  [class]="'wg-head wg-head-' + h.kind"
-                  [attr.data-testid]="'wg-head-' + h.kind"
-                  [style.left.px]="h.x"
-                  [style.top.px]="h.y"
-                  [style.width.px]="h.width"
-                  [style.height.px]="h.height"
-                >
-                  @if (headLabelled(h)) {
+                @if (h.kind === 'row' || h.kind === 'col') {
+                  <div
+                    [class]="'wg-head wg-head-' + h.kind"
+                    [attr.data-testid]="'wg-head-' + h.kind"
+                    [style.left.px]="h.x"
+                    [style.top.px]="h.y"
+                    [style.width.px]="h.width"
+                    [style.height.px]="h.height"
+                  >
                     <span class="wg-head-text">
                       @if (headMark(h); as m) {
                         <span aria-hidden="true">{{ m }}</span>
                       }
                       {{ headText(h) }}</span
                     >
-                  }
-                </div>
+                  </div>
+                } @else {
+                  <button
+                    type="button"
+                    [class]="'wg-head wg-drill wg-head-' + h.kind"
+                    [attr.data-testid]="'wg-head-' + h.kind"
+                    [attr.data-key]="h.key"
+                    [attr.title]="headText(h)"
+                    [attr.aria-label]="headText(h)"
+                    [style.left.px]="h.x"
+                    [style.top.px]="h.y"
+                    [style.width.px]="h.width"
+                    [style.height.px]="h.height"
+                    (click)="treemapPath.set([...treemapPath(), h.key])"
+                  >
+                    @if (headFits(h)) {
+                      <span class="wg-head-text">
+                        @if (headMark(h); as m) {
+                          <span aria-hidden="true">{{ m }}</span>
+                        }
+                        {{ headText(h) }}</span
+                      >
+                    }
+                  </button>
+                }
               }
               @for (p of layout().nodes; track p.node.id) {
                 <button
                   type="button"
                   class="wg-node wg-node-box"
                   [class.wg-tm]="layoutChoice().kind === 'treemap'"
+                  [class.wg-row]="layoutChoice().kind === 'list'"
                   [class.critical]="p.node.onCriticalPath"
                   [class.selected]="selectedId() === p.node.id"
                   [class.lineage]="inLineage(p.node.id) === true"
@@ -523,6 +569,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   [style.width.px]="p.width"
                   [style.--wg-card-h.px]="p.height"
                   [attr.aria-haspopup]="'dialog'"
+                  [attr.title]="layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title : null"
                   (click)="openNode(p.node.id, $event)"
                   (keydown)="onNodeKey($event, p.node.id)"
                   (focus)="focusedId.set(p.node.id)"
@@ -583,6 +630,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     }
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
+                  @if (layoutChoice().kind === 'list') {
+                    <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
+                  }
                   <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }}</span>
                 </button>
               }
@@ -675,7 +725,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               <dt>{{ t().wgDependsOn }}</dt>
               <dd class="wg-chips">
                 @for (d of sel.dependsOn; track d) {
-                  <button type="button" class="wg-chip" (click)="selectNode(d)">{{ d }}</button>
+                  <button type="button" class="wg-chip" data-testid="wg-dep" (click)="selectNode(d)">
+                    {{ d }} <span class="wg-dep-status" [attr.data-s]="depOf(d)">{{ depWord(d) }}</span>
+                  </button>
                 }
               </dd>
             }
@@ -683,7 +735,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               <dt>{{ t().wgUnlocks }}</dt>
               <dd class="wg-chips">
                 @for (u of sel.unlocks; track u) {
-                  <button type="button" class="wg-chip" (click)="selectNode(u)">{{ u }}</button>
+                  <button type="button" class="wg-chip" data-testid="wg-unlock" (click)="selectNode(u)">
+                    {{ u }} <span class="wg-dep-status" [attr.data-s]="depOf(u)">{{ depWord(u) }}</span>
+                  </button>
                 }
               </dd>
             }
@@ -774,7 +828,6 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       gap: 4px;
     }
     .wg-bar-label,
-    .wg-summary,
     .wg-empty {
       color: var(--muted);
       font-size: 12px;
@@ -878,6 +931,26 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-head-area,
     .wg-head-record {
       border: 1px solid var(--border);
+    }
+    .wg-drill {
+      display: block;
+      padding: 0;
+      text-align: start;
+      font: inherit;
+      background: var(--panel);
+      color: var(--text);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .wg-drill:hover {
+      border-color: var(--accent);
+    }
+    .wg-drill:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .wg-crumbs {
+      color: var(--muted);
     }
     .wg-node-box.wg-tm {
       flex-direction: row;
@@ -1089,6 +1162,53 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box:focus .wg-node-title {
       -webkit-line-clamp: none;
       line-clamp: none;
+    }
+    /* The List layout: one line per step, rank first, the title cut to one line, the state in words at the end. */
+    .wg-node-box.wg-row {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 8px;
+    }
+    .wg-node-box.wg-row .wg-rank {
+      position: static;
+    }
+    .wg-node-box.wg-row .wg-node-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+    .wg-row-state {
+      flex: none;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    /* Where a step named in the task panel stands: an icon (never read aloud) before the words, never colour alone. */
+    .wg-dep-status {
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .wg-dep-status::before {
+      content: '? ' / '';
+    }
+    .wg-dep-status[data-s='done']::before {
+      content: '✓ ' / '';
+    }
+    .wg-dep-status[data-s='verify']::before {
+      content: '◐ ' / '';
+    }
+    .wg-dep-status[data-s='owner']::before {
+      content: '● ' / '';
+    }
+    .wg-dep-status[data-s='ready']::before {
+      content: '▶ ' / '';
+    }
+    .wg-dep-status[data-s='waiting']::before {
+      content: '… ' / '';
+    }
+    .wg-dep-status[data-s='blocked']::before {
+      content: '⚠ ' / '';
     }
     .wg-node-box .wg-node-meta {
       flex: 0 0 auto;
@@ -1555,15 +1675,17 @@ export class WorkGraphView {
   });
   /** F-164-T29: Tree, Kanban or Treemap and Kanban's rows and columns, remembered on this device. F-164-T54: Kanban
    * was Matrix; its stored kind stays 'matrix', so a remembered choice is kept. */
-  protected readonly layoutKinds = ['tree', 'matrix', 'treemap'] as const;
+  protected readonly layoutKinds = ['tree', 'matrix', 'treemap', 'list'] as const;
   protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
     const nodes = this.shown().visible;
+    if (c.kind === 'list')
+      return layoutList(nodes, this.graph().edges, this.order(), Math.max(280, this.wrapWidth() - 12));
     if (c.kind === 'matrix')
       return layoutMatrix(nodes, this.graph().edges, this.order(), c.rows, c.cols, new Set(this.running()));
     if (c.kind === 'treemap')
-      return layoutTreemap(nodes, Math.max(280, this.wrapWidth() - 12), this.narrow() ? 640 : 560);
+      return layoutTreemap(nodes, Math.max(280, this.wrapWidth() - 12), this.narrow() ? 640 : 560, this.treemapPath());
     return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
@@ -2162,6 +2284,7 @@ export class WorkGraphView {
 
   protected setLayout(change: Partial<LayoutChoice>): void {
     const next = { ...this.layoutChoice(), ...change };
+    if (next.kind === 'treemap') this.zoom.set(1); // F-164-T55: zoom is off in the treemap
     this.layoutChoice.set(next);
     try {
       localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
@@ -2187,12 +2310,22 @@ export class WorkGraphView {
 
   protected layoutWord(kind: LayoutChoice['kind']): string {
     const t = this.t();
+    if (kind === 'list') return t.wgLayoutList;
     return kind === 'matrix' ? t.wgLayoutKanban : kind === 'treemap' ? t.wgLayoutTreemap : t.wgLayoutTree;
   }
 
   /** A treemap group shows its name only where the layout left it a label strip. */
-  protected headLabelled(h: LayoutHead): boolean {
-    return h.kind === 'row' || h.kind === 'col' || treemapLabelled(h);
+  /** F-164-T55: a treemap box shows its name only when it fits; its title and label name it on hover and focus. */
+  protected headFits(h: LayoutHead): boolean {
+    return h.width >= this.headText(h).length * 7 + 24 && h.height >= 22;
+  }
+
+  /** F-164-T55: the treemap level open, by its keys: a project, an area, a record. */
+  protected readonly treemapPath = signal<string[]>([]);
+
+  protected crumbText(level: number, key: string): string {
+    const kind = (['project', 'area', 'record'] as const)[level]!;
+    return this.headText({ kind, key, x: 0, y: 0, width: 0, height: 0 });
   }
 
   /** A project heading's icon, beside its name; none when the project has no icon. */
@@ -2215,6 +2348,24 @@ export class WorkGraphView {
     if (h.kind === 'project' || (h.kind === 'row' && !h.key.includes(':')))
       return repoMark(this.graph().repos, h.key).name;
     return h.kind === 'row' ? h.key : h.key.slice(h.key.indexOf(':') + 1);
+  }
+
+  /** F-164-T61: where a step named in the panel stands, in words; its icon comes from the stylesheet. */
+  protected depOf(id: string): DepStatus {
+    return depStatus(this.graph().nodes.find((n) => n.id === id));
+  }
+
+  protected depWord(id: string): string {
+    const t = this.t();
+    return {
+      done: t.wgDepDone,
+      verify: t.wgVerify,
+      owner: t.wgDepOwner,
+      ready: t.wgDepReady,
+      waiting: t.wgDepWaiting,
+      blocked: t.wgDepBlocked,
+      unknown: t.wgDepUnknown,
+    }[this.depOf(id)];
   }
 
   protected stateWord(state: WorkGraphNodeState): string {

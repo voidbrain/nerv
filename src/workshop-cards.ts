@@ -1,3 +1,4 @@
+import type { WorkGraphGaps } from './live-index.ts';
 /**
  * F-164-T34: how a Workshop card names its repository: the manifest's icon (🚦), else its label, served by the live
  * index (coordinator:F-033-T11, `repos` on the work_graph answer); the label is the name read aloud. F-164-T35: when a
@@ -50,4 +51,32 @@ export function startsAfter(node: {
 /** F-164-T59: implemented and not done: the work is finished and only waits for verification and closing. */
 export function toVerify(node: { state: string; status?: string }): boolean {
   return node.state !== 'done' && node.status?.toLowerCase() === 'implemented';
+}
+
+/** F-164-T64: a kind of gap the longest chain does not count yet, with what it counts (records or steps). */
+export interface ChainGap {
+  kind: 'noSteps' | 'noEstimate' | 'dangling' | 'broken';
+  ids: string[];
+}
+
+/** F-164-T64: the kinds of gap that are not zero, in a fixed order; a step with several broken links counts once. */
+export function chainGaps(gaps: WorkGraphGaps): ChainGap[] {
+  const all: ChainGap[] = [
+    { kind: 'noSteps', ids: gaps.recordsWithoutSteps },
+    { kind: 'noEstimate', ids: gaps.missingEstimate },
+    { kind: 'dangling', ids: [...new Set(gaps.danglingPrerequisites.map((d) => d.from))] },
+    { kind: 'broken', ids: [...new Set(gaps.brokenChains.map((d) => d.from))] },
+  ];
+  return all.filter((g) => g.ids.length);
+}
+
+/** F-164-T61: where a prerequisite or a dependent stands, for the task panel; unknown when the graph does not hold it. */
+export type DepStatus = 'done' | 'verify' | 'owner' | 'ready' | 'waiting' | 'blocked' | 'unknown';
+
+export function depStatus(node: { state: string; status?: string; ownerKind: string | null } | undefined): DepStatus {
+  if (!node) return 'unknown';
+  if (node.state === 'done') return 'done';
+  if (toVerify(node)) return 'verify';
+  if (node.ownerKind) return 'owner';
+  return node.state === 'available' ? 'ready' : node.state === 'blocked' ? 'blocked' : 'waiting';
 }
