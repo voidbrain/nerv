@@ -41,6 +41,7 @@ import {
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
 import { repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
+import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 
@@ -108,6 +109,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
 
 @Component({
   selector: 'nerv-work-graph',
+  imports: [StepNote],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       <div class="wg-bar">
@@ -524,6 +526,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                     @if (areaPos().get(p.node.id); as k) {
                       <span class="wg-area-pos">{{ t().wgAreaPos.replace('{n}', '' + k) }}</span>
                     }
+                    @if (notes().has(p.node.id)) {
+                      <span class="wg-note-mark" data-testid="wg-note-mark" [attr.title]="t().wgNoted"
+                        ><span aria-hidden="true">✎</span><span class="wg-sr">{{ t().wgNoted }}</span></span
+                      >
+                    }
                     <span class="wg-node-meta">{{ nodeHours(p.node) }}</span>
                     @if (startsShort(p.node); as s) {
                       <span class="wg-starts" aria-hidden="true">{{ s }}</span>
@@ -640,6 +647,13 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               <a [href]="sel.source.url" target="_blank" rel="noopener">{{ t().wgOpenExternally }}</a>
               <span class="wg-doc-file">{{ sel.source.file }}</span>
             </p>
+          }
+          @if (sel.kind === 'step') {
+            <nerv-step-note
+              [note]="notes().get(sel.id) ?? ''"
+              (save)="saveNote(sel.id, $event)"
+              (remove)="removeNote(sel.id)"
+            />
           }
           <section class="wg-doc" data-testid="wg-doc" [attr.aria-label]="t().wgRecord + ' ' + docFile()">
             <div class="wg-doc-head">
@@ -969,6 +983,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box .wg-node-meta {
       flex: 0 0 auto;
       margin-inline-start: auto;
+    }
+    .wg-note-mark {
+      flex: 0 0 auto;
+      color: var(--accent);
+      font-size: 12px;
     }
     .wg-starts {
       flex: 0 0 auto;
@@ -1488,6 +1507,7 @@ export class WorkGraphView {
 
   constructor() {
     void this.readViews();
+    void this.readNotes();
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
       this.drawn();
@@ -1670,6 +1690,37 @@ export class WorkGraphView {
       this.views.set((await this.session.request('live-index/views')) as WorkshopViews);
     } catch {
       /* Defaults stay: done hidden, tail folded. */
+    }
+  }
+
+  /** F-169-T02: the owner's notes on steps, by step id. */
+  protected readonly notes = signal<ReadonlyMap<string, string>>(new Map());
+  private setNotes(list: unknown): void {
+    const notes = (list as { notes?: { ref: string; text: string }[] }).notes ?? [];
+    this.notes.set(new Map(notes.map((n) => [n.ref, n.text])));
+  }
+  private async readNotes(): Promise<void> {
+    try {
+      this.setNotes(await this.session.request('live-index/notes'));
+    } catch {
+      /* No notes shown when the service cannot answer. */
+    }
+  }
+  protected async saveNote(ref: string, text: string): Promise<void> {
+    try {
+      await this.session.request('live-index/notes', { method: 'PUT', body: JSON.stringify({ ref, text }) });
+      await this.readNotes();
+    } catch {
+      /* Not saved: the panel keeps showing what the service holds. */
+    }
+  }
+  protected async removeNote(ref: string): Promise<void> {
+    try {
+      this.setNotes(
+        await this.session.request(`live-index/notes?${new URLSearchParams({ ref }).toString()}`, { method: 'DELETE' }),
+      );
+    } catch {
+      /* Not removed: the next read shows what the service holds. */
     }
   }
 

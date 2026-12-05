@@ -74,7 +74,7 @@ describe('F-169-T02 a coding job on a noted step gets the note', () => {
       const job = (stepId: string) => ({
         tool: 'coding.start_job',
         args: { repoId: 'alpha', agent: 'claude', stepId, prompt: 'Work on backlog step ' + stepId + '.' },
-        stage: 'proposed' as never,
+        stage: 'prototype' as const,
       });
       const noted = await store.prepareProposal(job('F-001-T02'));
       assert.equal(

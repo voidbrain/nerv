@@ -1,4 +1,5 @@
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
+import { StepNoteStore } from './step-notes.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
@@ -811,6 +812,21 @@ export class Store {
           `Repository "${repoId}" is not in codingRepos in config.json, so no coding job can start there: add it to codingRepos first.`,
         );
     }
+    // F-169-T02: the owner's note on the step goes into the job's prompt, so the card shows it before the approval.
+    if (proposal.tool === 'coding.start_job' && typeof proposal.args.stepId === 'string') {
+      const ref = `${String(proposal.args.repoId ?? '')}:${proposal.args.stepId}`;
+      const note = this.stepNotes()
+        .list()
+        .find((n) => n.ref === ref);
+      if (note && typeof proposal.args.prompt === 'string')
+        return {
+          ...proposal,
+          args: {
+            ...proposal.args,
+            prompt: `${proposal.args.prompt}\n\nThe owner's note on this step (${note.updated.slice(0, 10)}): ${note.text}`,
+          },
+        };
+    }
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
     return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
@@ -1064,6 +1080,12 @@ export class Store {
   positionsDrafts(): PositionsDraftStore {
     this.positionsDraftStore ??= new PositionsDraftStore(this.db);
     return this.positionsDraftStore;
+  }
+  private stepNoteStore?: StepNoteStore;
+  /** F-169-T02: the owner's notes on steps, in this database. */
+  stepNotes(): StepNoteStore {
+    this.stepNoteStore ??= new StepNoteStore(this.db);
+    return this.stepNoteStore;
   }
   close() {
     this.db.close();
