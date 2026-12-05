@@ -278,7 +278,8 @@ test(
         );
         assert.equal(
           await evaluate(`document.querySelector('article.reminder p').textContent`),
-          await evaluate(`new Date('${reminder.due}').toLocaleString('${lang === 'it' ? 'it-IT' : 'en-GB'}')`),
+          // F-166-T15 (deliberate, owner 2026-12-05): a reminder's day as NERV writes every date, with its time
+          lang === 'it' ? '12 apr 2031, 09:30' : '12 Apr 2031, 09:30',
         );
         assert.equal(
           await evaluate(`document.querySelector('label:has(input[type="datetime-local"]) small').textContent`),

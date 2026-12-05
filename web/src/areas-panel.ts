@@ -2,6 +2,7 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { BxDisclosure } from '@voidbrain/bricks/components';
 import type { LiveIndexAreasView, NowNode } from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
+import { formatDate, type FormattedDate } from '../../src/dates.ts';
 import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.ts';
 
 /**
@@ -48,7 +49,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
                   <span class="line">
                     <span class="mark">{{ d.mark }}</span>
                     <span class="id">{{ d.id }}</span>
-                    <span class="day">{{ d.day }}</span>
+                    <span class="day"><time [attr.datetime]="d.day" [title]="day(d.day).full"><span class="bx-sr-only">{{ day(d.day).full }}</span><span aria-hidden="true">{{ day(d.day).short }}</span></time></span>
                     @if (d.verify) {
                       <span class="verify">{{ t().wgVerify }}</span>
                     }
@@ -294,7 +295,12 @@ export class AreasPanel {
     setSectionOpen(section, open);
   }
 
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  /** F-166-T15: a date as NERV writes it. */
+  protected day(value: string): FormattedDate {
+    return formatDate(value, this.language.lang());
+  }
   protected ready(): Extract<LiveIndexAreasView, { state: 'ready' }> | null {
     const v = this.view();
     return v?.state === 'ready' ? v : null;

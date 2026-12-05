@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "One date formatter for all of NERV: \"25 Nov\", with \"3 days late\" where timing matters",
   "goal": "Dates read the same, and short, everywhere",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"format dates (everywhere)\" (screenshot: \"last 2026-11-25 next 2026-12-02\")",
     "One shared formatter in src/ (plain TypeScript, unit-tested): a date reads \"25 Nov\" / \"25 nov\", with the year only when it is not this year; an optional relative phrase (\"in 5 days\", \"today\", \"3 days late\" / \"fra 5 giorni\", \"oggi\", \"3 giorni di ritardo\"); the full date and time on hover and for screen readers",

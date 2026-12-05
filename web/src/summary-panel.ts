@@ -23,6 +23,7 @@ import { markOf, resultsToCheck, type ReviewMark } from '../../src/review-marks.
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { Language } from './language.ts';
+import { formatDate, type FormattedDate } from '../../src/dates.ts';
 import { Session } from './session.ts';
 
 /**
@@ -115,9 +116,9 @@ const underDialog = (html: string): string =>
                   @if (kindHelp(v.kind); as help) {
                     <span class="help">{{ help }}</span>
                   }
-                  <span>{{ t().smLast }} {{ v.last ?? t().smNever }}</span>
+                  <span>{{ t().smLast }} @if (v.last) {<time [attr.datetime]="v.last" [title]="day(v.last).full"><span class="bx-sr-only">{{ day(v.last).full }}</span><span aria-hidden="true">{{ day(v.last).short }}</span></time>} @else {{{ t().smNever }}}</span>
                   @if (v.due) {
-                    <span>{{ t().smNext }} {{ v.due }}</span>
+                    <span>{{ t().smNext }} <time [attr.datetime]="v.due" [title]="day(v.due).full"><span class="bx-sr-only">{{ day(v.due).full }}</span><span aria-hidden="true">{{ day(v.due).short }}</span></time> · {{ day(v.due, true).relative }}</span>
                   }
                   @if (v.overdue) {
                     <span class="flag">{{ t().smOverdue }}</span>
@@ -436,8 +437,13 @@ export class SummaryPanel {
     steps: StackedBarSeries[];
   } | null>(null);
 
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
   private readonly session = inject(Session);
+  /** F-166-T15: a date as NERV writes it, with how far it is when asked. */
+  protected day(value: string, relative = false): FormattedDate {
+    return formatDate(value, this.language.lang(), { relative });
+  }
   /** F-166-T06, F-166-T08: the review result open in the dialog, rendered by the service from its repository. */
   protected readonly shown = signal<{
     repo: string;
@@ -560,9 +566,10 @@ export class SummaryPanel {
   private stateText(state: ActivityState, last: string | null): string {
     const t = this.t();
     if (state === 'never run') return t.smNever;
-    if (state === 'fine') return last ?? t.smFine;
+    const day = last && this.day(last).short;
+    if (state === 'fine') return day || t.smFine;
     const word = state === 'overdue' ? t.smOverdue : state === 'due' ? t.smDue : t.smUnknown;
-    return last ? `${word} · ${last}` : word;
+    return day ? `${word} · ${day}` : word;
   }
 
   protected readonly projectColumns = computed((): TableColumn[] => {
@@ -592,7 +599,7 @@ export class SummaryPanel {
         runway: r.agentHours === null ? '–' : `${r.atLeast ? this.t().wgAtLeast + ' ' : ''}${r.agentHours} h`,
         harness: r.harnessVersion ?? '–',
         bricks: this.bricksText(r),
-        audit: r.lastAudit ?? this.t().smNever,
+        audit: r.lastAudit ? this.day(r.lastAudit).short : this.t().smNever,
       };
       for (const c of this.procedures()) {
         const cell = procedureCell(r, c.kind);
