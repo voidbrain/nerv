@@ -162,6 +162,23 @@ for (const [language, words] of /** @type {const} */ ([
         );
         assert.ok(solution.includes(words.gap) && solution.includes('2026-12-05'), solution);
         assert.ok(solution.includes(words.gapHelp), `the solution table says what each check looks for: ${solution}`);
+        // F-166-T13: no Charts tab; the Summary shows the charts after the two tables
+        assert.equal(
+          await evaluate(`!!document.querySelector('[data-testid="li-tab-charts"]')`),
+          false,
+          'no Charts tab',
+        );
+        await until(
+          `!!document.querySelector('[data-testid="li-summary"] [data-testid="li-charts"] bx-donut-chart')`,
+          10000,
+        );
+        assert.equal(
+          await evaluate(
+            `!!(document.querySelector('[data-testid="li-summary-solution"]').compareDocumentPosition(document.querySelector('[data-testid="li-charts"]')) & Node.DOCUMENT_POSITION_FOLLOWING)`,
+          ),
+          true,
+          'the charts follow the solution-wide table',
+        );
         // choosing a project opens its reviews below the tables
         await evaluate(`${row('Alpha')}.querySelector('button').click()`);
         await until(`!!${card('alpha')}`, 10000);
