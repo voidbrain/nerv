@@ -5374,7 +5374,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-220-T01 — Find why Workshop cards place the meta line 2 px apart on macOS, and fix it (Planned).
+💻 **→** Next: B-220-T01 — Find why Workshop cards place the meta line 2 px apart on macOS, and fix it (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5384,10 +5384,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-220-t01"></a>B-220-T01 — Find why Workshop cards place the meta line 2 px apart on macOS, and fix it | 1.5 h | 0 h | 1.5 h | Planned | ci-and-tests |
-| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-220-t01"></a>B-220-T01 — Find why Workshop cards place the meta line 2 px apart on macOS, and fix it | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | ci-and-tests | [PR #1053](https://github.com/voidbrain/nerv/pull/1053) implemented |
+| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -5396,7 +5396,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Local run 2026-12-05 on the owner's Mac (assertion above) |
+| PR / evidence | Steps: B-220-T01: [PR #1053](https://github.com/voidbrain/nerv/pull/1053) implemented. Local run 2026-12-05 on the owner's Mac (assertion above) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |

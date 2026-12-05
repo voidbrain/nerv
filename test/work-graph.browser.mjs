@@ -386,6 +386,11 @@ test(
         );
         assert.equal(new Set(rows.map((r) => r[1])).size, 1, 'top line: ' + JSON.stringify(rows));
         assert.equal(new Set(rows.map((r) => r[2])).size, 1, 'meta line: ' + JSON.stringify(rows));
+        // B-220: an emoji project mark (taller in the macOS emoji font) never makes one card's top line taller than another's.
+        const tops = await evaluate(
+          `JSON.stringify([...document.querySelectorAll('nerv-work-graph .wg-node-box .wg-node-top')].map((t) => [t.querySelector('.wg-repo').textContent, t.getBoundingClientRect().height]))`,
+        ).then(JSON.parse);
+        assert.equal(new Set(tops.map((r) => r[1])).size, 1, 'top line height: ' + JSON.stringify(tops));
         await evaluate(`${firstTitle}.textContent = ${JSON.stringify(shortTitle)}`);
         // F-164-T28: the situation tree. Rows by dependency depth (a prerequisite above its dependent), dependency and
         // flow lines each with a switch and a legend; arrow keys move along the lines; zoom changes the stage scale.
