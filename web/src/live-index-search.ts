@@ -1,16 +1,32 @@
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { BxInput } from '@voidbrain/bricks/components';
-import { orderHits, type LiveIndexSearchView } from '../../src/live-index.ts';
+import {
+  isIdQuery,
+  SEARCH_FIELDS,
+  SEARCH_KINDS,
+  searchMarks,
+  type LiveIndexSearchView,
+  type SearchHit,
+} from '../../src/live-index.ts';
+import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
 /** Waits this long after the last key before asking the index. */
 const TYPE_PAUSE_MS = 300;
 
+/** F-169-T05: what a search found, for the card to filter its views with; null when the box is empty. */
+export interface SearchFound {
+  query: string;
+  hits: SearchHit[];
+}
+
 /**
  * F-169-T01: the search box of Work across projects: open records and steps of every project by their text, through
- * the live index's `search` (coordinator:F-036, `GET /api/live-index/search`). Results follow the queue order; one asks the card to open it in
- * the task panel.
+ * the live index's `search` (coordinator:F-036, `GET /api/live-index/search`).
+ * F-169-T05 (owner, #1064): the answer filters the Workshop's own views and areas in place, so the box only asks and
+ * says how it went, on one line that keeps its height (the page never jumps); scope chips narrow the kinds and fields.
  */
 @Component({
   selector: 'nerv-live-index-search',
@@ -25,7 +41,34 @@ const TYPE_PAUSE_MS = 300;
         [value]="query()"
         (valueChange)="onQuery($event)"
       />
-      <div role="status" aria-live="polite" class="meta">
+      <div class="chips" role="group" [attr.aria-label]="t().liSearchScope">
+        @for (k of kinds; track k) {
+          <button
+            type="button"
+            class="chip"
+            [attr.data-testid]="'li-search-kind-' + k"
+            [attr.aria-pressed]="kindOn().includes(k)"
+            [disabled]="kindOn().length === 1 && kindOn().includes(k)"
+            (click)="toggle(kindOn, k)"
+          >
+            {{ kindLabel(k) }}
+          </button>
+        }
+        <span class="sep" aria-hidden="true">·</span>
+        @for (f of fields; track f) {
+          <button
+            type="button"
+            class="chip"
+            [attr.data-testid]="'li-search-field-' + f"
+            [attr.aria-pressed]="fieldOn().includes(f)"
+            [disabled]="fieldOn().length === 1 && fieldOn().includes(f)"
+            (click)="toggle(fieldOn, f)"
+          >
+            {{ fieldLabel(f) }}
+          </button>
+        }
+      </div>
+      <div role="status" aria-live="polite" class="meta" data-testid="li-search-status">
         @if (busy()) {
           {{ t().liSearching }}
         } @else if (view(); as v) {
@@ -33,31 +76,17 @@ const TYPE_PAUSE_MS = 300;
             <span class="warn">{{ v.reason }}</span>
           } @else if (!v.hits.length) {
             {{ t().liSearchNone }}
+          } @else {
+            {{ t().liSearchFound.replace('{n}', '' + v.hits.length) }}
+            @if (v.truncated) {
+              {{ t().liSearchMore }}
+            }
+            @if (v.skipped.length) {
+              {{ t().liSearchSkipped }} {{ v.skipped.join(', ') }}
+            }
           }
         }
       </div>
-      @if (view(); as v) {
-        @if (v.state === 'ready' && v.hits.length) {
-          <ul class="hits" data-testid="li-search-hits">
-            @for (h of hits(); track h.ref) {
-              <li>
-                <button type="button" class="hit" data-testid="li-search-hit" (click)="open.emit(h.ref)">
-                  <span class="ref">{{ h.ref }}</span>
-                  <span class="kind">{{ h.kind === 'step' ? t().liSearchStep : t().liSearchRecord }}</span>
-                  <span class="title">{{ h.title }}</span>
-                  <span class="snippet">{{ h.snippet }}</span>
-                </button>
-              </li>
-            }
-          </ul>
-          @if (v.truncated) {
-            <p class="meta">{{ t().liSearchMore }}</p>
-          }
-          @if (v.skipped.length) {
-            <p class="meta">{{ t().liSearchSkipped }} {{ v.skipped.join(', ') }}</p>
-          }
-        }
-      }
     </div>
   `,
   styles: `
@@ -89,63 +118,73 @@ const TYPE_PAUSE_MS = 300;
     label {
       margin: 0;
     }
+    /* One line that keeps its height whether it says anything or not, so the views below never move. */
+    .meta {
+      min-height: 1.4em;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
     .warn {
       color: var(--warn);
     }
-    .hits {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 4px;
-      max-height: 40vh;
-      overflow-y: auto;
-    }
-    .hit {
+    .chips {
       display: flex;
       flex-wrap: wrap;
-      gap: 2px 8px;
-      width: 100%;
-      text-align: start;
-      padding: 4px 6px;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+    }
+    .chip {
+      padding: 1px 8px;
       border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--panel2);
-      color: var(--text);
-      overflow-wrap: anywhere;
-      min-width: 0;
-    }
-    .ref {
-      font-weight: 600;
-    }
-    .kind,
-    .snippet {
+      border-radius: 999px;
+      background: var(--bg);
       color: var(--muted);
     }
-    .snippet {
-      flex-basis: 100%;
+    .chip[aria-pressed='true'] {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--panel2);
+    }
+    .sep {
+      color: var(--muted);
     }
   `,
 })
 export class LiveIndexSearch {
-  /** Step ids in queue order; results follow it. */
-  readonly order = input<readonly string[]>([]);
-  /** A result's repo:ID; the card opens it in the task panel. */
-  readonly open = output<string>();
+  /** F-169-T05: what was found, for the card's views; null when the box asks nothing. */
+  readonly found = output<SearchFound | null>();
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
   protected readonly query = signal('');
   protected readonly busy = signal(false);
   protected readonly view = signal<LiveIndexSearchView | null>(null);
-  protected readonly hits = computed(() => {
-    const v = this.view();
-    return v?.state === 'ready' ? orderHits(v.hits, this.order()) : [];
-  });
+  protected readonly kinds = SEARCH_KINDS;
+  protected readonly fields = SEARCH_FIELDS;
+  protected readonly kindOn = signal<string[]>([...SEARCH_KINDS]);
+  protected readonly fieldOn = signal<string[]>([...SEARCH_FIELDS]);
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  protected kindLabel(k: string): string {
+    const t = this.t();
+    return k === 'records' ? t.liSearchRecords : k === 'steps' ? t.liSearchSteps : t.liSearchAreas;
+  }
+
+  protected fieldLabel(f: string): string {
+    const t = this.t();
+    return f === 'id' ? t.liSearchFieldId : f === 'title' ? t.liSearchFieldTitle : t.liSearchFieldText;
+  }
+
+  /** A chip turns its kind or field on or off; the last one of a group stays on. */
+  protected toggle(group: typeof this.kindOn, name: string): void {
+    group.update((on) => (on.includes(name) ? on.filter((x) => x !== name) : [...on, name]));
+    this.onQuery(this.query());
   }
 
   protected onQuery(value: string): void {
@@ -155,6 +194,7 @@ export class LiveIndexSearch {
     if (q.length < 2) {
       this.view.set(null);
       this.busy.set(false);
+      this.found.emit(null);
       return;
     }
     this.busy.set(true);
@@ -164,14 +204,175 @@ export class LiveIndexSearch {
   private async search(q: string): Promise<void> {
     let answer: LiveIndexSearchView;
     try {
-      answer = (await this.session.request(
-        `live-index/search?${new URLSearchParams({ q }).toString()}`,
-      )) as LiveIndexSearchView;
+      const params = new URLSearchParams({ q });
+      if (this.kindOn().length < SEARCH_KINDS.length)
+        params.set('kinds', SEARCH_KINDS.filter((k) => this.kindOn().includes(k)).join(','));
+      if (this.fieldOn().length < SEARCH_FIELDS.length)
+        params.set('fields', SEARCH_FIELDS.filter((f) => this.fieldOn().includes(f)).join(','));
+      answer = (await this.session.request(`live-index/search?${params.toString()}`)) as LiveIndexSearchView;
     } catch (e) {
       answer = { state: 'missing', reason: e instanceof Error ? e.message : '' };
     }
     if (this.query().trim() !== q) return; // a newer query is on its way
     this.view.set(answer);
     this.busy.set(false);
+    this.found.emit(answer.state === 'ready' ? { query: q, hits: answer.hits } : null);
+  }
+}
+
+/**
+ * F-169-T05: what the search found that the loaded graph has no card for, listed under the views with what it is:
+ * project icon, ID, kind, title and snippet with the query's words marked, area, hours and state in words.
+ */
+@Component({
+  selector: 'nerv-live-index-search-outside',
+  template: `
+    @if (hits().length) {
+      <section class="outside" data-testid="li-search-outside" aria-labelledby="li-search-outside-h">
+        <h3 id="li-search-outside-h">{{ t().liSearchOutside }}</h3>
+        <ul>
+          @for (h of hits(); track h.ref) {
+            <li data-testid="li-search-hit">
+              @let r = repoMark(repos(), h.ref.split(':')[0]);
+              <span class="head">
+                <span class="project">
+                  @if (r.mark !== r.name) {
+                    <span aria-hidden="true">{{ r.mark }}</span>
+                  }
+                  {{ r.name }}</span
+                >
+                <span class="ref">{{ h.ref }}</span>
+                <span>{{ kindWord(h) }}</span>
+              </span>
+              <span class="title">
+                @for (p of marks(h.title); track $index) {
+                  @if (p.mark) {
+                    <mark>{{ p.text }}</mark>
+                  } @else {
+                    {{ p.text }}
+                  }
+                }
+              </span>
+              @if (h.snippet !== h.title) {
+                <span class="snippet">
+                  @for (p of marks(h.snippet); track $index) {
+                    @if (p.mark) {
+                      <mark>{{ p.text }}</mark>
+                    } @else {
+                      {{ p.text }}
+                    }
+                  }
+                </span>
+              }
+              <span class="facts">
+                @if (h.area && h.kind !== 'area') {
+                  <span>{{ areaTitle(h) }}</span>
+                }
+                @if (h.remainingHours != null) {
+                  <span>{{ h.remainingHours }} h</span>
+                }
+                @if (h.state) {
+                  <span class="state" [attr.data-state]="h.state">{{ stateWord(h.state) }}</span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+    h3 {
+      margin: 8px 0 4px;
+      font-size: 0.85rem;
+    }
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+      gap: 4px;
+    }
+    li {
+      display: grid;
+      gap: 2px;
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      background: var(--panel2);
+      color: var(--text);
+      font-size: 0.85rem;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .head,
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .ref,
+    .title {
+      font-weight: 600;
+      color: var(--text);
+    }
+    .snippet {
+      color: var(--muted);
+    }
+    mark {
+      background: none;
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-color: var(--accent);
+      text-decoration-thickness: 2px;
+    }
+    .state[data-state='blocked'] {
+      color: var(--warn);
+    }
+  `,
+})
+export class LiveIndexSearchOutside {
+  readonly hits = input<readonly SearchHit[]>([]);
+  readonly query = input('');
+  /** The projects' icons and names, and the areas' titles, from the graph the card read. */
+  readonly repos = input<readonly RepoName[]>([]);
+  readonly areas = input<readonly WorkshopArea[]>([]);
+
+  protected readonly t = inject(Language).t;
+  protected readonly repoMark = repoMark;
+  private readonly idQuery = computed(() => isIdQuery(this.query()));
+
+  protected marks(text: string): { text: string; mark: boolean }[] {
+    return this.idQuery() ? [{ text, mark: false }] : searchMarks(text, this.query());
+  }
+
+  protected kindWord(h: SearchHit): string {
+    const t = this.t();
+    return h.kind === 'step' ? t.liSearchStep : h.kind === 'area' ? t.liSearchArea : t.liSearchRecord;
+  }
+
+  protected areaTitle(h: SearchHit): string {
+    const repo = h.ref.split(':')[0];
+    return this.areas().find((a) => a.repo === repo && a.id === h.area)?.title ?? h.area ?? '';
+  }
+
+  protected stateWord(state: NonNullable<SearchHit['state']>): string {
+    const t = this.t();
+    return {
+      ready: t.liSearchReady,
+      'to verify': t.liSearchToVerify,
+      waiting: t.liSearchWaiting,
+      blocked: t.liSearchBlocked,
+      done: t.liSearchDone,
+    }[state];
   }
 }

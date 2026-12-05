@@ -175,7 +175,7 @@ export interface StoreApi {
   /** F-164-T14: a record or step of any repository, read through the `record_document` read grant and rendered. */
   liveIndexRecord?(ref: unknown): Promise<import('./live-index.ts').LiveIndexRecordView>;
   /** F-169-T01: open records and steps of every repository by their text, through the `search` read grant. */
-  liveIndexSearch?(query: unknown): Promise<import('./live-index.ts').LiveIndexSearchView>;
+  liveIndexSearch?(query: unknown, scope?: unknown): Promise<import('./live-index.ts').LiveIndexSearchView>;
   /** F-164-T25: the solution's areas in order with progress, read through the `solution_areas` read grant. */
   liveIndexAreas?(): Promise<import('./workshop-areas.ts').LiveIndexAreasView>;
   /** F-164-T31: the agent runway per repository, read through the `runway` read grant. */
