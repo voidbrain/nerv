@@ -1,5 +1,5 @@
-// F-164-T28 (Workshop v2): the Workshop graph as the situation tree: rows by dependency depth, the queue order inside a
-// row (one column on the phone), dependency lines and flow lines (queue order, next to next).
+// F-164-T28 (Workshop v2): the Workshop graph as the situation tree; F-164-T53: its rows packed in queue order (one
+// column on the phone), dependency lines and flow lines (queue order, next to next).
 import type { WorkGraphEdge, WorkGraphNode } from '../../src/live-index.ts';
 import { toVerify } from '../../src/workshop-cards.ts';
 
@@ -58,10 +58,9 @@ export function columnsFor(width: number, zoom: number): number {
 }
 
 /**
- * F-164-T28, the situation tree: rows by dependency depth among the shown nodes (top: what can start now; a step sits
- * one row below its deepest prerequisite), the queue `order` inside a row (nodes it does not name follow, by ID), at
- * most `columns` cards side by side (a longer row wraps under itself). A node keeps its queue place as its rank.
- * Dependency lines join prerequisite to dependent; flow lines join each node to the next in the queue.
+ * F-164-T53 (owner, "Pack rows"), the situation tree: cards fill each row in the queue `order` (nodes it does not name
+ * follow, by ID), at most `columns` side by side, so a filter leaves no holes; a node keeps its queue place among the
+ * shown nodes as its rank. Dependency lines join prerequisite to dependent; flow lines join each node to the next.
  */
 export function layoutSituationTree(
   nodes: readonly WorkGraphNode[],
@@ -70,49 +69,20 @@ export function layoutSituationTree(
   columns: number,
 ): WorkGraphLayout {
   if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
-  const cols = Math.max(1, Math.floor(columns));
-  const pos = new Map(order.map((id, i) => [id, i]));
-  const queue = [...nodes].sort(
-    (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
-  );
-  const ids = new Set(queue.map((n) => n.id));
-  const needs = new Map<string, string[]>();
-  for (const e of edges) if (ids.has(e.from) && ids.has(e.to)) needs.set(e.to, [...(needs.get(e.to) ?? []), e.from]);
-  const depthOf = new Map<string, number>();
-  const visiting = new Set<string>();
-  const depth = (id: string): number => {
-    const known = depthOf.get(id);
-    if (known !== undefined) return known;
-    if (visiting.has(id)) return 0; // a cycle: the line still shows, the layout never hangs
-    visiting.add(id);
-    const d = Math.max(-1, ...(needs.get(id) ?? []).map(depth)) + 1;
-    visiting.delete(id);
-    depthOf.set(id, d);
-    return d;
-  };
-  const rows = new Map<number, WorkGraphNode[]>();
-  for (const n of queue) rows.set(depth(n.id), [...(rows.get(depth(n.id)) ?? []), n]);
-  const placed: PlacedNode[] = [];
-  let line = 0;
-  let usedCols = 1;
-  for (const d of [...rows.keys()].sort((a, b) => a - b)) {
-    const row = rows.get(d)!;
-    usedCols = Math.max(usedCols, Math.min(cols, row.length));
-    row.forEach((node, i) =>
-      placed.push({
-        node,
-        rank: queue.indexOf(node) + 1,
-        x: PAD + (i % cols) * (NODE_W + COL_GAP),
-        y: PAD + (line + Math.floor(i / cols)) * (NODE_H + ROW_GAP),
-        width: NODE_W,
-        height: NODE_H,
-      }),
-    );
-    line += Math.ceil(row.length / cols);
-  }
+  const cols = Math.max(1, Math.min(Math.floor(columns), nodes.length));
+  const queue = queued(nodes, order);
+  const placed: PlacedNode[] = queue.map((node, i) => ({
+    node,
+    rank: i + 1,
+    x: PAD + (i % cols) * (NODE_W + COL_GAP),
+    y: PAD + Math.floor(i / cols) * (NODE_H + ROW_GAP),
+    width: NODE_W,
+    height: NODE_H,
+  }));
+  const rows = Math.ceil(queue.length / cols);
   return {
-    width: PAD * 2 + usedCols * NODE_W + (usedCols - 1) * COL_GAP,
-    height: PAD * 2 + line * NODE_H + (line - 1) * ROW_GAP,
+    width: PAD * 2 + cols * NODE_W + (cols - 1) * COL_GAP,
+    height: PAD * 2 + rows * NODE_H + (rows - 1) * ROW_GAP,
     nodes: placed,
     edges: lines(placed, edges, queue),
     heads: [],
