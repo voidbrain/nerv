@@ -11,7 +11,14 @@ const graph = readWorkGraphAnswer({
   nodes: [
     { id: 'alpha:F-001-T01', repo: 'alpha', state: 'available', ownerKind: 'decision', slack: 10 },
     { id: 'alpha:F-001-T02', repo: 'alpha', state: 'available', ownerKind: 'procedure', slack: 2 },
-    { id: 'alpha:F-001-T03', repo: 'alpha', state: 'available', ownerKind: 'procedure', onCriticalPath: true, slack: 0 },
+    {
+      id: 'alpha:F-001-T03',
+      repo: 'alpha',
+      state: 'available',
+      ownerKind: 'procedure',
+      onCriticalPath: true,
+      slack: 0,
+    },
     { id: 'alpha:F-001-T04', repo: 'alpha', state: 'available', ownerKind: 'procedure' },
     { id: 'beta:F-002-T01', repo: 'beta', state: 'available' },
     { id: 'beta:F-002-T02', repo: 'beta', state: 'done' },
@@ -34,10 +41,7 @@ describe('F-164-T75 Your turn: Now, Waiting, Blocked', () => {
   const turn = yourTurn(graph.nodes, order);
 
   it('groups the open owner steps; done and agent steps are not the owner’s turn', () => {
-    assert.deepEqual(
-      [turn.now.length, turn.waiting.length, turn.blocked.length],
-      [4, 1, 1],
-    );
+    assert.deepEqual([turn.now.length, turn.waiting.length, turn.blocked.length], [4, 1, 1]);
     assert.equal(turn.blocked[0]!.id, 'alpha:F-001-T06');
   });
 
@@ -49,6 +53,9 @@ describe('F-164-T75 Your turn: Now, Waiting, Blocked', () => {
   });
 
   it('a waiting step names the unfinished steps it waits on', () => {
-    assert.deepEqual(turn.waiting[0], { node: graph.nodes.find((n) => n.id === 'alpha:F-001-T05'), waitsOn: ['beta:F-002-T01'] });
+    assert.deepEqual(turn.waiting[0], {
+      node: graph.nodes.find((n) => n.id === 'alpha:F-001-T05'),
+      waitsOn: ['beta:F-002-T01'],
+    });
   });
 });
