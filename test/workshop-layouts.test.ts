@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readWorkGraphAnswer, type WorkGraphNode } from '../src/live-index.ts';
-import { kanbanColumn, layoutMatrix, layoutTreemap } from '../web/src/work-graph-layout.ts';
+import { kanbanColumn, layoutMatrix, layoutTreemap, treemapColourKey } from '../web/src/work-graph-layout.ts';
 
 const node = (id: string, extra: Record<string, unknown> = {}): WorkGraphNode =>
   readWorkGraphAnswer({
@@ -134,5 +134,21 @@ describe('F-164-T55 treemap drill-down', () => {
     assert.equal(t.heads.length, 8);
     for (const h of t.heads)
       assert.ok(Math.max(h.width / h.height, h.height / h.width) <= 3, `${h.key} is not a sliver`);
+  });
+});
+
+describe('F-164-T74 treemap colours', () => {
+  it('colours every box by its project', () => {
+    assert.equal(treemapColourKey('project', { kind: 'project', key: 'alpha' }, []), 'alpha');
+    assert.equal(treemapColourKey('project', { kind: 'area', key: 'alpha:core' }, ['alpha']), 'alpha');
+    assert.equal(treemapColourKey('project', { kind: 'record', key: 'beta:F-010' }, ['beta', 'beta:core']), 'beta');
+    assert.equal(treemapColourKey('project', A1, ['alpha', 'alpha:core', 'alpha:F-001']), 'alpha');
+  });
+
+  it('colours by first-level area from the area level down; a project box holds many, so none', () => {
+    assert.equal(treemapColourKey('area', { kind: 'project', key: 'alpha' }, []), null);
+    assert.equal(treemapColourKey('area', { kind: 'area', key: 'alpha:docs' }, ['alpha']), 'docs');
+    assert.equal(treemapColourKey('area', { kind: 'record', key: 'alpha:F-001' }, ['alpha', 'alpha:core']), 'core');
+    assert.equal(treemapColourKey('area', A3, ['alpha', 'alpha:docs', 'alpha:F-002']), 'docs');
   });
 });
