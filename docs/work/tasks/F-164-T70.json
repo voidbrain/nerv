@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"very noisy, needs all? can use icon buttons, same elements moves\" (screenshots: three rows of text buttons; Dependency and Flow move when Matrix adds Rows and Columns)",
-    "One line: the view picker (Graph, Tree, Kanban, Treemap, List, Timeline) as a menu or icon group; Collapse all, Expand all, Show done, Hide to verify and the line switches as icon toggles with a name (aria-label and tooltip); Chain, Area, Record as one small group",
+    "One line: the view picker (Graph, Tree, Kanban, Treemap, List, Timeline) as a menu or icon group; Collapse all, Expand all, Show done, Hide to verify and the line switches as icon toggles with a name (aria-label and tooltip); Chain, Area and Record (what lights up on hover and click, F-164-T32) become icons, not text buttons",
+    "Owner 2026-12-05 in chat, on Chain, Area and Record: \"icon / icons\": three small icon toggles (chain, area, record), one active, each with its name (aria-label and tooltip); no text",
     "Controls a view does not use are disabled in place, never removed, so nothing moves when the view changes; zoom stays at the right end",
     "Counters as muted text at the end of the line, not chips; \"shown\" appears only when a filter hides steps (see B-227)",
     "Bricks first: icon buttons and toggles from Bricks (record a bricks step if one is missing); Italian and English; axe; phone width",
