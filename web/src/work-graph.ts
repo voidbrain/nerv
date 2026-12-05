@@ -626,10 +626,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                         ><span aria-hidden="true">✎</span><span class="wg-sr">{{ t().wgNoted }}</span></span
                       >
                     }
-                    <span class="wg-node-meta"
-                      ><span aria-hidden="true">⏱ </span><span class="wg-sr">{{ t().wgOwnTime }}</span>
-                      {{ nodeHours(p.node) }}</span
-                    >
+                    <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
                     @if (startsShort(p.node); as s) {
                       <span class="wg-starts" aria-hidden="true">{{ s }}</span>
                     }
@@ -1241,6 +1238,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     }
     .wg-node-box.wg-row .wg-rank {
       position: static;
+    }
+    /* A row's top line may shrink on a narrow screen: its time words end in an ellipsis, the state stays in view. */
+    .wg-node-box.wg-row .wg-node-top {
+      flex: 0 1 auto;
+      overflow: hidden;
     }
     .wg-node-box.wg-row .wg-node-title {
       flex: 1 1 auto;

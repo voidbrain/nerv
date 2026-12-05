@@ -128,7 +128,13 @@ test(
           await evaluate(
             `${card('gamma-project:F-104-T12')}.querySelector('.wg-node-meta').textContent.replace(/\\s+/g, ' ').trim()`,
           ),
-          '⏱ Time 2h',
+          '⏱ 2h',
+        );
+        assert.equal(
+          await evaluate(
+            `${card('gamma-project:F-104-T12')}.querySelector('.wg-node-meta [role="img"]').getAttribute('aria-label')`,
+          ),
+          'Time',
         );
         assert.equal(
           await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-slack').textContent.trim()`),
