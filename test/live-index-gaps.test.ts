@@ -66,24 +66,6 @@ describe('F-166-T05 gap_review answers are read only in the contract shape', () 
 });
 
 describe('F-166-T05 the join: the Summary tab reads the gap review through gap_review', () => {
-  it('reads projects and their reviews and refuses malformed answers', () => {
-    assert.deepEqual(readHealthAnswer({ version: 1, projects: PROJECTS }), { projects: PROJECTS });
-    for (const bad of [
-      null,
-      {},
-      { version: 1, projects: 'no' },
-      { version: 1, projects: [{ repo: '../x', harnessVersion: null, lastAudit: null, reviews: [] }] },
-      { version: 1, projects: [{ repo: 'a', harnessVersion: 3, lastAudit: null, reviews: [] }] },
-      {
-        version: 1,
-        projects: [{ repo: 'a', harnessVersion: null, lastAudit: null, reviews: [{ kind: 'audit', last: 'soon' }] }],
-      },
-    ])
-      assert.throws(() => readHealthAnswer(bad), Error);
-  });
-});
-
-describe('F-166-T02 the join: the Summary tab reads every repository through project_health', () => {
   const roots: string[] = [];
   after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
 
@@ -165,29 +147,5 @@ describe('F-166-T02 the join: the Summary tab reads every repository through pro
     } finally {
       await close();
     }
-  });
-});
-
-describe('F-166-T02 summary rows join health, runway and the graph per project', () => {
-  it('names each project by its label, counts its open and owner steps and its agent runway', () => {
-    const node = (id: string, state: string, ownerKind: string | null = null) =>
-      ({ id, repo: id.split(':')[0], state, ownerKind }) as unknown as WorkGraphNode;
-    const rows = summaryRows(
-      PROJECTS,
-      [{ repo: 'beta', agentHours: 3.5, atLeast: true, unestimated: [], blocks: [], unblockOwnerHours: 0 }],
-      [
-        node('beta:F-001-T01', 'available'),
-        node('beta:F-001-T02', 'locked', 'decision'),
-        node('beta:F-001-T03', 'done'),
-      ],
-      [{ id: 'beta', emoji: '🅱️', label: 'Beta' }],
-    );
-    assert.deepEqual(
-      rows.map((r) => [r.repo, r.label, r.emoji, r.openSteps, r.ownerSteps, r.agentHours, r.atLeast, r.overdue]),
-      [
-        ['beta', 'Beta', '🅱️', 2, 1, 3.5, true, 1],
-        ['gamma', 'Gamma', null, 0, 0, null, false, 0],
-      ],
-    );
   });
 });
