@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "F-164-T68",
+  "id": "F-164-T71",
   "parent": "F-164",
   "title": "Task panel: a calendar wait reads \"Waits until <date>\", a closed prerequisite its date",
   "goal": "The rest of F-164-T61 once the live index serves the dates",
