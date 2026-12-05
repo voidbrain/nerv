@@ -2,6 +2,7 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { BxDisclosure } from '@voidbrain/bricks/components';
 import type { LiveIndexAreasView, NowNode } from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
+import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.ts';
 
 /**
  * F-164-T25: the Workshop's areas panel. The Now lane (pinned steps in order, each with its home area) above the
@@ -9,23 +10,14 @@ import { Language } from './language.ts';
  * others dim or hide), again to clear it. Beside the graph on the Mac, a strip above it on the phone. Data only from the
  * live index (coordinator:F-035); the card owns the pick.
  */
-/** F-164-T66: which side column sections are open, kept on this device. */
-const SECTIONS_KEY = 'nerv.workshop.sections';
-function readSections(): Record<string, boolean> {
-  try {
-    const v = JSON.parse(localStorage.getItem(SECTIONS_KEY) ?? 'null') as unknown;
-    return v && typeof v === 'object' ? (v as Record<string, boolean>) : {};
-  } catch {
-    return {};
-  }
-}
-
 @Component({
   selector: 'nerv-areas-panel',
   imports: [BxDisclosure],
   template: `
     <section class="areas" data-testid="wg-areas" [attr.aria-label]="t().wgAreas">
-      <h3 class="head">{{ t().wgNow }}</h3>
+      <div data-testid="wg-sec-now">
+      <bx-disclosure [summary]="t().wgNow + ' (' + now().length + ')'" [open]="opened().now" (openChange)="setOpen('now', $event)">
+      <p class="what">{{ t().wgNowWhat }}</p>
       <ol class="now" data-testid="wg-now">
         @for (n of now(); track n.id) {
           <li>
@@ -36,8 +28,11 @@ function readSections(): Record<string, boolean> {
           <li class="empty">{{ t().wgNowEmpty }}</li>
         }
       </ol>
+      </bx-disclosure>
+      </div>
       <div class="done" data-testid="wg-done">
-        <bx-disclosure [summary]="t().wgDone + ' (' + done().length + ')'" [open]="doneOpen()" (openChange)="setDoneOpen($event)">
+        <bx-disclosure [summary]="t().wgDone + ' (' + done().length + ')'" [open]="opened().done" (openChange)="setOpen('done', $event)">
+          <p class="what">{{ t().wgDoneWhat }}</p>
           <ol class="done-list" [attr.aria-label]="t().wgDone">
             @for (d of done(); track d.id) {
               <li data-testid="wg-done-item">
@@ -67,7 +62,9 @@ function readSections(): Record<string, boolean> {
           </ol>
         </bx-disclosure>
       </div>
-      <h3 class="head">{{ t().wgAreas }}</h3>
+      <div data-testid="wg-sec-areas">
+      <bx-disclosure [summary]="t().wgAreas" [open]="opened().areas" (openChange)="setOpen('areas', $event)">
+      <p class="what">{{ t().wgAreasWhat }}</p>
       @switch (view()?.state) {
         @case (undefined) {
           <p class="meta">{{ t().wgLoading }}</p>
@@ -109,6 +106,8 @@ function readSections(): Record<string, boolean> {
           </ul>
         }
       }
+      </bx-disclosure>
+      </div>
     </section>
   `,
   styles: `
@@ -160,10 +159,14 @@ function readSections(): Record<string, boolean> {
       color: var(--muted);
       font-size: 0.85rem;
     }
-    .done bx-disclosure {
+    bx-disclosure {
       --bx-disclosure-fg: var(--muted);
       --bx-disclosure-indent: 0;
-      font-size: 0.8rem;
+    }
+    .what {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 0.85rem;
     }
     .done-list {
       margin-block-start: 4px;
@@ -260,15 +263,15 @@ export class AreasPanel {
   readonly done = input<readonly { id: string; title: string; day: string; verify: boolean; mark: string }[]>([]);
   readonly openStep = output<string>();
   readonly lightStep = output<string>();
-  /** F-164-T66: Done is collapsed by default; the choice is kept on this device. */
-  protected readonly doneOpen = signal(readSections().done === true);
-  protected setDoneOpen(open: boolean): void {
-    this.doneOpen.set(open);
-    try {
-      localStorage.setItem(SECTIONS_KEY, JSON.stringify({ ...readSections(), done: open }));
-    } catch {
-      /* Private mode: the choice lasts this page. */
-    }
+  /** F-164-T69: Now, Done and Areas fold, each choice kept on this device (Done folded by default). */
+  protected readonly opened = signal({
+    now: sectionOpen('now'),
+    done: sectionOpen('done'),
+    areas: sectionOpen('areas'),
+  });
+  protected setOpen(section: Extract<SideSection, 'now' | 'done' | 'areas'>, open: boolean): void {
+    this.opened.update((o) => ({ ...o, [section]: open }));
+    setSectionOpen(section, open);
   }
 
   protected readonly t = inject(Language).t;
