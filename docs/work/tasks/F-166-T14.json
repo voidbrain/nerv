@@ -10,7 +10,8 @@
     "As summary-v2: the project as its icon (name on hover and for screen readers); numbers stay numbers; each procedure cell a mark ✓ fine, • due, ✗ overdue, ? unknown (with its word for screen readers, never colour alone); every header explains on hover and focus what it checks and how often; a legend line; no word broken; fits 1440 px; Last audit and Audit are one column",
     "A click (or Enter) on a mark or a project opens a panel in place under the row: last and next dates (F-166-T15), the result summary, Launch, Open result and the findings with their decisions (F-166-T18); Escape closes it and focus returns. The per-project list below the table is removed with its code and tests",
     "Bricks first for the table and the panel (bx-data-table, bx-disclosure or a Bricks popover; record a bricks step if one is missing); Italian and English; axe; tests committed failing first",
-    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")"
+    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")",
+    "2026-12-05: bx-data-table holds only text cells (no header hints, icon or mark cells, actions or row panel); recorded as 🧱 Bricks:F-006-T15 (bricks#111), which this step waits on"
   ],
   "resources": [
     "src/**",
@@ -39,7 +40,8 @@
     "ownerHours": 0
   },
   "dependsOn": [
-    "F-166-T15"
+    "F-166-T15",
+    "bricks:F-006-T15"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [
