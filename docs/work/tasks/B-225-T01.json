@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-225-T01",
+  "parent": "B-225",
+  "title": "The focused search box no longer covers its scope chips",
+  "goal": "The chips stay readable and clickable while typing",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"when i select search, it overlaps chips\"",
+    "With the search box focused (its focus ring and any popover), the scope chips below or beside it stay fully visible and clickable; a failing browser test committed first (the chips' boxes do not intersect the focused box and elementFromPoint on each chip returns the chip); Italian and English; axe clean"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-225.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

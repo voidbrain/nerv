@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-180-T02",
+  "parent": "F-180",
+  "title": "Owner decision: yes or no on each proposed review",
+  "goal": "Only the reviews the owner wants get built",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/decisions/more-reviews.md and says yes or no per review in chat; each yes becomes build steps, each no is recorded with its reason"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-180.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "docs"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "dependsOn": [
+    "F-180-T01"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
