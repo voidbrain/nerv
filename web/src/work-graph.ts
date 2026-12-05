@@ -49,9 +49,11 @@ import {
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
+import { yourTurn } from '../../src/workshop-turn.ts';
 import { depStatus, type DepStatus, repoMark, slackOf, startsAfter, toVerify } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { BxTag } from '@voidbrain/bricks/components';
+import { BxDisclosure, BxTag } from '@voidbrain/bricks/components';
+import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
@@ -132,7 +134,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxTag],
+  imports: [StepNote, BxTag, BxDisclosure, NgTemplateOutlet],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -249,9 +251,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               }
             </select>
           </label>
-          <ul class="wg-list" [attr.aria-label]="t().liTabTodo">
-            @for (n of ownerSteps(); track n.id) {
-              <li>
+          <ng-template #turnRow let-n let-why="why">
                 <button
                   type="button"
                   class="wg-node wg-list-row"
@@ -269,13 +269,38 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
                   <span class="wg-node-title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ n.area }}</span>
+                  @if (why) {
+                    <span class="wg-turn-why">{{ why }}</span>
+                  }
                   <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
                 </button>
-              </li>
+          </ng-template>
+          <h3 class="wg-turn-head" data-testid="wg-turn-now">{{ t().wgTurnNow }} ({{ turn().now.length }})</h3>
+          <ul class="wg-list" data-testid="wg-turn-now-list" [attr.aria-label]="t().wgTurnNow">
+            @for (n of turn().now; track n.id) {
+              <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: slackShort(n) }" /></li>
             } @empty {
               <li class="wg-empty">{{ t().liNothing }}</li>
             }
           </ul>
+          @if (turn().waiting.length) {
+            <bx-disclosure data-testid="wg-turn-waiting" [summary]="t().wgTurnWaiting + ' (' + turn().waiting.length + ')'">
+              <ul class="wg-list" [attr.aria-label]="t().wgTurnWaiting">
+                @for (w of turn().waiting; track w.node.id) {
+                  <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: w.node, why: waitsText(w.waitsOn) }" /></li>
+                }
+              </ul>
+            </bx-disclosure>
+          }
+          @if (turn().blocked.length) {
+            <bx-disclosure data-testid="wg-turn-blocked" [summary]="t().wgTurnBlocked + ' (' + turn().blocked.length + ')'">
+              <ul class="wg-list" [attr.aria-label]="t().wgTurnBlocked">
+                @for (n of turn().blocked; track n.id) {
+                  <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: n.block ? blockWords(n.block) : '' }" /></li>
+                }
+              </ul>
+            </bx-disclosure>
+          }
         </div>
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
@@ -949,6 +974,20 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     }
     .wg-list-row .wg-node-title {
       min-width: 0;
+    }
+    .wg-turn-head {
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: var(--title);
+    }
+    /* Why a step is in its group (its slack, what it waits on, its block), on its own line under the row. */
+    .wg-turn-why {
+      grid-column: 2 / -1;
+      color: var(--muted);
+    }
+    bx-disclosure {
+      margin-top: 10px;
+      --bx-disclosure-fg: var(--text);
     }
     .wg-list-row .wg-node-meta {
       text-align: end;
@@ -1895,11 +1934,22 @@ export class WorkGraphView {
       .sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
   });
   protected readonly listKinds = computed(() => [...new Set(this.openOwnerSteps().map((n) => n.ownerKind!))].sort());
-  protected readonly ownerSteps = computed(() =>
-    this.openOwnerSteps().filter((n) => !this.listKind() || n.ownerKind === this.listKind()),
-  );
+  /** F-164-T75: the owner's open steps as Now, Waiting and Blocked, within the picked area and the kind filter. */
+  protected readonly turn = computed(() => {
+    const keep = (n: WorkGraphNode) => !this.outside(n) && (!this.listKind() || n.ownerKind === this.listKind());
+    const t = yourTurn(this.graph().nodes, this.order());
+    return { now: t.now.filter(keep), waiting: t.waiting.filter((w) => keep(w.node)), blocked: t.blocked.filter(keep) };
+  });
+  /** F-164-T75: what a waiting step waits on: "after Beta F-010-T01". */
+  protected waitsText(ids: readonly string[]): string {
+    const names = ids.map((id) => {
+      const [repo, step] = id.split(':');
+      return `${repoMark(this.graph().repos, repo ?? '').name} ${step ?? id}`;
+    });
+    return names.length ? this.t().wgTurnAfter.replace('{steps}', names.join(', ')) : '';
+  }
   protected readonly todoCount = computed(() => {
-    const steps = this.ownerSteps();
+    const steps = this.turn().now;
     const hours = Math.round(steps.reduce((a, n) => a + (n.ownerHours ?? 0), 0) * 100) / 100;
     return this.t().wgTodoCount.replace('{n}', String(steps.length)).replace('{h}', String(hours));
   });
