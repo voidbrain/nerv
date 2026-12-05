@@ -588,7 +588,7 @@ function readSideHidden(): boolean {
       padding: 2px 8px;
       font-size: 12px;
     }
-    /* F-169-T09: the search, its chips and the main tabs share one line on a wide window, and wrap on the phone. */
+    /* The search, its chips and the main tabs share one line on a wide window, and wrap on the phone. */
     .li-head {
       display: flex;
       flex-wrap: wrap;
