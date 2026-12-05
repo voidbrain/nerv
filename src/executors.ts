@@ -6,7 +6,8 @@ import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
 import { pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
-import { openAreaEditPrs, openPositionsPr, openReorderPr } from './solution-order-job.ts';
+import { openAreaEditPrs, openNotesPrs, openPositionsPr, openReorderPr } from './solution-order-job.ts';
+import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
 import { parseAreaEditRequest } from './area-edit.ts';
 import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
@@ -56,6 +57,8 @@ export interface AgencySnapshot {
  * executor runs only after `Ledger.authorize` accepted the grant for these exact arguments.
  */
 export interface ReminderBackend {
+  /** F-169-T04: the owner's notes, so a committed note leaves the draft. */
+  stepNotes?(): StepNoteStore;
   pendingReminders(limit?: number): Reminder[];
   add(title: string, due: string, now?: Date, options?: ReminderInput): Reminder & { existing?: true };
   update(
@@ -179,6 +182,8 @@ export const builtinTools: Tool[] = [
   { name: 'solution.positions_pr', effect: 'write-external' },
   // F-164-T27: an area edit's PRs (one per repository touched), Orange like the reorder PR; they never merge.
   { name: 'solution.area_edit_pr', effect: 'write-external' },
+  // F-169-T04: owner notes into their steps' records, one PR per repository, Orange like the reorder PR; never merges.
+  { name: 'solution.notes_pr', effect: 'write-external' },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -276,6 +281,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'solution.reorder_pr': 'agency',
   'solution.positions_pr': 'agency',
   'solution.area_edit_pr': 'agency',
+  'solution.notes_pr': 'agency',
   'coding.start_job': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
@@ -625,6 +631,13 @@ const rawToolDocs: ToolDoc[] = [
     about:
       "Renames, adds or removes an area of a project, or moves a step to another area, through the coordinator's area-edit job behind Orange owner approval: one PR per repository the edit touches, from temporary worktrees; never merges.",
     args: '{"repo": string, "op": {"kind": "rename"|"add"|"remove"|"move-step", "area"?: string, "to"?: string, "title"?: string, "after"?: string, "solutionAfter"?: string, "moveTo"?: string, "step"?: string, "from"?: string}}',
+  },
+  {
+    name: 'solution.notes_pr',
+    effect: 'write-external',
+    about:
+      "Writes the owner's notes into their steps' task files as dated owner evidence behind Orange owner approval: one PR per repository, from temporary worktrees of origin; a committed note leaves NERV's draft; never merges.",
+    args: '{"notes": [{"ref": "repo:ID-Tnn", "text": string, "updated": ISO date}]}',
   },
   {
     name: 'coding.start_job',
@@ -1511,6 +1524,17 @@ function executeRaw(
         ...parseAreaEditRequest(args),
         opener: backend.codingPrOpener,
       });
+    case 'solution.notes_pr': {
+      const request = parseNotesPrRequest(args);
+      const out = openNotesPrs({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
+      // F-169-T04: a committed note leaves the draft, unless the owner changed it after the card was made.
+      const notes = backend.stepNotes?.();
+      if (notes) {
+        const now = new Map(notes.list().map((n) => [n.ref, n.text]));
+        for (const n of out.committed) if (now.get(n.ref) === n.text) notes.drop(n.ref);
+      }
+      return out;
+    }
     case 'coding.stop_job': {
       only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');

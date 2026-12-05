@@ -196,6 +196,8 @@ export interface StoreApi {
   stepNotes?(): import('./step-notes.ts').StepNoteStore;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
+  /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
+  proposeNotes?(input: unknown): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }>;
   /** F-164-T27: checks an area edit with the coordinator's area-edit job against origin. */
   proposeAreaEdit?(input: unknown): Promise<import('./area-edit.ts').AreaEditProposal>;
   /** F-164: the Workshop's view settings (show done, expanded), shared between devices. */
