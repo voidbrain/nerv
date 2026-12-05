@@ -83,6 +83,18 @@ function readLayoutChoice(): LayoutChoice {
   }
 }
 
+const LINES_KEY = 'nerv.workshop.lines';
+
+/** F-164-T18: which kinds of line are drawn, remembered on this device; both on by default. */
+function readLines(): { dependency: boolean; flow: boolean } {
+  try {
+    const v = JSON.parse(localStorage.getItem(LINES_KEY) ?? 'null') as { dependency?: unknown; flow?: unknown } | null;
+    return { dependency: v?.dependency !== false, flow: v?.flow !== false };
+  } catch {
+    return { dependency: true, flow: true };
+  }
+}
+
 /** F-164-T28: area colours, theme tokens only (each set for every theme and mode). */
 const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'];
 
@@ -1356,7 +1368,7 @@ export class WorkGraphView {
     return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
-  protected readonly lines = signal({ dependency: true, flow: true });
+  protected readonly lines = signal(readLines());
   protected readonly drawn = computed(() => this.layout().edges.filter((e) => this.lines()[e.kind]));
   protected readonly lineCount = computed(() => {
     const d = this.drawn();
@@ -1764,6 +1776,11 @@ export class WorkGraphView {
 
   protected toggleLines(kind: 'dependency' | 'flow'): void {
     this.lines.update((l) => ({ ...l, [kind]: !l[kind] }));
+    try {
+      localStorage.setItem(LINES_KEY, JSON.stringify(this.lines()));
+    } catch {
+      /* private mode: kept for this page only */
+    }
   }
 
   protected zoomBy(step: 1 | -1): void {
