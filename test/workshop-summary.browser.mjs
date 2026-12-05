@@ -125,12 +125,12 @@ for (const [language, words] of /** @type {const} */ ([
         assert.ok(shared > 0 && some > shared, `the shared procedure before the project-only one, marked: ${heads}`);
         const row = (repo) =>
           `[...${table}.querySelectorAll('tbody tr')].find((r) => r.textContent.includes(${JSON.stringify(repo)}))`;
-        const alpha = await evaluate(`${row('Alpha')}.textContent.replace(/\s+/g, ' ')`);
+        const alpha = await evaluate(`${row('Alpha')}.textContent.replace(/\\s+/g, ' ')`);
         for (const part of ['🅰️ Alpha', '3.5 h', '11.1.0', '2026-12-02', words.overdue])
           assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
         assert.match(await evaluate(`${row('Beta')}.textContent`), /–/, 'a procedure a project does not run reads –');
         const solution = await evaluate(
-          `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\s+/g, ' ')`,
+          `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
         assert.ok(solution.includes(words.gap) && solution.includes('2026-12-05'), solution);
         // choosing a project opens its reviews below the tables
