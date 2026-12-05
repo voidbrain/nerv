@@ -72,6 +72,9 @@ const underDialog = (html: string): string =>
               @for (v of r.reviews; track v.kind) {
                 <li [class.overdue]="v.overdue" data-testid="li-summary-review">
                   <span class="kind">{{ kindName(v.kind) }}</span>
+                  @if (kindHelp(v.kind); as help) {
+                    <span class="help">{{ help }}</span>
+                  }
                   <span>{{ t().smLast }} {{ v.last ?? t().smNever }}</span>
                   @if (v.due) {
                     <span>{{ t().smNext }} {{ v.due }}</span>
@@ -234,6 +237,11 @@ const underDialog = (html: string): string =>
     .kind {
       color: var(--text);
       min-width: 7em;
+    }
+    /* What the review looks for, on its own line under the name. */
+    .help {
+      flex-basis: 100%;
+      font-size: 0.8rem;
     }
     .open {
       font: inherit;
@@ -407,6 +415,7 @@ export class SummaryPanel {
     const t = this.t();
     return [
       { id: 'kind', label: t.smProcedure },
+      { id: 'help', label: t.smLooksFor },
       { id: 'last', label: t.smLastRun },
       { id: 'result', label: t.smResult },
       { id: 'next', label: t.smNextDue },
@@ -422,6 +431,7 @@ export class SummaryPanel {
       id: a.kind,
       cells: {
         kind: this.kindName(a.kind),
+        help: this.kindHelp(a.kind),
         last: this.stateText(a.state, a.last),
         result: a.evidence ?? (a.gaps === undefined ? '–' : `${a.gaps} ${t.smProposals}`),
         next: a.next ?? '–',
@@ -432,7 +442,13 @@ export class SummaryPanel {
       ...rows,
       {
         id: 'suitable-models',
-        cells: { kind: this.kindName('suitable-models'), last: t.smNotServed, result: '–', next: '–' },
+        cells: {
+          kind: this.kindName('suitable-models'),
+          help: this.kindHelp('suitable-models'),
+          last: t.smNotServed,
+          result: '–',
+          next: '–',
+        },
       },
     ];
   });
@@ -476,14 +492,17 @@ export class SummaryPanel {
     const v = this.gaps();
     return v?.state === 'failed' ? v.reason : '';
   });
-  private readonly kinds = computed(
-    () =>
-      new Map(
-        this.t()
-          .smKinds.split('|')
-          .map((p) => p.split(':') as [string, string]),
-      ),
-  );
+  /** "kind:text|kind:text" as a map; the text may hold colons of its own. */
+  private static pairs(list: string): ReadonlyMap<string, string> {
+    return new Map(list.split('|').map((p) => [p.slice(0, p.indexOf(':')), p.slice(p.indexOf(':') + 1)]));
+  }
+  private readonly kinds = computed(() => SummaryPanel.pairs(this.t().smKinds));
+  /** F-166-T09: one line on what each review or check looks for. */
+  private readonly kindsHelp = computed(() => SummaryPanel.pairs(this.t().smKindsHelp));
+
+  protected kindHelp(kind: string): string {
+    return this.kindsHelp().get(kind) ?? '';
+  }
 
   /** A kind's name; one the language does not name yet reads as its words, capitalised. */
   protected kindName(kind: string): string {

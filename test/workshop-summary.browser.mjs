@@ -19,15 +19,31 @@ const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { tab: 'Summary', overdue: 'overdue', open: 'Open steps', kind: 'Maintenance', gap: 'Gap review' }],
+  // F-166-T09 (deliberate, owner 2026-12-05): each review named by what it does, with one line on what it looks for
+  [
+    'en',
+    {
+      tab: 'Summary',
+      overdue: 'overdue',
+      open: 'Open steps',
+      kind: 'Keep the rules working',
+      audit: 'Health check',
+      help: "Whether the project's rules and checks still catch what they should",
+      gap: 'Gap review',
+      gapHelp: 'What one project lacks that the others have',
+    },
+  ],
   [
     'it',
     {
       tab: 'Riepilogo',
       overdue: 'in ritardo',
       open: 'Passi aperti',
-      kind: 'Manutenzione',
+      kind: 'Regole in ordine',
+      audit: 'Controllo generale',
+      help: 'Se regole e controlli del progetto colgono ancora ciò che devono',
       gap: 'Revisione delle lacune',
+      gapHelp: 'Cosa manca a un progetto che gli altri hanno',
     },
   ],
 ])) {
@@ -120,7 +136,7 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
         const heads = await evaluate(`[...${table}.querySelectorAll('th')].map((h) => h.textContent.trim())`);
         assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
-        const shared = heads.indexOf('Audit');
+        const shared = heads.indexOf(words.audit);
         const some = heads.findIndex((h) => h.endsWith('*'));
         assert.ok(shared > 0 && some > shared, `the shared procedure before the project-only one, marked: ${heads}`);
         const row = (repo) =>
@@ -133,10 +149,15 @@ for (const [language, words] of /** @type {const} */ ([
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
         assert.ok(solution.includes(words.gap) && solution.includes('2026-12-05'), solution);
+        assert.ok(solution.includes(words.gapHelp), `the solution table says what each check looks for: ${solution}`);
         // choosing a project opens its reviews below the tables
         await evaluate(`${row('Alpha')}.querySelector('button').click()`);
         await until(`!!${card('alpha')}`, 10000);
-        assert.ok((await evaluate(`${card('alpha')}.textContent`)).includes(words.kind));
+        const reviews = await evaluate(`${card('alpha')}.textContent`);
+        assert.ok(
+          reviews.includes(words.kind) && reviews.includes(words.help),
+          `name and what it looks for: ${reviews}`,
+        );
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
           words.overdue,
