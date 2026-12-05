@@ -1,16 +1,25 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import type { RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import { reviewJob, summaryRows, type LiveIndexHealthView } from '../../src/workshop-health.ts';
+import {
+  procedureCell,
+  procedureColumns,
+  reviewJob,
+  summaryRows,
+  type ActivityState,
+  type LiveIndexHealthView,
+} from '../../src/workshop-health.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
 /**
- * F-166-T02: the Workshop's Summary tab: per project its harness version, last audit, open steps (yours among them)
- * and agent runway, then each periodic review with its last run and its next, overdue ones said in words. Data only
- * from the live index (`project_health`, `runway`, `work_graph`).
+ * F-166-T02, F-166-T07: the Workshop's Summary tab: one table with a row per project (open steps, yours, agent runway,
+ * harness version, last audit, then a column per procedure, those every project runs first), a solution-wide table of
+ * the once-per-solution checks, and the chosen project's periodic reviews with their last run and next, overdue ones
+ * said in words. Data only from the live index (`project_health`, `runway`, `work_graph`).
  */
 /** The document's headings go under the card's h3 title (h1 becomes h4, deeper ones h5 and h6), so heading order holds. */
 const underCard = (html: string): string =>
@@ -18,6 +27,7 @@ const underCard = (html: string): string =>
 
 @Component({
   selector: 'nerv-summary-panel',
+  imports: [BxDataTable],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       @switch (view()?.state) {
@@ -32,27 +42,30 @@ const underCard = (html: string): string =>
           <p class="warn">{{ t().liFailed }} {{ reason() }}</p>
         }
       }
-      @for (r of rows(); track r.repo) {
+      @if (view()?.state === 'ready') {
+        <h3 class="name">{{ t().smProjects }}</h3>
+        <bx-data-table
+          data-testid="li-summary-projects"
+          [label]="t().smProjects"
+          [columns]="projectColumns()"
+          [rows]="projectRows()"
+          [selectable]="true"
+          (rowSelect)="chosen.set($event)"
+        />
+        @if (onlySome()) {
+          <p class="meta">{{ t().smOnlySome }}</p>
+        }
+        <h3 class="name">{{ t().smSolution }}</h3>
+        <bx-data-table
+          data-testid="li-summary-solution"
+          [label]="t().smSolution"
+          [columns]="solutionColumns()"
+          [rows]="solutionRows()"
+        />
+      }
+      @if (chosenRow(); as r) {
         <article class="project" data-testid="li-summary-project" [attr.data-repo]="r.repo">
           <h3 class="name">{{ r.emoji ? r.emoji + ' ' : '' }}{{ r.label }}</h3>
-          <dl class="numbers">
-            <div>
-              <dt>{{ t().smOpenSteps }}</dt>
-              <dd>{{ r.openSteps }} ({{ r.ownerSteps }} {{ t().smOwnerSteps }})</dd>
-            </div>
-            <div>
-              <dt>{{ t().smRunway }}</dt>
-              <dd>{{ r.agentHours === null ? '–' : (r.atLeast ? t().wgAtLeast + ' ' : '') + r.agentHours + ' h' }}</dd>
-            </div>
-            <div>
-              <dt>{{ t().smHarness }}</dt>
-              <dd>{{ r.harnessVersion ?? '–' }}</dd>
-            </div>
-            <div>
-              <dt>{{ t().smLastAudit }}</dt>
-              <dd>{{ r.lastAudit ?? t().smNever }}</dd>
-            </div>
-          </dl>
           @if (r.reviews.length) {
             <ul class="reviews" [attr.aria-label]="t().smReviews">
               @for (v of r.reviews; track v.kind) {
@@ -115,6 +128,8 @@ const underCard = (html: string): string =>
             }
           }
         </article>
+      } @else if (rows().length) {
+        <p class="meta">{{ t().smChoose }}</p>
       }
       <section class="gaps" data-testid="li-summary-gaps" [attr.aria-label]="t().smGaps">
         <h3 class="name">{{ t().smGaps }}</h3>
@@ -167,10 +182,24 @@ const underCard = (html: string): string =>
     }
     .summary {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-      gap: 12px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
       min-width: 0;
       overflow-wrap: anywhere;
+    }
+    /* The bricks table draws on the workspace tokens and scrolls sideways inside itself on the phone. */
+    bx-data-table {
+      position: relative;
+      font-size: 0.85rem;
+      --bx-data-table-bg: var(--panel2);
+      --bx-data-table-fg: var(--text);
+      --bx-data-table-border: var(--border);
+      --bx-data-table-header-fg: var(--muted);
+      --bx-data-table-sort: var(--accent);
+      --bx-data-table-padding: 4px 8px;
+    }
+    .summary > p {
+      margin: 0;
     }
     .project {
       display: grid;
@@ -186,21 +215,9 @@ const underCard = (html: string): string =>
       font-size: 1rem;
       color: var(--text);
     }
-    .numbers {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px 12px;
-      margin: 0;
-    }
-    dt,
     .meta {
       font-size: 0.8rem;
       color: var(--muted);
-    }
-    dd {
-      margin: 0;
-      color: var(--text);
-      font-weight: 600;
     }
     .reviews {
       list-style: none;
@@ -252,7 +269,6 @@ const underCard = (html: string): string =>
       font-size: 0.85rem;
     }
     .gaps {
-      grid-column: 1 / -1;
       display: grid;
       gap: 6px;
       min-width: 0;
@@ -344,6 +360,90 @@ export class SummaryPanel {
         });
     }
   }
+  /** F-166-T07: the project whose reviews show below the tables, chosen in the project table. */
+  protected readonly chosen = signal<string | null>(null);
+  protected readonly chosenRow = computed(() => this.rows().find((r) => r.repo === this.chosen()) ?? null);
+  private readonly procedures = computed(() => procedureColumns(this.rows()));
+  protected readonly onlySome = computed(() => this.procedures().some((c) => !c.shared));
+
+  /** A procedure's state in words with its last run: the day alone when fine, "never" when it never ran. */
+  private stateText(state: ActivityState, last: string | null): string {
+    const t = this.t();
+    if (state === 'never run') return t.smNever;
+    if (state === 'fine') return last ?? t.smFine;
+    const word = state === 'overdue' ? t.smOverdue : state === 'due' ? t.smDue : t.smUnknown;
+    return last ? `${word} · ${last}` : word;
+  }
+
+  protected readonly projectColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'project', label: t.smProject, sortable: true },
+      { id: 'open', label: t.smOpenSteps, sortable: true, align: 'end' },
+      { id: 'yours', label: t.smYours, sortable: true, align: 'end' },
+      { id: 'runway', label: t.smRunway, sortable: true, align: 'end' },
+      { id: 'harness', label: t.smHarness, sortable: true },
+      { id: 'audit', label: t.smLastAudit, sortable: true },
+      ...this.procedures().map((c) => ({
+        id: `p:${c.kind}`,
+        label: this.kindName(c.kind) + (c.shared ? '' : ' *'),
+        sortable: true,
+      })),
+    ];
+  });
+
+  protected readonly projectRows = computed((): TableRow[] =>
+    this.rows().map((r) => {
+      const cells: Record<string, string> = {
+        project: `${r.emoji ? r.emoji + ' ' : ''}${r.label}`,
+        open: String(r.openSteps),
+        yours: String(r.ownerSteps),
+        runway: r.agentHours === null ? '–' : `${r.atLeast ? this.t().wgAtLeast + ' ' : ''}${r.agentHours} h`,
+        harness: r.harnessVersion ?? '–',
+        audit: r.lastAudit ?? this.t().smNever,
+      };
+      for (const c of this.procedures()) {
+        const cell = procedureCell(r, c.kind);
+        cells[`p:${c.kind}`] = cell ? this.stateText(cell.state, cell.last) : '–';
+      }
+      return { id: r.repo, cells };
+    }),
+  );
+
+  protected readonly solutionColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'kind', label: t.smProcedure },
+      { id: 'last', label: t.smLastRun },
+      { id: 'result', label: t.smResult },
+      { id: 'next', label: t.smNextDue },
+    ];
+  });
+
+  /** The index's solution row, and suitable models as not served until the index serves them. */
+  protected readonly solutionRows = computed((): TableRow[] => {
+    const t = this.t();
+    const v = this.view();
+    const served = v?.state === 'ready' ? (v.solution ?? []) : [];
+    const rows = served.map((a) => ({
+      id: a.kind,
+      cells: {
+        kind: this.kindName(a.kind),
+        last: this.stateText(a.state, a.last),
+        result: a.evidence ?? (a.gaps === undefined ? '–' : `${a.gaps} ${t.smProposals}`),
+        next: a.next ?? '–',
+      },
+    }));
+    if (served.some((a) => a.kind === 'suitable-models')) return rows;
+    return [
+      ...rows,
+      {
+        id: 'suitable-models',
+        cells: { kind: this.kindName('suitable-models'), last: t.smNotServed, result: '–', next: '–' },
+      },
+    ];
+  });
+
   protected readonly rows = computed(() => {
     const v = this.view();
     if (v?.state !== 'ready') return [];
@@ -392,7 +492,8 @@ export class SummaryPanel {
       ),
   );
 
+  /** A kind's name; one the language does not name yet reads as its words, capitalised. */
   protected kindName(kind: string): string {
-    return this.kinds().get(kind) ?? kind;
+    return this.kinds().get(kind) ?? kind.charAt(0).toUpperCase() + kind.slice(1).replaceAll('-', ' ');
   }
 }

@@ -12,7 +12,9 @@
     "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first",
     "2026-12-05, blocked before code: the work graph serves no day a step was closed or implemented (no field in 🚦 Coordinator work_graph nodes, and no Coordinator record plans one), so \"the last 7 days\", \"newest first\" and \"its day\" cannot be built; the same field F-164-T71 needs. Next: a Coordinator record serves a closing day per node, then this step is unblocked"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "coordinator:F-033-T28"
+  ],
   "resources": [
     "web/src/live-index-card.ts",
     "web/src/work-graph.ts",
