@@ -12,22 +12,45 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexSearch } from '../src/runtime-tools.ts';
-import { orderHits, readSearchAnswer } from '../src/live-index.ts';
+import { isIdQuery, matchesFound, outsideHits, readSearchAnswer, searchMarks } from '../src/live-index.ts';
 
 const TOOL = {
   name: 'search',
   description: 'Text search over open records and steps.',
   inputSchema: {
     type: 'object',
-    properties: { query: { type: 'string' }, limit: { type: 'integer' } },
+    properties: {
+      query: { type: 'string' },
+      limit: { type: 'integer' },
+      kinds: { type: 'array', items: { enum: ['records', 'steps', 'areas'] } },
+      fields: { type: 'array', items: { enum: ['id', 'title', 'description'] } },
+    },
     required: ['query'],
   },
   annotations: { readOnlyHint: true, destructiveHint: false },
 };
 const HITS = [
-  { ref: 'beta:F-002', kind: 'record', title: 'Invented <b>paint</b> record', snippet: 'paint the shed' },
-  { ref: 'gamma:B-001-T01', kind: 'step', title: 'Invented step', snippet: 'Vernice per il capanno' },
+  {
+    ref: 'beta:F-002',
+    kind: 'record',
+    title: 'Invented <b>paint</b> record',
+    snippet: 'paint the shed',
+    area: 'garden',
+    remainingHours: 3.5,
+    state: 'ready',
+  },
+  {
+    ref: 'gamma:B-001-T01',
+    kind: 'step',
+    title: 'Invented step',
+    snippet: 'Vernice per il capanno',
+    area: null,
+    remainingHours: null,
+    state: 'blocked',
+  },
 ];
+/** F-169-T05: the arguments the fake index was called with. */
+const CALLS: Record<string, unknown>[] = [];
 
 function fakeIndex(): Promise<Server> {
   const s = createServer((req, res) => {
@@ -40,6 +63,7 @@ function fakeIndex(): Promise<Server> {
         res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
       if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
       if (m.method === 'tools/list') return json({ tools: [TOOL] });
+      CALLS.push(m.params.arguments);
       const query = String(m.params.arguments?.query);
       const hits = HITS.filter((h) => (h.title + h.snippet).toLowerCase().includes(query.toLowerCase()));
       const a = { version: 1, snapshot: new Date().toISOString(), query, hits, truncated: false, skipped: ['delta'] };
@@ -63,8 +87,62 @@ describe('F-169-T01 search answers are read only in the contract shape', () => {
       { version: 1, hits: [{ ref: '../x', kind: 'record', title: '', snippet: '' }], truncated: false, skipped: [] },
       { version: 1, hits: [{ ref: 'a:F-001', kind: 'other', title: '', snippet: '' }], truncated: false, skipped: [] },
       { version: 1, hits: [{ ref: 'a:F-001', kind: 'step', title: 3, snippet: '' }], truncated: false, skipped: [] },
+      // F-169-T05: an unknown state, a negative or non-number hour count, an area that is not a label
+      { version: 1, hits: [{ ...HITS[0], state: 'stuck' }], truncated: false, skipped: [] },
+      { version: 1, hits: [{ ...HITS[0], remainingHours: -1 }], truncated: false, skipped: [] },
+      { version: 1, hits: [{ ...HITS[0], remainingHours: '2' }], truncated: false, skipped: [] },
+      { version: 1, hits: [{ ...HITS[0], area: '<b>x</b>' }], truncated: false, skipped: [] },
+      { version: 1, hits: [{ ...HITS[0], ref: 'a:../x', kind: 'area' }], truncated: false, skipped: [] },
     ])
       assert.throws(() => readSearchAnswer(bad), Error);
+  });
+
+  it('F-169-T05: reads area hits, and an older index without area, hours or state as unknown', () => {
+    const area = {
+      ref: 'beta:garden-work',
+      kind: 'area',
+      title: 'Garden work',
+      snippet: 'Garden work',
+      area: 'garden-work',
+      remainingHours: 6,
+      state: null,
+    };
+    const old = { ref: 'alpha:F-001-T02', kind: 'step', title: 'Paint', snippet: 'paint' };
+    assert.deepEqual(readSearchAnswer({ version: 1, hits: [area, old], truncated: false, skipped: [] }).hits, [
+      area,
+      { ...old, area: null, remainingHours: null, state: null },
+    ]);
+    assert.equal(
+      readSearchAnswer({ version: 1, hits: [{ ...HITS[0], state: 'to verify' }], truncated: false, skipped: [] })
+        .hits[0].state,
+      'to verify',
+    );
+  });
+});
+
+describe('F-169-T05 the query words are marked, and a list of IDs is a list', () => {
+  it('marks every word of the query, ignoring case, in order of the text', () => {
+    assert.deepEqual(searchMarks('Paint the shed, then the gate', 'shed PAINT'), [
+      { text: 'Paint', mark: true },
+      { text: ' the ', mark: false },
+      { text: 'shed', mark: true },
+      { text: ', then the gate', mark: false },
+    ]);
+    assert.deepEqual(searchMarks('Vernice', 'zz'), [{ text: 'Vernice', mark: false }]);
+    // punctuation in the query is not a word, and a pattern character is plain text
+    assert.deepEqual(searchMarks('a.b (c)', '. ( c'), [
+      { text: 'a.b (', mark: false },
+      { text: 'c', mark: true },
+      { text: ')', mark: false },
+    ]);
+    assert.deepEqual(searchMarks('', 'x'), []);
+  });
+
+  it('a query of IDs only, separated by spaces, commas or semicolons, keeps the order it names', () => {
+    assert.equal(isIdQuery('F-001, beta:F-002-T01;B-003'), true);
+    assert.equal(isIdQuery('F-001'), true);
+    assert.equal(isIdQuery('paint F-001'), false);
+    assert.equal(isIdQuery(' , '), false);
   });
 });
 
@@ -90,7 +168,8 @@ describe('F-169-T01 the join: the search box reads every repository through sear
     );
     const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
     const store = Object.assign(new Store(':memory:', undefined, { home }), {
-      liveIndexSearch: (q: unknown) => readLiveIndexSearch({ home, toolsProcess: () => tools }, q),
+      liveIndexSearch: (q: unknown, scope?: unknown) =>
+        readLiveIndexSearch({ home, toolsProcess: () => tools }, q, scope),
     });
     const token = 's'.repeat(32);
     const api = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
@@ -135,6 +214,14 @@ describe('F-169-T01 the join: the search box reads every repository through sear
       );
       assert.equal((await get('q=x')).status, 400);
       assert.equal((await get('q=paint&x=1')).status, 400);
+      // F-169-T05: scope chips narrow the search; all of a list is the same as none (an older index has no lists)
+      CALLS.length = 0;
+      assert.equal((await get('q=paint&kinds=records,areas&fields=title')).status, 200);
+      assert.equal((await get('q=paint&kinds=records,steps,areas&fields=id,title,description')).status, 200);
+      assert.deepEqual(CALLS, [{ query: 'paint', kinds: ['records', 'areas'], fields: ['title'] }, { query: 'paint' }]);
+      assert.equal((await get('q=paint&kinds=files')).status, 400);
+      assert.equal((await get('q=paint&fields=title,title')).status, 400);
+      assert.equal((await get('q=paint&kinds=')).status, 400);
     } finally {
       await close();
     }
@@ -152,16 +239,48 @@ describe('F-169-T01 the join: the search box reads every repository through sear
   });
 });
 
-describe('F-169-T01 results come in queue order', () => {
-  it('places a step by its rank and a record by its first ranked step; unranked last, by ref', () => {
-    const hit = (ref: string) =>
-      ({ ref, kind: ref.includes('-T') ? 'step' : 'record', title: '', snippet: '' }) as const;
-    const order = ['beta:F-002-T01', 'alpha:F-001-T02', 'alpha:F-001-T01'];
+describe('F-169-T05 the search filters the Workshop in place', () => {
+  const node = (id: string, area = 'core') => ({
+    id,
+    repo: id.split(':')[0],
+    parent: id.split(':')[1].slice(0, 5),
+    area,
+  });
+  const hit = (ref: string, kind: 'record' | 'step' | 'area' = 'step') => ({
+    ref,
+    kind,
+    title: '',
+    snippet: '',
+    area: null,
+    remainingHours: null,
+    state: null,
+  });
+
+  it('a step matches by its own ID, its record or its area', () => {
+    const found = new Set(['alpha:F-001', 'beta:F-010-T02', 'gamma:garden']);
+    assert.equal(matchesFound(node('alpha:F-001-T03'), found), true);
+    assert.equal(matchesFound(node('beta:F-010-T02'), found), true);
+    assert.equal(matchesFound(node('beta:F-010-T01'), found), false);
+    assert.equal(matchesFound(node('gamma:B-002-T01', 'garden'), found), true);
+    assert.equal(matchesFound(node('delta:B-002-T01', 'garden'), found), false);
+  });
+
+  it('lists only what the loaded graph has no card or area for, in the order it came', () => {
+    const nodes = [node('alpha:F-001-T01'), node('beta:F-010-T01', 'lights')];
     assert.deepEqual(
-      orderHits([hit('gamma:B-001'), hit('alpha:F-001'), hit('beta:F-002-T01'), hit('alpha:B-009')], order).map(
-        (h) => h.ref,
-      ),
-      ['beta:F-002-T01', 'alpha:F-001', 'alpha:B-009', 'gamma:B-001'],
+      outsideHits(
+        [
+          hit('gamma:B-004-T01'),
+          hit('alpha:F-001', 'record'),
+          hit('beta:F-010-T01'),
+          hit('beta:lights', 'area'),
+          hit('alpha:paths', 'area'),
+          hit('gamma:B-001', 'record'),
+        ],
+        nodes,
+        ['alpha:paths'],
+      ).map((h) => h.ref),
+      ['gamma:B-004-T01', 'gamma:B-001'],
     );
   });
 });
