@@ -126,6 +126,7 @@ import type { Episode, Fact } from './memory.ts';
 import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
+import { StepNoteStore } from './step-notes.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
@@ -1396,6 +1397,13 @@ export class Runtime implements StoreApi {
     this.positionsDraftStore ??= new PositionsDraftStore(this.healthDb!);
     return this.positionsDraftStore;
   }
+  private stepNoteStore?: StepNoteStore;
+  /** F-169-T02: the owner's notes on steps, on the same connection as the order draft. */
+  stepNotes(): StepNoteStore {
+    this.orderDrafts();
+    this.stepNoteStore ??= new StepNoteStore(this.healthDb!);
+    return this.stepNoteStore;
+  }
   healthSampleStore(): HealthSampleStore {
     if (!this.healthDb) {
       this.healthDb = new DatabaseSync(this.database);
@@ -1410,6 +1418,7 @@ export class Runtime implements StoreApi {
       this.healthDb = undefined;
       this.orderDraftStore = undefined;
       this.positionsDraftStore = undefined;
+      this.stepNoteStore = undefined;
       this.workshopViewStore = undefined;
       this.requestQueue.close();
       this.instrumentalityController.stopTimers();
