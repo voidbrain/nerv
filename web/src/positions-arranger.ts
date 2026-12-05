@@ -12,6 +12,7 @@ import {
   type PositionsView,
 } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
+import { BxDialog } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { SortableList, type SortableItem } from './sortable-list.ts';
@@ -27,7 +28,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
  */
 @Component({
   selector: 'nerv-positions-arranger',
-  imports: [SortableList],
+  imports: [SortableList, BxDialog],
   template: `
     <section class="arrange" data-testid="wg-arrange" [attr.aria-label]="t().wgArrange">
       <button type="button" class="toggle" [attr.aria-pressed]="open()" (click)="toggle()">
@@ -82,43 +83,67 @@ const QUIET_COMMIT_MS = 15 * 60_000;
               </div>
             }
             <h3 class="head">{{ t().wgAreaEdit }}</h3>
-            @if (pickedArea(); as a) {
-              <label class="pick">
-                <span>{{ t().wgAreaTitle }}</span>
-                <input #title [value]="a.title" data-testid="wg-area-title" />
-              </label>
-              <div class="actions">
-                <button
-                  type="button"
-                  data-testid="wg-area-rename"
-                  [disabled]="busy()"
-                  (click)="editArea({ repo: a.repo, op: { kind: 'rename', area: a.id, title: title.value } })"
-                >
-                  {{ t().wgAreaRename }}
-                </button>
-              </div>
-              <label class="pick">
-                <span>{{ t().wgAreaMoveTo }}</span>
-                <select #moveTo data-testid="wg-area-move-to">
-                  <option value="">{{ t().wgAreaNone }}</option>
-                  @for (o of areas(); track o.ref) {
-                    @if (o.repo === a.repo && o.id !== a.id) {
-                      <option [value]="o.id">{{ o.title }}</option>
+            <ul class="edit-list">
+              @for (a of areas(); track a.ref) {
+                <li>
+                  <span>{{ a.title }} <span class="meta">{{ a.repo }}</span></span>
+                  <button type="button" data-testid="wg-area-edit" [attr.data-area]="a.ref" (click)="editing.set(a)">
+                    {{ t().wgAreaEditOne }}<span class="sr"> {{ a.title }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+            <bx-dialog
+              data-testid="wg-area-dialog"
+              [open]="!!editing()"
+              (openChange)="$event || editing.set(null)"
+              [heading]="t().wgAreaEditOne + ' · ' + (editing()?.title ?? '')"
+              [dismissible]="true"
+            >
+              @if (editing(); as a) {
+                <div class="dialog-body">
+                <label class="pick">
+                  <span>{{ t().wgAreaTitle }}</span>
+                  <input #title [value]="a.title" data-testid="wg-area-title" />
+                </label>
+                <div class="actions">
+                  <button
+                    type="button"
+                    data-testid="wg-area-rename"
+                    [disabled]="busy()"
+                    (click)="editFromDialog({ repo: a.repo, op: { kind: 'rename', area: a.id, title: title.value } })"
+                  >
+                    {{ t().wgAreaRename }}
+                  </button>
+                </div>
+                <p class="meta">{{ t().wgAreaRemoveWords }}</p>
+                <label class="pick">
+                  <span>{{ t().wgAreaMoveTo }}</span>
+                  <select #moveTo data-testid="wg-area-move-to">
+                    <option value="">{{ t().wgAreaNone }}</option>
+                    @for (o of areas(); track o.ref) {
+                      @if (o.repo === a.repo && o.id !== a.id) {
+                        <option [value]="o.id">{{ o.title }}</option>
+                      }
                     }
-                  }
-                </select>
-              </label>
-              <div class="actions">
-                <button
-                  type="button"
-                  data-testid="wg-area-remove"
-                  [disabled]="busy()"
-                  (click)="editArea({ repo: a.repo, op: removeOp(a.id, moveTo.value) })"
-                >
-                  {{ t().wgAreaRemove }}
-                </button>
+                  </select>
+                </label>
+                <div class="actions">
+                  <button
+                    type="button"
+                    data-testid="wg-area-remove"
+                    [disabled]="busy()"
+                    (click)="editFromDialog({ repo: a.repo, op: removeOp(a.id, moveTo.value) })"
+                  >
+                    {{ t().wgAreaRemove }}
+                  </button>
+                </div>
+                </div>
+              }
+              <div bx-dialog-actions>
+                <button type="button" (click)="editing.set(null)">{{ t().wgAreaClose }}</button>
               </div>
-            }
+            </bx-dialog>
             <div class="add">
               <label class="pick">
                 <span>{{ t().wgAreaRepo }}</span>
@@ -193,6 +218,8 @@ const QUIET_COMMIT_MS = 15 * 60_000;
     }
     /* Own tokens, not the theme's default button: Eva light gives a plain button too little contrast. */
     .toggle,
+    .edit-list button,
+    [bx-dialog-actions] button,
     .actions button {
       min-block-size: 44px;
       padding: 6px 12px;
@@ -210,6 +237,10 @@ const QUIET_COMMIT_MS = 15 * 60_000;
     .toggle:focus-visible,
     .actions button:hover,
     .actions button:focus-visible,
+    .edit-list button:hover,
+    .edit-list button:focus-visible,
+    [bx-dialog-actions] button:hover,
+    [bx-dialog-actions] button:focus-visible,
     .toggle[aria-pressed='true'] {
       border-color: var(--accent);
     }
@@ -255,6 +286,38 @@ const QUIET_COMMIT_MS = 15 * 60_000;
     .pick input {
       min-width: 0;
       font: inherit;
+    }
+    .dialog-body {
+      display: grid;
+      gap: 10px;
+    }
+    .edit-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 4px;
+    }
+    .edit-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+    .sr {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    bx-dialog {
+      --bx-dialog-bg: var(--panel);
+      --bx-dialog-fg: var(--text);
+      --bx-dialog-border: var(--border);
+      --bx-dialog-width: min(32rem, calc(100vw - 32px));
     }
     .meta {
       margin: 0;
@@ -440,6 +503,14 @@ export class PositionsArranger {
       this.draft.set(null);
       await this.session.request('live-index/positions/draft', { method: 'DELETE' });
     });
+  }
+
+  /** F-164-T43: the area whose Edit dialog is open, or null. */
+  protected readonly editing = signal<WorkshopArea | null>(null);
+  /** F-164-T43: the dialog closes and the edit goes on as before; its outcome shows in the note below. */
+  protected editFromDialog(request: AreaEditRequest): void {
+    this.editing.set(null);
+    void this.editArea(request);
   }
 
   /** F-164-T27: an area edit, checked by the coordinator's area-edit job, then its PRs behind the Orange card. */

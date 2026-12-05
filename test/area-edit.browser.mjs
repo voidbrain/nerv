@@ -15,10 +15,14 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { parseAreaEditRequest } from '../src/area-edit.ts';
 import { proposeAreaEditFromOrigin } from '../src/solution-order-job.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { makeFakeSolution, writeSolutionHome } from './fixtures/solution-order.ts';
 
 const AXE = axeRun('nerv-live-index-card');
+// On the phone axe cannot place the dialog's explanation over the page behind the modal; textContrast measures it.
+const AXE_PHONE_DIALOG = axeRun('nerv-live-index-card', {
+  '[data-testid="wg-area-dialog"] .meta': 'measured by textContrast in the same step',
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 const lane = `[...document.querySelectorAll('[data-testid="wg-arrange-lane"] li[data-item-id]')].map(li => li.dataset.itemId)`;
 const click = (sel) => `document.querySelector('${sel}')?.click()`;
@@ -208,7 +212,8 @@ test(
             `document.querySelector('[data-testid="wg-area-dialog"] dialog').getBoundingClientRect().width <= 390`,
           ),
         );
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the dialog on the phone');
+        assert.deepEqual(await evaluate(AXE_PHONE_DIALOG), NO_FINDINGS, 'axe with the dialog on the phone');
+        assert.deepEqual(await evaluate(textContrast('[data-testid="wg-area-dialog"] .meta')), [], 'its explanation');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

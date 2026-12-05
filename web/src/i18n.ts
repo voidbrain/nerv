@@ -545,6 +545,10 @@ export const messages = {
     wgAreaMoveTo: 'Sposta i suoi passi in',
     wgAreaNone: 'Nessuna (rifiutato se ha passi aperti)',
     wgAreaRemove: 'Rimuovi area',
+    wgAreaEditOne: 'Modifica',
+    wgAreaClose: 'Chiudi',
+    wgAreaRemoveWords:
+      "Rimuovendo l'area, i suoi passi aperti passano all'area scelta qui sotto; senza un'area scelta la rimozione è rifiutata finché ha passi aperti.",
     wgAreaRepo: 'Repository',
     wgAreaId: 'Id (minuscole e trattini)',
     wgAreaAdd: 'Aggiungi area',
@@ -1165,6 +1169,10 @@ export const messages = {
     wgAreaMoveTo: 'Move its steps to',
     wgAreaNone: 'None (refused while it has open steps)',
     wgAreaRemove: 'Remove area',
+    wgAreaEditOne: 'Edit',
+    wgAreaClose: 'Close',
+    wgAreaRemoveWords:
+      'Removing the area moves its open steps to the area you choose below; with none chosen, removing is refused while it has open steps.',
     wgAreaRepo: 'Repository',
     wgAreaId: 'Id (lowercase and hyphens)',
     wgAreaAdd: 'Add area',
