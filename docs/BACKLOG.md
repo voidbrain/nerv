@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 19 | 4 | 37 | 17 |
+| **This week** | 19 | 4 | 38 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 77 |
+| **Open** | 83 | 78 |
 | **Require Human 🧑** | 21 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 588.75 h agent + 24.75 h owner across 500 open steps of 83 features and 74 other records. 165 h of actual effort recorded on 148 steps. Generated from the task files.
+**Remaining effort:** 589.75 h agent + 24.75 h owner across 501 open steps of 83 features and 75 other records. 165 h of actual effort recorded on 148 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5075,6 +5075,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-222"></a>[🐞 B-222](#top)
+
+**The weekly CodeQL run fails: its Swift analysis is cancelled after 15 minutes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-222-T01 — Make the weekly CodeQL Swift analysis complete, or leave it out with the reason (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-05 by 🚦 Coordinator's `scheduled-workflows` health entry (🚦 Coordinator:F-033-T23): the scheduled CodeQL run of 2026-11-30 ([run 46496911792](https://github.com/voidbrain/nerv/actions/runs/46496911792)) failed: Analyze (swift) was cancelled after 15 minutes (19:35:46Z to 19:50:48Z) while actions and javascript-typescript passed; the push runs are green (B-139 runs Swift only when Swift changed). So the weekly Swift scan never completes and the health entry shows it overdue. |
+| **Reproduce** | `gh run view 46496911792 --json jobs`: Analyze (swift) cancelled. |
+| **Check** | B-222-T01: the cause found (a job timeout, a runner limit or a build step); the next scheduled run completes Swift, or the schedule leaves Swift out with the reason recorded. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-222-t01"></a>B-222-T01 — Make the weekly CodeQL Swift analysis complete, or leave it out with the reason | 1 h | 0 h | 1 h | Planned | ci-and-tests |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-222.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | [Run 46496911792](https://github.com/voidbrain/nerv/actions/runs/46496911792); [#1068](https://github.com/voidbrain/nerv/pull/1068) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
 ### <a id="f-121"></a>[✨ F-121](#top)
 
 **Printed parts per drone: "print Smoke's feet"**
@@ -6404,9 +6442,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-169-t01"></a>F-169-T01 — Search across records and steps | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-169-T02](#f-169-t02), [F-169-T05](#f-169-t05) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented |
 | 🟡 Medium | <a id="f-169-t02"></a>F-169-T02 — Owner notes on an item | 2 h | 0 h | 2 h | Implemented; verification pending | [F-169-T01](#f-169-t01) | [F-169-T03](#f-169-t03), [F-169-T04](#f-169-t04), [F-169-T06](#f-169-t06) | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented |
+| 🟡 Medium | <a id="f-169-t04"></a>F-169-T04 — An owner note becomes evidence in the step's record | 3 h | 0 h | 3 h | Implemented; verification pending | [F-169-T02](#f-169-t02) | — | backlog-integration | — |
 | 🔴 Large | <a id="f-169-t05"></a>F-169-T05 — Search filters the Workshop in place: matching cards and areas, words marked, scopes | 5 h | 0 h | 5 h | Implemented; verification pending | [F-169-T01](#f-169-t01), `coordinator:F-036-T02` | [F-169-T07](#f-169-t07) | backlog-integration | [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan; [PR #1064](https://github.com/voidbrain/nerv/pull/1064) search filters in place (owner) |
 | 🟢 Small | <a id="f-169-t03"></a>F-169-T03 — Agent check: try search and a note | 0.5 h | 0 h | 0.5 h | Planned | [F-169-T02](#f-169-t02) | — | backlog-integration | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟡 Medium | <a id="f-169-t04"></a>F-169-T04 — An owner note becomes evidence in the step's record | 3 h | 0 h | 3 h | Planned | [F-169-T02](#f-169-t02) | — | backlog-integration | — |
 | 🟡 Medium | <a id="f-169-t06"></a>F-169-T06 — Explain: plain words on a step that waits on the owner, and on a procedure | 3 h | 0 h | 3 h | Planned | [F-169-T02](#f-169-t02) | — | backlog-integration | [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan |
 | 🟡 Medium | <a id="f-169-t07"></a>F-169-T07 — New record when a search finds nothing | 3 h | 0 h | 3 h | Planned | [F-169-T05](#f-169-t05) | — | backlog-integration | — |
 | 🟣 Very large | **Total** | 18.5 h | 0 h (0 of 7 steps recorded) | 18.5 h | 0 of 7 completed | | | | |
@@ -6418,7 +6456,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-169-T05: [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan; [PR #1064](https://github.com/voidbrain/nerv/pull/1064) search filters in place (owner) · F-169-T06: [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1066](https://github.com/voidbrain/nerv/pull/1066) |
+| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-169-T05: [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan; [PR #1064](https://github.com/voidbrain/nerv/pull/1064) search filters in place (owner) · F-169-T06: [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1068](https://github.com/voidbrain/nerv/pull/1068) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |

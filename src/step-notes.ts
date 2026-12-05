@@ -1,7 +1,7 @@
 /**
  * F-169-T02: the owner's notes on steps, in NERV's SQLite. Operational state, never a source of truth (workshop-v2.md,
  * "Where state lives"): a note is saved at once and shown on the step's card. Carrying it into the step's record and
- * into a coding job's prompt is planned separately.
+ * into a coding job's prompt is planned separately. F-169-T04: the evidence line and the notes PR request.
  */
 import type { DatabaseSync } from 'node:sqlite';
 
@@ -59,4 +59,51 @@ export class StepNoteStore {
       throw new Error('ref must name a step: the repository, a colon and the step ID.');
     this.db.prepare('DELETE FROM workshop_step_notes WHERE ref = ?').run(ref);
   }
+}
+
+/** F-169-T04: a note sent into its step's record, with the text and date the owner's card shows. */
+export interface NotesPrRequest {
+  notes: { ref: string; text: string; updated: string }[];
+}
+
+const NOTES_PR_MAX = 50;
+
+/** F-169-T04: a notes PR request checked: 1–50 distinct step notes, each with its text and an ISO date. */
+export function parseNotesPrRequest(value: unknown): NotesPrRequest {
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'notes'))
+    throw new Error('A notes PR takes notes.');
+  if (!Array.isArray(v.notes) || !v.notes.length || v.notes.length > NOTES_PR_MAX)
+    throw new Error(`A notes PR takes 1 to ${NOTES_PR_MAX} notes.`);
+  const notes = v.notes.map((n: unknown) => {
+    const x = n as Record<string, unknown> | null;
+    if (!x || typeof x !== 'object' || Object.keys(x).some((k) => !['ref', 'text', 'updated'].includes(k)))
+      throw new Error('A note takes ref, text and updated.');
+    const { ref, text } = parseStepNote({ ref: x.ref, text: x.text });
+    if (typeof x.updated !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(x.updated) || Number.isNaN(Date.parse(x.updated)))
+      throw new Error('updated must be the date the note was saved.');
+    return { ref, text, updated: x.updated };
+  });
+  if (new Set(notes.map((n) => n.ref)).size !== notes.length) throw new Error('A step has one note.');
+  return { notes };
+}
+
+/**
+ * F-169-T04: a step's task file with the owner's note added to its acceptance as dated owner evidence; unchanged when
+ * the same words are already there. The file is rewritten as the work tools write it (two spaces, a final newline).
+ */
+export function noteEvidence(taskJson: string, note: { text: string; updated: string }): string {
+  const step = JSON.parse(taskJson) as Record<string, unknown> | null;
+  if (
+    !step ||
+    typeof step !== 'object' ||
+    Array.isArray(step) ||
+    typeof step.id !== 'string' ||
+    (step.acceptance !== undefined && !Array.isArray(step.acceptance))
+  )
+    throw new Error('not a step file');
+  const line = `Owner ${note.updated.slice(0, 10)}, note in the NERV Workshop: "${note.text}"`;
+  const acceptance = (step.acceptance as unknown[] | undefined) ?? [];
+  if (acceptance.includes(line)) return taskJson;
+  return JSON.stringify({ ...step, acceptance: [...acceptance, line] }, null, 2) + '\n';
 }

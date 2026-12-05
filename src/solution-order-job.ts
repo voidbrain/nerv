@@ -27,6 +27,7 @@ import {
   type PositionsView,
 } from './workshop-positions.ts';
 import { areaEditArgs, readAreaEditAnswer, type AreaEditProposal, type AreaEditRequest } from './area-edit.ts';
+import { noteEvidence, type NotesPrRequest } from './step-notes.ts';
 
 /** config.json `solution`: the coordinator checkout the reorder job runs against. */
 export interface SolutionConfig {
@@ -472,4 +473,109 @@ export function openAreaEditPrs(
     }
   }
   return { prUrl: prUrls[0]!, prUrls, branch, title: answer.title };
+}
+
+/** F-169-T04: the solution manifest as origin has it, for the repositories' checkouts. */
+function solutionAtOrigin(checkout: string, baseBranch: string) {
+  git(['-C', checkout, 'fetch', '-q', 'origin', baseBranch]);
+  return JSON.parse(git(['-C', checkout, 'show', `origin/${baseBranch}:.solution.json`])) as {
+    id?: string;
+    repositories?: { id: string; path?: string }[];
+  };
+}
+
+/** F-169-T04: each note's repository, local checkout and step file, checked against that repository's origin. */
+function notesByRepo(checkout: string, baseBranch: string, notes: NotesPrRequest['notes']) {
+  const solution = solutionAtOrigin(checkout, baseBranch);
+  const repos = new Map<string, { local: string; notes: (NotesPrRequest['notes'][number] & { path: string })[] }>();
+  for (const note of notes) {
+    const [repo, id] = note.ref.split(':') as [string, string];
+    let entry = repos.get(repo);
+    if (!entry) {
+      const local = repoCheckout(resolve(checkout), solution, repo);
+      if (local !== resolve(checkout)) git(['-C', local, 'fetch', '-q', 'origin', baseBranch]);
+      entry = { local, notes: [] };
+      repos.set(repo, entry);
+    }
+    const path = `docs/work/tasks/${id}.json`;
+    try {
+      git(['-C', entry.local, 'cat-file', '-e', `origin/${baseBranch}:${path}`]);
+    } catch {
+      throw new Error(`${repo} has no step ${id} on ${baseBranch}`);
+    }
+    entry.notes.push({ ...note, path });
+  }
+  return repos;
+}
+
+const notesTitle = (notes: { ref: string }[]) =>
+  `docs(${notes.map((n) => n.ref.split(':')[1]).join(', ')}): owner notes from the NERV Workshop`;
+
+/** F-169-T04: checks the notes against origin as it is now and names the repositories their PRs would change. */
+export function proposeNotesFromOrigin(
+  options: { checkout: string; baseBranch?: string } & NotesPrRequest,
+): { ok: true; title: string; repos: string[] } | { ok: false; message: string } {
+  try {
+    const repos = notesByRepo(options.checkout, options.baseBranch ?? 'main', options.notes);
+    return { ok: true, title: notesTitle(options.notes), repos: [...repos.keys()] };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * F-169-T04: writes each note into its step's task file as owner evidence (the owner's words and the date), one PR per
+ * repository from a temporary worktree of its origin; never another repository's backlog, never the working copy.
+ * Never merges; only behind the approved Orange gate.
+ */
+export function openNotesPrs(
+  options: { checkout: string; opener?: CodingJobPrOpener; baseBranch?: string } & NotesPrRequest,
+): { prUrl: string; prUrls: string[]; branch: string; title: string; committed: NotesPrRequest['notes'] } {
+  const baseBranch = options.baseBranch ?? 'main';
+  const repos = notesByRepo(options.checkout, baseBranch, options.notes);
+  const branch = `notes/${Date.now()}`;
+  const prUrls: string[] = [];
+  const committed: NotesPrRequest['notes'] = [];
+  for (const [repo, { local, notes }] of repos) {
+    const tmp = mkdtempSync(join(tmpdir(), 'nerv-notes-pr-'));
+    const worktreePath = join(tmp, 'wt');
+    const title = notesTitle(notes);
+    try {
+      git(['-C', local, 'worktree', 'add', '-b', branch, worktreePath, `origin/${baseBranch}`]);
+      for (const n of notes) {
+        const file = join(worktreePath, n.path);
+        writeFileSync(file, noteEvidence(readFileSync(file, 'utf8'), n));
+      }
+      git(['-C', worktreePath, 'add', ...notes.map((n) => n.path)]);
+      git(['-C', worktreePath, 'commit', '-m', title]);
+      const pushed = pushBranchAndOpenPr(
+        {
+          worktreePath,
+          branch,
+          baseBranch,
+          title,
+          body: `Owner notes from the NERV Workshop, approved by the owner, added to each step's acceptance as dated owner evidence.\nSteps: ${notes.map((n) => n.ref).join(', ')}`,
+        },
+        options.opener,
+      );
+      prUrls.push(pushed.prUrl);
+      committed.push(...notes.map(({ ref, text, updated }) => ({ ref, text, updated })));
+    } catch (e) {
+      const opened = prUrls.length ? ` Already opened: ${prUrls.join(', ')}.` : '';
+      throw new Error(`${e instanceof Error ? e.message : String(e)} (${repo}).${opened}`);
+    } finally {
+      try {
+        git(['-C', local, 'worktree', 'remove', '--force', worktreePath]);
+      } catch {
+        /* already gone */
+      }
+      try {
+        git(['-C', local, 'branch', '-D', branch]);
+      } catch {
+        /* never created */
+      }
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+  return { prUrl: prUrls[0]!, prUrls, branch, title: notesTitle(options.notes), committed };
 }
