@@ -1,0 +1,153 @@
+// @ts-check
+// F-164-T55: the treemap drills down, in Chrome (run `npm run build` first): projects first, a click opens a
+// project's areas, then an area's records, then a record's steps, with a breadcrumb back; every box names itself on
+// hover and focus; zoom is off in this layout; a focused step still highlights its lineage. Italian and English; axe
+// clean; phone width. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const AXE = axeRun('nerv-live-index-card');
+// The step in an open PR is a striped card; its text contrast on both stripes is measured in workshop-verify.
+const AXE_STEPS = axeRun('nerv-live-index-card', {
+  '.wg-node-box.waiting': 'striped card, measured in workshop-verify.browser.mjs',
+});
+const NO_FINDINGS = { violations: [], undecided: [] };
+
+for (const [language, words] of /** @type {const} */ ([
+  ['en', { all: 'All projects' }],
+  ['it', { all: 'Tutti i progetti' }],
+])) {
+  test(
+    `the treemap opens projects, areas, records and steps one level at a time (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-treemap-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-treemap-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const step = (id, extra = {}) => ({
+        id,
+        repo: id.split(':')[0],
+        stepId: id.split(':')[1],
+        parent: id.split(':')[1].slice(0, 5),
+        kind: 'step',
+        title: `Invented step ${id}`,
+        state: 'available',
+        areas: ['core'],
+        area: 'core',
+        remainingHours: 2,
+        dependsOn: [],
+        ...extra,
+      });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [
+          step('alpha:F-001-T01'),
+          step('alpha:F-001-T02', {
+            state: 'locked',
+            dependsOn: ['alpha:F-001-T01'],
+            prs: [{ number: 4, state: 'open', ci: 'pending' }],
+          }),
+          step('alpha:F-002-T01', { areas: ['docs'], area: 'docs' }),
+          step('beta:F-010-T01', { remainingHours: 4 }),
+        ],
+        edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false }],
+        repos: [
+          { id: 'alpha', emoji: '🚦', label: 'Alpha' },
+          { id: 'beta', emoji: null, label: 'Beta' },
+        ],
+      });
+      const store = new Store(':memory:', undefined, { home });
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+      });
+      const token = 't'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const heads = (kind) => `[...document.querySelectorAll('[data-testid="wg-head-${kind}"]')]`;
+      const crumbs = `[...document.querySelectorAll('[data-testid="wg-tm-crumb"]')].map((c) => c.textContent.trim())`;
+      const drill = (kind, key) => `${heads(kind)}.find((h) => h.dataset.key === ${JSON.stringify(key)}).click()`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!document.querySelector('[data-testid="wg-layout-treemap"]')`, 30000);
+          await evaluate(`document.querySelector('[data-testid="wg-layout-treemap"]').click()`);
+
+          // Projects first: two boxes, each a button that names itself; no steps, no zoom.
+          await until(`${heads('project')}.length === 2`, 10000);
+          assert.equal(await evaluate(`document.querySelectorAll('.wg-node').length`), 0);
+          assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-zoom-in"]')`), false, 'zoom is off');
+          assert.deepEqual(await evaluate(`${heads('project')}.map((h) => [h.tagName, h.getAttribute('title')])`), [
+            ['BUTTON', 'Alpha'],
+            ['BUTTON', 'Beta'],
+          ]);
+          assert.deepEqual(await evaluate(crumbs), [words.all]);
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the projects');
+
+          // A project opens its areas, an area its records, a record its steps.
+          await evaluate(drill('project', 'alpha'));
+          await until(`${heads('area')}.length === 2`, 5000);
+          assert.deepEqual(await evaluate(crumbs), [words.all, 'Alpha']);
+          await evaluate(drill('area', 'alpha:core'));
+          await until(`${heads('record')}.length === 1`, 5000);
+          await evaluate(drill('record', 'alpha:F-001'));
+          await until(`document.querySelectorAll('.wg-node').length === 2`, 5000);
+          assert.deepEqual(await evaluate(crumbs), [words.all, 'Alpha', 'core', 'F-001']);
+          assert.match(
+            await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').getAttribute('title')`),
+            /alpha:F-001-T02/,
+          );
+
+          // A focused step still highlights its lineage.
+          await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
+          await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);
+          await evaluate(`document.activeElement?.blur()`);
+          assert.deepEqual(await evaluate(AXE_STEPS), NO_FINDINGS, 'axe on the steps');
+
+          // The breadcrumb goes back a level, or to all projects.
+          await evaluate(`document.querySelectorAll('[data-testid="wg-tm-crumb"]')[1].click()`);
+          await until(`${heads('area')}.length === 2`, 5000);
+          await evaluate(`document.querySelectorAll('[data-testid="wg-tm-crumb"]')[0].click()`);
+          await until(`${heads('project')}.length === 2`, 5000);
+
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 2,
+            mobile: true,
+          });
+          await until(
+            `(() => { const w = document.querySelector('[data-testid="wg-svg-wrap"]'); return w.scrollWidth <= w.clientWidth + 1; })()`,
+            10000,
+          );
+          assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}
