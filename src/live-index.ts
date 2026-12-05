@@ -87,6 +87,9 @@ export interface WorkGraphNode {
   /** F-164-T35 (coordinator:F-033-T12): unfinished hours on the longest chain of prerequisites; at least, when one has no estimate. */
   earliestStart: number | null;
   earliestStartAtLeast: boolean;
+  /** F-164-T66 (coordinator:F-033-T28): the day the step first read implemented and closed; null when unknown. */
+  implementedOn: string | null;
+  closedOn: string | null;
   /** F-164-T29 (coordinator:F-033-T13): the PRs the step or record lists; none from an older index. */
   prs: { number: number; state: string | null; ci: string | null }[];
   onCriticalPath: boolean;
@@ -172,6 +175,9 @@ const nodeState = (v: unknown): WorkGraphNodeState =>
   v === 'done' || v === 'available' || v === 'locked' || v === 'blocked' ? v : 'locked';
 
 /** F-160-T01: parses and validates a coordinator `work_graph` structured answer (contract version 1). */
+/** A `YYYY-MM-DD` day, else null. */
+const dayOrNull = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+
 export function readWorkGraphAnswer(value: unknown): {
   snapshot: string | null;
   unknown: { repo: string; reason: string }[];
@@ -229,6 +235,8 @@ export function readWorkGraphAnswer(value: unknown): {
           slack: numOrNull(n.slack),
           earliestStart: numOrNull(n.earliestStart),
           earliestStartAtLeast: n.earliestStartAtLeast === true,
+          implementedOn: dayOrNull(n.implementedOn),
+          closedOn: dayOrNull(n.closedOn),
           prs: (Array.isArray(n.prs) ? (n.prs as Record<string, unknown>[]) : [])
             .filter((p) => p && typeof p.number === 'number' && Number.isInteger(p.number) && p.number > 0)
             .slice(0, 20)
