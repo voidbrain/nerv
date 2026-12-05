@@ -63,3 +63,27 @@ describe('F-169-T02 owner notes on a step, through the HTTP API into SQLite', ()
     }
   });
 });
+
+describe('F-169-T02 a coding job on a noted step gets the note', () => {
+  it("adds the owner's note to the job's prompt before its approval card; other steps and tools are unchanged", async () => {
+    const store = new Store(':memory:');
+    try {
+      store
+        .stepNotes()
+        .save({ ref: 'alpha:F-001-T02', text: 'Keep the invented fixture small' }, new Date('2026-12-05T09:00:00Z'));
+      const job = (stepId: string) => ({
+        tool: 'coding.start_job',
+        args: { repoId: 'alpha', agent: 'claude', stepId, prompt: 'Work on backlog step ' + stepId + '.' },
+        stage: 'proposed' as never,
+      });
+      const noted = await store.prepareProposal(job('F-001-T02'));
+      assert.equal(
+        noted.args.prompt,
+        "Work on backlog step F-001-T02.\n\nThe owner's note on this step (2026-12-05): Keep the invented fixture small",
+      );
+      assert.equal((await store.prepareProposal(job('F-001-T03'))).args.prompt, 'Work on backlog step F-001-T03.');
+    } finally {
+      store.close();
+    }
+  });
+});
