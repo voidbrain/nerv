@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "A button hides and shows the whole side column",
   "goal": "Room for the steps when wanted",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"anyway, left panel hide show btn?\"",
     "One button at the top of the side column hides it, and the steps view takes the width; the same button (in place) brings it back; remembered on this device; aria-expanded and a name; Italian and English",

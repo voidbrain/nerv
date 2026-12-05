@@ -75,6 +75,15 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
  * (`GET /api/live-index` and `GET /api/live-index/graph`). F-150: the Order view reorders the solution order in the
  * mirrored bricks sortable list; Save proposes it and opens the reorder PR behind the owner's Orange approval card.
  */
+const SIDE_KEY = 'nerv.workshop.sideHidden';
+function readSideHidden(): boolean {
+  try {
+    return localStorage.getItem(SIDE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 @Component({
   selector: 'nerv-live-index-card',
   host: { '[class.page]': 'page()' },
@@ -284,8 +293,20 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             </tbody>
           </table>
 
-          <div class="wg-split">
+          <div class="wg-split" [class.side-hidden]="sideHidden()">
             <div class="wg-side">
+              <button
+                type="button"
+                class="side-toggle"
+                data-testid="wg-side-toggle"
+                [attr.aria-expanded]="!sideHidden()"
+                [attr.aria-label]="sideHidden() ? t().liSideShow : t().liSideHide"
+                [title]="sideHidden() ? t().liSideShow : t().liSideHide"
+                (click)="toggleSide()"
+              >
+                <span aria-hidden="true">{{ sideHidden() ? '»' : '«' }}</span>
+              </button>
+              @if (!sideHidden()) {
               <nerv-areas-panel
                 [view]="shownAreasView()"
                 [now]="now()"
@@ -304,6 +325,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
                 [sourceProblems]="gr.graph.sourceProblems"
                 (open)="workGraph()?.selectNode($event)"
               />
+              }
             </div>
             <nerv-work-graph
               [graph]="gr.graph"
@@ -513,6 +535,15 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       gap: 12px;
       align-items: start;
     }
+    /* Hidden, the side column is only its button and the steps take the width. */
+    .wg-split.side-hidden {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .side-toggle {
+      justify-self: start;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
     /* On a wide screen the side column stays in view as the page scrolls, and scrolls inside itself. */
     .wg-side {
       display: grid;
@@ -525,7 +556,8 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       overscroll-behavior: contain;
     }
     @media (max-width: 640px) {
-      .wg-split {
+      .wg-split,
+      .wg-split.side-hidden {
         grid-template-columns: minmax(0, 1fr);
       }
       .wg-side {
@@ -743,12 +775,22 @@ export class LiveIndexCard implements OnInit {
   protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly tab = signal<'graph' | 'todo' | 'order' | 'summary'>('graph');
+  /** F-164-T72: the Workshop side column hidden, remembered on this device (the Timeline view, F-170-T02, shares it). */
+  protected readonly sideHidden = signal(readSideHidden());
+  protected toggleSide(): void {
+    this.sideHidden.update((v) => !v);
+    try {
+      localStorage.setItem(SIDE_KEY, JSON.stringify(this.sideHidden()));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
-  /** F-164-T52: the Your turn tab's count: every open step marked for the owner. */
+  /** F-164-T52, F-164-T75: the Your turn tab's count: the owner's steps that can be done now. */
   protected readonly todoTotal = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? v.graph.nodes.filter((n) => n.ownerKind && n.state !== 'done').length : 0;
+    return v?.state === 'ready' ? v.graph.nodes.filter((n) => n.ownerKind && n.state === 'available').length : 0;
   });
   protected readonly orderView = signal<SolutionOrderView | null>(null);
   protected readonly orderProblem = signal('');

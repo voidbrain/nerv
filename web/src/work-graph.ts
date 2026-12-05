@@ -49,9 +49,11 @@ import {
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
-import { depStatus, type DepStatus, repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
+import { yourTurn } from '../../src/workshop-turn.ts';
+import { depStatus, type DepStatus, repoMark, slackOf, startsAfter, toVerify } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { BxTag } from '@voidbrain/bricks/components';
+import { BxDisclosure, BxTag } from '@voidbrain/bricks/components';
+import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
@@ -132,7 +134,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxTag],
+  imports: [StepNote, BxTag, BxDisclosure, NgTemplateOutlet],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -249,9 +251,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               }
             </select>
           </label>
-          <ul class="wg-list" [attr.aria-label]="t().liTabTodo">
-            @for (n of ownerSteps(); track n.id) {
-              <li>
+          <ng-template #turnRow let-n let-why="why">
                 <button
                   type="button"
                   class="wg-node wg-list-row"
@@ -262,26 +262,45 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   [attr.aria-haspopup]="'dialog'"
                   (click)="openNode(n.id, $event)"
                 >
-                  @if (repoMark(graph().repos, n.repo); as r) {
-                    <span class="wg-list-project">
-                      @if (r.mark !== r.name) {
-                        <span aria-hidden="true">{{ r.mark }}</span>
-                      }
-                      {{ r.name }}</span
-                    >
-                  }
+                  @let r = repoMark(graph().repos, n.repo);
+                  <span class="wg-list-icon" aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span>
+                  <span class="wg-list-project">{{ r?.name ?? n.repo }}</span>
                   <span class="wg-node-id">{{ n.stepId }}</span>
-                  <span class="wg-list-record">{{ recordIdOf(n) }}</span>
                   <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
                   <span class="wg-node-title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ n.area }}</span>
+                  @if (why) {
+                    <span class="wg-turn-why">{{ why }}</span>
+                  }
                   <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
                 </button>
-              </li>
+          </ng-template>
+          <h3 class="wg-turn-head" data-testid="wg-turn-now">{{ t().wgTurnNow }} ({{ turn().now.length }})</h3>
+          <ul class="wg-list" data-testid="wg-turn-now-list" [attr.aria-label]="t().wgTurnNow">
+            @for (n of turn().now; track n.id) {
+              <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: slackShort(n) }" /></li>
             } @empty {
               <li class="wg-empty">{{ t().liNothing }}</li>
             }
           </ul>
+          @if (turn().waiting.length) {
+            <bx-disclosure data-testid="wg-turn-waiting" [summary]="t().wgTurnWaiting + ' (' + turn().waiting.length + ')'">
+              <ul class="wg-list" [attr.aria-label]="t().wgTurnWaiting">
+                @for (w of turn().waiting; track w.node.id) {
+                  <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: w.node, why: waitsText(w.waitsOn) }" /></li>
+                }
+              </ul>
+            </bx-disclosure>
+          }
+          @if (turn().blocked.length) {
+            <bx-disclosure data-testid="wg-turn-blocked" [summary]="t().wgTurnBlocked + ' (' + turn().blocked.length + ')'">
+              <ul class="wg-list" [attr.aria-label]="t().wgTurnBlocked">
+                @for (n of turn().blocked; track n.id) {
+                  <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: n.block ? blockWords(n.block) : '' }" /></li>
+                }
+              </ul>
+            </bx-disclosure>
+          }
         </div>
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
@@ -626,16 +645,19 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                         ><span aria-hidden="true">✎</span><span class="wg-sr">{{ t().wgNoted }}</span></span
                       >
                     }
-                    <span class="wg-node-meta">{{ nodeHours(p.node) }}</span>
+                    <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
                     @if (startsShort(p.node); as s) {
                       <span class="wg-starts" aria-hidden="true">{{ s }}</span>
+                    }
+                    @if (slackShort(p.node); as k) {
+                      <span class="wg-slack" aria-hidden="true">{{ k }}</span>
                     }
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   @if (layoutChoice().kind === 'list') {
                     <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
                   }
-                  <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }}</span>
+                  <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}</span>
                 </button>
               }
             </div>
@@ -694,9 +716,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               <dt>{{ t().wgStartsLabel }}</dt>
               <dd data-testid="wg-starts">{{ s }}</dd>
             }
-            @if (sel.slack !== null) {
+            @if (slackLong(sel); as k) {
               <dt>{{ t().wgSlack }}</dt>
-              <dd>{{ sel.slack }} {{ t().wgHours }}</dd>
+              <dd data-testid="wg-slack">{{ k }}</dd>
             }
             @if (sel.areas.length) {
               <dt>{{ t().wgAreas }}</dt>
@@ -933,10 +955,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       display: grid;
       gap: 6px;
     }
+    /* Each part in its own column, the same width on every row. */
     .wg-list-row {
       width: 100%;
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: 1.5em 7em 7.5em 4.5em minmax(0, 1fr) 9em 3.5em;
       align-items: baseline;
       gap: 4px 10px;
       text-align: left;
@@ -950,14 +973,56 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       cursor: pointer;
     }
     .wg-list-row .wg-node-title {
-      flex: 1 1 16em;
       min-width: 0;
+    }
+    .wg-turn-head {
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: var(--title);
+    }
+    /* Why a step is in its group (its slack, what it waits on, its block), on its own line under the row. */
+    .wg-turn-why {
+      grid-column: 2 / -1;
+      color: var(--muted);
+    }
+    bx-disclosure {
+      margin-top: 10px;
+      --bx-disclosure-fg: var(--text);
+    }
+    .wg-list-row .wg-node-meta {
+      text-align: end;
+    }
+    /* On the phone icon, step ID and title on the first line; project, kind, area and hours on the second. */
+    @media (max-width: 640px) {
+      .wg-list-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .wg-list-row > * {
+        order: 1;
+      }
+      .wg-list-row > .wg-list-icon,
+      .wg-list-row > .wg-node-id,
+      .wg-list-row > .wg-node-title {
+        order: 0;
+      }
+      .wg-list-row > .wg-list-icon {
+        flex: none;
+        width: 1.5em;
+      }
+      .wg-list-row > .wg-node-id {
+        flex: none;
+        width: 7.5em;
+      }
+      .wg-list-row > .wg-node-title {
+        flex: 1 1 calc(100% - 9em - 20px);
+      }
     }
     .wg-list-project,
     .wg-list-kind {
       font-weight: 700;
     }
-    .wg-list-record,
     .wg-list-area {
       color: var(--muted);
     }
@@ -1236,6 +1301,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box.wg-row .wg-rank {
       position: static;
     }
+    /* A row's top line may shrink on a narrow screen: its time words end in an ellipsis, the state stays in view. */
+    .wg-node-box.wg-row .wg-node-top {
+      flex: 0 1 auto;
+      overflow: hidden;
+    }
     .wg-node-box.wg-row .wg-node-title {
       flex: 1 1 auto;
       min-width: 0;
@@ -1282,8 +1352,13 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       color: var(--accent);
       font-size: 12px;
     }
-    .wg-starts {
-      flex: 0 0 auto;
+    .wg-starts,
+    .wg-slack {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-size: 11px;
       color: var(--muted);
     }
@@ -1782,7 +1857,16 @@ export class WorkGraphView {
     if (c.kind === 'list')
       return layoutList(nodes, this.graph().edges, this.order(), Math.max(280, this.wrapWidth() - 12));
     if (c.kind === 'matrix')
-      return layoutMatrix(nodes, this.graph().edges, this.order(), c.rows, c.cols, new Set(this.running()));
+      return layoutMatrix(
+        nodes,
+        this.graph().edges,
+        this.order(),
+        c.rows,
+        c.cols,
+        new Set(this.running()),
+        // the wrap's padding and border, and room for a vertical scroll bar that may appear once the cards are in
+        (this.wrapWidth() - 28) / this.zoom(),
+      );
     if (c.kind === 'treemap')
       return layoutTreemap(nodes, Math.max(280, this.wrapWidth() - 12), this.narrow() ? 640 : 560, this.treemapPath());
     return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
@@ -1850,11 +1934,22 @@ export class WorkGraphView {
       .sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
   });
   protected readonly listKinds = computed(() => [...new Set(this.openOwnerSteps().map((n) => n.ownerKind!))].sort());
-  protected readonly ownerSteps = computed(() =>
-    this.openOwnerSteps().filter((n) => !this.listKind() || n.ownerKind === this.listKind()),
-  );
+  /** F-164-T75: the owner's open steps as Now, Waiting and Blocked, within the picked area and the kind filter. */
+  protected readonly turn = computed(() => {
+    const keep = (n: WorkGraphNode) => !this.outside(n) && (!this.listKind() || n.ownerKind === this.listKind());
+    const t = yourTurn(this.graph().nodes, this.order());
+    return { now: t.now.filter(keep), waiting: t.waiting.filter((w) => keep(w.node)), blocked: t.blocked.filter(keep) };
+  });
+  /** F-164-T75: what a waiting step waits on: "after Beta F-010-T01". */
+  protected waitsText(ids: readonly string[]): string {
+    const names = ids.map((id) => {
+      const [repo, step] = id.split(':');
+      return `${repoMark(this.graph().repos, repo ?? '').name} ${step ?? id}`;
+    });
+    return names.length ? this.t().wgTurnAfter.replace('{steps}', names.join(', ')) : '';
+  }
   protected readonly todoCount = computed(() => {
-    const steps = this.ownerSteps();
+    const steps = this.turn().now;
     const hours = Math.round(steps.reduce((a, n) => a + (n.ownerHours ?? 0), 0) * 100) / 100;
     return this.t().wgTodoCount.replace('{n}', String(steps.length)).replace('{h}', String(hours));
   });
@@ -2268,10 +2363,6 @@ export class WorkGraphView {
     return kind === 'decision' ? t.liDecision : kind === 'both' ? t.liBoth : t.liProcedure;
   }
 
-  protected recordIdOf(n: { parent: string | null }): string {
-    return (n.parent ?? '').slice((n.parent ?? '').indexOf(':') + 1);
-  }
-
   protected closePanel(): void {
     this.selectedId.set('');
     this.opener?.focus();
@@ -2384,6 +2475,18 @@ export class WorkGraphView {
     const t = this.t();
     if (!s) return '';
     return s.now ? t.wgStartsNow : t.wgStartsAfter.replace('{h}', (s.atLeast ? '≥' : '') + s.hours);
+  }
+
+  /** F-164-T77: "can wait 10 h" or "critical path" on the card, and in a sentence for screen readers and the panel. */
+  protected slackShort(n: WorkGraphNode): string {
+    const s = slackOf(n);
+    const t = this.t();
+    return !s ? '' : s.critical ? t.wgSlackCritical : t.wgSlackWait.replace('{h}', String(s.hours));
+  }
+  protected slackLong(n: WorkGraphNode): string {
+    const s = slackOf(n);
+    const t = this.t();
+    return !s ? '' : s.critical ? t.wgSlackCriticalLong : t.wgSlackWaitLong.replace('{h}', String(s.hours));
   }
 
   /** F-164-T35: the same in a sentence, for the step panel and screen readers. */

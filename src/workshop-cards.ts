@@ -48,6 +48,20 @@ export function startsAfter(node: {
   return { now: false, hours: node.earliestStart, atLeast: node.earliestStartAtLeast };
 }
 
+/**
+ * F-164-T77: how long an open step can wait before it delays the longest chain (work_graph's node.slack), or that it
+ * is on the critical path; nothing for a done step or when the index sends no slack.
+ */
+export function slackOf(node: {
+  state: string;
+  slack: number | null;
+  onCriticalPath: boolean;
+}): { critical: true } | { critical: false; hours: number } | null {
+  if (node.state === 'done') return null;
+  if (node.onCriticalPath || node.slack === 0) return { critical: true };
+  return node.slack === null ? null : { critical: false, hours: node.slack };
+}
+
 /** F-164-T59: implemented and not done: the work is finished and only waits for verification and closing. */
 export function toVerify(node: { state: string; status?: string }): boolean {
   return node.state !== 'done' && node.status?.toLowerCase() === 'implemented';
