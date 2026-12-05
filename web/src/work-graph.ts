@@ -26,6 +26,7 @@ import {
   type WindowBlock,
   type HighlightMode,
   type Seen,
+  branchRows,
 } from './work-graph-layout.ts';
 import { treeGoals, treeRows } from './work-graph-tree.ts';
 import {
@@ -130,6 +131,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
 
 @Component({
   selector: 'nerv-work-graph',
+  host: { '[class.fill]': 'fill()' },
   imports: [StepNote, BxTag],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
@@ -232,7 +234,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
         class="wg-view"
         data-testid="wg-view"
         [class.fill]="fill()"
-        [style.max-height.px]="fill() ? viewMax() : null"
+        [style.max-height.px]="fill() && narrow() ? viewMax() : null"
       >
       @if (!graph().nodes.length) {
         <p class="wg-empty">{{ t().wgEmpty }}</p>
@@ -742,6 +744,38 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               </dd>
             }
           </dl>
+          @if (branches(); as br) {
+            @if (br.needs.length || br.waits.length) {
+              <section class="wg-branches" data-testid="wg-branches" [attr.aria-label]="t().wgBranches">
+                @for (side of [
+                  { head: t().wgBranchNeeds, rows: br.needs },
+                  { head: t().wgBranchWaits, rows: br.waits },
+                ]; track side.head) {
+                  @if (side.rows.length) {
+                    <p class="wg-branch-head">{{ side.head }}</p>
+                    <ul class="wg-branch-list">
+                      @for (r of side.rows; track r.id) {
+                        <li [style.padding-inline-start.px]="(r.depth - 1) * 14">
+                          <button
+                            type="button"
+                            class="wg-branch"
+                            [attr.data-branch]="r.id"
+                            [attr.title]="titleOf(r.id)"
+                            (click)="goToCard(r.id)"
+                          >
+                            <span class="wg-branch-id">{{ r.id }}</span> {{ titleOf(r.id) }}
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+                @if (br.more) {
+                  <p class="wg-branch-head">{{ t().wgBranchMore.replace('{n}', '' + br.more) }}</p>
+                }
+              </section>
+            }
+          }
           @if (sel.source.url) {
             <p class="wg-detail-link">
               <a [href]="sel.source.url" target="_blank" rel="noopener">{{ t().wgOpenExternally }}</a>
@@ -804,6 +838,27 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       grid-template-columns: minmax(0, 1fr);
       gap: 10px;
       margin-top: 8px;
+    }
+    /* On a wide screen a filling view takes all the height its host is given and scrolls inside itself. */
+    @media (min-width: 641px) {
+      :host(.fill) {
+        display: flex;
+        flex-direction: column;
+      }
+      :host(.fill) .wg-root {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      :host(.fill) .wg-root > * {
+        flex: none;
+        min-width: 0;
+      }
+      :host(.fill) .wg-root > .wg-view {
+        flex: 1 1 0;
+        min-height: 0;
+      }
     }
     .wg-bar {
       display: flex;
@@ -1003,7 +1058,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       position: absolute;
       z-index: 1;
       box-sizing: border-box;
-      /* The rank on the top-left corner; a line of state, repository icon, step ID and hours; the title on up to two
+      /* The rank on the top-left corner; a line of state, repository icon, step ID and hours; the title on up to three
          lines, in full on hover and focus; the area's colour on the leading edge. One height per row; the top line sits at
          the top whatever the title's length, so a row lines up. */
       display: flex;
@@ -1046,7 +1101,10 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     }
     /* Outside the focused step's lineage: muted, never faded below the theme's text contrast. */
     .wg-node.dim .wg-node-title,
-    .wg-node.dim .wg-node-id,
+    .wg-node.dim .wg-node-id {
+      color: var(--muted);
+    }
+    /* A search match inside a title. */
     .wg-node-title mark {
       background: none;
       color: inherit;
@@ -1086,8 +1144,13 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node.outside {
       border-style: dashed;
     }
+    /* On a narrow card the area position gives way first, cut with an ellipsis, so the top line stays inside the card. */
     .wg-area-pos {
-      flex: 0 0 auto;
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: var(--accent);
       font-size: 11px;
       font-weight: 700;
@@ -1147,8 +1210,8 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box .wg-node-title {
       display: -webkit-box;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
       white-space: normal;
       line-height: 1.25;
     }
@@ -1523,6 +1586,42 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
         border-radius: 0;
       }
     }
+    .wg-branches {
+      display: grid;
+      gap: 2px;
+      font-size: 12px;
+    }
+    .wg-branch-head {
+      margin: 4px 0 0;
+      color: var(--muted);
+    }
+    .wg-branch-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .wg-branch {
+      display: block;
+      width: 100%;
+      min-height: 24px;
+      padding: 2px 4px;
+      border: 0;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      text-align: start;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .wg-branch:hover,
+    .wg-branch:focus-visible {
+      color: var(--accent);
+    }
+    .wg-branch-id {
+      font-weight: 700;
+    }
     .wg-detail {
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -1721,6 +1820,20 @@ export class WorkGraphView {
     return new Map(seen.map((a, i) => [a, AREA_TOKENS[i % AREA_TOKENS.length]!]));
   });
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
+  /** F-164-T46: the open step's branches, what it needs above and what waits on it below. */
+  protected readonly branches = computed(() => {
+    const sel = this.selectedNode();
+    return sel ? branchRows(this.graph().nodes, sel.id) : null;
+  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** A branch row scrolls to its card and focuses it, the panel staying on its step; on the phone it opens that step. */
+  protected goToCard(id: string): void {
+    const card = this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`);
+    if (!card || this.narrow()) return this.selectNode(id);
+    card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    card.focus({ preventScroll: true });
+  }
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
   /** F-164-T52: the Workshop's switch is Graph · Tree; the owner's to-do is the Your turn tab (`todo`). */
   protected readonly graphMode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
@@ -1778,12 +1891,13 @@ export class WorkGraphView {
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   /** B-217: the part of the stage the line canvas covers (what can be seen plus a margin), never the whole stage. */
   protected readonly seen = signal<Seen>({ x: 0, y: 0, width: 0, height: 0 });
-  /** F-164-T28: as many cards side by side as the canvas has room for (300 px each, 40 px apart). */
+  /** F-164-T28, F-164-T67: as many cards side by side as the canvas has room for (220 px each, 28 px apart). */
   /** F-164-T17: cards per row from the canvas width at the current zoom; one on the phone. */
   private readonly columns = computed(() => columnsFor(this.wrapWidth(), this.zoom()));
   private readonly wrapWidth = signal(1200);
   private readonly viewBox = viewChild<ElementRef<HTMLElement>>('view');
-  /** F-164-T30: the view's height when it fills the window: from its top to the window's bottom, at least 320 px. */
+  /** F-164-T30: on the phone, the view's height when it fills the window: from its top to the window's bottom, at
+   * least 320 px (F-164-T68: a wide screen gives it the height by layout). */
   protected readonly viewMax = signal(600);
   private readonly theme = inject(ThemeService);
 

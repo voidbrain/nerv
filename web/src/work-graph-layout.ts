@@ -42,11 +42,11 @@ export interface WorkGraphLayout {
   heads: LayoutHead[];
 }
 
-/** Cards: a line of state, repository icon, step ID and hours, then the title on up to two lines. */
-const NODE_W = 300;
-const NODE_H = 58;
-const COL_GAP = 40;
-const ROW_GAP = 34;
+/** Cards: a line of state, repository icon, step ID and hours, then the title on up to three lines (F-164-T67). */
+const NODE_W = 220;
+const NODE_H = 74;
+const COL_GAP = 28;
+const ROW_GAP = 26;
 const PAD = 12;
 
 /**
@@ -538,5 +538,47 @@ export function seenWindow(
     y,
     width: Math.max(0, Math.min(size.width, Math.ceil(x1 + margin)) - x),
     height: Math.max(0, Math.min(size.height, Math.ceil(y1 + margin)) - y),
+  };
+}
+
+/** F-164-T46: one row of a step's branch extract: a step and its level from the step (1 is a direct link). */
+export interface BranchRow {
+  id: string;
+  depth: number;
+}
+
+const BRANCH_ROWS = 24;
+
+/**
+ * F-164-T46: a step's branches as a small tree: what it needs (its prerequisites, theirs below each) and what waits
+ * on it (the steps that depend on it, theirs below each), each step once, at most 24 rows in all; `more` counts the
+ * rest.
+ */
+export function branchRows(
+  nodes: readonly { id: string; dependsOn: string[] }[],
+  id: string,
+): { needs: BranchRow[]; waits: BranchRow[]; more: number } {
+  const up = new Map(nodes.map((n) => [n.id, n.dependsOn]));
+  const down = new Map<string, string[]>();
+  for (const n of nodes) for (const p of n.dependsOn) down.set(p, [...(down.get(p) ?? []), n.id]);
+  const seen = new Set([id]);
+  const walk = (edges: Map<string, string[]>, from: string, depth: number, out: BranchRow[]) => {
+    for (const next of edges.get(from) ?? [])
+      if (!seen.has(next)) {
+        seen.add(next);
+        out.push({ id: next, depth });
+        walk(edges, next, depth + 1, out);
+      }
+  };
+  const needs: BranchRow[] = [];
+  const waits: BranchRow[] = [];
+  walk(up, id, 1, needs);
+  walk(down, id, 1, waits);
+  const keepNeeds = Math.min(needs.length, Math.max(BRANCH_ROWS - waits.length, BRANCH_ROWS / 2));
+  const keepWaits = Math.min(waits.length, BRANCH_ROWS - keepNeeds);
+  return {
+    needs: needs.slice(0, keepNeeds),
+    waits: waits.slice(0, keepWaits),
+    more: needs.length - keepNeeds + waits.length - keepWaits,
   };
 }

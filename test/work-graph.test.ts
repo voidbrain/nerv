@@ -457,10 +457,12 @@ test('the work graph answer carries area and area rank, misc and null from an ol
   );
 });
 
+// F-164-T67 (deliberate, owner 2026-12-05): narrower cards, so each canvas holds more of them than before.
 test('F-164-T17: the graph fits as many cards per row as the canvas holds at its zoom, at least one', () => {
-  assert.equal(columnsFor(1400, 1), 4);
-  assert.equal(columnsFor(1400, 0.8), 5, 'at 80% the same canvas holds more cards');
-  assert.equal(columnsFor(1400, 1.5), 2);
+  assert.equal(columnsFor(1400, 1), 5);
+  assert.equal(columnsFor(1100, 1), 4, 'four cards where three fitted');
+  assert.equal(columnsFor(1400, 0.8), 7, 'at 80% the same canvas holds more cards');
+  assert.equal(columnsFor(1400, 1.5), 3);
   assert.equal(columnsFor(300, 1), 1);
   assert.equal(columnsFor(0, 1), 1);
 });
