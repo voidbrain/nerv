@@ -99,9 +99,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`(${line}).split(${JSON.stringify(w.verify)}).length === 2`, 5000);
           assert.ok((await evaluate(line)).includes(w.shown), 'the open work shown is unchanged');
 
-          // An area pick with the others hidden: only that area's steps are shown.
+          // An area pick: only that area's steps are shown (F-164-T39: a click hides the others).
           await evaluate(`document.querySelector('button.area[data-area="alpha:core"]').click()`);
-          await evaluate(`document.querySelector('[data-testid="wg-hide-others"]')?.click()`);
           await until(`(${line}).includes(${JSON.stringify(w.area)})`, 5000);
           assert.ok((await evaluate(line)).includes(w.all), 'the total stays');
 

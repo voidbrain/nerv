@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-233-T01",
+  "parent": "B-233",
+  "title": "The Workshop fits the phone: the Now strip scrolls inside itself",
+  "goal": "No page wider than the phone",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-05 by F-164-T39's browser test: at 390 px the page is 569 px wide from the areas panel's Now section",
+    "The page fits 390 px with the fixture of test/workshop-area-pick.browser.mjs (three areas, an empty Now lane), axe clean there (today axe cannot tell the side column's text background); the Now strip scrolls inside itself; then that test checks the phone again (F-164-T39)",
+    "A failing browser test committed first"
+  ],
+  "resources": [
+    "web/src/areas-panel.ts",
+    "test/**",
+    "docs/work/records/B-233.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

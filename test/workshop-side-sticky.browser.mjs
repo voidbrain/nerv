@@ -63,7 +63,7 @@ test(
         areas: Array.from({ length: 30 }, (_, i) => area(i + 1, `a${i + 1}`)),
       }),
       workshopViews: () => ({
-        get: () => ({ showDone: false, expanded: true, hideOthers: false }),
+        get: () => ({ showDone: false, expanded: true }),
         save: (v) => v,
       }),
     });
