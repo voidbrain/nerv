@@ -19,15 +19,29 @@ const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { tab: 'Summary', overdue: 'overdue', open: 'Open steps', kind: 'Maintenance', gap: 'Gap review' }],
+  // F-166-T09 (deliberate, owner 2026-12-05): each review named by what it does, with one line on what it looks for
+  [
+    'en',
+    {
+      tab: 'Summary',
+      overdue: 'overdue',
+      open: 'Open steps',
+      kind: 'Keep the rules working',
+      help: "Whether the project's rules and checks still catch what they should",
+      gap: 'Gap review',
+      gapHelp: 'What one project lacks that the others have',
+    },
+  ],
   [
     'it',
     {
       tab: 'Riepilogo',
       overdue: 'in ritardo',
       open: 'Passi aperti',
-      kind: 'Manutenzione',
+      kind: 'Regole in ordine',
+      help: 'Se regole e controlli del progetto colgono ancora ciò che devono',
       gap: 'Revisione delle lacune',
+      gapHelp: 'Cosa manca a un progetto che gli altri hanno',
     },
   ],
 ])) {
@@ -133,10 +147,15 @@ for (const [language, words] of /** @type {const} */ ([
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
         assert.ok(solution.includes(words.gap) && solution.includes('2026-12-05'), solution);
+        assert.ok(solution.includes(words.gapHelp), `the solution table says what each check looks for: ${solution}`);
         // choosing a project opens its reviews below the tables
         await evaluate(`${row('Alpha')}.querySelector('button').click()`);
         await until(`!!${card('alpha')}`, 10000);
-        assert.ok((await evaluate(`${card('alpha')}.textContent`)).includes(words.kind));
+        const reviews = await evaluate(`${card('alpha')}.textContent`);
+        assert.ok(
+          reviews.includes(words.kind) && reviews.includes(words.help),
+          `name and what it looks for: ${reviews}`,
+        );
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
           words.overdue,
