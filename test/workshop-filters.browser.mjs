@@ -51,6 +51,7 @@ for (const [language, words] of /** @type {const} */ ([
         step('beta:F-010-T01'),
       ],
       edges: [],
+      facets: { repos: ['alpha', 'beta'], lanes: ['agent'], areas: ['core', 'docs'] },
       repos: [
         { id: 'alpha', emoji: '🚦', label: 'Alpha' },
         { id: 'beta', emoji: null, label: 'Bravo' },

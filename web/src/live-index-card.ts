@@ -1,4 +1,4 @@
-import type { ChartTone } from '@voidbrain/bricks/components';
+import { BxCombobox, type ChartTone } from '@voidbrain/bricks/components';
 import {
   booleanAttribute,
   Component,
@@ -56,6 +56,7 @@ import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './liv
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { filterOptions } from '../../src/workshop-filters.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -88,6 +89,7 @@ function readSideHidden(): boolean {
   selector: 'nerv-live-index-card',
   host: { '[class.page]': 'page()' },
   imports: [
+    BxCombobox,
     RouterLink,
     Panel,
     WorkGraphView,
@@ -187,43 +189,24 @@ function readSideHidden(): boolean {
             </p>
           }
           <div class="wg-filters">
+            @let fo = filterOpts();
             <label class="wg-field">
               <span>{{ t().wgFilterRepo }}</span>
-              <select [value]="filterRepo()" data-testid="wg-filter-repo" (change)="setFilter('repo', $event)">
-                <option value="">{{ t().wgAll }}</option>
-                @for (repo of gr.graph.facets.repos; track repo) {
-                  <option [value]="repo">{{ repo }}</option>
-                }
-              </select>
+              <bx-combobox data-testid="wg-filter-repo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
             </label>
             <label class="wg-field">
               <span>{{ t().wgFilterLane }}</span>
-              <select [value]="filterLane()" data-testid="wg-filter-lane" (change)="setFilter('lane', $event)">
-                <option value="">{{ t().wgAll }}</option>
-                @for (lane of gr.graph.facets.lanes; track lane) {
-                  <option [value]="lane">{{ lane }}</option>
-                }
-              </select>
+              <bx-combobox data-testid="wg-filter-lane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
             </label>
             @if (gr.graph.facets.areas.length) {
               <label class="wg-field">
                 <span>{{ t().wgFilterArea }}</span>
-                <select [value]="filterArea()" data-testid="wg-filter-area" (change)="setFilter('area', $event)">
-                  <option value="">{{ t().wgAll }}</option>
-                  @for (area of gr.graph.facets.areas; track area) {
-                    <option [value]="area">{{ area }}</option>
-                  }
-                </select>
+                <bx-combobox data-testid="wg-filter-area" [options]="fo.area" [value]="filterArea()" (valueChange)="setFilter('area', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
               </label>
             }
             <label class="wg-field">
               <span>{{ t().wgFilterGoal }}</span>
-              <select [value]="filterTarget()" data-testid="wg-filter-goal" (change)="setFilter('target', $event)">
-                <option value="">{{ t().wgNoGoal }}</option>
-                @for (id of goalIds(); track id) {
-                  <option [value]="id">{{ id }}</option>
-                }
-              </select>
+              <bx-combobox data-testid="wg-filter-goal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
             </label>
           </div>
 
@@ -649,14 +632,15 @@ function readSideHidden(): boolean {
       color: var(--muted);
       min-width: 0;
     }
-    .wg-field select {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 4px 8px;
+    .wg-field bx-combobox {
+      --bx-control-border: var(--border);
+      --bx-control-fg: var(--text);
+      --bx-control-bg: var(--panel2);
+      --bx-text-muted: var(--muted);
+      --bx-listbox-bg: var(--panel2);
+      --bx-listbox-border: var(--border);
+      --bx-listbox-active: var(--accent);
       font-size: var(--control-font, 13px);
-      max-width: 100%;
     }
     /* The longest chain and what it does not count yet: one small table, each row in words, counts open their list. */
     .wg-chain {
@@ -860,7 +844,20 @@ export class LiveIndexCard implements OnInit {
   protected readonly filterTarget = signal('');
   /** B-191: the Goal select's options, captured from the last unfiltered graph. The filtered graph shrinks with
    *  each chosen goal, and an option list built from it hides every other goal behind a "None" first. */
-  protected readonly goalIds = signal<string[]>([]);
+  protected readonly goals = signal<{ id: string; title: string }[]>([]);
+  /** F-164-T62: the four filters' options, each with its description as the hint the search matches too. */
+  protected readonly filterOpts = computed(() => {
+    const v = this.graphView();
+    const g = v?.state === 'ready' ? v.graph : null;
+    return filterOptions({
+      all: this.t().wgAll,
+      noGoal: this.t().wgNoGoal,
+      facets: g?.facets ?? { repos: [], lanes: [], areas: [] },
+      repos: g?.repos ?? [],
+      areas: this.areaList(),
+      goals: this.goals(),
+    });
+  });
   /** The service itself could not answer (the card's own request failed). */
   protected readonly graphProblem = signal('');
   protected readonly reading = signal(false);
@@ -1098,8 +1095,7 @@ export class LiveIndexCard implements OnInit {
     }
   }
 
-  protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', ev: Event): void {
-    const val = (ev.target as HTMLSelectElement).value;
+  protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', val: string): void {
     if (kind === 'repo') this.filterRepo.set(val);
     else if (kind === 'lane') this.filterLane.set(val);
     else if (kind === 'area') this.filterArea.set(val);
@@ -1149,7 +1145,8 @@ export class LiveIndexCard implements OnInit {
       const qs = params.toString() ? `?${params.toString()}` : '';
       const v = (await this.session.request(`live-index/graph${qs}`)) as LiveIndexGraphView;
       if (v.state === 'off') void this.modules.load();
-      if (v.state === 'ready' && !this.filterTarget()) this.goalIds.set(v.graph.nodes.map((n) => n.id));
+      if (v.state === 'ready' && !this.filterTarget())
+        this.goals.set(v.graph.nodes.map((n) => ({ id: n.id, title: n.title })));
       this.graphView.set(v);
       this.graphProblem.set('');
     } catch (e) {
