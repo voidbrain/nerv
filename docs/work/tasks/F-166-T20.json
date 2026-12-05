@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-166-T20",
+  "parent": "F-166",
+  "title": "The Gap review table on Bricks' bx-data-table",
+  "goal": "The Gap review uses the same table as the rest of the Summary",
+  "status": "planned",
+  "acceptance": [
+    "F-166-T17 built the Gap review as a plain table, since bx-data-table held only text cells; once 🧱 Bricks:F-006-T15 is released it moves onto bx-data-table (icon, link and action cells), keeping the filter, Accept, Decline with a reason, the PR link and its tests",
+    "Italian and English; axe; phone width"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [
+    "F-166-T17",
+    "bricks:F-006-T15"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

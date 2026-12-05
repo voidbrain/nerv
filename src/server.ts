@@ -43,6 +43,7 @@ import { readConfig } from './config.ts';
 import { COMMAND_CATALOG } from './chat-command.ts';
 import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
+import { applyGapDecisions } from './gap-decisions.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -650,7 +651,21 @@ export function makeServer(
           reply(404, { error: 'Gap review unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexGaps());
+        const view = await store.liveIndexGaps();
+        // F-166-T17: as the owner left it: declined proposals gone, accepted ones with their PR.
+        reply(200, store.gapDecisions ? applyGapDecisions(view, store.gapDecisions().list()) : view);
+      } else if (path === '/api/live-index/gap-decisions') {
+        // F-166-T17: Decline hides a Gap review proposal while its evidence is unchanged; Accept goes through
+        // solution.new_record_pr, which keeps the PR.
+        if (url.search) throw new Error('Unknown gap decisions query.');
+        if (!store.gapDecisions) {
+          reply(404, { error: 'Gap decisions unavailable.' });
+          return;
+        }
+        const decisions = store.gapDecisions();
+        if (req.method === 'GET') reply(200, { decisions: decisions.list() });
+        else if (req.method === 'PUT') reply(200, { decision: decisions.decline(await body(req, 4000)) });
+        else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/live-index/runway') {
         if (!store.liveIndexRunway) {
           reply(404, { error: 'Runway unavailable.' });
