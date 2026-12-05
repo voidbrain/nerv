@@ -97,3 +97,17 @@ function pageTextContrast(selector) {
   }
   return failures;
 }
+
+/**
+ * Waits until the SVG drawings in `context` hold still (charts redraw when the width changes), so axe's targets still
+ * name the shapes it measured when its findings are filtered.
+ * @param {(expression: string) => Promise<unknown>} evaluate
+ * @param {string} context
+ */
+export async function svgStill(evaluate, context) {
+  const drawn = `[...document.querySelectorAll(${JSON.stringify(context + ' svg')})].map((g) => g.innerHTML).join('')`;
+  for (let last = null, now = await evaluate(drawn); now !== last; now = await evaluate(drawn)) {
+    last = now;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}

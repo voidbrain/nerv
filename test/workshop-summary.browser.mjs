@@ -13,9 +13,12 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
 
-const AXE = axeRun('nerv-live-index-card');
+// F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
+// with textContrast (F-149-T01).
+const CHART_SVG = 'measured by textContrast against the chart background';
+const AXE = axeRun('nerv-live-index-card', { 'bx-donut-chart svg': CHART_SVG, 'bx-stacked-bar-chart svg': CHART_SVG });
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -162,6 +165,23 @@ for (const [language, words] of /** @type {const} */ ([
         );
         assert.ok(solution.includes(words.gap) && solution.includes('2026-12-05'), solution);
         assert.ok(solution.includes(words.gapHelp), `the solution table says what each check looks for: ${solution}`);
+        // F-166-T13: no Charts tab; the Summary shows the charts after the two tables
+        assert.equal(
+          await evaluate(`!!document.querySelector('[data-testid="li-tab-charts"]')`),
+          false,
+          'no Charts tab',
+        );
+        await until(
+          `!!document.querySelector('[data-testid="li-summary"] [data-testid="li-charts"] bx-donut-chart')`,
+          10000,
+        );
+        assert.equal(
+          await evaluate(
+            `!!(document.querySelector('[data-testid="li-summary-solution"]').compareDocumentPosition(document.querySelector('[data-testid="li-charts"]')) & Node.DOCUMENT_POSITION_FOLLOWING)`,
+          ),
+          true,
+          'the charts follow the solution-wide table',
+        );
         // choosing a project opens its reviews below the tables
         await evaluate(`${row('Alpha')}.querySelector('button').click()`);
         await until(`!!${card('alpha')}`, 10000);
@@ -184,6 +204,7 @@ for (const [language, words] of /** @type {const} */ ([
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
+        await svgStill(evaluate, 'nerv-live-index-card');
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
         assert.deepEqual(errors, [], 'no page errors');
       });

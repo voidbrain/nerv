@@ -704,8 +704,10 @@ test(
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'phone axe with the task panel open');
         await closePanel();
 
-        // F-149-T01: the Charts tab draws the same work_graph answer as bricks charts with their data tables.
-        await evaluate(`document.querySelector('[data-testid="li-tab-charts"]').click()`);
+        // F-149-T01: the charts draw the same work_graph answer as bricks charts with their data tables.
+        // F-166-T13 (deliberate, owner 2026-12-05): the Charts tab is gone; the charts are on the Summary tab.
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="li-tab-charts"]')`), false);
+        await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
         await until(`!!document.querySelector('[data-testid="li-charts"] bx-stacked-bar-chart svg')`, 30000);
         assert.equal(
           await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),
