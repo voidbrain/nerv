@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Gap review: one table for all projects, Accept drafts the record, Decline removes it",
   "goal": "Act on a gap where you see it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"Gap review all project together?\"; on \"Proposals only: nothing here writes a record.\": \"maybe a accept button?\"",
     "One table: project icon, what is missing, its evidence (a link), the project that should own it, Accept and Decline; a project filter; dates through F-166-T15",

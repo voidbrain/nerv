@@ -197,6 +197,7 @@ export interface StoreApi {
   /** F-169-T02: the owner's notes on steps. */
   stepNotes?(): import('./step-notes.ts').StepNoteStore;
   reviewMarks?(): import('./review-marks.ts').ReviewMarkStore;
+  gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */

@@ -2,7 +2,9 @@
 // F-166-T05: the Summary tab's Gap review, in Chrome (run `npm run build` first): each coordinator gap_review proposal
 // with its kind, where (a link to the step when the graph knows it), evidence, proposal and owning repository; the
 // repositories it could not read; Not set up shows the grant command. Italian and English; axe clean; phone width.
-// Neutral invented data.
+// F-166-T17 (owner 2026-12-05: "Gap review all project together?", "maybe a accept button?"): one table for every
+// project with a project filter; Accept proposes the record in the owning project behind the approval card, Decline
+// takes an optional reason and hides the proposal; an accepted proposal shows its PR. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -11,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { readGapAnswer } from '../src/workshop-gaps.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
 
@@ -21,8 +24,16 @@ const AXE = axeRun('nerv-live-index-card', { 'bx-donut-chart svg': CHART_SVG, 'b
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { tab: 'Summary', title: 'Gap review', owner: 'Fix in' }],
-  ['it', { tab: 'Riepilogo', title: 'Revisione delle lacune', owner: 'Da correggere in' }],
+  ['en', { tab: 'Summary', title: 'Gap review', all: 'All projects', waiting: /Waiting on your approval/ }],
+  [
+    'it',
+    {
+      tab: 'Riepilogo',
+      title: 'Revisione delle lacune',
+      all: 'Tutti i progetti',
+      waiting: /In attesa della tua approvazione/,
+    },
+  ],
 ])) {
   test(`the Summary tab lists the Gap review proposals (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-gaps-web-'));
@@ -61,6 +72,8 @@ for (const [language, words] of /** @type {const} */ ([
         { id: 'beta', emoji: null, label: 'Beta' },
       ],
     });
+    const proposed = [];
+    const acted = [];
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
@@ -77,25 +90,46 @@ for (const [language, words] of /** @type {const} */ ([
       }),
       liveIndexGaps: () => ({
         state: 'ready',
-        gaps: [
-          {
-            kind: 'No estimate',
-            where: 'alpha:F-001-T02',
-            evidence: 'F-001-T02 has no estimate',
-            proposal: 'alpha: estimate F-001-T02',
-            owner: 'alpha',
-          },
-          {
-            kind: 'Behind the harness',
-            where: 'beta .harness.json',
-            evidence: 'beta follows 11.1.0; 11.2.0 is out',
-            proposal: 'beta: reconcile to harness v11.2.0',
-            owner: 'beta',
-          },
-        ],
-        notServed: ['gamma: no local clone, so the kinds that read record text skip it'],
+        ...readGapAnswer({
+          version: 1,
+          gaps: [
+            {
+              kind: 'No estimate',
+              where: 'alpha:F-001-T02',
+              evidence: 'F-001-T02 has no estimate',
+              proposal: 'alpha: estimate F-001-T02',
+            },
+            {
+              kind: 'Behind the harness',
+              where: 'beta .harness.json',
+              evidence: 'beta follows 11.1.0; 11.2.0 is out',
+              proposal: 'beta: reconcile to harness v11.2.0',
+            },
+            {
+              kind: 'No check',
+              where: 'beta:F-002',
+              evidence: 'F-002 has no Check line',
+              proposal: 'beta: write the Check of F-002',
+            },
+          ],
+          notServed: ['gamma: no local clone, so the kinds that read record text skip it'],
+        }),
       }),
+      proposeNewRecord: (input) => {
+        proposed.push(input);
+        return { ok: true, id: 'F-002', title: `docs(F-002): new record from the NERV Workshop: ${input.title}` };
+      },
+      act: (action) => {
+        acted.push(action);
+        return { outcome: 'approval', approvalId: 'a1', pattern: 'orange' };
+      },
     });
+    // the third proposal was accepted before: its row shows the PR
+    const accepted = readGapAnswer({
+      version: 1,
+      gaps: [{ kind: 'No check', where: 'beta:F-002', evidence: 'F-002 has no Check line', proposal: 'x' }],
+    }).gaps[0].key;
+    store.gapDecisions().accepted(accepted, 'https://github.com/example/beta/pull/7');
     const token = 's'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -114,31 +148,65 @@ for (const [language, words] of /** @type {const} */ ([
           10000,
         );
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-        await until(`${gaps}?.querySelectorAll('[data-testid="li-summary-gap"]').length === 2`, 10000);
+        const rows = `[...${gaps}.querySelectorAll('table [data-testid="li-summary-gap"]')]`;
+        await until(`${rows}.length === 3`, 10000);
         assert.equal(await evaluate(`${gaps}.querySelector('h3').textContent.trim()`), words.title);
-        const first = await evaluate(
-          `document.querySelector('[data-testid="li-summary-gap"]').textContent.replace(/\\s+/g, ' ')`,
-        );
-        for (const part of [
-          'No estimate',
-          'F-001-T02 has no estimate',
-          'alpha: estimate F-001-T02',
-          words.owner,
-          '🅰️ Alpha',
-        ])
+        const first = await evaluate(`${rows}[0].textContent.replace(/\\s+/g, ' ')`);
+        for (const part of ['Alpha', 'No estimate', 'estimate F-001-T02', 'F-001-T02 has no estimate', '🅰️'])
           assert.ok(first.includes(part), `${part} in "${first}"`);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="li-summary-gap"] a')?.getAttribute('href')`),
+          await evaluate(`${rows}[0].querySelector('a')?.getAttribute('href')`),
           'https://github.com/example/alpha/blob/main/docs/work/tasks/F-001-T02.json',
-          'where links to the step',
+          'the evidence links to the step',
         );
+        assert.equal(await evaluate(`${rows}[1].querySelector('a')`), null, 'a place the graph does not know is text');
+        // an accepted proposal shows its PR instead of the buttons
         assert.equal(
-          await evaluate(`document.querySelectorAll('[data-testid="li-summary-gap"]')[1].querySelector('a')`),
-          null,
-          'a place the graph does not know is plain text',
+          await evaluate(
+            `${rows}[2].querySelector('a[href="https://github.com/example/beta/pull/7"]')?.textContent.trim()`,
+          ),
+          '#7',
+        );
+        assert.equal(await evaluate(`${rows}[2].querySelectorAll('button').length`), 0);
+
+        // The project filter: Beta alone, then every project again.
+        const filter = `document.querySelector('[data-testid="li-gap-filter"] select')`;
+        assert.equal(await evaluate(`${filter}.options[0].textContent.trim()`), words.all);
+        await evaluate(`${filter}.value = 'beta'; ${filter}.dispatchEvent(new Event('change'))`);
+        await until(`${rows}.length === 2`, 5000);
+        await evaluate(`${filter}.value = ''; ${filter}.dispatchEvent(new Event('change'))`);
+        await until(`${rows}.length === 3`, 5000);
+
+        // Accept: the record proposed in the owning project, behind the approval card, with the gap's key and evidence.
+        await evaluate(`${rows}[0].querySelector('[data-testid="li-gap-accept"]').click()`);
+        await until(`${words.waiting}.test(${rows}[0].textContent)`, 10000);
+        assert.deepEqual(proposed, [{ repo: 'alpha', title: 'estimate F-001-T02' }]);
+        assert.equal(acted[0].tool, 'solution.new_record_pr');
+        assert.deepEqual(Object.keys(acted[0].args.gap), ['key', 'evidence']);
+        assert.equal(acted[0].args.gap.evidence, 'F-001-T02 has no estimate');
+
+        // Decline: an optional reason, then the proposal is gone and stays declined.
+        await evaluate(`${rows}[1].querySelector('[data-testid="li-gap-decline"]').click()`);
+        await until(`!!${rows}[1].querySelector('[data-testid="li-gap-reason"] input')`, 5000);
+        await evaluate(
+          `(() => { const i = ${rows}[1].querySelector('[data-testid="li-gap-reason"] input'); i.value = 'not ours'; i.dispatchEvent(new Event('input')); })()`,
+        );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the reason open');
+        await evaluate(`${rows}[1].querySelector('[data-testid="li-gap-decline-send"]').click()`);
+        await until(`${rows}.length === 2`, 10000);
+        assert.deepEqual(
+          store
+            .gapDecisions()
+            .list()
+            .map((d) => [d.decision, d.reason])
+            .sort(),
+          [
+            ['accepted', ''],
+            ['declined', 'not ours'],
+          ].sort(),
         );
         assert.match(await evaluate(`${gaps}.textContent`), /gamma: no local clone/);
-        await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Gap review');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
