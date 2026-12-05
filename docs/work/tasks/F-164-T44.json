@@ -2,7 +2,7 @@
   "version": 1,
   "id": "F-164-T44",
   "parent": "F-164",
-  "title": "Drag a card to a new place in Graph, Matrix, Tree and List",
+  "title": "Drag a card to a new place in Graph, Kanban, Tree and List",
   "goal": "Reorder by dragging, as the owner expects",
   "status": "planned",
   "acceptance": [

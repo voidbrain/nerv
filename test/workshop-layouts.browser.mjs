@@ -1,5 +1,5 @@
 // @ts-check
-// F-164-T29: the layout switch on the Workshop graph in Chrome (run `npm run build` first): Tree, Matrix and Treemap,
+// F-164-T29: the layout switch on the Workshop graph in Chrome (run `npm run build` first): Tree, Kanban (was Matrix) and Treemap,
 // the choice remembered on this device; the matrix by area or project and by state or the Kanban preset (a running
 // coding job is In progress, an open PR In PR), with flow and dependency lines; the treemap's projects, areas and
 // records, a step's lineage highlighted when it is focused; axe clean in each; phone width. Neutral invented data.
@@ -103,7 +103,7 @@ test(
           'true',
         );
 
-        // Matrix, Kanban preset: the running job is In progress, the open PR In PR, the rest Planned.
+        // Kanban, Stages preset: the running job is In progress, the open PR In PR, the rest Planned.
         await evaluate(click('[data-testid="wg-layout-matrix"]'));
         await until(`!!document.querySelector('[data-testid="wg-matrix-cols"]')`, 10000);
         await evaluate(pick('[data-testid="wg-matrix-cols"]', 'kanban'));
