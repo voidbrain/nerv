@@ -12,7 +12,8 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexHealth } from '../src/runtime-tools.ts';
-import { readHealthAnswer } from '../src/workshop-health.ts';
+import { readHealthAnswer, summaryRows } from '../src/workshop-health.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
 
 const TOOL = {
   name: 'project_health',
@@ -148,5 +149,29 @@ describe('F-166-T02 the join: the Summary tab reads every repository through pro
     } finally {
       await close();
     }
+  });
+});
+
+describe('F-166-T02 summary rows join health, runway and the graph per project', () => {
+  it('names each project by its label, counts its open and owner steps and its agent runway', () => {
+    const node = (id: string, state: string, ownerKind: string | null = null) =>
+      ({ id, repo: id.split(':')[0], state, ownerKind }) as unknown as WorkGraphNode;
+    const rows = summaryRows(
+      PROJECTS,
+      [{ repo: 'beta', agentHours: 3.5, atLeast: true, unestimated: [], blocks: [], unblockOwnerHours: 0 }],
+      [
+        node('beta:F-001-T01', 'available'),
+        node('beta:F-001-T02', 'locked', 'decision'),
+        node('beta:F-001-T03', 'done'),
+      ],
+      [{ id: 'beta', emoji: '🅱️', label: 'Beta' }],
+    );
+    assert.deepEqual(
+      rows.map((r) => [r.repo, r.label, r.emoji, r.openSteps, r.ownerSteps, r.agentHours, r.atLeast, r.overdue]),
+      [
+        ['beta', 'Beta', '🅱️', 2, 1, 3.5, true, 1],
+        ['gamma', 'Gamma', null, 0, 0, null, false, 0],
+      ],
+    );
   });
 });
