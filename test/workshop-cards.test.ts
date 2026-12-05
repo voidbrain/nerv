@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readWorkGraphAnswer, type WorkGraphNodeState } from '../src/live-index.ts';
-import { repoMark, startsAfter, toVerify } from '../src/workshop-cards.ts';
+import { repoMark, slackOf, startsAfter, toVerify } from '../src/workshop-cards.ts';
 import { kanbanColumn } from '../web/src/work-graph-layout.ts';
 
 describe('F-164-T34 repository marks on cards', () => {
@@ -102,5 +102,20 @@ describe('F-164-T59 steps that only wait for verification', () => {
       'pr',
     );
     assert.equal(kanbanColumn(step('planned'), new Set()), 'planned');
+  });
+});
+
+// F-164-T77 (owner 2026-12-05, "(slack gone?)"): a card says how long the step can wait, or that it is on the critical
+// path, from work_graph's node.slack and onCriticalPath.
+describe('F-164-T77 slack on the card', () => {
+  const node = (n: Record<string, unknown>) =>
+    readWorkGraphAnswer({ version: 1, nodes: [{ id: 'alpha:F-001-T02', repo: 'alpha', ...n }], edges: [] }).nodes[0]!;
+
+  it('a step off the critical path can wait its slack; one on it, or with no slack, is critical; done or unknown shows nothing', () => {
+    assert.deepEqual(slackOf(node({ state: 'available', slack: 10 })), { critical: false, hours: 10 });
+    assert.deepEqual(slackOf(node({ state: 'locked', slack: 4, onCriticalPath: true })), { critical: true });
+    assert.deepEqual(slackOf(node({ state: 'locked', slack: 0 })), { critical: true });
+    assert.equal(slackOf(node({ state: 'done', slack: 3 })), null);
+    assert.equal(slackOf(node({ state: 'available' })), null);
   });
 });
