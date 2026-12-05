@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-164-T74",
+  "parent": "F-164",
+  "title": "Treemap colours: by project or by first-level area, with a switch",
+  "goal": "Read the treemap at a glance",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"heatmap, maybe can be colored? per project or per internal first level? switch areas and task type?\" (assumption: the Treemap layout; the owner said heatmap)",
+    "Boxes are coloured by a switch: Project, Area (the first level inside a project) or Category (the step's task type); a small legend names each colour; colours from the STYLE-GUIDE chart palette tokens, distinguishable in light and dark, never colour alone (the name stays in the box)",
+    "Remembered on this device; Italian and English; axe contrast; tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-230-T01",
+  "parent": "B-230",
+  "title": "Kanban: steps to verify sit in the Available column",
+  "goal": "Each step in the column its state says",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"kanban, to verify elements in the available col.\"",
+    "With columns by State, an implemented step (to verify, F-164-T59) shows in a To verify column, never Available, unless Hide to verify hides it; the Kanban preset already does this (kanbanColumn)",
+    "A failing unit test first (layout by State with an implemented step), then a browser check"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-230.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
