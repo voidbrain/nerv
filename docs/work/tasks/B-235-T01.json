@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-235-T01",
+  "parent": "B-235",
+  "title": "The Workshop fills the window in every theme; the page never scrolls",
+  "goal": "The F-164-T68 layout holds in the Simple theme too",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, with a screenshot: \"page scrollable, on \\\"simple view\\\" background\"",
+    "In every theme (simple, eva, base, plain) and in light and dark, the Workshop page height equals the window: document scrollHeight equals the viewport height, only the panels scroll, no page background shows below the Workshop",
+    "A failing browser test committed first that loops over the themes (extend the F-164-T68 test); axe clean; phone width keeps its own layout"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-235.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

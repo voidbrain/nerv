@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-234-T01",
+  "parent": "B-234",
+  "title": "Filter menus: names and descriptions on their own lines, area names, no overlap",
+  "goal": "The Workshop filter menus are readable",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, with a screenshot of the open Area filter: \"issues on rich ui selects\"",
+    "Every Workshop filter menu (Project, Lane, Area, Goal): each option shows its name, then its description on the next line; rows grow with wrapped text and never overlap; names use the body text colour (only disabled options are muted); Area options show the area name with the ID only as a fallback",
+    "Find the cause first (NERV styles leaking into the menu, or bricks listbox); a bricks cause is fixed in bricks first with its own B- step, then adopted here",
+    "A failing browser test committed first (option boxes do not overlap; extend the filter test); axe clean; phone width"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/B-234.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
