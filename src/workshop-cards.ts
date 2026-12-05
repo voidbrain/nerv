@@ -94,3 +94,16 @@ export function depStatus(node: { state: string; status?: string; ownerKind: str
   if (node.ownerKind) return 'owner';
   return node.state === 'available' ? 'ready' : node.state === 'blocked' ? 'blocked' : 'waiting';
 }
+
+/** F-164-T40: the theme tokens the areas take in turn (the cards' leading edge and the areas panel's legend). */
+export const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'] as const;
+
+/** F-164-T40: each area's token, in the order the areas first appear in the queue (`order`, node IDs). */
+export function areaTokens(
+  order: readonly string[],
+  nodes: readonly { id: string; areas: readonly string[] }[],
+): Map<string, string> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const seen = [...new Set(order.flatMap((id) => byId.get(id)?.areas ?? []))];
+  return new Map(seen.map((a, i) => [a, AREA_TOKENS[i % AREA_TOKENS.length]!]));
+}
