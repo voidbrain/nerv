@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-166-T11",
+  "parent": "F-166",
+  "title": "Summary shows each project's Bricks version beside its harness version",
+  "goal": "Bricks drift is visible",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"they show harness v. they should also show bricks v.\"",
+    "Per project the @voidbrain/bricks version it depends on (package.json, none when it does not use Bricks), with the newest Bricks release and a mark when behind; served by the live index (project_health) as the harness version is: a coordinator request (recorded there) unless the index already serves package versions",
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

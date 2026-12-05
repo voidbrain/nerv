@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "Counters: total, filtered and selected steps with their hours",
   "goal": "Know how much is on screen",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"do we plan counter for total / filtered / selected items / hours in workshop?\" (not planned before: F-164-T36 keeps the solution numbers, F-164-T13 selects but counts nothing)",
     "One line in the Workshop toolbar: total steps and hours, then those the filters and area pick leave, then the selection when there is one (e.g. \"841 · 1,920 h — shown 120 · 310 h — selected 3 · 7.5 h\"); it updates with every filter, area pick and selection; hours are remaining hours; Italian and English",
     "Bricks first: the counter line uses a Bricks component (a new one becomes a bricks step first); the logic is a framework-free function with unit tests; a browser test across filter, area pick and selection",
-    "2026-12-05 (F-164-T59): steps to verify (src/workshop-cards.ts toVerify) are counted apart, never as work to start"
+    "2026-12-05 (F-164-T59): steps to verify (src/workshop-cards.ts toVerify) are counted apart, never as work to start",
+    "2026-12-05, implemented: a counter line under the Workshop toolbar, in bricks bx-tag chips (no new Bricks component needed): open steps and remaining hours in the whole graph, then shown (what the filters, the folded tail and a picked area leave), then selected; steps to verify are counted apart in each chip, done steps never; it follows every filter, area pick and selection; Italian and English (src/workshop-counts.ts, unit-tested). Assumption, cheap to undo: until F-164-T13 builds multi-selection, the selection is the step open in the task panel. Tests: test/workshop-counts.test.ts and test/workshop-counts.browser.mjs (filter, area pick, selection, axe; Italian and English), committed failing first"
   ],
   "dependsOn": [],
   "resources": [
