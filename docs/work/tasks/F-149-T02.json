@@ -4,11 +4,12 @@
   "parent": "F-149",
   "title": "Agent check: look at the charts on the live index card",
   "goal": "The owner confirms the charts read right",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "F-149-T01 writes the page with the chat text to send and what each chart should show, and sets it as ownerLink",
     "The owner's result is recorded in F-149",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-05, done by the agent in Chrome on a development NERV built from main 411a506f (throwaway home, test session on 127.0.0.1:4399) reading the real live index: the Charts tab draws Records by state as a donut (338: available 309, blocked 1, locked 18, done 10) and Steps by repository and state as stacked columns for the 8 repositories (1,057 steps, NERV 594), each with its data table matching the drawn figures; Merged PRs over time shows its note that the coordinator does not serve it yet; checked in dark and light (screenshots in the session). Observation, not a defect: on a linear scale NERV's column dwarfs the other seven, whose exact numbers stay readable in the labels and the table"
   ],
   "dependsOn": [
     "F-149-T01"
@@ -34,12 +35,15 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement. Closed 2026-12-05 by the agent check in Chrome.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0,
+    "actualAgentHours": 0.5,
+    "actualSource": "stated"
   },
   "prs": [
     {
