@@ -538,7 +538,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     </nerv-panel>
   `,
   styles: `
-    /* F-164-T68: on the Workshop page of a wide screen the card fills the height the page leaves; what is not the
+    /* On the Workshop page of a wide screen the card fills the height the page leaves; what is not the
        steps view keeps its height, the side column and the steps share the rest and scroll inside themselves, and
        another tab scrolls inside the card. */
     @media (min-width: 641px) {

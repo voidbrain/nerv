@@ -175,7 +175,7 @@ const ACCENT_KEY = {
       font-family: system-ui, sans-serif;
       padding: 16px;
     }
-    /* F-164-T68: on a wide screen the Workshop page is the window's height and never scrolls; its card takes the
+    /* On a wide screen the Workshop page is the window's height and never scrolls; its card takes the
        height the header leaves, and its panels scroll inside themselves. The phone keeps one scrolling column. */
     @media (min-width: 641px) {
       :host(.ws) {

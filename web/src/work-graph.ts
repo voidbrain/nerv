@@ -806,7 +806,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       gap: 10px;
       margin-top: 8px;
     }
-    /* F-164-T68: on a wide screen a filling view takes all the height its host is given and scrolls inside itself. */
+    /* On a wide screen a filling view takes all the height its host is given and scrolls inside itself. */
     @media (min-width: 641px) {
       :host(.fill) {
         display: flex;
