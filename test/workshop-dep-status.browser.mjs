@@ -45,11 +45,18 @@ for (const [language, words] of /** @type {const} */ ([
         step('alpha:F-001-T02', {
           state: 'locked',
           dependsOn: ['alpha:F-001-T01'],
-          prs: [{ number: 4, state: 'open', ci: 'pending' }],
+          unlocks: ['beta:F-010-T01'],
         }),
-        step('beta:F-010-T01', { remainingHours: 4 }),
+        step('beta:F-010-T01', {
+          state: 'locked',
+          remainingHours: 4,
+          dependsOn: ['alpha:F-001-T02', 'alpha:F-000-T09'],
+        }),
       ],
-      edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false }],
+      edges: [
+        { from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false },
+        { from: 'alpha:F-001-T02', to: 'beta:F-010-T01', crossRepo: true },
+      ],
       repos: [
         { id: 'alpha', emoji: '🚦', label: 'Alpha' },
         { id: 'beta', emoji: null, label: 'Beta' },
