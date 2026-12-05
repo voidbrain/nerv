@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-164-T67",
+  "parent": "F-164",
+  "title": "Narrower, taller cards: more columns, titles on three lines",
+  "goal": "More steps per screen, fewer cut titles",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"with cards less witdh and more heigh would space be optimized?\" (screenshot: 300 px cards, three columns, titles cut at two lines)",
+    "Cards about 220 px wide, the title on up to three lines, smaller gaps: four columns where three fit today",
+    "A browser test measures cards per row at 1440 px before and after and that a typical title is not cut; axe clean; Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
