@@ -225,6 +225,11 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${mark}?.textContent.includes(${JSON.stringify(words.accepted)})`, 10000);
         assert.match(await evaluate(`${mark}.textContent`), /Invented note/);
         await until(`${count} === ${JSON.stringify(words.none)}`, 10000);
+        // The card scrolls inside itself on a wide screen and focus went back to Open result further down; axe cannot
+        // decide the contrast of text the scroll edge cuts, so it reads the tab from its top, as the other Summary tests do.
+        await evaluate(
+          `document.querySelectorAll('nerv-live-index-card nerv-panel').forEach((p) => (p.scrollTop = 0))`,
+        );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
@@ -233,6 +238,12 @@ for (const [language, words] of /** @type {const} */ ([
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
+        // The charts redraw for the new width; axe reads them once they hold still.
+        const drawn = `[...document.querySelectorAll('nerv-live-index-card svg')].map((g) => g.innerHTML).join('')`;
+        for (let last = '', now = await evaluate(drawn); now !== last; now = await evaluate(drawn)) {
+          last = now;
+          await new Promise((r) => setTimeout(r, 300));
+        }
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
         assert.deepEqual(errors, [], 'no page errors');
       });
