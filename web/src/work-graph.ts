@@ -262,16 +262,10 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                   [attr.aria-haspopup]="'dialog'"
                   (click)="openNode(n.id, $event)"
                 >
-                  @if (repoMark(graph().repos, n.repo); as r) {
-                    <span class="wg-list-project">
-                      @if (r.mark !== r.name) {
-                        <span aria-hidden="true">{{ r.mark }}</span>
-                      }
-                      {{ r.name }}</span
-                    >
-                  }
+                  @let r = repoMark(graph().repos, n.repo);
+                  <span class="wg-list-icon" aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span>
+                  <span class="wg-list-project">{{ r?.name ?? n.repo }}</span>
                   <span class="wg-node-id">{{ n.stepId }}</span>
-                  <span class="wg-list-record">{{ recordIdOf(n) }}</span>
                   <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
                   <span class="wg-node-title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ n.area }}</span>
@@ -933,10 +927,11 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       display: grid;
       gap: 6px;
     }
+    /* F-164-T76: each part in its own column, the same width on every row. */
     .wg-list-row {
       width: 100%;
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: 1.5em 7em 7.5em 4.5em minmax(0, 1fr) 9em 3.5em;
       align-items: baseline;
       gap: 4px 10px;
       text-align: left;
@@ -950,14 +945,42 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       cursor: pointer;
     }
     .wg-list-row .wg-node-title {
-      flex: 1 1 16em;
       min-width: 0;
+    }
+    .wg-list-row .wg-node-meta {
+      text-align: end;
+    }
+    /* On the phone icon, step ID and title on the first line; project, kind, area and hours on the second. */
+    @media (max-width: 640px) {
+      .wg-list-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .wg-list-row > * {
+        order: 1;
+      }
+      .wg-list-row > .wg-list-icon,
+      .wg-list-row > .wg-node-id,
+      .wg-list-row > .wg-node-title {
+        order: 0;
+      }
+      .wg-list-row > .wg-list-icon {
+        flex: none;
+        width: 1.5em;
+      }
+      .wg-list-row > .wg-node-id {
+        flex: none;
+        width: 7.5em;
+      }
+      .wg-list-row > .wg-node-title {
+        flex: 1 1 calc(100% - 9em - 20px);
+      }
     }
     .wg-list-project,
     .wg-list-kind {
       font-weight: 700;
     }
-    .wg-list-record,
     .wg-list-area {
       color: var(--muted);
     }
@@ -2266,10 +2289,6 @@ export class WorkGraphView {
   protected kindWord(kind: string): string {
     const t = this.t();
     return kind === 'decision' ? t.liDecision : kind === 'both' ? t.liBoth : t.liProcedure;
-  }
-
-  protected recordIdOf(n: { parent: string | null }): string {
-    return (n.parent ?? '').slice((n.parent ?? '').indexOf(':') + 1);
   }
 
   protected closePanel(): void {

@@ -129,9 +129,16 @@ test(
           assert.ok(first.includes(part), `${part} in "${first}"`);
         assert.match(await evaluate(`${rows}[1].textContent`), /Do[\s\S]*docs[\s\S]*0\.5 h/);
         assert.equal(await evaluate(`document.querySelectorAll('nerv-work-graph .wg-list-record').length`), 0);
-        const columns = ['.wg-list-icon', '.wg-list-project', '.wg-node-id', '.wg-list-kind', '.wg-node-title', '.wg-list-area', '.wg-node-meta'];
-        const lefts = (sel) =>
-          `${rows}.map((r) => Math.round(r.querySelector('${sel}').getBoundingClientRect().left))`;
+        const columns = [
+          '.wg-list-icon',
+          '.wg-list-project',
+          '.wg-node-id',
+          '.wg-list-kind',
+          '.wg-node-title',
+          '.wg-list-area',
+          '.wg-node-meta',
+        ];
+        const lefts = (sel) => `${rows}.map((r) => Math.round(r.querySelector('${sel}').getBoundingClientRect().left))`;
         for (const sel of columns) {
           const at = await evaluate(lefts(sel));
           assert.equal(new Set(at).size, 1, `${sel} starts at the same place on every row: ${at}`);
@@ -172,11 +179,18 @@ test(
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
-        const tops = await evaluate(
-          `(() => { const r = ${rows}[0]; const top = (sel) => Math.round(r.querySelector(sel).getBoundingClientRect().top); return ['.wg-list-icon', '.wg-node-id', '.wg-node-title', '.wg-list-kind', '.wg-node-meta'].map(top); })()`,
+        // Lines by vertical extent: the first three overlap the step ID's line, the rest start below it.
+        const lines = await evaluate(
+          `(() => { const r = ${rows}[0]; const box = (sel) => { const b = r.querySelector(sel).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }; return ['.wg-list-icon', '.wg-node-id', '.wg-node-title', '.wg-list-kind', '.wg-node-meta'].map(box); })()`,
         );
-        assert.equal(new Set(tops.slice(0, 3)).size, 1, `icon, step ID and title on the first line: ${tops}`);
-        assert.ok(tops[3] > tops[0] && tops[4] > tops[0], `the rest on a second line: ${tops}`);
+        const [, id] = lines;
+        for (const [top, bottom] of lines.slice(0, 3))
+          assert.ok(
+            top < id[1] && bottom > id[0],
+            `icon, step ID and title on the first line: ${JSON.stringify(lines)}`,
+          );
+        for (const [top] of lines.slice(3))
+          assert.ok(top >= id[1], `the rest on a second line: ${JSON.stringify(lines)}`);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
         assert.deepEqual(errors, [], 'no page errors');
       });
