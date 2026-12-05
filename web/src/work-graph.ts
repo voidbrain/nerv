@@ -16,6 +16,7 @@ import {
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
 import {
+  columnsFor,
   highlightRoles,
   lineRole,
   recordDocOf,
@@ -1410,7 +1411,8 @@ export class WorkGraphView {
   /** B-217: the part of the stage the line canvas covers (what can be seen plus a margin), never the whole stage. */
   protected readonly seen = signal<Seen>({ x: 0, y: 0, width: 0, height: 0 });
   /** F-164-T28: as many cards side by side as the canvas has room for (300 px each, 40 px apart). */
-  private readonly columns = signal(4);
+  /** F-164-T17: cards per row from the canvas width at the current zoom; one on the phone. */
+  private readonly columns = computed(() => columnsFor(this.wrapWidth(), this.zoom()));
   private readonly wrapWidth = signal(1200);
   private readonly viewBox = viewChild<ElementRef<HTMLElement>>('view');
   /** F-164-T30: the view's height when it fills the window: from its top to the window's bottom, at least 320 px. */
@@ -1507,7 +1509,6 @@ export class WorkGraphView {
       const el = this.wrap()?.nativeElement;
       if (!el || typeof ResizeObserver !== 'function') return;
       const watch = new ResizeObserver(() => {
-        this.columns.set(Math.max(1, Math.floor((el.clientWidth - 32 + 40) / 340)));
         this.wrapWidth.set(el.clientWidth);
       });
       watch.observe(el);
