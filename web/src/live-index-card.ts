@@ -118,6 +118,17 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           type="button"
           role="tab"
           class="tab-btn"
+          [class.active]="tab() === 'todo'"
+          [attr.aria-selected]="tab() === 'todo'"
+          data-testid="li-tab-todo"
+          (click)="switchTab('todo')"
+        >
+          {{ t().liTabTodo }} ({{ todoTotal() }})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
           [class.active]="tab() === 'order'"
           [attr.aria-selected]="tab() === 'order'"
           data-testid="li-tab-order"
@@ -149,7 +160,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
         </button>
       </div>
 
-      @if (tab() === 'graph') {
+      @if (tab() === 'graph' || tab() === 'todo') {
         <div role="status" aria-live="polite" data-testid="wg-status">
           @switch (graphView()?.state) {
             @case (undefined) {
@@ -276,6 +287,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
               [query]="searchFound()?.query ?? ''"
               [running]="runningSteps()"
               [fill]="true"
+              [todo]="tab() === 'todo'"
             />
           </div>
           <nerv-live-index-search-outside
@@ -702,9 +714,14 @@ export class LiveIndexCard implements OnInit {
   protected readonly t = inject(Language).t;
   protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
-  protected readonly tab = signal<'graph' | 'order' | 'charts' | 'summary'>('graph');
+  protected readonly tab = signal<'graph' | 'todo' | 'order' | 'charts' | 'summary'>('graph');
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
+  /** F-164-T52: the Your turn tab's count: every open step marked for the owner. */
+  protected readonly todoTotal = computed(() => {
+    const v = this.graphView();
+    return v?.state === 'ready' ? v.graph.nodes.filter((n) => n.ownerKind && n.state !== 'done').length : 0;
+  });
   protected readonly orderView = signal<SolutionOrderView | null>(null);
   protected readonly orderProblem = signal('');
   protected readonly orderReading = signal(false);
@@ -919,8 +936,9 @@ export class LiveIndexCard implements OnInit {
     if (this.page()) this.switchTab('graph');
   }
 
-  protected switchTab(next: 'graph' | 'order' | 'charts' | 'summary'): void {
+  protected switchTab(next: 'graph' | 'todo' | 'order' | 'charts' | 'summary'): void {
     this.tab.set(next);
+    if (next === 'todo') next = 'graph';
     if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
     if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
     if (next === 'graph' && !this.areasView()) void this.readAreas();
@@ -1001,8 +1019,9 @@ export class LiveIndexCard implements OnInit {
   protected async refresh(force = true): Promise<void> {
     await this.read();
     if (!this.page()) return;
-    if (this.tab() === 'graph' || this.tab() === 'charts') await this.readGraph();
-    if (this.tab() === 'graph') await this.readAreas();
+    const graphTab = this.tab() === 'graph' || this.tab() === 'todo';
+    if (graphTab || this.tab() === 'charts') await this.readGraph();
+    if (graphTab) await this.readAreas();
     if (this.tab() === 'summary') await Promise.all([this.readHealth(), this.readGraph(), this.readRunway()]);
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
