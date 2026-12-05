@@ -4,11 +4,12 @@
   "parent": "B-220",
   "title": "Find why Workshop cards place the meta line 2 px apart on macOS, and fix it",
   "goal": "Every Workshop card shows its meta line at one offset on every platform",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Test first: the existing F-160 browser assertion (test/work-graph.browser.mjs:388) already fails on macOS; find whether the layout or the measurement differs",
     "Fix the layout if cards really differ (STYLE-GUIDE tokens only), or measure without platform rounding while still failing when a meta line moves",
-    "The browser test passes on the owner's Mac and in CI"
+    "The browser test passes on the owner's Mac and in CI",
+    "2026-12-05, implemented: the layout differed. On macOS the 🧪 project mark (Apple Color Emoji) made its card's top line 20 px tall against 15 px for a text mark, so that card's top line contents sat 2.5 px lower. .wg-repo now sets line-height 1.25, so every top line is 15 px. Test: test/work-graph.browser.mjs gained a top-line height assertion, committed failing first; the meta line assertion passes on the owner's Mac"
   ],
   "resources": [
     "web/src/work-graph.ts",
@@ -40,7 +41,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": PRN,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
