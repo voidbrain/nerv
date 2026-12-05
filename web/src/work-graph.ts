@@ -660,6 +660,20 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               <span class="wg-doc-file">{{ sel.source.file }}</span>
             </p>
           }
+          @if (sel.ownerKind && sel.state !== 'done') {
+            <section class="wg-explain" [attr.aria-label]="t().wgExplain">
+              <button type="button" class="wg-btn" data-testid="wg-explain" (click)="explain(sel.id)">
+                {{ t().wgExplain }}
+              </button>
+              <p class="wg-explain-state" role="status" aria-live="polite" data-testid="wg-explain-state">
+                {{ explainState() }}
+              </p>
+              @if (explainText()) {
+                <p class="wg-explain-label">{{ t().wgExplainModel }}</p>
+                <p class="wg-explain-text" data-testid="wg-explain-text">{{ explainText() }}</p>
+              }
+            </section>
+          }
           @if (sel.kind === 'step') {
             <nerv-step-note
               [note]="notes().get(sel.id) ?? ''"
@@ -933,6 +947,28 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       text-decoration: underline;
       text-decoration-color: var(--accent);
       text-decoration-thickness: 2px;
+    }
+    .wg-explain {
+      display: grid;
+      gap: 4px;
+      margin: 10px 0;
+    }
+    .wg-explain .wg-btn {
+      justify-self: start;
+    }
+    .wg-explain-state,
+    .wg-explain-label {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .wg-explain-text {
+      margin: 0;
+      padding: 6px 8px;
+      border-left: 3px solid var(--accent);
+      background: var(--panel2);
+      color: var(--text);
+      white-space: pre-wrap;
     }
     .wg-node.outside .wg-node-title,
     .wg-node.outside .wg-node-id,
@@ -1796,6 +1832,26 @@ export class WorkGraphView {
     }
   }
 
+  /** F-169-T06: Explain's answer for the open step, marked as model text, or why there is none. */
+  protected readonly explainText = signal('');
+  protected readonly explainState = signal('');
+  protected async explain(ref: string): Promise<void> {
+    const t = this.t();
+    this.explainText.set('');
+    this.explainState.set(t.wgExplaining);
+    try {
+      const r = (await this.session.request('live-index/explain', {
+        method: 'POST',
+        body: JSON.stringify({ ref, language: this.language.lang() }),
+      })) as { state: 'ready'; text: string } | { state: 'failed'; reason: string };
+      if (this.selectedId() !== ref) return;
+      this.explainState.set(r.state === 'ready' ? '' : r.reason);
+      this.explainText.set(r.state === 'ready' ? r.text : '');
+    } catch (e) {
+      if (this.selectedId() === ref) this.explainState.set(e instanceof Error ? e.message : t.wgExplainFailed);
+    }
+  }
+
   /** F-169-T04: sending every note into its step's record: one PR per repository, behind the owner's Orange card. */
   protected readonly noteCommit = signal('');
   protected async commitNotes(): Promise<void> {
@@ -1854,6 +1910,8 @@ export class WorkGraphView {
     if (!node) return;
     this.selectedId.set(id);
     this.ownerLink.set('');
+    this.explainText.set('');
+    this.explainState.set('');
     if (node.ownerKind) void this.readOwnerLink(id);
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
