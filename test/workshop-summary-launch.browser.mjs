@@ -26,6 +26,8 @@ for (const [language, words] of /** @type {const} */ ([
       kind: 'Maintenance',
       result: 'Open result',
       close: 'Close',
+      launch: 'Launch',
+      proposed: 'Proposed',
     },
   ],
   [
@@ -37,6 +39,8 @@ for (const [language, words] of /** @type {const} */ ([
       kind: 'Manutenzione',
       result: 'Apri risultato',
       close: 'Chiudi',
+      launch: 'Avvia',
+      proposed: 'Proposto',
     },
   ],
 ])) {
@@ -146,7 +150,10 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(await evaluate(`${launch}.length`), 2, 'each review with a known procedure has Launch');
         assert.equal(await evaluate(`${launch}[0].textContent.trim()`), words.launch);
         await evaluate(`${launch}[0].click()`);
-        await until(`!!${card('alpha')}.querySelector('[data-testid="li-summary-launched"]')`, 10000);
+        await until(
+          `${card('alpha')}.querySelector('[data-testid="li-summary-launched"]')?.textContent.includes(${JSON.stringify(words.proposed)})`,
+          10000,
+        );
         assert.match(
           await evaluate(`${card('alpha')}.querySelector('[data-testid="li-summary-launched"]').textContent`),
           new RegExp(words.proposed),
