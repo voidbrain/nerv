@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-169-T09",
+  "parent": "F-169",
+  "title": "A compact Workshop header: search and chips on one line, less empty space",
+  "goal": "More of the window for the work",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, with a screenshot of the Workshop header: \"large window, there is space for search and chips in same line\", \"maybe we can compact some space here too\"",
+    "On a wide window the search box and its scope chips share one line (the box takes the free width, no label line above it: the placeholder and an accessible label name it); the tabs, the Project · Lane · Area · Goal filters and the flagged-gaps line sit closer, with the gaps from the STYLE-GUIDE spacing scale, so the steps start well above where they do today; on the phone the box and the chips wrap to two lines; the STYLE-GUIDE Workshop lines are updated",
+    "A browser test: at 1440 px the box and the chips have the same top, and the steps view starts higher than before (a measured bound); at 390 px nothing scrolls sideways; Italian and English; axe clean; tests committed failing first"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-169.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

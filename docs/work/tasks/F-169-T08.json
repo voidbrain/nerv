@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-169-T08",
+  "parent": "F-169",
+  "title": "The search box shows only on the tabs it acts on",
+  "goal": "No control that does nothing",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"is search useful in summary?\": no: it filters Steps (and Your turn); in Charts and Summary it does nothing",
+    "The search box and its scope chips show on Steps and Your turn only; a query is kept when the owner comes back; or, if the owner prefers, Summary filters its projects by the query (decide in the PR, cheap to change)",
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-169.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

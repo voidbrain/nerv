@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-166-T09",
+  "parent": "F-166",
+  "title": "Reviews named by what they do",
+  "goal": "The owner knows what each review is for",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"find skills, save tokens.. something more explicit\"",
+    "Each review kind gets a plain name and one line on what it looks for, e.g. Token: \"Save tokens: where agent sessions spend more than they need\"; Skills: \"Find skills: repeated work worth a shared skill\"; Audit, Maintenance, Architecture likewise; Italian and English",
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

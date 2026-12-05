@@ -22,7 +22,8 @@ import {
   recordDocOf,
   resolveDocLink,
   seenWindow,
-  stackTail,
+  windowSteps,
+  type WindowBlock,
   type HighlightMode,
   type Seen,
 } from './work-graph-layout.ts';
@@ -48,6 +49,8 @@ import {
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
 import { repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
+import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
+import { BxTag } from '@voidbrain/bricks/components';
 import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
@@ -92,6 +95,17 @@ function readLayoutChoice(): LayoutChoice {
 }
 
 const LINES_KEY = 'nerv.workshop.lines';
+/** F-164-T21: where the window of steps stands, remembered on this device. */
+const WINDOW_KEY = 'nerv.workshop.window';
+function readWindowStart(): number {
+  try {
+    const n = Number(localStorage.getItem(WINDOW_KEY));
+    return Number.isInteger(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
 const VERIFY_KEY = 'nerv.workshop.hideVerify';
 function readHideVerify(): boolean {
   try {
@@ -116,7 +130,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
 
 @Component({
   selector: 'nerv-work-graph',
-  imports: [StepNote],
+  imports: [StepNote, BxTag],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -146,7 +160,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           </button>
         </div>
         <div class="wg-group" role="group" [attr.aria-label]="t().wgViews">
-          <button type="button" class="wg-btn" data-testid="wg-collapse-all" (click)="setViews({ expanded: false })">
+          <button type="button" class="wg-btn" data-testid="wg-collapse-all" (click)="collapseAll()">
             {{ t().wgCollapseAll }}
           </button>
           <button type="button" class="wg-btn" data-testid="wg-expand-all" (click)="setViews({ expanded: true })">
@@ -209,6 +223,14 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           }
         </span>
       </div>
+      <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
+        @let c = counts();
+        <bx-tag>{{ countText(t().wgCountAll, c.total) }}</bx-tag>
+        <bx-tag>{{ countText(t().wgCountShown, c.shown) }}</bx-tag>
+        @if (c.selected; as sel) {
+          <bx-tag>{{ countText(t().wgCountSelected, sel) }}</bx-tag>
+        }
+      </p>
       }
 
       <div
@@ -344,6 +366,28 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           </ul>
         </div>
       } @else {
+        @if (shown().total > windowSize && !views().expanded) {
+          <div class="wg-window" role="group" [attr.aria-label]="t().wgWindow">
+            <button type="button" class="wg-btn" data-testid="wg-window-prev" [disabled]="shown().from === 1" (click)="moveWindow(-1)">
+              {{ t().wgPrev }}
+            </button>
+            <span data-testid="wg-window-pos" aria-live="polite">{{ windowText() }}</span>
+            <button
+              type="button"
+              class="wg-btn"
+              data-testid="wg-window-next"
+              [disabled]="shown().to === shown().total"
+              (click)="moveWindow(1)"
+            >
+              {{ t().wgNext }}
+            </button>
+          </div>
+        }
+        @if (shown().before; as b) {
+          <button type="button" class="wg-btn wg-stack" data-testid="wg-stack-before" aria-expanded="false" (click)="openBlock('before')">
+            {{ blockText(t().wgStackBefore, b) }}
+          </button>
+        }
           <div class="wg-legend" data-testid="wg-legend">
             <span class="wg-group" role="group" [attr.aria-label]="t().wgLayout">
               @for (k of layoutKinds; track k) {
@@ -545,15 +589,15 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             </div>
             </div>
           </div>
-          @if (shown().stack; as st) {
+          @if (shown().after; as a) {
             <button
               type="button"
               class="wg-btn wg-stack"
               data-testid="wg-stack"
               aria-expanded="false"
-              (click)="setViews({ expanded: true })"
+              (click)="openBlock('after')"
             >
-              {{ stackText(st.count, st.hours) }}
+              {{ blockText(t().wgStack, a) }}
             </button>
           }
       }
@@ -713,6 +757,15 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       align-items: center;
       gap: 8px 12px;
       font-size: 12px;
+    }
+    /* The counter line under the toolbar: total, shown, selected. */
+    .wg-counts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
     }
     .wg-group {
       display: inline-flex;
@@ -998,6 +1051,14 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     }
     .wg-stack {
       justify-self: start;
+    }
+    .wg-window {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 6px;
+      font-size: 12px;
+      color: var(--muted);
     }
     .wg-node.selected {
       border-color: var(--accent);
@@ -1438,6 +1499,10 @@ export class WorkGraphView {
   });
   /** F-164: show done (off by default) and the tail stack, shared between devices through the service. */
   protected readonly views = signal<WorkshopViews>({ showDone: false, expanded: false, hideOthers: false });
+  /** F-164-T20, F-164-T21: the window of steps shown, and which of its two blocks is open. */
+  protected readonly windowSize = 10;
+  private readonly windowStart = signal(readWindowStart());
+  private readonly openBlocks = signal({ openBefore: false, openAfter: false });
   protected readonly shown = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     const nodes = (
@@ -1448,8 +1513,26 @@ export class WorkGraphView {
     const ordered = [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
-    return stackTail(ordered, { ...this.views(), head: 10 });
+    return windowSteps(ordered, {
+      ...this.views(),
+      start: this.windowStart(),
+      ...this.openBlocks(),
+      size: this.windowSize,
+    });
   });
+  /** F-164-T49: open steps and hours in the graph, in what the filters and the area pick leave, and selected. */
+  protected readonly counts = computed(() =>
+    workshopCounts(
+      this.graph().nodes,
+      this.shown().visible.filter((n) => !(this.area() && this.outside(n))),
+      this.selectedId() ? [this.selectedId()] : null,
+    ),
+  );
+  protected countText(template: string, c: Count): string {
+    const n = (x: number) => x.toLocaleString(this.language.lang() === 'it' ? 'it-IT' : 'en-US');
+    const main = template.replace('{n}', n(c.steps)).replace('{h}', n(c.hours));
+    return c.verify ? `${main} · ${this.t().wgCountVerify.replace('{n}', n(c.verify))}` : main;
+  }
   /** F-164: the focused or hovered step whose lineage is highlighted (the rest dims). */
   protected readonly focusedId = signal('');
   /** F-164-T32: what hover and focus highlight, remembered on this device. */
@@ -1757,8 +1840,31 @@ export class WorkGraphView {
     return this.shortTitle(this.graph().nodes.find((n) => n.id === id)?.title ?? '');
   }
 
-  protected stackText(count: number, hours: number): string {
-    return this.t().wgStack.replace('{count}', String(count)).replace('{hours}', String(hours));
+  protected blockText(template: string, b: WindowBlock): string {
+    return template.replace('{count}', String(b.count)).replace('{hours}', String(b.hours));
+  }
+  protected windowText(): string {
+    const w = this.shown();
+    return this.t()
+      .wgWindowPos.replace('{from}', String(w.from))
+      .replace('{to}', String(w.to))
+      .replace('{total}', String(w.total));
+  }
+  /** F-164-T21: Previous and Next move the window by its size; where it stands is remembered on this device. */
+  protected moveWindow(dir: 1 | -1): void {
+    const w = this.shown();
+    const next = Math.max(0, w.from - 1 + dir * this.windowSize);
+    this.windowStart.set(next);
+    this.openBlocks.set({ openBefore: false, openAfter: false });
+    try {
+      localStorage.setItem(WINDOW_KEY, String(next));
+    } catch {
+      // storage unavailable: the window still moves for this visit
+    }
+  }
+  /** F-164-T20: a block opens in place; the window moves on with Previous and Next. */
+  protected openBlock(which: 'before' | 'after'): void {
+    this.openBlocks.update((o) => (which === 'before' ? { ...o, openBefore: true } : { ...o, openAfter: true }));
   }
 
   private async readViews(): Promise<void> {
@@ -1858,6 +1964,11 @@ export class WorkGraphView {
   }
 
   /** Applied here at once and saved as a change, so two quick clicks never overwrite each other. */
+  /** F-164-T20: Collapse all closes every block and brings the window back. */
+  protected collapseAll(): void {
+    this.openBlocks.set({ openBefore: false, openAfter: false });
+    void this.setViews({ expanded: false });
+  }
   protected async setViews(change: Partial<WorkshopViews>): Promise<void> {
     this.views.update((v) => ({ ...v, ...change }));
     try {

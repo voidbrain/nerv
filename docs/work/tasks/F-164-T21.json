@@ -4,10 +4,11 @@
   "parent": "F-164",
   "title": "Page through the order: previous and next 10",
   "goal": "Navigate the order without showing it all",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Previous and Next move a window of 10 steps through the queue order, with the position shown (\"11–20 of 84\"); disabled at the ends; keyboard reachable; the window is remembered per viewer",
-    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
+    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
+    "2026-12-05, implemented (option A, owner 2026-12-05 in chat: \"i think a\"): Previous 10 and Next 10 move a window of 10 steps through the queue order, the position shows (\"11–20 of 25\"), each disabled at its end, both buttons; the window is remembered on this device (localStorage); hidden while Expand all is on (web/src/work-graph-layout.ts windowSteps, unit-tested). Tests: test/workshop-views.test.ts, test/workshop-window.browser.mjs (Italian and English, axe), committed failing first"
   ],
   "dependsOn": [],
   "resources": [
