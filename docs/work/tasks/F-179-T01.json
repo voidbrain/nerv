@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-179-T01",
+  "parent": "F-179",
+  "title": "An update says what entered: merged PRs and steps, at the end of the update and in the chronicle",
+  "goal": "The owner knows what an update brought, right after it and later",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"possible to add 'release notes' when nerv update? to know what entered?\"",
+    "Owner correction 2026-12-05: \"nerv update dont approve\": an update has no approval card. The lifecycle update reads the first-parent merges between the installed commit and the new one (git, no network beyond the fetch it already does) and lists each PR number, title and the backlog IDs it names, newest first: printed when the update ends, and kept in the chronicle so the dashboard shows it later (long lists folded after 10)",
+    "Words for an empty or unreadable range, never an empty card; Italian and English; tests on a fixture repository committed failing first"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-179.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1060,
+      "note": "plan"
+    }
+  ]
+}

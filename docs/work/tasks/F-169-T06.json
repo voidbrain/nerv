@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-169-T06",
+  "parent": "F-169",
+  "title": "Explain: plain words on a step that waits on the owner, and on a procedure",
+  "goal": "The owner understands a decision, check or procedure without asking an agent in chat",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, after asking an agent to explain project-harness:F-123-T02: \"maybe a 'explain' button useful in human decisions / procedures too, inside details?\"",
+    "In the task panel's details, a step that waits on the owner (decision, check, approval) and a procedure document show Explain; it asks the local model, with only the record, the step and the linked document as context, for a few plain sentences: what it is, why it waits on the owner, what each choice changes, what happens if nothing is done; shown in the panel, marked as model text, in the owner's language",
+    "Explain never decides, writes or starts anything; a failed or slow model says so in words; the answer is kept for the step until its record changes",
+    "Italian and English; tests (the prompt built from the record, the panel, a model failure) committed failing first"
+  ],
+  "dependsOn": [
+    "F-169-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "prs": [
+    {
+      "pr": 1063,
+      "note": "plan"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}
