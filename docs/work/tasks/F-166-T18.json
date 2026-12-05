@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-166-T18",
+  "parent": "F-166",
+  "title": "Decisions per finding: Accept, Decline, Inspect, and one PR for the panel",
+  "goal": "Decide each finding, not a whole result",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, on the panel mock-up: \"1 accept decline per each finding / propose or what?\", then \"ok\" to per-finding decisions with one PR per panel",
+    "A review result lists its findings, each with Accept, Decline (optional reason) and Inspect (reads the evidence only); \"Send N decisions\" sends every decision made in the panel as one PR behind one approval card (workshop-v2 §7, owner answer 14); an accepted finding becomes a proposed record and first step in the project that owns it (solution.new_record_pr or its multi-record form) and shows its PR afterwards; a declined finding does not come back while its evidence is unchanged",
+    "The Accept and Decline of a whole result (F-166-T10) are removed with their code and tests; the \"to check\" count stays and counts undecided findings; the mark turns ✓ when every finding is decided",
+    "If review results are not served with findings as separate items (id, text, evidence), record the 🚦 Coordinator or 🦺 Harness step that serves them (search first) and build on what is served",
+    "Italian and English; axe; tests committed failing first",
+    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "F-166-T14"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
