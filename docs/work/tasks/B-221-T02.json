@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-221-T02",
+  "parent": "B-221",
+  "title": "A Workshop UI change runs its browser tests in CI",
+  "goal": "A broken Workshop browser test is seen on its own PR",
+  "status": "planned",
+  "acceptance": [
+    "Find why full-suite was skipped on the Workshop UI PRs (#1052, #1050 and others) and make a change under web/src run the Workshop browser tests, or record why it does not",
+    "Test: a CI plan test shows a web/src change selects the browser tests"
+  ],
+  "resources": [
+    ".github/workflows/**",
+    "tools/**",
+    "test/**",
+    "docs/work/records/B-221.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "B-221-T01"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
