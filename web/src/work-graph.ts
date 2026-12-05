@@ -1086,8 +1086,13 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node.outside {
       border-style: dashed;
     }
+    /* On a narrow card the area position gives way first, cut with an ellipsis, so the top line stays inside the card. */
     .wg-area-pos {
-      flex: 0 0 auto;
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: var(--accent);
       font-size: 11px;
       font-weight: 700;
