@@ -102,7 +102,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       </span>
 
       @if (page()) {
-      <nerv-live-index-search (found)="onFound($event)" />
+      <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)" />
       <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
         <button
           type="button"
