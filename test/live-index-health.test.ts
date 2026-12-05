@@ -12,7 +12,13 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexHealth } from '../src/runtime-tools.ts';
-import { procedureCell, procedureColumns, readHealthAnswer, summaryRows } from '../src/workshop-health.ts';
+import {
+  bricksBehind,
+  procedureCell,
+  procedureColumns,
+  readHealthAnswer,
+  summaryRows,
+} from '../src/workshop-health.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const TOOL = {
@@ -305,5 +311,27 @@ describe('F-166-T07 the project table and the solution-wide table', () => {
     assert.deepEqual(procedureCell(alpha, 'ci'), { state: 'overdue', last: '2026-12-01' });
     assert.deepEqual(procedureCell(beta, 'ci'), { state: 'never run', last: null });
     assert.equal(procedureCell(beta, 'coverage'), null);
+  });
+});
+
+describe('F-166-T11 each project names the Bricks version it depends on', () => {
+  const project = (more: Record<string, unknown>) => ({
+    version: 1,
+    projects: [{ repo: 'alpha', harnessVersion: null, lastAudit: null, reviews: [], ...more }],
+  });
+  it('reads the version and the newest release when the index serves them, and refuses malformed ones', () => {
+    const p = readHealthAnswer(project({ bricksVersion: '^0.9.2', latestBricks: '0.10.0' })).projects[0];
+    assert.deepEqual([p.bricksVersion, p.latestBricks], ['^0.9.2', '0.10.0']);
+    assert.equal(readHealthAnswer(project({ bricksVersion: null })).projects[0].bricksVersion, null);
+    assert.equal('bricksVersion' in readHealthAnswer(project({})).projects[0], false, 'an index without it');
+    for (const bad of [{ bricksVersion: 3 }, { latestBricks: ['0.1.0'] }])
+      assert.throws(() => readHealthAnswer(project(bad)), Error);
+  });
+  it('marks a project behind when its version is older than the newest release', () => {
+    assert.equal(bricksBehind('^0.9.2', '0.10.0'), true);
+    assert.equal(bricksBehind('0.10.0', '0.10.0'), false);
+    assert.equal(bricksBehind('~1.2.3', '1.2.0'), false);
+    assert.equal(bricksBehind(null, '0.10.0'), false, 'a project without Bricks is not behind');
+    assert.equal(bricksBehind('0.9.2', null), false, 'unknown newest release');
   });
 });

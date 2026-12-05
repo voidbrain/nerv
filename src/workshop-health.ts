@@ -40,6 +40,29 @@ export interface ProjectHealth {
   reviews: Review[];
   /** F-166-T07: absent from a cache built before the index served them. */
   activities?: Activity[];
+  /** F-166-T11: the `@voidbrain/bricks` version the project depends on (null: no Bricks), and the newest release. */
+  bricksVersion?: string | null;
+  latestBricks?: string | null;
+}
+
+/** A version string the index may send, or null; refuses anything else. */
+const versionOrNull = (v: unknown): string | null => {
+  if (v === null) return null;
+  if (typeof v !== 'string') throw new Error('the index sent a malformed version');
+  return v.slice(0, 40);
+};
+
+/** F-166-T11: true when a project's Bricks version (a range like ^0.9.2 reads as 0.9.2) is older than the newest. */
+export function bricksBehind(version: string | null | undefined, latest: string | null | undefined): boolean {
+  const parts = (v: string) =>
+    v
+      .replace(/^[^\d]*/, '')
+      .split('.')
+      .map((n) => parseInt(n, 10) || 0);
+  if (!version || !latest) return false;
+  const [a, b] = [parts(version), parts(latest)];
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
 }
 
 export type LiveIndexHealthView =
@@ -82,6 +105,8 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
       throw new Error('the index sent a malformed harness version');
     return {
       ...(Array.isArray(x.activities) ? { activities: x.activities.map(readActivity) } : {}),
+      ...('bricksVersion' in x ? { bricksVersion: versionOrNull(x.bricksVersion) } : {}),
+      ...('latestBricks' in x ? { latestBricks: versionOrNull(x.latestBricks) } : {}),
       repo: x.repo,
       harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
       lastAudit: dayOrNull(x.lastAudit),

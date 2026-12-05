@@ -4,11 +4,12 @@
   "parent": "F-166",
   "title": "Summary shows each project's Bricks version beside its harness version",
   "goal": "Bricks drift is visible",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"they show harness v. they should also show bricks v.\"",
     "Per project the @voidbrain/bricks version it depends on (package.json, none when it does not use Bricks), with the newest Bricks release and a mark when behind; served by the live index (project_health) as the harness version is: a coordinator request (recorded there) unless the index already serves package versions",
-    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean",
+    "2026-12-05, NERV's part implemented: the project table has a Bricks column from project_health `projects[].bricksVersion` (the @voidbrain/bricks range in package.json or web/package.json, null when the project does not use Bricks) and `latestBricks` (the newest release), marked \"behind\" when older; it reads – until the index serves them. The live index does not serve them yet and no 🚦 Coordinator record plans it: a Coordinator session records that step (this backlog owns only NERV's side); verification waits on it"
   ],
   "resources": [
     "src/**",
