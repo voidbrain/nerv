@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-180-T01",
+  "parent": "F-180",
+  "title": "Design: two more periodic reviews: outside improvements and suitable models",
+  "goal": "The reviews the owner misses are defined before they are built",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"missing something? like the \"find interesting improvements, check others...\", \"find suitable models\"? any else?\"",
+    "docs/decisions/more-reviews.md: (1) Improvements from outside: what it reads (release notes of the tools and frameworks in use, comparable projects the owner names, Gauntlet results), how often, and that its result is proposals for the owner, never changes; (2) Suitable models: new local and cloud models that fit NERV's roles and Gauntlet packs, measured with F-155's pilot tests before any proposal; for each: owner of the procedure (Harness template for all projects, or NERV only), the result document, and how it shows in Summary (F-166-T09, T10); other candidates named with a yes or no: dependency updates (F-106 in Harness), security alerts (live index), cost per month"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-180.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "docs"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
