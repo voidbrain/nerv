@@ -504,7 +504,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       gap: 12px;
       align-items: start;
     }
-    /* F-164-T50: on a wide screen the side column stays in view as the page scrolls, and scrolls inside itself. */
+    /* On a wide screen the side column stays in view as the page scrolls, and scrolls inside itself. */
     .wg-side {
       display: grid;
       gap: 12px;
