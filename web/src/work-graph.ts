@@ -661,6 +661,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               [note]="notes().get(sel.id) ?? ''"
               (save)="saveNote(sel.id, $event)"
               (remove)="removeNote(sel.id)"
+              [count]="notes().size"
+              [commitState]="noteCommit()"
+              (commit)="commitNotes()"
             />
           }
           <section class="wg-doc" data-testid="wg-doc" [attr.aria-label]="t().wgRecord + ' ' + docFile()">
@@ -1754,6 +1757,43 @@ export class WorkGraphView {
       );
     } catch {
       /* Not removed: the next read shows what the service holds. */
+    }
+  }
+
+  /** F-169-T04: sending every note into its step's record: one PR per repository, behind the owner's Orange card. */
+  protected readonly noteCommit = signal('');
+  protected async commitNotes(): Promise<void> {
+    const t = this.t();
+    this.noteCommit.set(t.wgNotesSending);
+    try {
+      const { notes } = (await this.session.request('live-index/notes')) as {
+        notes: { ref: string; text: string; updated: string }[];
+      };
+      const request = { notes };
+      const proposal = (await this.session.request('live-index/notes/propose', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      })) as { ok: true; title: string } | { ok: false; message: string };
+      if (!proposal.ok) return void this.noteCommit.set(`${t.wgNotesFailed} ${proposal.message}`);
+      const act = (await this.session.request('actions', {
+        method: 'POST',
+        body: JSON.stringify({
+          request: proposal.title,
+          tool: 'solution.notes_pr',
+          args: request,
+          stage: 'production',
+        }),
+      })) as { outcome: string; reason?: string };
+      this.noteCommit.set(
+        act.outcome === 'approval'
+          ? t.wgNotesWaiting
+          : act.outcome === 'grant'
+            ? t.wgNotesSent
+            : `${t.wgNotesFailed} ${act.reason ?? ''}`,
+      );
+      await this.readNotes();
+    } catch (e) {
+      this.noteCommit.set(`${t.wgNotesFailed} ${e instanceof Error ? e.message : ''}`);
     }
   }
 
