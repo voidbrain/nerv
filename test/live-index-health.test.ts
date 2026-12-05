@@ -70,6 +70,29 @@ describe('F-166-T02 project_health answers are read only in the contract shape',
   });
 });
 
+describe('F-166-T06 a review names its result document', () => {
+  it('keeps a result path under docs/ and refuses any other', () => {
+    const review = (result: unknown) => ({
+      version: 1,
+      projects: [
+        {
+          repo: 'a',
+          harnessVersion: null,
+          lastAudit: null,
+          reviews: [{ kind: 'audit', last: '2026-12-01', days: 7, due: '2026-12-08', overdue: false, result }],
+        },
+      ],
+    });
+    assert.equal(
+      readHealthAnswer(review('docs/audits/2026-12-01.md')).projects[0].reviews[0].result,
+      'docs/audits/2026-12-01.md',
+    );
+    assert.equal('result' in readHealthAnswer(review(null)).projects[0].reviews[0], false);
+    for (const bad of ['../secrets.md', 'docs/../x.md', '/etc/passwd', 7])
+      assert.throws(() => readHealthAnswer(review(bad)), Error);
+  });
+});
+
 describe('F-166-T02 the join: the Summary tab reads every repository through project_health', () => {
   const roots: string[] = [];
   after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
