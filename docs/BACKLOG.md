@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 589.75 h agent + 24.75 h owner across 501 open steps of 83 features and 75 other records. 165 h of actual effort recorded on 148 steps. Generated from the task files.
+**Remaining effort:** 589.25 h agent + 24.75 h owner across 500 open steps of 83 features and 75 other records. 165.5 h of actual effort recorded on 149 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5614,6 +5614,55 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-149"></a>[✨ F-149](#top)
+
+**Charts on the live index card: records per status, steps per repo, PR throughput**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 4 h | [F-147-T01](#f-147-t01), [B-212-T01](#b-212-t01), `bricks:F-020-T01` | — | 🤖 | — | — |
+
+💻 **→** Next: F-149-T01 — Three bricks charts on the live index card (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-26 (late evening): 🧱 bricks plans shared charts (line, bar, stacked bar, donut) in bricks:F-014, with 🚦 the coordinator's numbers as one consumer. The coordinator has no UI of its own; its live index shows in NERV through the MCP surface card F-147. NERV owns this adoption. Waits on F-147 and the bricks release with the charts (bricks:F-014-T07). The numbers come from the coordinator's live index MCP read tools (coordinator:F-024-T04); if a figure is not served there, that is a coordinator record, not work here. |
+| **Reproduce** | The F-147 card plan shows the live index as text and tables; no chart. |
+| **Check** | The live index card shows records per status (donut), open steps per repository by status (stacked bar) and merged PRs per day or week (bar or line), each from the MCP read tools, with the data-table alternative bricks provides, in light and dark (F-149-T01); the owner looks at it in chat (F-149-T02). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-149-t01"></a>F-149-T01 — Three bricks charts on the live index card | 2 h | 0 h | 2 h | Implemented; verification pending | [F-147-T01](#f-147-t01) | [F-149-T03](#f-149-t03) | backlog-integration | [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #920](https://github.com/voidbrain/nerv/pull/920) charts |
+| 🟢 Small | <a id="f-149-t03"></a>F-149-T03 — Charts tab: the charts side by side where there is room | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [F-149-T01](#f-149-t01) | — | backlog-integration | [PR #956](https://github.com/voidbrain/nerv/pull/956) implemented |
+| 🟢 Small | <a id="f-149-t04"></a>F-149-T04 — Sunburst in Charts: solution, project, area, record, sized by hours left | 1 h | 0 h | 1 h | Planned | `bricks:F-020-T01` | — | workshop-and-planning | [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned |
+| 🟢 Small | <a id="f-149-t05"></a>F-149-T05 — The steps chart shows each project's icon, its name on hover | 0.5 h | 0 h | 0.5 h | Planned | [B-212-T01](#b-212-t01) | — | workshop-and-planning | — |
+| 🟡 Medium | **Total** | 4.5 h | 0.5 h (1 of 5 steps recorded) | 4 h | 1 of 5 completed | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-149-t02"></a>F-149-T02 — Agent check: look at the charts on the live index card | 0.5 h | 0.5 h (stated) | Completed | [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #988](https://github.com/voidbrain/nerv/pull/988) Bricks 0.9.2: chart text 14/12 px; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
+
+</details>
+
+<details>
+<summary>Next action, estimates and PR history</summary>
+
+[Full notes & evidence](work/records/F-149.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-149-T01: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #920](https://github.com/voidbrain/nerv/pull/920) charts · F-149-T02: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #988](https://github.com/voidbrain/nerv/pull/988) Bricks 0.9.2: chart text 14/12 px; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-149-T03: [PR #956](https://github.com/voidbrain/nerv/pull/956) implemented · F-149-T04: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned. [#971](https://github.com/voidbrain/nerv/pull/971) (bricks 0.9.1, readable bar charts); [#918](https://github.com/voidbrain/nerv/pull/918) (plan); Plan: [#857](https://github.com/voidbrain/nerv/pull/857); [#867](https://github.com/voidbrain/nerv/pull/867) (bricks 0.5.0 holds the charts); [#1070](https://github.com/voidbrain/nerv/pull/1070) |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
 ### <a id="f-160"></a>[✨ F-160](#top)
 
 **Work graph view on the Work across projects card, with the Eva skill tree skin**
@@ -6028,48 +6077,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-25 |
 | Verification | — |
 | Reviewed | 2026-11-25 |
-
-</details>
-
----
-### <a id="f-149"></a>[✨ F-149](#top)
-
-**Charts on the live index card: records per status, steps per repo, PR throughput**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 4.5 h | [F-147-T01](#f-147-t01), [B-212-T01](#b-212-t01), `bricks:F-020-T01` | — | 🤖 | — | — |
-
-💻 **→** Next: F-149-T01 — Three bricks charts on the live index card (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner request 2026-11-26 (late evening): 🧱 bricks plans shared charts (line, bar, stacked bar, donut) in bricks:F-014, with 🚦 the coordinator's numbers as one consumer. The coordinator has no UI of its own; its live index shows in NERV through the MCP surface card F-147. NERV owns this adoption. Waits on F-147 and the bricks release with the charts (bricks:F-014-T07). The numbers come from the coordinator's live index MCP read tools (coordinator:F-024-T04); if a figure is not served there, that is a coordinator record, not work here. |
-| **Reproduce** | The F-147 card plan shows the live index as text and tables; no chart. |
-| **Check** | The live index card shows records per status (donut), open steps per repository by status (stacked bar) and merged PRs per day or week (bar or line), each from the MCP read tools, with the data-table alternative bricks provides, in light and dark (F-149-T01); the owner looks at it in chat (F-149-T02). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-149-t01"></a>F-149-T01 — Three bricks charts on the live index card | 2 h | 0 h | 2 h | Implemented; verification pending | [F-147-T01](#f-147-t01) | [F-149-T02](#f-149-t02), [F-149-T03](#f-149-t03) | backlog-integration | [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #920](https://github.com/voidbrain/nerv/pull/920) charts |
-| 🟢 Small | <a id="f-149-t03"></a>F-149-T03 — Charts tab: the charts side by side where there is room | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [F-149-T01](#f-149-t01) | — | backlog-integration | [PR #956](https://github.com/voidbrain/nerv/pull/956) implemented |
-| 🟢 Small | <a id="f-149-t02"></a>F-149-T02 — Agent check: look at the charts on the live index card | 0.5 h | 0 h | 0.5 h | Planned | [F-149-T01](#f-149-t01) | — | backlog-integration | [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #988](https://github.com/voidbrain/nerv/pull/988) Bricks 0.9.2: chart text 14/12 px; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟢 Small | <a id="f-149-t04"></a>F-149-T04 — Sunburst in Charts: solution, project, area, record, sized by hours left | 1 h | 0 h | 1 h | Planned | `bricks:F-020-T01` | — | workshop-and-planning | [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned |
-| 🟢 Small | <a id="f-149-t05"></a>F-149-T05 — The steps chart shows each project's icon, its name on hover | 0.5 h | 0 h | 0.5 h | Planned | [B-212-T01](#b-212-t01) | — | workshop-and-planning | — |
-| 🔴 Large | **Total** | 4.5 h | 0 h (0 of 5 steps recorded) | 4.5 h | 0 of 5 completed | | | | |
-
-<details>
-<summary>Next action, estimates and PR history</summary>
-
-[Full notes & evidence](work/records/F-149.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-149-T01: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #920](https://github.com/voidbrain/nerv/pull/920) charts · F-149-T02: [PR #857](https://github.com/voidbrain/nerv/pull/857) plan; [PR #918](https://github.com/voidbrain/nerv/pull/918) plan; [PR #988](https://github.com/voidbrain/nerv/pull/988) Bricks 0.9.2: chart text 14/12 px; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-149-T03: [PR #956](https://github.com/voidbrain/nerv/pull/956) implemented · F-149-T04: [PR #976](https://github.com/voidbrain/nerv/pull/976) Planned. [#971](https://github.com/voidbrain/nerv/pull/971) (bricks 0.9.1, readable bar charts); [#918](https://github.com/voidbrain/nerv/pull/918) (plan); Plan: [#857](https://github.com/voidbrain/nerv/pull/857); [#867](https://github.com/voidbrain/nerv/pull/867) (bricks 0.5.0 holds the charts) |
-| Opened | 2026-11-26 |
-| Verification | Pending |
-| Reviewed | 2026-11-26 |
 
 </details>
 
