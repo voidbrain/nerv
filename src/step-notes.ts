@@ -20,7 +20,7 @@ export function parseStepNote(value: unknown): { ref: string; text: string } {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'ref' && k !== 'text'))
     throw new Error('A note takes ref and text.');
-  if (typeof v.ref !== 'string' || !STEP_REF.test(v.ref)) throw new Error('ref must name a step: the repository, a colon and the step's ID.');
+  if (typeof v.ref !== 'string' || !STEP_REF.test(v.ref)) throw new Error('ref must name a step: the repository, a colon and the step ID.');
   const text = typeof v.text === 'string' ? v.text.trim() : '';
   if (!text || text.length > NOTE_MAX) throw new Error(`A note has 1 to ${NOTE_MAX} characters.`);
   return { ref: v.ref, text };
@@ -54,7 +54,7 @@ export class StepNoteStore {
   }
 
   drop(ref: unknown): void {
-    if (typeof ref !== 'string' || !STEP_REF.test(ref)) throw new Error('ref must name a step: the repository, a colon and the step's ID.');
+    if (typeof ref !== 'string' || !STEP_REF.test(ref)) throw new Error('ref must name a step: the repository, a colon and the step ID.');
     this.db.prepare('DELETE FROM workshop_step_notes WHERE ref = ?').run(ref);
   }
 }
