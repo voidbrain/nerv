@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-169-T07",
+  "parent": "F-169",
+  "title": "New record when a search finds nothing",
+  "goal": "An idea typed in the search box becomes a record without leaving the Workshop",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-169-T05 (2026-12-05; owner in chat: \"add new if none found?\"): when a search finds nothing, the box offers New record with the query as its title; the owner picks the project, and a draft record goes to that project as one PR behind an approval card; nothing is written without it",
+    "Tests committed failing first (the draft built from the query, the approval card, a refusal); Italian and English; phone width; axe"
+  ],
+  "dependsOn": [
+    "F-169-T05"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed: the approval-card PR flow of the order drafts, into another repository. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
