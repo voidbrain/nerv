@@ -4,6 +4,7 @@ import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/
 import type { RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import {
+  bricksBehind,
   procedureCell,
   procedureColumns,
   reviewJob,
@@ -467,6 +468,15 @@ export class SummaryPanel {
   private readonly procedures = computed(() => procedureColumns(this.rows()));
   protected readonly onlySome = computed(() => this.procedures().some((c) => !c.shared));
 
+  /** F-166-T11: the project's Bricks version, "none" without Bricks, "–" when the index does not say, marked when behind. */
+  private bricksText(r: { bricksVersion?: string | null; latestBricks?: string | null }): string {
+    if (r.bricksVersion === undefined) return '–';
+    if (r.bricksVersion === null) return this.t().smNoBricks;
+    return bricksBehind(r.bricksVersion, r.latestBricks)
+      ? `${r.bricksVersion} · ${this.t().smBehind} ${r.latestBricks}`
+      : r.bricksVersion;
+  }
+
   /** A procedure's state in words with its last run: the day alone when fine, "never" when it never ran. */
   private stateText(state: ActivityState, last: string | null): string {
     const t = this.t();
@@ -484,6 +494,7 @@ export class SummaryPanel {
       { id: 'yours', label: t.smYours, sortable: true, align: 'end' },
       { id: 'runway', label: t.smRunway, sortable: true, align: 'end' },
       { id: 'harness', label: t.smHarness, sortable: true },
+      { id: 'bricks', label: 'Bricks', sortable: true },
       { id: 'audit', label: t.smLastAudit, sortable: true },
       ...this.procedures().map((c) => ({
         id: `p:${c.kind}`,
@@ -501,6 +512,7 @@ export class SummaryPanel {
         yours: String(r.ownerSteps),
         runway: r.agentHours === null ? '–' : `${r.atLeast ? this.t().wgAtLeast + ' ' : ''}${r.agentHours} h`,
         harness: r.harnessVersion ?? '–',
+        bricks: this.bricksText(r),
         audit: r.lastAudit ?? this.t().smNever,
       };
       for (const c of this.procedures()) {
