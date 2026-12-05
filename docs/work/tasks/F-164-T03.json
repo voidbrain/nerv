@@ -8,7 +8,8 @@
   "acceptance": [
     "Category is an explicit step field added through the harness first (🦺, like `areas`), pre-filled once by a migration where an agent proposes unclear values and the owner confirms; then served by the coordinator; readiness never shows owner checks, evaluations, night runs, purchases or hardware as agent-ready",
     "One order (rank) per step served by the coordinator from the solution order (not-ranked records first, steps in dependency order, prerequisites pulled ahead), queues and Parked sections; area from each project's roadmap milestones, misc otherwise; in progress from open PRs, claims, running coding jobs and the owner's \"I'm on it\"",
-    "A hand-off to the coordinator (and the harness) for the fields they serve, by their own agents; NERV reads them with a fallback when absent; tests with an invented graph"
+    "A hand-off to the coordinator (and the harness) for the fields they serve, by their own agents; NERV reads them with a fallback when absent; tests with an invented graph",
+    "2026-12-05, checked before code: already served are area and areaRank per node (🚦 Coordinator F-035), the solution order NERV ranks by, open PRs per node (Coordinator F-033-T13) and NERV's running coding jobs. Served nowhere and planned nowhere: the step category field (no 🦺 Harness record), its one-time migration with the owner's confirmation, and category and claims in the Coordinator's work_graph. NERV reads category only once the Harness defines its values, so NERV's part waits. Split per repository, as the estimate says: Harness (category field and migration), Coordinator (serve category and claims), then NERV (read with a fallback, readiness by category); the first two are recorded by sessions of those repositories"
   ],
   "dependsOn": [
     "F-164-T02"
@@ -38,7 +39,7 @@
     "size": "medium",
     "estimate": "6 h agent + owner confirmation",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-03: three repositories (harness field and release, a category migration with owner confirmation, coordinator serving, NERV reading); to be split per repository before work.",
-    "reviewed": "2026-12-02",
+    "reviewed": "2026-12-05",
     "agentHours": 6,
     "baselineAgentHours": 2,
     "estimateAgentHours": 6
