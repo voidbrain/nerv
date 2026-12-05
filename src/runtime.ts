@@ -131,6 +131,7 @@ import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
+import { GapDecisionStore } from './gap-decisions.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1445,6 +1446,13 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.stepNoteStore ??= new StepNoteStore(this.healthDb!);
     return this.stepNoteStore;
+  }
+  private gapDecisionStore?: GapDecisionStore;
+  /** F-166-T17: the owner's decisions on Gap review proposals, on the same connection as the order draft. */
+  gapDecisions(): GapDecisionStore {
+    this.orderDrafts();
+    this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!);
+    return this.gapDecisionStore;
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, on the same connection as the order draft. */
