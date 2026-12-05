@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer, type LiveIndexGraphView, type WorkGraphNode } from '../src/live-index.ts';
 import { Runtime } from '../src/runtime.ts';
-import { layoutSituationTree } from '../web/src/work-graph-layout.ts';
+import { columnsFor, layoutSituationTree } from '../web/src/work-graph-layout.ts';
 import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
@@ -451,4 +451,12 @@ test('the work graph answer carries area and area rank, misc and null from an ol
       ['misc', null],
     ],
   );
+});
+
+test('F-164-T17: the graph fits as many cards per row as the canvas holds at its zoom, at least one', () => {
+  assert.equal(columnsFor(1400, 1), 4);
+  assert.equal(columnsFor(1400, 0.8), 5, 'at 80% the same canvas holds more cards');
+  assert.equal(columnsFor(1400, 1.5), 2);
+  assert.equal(columnsFor(300, 1), 1);
+  assert.equal(columnsFor(0, 1), 1);
 });
