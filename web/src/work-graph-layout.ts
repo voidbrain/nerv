@@ -1,5 +1,5 @@
-// F-164-T28 (Workshop v2): the Workshop graph as the situation tree: rows by dependency depth, the queue order inside a
-// row (one column on the phone), dependency lines and flow lines (queue order, next to next).
+// F-164-T28 (Workshop v2): the Workshop graph as the situation tree; F-164-T53: its rows packed in queue order (one
+// column on the phone), dependency lines and flow lines (queue order, next to next).
 import type { WorkGraphEdge, WorkGraphNode } from '../../src/live-index.ts';
 import { toVerify } from '../../src/workshop-cards.ts';
 
@@ -58,10 +58,9 @@ export function columnsFor(width: number, zoom: number): number {
 }
 
 /**
- * F-164-T28, the situation tree: rows by dependency depth among the shown nodes (top: what can start now; a step sits
- * one row below its deepest prerequisite), the queue `order` inside a row (nodes it does not name follow, by ID), at
- * most `columns` cards side by side (a longer row wraps under itself). A node keeps its queue place as its rank.
- * Dependency lines join prerequisite to dependent; flow lines join each node to the next in the queue.
+ * F-164-T53 (owner, "Pack rows"), the situation tree: cards fill each row in the queue `order` (nodes it does not name
+ * follow, by ID), at most `columns` side by side, so a filter leaves no holes; a node keeps its queue place among the
+ * shown nodes as its rank. Dependency lines join prerequisite to dependent; flow lines join each node to the next.
  */
 export function layoutSituationTree(
   nodes: readonly WorkGraphNode[],
@@ -70,51 +69,87 @@ export function layoutSituationTree(
   columns: number,
 ): WorkGraphLayout {
   if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
-  const cols = Math.max(1, Math.floor(columns));
-  const pos = new Map(order.map((id, i) => [id, i]));
-  const queue = [...nodes].sort(
-    (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
-  );
-  const ids = new Set(queue.map((n) => n.id));
-  const needs = new Map<string, string[]>();
-  for (const e of edges) if (ids.has(e.from) && ids.has(e.to)) needs.set(e.to, [...(needs.get(e.to) ?? []), e.from]);
-  const depthOf = new Map<string, number>();
-  const visiting = new Set<string>();
-  const depth = (id: string): number => {
-    const known = depthOf.get(id);
-    if (known !== undefined) return known;
-    if (visiting.has(id)) return 0; // a cycle: the line still shows, the layout never hangs
-    visiting.add(id);
-    const d = Math.max(-1, ...(needs.get(id) ?? []).map(depth)) + 1;
-    visiting.delete(id);
-    depthOf.set(id, d);
-    return d;
-  };
-  const rows = new Map<number, WorkGraphNode[]>();
-  for (const n of queue) rows.set(depth(n.id), [...(rows.get(depth(n.id)) ?? []), n]);
-  const placed: PlacedNode[] = [];
-  let line = 0;
-  let usedCols = 1;
-  for (const d of [...rows.keys()].sort((a, b) => a - b)) {
-    const row = rows.get(d)!;
-    usedCols = Math.max(usedCols, Math.min(cols, row.length));
-    row.forEach((node, i) =>
-      placed.push({
-        node,
-        rank: queue.indexOf(node) + 1,
-        x: PAD + (i % cols) * (NODE_W + COL_GAP),
-        y: PAD + (line + Math.floor(i / cols)) * (NODE_H + ROW_GAP),
-        width: NODE_W,
-        height: NODE_H,
-      }),
-    );
-    line += Math.ceil(row.length / cols);
-  }
+  const cols = Math.max(1, Math.min(Math.floor(columns), nodes.length));
+  const queue = queued(nodes, order);
+  const placed: PlacedNode[] = queue.map((node, i) => ({
+    node,
+    rank: i + 1,
+    x: PAD + (i % cols) * (NODE_W + COL_GAP),
+    y: PAD + Math.floor(i / cols) * (NODE_H + ROW_GAP),
+    width: NODE_W,
+    height: NODE_H,
+  }));
+  const rows = Math.ceil(queue.length / cols);
   return {
-    width: PAD * 2 + usedCols * NODE_W + (usedCols - 1) * COL_GAP,
-    height: PAD * 2 + line * NODE_H + (line - 1) * ROW_GAP,
+    width: PAD * 2 + cols * NODE_W + (cols - 1) * COL_GAP,
+    height: PAD * 2 + rows * NODE_H + (rows - 1) * ROW_GAP,
     nodes: placed,
     edges: lines(placed, edges, queue),
+    heads: [],
+  };
+}
+
+const ROW_H = 32;
+const ROW_GAP_LIST = 4;
+const LANE_W = 10;
+
+/**
+ * F-164-T58 (owner, "a simple top down list of the order"), the List layout: one row per node in the queue `order`,
+ * `width` wide, top down. Each dependency between shown rows is an arc in a gutter left of the rows, from the
+ * prerequisite's row to the dependent's; arcs that overlap take their own lanes, like a git graph. No flow lines: the
+ * row order is the flow.
+ */
+export function layoutList(
+  nodes: readonly WorkGraphNode[],
+  edges: readonly WorkGraphEdge[],
+  order: readonly string[],
+  width: number,
+): WorkGraphLayout {
+  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
+  const queue = queued(nodes, order);
+  const at = new Map(queue.map((n, i) => [n.id, i]));
+  const deps = edges
+    .filter((e) => at.has(e.from) && at.has(e.to))
+    .map((e) => ({ e, top: Math.min(at.get(e.from)!, at.get(e.to)!), end: Math.max(at.get(e.from)!, at.get(e.to)!) }));
+  // a lane is free again below the last row its arc reaches; arcs taken top first
+  const lanes: number[] = [];
+  const laneOf = new Map<WorkGraphEdge, number>();
+  for (const d of [...deps].sort((a, b) => a.top - b.top || a.end - b.end)) {
+    let lane = lanes.findIndex((end) => end <= d.top);
+    if (lane < 0) lane = lanes.push(0) - 1;
+    lanes[lane] = d.end;
+    laneOf.set(d.e, lane);
+  }
+  const gutter = PAD + Math.max(1, lanes.length) * LANE_W;
+  const rowW = Math.max(240, width - gutter - PAD);
+  const placed: PlacedNode[] = queue.map((node, i) => ({
+    node,
+    rank: i + 1,
+    x: gutter,
+    y: PAD + i * (ROW_H + ROW_GAP_LIST),
+    width: rowW,
+    height: ROW_H,
+  }));
+  const out: PlacedEdge[] = deps.map(({ e }) => {
+    const a = placed[at.get(e.from)!]!;
+    const b = placed[at.get(e.to)!]!;
+    const y1 = a.y + ROW_H / 2;
+    const y2 = b.y + ROW_H / 2;
+    const x = gutter - (laneOf.get(e)! + 1) * LANE_W;
+    return {
+      kind: 'dependency',
+      from: e.from,
+      to: e.to,
+      path: `M ${gutter} ${y1} C ${x} ${y1}, ${x} ${y2}, ${gutter} ${y2}`,
+      tip: { x: gutter, y: y2, dx: 1, dy: 0 },
+      critical: a.node.onCriticalPath && b.node.onCriticalPath,
+    };
+  });
+  return {
+    width: gutter + rowW + PAD,
+    height: PAD * 2 + queue.length * ROW_H + (queue.length - 1) * ROW_GAP_LIST,
+    nodes: placed,
+    edges: out,
     heads: [],
   };
 }
@@ -227,50 +262,82 @@ export function layoutMatrix(
   };
 }
 
-const LABEL_H = 18;
+/** F-164-T55: the treemap's levels: projects, a project's areas, an area's records; below them a record's steps. */
+const TREEMAP_LEVELS: { kind: LayoutHead['kind']; key: (n: WorkGraphNode) => string }[] = [
+  { kind: 'project', key: (n) => n.repo },
+  { kind: 'area', key: (n) => `${n.repo}:${n.area}` },
+  { kind: 'record', key: (n) => `${n.repo}:${n.parent ?? n.stepId}` },
+];
 
-/** F-164-T29: a treemap group has a label strip when it is tall and wide enough for one. */
-export function treemapLabelled(h: { height: number; width: number }): boolean {
-  return h.height > LABEL_H * 3 && h.width > 40;
+/** Boxes for weighted items, near square: the items halved by weight along the longer side, again and again. */
+function treemapBoxes(
+  items: readonly { key: string; weight: number }[],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  out: { key: string; x: number; y: number; width: number; height: number }[],
+): void {
+  if (items.length === 1) {
+    out.push({ key: items[0]!.key, x, y, width: w, height: h });
+    return;
+  }
+  const total = items.reduce((s, i) => s + i.weight, 0);
+  let cut = 1;
+  let first = items[0]!.weight;
+  while (cut < items.length - 1 && first + items[cut]!.weight <= total / 2) first += items[cut++]!.weight;
+  const share = first / total;
+  if (w >= h) {
+    treemapBoxes(items.slice(0, cut), x, y, w * share, h, out);
+    treemapBoxes(items.slice(cut), x + w * share, y, w * (1 - share), h, out);
+  } else {
+    treemapBoxes(items.slice(0, cut), x, y, w, h * share, out);
+    treemapBoxes(items.slice(cut), x, y + h * share, w, h * (1 - share), out);
+  }
 }
 
 /**
- * F-164-T29, the treemap: the canvas split by project, then area, then record, then step (slice and dice, the
- * direction turning at each level), every part sized by its hours left (an unestimated or done step counts a little,
- * so it still shows). A group keeps a label strip on top when it has room. No lines: selecting a step highlights its
- * lineage instead.
+ * F-164-T55 (owner, "Drill-down"), the treemap one level at a time: with an empty `path` the projects; with
+ * [project] its areas; with [project, area] the area's records; with [project, area, record] the record's steps as
+ * cards. Every box is sized by its hours left (an unestimated or done step counts a little, so it still shows). No
+ * lines: selecting a step highlights its lineage instead.
  */
-export function layoutTreemap(nodes: readonly WorkGraphNode[], width: number, height: number): WorkGraphLayout {
+export function layoutTreemap(
+  nodes: readonly WorkGraphNode[],
+  width: number,
+  height: number,
+  path: readonly string[],
+): WorkGraphLayout {
   const weight = (n: WorkGraphNode) => (n.state === 'done' ? 0.25 : Math.max(n.remainingHours ?? 0, 0.5));
-  const levels: { kind: LayoutHead['kind']; key: (n: WorkGraphNode) => string }[] = [
-    { kind: 'project', key: (n) => n.repo },
-    { kind: 'area', key: (n) => `${n.repo}:${n.area}` },
-    { kind: 'record', key: (n) => `${n.repo}:${n.parent ?? n.stepId}` },
-  ];
-  const placed: PlacedNode[] = [];
-  const heads: LayoutHead[] = [];
-  const split = (items: readonly WorkGraphNode[], level: number, x: number, y: number, w: number, h: number) => {
-    const across = level % 2 === 0;
-    const groups = new Map<string, WorkGraphNode[]>();
-    const keyOf = level < levels.length ? levels[level]!.key : (n: WorkGraphNode) => n.id;
-    for (const n of items) groups.set(keyOf(n), [...(groups.get(keyOf(n)) ?? []), n]);
-    const total = items.reduce((s, n) => s + weight(n), 0);
-    let at = 0;
-    for (const [key, group] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
-      const share = group.reduce((s, n) => s + weight(n), 0) / total;
-      const [gx, gy, gw, gh] = across ? [x + at * w, y, share * w, h] : [x, y + at * h, w, share * h];
-      at += share;
-      if (level === levels.length) {
-        placed.push({ node: group[0]!, rank: 0, x: gx, y: gy, width: gw, height: gh });
-        continue;
-      }
-      heads.push({ kind: levels[level]!.kind, key, x: gx, y: gy, width: gw, height: gh });
-      const label = treemapLabelled({ height: gh, width: gw }) ? LABEL_H : 0;
-      split(group, level + 1, gx, gy + label, gw, gh - label);
-    }
+  const level = Math.min(path.length, TREEMAP_LEVELS.length);
+  const inside = nodes.filter((n) => path.every((k, i) => TREEMAP_LEVELS[i]?.key(n) === k));
+  const keyOf = level < TREEMAP_LEVELS.length ? TREEMAP_LEVELS[level]!.key : (n: WorkGraphNode) => n.id;
+  const groups = new Map<string, number>();
+  for (const n of inside) groups.set(keyOf(n), (groups.get(keyOf(n)) ?? 0) + weight(n));
+  const boxes: { key: string; x: number; y: number; width: number; height: number }[] = [];
+  const items = [...groups]
+    .map(([key, w]) => ({ key, weight: w }))
+    .sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
+  if (items.length) treemapBoxes(items, 0, 0, width, height, boxes);
+  if (level === TREEMAP_LEVELS.length) {
+    const byId = new Map(inside.map((n) => [n.id, n]));
+    const placed = boxes.map((b) => ({
+      node: byId.get(b.key)!,
+      rank: 0,
+      x: b.x,
+      y: b.y,
+      width: b.width,
+      height: b.height,
+    }));
+    return { width, height, nodes: placed, edges: [], heads: [] };
+  }
+  return {
+    width,
+    height,
+    nodes: [],
+    edges: [],
+    heads: boxes.map((b) => ({ kind: TREEMAP_LEVELS[level]!.kind, ...b })),
   };
-  if (nodes.length) split(nodes, 0, 0, 0, width, height);
-  return { width, height, nodes: placed, edges: [], heads };
 }
 
 /** A curve from card a to card b: side to side within a row (bowed below when cards lie between), else top to bottom. */

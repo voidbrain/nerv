@@ -4,14 +4,15 @@
   "parent": "F-164",
   "title": "One summary line: the longest chain across all projects and what it does not count yet",
   "goal": "The owner reads one plain sentence instead of \"Flagged gaps: 22 / 0 / 0 / 0\" and \"Critical path: 16.75 h (partial)\"",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"Flagged gaps: 22 / 0 / 0 / 0, Critical path: 16.75 h (partial): explain again. is 'must be clearer' planned?\", then on hearing the two lines are linked: \"so unify\"",
     "The Workshop's critical path and gaps become one sentence, for example \"Longest chain across all projects: 16.75 h, not counting 22 records with no steps yet\"; each kind of gap named in words only when it is not zero (no steps, no estimate, a prerequisite that names nothing, a broken chain), never as bare numbers separated by slashes",
     "Each count opens the list of what it counts (the records or steps, each opening the task panel); \"partial\" is never shown alone, the sentence says what is not counted",
     "With a goal picked, the goal's own line says the same for its chain",
     "Tests committed failing first; Italian and English; phone width; STYLE-GUIDE tokens only",
-    "Owner 2026-12-05 in chat: \"probably table is fine, just unify and better explain\": the numbers may stay as a small table rather than one sentence, as long as the critical path and the gaps are one block, each row says in words what it counts, and the critical path row says what it leaves out"
+    "Owner 2026-12-05 in chat: \"probably table is fine, just unify and better explain\": the numbers may stay as a small table rather than one sentence, as long as the critical path and the gaps are one block, each row says in words what it counts, and the critical path row says what it leaves out",
+    "2026-12-05, implemented as the owner's small table: the Workshop shows one block where the two lines were: \"Longest chain across all projects: 16.75 h, not counting 22 records with no steps yet\" (Italian \"Catena più lunga fra tutti i progetti … senza contare …\"), then one row per kind of gap that is not zero, said in words (records with no steps yet, steps with no estimate, steps with a prerequisite that names nothing, steps with a broken chain); each count opens the list of what it counts, an item the graph holds opens the task panel; never bare numbers between slashes, \"partial\" is gone; the graph toolbar no longer repeats the critical path; a picked goal's line says what its chain leaves out. src/workshop-cards.ts chainGaps lists the kinds. Tests: test/workshop-chain.test.ts and test/workshop-chain.browser.mjs (Italian and English, the list, the task panel, axe, phone), committed failing first"
   ],
   "dependsOn": [],
   "resources": [

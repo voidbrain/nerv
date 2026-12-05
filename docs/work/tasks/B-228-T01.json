@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-228-T01",
+  "parent": "B-228",
+  "title": "Summary Launch says it is proposing, and a refusal says it was not proposed",
+  "goal": "The Launch words say what happened",
+  "status": "planned",
+  "acceptance": [
+    "Agent check F-166-T04, 2026-12-05: Launch showed \"Reading the work graph…\" while proposing and \"The index could not be read: Repository \\\"hobo\\\" is not in codingRepos …\" when the gate refused it",
+    "While the proposal is made the word reads like \"Proposing…\" / \"Proposta in corso…\"; a refusal reads like \"Not proposed: <reason>\" / \"Non proposto: <motivo>\" (the wording of F-169-T07's New record); the success line stays",
+    "A failing browser test committed first (test/workshop-summary*.browser.mjs); Italian and English; axe clean"
+  ],
+  "resources": [
+    "web/src/summary-panel.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/records/B-228.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

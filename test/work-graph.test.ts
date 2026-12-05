@@ -310,21 +310,23 @@ test('F-160-T01: CLI read grant + tools process + GET /api/live-index/graph acro
   }
 });
 
-// F-164-T28 changed the requirement again (owner 2026-12-03, "Flow a Where a"): the situation tree, rows by dependency
-// depth (top: what can start now), the queue order inside a row, a row wrapped where there is no room.
-test('F-160-T02, F-164-T28: layoutSituationTree places every node once by depth, draws every edge and the flow', () => {
+// F-164-T53 changed the requirement (owner 2026-12-04, "Pack rows"): F-164-T28's one row per dependency depth left
+// holes when a filter kept few steps per level; cards now fill every row in queue order, and the dependency lines
+// still show what waits on what.
+test('F-160-T02, F-164-T53: layoutSituationTree packs every node once in queue order, draws every edge and the flow', () => {
   const order = ['beta:F-002-T01', 'alpha:F-001-T01', 'alpha:F-001-T02'];
   const laid = layoutSituationTree(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, order, 4);
-  // The chain alpha T01 -> T02 -> beta: one row each, top to bottom; each keeps its place in the queue as its rank.
+  // The chain alpha T01 -> T02 -> beta no longer pushes cards down: one row, in queue order, rank by rank.
   assert.deepEqual(
     laid.nodes.map((p) => [p.node.id, p.rank]),
     [
+      ['beta:F-002-T01', 1],
       ['alpha:F-001-T01', 2],
       ['alpha:F-001-T02', 3],
-      ['beta:F-002-T01', 1],
     ],
   );
-  assert.ok(laid.nodes[0]!.y < laid.nodes[1]!.y && laid.nodes[1]!.y < laid.nodes[2]!.y);
+  assert.equal(new Set(laid.nodes.map((p) => p.y)).size, 1);
+  assert.ok(laid.nodes[0]!.x < laid.nodes[1]!.x && laid.nodes[1]!.x < laid.nodes[2]!.x);
   assert.equal(laid.edges.filter((e) => e.kind === 'dependency').length, 2);
   assert.equal(laid.edges.filter((e) => e.kind === 'flow').length, 2);
   // Nodes the order does not name still show; a cycle never hangs the layout.
@@ -334,13 +336,15 @@ test('F-160-T02, F-164-T28: layoutSituationTree places every node once by depth,
     { from: 'alpha:F-001-T02', to: 'alpha:F-001-T01', crossRepo: false },
   ];
   assert.equal(layoutSituationTree(SAMPLE_GRAPH.nodes, cyclic, order, 2).nodes.length, 3);
-  // A row wider than the room wraps under itself, still above the next depth.
-  const flat = layoutSituationTree(SAMPLE_GRAPH.nodes, [], order, 2);
+  // A full row wraps to the next: two columns hold ranks 1 and 2, the third starts the second row on the left.
+  const two = layoutSituationTree(SAMPLE_GRAPH.nodes, SAMPLE_GRAPH.edges, order, 2);
   assert.deepEqual(
-    flat.nodes.map((p) => p.node.id),
+    two.nodes.map((p) => p.node.id),
     order,
   );
-  assert.ok(flat.nodes[2]!.y > flat.nodes[0]!.y);
+  assert.equal(two.nodes[0]!.y, two.nodes[1]!.y);
+  assert.ok(two.nodes[2]!.y > two.nodes[0]!.y);
+  assert.equal(two.nodes[2]!.x, two.nodes[0]!.x);
 });
 
 // B-189: the whole-solution answer (~1.6 MB, 841 nodes) is far past the old ~31 KB structured cap, so the tools

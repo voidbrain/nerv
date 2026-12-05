@@ -6,7 +6,14 @@ import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
 import { pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
-import { openAreaEditPrs, openNotesPrs, openPositionsPr, openReorderPr } from './solution-order-job.ts';
+import {
+  openAreaEditPrs,
+  openNewRecordPr,
+  openNotesPrs,
+  openPositionsPr,
+  openReorderPr,
+} from './solution-order-job.ts';
+import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
 import { parseAreaEditRequest } from './area-edit.ts';
 import { parsePositionsRequest } from './workshop-positions.ts';
@@ -184,6 +191,8 @@ export const builtinTools: Tool[] = [
   { name: 'solution.area_edit_pr', effect: 'write-external' },
   // F-169-T04: owner notes into their steps' records, one PR per repository, Orange like the reorder PR; never merges.
   { name: 'solution.notes_pr', effect: 'write-external' },
+  // F-169-T07: a draft record from the Workshop search into the picked project, one PR, Orange; never merges.
+  { name: 'solution.new_record_pr', effect: 'write-external' },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -282,6 +291,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'solution.positions_pr': 'agency',
   'solution.area_edit_pr': 'agency',
   'solution.notes_pr': 'agency',
+  'solution.new_record_pr': 'agency',
   'coding.start_job': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
@@ -638,6 +648,13 @@ const rawToolDocs: ToolDoc[] = [
     about:
       "Writes the owner's notes into their steps' task files as dated owner evidence behind Orange owner approval: one PR per repository, from temporary worktrees of origin; a committed note leaves NERV's draft; never merges.",
     args: '{"notes": [{"ref": "repo:ID-Tnn", "text": string, "updated": ISO date}]}',
+  },
+  {
+    name: 'solution.new_record_pr',
+    effect: 'write-external',
+    about:
+      'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere, behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record ID; never merges.',
+    args: '{"repo": string, "title": string}',
   },
   {
     name: 'coding.start_job',
@@ -1535,6 +1552,12 @@ function executeRaw(
       }
       return out;
     }
+    case 'solution.new_record_pr':
+      return openNewRecordPr({
+        checkout: solutionCheckout(backend),
+        ...parseNewRecordRequest(args),
+        opener: backend.codingPrOpener,
+      });
     case 'coding.stop_job': {
       only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
