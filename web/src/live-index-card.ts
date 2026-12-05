@@ -44,6 +44,8 @@ import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
 import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
+import { SummaryPanel } from './summary-panel.ts';
+import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
 import { LiveIndexSearch } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
@@ -76,6 +78,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
     AreasPanel,
     PositionsArranger,
     RunwayPanel,
+    SummaryPanel,
     LiveIndexSearch,
     SortableList,
     BxDonutChart,
@@ -129,6 +132,17 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
           (click)="switchTab('charts')"
         >
           {{ t().liTabCharts }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn"
+          [class.active]="tab() === 'summary'"
+          [attr.aria-selected]="tab() === 'summary'"
+          data-testid="li-tab-summary"
+          (click)="switchTab('summary')"
+        >
+          {{ t().liTabSummary }}
         </button>
       </div>
 
@@ -309,6 +323,13 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
             </section>
           </div>
         }
+      } @else if (tab() === 'summary') {
+        <nerv-summary-panel
+          [view]="healthView()"
+          [runway]="runwayView()"
+          [nodes]="graphNodes()"
+          [repos]="graphRepos()"
+        />
       } @else {
         <div role="status" aria-live="polite" data-testid="li-order-status">
           @switch (orderView()?.state) {
@@ -670,7 +691,7 @@ export class LiveIndexCard implements OnInit {
   protected readonly t = inject(Language).t;
   protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
-  protected readonly tab = signal<'graph' | 'order' | 'charts'>('graph');
+  protected readonly tab = signal<'graph' | 'order' | 'charts' | 'summary'>('graph');
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
   protected readonly orderView = signal<SolutionOrderView | null>(null);
@@ -871,13 +892,15 @@ export class LiveIndexCard implements OnInit {
     if (this.page()) this.switchTab('graph');
   }
 
-  protected switchTab(next: 'graph' | 'order' | 'charts'): void {
+  protected switchTab(next: 'graph' | 'order' | 'charts' | 'summary'): void {
     this.tab.set(next);
     if ((next === 'graph' || next === 'charts' || next === 'order') && !this.graphView()) void this.readGraph();
     if ((next === 'order' || next === 'graph') && !this.orderView()) void this.readOrder();
     if (next === 'graph' && !this.areasView()) void this.readAreas();
     if (next === 'graph') void this.readRunning();
-    if (next === 'graph' && !this.runwayView()) void this.readRunway();
+    if ((next === 'graph' || next === 'summary') && !this.runwayView()) void this.readRunway();
+    if (next === 'summary' && !this.graphView()) void this.readGraph();
+    if (next === 'summary' && !this.healthView()) void this.readHealth();
   }
 
   /** F-169-T01: a search result whose step or record has no card in the graph (it names the ref). */
@@ -896,6 +919,25 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */
   protected pickArea(ref: string): void {
     this.selectedArea.update((current) => (current === ref ? '' : ref));
+  }
+
+  /** F-166-T02: the Summary tab's project health, read when the tab opens and on Refresh. */
+  protected readonly healthView = signal<LiveIndexHealthView | null>(null);
+  protected readonly graphNodes = computed(() => {
+    const g = this.graphView();
+    return g?.state === 'ready' ? g.graph.nodes : [];
+  });
+  protected readonly graphRepos = computed(() => {
+    const g = this.graphView();
+    return g?.state === 'ready' ? g.graph.repos : [];
+  });
+
+  protected async readHealth(): Promise<void> {
+    try {
+      this.healthView.set((await this.session.request('live-index/health')) as LiveIndexHealthView);
+    } catch (e) {
+      this.healthView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
   }
 
   protected async readRunway(): Promise<void> {
@@ -941,6 +983,7 @@ export class LiveIndexCard implements OnInit {
     if (!this.page()) return;
     if (this.tab() === 'graph' || this.tab() === 'charts') await this.readGraph();
     if (this.tab() === 'graph') await this.readAreas();
+    if (this.tab() === 'summary') await Promise.all([this.readHealth(), this.readGraph(), this.readRunway()]);
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();

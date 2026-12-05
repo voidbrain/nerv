@@ -635,6 +635,14 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndexAreas());
+      } else if (req.method === 'GET' && path === '/api/live-index/health') {
+        // F-166-T02: the Workshop's Summary tab, through the index's project_health read grant.
+        if (url.search) throw new Error('Unknown health query.');
+        if (!store.liveIndexHealth) {
+          reply(404, { error: 'Project health unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexHealth());
       } else if (req.method === 'GET' && path === '/api/live-index/runway') {
         if (!store.liveIndexRunway) {
           reply(404, { error: 'Runway unavailable.' });

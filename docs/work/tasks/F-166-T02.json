@@ -4,11 +4,12 @@
   "parent": "F-166",
   "title": "Summary tab with numbers and procedures",
   "goal": "The owner sees each repository's state and what is due",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A tab on the live index card: one row per repository with the numbers, then its procedures with due/overdue state and links (rendered docs open inside NERV); Italian and English; capitalized project names (F-168)",
     "Owner 2026-12-03 (\"record all, dont move. not urgent\"): each procedure and audit row shows last run, result document, next run (due or overdue) and buttons Open result and Launch",
-    "Owner 2026-12-03 (\"ok\", F-164-T30): the Workshop is the one planning page: this lands as a tab of the Workshop page (/workshop) beside Steps, Order and Charts, not on the dashboard"
+    "Owner 2026-12-03 (\"ok\", F-164-T30): the Workshop is the one planning page: this lands as a tab of the Workshop page (/workshop) beside Steps, Order and Charts, not on the dashboard",
+    "2026-12-05, implemented: a Summary tab (Riepilogo) on the Workshop beside Steps, Order and Charts: one card per project with its label and icon (F-168 names), open steps (yours among them), agent runway, harness version and last audit, then each periodic review (audit, maintenance, token, architecture, skills) with last and next run, an overdue one said in words; read through the `project_health` and `runway` read grants and the graph, on opening the tab and on Refresh (GET /api/live-index/health; src/workshop-health.ts readHealthAnswer, summaryRows; web/src/summary-panel.ts). Tests committed failing first: test/live-index-health.test.ts (the join, the parser, the rows) and test/workshop-summary.browser.mjs (Italian and English, overdue in words, axe, phone width). Split out, as the coordinator does not serve it yet: Open result is F-166-T06 (after coordinator:F-033-T16, which names each review's result document); Launch stays F-166-T03"
   ],
   "dependsOn": [
     "F-166-T01"
@@ -38,7 +39,7 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, last run, result and next run columns.",
-    "reviewed": "2026-12-02",
+    "reviewed": "2026-12-05",
     "agentHours": 3,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 3
@@ -51,6 +52,10 @@
     {
       "pr": 975,
       "note": "Owner additions 2026-12-03"
+    },
+    {
+      "pr": 0,
+      "note": "implemented"
     }
   ],
   "areas": [
