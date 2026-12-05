@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Open result opens in a large window above the page",
   "goal": "A result is read at full size",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"open results ... can open with window above, instead of small card\"",
     "Open result opens the document in a large dialog over the page (bricks bx-dialog, as F-178-T04 for the task panel), focus trapped, Escape closes, the document scrolls inside; replaces the small inline card",
