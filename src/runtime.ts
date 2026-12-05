@@ -86,6 +86,7 @@ import {
   proposeAreaEditFromOrigin,
   proposeFromOrigin,
   proposePositionsFromOrigin,
+  proposeNotesFromOrigin,
   showPositionsFromOrigin,
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
@@ -126,7 +127,7 @@ import type { Episode, Fact } from './memory.ts';
 import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
-import { StepNoteStore } from './step-notes.ts';
+import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
@@ -734,6 +735,12 @@ export class Runtime implements StoreApi {
   }
   async proposePositions(input: unknown): Promise<PositionsProposal> {
     return proposePositionsFromOrigin({ checkout: this.solutionCheckout(), ...parsePositionsRequest(input) });
+  }
+  /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
+  async proposeNotes(
+    input: unknown,
+  ): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }> {
+    return proposeNotesFromOrigin({ checkout: this.solutionCheckout(), ...parseNotesPrRequest(input) });
   }
   async proposeAreaEdit(input: unknown): Promise<AreaEditProposal> {
     return proposeAreaEditFromOrigin({ checkout: this.solutionCheckout(), ...parseAreaEditRequest(input) });

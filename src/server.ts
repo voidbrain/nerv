@@ -720,6 +720,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposeAreaEdit(await body(req, 8000)));
+      } else if (req.method === 'POST' && path === '/api/live-index/notes/propose') {
+        // F-169-T04: checks the notes against each repository's origin; the gated PRs write them.
+        if (!store.proposeNotes) {
+          reply(404, { error: 'Notes PRs unavailable.' });
+          return;
+        }
+        reply(200, await store.proposeNotes(await body(req, 120000)));
       } else if (req.method === 'GET' && path === '/api/live-index/positions') {
         // F-164-T26: Now pins, area positions and area order, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown positions query.');
