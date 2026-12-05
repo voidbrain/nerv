@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-166-T12",
+  "parent": "F-166",
+  "title": "Did adoption work: an accepted review result shows its measured effect",
+  "goal": "Know whether an accepted improvement helped",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat: \"procedures like tokens, can also show somehow if adoption worked?\"",
+    "An accepted result (F-166-T10) names what it should change and how it is measured (tokens per session, a skill used, a finding that stays fixed); the next run of that procedure compares before and after and shows worked, no change or worse, with the numbers",
+    "Italian and English; tests committed failing first"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "F-166-T10"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
