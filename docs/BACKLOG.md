@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 4 | 41 | 17 |
+| **This week** | 20 | 4 | 43 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 81 |
+| **Open** | 84 | 83 |
 | **Require Human 🧑** | 22 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 603 h agent + 25 h owner across 513 open steps of 84 features and 78 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 603.5 h agent + 25 h owner across 514 open steps of 84 features and 80 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5227,6 +5227,82 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-228"></a>[🐞 B-228](#top)
+
+**Summary Launch says "Reading the work graph…" while it proposes, and calls a refused launch an unreadable index**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-228-T01 — Summary Launch says it is proposing, and a refusal says it was not proposed (Planned).
+
+| | |
+|---|---|
+| **Issue** | Agent check F-166-T04, 2026-12-05, on a development NERV: pressing Launch on the Summary tab shows "Reading the work graph…" while the proposal is made (`launch` in web/src/summary-panel.ts says `wgLoading`), and a refused launch reads "The index could not be read: Repository \"hobo\" is not in codingRepos …" (prefixed with `liFailed`), although nothing failed to read: the gate refused the job. The first launch after a cold start also showed that pending word for minutes while the local model loaded. |
+| **Reproduce** | On a NERV whose config has no codingRepos entry for a project, open Workshop, Summary, press Launch beside a procedure: the word under it reads "Reading the work graph…", then "The index could not be read: …". |
+| **Check** | B-228-T01: while proposing, Launch says it is proposing (Italian and English); a refusal says the launch was not proposed and why, never that the index could not be read; tests committed failing first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-228-t01"></a>B-228-T01 — Summary Launch says it is proposing, and a refusal says it was not proposed | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-228.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | F-166-T04 agent check 2026-12-05 (screenshots in that session); [#1088](https://github.com/voidbrain/nerv/pull/1088) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="b-229"></a>[🐞 B-229](#top)
+
+**The page reader test sometimes finds its read tab still open (flaky in CI)**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-229-T01 — Find and fix the race in the page reader test (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-05, CI validate on [#1085](https://github.com/voidbrain/nerv/pull/1085) (run 47524828534): `test/diyfpv-read.browser.mjs` "F-099-T04: the page reader reads a client-rendered build page in a new tab and closes it" failed with "the read tab is closed" (expected true, got false), on a change that does not touch the page reader. A timing race between closing the tab and the check is the likely cause; not yet shown. |
+| **Reproduce** | Not reproduced on demand: run `node --test test/diyfpv-read.browser.mjs` in a loop on a loaded machine and count failures. |
+| **Check** | B-229-T01: the cause is found and fixed (the test waits for the close, or the reader closes before it answers); the test passes 50 runs in a row; the fix keeps the test's requirement. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-229-t01"></a>B-229-T01 — Find and fix the race in the page reader test | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-229.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | CI run 47524828534 on #1085 |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
 ### <a id="f-121"></a>[✨ F-121](#top)
 
 **Printed parts per drone: "print Smoke's feet"**
@@ -6499,7 +6575,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 14 h | [F-090-T07](#f-090-t07), `coordinator:F-033-T10`, `coordinator:F-033-T16` | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 13.5 h | [F-090-T07](#f-090-t07), `coordinator:F-033-T10`, `coordinator:F-033-T16` | — | 🤖 | — | — |
 
 💻 **→** Next: F-166-T02 — Summary tab with numbers and procedures (Implemented; verification pending).
 
@@ -6514,7 +6590,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-166-t02"></a>F-166-T02 — Summary tab with numbers and procedures | 3 h | 0 h | 3 h | Implemented; verification pending | — | [F-166-T03](#f-166-t03), [F-166-T05](#f-166-t05), [F-166-T06](#f-166-t06) | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #1052](https://github.com/voidbrain/nerv/pull/1052) implemented |
-| 🟡 Medium | <a id="f-166-t03"></a>F-166-T03 — Launch a procedure as a coding job | 2 h | 0 h | 2 h | Implemented; verification pending | [F-166-T02](#f-166-t02), [F-090-T07](#f-090-t07) | [F-166-T04](#f-166-t04) | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1062](https://github.com/voidbrain/nerv/pull/1062) implemented |
+| 🟡 Medium | <a id="f-166-t03"></a>F-166-T03 — Launch a procedure as a coding job | 2 h | 0 h | 2 h | Implemented; verification pending | [F-166-T02](#f-166-t02), [F-090-T07](#f-090-t07) | — | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1062](https://github.com/voidbrain/nerv/pull/1062) implemented |
 | 🟡 Medium | <a id="f-166-t05"></a>F-166-T05 — Gap review proposals on the Summary tab | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [F-166-T02](#f-166-t02), `coordinator:F-033-T10` | — | backlog-integration | [PR #1003](https://github.com/voidbrain/nerv/pull/1003) recorded |
 | 🟢 Small | <a id="f-166-t06"></a>F-166-T06 — Summary tab: Open result for each review | — | 0 h | 1 h | Implemented; verification pending | [F-166-T02](#f-166-t02), `coordinator:F-033-T16` | — | backlog-integration | [PR #1059](https://github.com/voidbrain/nerv/pull/1059) implemented |
 | 🟡 Medium | <a id="f-166-t07"></a>F-166-T07 — Summary as one comparative table, a row per project | 2 h | 0 h | 2 h | Planned | — | — | backlog-integration | — |
@@ -6522,14 +6598,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-166-t09"></a>F-166-T09 — Reviews named by what they do | 0.5 h | 0 h | 0.5 h | Planned | — | — | backlog-integration | — |
 | 🟡 Medium | <a id="f-166-t10"></a>F-166-T10 — A review result has a checked state: to check, accepted, declined | 1.5 h | 0 h | 1.5 h | Planned | — | — | backlog-integration | — |
 | 🟢 Small | <a id="f-166-t11"></a>F-166-T11 — Summary shows each project's Bricks version beside its harness version | 1 h | 0 h | 1 h | Planned | — | — | backlog-integration | — |
-| 🟢 Small | <a id="f-166-t04"></a>F-166-T04 — Agent check: the Summary tab | 0.5 h | 0 h | 0.5 h | Planned | [F-166-T03](#f-166-t03) | — | backlog-integration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟣 Very large | **Total** | 15 h (10 of 11 steps) | 0 h (0 of 11 steps recorded) | 14 h | 1 of 11 completed | | | | |
+| 🟣 Very large | **Total** | 15 h (10 of 11 steps) | 0 h (0 of 11 steps recorded) | 13.5 h | 2 of 11 completed | | | | |
 
-<details><summary>Done steps (1)</summary>
+<details><summary>Done steps (2)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
 | — | <a id="f-166-t01"></a>F-166-T01 — Coordinator hand-off: per-repository hours, problems, harness version, last audit and procedure due dates | 2 h | 0 h | Completed | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1047](https://github.com/voidbrain/nerv/pull/1047) closed: hand-off already served |
+| — | <a id="f-166-t04"></a>F-166-T04 — Agent check: the Summary tab | 0.5 h | 0 h | Completed | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
 
 </details>
 
@@ -6540,7 +6616,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-166-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1047](https://github.com/voidbrain/nerv/pull/1047) closed: hand-off already served · F-166-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #1052](https://github.com/voidbrain/nerv/pull/1052) implemented · F-166-T03: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1062](https://github.com/voidbrain/nerv/pull/1062) implemented · F-166-T04: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-166-T05: [PR #1003](https://github.com/voidbrain/nerv/pull/1003) recorded · F-166-T06: [PR #1059](https://github.com/voidbrain/nerv/pull/1059) implemented. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1078](https://github.com/voidbrain/nerv/pull/1078) |
+| PR / evidence | Steps: F-166-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1047](https://github.com/voidbrain/nerv/pull/1047) closed: hand-off already served · F-166-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #1052](https://github.com/voidbrain/nerv/pull/1052) implemented · F-166-T03: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1062](https://github.com/voidbrain/nerv/pull/1062) implemented · F-166-T04: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-166-T05: [PR #1003](https://github.com/voidbrain/nerv/pull/1003) recorded · F-166-T06: [PR #1059](https://github.com/voidbrain/nerv/pull/1059) implemented. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1078](https://github.com/voidbrain/nerv/pull/1078); [#1088](https://github.com/voidbrain/nerv/pull/1088) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
