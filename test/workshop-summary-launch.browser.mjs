@@ -22,7 +22,7 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Summary',
       overdue: 'overdue',
-      kind: 'Maintenance',
+      kind: 'Keep the rules working', // F-166-T09 (deliberate): reviews named by what they do
       result: 'Open result',
       close: 'Close',
       launch: 'Launch',
@@ -34,7 +34,7 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Riepilogo',
       overdue: 'in ritardo',
-      kind: 'Manutenzione',
+      kind: 'Regole in ordine',
       result: 'Apri risultato',
       close: 'Chiudi',
       launch: 'Avvia',
