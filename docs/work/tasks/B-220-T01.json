@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-220-T01",
+  "parent": "B-220",
+  "title": "Find why Workshop cards place the meta line 2 px apart on macOS, and fix it",
+  "goal": "Every Workshop card shows its meta line at one offset on every platform",
+  "status": "planned",
+  "acceptance": [
+    "Test first: the existing F-160 browser assertion (test/work-graph.browser.mjs:388) already fails on macOS; find whether the layout or the measurement differs",
+    "Fix the layout if cards really differ (STYLE-GUIDE tokens only), or measure without platform rounding while still failing when a meta line moves",
+    "The browser test passes on the owner's Mac and in CI"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/work-graph.browser.mjs",
+    "docs/work/records/B-220.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/work-graph.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
