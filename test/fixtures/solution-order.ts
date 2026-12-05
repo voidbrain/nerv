@@ -8,16 +8,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from '../../src/solution-order.ts';
 
-export const ORDER_TEXT = `# Solution order
+/** F-164-T16: the order as the coordinator keeps it, `{ items: [{ ref, note }] }` (project-harness:F-124 schema). */
+export function orderJson(items: readonly { ref: string; note?: string }[]): string {
+  return JSON.stringify({ items: items.map(({ ref, note }) => (note ? { ref, note } : { ref })) }, null, 2) + '\n';
+}
 
-The owner's order of work, top = next.
-
-<!-- order:start -->
-1. alpha:F-001 — first note
-2. beta:F-002
-3. alpha:F-003 — third note
-<!-- order:end -->
-`;
+export const ORDER_TEXT = orderJson([
+  { ref: 'alpha:F-001', note: 'first note' },
+  { ref: 'beta:F-002' },
+  { ref: 'alpha:F-003', note: 'third note' },
+]);
 
 /** F-164-T26: the solution area order the fake coordinator starts with. */
 export const AREAS_TEXT =
@@ -25,8 +25,11 @@ export const AREAS_TEXT =
 
 const git = (args: string[], cwd?: string) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' });
 
-/** A fresh fake coordinator checkout with a bare `origin` remote; the caller removes `root` when done. */
-export function makeFakeCoordinator() {
+/**
+ * A fresh fake coordinator checkout with a bare `origin` remote; the caller removes `root` when done. F-164-T16:
+ * `named: false` leaves `order` out of the manifest, so the default file applies.
+ */
+export function makeFakeCoordinator({ named = true }: { named?: boolean } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-solution-order-'));
   const checkout = join(root, 'coordinator');
   const remote = join(root, 'remote.git');
@@ -35,10 +38,14 @@ export function makeFakeCoordinator() {
   git(['config', 'user.name', 'Test'], checkout);
   writeFileSync(
     join(checkout, '.solution.json'),
-    JSON.stringify({ id: 'solution', order: 'docs/solution-order.md', repositories: [{ id: 'alpha' }, { id: 'beta' }] }),
+    JSON.stringify({
+      id: 'solution',
+      ...(named ? { order: 'docs/solution-order.json' } : {}),
+      repositories: [{ id: 'alpha' }, { id: 'beta' }],
+    }),
   );
   mkdirSync(join(checkout, 'docs'));
-  writeFileSync(join(checkout, 'docs/solution-order.md'), ORDER_TEXT);
+  writeFileSync(join(checkout, 'docs/solution-order.json'), ORDER_TEXT);
   writeFileSync(join(checkout, 'docs/solution-areas.json'), AREAS_TEXT);
   mkdirSync(join(checkout, 'tools'));
   cpSync(fileURLToPath(new URL('./reorder-job.mjs', import.meta.url)), join(checkout, 'tools/reorder.mjs'));
@@ -51,7 +58,7 @@ export function makeFakeCoordinator() {
     root,
     checkout,
     remote,
-    orderFile: join(checkout, 'docs/solution-order.md'),
+    orderFile: join(checkout, 'docs/solution-order.json'),
     areasFile: join(checkout, 'docs/solution-areas.json'),
   };
 }
@@ -71,13 +78,17 @@ export function remoteHasBranch(remote: string, branch: string): boolean {
 /** F-164-T15: another clone merges an order change on origin, so the checkout's copy is behind; returns the text. */
 export function advanceRemoteOrder(
   fake: { root: string; remote: string },
-  text = ORDER_TEXT.replace('1. alpha:F-001 — first note\n2. beta:F-002', '1. beta:F-002\n2. alpha:F-001 — first note'),
+  text = orderJson([
+    { ref: 'beta:F-002' },
+    { ref: 'alpha:F-001', note: 'first note' },
+    { ref: 'alpha:F-003', note: 'third note' },
+  ]),
 ): string {
   const other = mkdtempSync(join(fake.root, 'other-'));
   git(['clone', '-q', fake.remote, other]);
   git(['config', 'user.email', 'test@example.invalid'], other);
   git(['config', 'user.name', 'Test'], other);
-  writeFileSync(join(other, 'docs/solution-order.md'), text);
+  writeFileSync(join(other, 'docs/solution-order.json'), text);
   git(['commit', '-qam', 'order changed elsewhere'], other);
   git(['push', '-q', 'origin', 'main'], other);
   return text;
@@ -92,7 +103,7 @@ export function fakeLiveIndexOrder(checkout: string): SolutionOrderView {
   git(['fetch', '-q', 'origin'], checkout);
   const dir = mkdtempSync(join(tmpdir(), 'nerv-fake-index-'));
   mkdirSync(join(dir, 'docs'));
-  for (const f of ['.solution.json', 'docs/solution-order.md'])
+  for (const f of ['.solution.json', 'docs/solution-order.json'])
     writeFileSync(join(dir, f), git(['show', `origin/main:${f}`], checkout));
   const shown = JSON.parse(
     execFileSync(process.execPath, [join(checkout, 'tools/reorder.mjs'), 'show', '--checkout', dir], {
