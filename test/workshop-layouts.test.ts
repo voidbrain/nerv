@@ -92,29 +92,47 @@ describe('F-164-T29 matrix', () => {
   });
 });
 
-describe('F-164-T29 treemap', () => {
-  it('nests projects, areas and records, each step sized by its hours left, inside the canvas, with no lines', () => {
-    const t = layoutTreemap([A1, A2, B1], 800, 400);
+// F-164-T55 changed the requirement (owner 2026-12-04, "Drill-down"): F-164-T29 nested every project, area, record and
+// step on one canvas, about 500 boxes the owner could not read; now each level shows alone and a click opens the next.
+describe('F-164-T55 treemap drill-down', () => {
+  const inside = (t: { x: number; y: number; width: number; height: number }) =>
+    t.x >= 0 && t.y >= 0 && t.x + t.width <= 800 + 0.01 && t.y + t.height <= 400 + 0.01 && t.width > 0 && t.height > 0;
+  const size = (t: { width: number; height: number }) => t.width * t.height;
+
+  it('shows the projects first, each sized by its hours left, with no step and no lines', () => {
+    const t = layoutTreemap([A1, A2, B1], 800, 400, []);
     assert.deepEqual(t.edges, []);
-    assert.deepEqual(t.heads.map((h) => `${h.kind} ${h.key}`).sort(), [
-      'area alpha:core',
-      'area beta:core',
-      'project alpha',
-      'project beta',
-      'record alpha:F-001',
-      'record beta:F-010',
-    ]);
-    for (const p of t.nodes) {
-      assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.width <= 800 + 0.01 && p.y + p.height <= 400 + 0.01, p.node.id);
-      assert.ok(p.width > 0 && p.height > 0, p.node.id);
-    }
-    const area = (id: string) => {
-      const p = t.nodes.find((n) => n.node.id === id)!;
-      return p.width * p.height;
-    };
-    // beta's 4 h against alpha's 2 h + 2 h: the same space; inside alpha:F-001 the two 2 h steps share it evenly.
-    assert.ok(Math.abs(area('beta:F-010-T01') - (area('alpha:F-001-T01') + area('alpha:F-001-T02'))) < 2000);
-    assert.ok(Math.abs(area('alpha:F-001-T01') - area('alpha:F-001-T02')) < 1);
-    assert.deepEqual(layoutTreemap([], 800, 400).nodes, []);
+    assert.deepEqual(t.nodes, []);
+    assert.deepEqual(t.heads.map((h) => `${h.kind} ${h.key}`).sort(), ['project alpha', 'project beta']);
+    assert.ok(t.heads.every(inside));
+    const [alpha, beta] = ['alpha', 'beta'].map((k) => size(t.heads.find((h) => h.key === k)!));
+    assert.ok(Math.abs(alpha! - beta!) < 1, "beta's 4 h against alpha's 2 h + 2 h: the same space");
+    assert.deepEqual(layoutTreemap([], 800, 400, []).heads, []);
+  });
+
+  it("opens a project's areas, then an area's records, then a record's steps", () => {
+    const areas = layoutTreemap(NODES, 800, 400, ['alpha']);
+    assert.deepEqual(areas.heads.map((h) => `${h.kind} ${h.key}`).sort(), ['area alpha:core', 'area alpha:docs']);
+    assert.deepEqual(areas.nodes, []);
+    const records = layoutTreemap(NODES, 800, 400, ['alpha', 'alpha:core']);
+    assert.deepEqual(
+      records.heads.map((h) => `${h.kind} ${h.key}`),
+      ['record alpha:F-001'],
+    );
+    const steps = layoutTreemap(NODES, 800, 400, ['alpha', 'alpha:core', 'alpha:F-001']);
+    assert.deepEqual(steps.heads, []);
+    assert.deepEqual(steps.nodes.map((p) => p.node.id).sort(), ['alpha:F-001-T01', 'alpha:F-001-T02']);
+    assert.ok(steps.nodes.every(inside));
+    assert.ok(Math.abs(size(steps.nodes[0]!) - size(steps.nodes[1]!)) < 1, 'two 2 h steps share the space evenly');
+    // A path nothing matches any more (a filter changed) shows nothing rather than another project's boxes.
+    assert.deepEqual(layoutTreemap(NODES, 800, 400, ['gamma']).heads, []);
+  });
+
+  it('keeps boxes near square, splitting along the longer side', () => {
+    const many = Array.from({ length: 8 }, (_, i) => node(`r${i}:F-00${i}-T01`));
+    const t = layoutTreemap(many, 800, 400, []);
+    assert.equal(t.heads.length, 8);
+    for (const h of t.heads)
+      assert.ok(Math.max(h.width / h.height, h.height / h.width) <= 3, `${h.key} is not a sliver`);
   });
 });

@@ -68,4 +68,14 @@ export function chainGaps(gaps: WorkGraphGaps): ChainGap[] {
     { kind: 'broken', ids: [...new Set(gaps.brokenChains.map((d) => d.from))] },
   ];
   return all.filter((g) => g.ids.length);
+
+/** F-164-T61: where a prerequisite or a dependent stands, for the task panel; unknown when the graph does not hold it. */
+export type DepStatus = 'done' | 'verify' | 'owner' | 'ready' | 'waiting' | 'blocked' | 'unknown';
+
+export function depStatus(node: { state: string; status?: string; ownerKind: string | null } | undefined): DepStatus {
+  if (!node) return 'unknown';
+  if (node.state === 'done') return 'done';
+  if (toVerify(node)) return 'verify';
+  if (node.ownerKind) return 'owner';
+  return node.state === 'available' ? 'ready' : node.state === 'blocked' ? 'blocked' : 'waiting';
 }

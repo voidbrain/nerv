@@ -4,10 +4,11 @@
   "parent": "F-169",
   "title": "New record when a search finds nothing",
   "goal": "An idea typed in the search box becomes a record without leaving the Workshop",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-169-T05 (2026-12-05; owner in chat: \"add new if none found?\"): when a search finds nothing, the box offers New record with the query as its title; the owner picks the project, and a draft record goes to that project as one PR behind an approval card; nothing is written without it",
-    "Tests committed failing first (the draft built from the query, the approval card, a refusal); Italian and English; phone width; axe"
+    "Tests committed failing first (the draft built from the query, the approval card, a refusal); Italian and English; phone width; axe",
+    "2026-12-05, implemented: a search that finds nothing offers New record (Nuovo record) under the status line: a project select with none picked and a title holding the query, then Propose. POST /api/live-index/records/propose checks the project against its origin (the solution names it; its .harness.json keeps workItems) and names the next free F ID (record and task files, the ledger and archive headings); the Orange card solution.new_record_pr then writes the record and its T01 step in the harness generator's format into that project, one PR from a temporary worktree of origin; nothing is written before approval; a refusal is said in words. The planner pack is rebuilt for the new tool. Tests: test/new-record.test.ts (request refusals, next ID, the draft, the join HTTP -> gate -> git, a project without record sources) and test/workshop-new-record.browser.mjs (Italian and English, a refusal, the card's request, axe, phone), committed failing first"
   ],
   "dependsOn": [
     "F-169-T05"
