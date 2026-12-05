@@ -216,12 +216,6 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             </button>
           }
         </span>
-        <span class="wg-summary">
-          {{ t().wgCriticalPath }}: <strong>{{ graph().totalHours }} {{ t().wgHours }}</strong>
-          @if (graph().partial) {
-            ({{ t().wgPartial }})
-          }
-        </span>
       </div>
       <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
         @let c = counts();
@@ -834,7 +828,6 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       gap: 4px;
     }
     .wg-bar-label,
-    .wg-summary,
     .wg-empty {
       color: var(--muted);
       font-size: 12px;
