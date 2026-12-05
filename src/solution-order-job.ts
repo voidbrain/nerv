@@ -100,7 +100,7 @@ export function proposeSolutionOrder(
 /** The coordinator's manifest and order file as `origin/<branch>` has them after a fetch: what a proposal must match. */
 function orderFileOf(manifestText: string): string {
   const manifest = JSON.parse(manifestText) as { order?: unknown };
-  const orderFile = typeof manifest.order === 'string' && manifest.order ? manifest.order : 'docs/solution-order.md';
+  const orderFile = typeof manifest.order === 'string' && manifest.order ? manifest.order : 'docs/solution-order.json';
   if (isAbsolute(orderFile) || relative('/c', resolve('/c', orderFile)).startsWith('..'))
     throw new Error('the solution manifest names an order file outside the checkout.');
   return orderFile;

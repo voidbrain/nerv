@@ -4,9 +4,10 @@
   "parent": "F-164",
   "title": "The reorder job writes the order as JSON",
   "goal": "Reorders land in docs/solution-order.json",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The reorder job reads and writes the coordinator order JSON (project-harness:F-124 schema) instead of the Markdown list; pending notes kept; tests committed failing first"
+    "The reorder job reads and writes the coordinator order JSON (project-harness:F-124 schema) instead of the Markdown list; pending notes kept; tests committed failing first",
+    "2026-12-05 (queue 1 batch 5): the job already wrote whatever file the manifest names (JSON since coordinator:F-032-T04); NERV now defaults to docs/solution-order.json when the manifest names none, and its fake coordinator keeps the order as JSON with notes, so every reorder test runs on the JSON format."
   ],
   "dependsOn": [
     "coordinator:F-032-T04"
