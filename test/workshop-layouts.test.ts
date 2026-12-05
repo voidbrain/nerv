@@ -53,7 +53,8 @@ describe('F-164-T29 matrix', () => {
     const m = layoutMatrix(NODES, EDGES, ORDER, 'area', 'kanban', RUNNING);
     const heads = (kind: string) => m.heads.filter((h) => h.kind === kind).map((h) => h.key);
     assert.deepEqual(heads('row'), ['alpha:core', 'beta:core', 'alpha:docs']);
-    assert.deepEqual(heads('col'), ['planned', 'progress', 'pr', 'done']);
+    // F-164-T59 added the To verify column (deliberate).
+    assert.deepEqual(heads('col'), ['planned', 'progress', 'pr', 'verify', 'done']);
     const at = (id: string) => m.nodes.find((p) => p.node.id === id)!;
     const col = (key: string) => m.heads.find((h) => h.kind === 'col' && h.key === key)!;
     const row = (key: string) => m.heads.find((h) => h.kind === 'row' && h.key === key)!;

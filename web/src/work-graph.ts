@@ -870,7 +870,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
     .wg-node-box .wg-node-id {
       transition: color 100ms ease-out;
     }
-    /* F-164-T59: done but not finished (to verify, or in an open PR): diagonal stripes and muted text, with the words on
+    /* Done but not finished (to verify, or in an open PR): diagonal stripes and muted text, with the words on
        the card so the pattern is never the only cue; hover and focus restore full contrast. */
     .wg-node-box.waiting {
       background: repeating-linear-gradient(135deg, var(--panel) 0 8px, var(--panel2) 8px 16px);
