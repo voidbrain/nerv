@@ -1,4 +1,5 @@
 // @ts-check
+// F-166-T08: Open result opens a large dialog over the page; Escape or Close closes it.
 // F-166-T06 (from the F-166-T02 test): Open result on the Summary tab, in Chrome (run `npm run build` first): one card per project with its label,
 // open steps (yours among them), agent runway, harness version and last audit, then its periodic reviews with last
 // and next run, an overdue one said in words; Italian and English; axe clean; phone width. Neutral invented data.
@@ -142,23 +143,48 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(await evaluate(`${buttons}.length`), 1, 'only the review with a result has the button');
         assert.equal(await evaluate(`${buttons}[0].textContent.trim()`), words.result);
         await evaluate(`${buttons}[0].click()`);
-        // the document's headings sit under the card's title: its h1 becomes an h4
-        await until(`!!document.querySelector('[data-testid="li-summary-doc"] h4')`, 10000);
-        assert.equal(
-          await evaluate(`document.querySelector('[data-testid="li-summary-doc"] h4').textContent`),
-          'Invented audit',
-        );
+        // F-166-T08 (deliberate, owner 2026-12-05): the result opens in a large dialog over the page, not on the card;
+        // the dialog's title is an h2, so the document's h1 becomes an h3
+        const doc = `document.querySelector('dialog[open] [data-testid="li-summary-doc"]')`;
+        await until(`!!${doc}?.querySelector('h3')`, 10000);
+        assert.equal(await evaluate(`${doc}.querySelector('h3').textContent`), 'Invented audit');
         assert.match(
-          await evaluate(`document.querySelector('[data-testid="li-summary-doc"]').textContent`),
+          await evaluate(`document.querySelector('dialog[open]').textContent`),
           /docs\/audits\/2026-12-02-full\.md/,
-          'the document view names its file',
+          'the dialog names its file',
         );
+        const wide = await evaluate(
+          `document.querySelector('dialog[open]').getBoundingClientRect().width / innerWidth`,
+        );
+        assert.ok(wide >= 0.7, `the dialog is large: ${wide}`);
+        assert.equal(await evaluate(`!!document.activeElement?.closest('dialog[open]')`), true, 'focus moves into it');
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the result open');
-        const close = `document.querySelector('[data-testid="li-summary-doc-close"]')`;
+        // Escape closes it and focus returns to Open result
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key: 'Escape',
+          code: 'Escape',
+          windowsVirtualKeyCode: 27,
+        });
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyUp',
+          key: 'Escape',
+          code: 'Escape',
+          windowsVirtualKeyCode: 27,
+        });
+        await until(`!document.querySelector('dialog[open]')`, 10000);
+        assert.equal(
+          await evaluate(`document.activeElement?.getAttribute('data-testid')`),
+          'li-summary-open-result',
+          'focus returns to the opener',
+        );
+        await evaluate(`${buttons}[0].click()`);
+        const close = `document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]')`;
+        await until(`!!${close}`, 10000);
         assert.equal(await evaluate(`${close}.textContent.trim()`), words.close);
         await evaluate(`${close}.click()`);
-        await until(`!document.querySelector('[data-testid="li-summary-doc"]')`, 10000);
+        await until(`!document.querySelector('dialog[open]')`, 10000);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
