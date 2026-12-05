@@ -4,10 +4,11 @@
   "parent": "F-166",
   "title": "Summary tab: Open result for each review",
   "goal": "Each review row on the Summary tab opens the document its last run wrote, inside NERV",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-166-T02 on 2026-12-05: the owner's 2026-12-03 request (\"each procedure and audit row shows last run, result document, next run … and buttons Open result and Launch\"); the coordinator serves the result path in coordinator:F-033-T16",
-    "Each review with a result shows Open result, which renders the document inside NERV (the task panel's document view); none when the index names no result; Italian and English; tests committed failing first"
+    "Each review with a result shows Open result, which renders the document inside NERV (the task panel's document view); none when the index names no result; Italian and English; tests committed failing first",
+    "2026-12-05, implemented: project_health's `result` is parsed (a path under docs/, `..` refused; absent when the index names none: src/workshop-health.ts); each review whose result is a Markdown file shows Open result on its Summary card, which renders the document there through the existing /api/live-index/doc (configured checkout, .md under docs/, sanitised), with its file name and Close; its headings sit under the card title. A JSON result (maintenance-review.json) gets no button, as the doc reader renders Markdown only. Tests: test/live-index-health.test.ts (parse, invalid paths) and test/workshop-summary-result.browser.mjs (Italian and English, axe with the document open, phone), committed failing first"
   ],
   "dependsOn": [
     "F-166-T02",
@@ -41,7 +42,12 @@
     "reviewed": "2026-12-05",
     "agentHours": 1
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1059,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
