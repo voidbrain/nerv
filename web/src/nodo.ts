@@ -18,6 +18,7 @@ import { SurfaceRenderer } from './surface-renderer';
 import { BatteryCards, type BatteryCardItem } from './battery-cards';
 import { Modules } from './modules-panel';
 import { Language } from './language.ts';
+import { formatDate } from '../../src/dates.ts';
 import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
 interface InboxItem {
   id: string;
@@ -216,28 +217,20 @@ export class Nodo {
     utt.onerror = () => this.ttsSpeaking.set(false);
     synth.speak(utt);
   }
-  format(d: string) {
-    return new Date(d).toLocaleString(this.language() === 'it' ? 'it-IT' : 'en-GB');
-  }
+  /** F-166-T15: a reminder's day as NERV writes it (src/dates.ts), with its time. */
   formatReminder(r: Reminder) {
     const kind = r.kind ?? 'at';
-    if (kind === 'at') return this.format(r.due);
-    const locale = this.language() === 'it' ? 'it-IT' : 'en-GB';
-    const hm = (iso: string) =>
-      new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
-    if (kind === 'all-day') {
-      return `${new Date(r.due).toLocaleDateString(locale)} · ${this.t().allDay}`;
-    }
+    const lang = this.language() === 'it' ? 'it' : 'en';
+    const d = (iso: string) => formatDate(iso, lang);
+    if (kind === 'at') return `${d(r.due).short}, ${d(r.due).time}`;
+    if (kind === 'all-day') return `${d(r.due).short} · ${this.t().allDay}`;
     if (kind === 'from-to') {
-      const day = new Date(r.due).toLocaleDateString(locale);
-      const endHm = r.end ? hm(r.end) : '';
-      return endHm ? `${day}, ${hm(r.due)}–${endHm}` : `${day}, ${hm(r.due)}`;
+      const endHm = r.end ? d(r.end).time : '';
+      return endHm ? `${d(r.due).short}, ${d(r.due).time}–${endHm}` : `${d(r.due).short}, ${d(r.due).time}`;
     }
-    if (kind === 'from') {
-      return `${new Date(r.due).toLocaleDateString(locale)} · ${this.t().fromTime} ${hm(r.due)}`;
-    }
+    if (kind === 'from') return `${d(r.due).short} · ${this.t().fromTime} ${d(r.due).time}`;
     const target = r.end || r.due;
-    return `${new Date(target).toLocaleDateString(locale)} · ${this.t().untilTime} ${hm(target)}`;
+    return `${d(target).short} · ${this.t().untilTime} ${d(target).time}`;
   }
   request(path: string, init: RequestInit = {}) {
     return this.session.request(path, init);

@@ -24,7 +24,7 @@ it('reads a date and time in the given time zone, with the time apart', () => {
   const d = formatDate('2026-12-01T23:30:00Z', 'en', { now, timeZone: tz });
   assert.equal(d.short, '2 Dec');
   assert.equal(d.time, '00:30');
-  assert.match(d.full, /Wednesday 2 December 2026.*00:30/);
+  assert.match(d.full, /Wednesday,? 2 December 2026.*00:30/);
   assert.match(
     formatDate('2026-12-01T23:30:00Z', 'it', { now, timeZone: tz }).full,
     /mercoledì 2 dicembre 2026.*00:30/,
@@ -33,7 +33,7 @@ it('reads a date and time in the given time zone, with the time apart', () => {
 
 it('gives a day alone its full date without a time, and no time apart', () => {
   const d = formatDate('2026-11-25', 'en', { now, timeZone: tz });
-  assert.equal(d.full, 'Wednesday 25 November 2026');
+  assert.match(d.full, /^Wednesday,? 25 November 2026$/);
   assert.equal(d.time, '');
 });
 

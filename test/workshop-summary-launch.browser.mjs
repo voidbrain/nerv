@@ -144,8 +144,9 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${choose}.click()`);
         await until(`!!${card('alpha')}`, 10000);
         const alpha = await evaluate(`${card('alpha')}.textContent.replace(/\\s+/g, ' ')`);
-        for (const part of ['🅰️ Alpha', words.kind, '2026-11-27'])
-          assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        for (const part of ['🅰️ Alpha', words.kind]) assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        // F-166-T15 (deliberate, owner 2026-12-05): the next date as NERV writes it, not ISO
+        assert.match(alpha, /\b27 (Nov|nov)/, alpha);
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
           words.overdue,
