@@ -507,6 +507,11 @@ export const messages = {
     wgBranchMore: 'e altri {n}',
     wgAreas: 'Aree',
     wgNow: 'Adesso',
+    wgNowWhat: 'I passi fissati per partire per primi, ognuno con la sua area.',
+    wgDoneWhat: 'I passi chiusi o implementati negli ultimi 7 giorni, dal più recente.',
+    wgAreasWhat:
+      'Le aree della soluzione in ordine, con i passi fatti, aperti e le ore rimaste; un clic ne evidenzia i passi.',
+    wgRunwayWhat: 'Per progetto, le ore che gli agenti possono lavorare prima di un blocco, e cosa lo sblocca.',
     wgNowEmpty: 'Niente fissato in Adesso.',
     wgDone: 'Fatti',
     wgDoneEmpty: 'Niente finito negli ultimi 7 giorni.',
@@ -533,6 +538,7 @@ export const messages = {
     wgHideOthers: 'Nascondi le altre aree',
     wgAreaPos: 'n. {n} nell’area',
     wgArrange: 'Riordina',
+    wgArrangeWhat: 'Fissa i passi in Adesso, ordina le aree e i loro passi, modifica le aree.',
     wgArrangeHint:
       'Trascina un passo sopra la linea per fissarlo in Adesso, sotto per riportarlo al suo posto. Scegli un’area per ordinarne i passi.',
     wgArrangeArea: 'Passi dell’area',
@@ -1133,6 +1139,11 @@ export const messages = {
     wgBranchMore: 'and {n} more',
     wgAreas: 'Areas',
     wgNow: 'Now',
+    wgNowWhat: 'The steps pinned to start first, each with its area.',
+    wgDoneWhat: 'The steps closed or implemented in the last 7 days, newest first.',
+    wgAreasWhat:
+      "The solution's areas in order, with their steps done, open and hours left; a click picks an area's steps.",
+    wgRunwayWhat: 'Per project, the hours agents can work before a block, and what unblocks it.',
     wgNowEmpty: 'Nothing pinned in Now.',
     wgDone: 'Done',
     wgDoneEmpty: 'Nothing finished in the last 7 days.',
@@ -1159,6 +1170,7 @@ export const messages = {
     wgHideOthers: 'Hide other areas',
     wgAreaPos: '#{n} in this area',
     wgArrange: 'Arrange',
+    wgArrangeWhat: 'Pin steps in Now, order the areas and their steps, and edit areas.',
     wgArrangeHint:
       'Drag a step above the line to pin it in Now, below it to return it to its place. Pick an area to order its steps.',
     wgArrangeArea: 'Steps of the area',
