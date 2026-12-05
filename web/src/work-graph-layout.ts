@@ -42,11 +42,11 @@ export interface WorkGraphLayout {
   heads: LayoutHead[];
 }
 
-/** Cards: a line of state, repository icon, step ID and hours, then the title on up to two lines. */
-const NODE_W = 300;
-const NODE_H = 58;
-const COL_GAP = 40;
-const ROW_GAP = 34;
+/** Cards: a line of state, repository icon, step ID and hours, then the title on up to three lines (F-164-T67). */
+const NODE_W = 220;
+const NODE_H = 74;
+const COL_GAP = 28;
+const ROW_GAP = 26;
 const PAD = 12;
 
 /**
