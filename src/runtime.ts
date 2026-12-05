@@ -70,6 +70,7 @@ import {
   readLiveIndexRunway,
   readLiveIndexHealth,
   readLiveIndexRecord,
+  liveIndexRecordDocument,
   readLiveIndexSearch,
   readModules,
   type ExternalToolsCache,
@@ -127,7 +128,8 @@ import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
-import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
+import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
+import { ExplainCache, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
@@ -1376,6 +1378,26 @@ export class Runtime implements StoreApi {
   }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
+  private readonly explainCache = new ExplainCache();
+  /** F-169-T06: Explain reads the step, its record and its procedure, and asks the local model only. */
+  explainStep(input: unknown): Promise<ExplainAnswer> {
+    const options = { home: this.home, toolsProcess: () => this.toolsProcess() };
+    return explainStep(
+      {
+        record: async (ref) => {
+          const doc = await liveIndexRecordDocument(options, ref);
+          return 'reason' in doc ? null : doc.text;
+        },
+        procedure: (repo, file) => {
+          const text = workshopDocText(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
+          return typeof text === 'string' ? text : null;
+        },
+        ask: (ask) => this.ask(ask),
+      },
+      input,
+      this.explainCache,
+    );
+  }
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
     return readWorkshopDoc(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
   }

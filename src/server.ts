@@ -726,6 +726,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposeAreaEdit(await body(req, 8000)));
+      } else if (req.method === 'POST' && path === '/api/live-index/explain') {
+        // F-169-T06: Explain on a step that waits on the owner, from the local model; it never decides or writes.
+        if (!store.explainStep) {
+          reply(404, { error: 'Explain unavailable.' });
+          return;
+        }
+        reply(200, await store.explainStep(await body(req, 2000)));
       } else if (req.method === 'GET' && path === '/api/live-index/positions') {
         // F-164-T26: Now pins, area positions and area order, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown positions query.');
