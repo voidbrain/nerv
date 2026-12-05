@@ -135,7 +135,7 @@ export interface SearchFound {
         --bx-font-size-md: var(--control-font);
       }
     }
-    /* F-169-T09: one line on a wide window: the box takes the free width, the chips and the status follow; on the
+    /* One line on a wide window: the box takes the free width, the chips and the status follow; on the
        phone they wrap. */
     .search {
       display: flex;
