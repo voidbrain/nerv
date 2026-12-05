@@ -12,3 +12,5 @@ input[type=checkbox]{display:inline-block;width:auto;margin:0;padding:0;accent-c
 .tts-toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
 /* On the phone the Workshop task panel is full screen: the page under it is out of sight and out of reach until it closes. */
 @media (max-width:640px){html.wg-sheet-open nerv-app{visibility:hidden}html.wg-sheet-open .wg-panel{visibility:visible}}
+/* F-166-T15: a date never breaks across lines (its screen-reader text sits beside it, src/dates.ts). */
+time{white-space:nowrap}
