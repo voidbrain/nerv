@@ -49,6 +49,14 @@ const ROW_GAP = 34;
 const PAD = 12;
 
 /**
+ * F-164-T17: how many cards a row holds on a canvas `width` pixels wide shown at `zoom` (at 80% the canvas shows a
+ * quarter more of the layout), at least one; 32 is the stage's padding on both sides.
+ */
+export function columnsFor(width: number, zoom: number): number {
+  return Math.max(1, Math.floor((width / zoom - 32 + COL_GAP) / (NODE_W + COL_GAP)));
+}
+
+/**
  * F-164-T28, the situation tree: rows by dependency depth among the shown nodes (top: what can start now; a step sits
  * one row below its deepest prerequisite), the queue `order` inside a row (nodes it does not name follow, by ID), at
  * most `columns` cards side by side (a longer row wraps under itself). A node keeps its queue place as its rank.
