@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Card time: its own hours and the wait before it, with a clock icon",
   "goal": "Read a card's timing without guessing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat, on F-164-T12's card in the Situation tree: \"4h after 9h. something like [clock icon] 4h + 9h queue?\" and \"(slack gone?)\"",
     "A card reads \"⏱ 4 h · 9 h before it\" (its own remaining hours, then the unfinished hours on its longest chain of prerequisites), the clock an icon with a name for screen readers, never colour alone; the panel says it in full",

@@ -125,7 +125,9 @@ test(
           '· ≥6.5 h before it',
         );
         assert.equal(
-          await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-node-meta').textContent.replace(/\\s+/g, ' ').trim()`),
+          await evaluate(
+            `${card('gamma-project:F-104-T12')}.querySelector('.wg-node-meta').textContent.replace(/\\s+/g, ' ').trim()`,
+          ),
           '⏱ Time 2h',
         );
         assert.equal(

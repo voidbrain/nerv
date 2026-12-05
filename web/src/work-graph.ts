@@ -49,7 +49,7 @@ import {
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
-import { depStatus, type DepStatus, repoMark, startsAfter, toVerify } from '../../src/workshop-cards.ts';
+import { depStatus, type DepStatus, repoMark, slackOf, startsAfter, toVerify } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
 import { BxTag } from '@voidbrain/bricks/components';
 import { StepNote } from './step-note.ts';
@@ -626,16 +626,22 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
                         ><span aria-hidden="true">✎</span><span class="wg-sr">{{ t().wgNoted }}</span></span
                       >
                     }
-                    <span class="wg-node-meta">{{ nodeHours(p.node) }}</span>
+                    <span class="wg-node-meta"
+                      ><span aria-hidden="true">⏱ </span><span class="wg-sr">{{ t().wgOwnTime }}</span>
+                      {{ nodeHours(p.node) }}</span
+                    >
                     @if (startsShort(p.node); as s) {
                       <span class="wg-starts" aria-hidden="true">{{ s }}</span>
+                    }
+                    @if (slackShort(p.node); as k) {
+                      <span class="wg-slack" aria-hidden="true">{{ k }}</span>
                     }
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   @if (layoutChoice().kind === 'list') {
                     <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
                   }
-                  <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }}</span>
+                  <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}</span>
                 </button>
               }
             </div>
@@ -694,9 +700,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               <dt>{{ t().wgStartsLabel }}</dt>
               <dd data-testid="wg-starts">{{ s }}</dd>
             }
-            @if (sel.slack !== null) {
+            @if (slackLong(sel); as k) {
               <dt>{{ t().wgSlack }}</dt>
-              <dd>{{ sel.slack }} {{ t().wgHours }}</dd>
+              <dd data-testid="wg-slack">{{ k }}</dd>
             }
             @if (sel.areas.length) {
               <dt>{{ t().wgAreas }}</dt>
@@ -1282,8 +1288,13 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
       color: var(--accent);
       font-size: 12px;
     }
-    .wg-starts {
-      flex: 0 0 auto;
+    .wg-starts,
+    .wg-slack {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-size: 11px;
       color: var(--muted);
     }
@@ -2384,6 +2395,18 @@ export class WorkGraphView {
     const t = this.t();
     if (!s) return '';
     return s.now ? t.wgStartsNow : t.wgStartsAfter.replace('{h}', (s.atLeast ? '≥' : '') + s.hours);
+  }
+
+  /** F-164-T77: "can wait 10 h" or "critical path" on the card, and in a sentence for screen readers and the panel. */
+  protected slackShort(n: WorkGraphNode): string {
+    const s = slackOf(n);
+    const t = this.t();
+    return !s ? '' : s.critical ? t.wgSlackCritical : t.wgSlackWait.replace('{h}', String(s.hours));
+  }
+  protected slackLong(n: WorkGraphNode): string {
+    const s = slackOf(n);
+    const t = this.t();
+    return !s ? '' : s.critical ? t.wgSlackCriticalLong : t.wgSlackWaitLong.replace('{h}', String(s.hours));
   }
 
   /** F-164-T35: the same in a sentence, for the step panel and screen readers. */
