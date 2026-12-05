@@ -1,6 +1,7 @@
 // F-164-T28 (Workshop v2): the Workshop graph as the situation tree: rows by dependency depth, the queue order inside a
 // row (one column on the phone), dependency lines and flow lines (queue order, next to next).
 import type { WorkGraphEdge, WorkGraphNode } from '../../src/live-index.ts';
+import { toVerify } from '../../src/workshop-cards.ts';
 
 export interface PlacedNode {
   node: WorkGraphNode;
@@ -148,24 +149,27 @@ function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: rea
 
 export type MatrixRows = 'area' | 'project';
 export type MatrixCols = 'state' | 'kanban';
-export type KanbanColumn = 'planned' | 'progress' | 'pr' | 'done';
+export type KanbanColumn = 'planned' | 'progress' | 'pr' | 'verify' | 'done';
 const STATE_COLUMNS = ['available', 'locked', 'blocked', 'done'];
-const KANBAN_COLUMNS: KanbanColumn[] = ['planned', 'progress', 'pr', 'done'];
+const KANBAN_COLUMNS: KanbanColumn[] = ['planned', 'progress', 'pr', 'verify', 'done'];
 const HEAD_W = 150;
 const HEAD_H = 28;
 const CELL_GAP = 8;
 
 /**
  * F-164-T29, the Kanban preset (owner 2026-12-04): done; else In progress while a NERV coding job runs on the step
- * (`running`: "repo:STEP" ids); else In PR when its task names an open PR; else Planned.
+ * (`running`: "repo:STEP" ids); else In PR when its task names an open PR; else To verify when implemented (F-164-T59);
+ * else Planned.
  */
 export function kanbanColumn(
-  node: Pick<WorkGraphNode, 'id' | 'state' | 'prs'>,
+  node: Pick<WorkGraphNode, 'id' | 'state' | 'prs' | 'status'>,
   running: ReadonlySet<string>,
 ): KanbanColumn {
   if (node.state === 'done') return 'done';
   if (running.has(node.id)) return 'progress';
   if (node.prs.some((p) => p.state === 'open')) return 'pr';
+  // F-164-T59: implemented, waiting for verification.
+  if (toVerify(node)) return 'verify';
   return 'planned';
 }
 

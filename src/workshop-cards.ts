@@ -36,10 +36,18 @@ export function repoMark(repos: readonly RepoName[], id: string): { mark: string
  */
 export function startsAfter(node: {
   state: string;
+  status?: string;
   earliestStart: number | null;
   earliestStartAtLeast: boolean;
 }): { now: true } | { now: false; hours: number; atLeast: boolean } | null {
+  // F-164-T59: a step to verify is not work to start.
+  if (toVerify(node)) return null;
   if (node.state === 'available') return { now: true };
   if (node.state === 'done' || node.earliestStart === null) return null;
   return { now: false, hours: node.earliestStart, atLeast: node.earliestStartAtLeast };
+}
+
+/** F-164-T59: implemented and not done: the work is finished and only waits for verification and closing. */
+export function toVerify(node: { state: string; status?: string }): boolean {
+  return node.state !== 'done' && node.status?.toLowerCase() === 'implemented';
 }
