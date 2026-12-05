@@ -383,16 +383,42 @@ export function resolveDocLink(from: string, href: string): string | null {
   return path.startsWith('docs/') ? path : null;
 }
 
-/** F-164: what the graph shows: done steps only when asked, the next `head` steps, the rest folded into one stack. */
-export function stackTail<T extends { state: string; remainingHours: number | null }>(
+/** A run of steps folded into one inline block: how many, and their remaining hours. */
+export interface WindowBlock {
+  count: number;
+  hours: number;
+}
+
+/**
+ * F-164-T20, F-164-T21 (owner 2026-12-05, option A): a window of `size` steps moves through the order (`start`, kept
+ * on a multiple of `size` and inside the list); the steps before and after it fold into one block each, unless that
+ * block is open; Expand all shows every step. Done steps are left out unless shown.
+ */
+export function windowSteps<T extends { state: string; remainingHours: number | null }>(
   ordered: readonly T[],
-  opts: { showDone: boolean; expanded: boolean; head: number },
-): { visible: T[]; stack: { count: number; hours: number } | null } {
+  opts: { showDone: boolean; expanded: boolean; start: number; openBefore: boolean; openAfter: boolean; size: number },
+): { visible: T[]; before: WindowBlock | null; after: WindowBlock | null; from: number; to: number; total: number } {
   const shown = opts.showDone ? [...ordered] : ordered.filter((n) => n.state !== 'done');
-  if (opts.expanded || shown.length <= opts.head) return { visible: shown, stack: null };
-  const tail = shown.slice(opts.head);
-  const hours = tail.reduce((a, n) => a + (n.remainingHours ?? 0), 0);
-  return { visible: shown.slice(0, opts.head), stack: { count: tail.length, hours: Math.round(hours * 10) / 10 } };
+  const total = shown.length;
+  if (opts.expanded || total <= opts.size)
+    return { visible: shown, before: null, after: null, from: total ? 1 : 0, to: total, total };
+  const lastStart = Math.floor((total - 1) / opts.size) * opts.size;
+  const start = Math.min(lastStart, Math.max(0, Math.floor(opts.start / opts.size) * opts.size));
+  const end = Math.min(total, start + opts.size);
+  const lo = opts.openBefore ? 0 : start;
+  const hi = opts.openAfter ? total : end;
+  const block = (part: readonly T[]): WindowBlock | null =>
+    part.length
+      ? { count: part.length, hours: Math.round(part.reduce((a, n) => a + (n.remainingHours ?? 0), 0) * 10) / 10 }
+      : null;
+  return {
+    visible: shown.slice(lo, hi),
+    before: block(shown.slice(0, lo)),
+    after: block(shown.slice(hi)),
+    from: start + 1,
+    to: end,
+    total,
+  };
 }
 
 /** F-164: a step's lineage: itself, every prerequisite it waits for and every step that waits for it, all levels. */
