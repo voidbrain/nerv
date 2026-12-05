@@ -787,10 +787,10 @@ export class LiveIndexCard implements OnInit {
   }
   protected readonly view = signal<LiveIndexView | null>(null);
   protected readonly graphView = signal<LiveIndexGraphView | null>(null);
-  /** F-164-T52: the Your turn tab's count: every open step marked for the owner. */
+  /** F-164-T52, F-164-T75: the Your turn tab's count: the owner's steps that can be done now. */
   protected readonly todoTotal = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? v.graph.nodes.filter((n) => n.ownerKind && n.state !== 'done').length : 0;
+    return v?.state === 'ready' ? v.graph.nodes.filter((n) => n.ownerKind && n.state === 'available').length : 0;
   });
   protected readonly orderView = signal<SolutionOrderView | null>(null);
   protected readonly orderProblem = signal('');

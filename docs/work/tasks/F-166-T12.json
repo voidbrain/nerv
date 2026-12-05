@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat: \"procedures like tokens, can also show somehow if adoption worked?\"",
     "An accepted result (F-166-T10) names what it should change and how it is measured (tokens per session, a skill used, a finding that stays fixed); the next run of that procedure compares before and after and shows worked, no change or worse, with the numbers",
-    "Italian and English; tests committed failing first"
+    "Italian and English; tests committed failing first",
+    "2026-12-05, not started (queue 1 batch 4): the live index serves no measure per review run (project_health reviews carry kind, last, next, result), so there is nothing to compare before and after; a 🚦 Coordinator step must serve per-run measures (tokens per session, skills used, findings still open) first, named to the coordinator"
   ],
   "resources": [
     "src/**",
