@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { BxDialog } from '@voidbrain/bricks/components';
+import { BxDialog, BxInput } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import type { RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
@@ -11,6 +11,7 @@ import {
   type ActivityState,
   type LiveIndexHealthView,
 } from '../../src/workshop-health.ts';
+import { markOf, resultsToCheck, type ReviewMark } from '../../src/review-marks.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { Language } from './language.ts';
@@ -28,7 +29,7 @@ const underDialog = (html: string): string =>
 
 @Component({
   selector: 'nerv-summary-panel',
-  imports: [BxDataTable, BxDialog],
+  imports: [BxDataTable, BxDialog, BxInput],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       @switch (view()?.state) {
@@ -44,6 +45,7 @@ const underDialog = (html: string): string =>
         }
       }
       @if (view()?.state === 'ready') {
+        <p class="meta" data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + toCheck()) }}</p>
         <h3 class="name">{{ t().smProjects }}</h3>
         <bx-data-table
           data-testid="li-summary-projects"
@@ -97,13 +99,18 @@ const underDialog = (html: string): string =>
                       </button>
                     }
                   }
+                  @if (v.result && v.last) {
+                    <span class="mark" data-testid="li-summary-mark" [class.flag]="!markOf(r.repo, v)">{{
+                      markText(r.repo, v)
+                    }}</span>
+                  }
                   @if (v.result?.endsWith('.md')) {
                     <button
                       type="button"
                       class="open"
                       data-testid="li-summary-open-result"
                       [attr.aria-label]="t().smOpenResult + ' · ' + kindName(v.kind) + ' · ' + r.label"
-                      (click)="openResult(r.repo, v.result!, $event)"
+                      (click)="openResult(r.repo, v.result!, v.last, $event)"
                     >
                       {{ t().smOpenResult }}
                     </button>
@@ -127,6 +134,24 @@ const underDialog = (html: string): string =>
               <p class="meta" role="status">{{ d.note }}</p>
             }
           </section>
+        }
+        @if (shown()?.last) {
+          <div bx-dialog-actions class="mark-actions">
+            <span class="meta" role="status">{{ markState() }}</span>
+            <bx-input
+              data-testid="li-summary-mark-note"
+              [ariaLabel]="t().smMarkNote"
+              [placeholder]="t().smMarkNote"
+              [value]="markNote()"
+              (valueChange)="markNote.set($event)"
+            />
+            <button type="button" class="open" data-testid="li-summary-accept" (click)="mark('accepted')">
+              {{ t().smAccept }}
+            </button>
+            <button type="button" class="open" data-testid="li-summary-decline" (click)="mark('declined')">
+              {{ t().smDecline }}
+            </button>
+          </div>
         }
         <button bx-dialog-actions type="button" class="open" data-testid="li-summary-doc-close" (click)="shown.set(null)">
           {{ t().smCloseResult }}
@@ -234,6 +259,23 @@ const underDialog = (html: string): string =>
       flex-wrap: wrap;
       gap: 2px 8px;
     }
+    bx-dialog {
+      --bx-control-border: var(--border);
+      --bx-control-fg: var(--text);
+      --bx-control-bg: var(--bg);
+      --bx-text-muted: var(--muted);
+    }
+    @media (max-width: 850px), (pointer: coarse) {
+      bx-dialog {
+        --bx-font-size-md: var(--control-font);
+      }
+    }
+    .mark-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
     .kind {
       color: var(--text);
       min-width: 7em;
@@ -317,7 +359,61 @@ export class SummaryPanel {
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
   /** F-166-T06, F-166-T08: the review result open in the dialog, rendered by the service from its repository. */
-  protected readonly shown = signal<{ file: string; html: string; note: string } | null>(null);
+  protected readonly shown = signal<{
+    repo: string;
+    file: string;
+    last: string | null;
+    html: string;
+    note: string;
+  } | null>(null);
+  /** F-166-T10: the owner's marks on review results, and the note typed beside Accept and Decline. */
+  private readonly marks = signal<readonly ReviewMark[]>([]);
+  protected readonly markNote = signal('');
+  protected readonly markState = signal('');
+  protected readonly toCheck = computed(() => {
+    const v = this.view();
+    return v?.state === 'ready' ? resultsToCheck(v.projects, this.marks()) : 0;
+  });
+
+  constructor() {
+    void this.readMarks();
+  }
+
+  private async readMarks(): Promise<void> {
+    try {
+      this.marks.set(((await this.session.request('live-index/review-marks')) as { marks: ReviewMark[] }).marks);
+    } catch {
+      // without marks every result reads To check
+    }
+  }
+
+  protected markOf(repo: string, review: { last: string | null; result?: string }): ReviewMark | null {
+    return markOf(this.marks(), repo, review);
+  }
+
+  /** To check, or Accepted / Declined with the owner's note. */
+  protected markText(repo: string, review: { last: string | null; result?: string }): string {
+    const m = this.markOf(repo, review);
+    if (!m) return this.t().smToCheck;
+    const word = m.mark === 'accepted' ? this.t().smAccepted : this.t().smDeclined;
+    return m.note ? `${word}: ${m.note}` : word;
+  }
+
+  /** Saves the mark on the open result's run and closes the dialog; a refusal is said in the dialog. */
+  protected async mark(mark: 'accepted' | 'declined'): Promise<void> {
+    const d = this.shown();
+    if (!d?.last) return;
+    try {
+      await this.session.request('live-index/review-marks', {
+        method: 'PUT',
+        body: JSON.stringify({ repo: d.repo, file: d.file, last: d.last, mark, note: this.markNote() }),
+      });
+      this.shown.set(null);
+      await this.readMarks();
+    } catch (e) {
+      this.markState.set(`${this.t().liFailed} ${e instanceof Error ? e.message : ''}`);
+    }
+  }
 
   /** F-166-T03: what a Launch said, by "repo:kind": proposed (the card waits for the owner) or why it was refused. */
   protected readonly launched = signal<ReadonlyMap<string, string>>(new Map());
@@ -339,23 +435,27 @@ export class SummaryPanel {
     }
   }
 
-  protected async openResult(repo: string, file: string, event: Event): Promise<void> {
+  protected async openResult(repo: string, file: string, last: string | null, event: Event): Promise<void> {
+    this.markNote.set('');
+    this.markState.set('');
     // The dialog returns focus to what had it when it opened; Safari does not focus a clicked button by itself.
     (event.currentTarget as HTMLElement).focus();
-    this.shown.set({ file, html: '', note: this.t().wgDocLoading });
+    this.shown.set({ repo, file, last, html: '', note: this.t().wgDocLoading });
     try {
       const r = (await this.session.request(`live-index/doc?${new URLSearchParams({ repo, file }).toString()}`)) as
         { state: 'ready'; html: string } | { state: 'missing'; reason: string };
       if (this.shown()?.file !== file) return;
       this.shown.set(
         r.state === 'ready'
-          ? { file, html: underDialog(r.html), note: '' }
-          : { file, html: '', note: `${this.t().wgDocMissing} ${r.reason}` },
+          ? { repo, file, last, html: underDialog(r.html), note: '' }
+          : { repo, file, last, html: '', note: `${this.t().wgDocMissing} ${r.reason}` },
       );
     } catch (e) {
       if (this.shown()?.file === file)
         this.shown.set({
+          repo,
           file,
+          last,
           html: '',
           note: `${this.t().wgDocMissing} ${e instanceof Error ? e.message : ''}`,
         });

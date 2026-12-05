@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "A review result has a checked state: to check, accepted, declined",
   "goal": "The owner sees which results still need a look",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"also a status for checked, to check? (sort of if i accepted / declined results, it is checked) is it planned?\": not planned before",
     "Each review with a result shows To check until the owner marks it Accepted or Declined (with an optional note); the mark is stored in NERV per result document and date, so a newer run is To check again; Summary counts the results to check",
