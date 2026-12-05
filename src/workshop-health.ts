@@ -18,15 +18,32 @@ export interface Review {
   result?: string;
 }
 
+const STATES = ['fine', 'due', 'overdue', 'never run', 'unknown'] as const;
+export type ActivityState = (typeof STATES)[number];
+
+/** F-166-T07: a periodic activity beyond the reviews (coordinator:F-033-T20 to T25), per project or solution-wide. */
+export interface Activity {
+  kind: string;
+  last: string | null;
+  next: string | null;
+  state: ActivityState;
+  /** A repository path or URL of its evidence, when the index names one. */
+  evidence: string | null;
+  /** The gap review's count of proposals. */
+  gaps?: number;
+}
+
 export interface ProjectHealth {
   repo: string;
   harnessVersion: string | null;
   lastAudit: string | null;
   reviews: Review[];
+  /** F-166-T07: absent from a cache built before the index served them. */
+  activities?: Activity[];
 }
 
 export type LiveIndexHealthView =
-  | { state: 'ready'; projects: ProjectHealth[] }
+  | { state: 'ready'; projects: ProjectHealth[]; solution?: Activity[] }
   | { state: 'not-set-up'; commands: string[] }
   | { state: 'failed'; reason: string };
 
@@ -36,8 +53,24 @@ const dayOrNull = (v: unknown): string | null => {
   return v;
 };
 
+const readActivity = (v: unknown): Activity => {
+  const y = v as Record<string, unknown> | null;
+  if (!y || typeof y.kind !== 'string' || !REPO.test(y.kind)) throw new Error('the index sent a malformed activity');
+  const evidence = y.evidence ?? null;
+  if (evidence !== null && typeof evidence !== 'string') throw new Error('the index sent a malformed evidence');
+  const state = STATES.find((s) => s === y.state) ?? 'unknown';
+  return {
+    kind: y.kind,
+    last: dayOrNull(y.last),
+    next: dayOrNull(y.next),
+    state,
+    evidence: evidence === null ? null : evidence.slice(0, 300),
+    ...(Number.isInteger(y.gaps) && (y.gaps as number) >= 0 ? { gaps: y.gaps as number } : {}),
+  };
+};
+
 /** Parses a `project_health` structured answer; refuses anything outside the contract shape. */
-export function readHealthAnswer(value: unknown): { projects: ProjectHealth[] } {
+export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; solution?: Activity[] } {
   const a = value as Record<string, unknown> | null;
   if (!a || typeof a !== 'object' || typeof a.version !== 'number' || !Array.isArray(a.projects))
     throw new Error('not a project_health answer');
@@ -48,6 +81,7 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[] } 
     if (x.harnessVersion !== null && typeof x.harnessVersion !== 'string')
       throw new Error('the index sent a malformed harness version');
     return {
+      ...(Array.isArray(x.activities) ? { activities: x.activities.map(readActivity) } : {}),
       repo: x.repo,
       harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
       lastAudit: dayOrNull(x.lastAudit),
@@ -69,7 +103,32 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[] } 
       }),
     };
   });
-  return { projects };
+  const solution = (a.solution as Record<string, unknown> | null | undefined)?.activities;
+  return { projects, ...(Array.isArray(solution) ? { solution: solution.map(readActivity) } : {}) };
+}
+
+/** F-166-T07: one procedure column of the project table: a review or activity kind, shared when every project runs it. */
+export interface ProcedureColumn {
+  kind: string;
+  shared: boolean;
+}
+
+const runs = (p: ProjectHealth, kind: string): boolean =>
+  p.reviews.some((r) => r.kind === kind) || (p.activities ?? []).some((a) => a.kind === kind);
+
+/** F-166-T07: the procedure columns: those every project runs first, then those only some run, each in first-seen order. */
+export function procedureColumns(projects: readonly ProjectHealth[]): ProcedureColumn[] {
+  const kinds = new Set(projects.flatMap((p) => [...p.reviews, ...(p.activities ?? [])].map((r) => r.kind)));
+  const columns = [...kinds].map((kind) => ({ kind, shared: projects.every((p) => runs(p, kind)) }));
+  return [...columns.filter((c) => c.shared), ...columns.filter((c) => !c.shared)];
+}
+
+/** F-166-T07: a project's state for one procedure and its last run; null when the project does not run it. */
+export function procedureCell(p: ProjectHealth, kind: string): { state: ActivityState; last: string | null } | null {
+  const r = p.reviews.find((x) => x.kind === kind);
+  if (r) return { state: r.overdue ? 'overdue' : r.last ? 'fine' : 'never run', last: r.last };
+  const a = (p.activities ?? []).find((x) => x.kind === kind);
+  return a ? { state: a.state, last: a.last } : null;
 }
 
 /** One Summary row: a project's health with its open work from the graph and its agent runway. */

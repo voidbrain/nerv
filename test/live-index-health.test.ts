@@ -12,7 +12,7 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexHealth } from '../src/runtime-tools.ts';
-import { readHealthAnswer, summaryRows } from '../src/workshop-health.ts';
+import { procedureCell, procedureColumns, readHealthAnswer, summaryRows } from '../src/workshop-health.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const TOOL = {
@@ -33,6 +33,20 @@ const PROJECTS = [
   },
   { repo: 'gamma', harnessVersion: null, lastAudit: null, reviews: [] },
 ];
+const SOLUTION = {
+  repo: 'delta',
+  activities: [
+    {
+      kind: 'cross-project-audit',
+      trigger: 'event',
+      last: '2026-11-30',
+      next: null,
+      state: 'fine',
+      evidence: 'docs/audits/2026-11-30-cross-project.md',
+    },
+    { kind: 'gap-review', trigger: 'event', last: '2026-12-05', next: null, state: 'due', evidence: null, gaps: 3 },
+  ],
+};
 
 function fakeIndex(): Promise<Server> {
   const s = createServer((req, res) => {
@@ -45,7 +59,14 @@ function fakeIndex(): Promise<Server> {
         res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
       if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
       if (m.method === 'tools/list') return json({ tools: [TOOL] });
-      const a = { version: 1, snapshot: new Date().toISOString(), updated: [], unknown: [], projects: PROJECTS };
+      const a = {
+        version: 1,
+        snapshot: new Date().toISOString(),
+        updated: [],
+        unknown: [],
+        projects: PROJECTS,
+        solution: SOLUTION,
+      };
       json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
     });
   });
@@ -157,6 +178,14 @@ describe('F-166-T02 the join: the Summary tab reads every repository through pro
       assert.equal(r.status, 200);
       assert.equal(r.data.state, 'ready');
       assert.deepEqual(r.data.projects, PROJECTS);
+      // F-166-T07: the solution-wide row reaches the page too
+      assert.deepEqual(
+        (r.data.solution as { kind: string; state: string; gaps?: number }[]).map((a) => [a.kind, a.state, a.gaps]),
+        [
+          ['cross-project-audit', 'fine', undefined],
+          ['gap-review', 'due', 3],
+        ],
+      );
       assert.equal((await get('?x=1')).status, 400);
     } finally {
       await close();
@@ -196,5 +225,85 @@ describe('F-166-T02 summary rows join health, runway and the graph per project',
         ['gamma', 'Gamma', null, 0, 0, null, false, 0],
       ],
     );
+  });
+});
+
+describe('F-166-T07 the project table and the solution-wide table', () => {
+  const activity = (kind: string, state: string, last: string | null = '2026-12-01') => ({
+    kind,
+    trigger: 'event',
+    last,
+    next: null,
+    state,
+    evidence: null,
+  });
+  const answer = {
+    version: 1,
+    projects: [
+      {
+        repo: 'alpha',
+        harnessVersion: '12.0.0',
+        lastAudit: '2026-12-01',
+        reviews: [{ kind: 'audit', last: '2026-12-01', days: 7, due: '2026-12-08', overdue: false }],
+        activities: [activity('ci', 'overdue'), activity('coverage', 'fine')],
+      },
+      {
+        repo: 'beta',
+        harnessVersion: '11.0.0',
+        lastAudit: null,
+        reviews: [{ kind: 'audit', last: null, days: 7, due: null, overdue: true }],
+        activities: [activity('ci', 'never run', null)],
+      },
+    ],
+    solution: { repo: 'delta', activities: [activity('order-age', 'unknown', null)] },
+  };
+
+  it('reads each project activity and the solution row, and refuses malformed ones', () => {
+    const read = readHealthAnswer(answer);
+    assert.deepEqual(
+      read.projects[0].activities?.map((a) => [a.kind, a.state, a.last]),
+      [
+        ['ci', 'overdue', '2026-12-01'],
+        ['coverage', 'fine', '2026-12-01'],
+      ],
+    );
+    assert.deepEqual(
+      read.solution?.map((a) => a.kind),
+      ['order-age'],
+    );
+    assert.equal(
+      readHealthAnswer({ version: 1, projects: [] }).solution,
+      undefined,
+      'an old cache has no solution row',
+    );
+    const withActivity = (a: unknown) => ({ version: 1, projects: [{ ...answer.projects[0], activities: [a] }] });
+    for (const bad of [
+      { kind: '../x', state: 'fine' },
+      { kind: 'ci', state: 'fine', last: 'soon' },
+      { kind: 'ci', evidence: 7 },
+    ])
+      assert.throws(() => readHealthAnswer(withActivity(bad)), Error);
+    assert.equal(
+      readHealthAnswer(withActivity({ kind: 'ci', state: 'odd' })).projects[0].activities?.[0].state,
+      'unknown',
+    );
+  });
+
+  it('puts the procedures every project runs first, then those only some run', () => {
+    const { projects } = readHealthAnswer(answer);
+    assert.deepEqual(procedureColumns(projects), [
+      { kind: 'audit', shared: true },
+      { kind: 'ci', shared: true },
+      { kind: 'coverage', shared: false },
+    ]);
+  });
+
+  it('gives each project its state per procedure, null where it does not run it', () => {
+    const [alpha, beta] = readHealthAnswer(answer).projects;
+    assert.deepEqual(procedureCell(alpha, 'audit'), { state: 'fine', last: '2026-12-01' });
+    assert.deepEqual(procedureCell(beta, 'audit'), { state: 'overdue', last: null });
+    assert.deepEqual(procedureCell(alpha, 'ci'), { state: 'overdue', last: '2026-12-01' });
+    assert.deepEqual(procedureCell(beta, 'ci'), { state: 'never run', last: null });
+    assert.equal(procedureCell(beta, 'coverage'), null);
   });
 });

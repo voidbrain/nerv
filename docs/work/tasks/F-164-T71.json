@@ -12,7 +12,8 @@
   ],
   "dependsOn": [
     "F-164-T61",
-    "coordinator:F-033-T15"
+    "coordinator:F-033-T15",
+    "coordinator:F-033-T28"
   ],
   "resources": [
     "web/src/work-graph-layout.ts",
