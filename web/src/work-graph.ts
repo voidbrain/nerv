@@ -52,7 +52,16 @@ import {
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions } from '../../src/workshop-areas.ts';
 import { yourTurn } from '../../src/workshop-turn.ts';
-import { depStatus, type DepStatus, repoMark, slackOf, startsAfter, toVerify } from '../../src/workshop-cards.ts';
+import {
+  AREA_TOKENS,
+  areaTokens,
+  depStatus,
+  type DepStatus,
+  repoMark,
+  slackOf,
+  startsAfter,
+  toVerify,
+} from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
 import { BxDisclosure, BxTag } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
@@ -134,7 +143,6 @@ function readLines(): { dependency: boolean; flow: boolean } {
 }
 
 /** F-164-T28: area colours, theme tokens only (each set for every theme and mode). */
-const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'];
 
 @Component({
   selector: 'nerv-work-graph',
@@ -1943,10 +1951,7 @@ export class WorkGraphView {
   protected readonly zoom = signal(1);
   protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100) + '%');
   /** Each area of the solution in its own colour, from the theme's tokens, in the order the areas first appear. */
-  private readonly areaColours = computed(() => {
-    const seen = [...new Set(this.order().flatMap((id) => this.graph().nodes.find((n) => n.id === id)?.areas ?? []))];
-    return new Map(seen.map((a, i) => [a, AREA_TOKENS[i % AREA_TOKENS.length]!]));
-  });
+  private readonly areaColours = computed(() => areaTokens(this.order(), this.graph().nodes));
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
   /** F-164-T46: the open step's branches, what it needs above and what waits on it below. */
   protected readonly branches = computed(() => {
