@@ -51,6 +51,7 @@ import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
 import { SummaryPanel } from './summary-panel.ts';
 import type { LiveIndexHealthView } from '../../src/workshop-health.ts';
+import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
@@ -101,7 +102,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       </span>
 
       @if (page()) {
-      <nerv-live-index-search (found)="onFound($event)" />
+      <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)" />
       <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
         <button
           type="button"
@@ -349,6 +350,7 @@ const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone>
       } @else if (tab() === 'summary') {
         <nerv-summary-panel
           [view]="healthView()"
+          [gaps]="gapsView()"
           [runway]="runwayView()"
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
@@ -957,6 +959,7 @@ export class LiveIndexCard implements OnInit {
     if ((next === 'graph' || next === 'summary') && !this.runwayView()) void this.readRunway();
     if (next === 'summary' && !this.graphView()) void this.readGraph();
     if (next === 'summary' && !this.healthView()) void this.readHealth();
+    if (next === 'summary' && !this.gapsView()) void this.readGaps();
   }
 
   /** F-169-T05: a search filters the Workshop views, so an answer shows them. */
@@ -986,6 +989,17 @@ export class LiveIndexCard implements OnInit {
       this.healthView.set((await this.session.request('live-index/health')) as LiveIndexHealthView);
     } catch (e) {
       this.healthView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
+  }
+
+  /** F-166-T05: the Summary tab's Gap review, read with the project health. */
+  protected readonly gapsView = signal<LiveIndexGapsView | null>(null);
+
+  protected async readGaps(): Promise<void> {
+    try {
+      this.gapsView.set((await this.session.request('live-index/gaps')) as LiveIndexGapsView);
+    } catch (e) {
+      this.gapsView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
     }
   }
 
@@ -1033,7 +1047,8 @@ export class LiveIndexCard implements OnInit {
     const graphTab = this.tab() === 'graph' || this.tab() === 'todo';
     if (graphTab || this.tab() === 'charts') await this.readGraph();
     if (graphTab) await this.readAreas();
-    if (this.tab() === 'summary') await Promise.all([this.readHealth(), this.readGraph(), this.readRunway()]);
+    if (this.tab() === 'summary')
+      await Promise.all([this.readHealth(), this.readGaps(), this.readGraph(), this.readRunway()]);
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();

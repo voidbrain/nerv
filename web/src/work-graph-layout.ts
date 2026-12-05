@@ -262,50 +262,82 @@ export function layoutMatrix(
   };
 }
 
-const LABEL_H = 18;
+/** F-164-T55: the treemap's levels: projects, a project's areas, an area's records; below them a record's steps. */
+const TREEMAP_LEVELS: { kind: LayoutHead['kind']; key: (n: WorkGraphNode) => string }[] = [
+  { kind: 'project', key: (n) => n.repo },
+  { kind: 'area', key: (n) => `${n.repo}:${n.area}` },
+  { kind: 'record', key: (n) => `${n.repo}:${n.parent ?? n.stepId}` },
+];
 
-/** F-164-T29: a treemap group has a label strip when it is tall and wide enough for one. */
-export function treemapLabelled(h: { height: number; width: number }): boolean {
-  return h.height > LABEL_H * 3 && h.width > 40;
+/** Boxes for weighted items, near square: the items halved by weight along the longer side, again and again. */
+function treemapBoxes(
+  items: readonly { key: string; weight: number }[],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  out: { key: string; x: number; y: number; width: number; height: number }[],
+): void {
+  if (items.length === 1) {
+    out.push({ key: items[0]!.key, x, y, width: w, height: h });
+    return;
+  }
+  const total = items.reduce((s, i) => s + i.weight, 0);
+  let cut = 1;
+  let first = items[0]!.weight;
+  while (cut < items.length - 1 && first + items[cut]!.weight <= total / 2) first += items[cut++]!.weight;
+  const share = first / total;
+  if (w >= h) {
+    treemapBoxes(items.slice(0, cut), x, y, w * share, h, out);
+    treemapBoxes(items.slice(cut), x + w * share, y, w * (1 - share), h, out);
+  } else {
+    treemapBoxes(items.slice(0, cut), x, y, w, h * share, out);
+    treemapBoxes(items.slice(cut), x, y + h * share, w, h * (1 - share), out);
+  }
 }
 
 /**
- * F-164-T29, the treemap: the canvas split by project, then area, then record, then step (slice and dice, the
- * direction turning at each level), every part sized by its hours left (an unestimated or done step counts a little,
- * so it still shows). A group keeps a label strip on top when it has room. No lines: selecting a step highlights its
- * lineage instead.
+ * F-164-T55 (owner, "Drill-down"), the treemap one level at a time: with an empty `path` the projects; with
+ * [project] its areas; with [project, area] the area's records; with [project, area, record] the record's steps as
+ * cards. Every box is sized by its hours left (an unestimated or done step counts a little, so it still shows). No
+ * lines: selecting a step highlights its lineage instead.
  */
-export function layoutTreemap(nodes: readonly WorkGraphNode[], width: number, height: number): WorkGraphLayout {
+export function layoutTreemap(
+  nodes: readonly WorkGraphNode[],
+  width: number,
+  height: number,
+  path: readonly string[],
+): WorkGraphLayout {
   const weight = (n: WorkGraphNode) => (n.state === 'done' ? 0.25 : Math.max(n.remainingHours ?? 0, 0.5));
-  const levels: { kind: LayoutHead['kind']; key: (n: WorkGraphNode) => string }[] = [
-    { kind: 'project', key: (n) => n.repo },
-    { kind: 'area', key: (n) => `${n.repo}:${n.area}` },
-    { kind: 'record', key: (n) => `${n.repo}:${n.parent ?? n.stepId}` },
-  ];
-  const placed: PlacedNode[] = [];
-  const heads: LayoutHead[] = [];
-  const split = (items: readonly WorkGraphNode[], level: number, x: number, y: number, w: number, h: number) => {
-    const across = level % 2 === 0;
-    const groups = new Map<string, WorkGraphNode[]>();
-    const keyOf = level < levels.length ? levels[level]!.key : (n: WorkGraphNode) => n.id;
-    for (const n of items) groups.set(keyOf(n), [...(groups.get(keyOf(n)) ?? []), n]);
-    const total = items.reduce((s, n) => s + weight(n), 0);
-    let at = 0;
-    for (const [key, group] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
-      const share = group.reduce((s, n) => s + weight(n), 0) / total;
-      const [gx, gy, gw, gh] = across ? [x + at * w, y, share * w, h] : [x, y + at * h, w, share * h];
-      at += share;
-      if (level === levels.length) {
-        placed.push({ node: group[0]!, rank: 0, x: gx, y: gy, width: gw, height: gh });
-        continue;
-      }
-      heads.push({ kind: levels[level]!.kind, key, x: gx, y: gy, width: gw, height: gh });
-      const label = treemapLabelled({ height: gh, width: gw }) ? LABEL_H : 0;
-      split(group, level + 1, gx, gy + label, gw, gh - label);
-    }
+  const level = Math.min(path.length, TREEMAP_LEVELS.length);
+  const inside = nodes.filter((n) => path.every((k, i) => TREEMAP_LEVELS[i]?.key(n) === k));
+  const keyOf = level < TREEMAP_LEVELS.length ? TREEMAP_LEVELS[level]!.key : (n: WorkGraphNode) => n.id;
+  const groups = new Map<string, number>();
+  for (const n of inside) groups.set(keyOf(n), (groups.get(keyOf(n)) ?? 0) + weight(n));
+  const boxes: { key: string; x: number; y: number; width: number; height: number }[] = [];
+  const items = [...groups]
+    .map(([key, w]) => ({ key, weight: w }))
+    .sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
+  if (items.length) treemapBoxes(items, 0, 0, width, height, boxes);
+  if (level === TREEMAP_LEVELS.length) {
+    const byId = new Map(inside.map((n) => [n.id, n]));
+    const placed = boxes.map((b) => ({
+      node: byId.get(b.key)!,
+      rank: 0,
+      x: b.x,
+      y: b.y,
+      width: b.width,
+      height: b.height,
+    }));
+    return { width, height, nodes: placed, edges: [], heads: [] };
+  }
+  return {
+    width,
+    height,
+    nodes: [],
+    edges: [],
+    heads: boxes.map((b) => ({ kind: TREEMAP_LEVELS[level]!.kind, ...b })),
   };
-  if (nodes.length) split(nodes, 0, 0, 0, width, height);
-  return { width, height, nodes: placed, edges: [], heads };
 }
 
 /** A curve from card a to card b: side to side within a row (bowed below when cards lie between), else top to bottom. */
