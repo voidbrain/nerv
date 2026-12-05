@@ -180,6 +180,8 @@ export interface StoreApi {
   liveIndexAreas?(): Promise<import('./workshop-areas.ts').LiveIndexAreasView>;
   /** F-164-T31: the agent runway per repository, read through the `runway` read grant. */
   liveIndexRunway?(): Promise<import('./workshop-runway.ts').LiveIndexRunwayView>;
+  /** F-166-T02: each repository's harness version, audit and reviews, through the `project_health` read grant. */
+  liveIndexHealth?(): Promise<import('./workshop-health.ts').LiveIndexHealthView>;
   /** F-150: the coordinator's solution order, read by the reorder job on the configured checkout. */
   liveIndexOrder?(): Promise<import('./solution-order.ts').SolutionOrderView>;
   /** F-150: validates a proposed order against the base the card loaded (read-only); the gated PR re-validates. */

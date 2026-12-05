@@ -1,0 +1,103 @@
+// F-166-T02: the Workshop's Summary tab: each repository's harness version, last audit and periodic reviews (audit,
+// maintenance, token, architecture, skills) against their interval, from the coordinator's `project_health`
+// (coordinator:F-033-T09). Plain TypeScript, no framework.
+
+import type { RepoRunway } from './workshop-runway.ts';
+
+const REPO = /^[a-z][a-z0-9-]{0,39}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface Review {
+  kind: string;
+  last: string | null;
+  days: number | null;
+  due: string | null;
+  overdue: boolean;
+}
+
+export interface ProjectHealth {
+  repo: string;
+  harnessVersion: string | null;
+  lastAudit: string | null;
+  reviews: Review[];
+}
+
+export type LiveIndexHealthView =
+  | { state: 'ready'; projects: ProjectHealth[] }
+  | { state: 'not-set-up'; commands: string[] }
+  | { state: 'failed'; reason: string };
+
+const dayOrNull = (v: unknown): string | null => {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== 'string' || !DAY.test(v)) throw new Error('the index sent a malformed date');
+  return v;
+};
+
+/** Parses a `project_health` structured answer; refuses anything outside the contract shape. */
+export function readHealthAnswer(value: unknown): { projects: ProjectHealth[] } {
+  const a = value as Record<string, unknown> | null;
+  if (!a || typeof a !== 'object' || typeof a.version !== 'number' || !Array.isArray(a.projects))
+    throw new Error('not a project_health answer');
+  const projects = a.projects.map((p: unknown): ProjectHealth => {
+    const x = p as Record<string, unknown> | null;
+    if (!x || typeof x.repo !== 'string' || !REPO.test(x.repo) || !Array.isArray(x.reviews))
+      throw new Error('the index sent a malformed project');
+    if (x.harnessVersion !== null && typeof x.harnessVersion !== 'string')
+      throw new Error('the index sent a malformed harness version');
+    return {
+      repo: x.repo,
+      harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
+      lastAudit: dayOrNull(x.lastAudit),
+      reviews: x.reviews.map((r: unknown): Review => {
+        const y = r as Record<string, unknown> | null;
+        if (!y || typeof y.kind !== 'string' || !REPO.test(y.kind))
+          throw new Error('the index sent a malformed review');
+        return {
+          kind: y.kind,
+          last: dayOrNull(y.last),
+          days: typeof y.days === 'number' && Number.isFinite(y.days) ? y.days : null,
+          due: dayOrNull(y.due),
+          overdue: y.overdue === true,
+        };
+      }),
+    };
+  });
+  return { projects };
+}
+
+/** One Summary row: a project's health with its open work from the graph and its agent runway. */
+export interface SummaryRow extends ProjectHealth {
+  label: string;
+  emoji: string | null;
+  openSteps: number;
+  ownerSteps: number;
+  /** Agent hours before work reaches a block; null when the runway does not name the project. */
+  agentHours: number | null;
+  atLeast: boolean;
+  /** Reviews past their due date. */
+  overdue: number;
+}
+
+/** Each project of `project_health` with its label (or its id capitalised), open and owner steps, and runway. */
+export function summaryRows(
+  projects: readonly ProjectHealth[],
+  runway: readonly RepoRunway[],
+  nodes: readonly { repo: string; state: string; ownerKind: string | null }[],
+  repos: readonly { id: string; emoji: string | null; label: string }[],
+): SummaryRow[] {
+  return projects.map((p) => {
+    const name = repos.find((r) => r.id === p.repo);
+    const open = nodes.filter((n) => n.repo === p.repo && n.state !== 'done');
+    const run = runway.find((r) => r.repo === p.repo);
+    return {
+      ...p,
+      label: name?.label ?? p.repo.charAt(0).toUpperCase() + p.repo.slice(1),
+      emoji: name?.emoji ?? null,
+      openSteps: open.length,
+      ownerSteps: open.filter((n) => n.ownerKind).length,
+      agentHours: run ? run.agentHours : null,
+      atLeast: run?.atLeast ?? false,
+      overdue: p.reviews.filter((r) => r.overdue).length,
+    };
+  });
+}
