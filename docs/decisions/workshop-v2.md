@@ -105,7 +105,7 @@ The coordinator serves the first two in `work_graph` (`inProgress: { by, kind, u
 
 ### Critical-path tree (new, switchable)
 
-- A toggle "Graph · List · Tree"; the **tree is the default on the phone**. The tree starts at the solution's next milestone, with a goal picker to choose another and shows its prerequisites as nested cards; the critical path (`onCriticalPath`) is highlighted and expanded.
+- A toggle "Graph · Tree" (F-164-T52, owner 2026-12-04: "Graph and Tree are visualisations of the same thing, list is the list of owner todo … should not be mixed"; F-164-T23's List view is now the **Your turn** tab beside the Workshop, with its count, its kind filter and the owner hours, and none of the graph's controls: Collapse/Expand all, Show done, the highlight and the critical-path hours act on Graph and Tree only); the **tree is the default on the phone**. The tree starts at the solution's next milestone, with a goal picker to choose another and shows its prerequisites as nested cards; the critical path (`onCriticalPath`) is highlighted and expanded.
 - A subtree that is **blocked** (waiting on an owner check, an evaluation or an external step) is compacted into one line: "▸ 7 steps blocked by an owner check (2 h owner)"; expand on click or key.
 - Done subtrees collapse to "✓ 12 done". The tree is a list with `aria-expanded` (a tree role only if keyboard arrows are implemented in full).
 

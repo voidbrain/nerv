@@ -82,8 +82,8 @@ test('the Workshop numbers its cards by the coordinator placement', { timeout: 1
         'alpha:F-001-T02': '3',
         'alpha:F-001-T01': '4',
       });
-      // The List view follows the same order.
-      await evaluate(`document.querySelector('[data-testid="wg-view-list"]').click()`);
+      // The Your turn tab follows the same order (F-164-T52: it was the Workshop's List view).
+      await evaluate(`document.querySelector('[data-testid="li-tab-todo"]').click()`);
       await until(`document.querySelectorAll('[data-testid="wg-list-row"]').length === 4`, 10000);
       assert.deepEqual(
         await evaluate(`[...document.querySelectorAll('[data-testid="wg-list-row"]')].map((r) => r.dataset.nodeId)`),

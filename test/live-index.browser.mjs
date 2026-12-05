@@ -130,8 +130,9 @@ test(
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         const rows = `document.querySelectorAll('nerv-live-index-card [data-testid="wg-list-row"]').length`;
-        await until(`!!document.querySelector('nerv-live-index-card [data-testid="wg-view-list"]')`, 30000);
-        await evaluate(`document.querySelector('nerv-live-index-card [data-testid="wg-view-list"]').click()`);
+        // F-164-T52: the owner's steps are the Your turn tab (they were the Workshop's List view).
+        await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-todo"]')`, 30000);
+        await evaluate(`document.querySelector('nerv-live-index-card [data-testid="li-tab-todo"]').click()`);
         await until(`${rows} === 2`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
 

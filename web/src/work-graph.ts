@@ -119,6 +119,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
   imports: [StepNote],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
+      @if (todo()) {
+        <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
+      } @else {
       <div class="wg-bar">
         <div class="wg-group" role="group" [attr.aria-label]="t().wgViewMode">
           <button
@@ -127,19 +130,9 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             data-testid="wg-view-graph"
             [class.active]="mode() === 'graph'"
             [attr.aria-pressed]="mode() === 'graph'"
-            (click)="mode.set('graph')"
+            (click)="graphMode.set('graph')"
           >
             {{ t().wgViewGraph }}
-          </button>
-          <button
-            type="button"
-            class="wg-btn"
-            data-testid="wg-view-list"
-            [class.active]="mode() === 'list'"
-            [attr.aria-pressed]="mode() === 'list'"
-            (click)="mode.set('list')"
-          >
-            {{ t().wgViewList }}
           </button>
           <button
             type="button"
@@ -147,7 +140,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
             data-testid="wg-view-tree"
             [class.active]="mode() === 'tree'"
             [attr.aria-pressed]="mode() === 'tree'"
-            (click)="mode.set('tree')"
+            (click)="graphMode.set('tree')"
           >
             {{ t().wgViewTree }}
           </button>
@@ -216,6 +209,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
           }
         </span>
       </div>
+      }
 
       <div
         #view
@@ -237,7 +231,7 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               }
             </select>
           </label>
-          <ul class="wg-list" [attr.aria-label]="t().wgViewList">
+          <ul class="wg-list" [attr.aria-label]="t().liTabTodo">
             @for (n of ownerSteps(); track n.id) {
               <li>
                 <button
@@ -1430,6 +1424,8 @@ export class WorkGraphView {
   readonly running = input<readonly string[]>([]);
   /** F-164-T30: on the Workshop page the view fills the window below the page bar and scrolls inside. */
   readonly fill = input(false);
+  /** F-164-T52: the Your turn tab: only the owner's steps, their kind filter and count; none of the graph's controls. */
+  readonly todo = input(false);
   readonly nodeSelect = output<string>();
 
   private readonly language = inject(Language);
@@ -1520,7 +1516,9 @@ export class WorkGraphView {
   });
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
-  protected readonly mode = signal<'graph' | 'list' | 'tree'>(this.narrow() ? 'tree' : 'graph');
+  /** F-164-T52: the Workshop's switch is Graph · Tree; the owner's to-do is the Your turn tab (`todo`). */
+  protected readonly graphMode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
+  protected readonly mode = computed(() => (this.todo() ? 'list' : this.graphMode()));
   /**
    * F-164-T23: the List view (it replaced the Your turn tab): every open step marked for the owner, in queue order,
    * within the picked area and the kind filter.
@@ -1536,6 +1534,11 @@ export class WorkGraphView {
   protected readonly ownerSteps = computed(() =>
     this.openOwnerSteps().filter((n) => !this.listKind() || n.ownerKind === this.listKind()),
   );
+  protected readonly todoCount = computed(() => {
+    const steps = this.ownerSteps();
+    const hours = Math.round(steps.reduce((a, n) => a + (n.ownerHours ?? 0), 0) * 100) / 100;
+    return this.t().wgTodoCount.replace('{n}', String(steps.length)).replace('{h}', String(hours));
+  });
   /** F-164-T23: the selected owner step's procedure (its task's ownerLink), read through the live index. */
   protected readonly ownerLink = signal('');
   protected readonly rankOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
