@@ -26,6 +26,7 @@ import {
   type WindowBlock,
   type HighlightMode,
   type Seen,
+  branchRows,
 } from './work-graph-layout.ts';
 import { treeGoals, treeRows } from './work-graph-tree.ts';
 import {
@@ -743,6 +744,38 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
               </dd>
             }
           </dl>
+          @if (branches(); as br) {
+            @if (br.needs.length || br.waits.length) {
+              <section class="wg-branches" data-testid="wg-branches" [attr.aria-label]="t().wgBranches">
+                @for (side of [
+                  { head: t().wgBranchNeeds, rows: br.needs },
+                  { head: t().wgBranchWaits, rows: br.waits },
+                ]; track side.head) {
+                  @if (side.rows.length) {
+                    <p class="wg-branch-head">{{ side.head }}</p>
+                    <ul class="wg-branch-list">
+                      @for (r of side.rows; track r.id) {
+                        <li [style.padding-inline-start.px]="(r.depth - 1) * 14">
+                          <button
+                            type="button"
+                            class="wg-branch"
+                            [attr.data-branch]="r.id"
+                            [attr.title]="titleOf(r.id)"
+                            (click)="goToCard(r.id)"
+                          >
+                            <span class="wg-branch-id">{{ r.id }}</span> {{ titleOf(r.id) }}
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+                @if (br.more) {
+                  <p class="wg-branch-head">{{ t().wgBranchMore.replace('{n}', '' + br.more) }}</p>
+                }
+              </section>
+            }
+          }
           @if (sel.source.url) {
             <p class="wg-detail-link">
               <a [href]="sel.source.url" target="_blank" rel="noopener">{{ t().wgOpenExternally }}</a>
@@ -1550,6 +1583,42 @@ const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn'
         border-radius: 0;
       }
     }
+    .wg-branches {
+      display: grid;
+      gap: 2px;
+      font-size: 12px;
+    }
+    .wg-branch-head {
+      margin: 4px 0 0;
+      color: var(--muted);
+    }
+    .wg-branch-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .wg-branch {
+      display: block;
+      width: 100%;
+      min-height: 24px;
+      padding: 2px 4px;
+      border: 0;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      text-align: start;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .wg-branch:hover,
+    .wg-branch:focus-visible {
+      color: var(--accent);
+    }
+    .wg-branch-id {
+      font-weight: 700;
+    }
     .wg-detail {
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -1748,6 +1817,20 @@ export class WorkGraphView {
     return new Map(seen.map((a, i) => [a, AREA_TOKENS[i % AREA_TOKENS.length]!]));
   });
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
+  /** F-164-T46: the open step's branches, what it needs above and what waits on it below. */
+  protected readonly branches = computed(() => {
+    const sel = this.selectedNode();
+    return sel ? branchRows(this.graph().nodes, sel.id) : null;
+  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** A branch row scrolls to its card and focuses it, the panel staying on its step; on the phone it opens that step. */
+  protected goToCard(id: string): void {
+    const card = this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`);
+    if (!card || this.narrow()) return this.selectNode(id);
+    card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    card.focus({ preventScroll: true });
+  }
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
   /** F-164-T52: the Workshop's switch is Graph · Tree; the owner's to-do is the Your turn tab (`todo`). */
   protected readonly graphMode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
