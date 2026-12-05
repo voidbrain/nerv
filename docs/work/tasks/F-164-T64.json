@@ -10,7 +10,8 @@
     "The Workshop's critical path and gaps become one sentence, for example \"Longest chain across all projects: 16.75 h, not counting 22 records with no steps yet\"; each kind of gap named in words only when it is not zero (no steps, no estimate, a prerequisite that names nothing, a broken chain), never as bare numbers separated by slashes",
     "Each count opens the list of what it counts (the records or steps, each opening the task panel); \"partial\" is never shown alone, the sentence says what is not counted",
     "With a goal picked, the goal's own line says the same for its chain",
-    "Tests committed failing first; Italian and English; phone width; STYLE-GUIDE tokens only"
+    "Tests committed failing first; Italian and English; phone width; STYLE-GUIDE tokens only",
+    "Owner 2026-12-05 in chat: \"probably table is fine, just unify and better explain\": the numbers may stay as a small table rather than one sentence, as long as the critical path and the gaps are one block, each row says in words what it counts, and the critical path row says what it leaves out"
   ],
   "dependsOn": [],
   "resources": [

@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-169-T05",
+  "parent": "F-169",
+  "title": "Search results: project icon, area, hours and state; matching words marked; hover shows the card",
+  "goal": "A search result says enough to choose without opening it, and points at its card",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, on the search box: a result \"shows id, no icon, should add area, time, status (ready, blocked); should select matching words\"; \"visually select when hover\"; \"useful to add search in areas, features, tasks options?\"; \"add new if none found?\"",
+    "Each result shows the project icon (repo name for screen readers), area, remaining hours and state in words (ready, waiting, blocked, to verify), from coordinator:F-036-T02's hits; the words of the query are marked in the title and snippet (<mark>, not colour alone)",
+    "Hovering or focusing a result highlights its card on the graph (the same highlight as hovering the card); scope chips narrow the search to records, steps or areas",
+    "When nothing is found, the box offers New record with the query as its title: the owner picks the project, and a draft record goes to that project as one PR behind an approval card; nothing is written without it (no new-item flow exists yet: this step builds the smallest one, and splits it off if it grows past 2 h)",
+    "Tests committed failing first; Italian and English; phone width; axe"
+  ],
+  "dependsOn": [
+    "F-169-T01",
+    "coordinator:F-036-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 5,
+    "baselineAgentHours": 5,
+    "estimateAgentHours": 5
+  },
+  "prs": [
+    {
+      "pr": 1058,
+      "note": "plan"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}
