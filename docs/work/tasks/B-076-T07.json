@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "parent": "B-076",
+  "id": "B-076-T07",
+  "title": "Windows: the bootstrap fixture removes its temp folder with the shared retrying helper",
+  "goal": "The F-005 bootstrap tests stop failing on Windows with EPERM on their temp folder",
+  "status": "implemented",
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/node-bootstrap.ts",
+    "docs/work/records/B-076.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm run test:headless"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.25
+  },
+  "areas": [
+    "ci-and-tests"
+  ],
+  "acceptance": [
+    "2026-12-05: `test/node-bootstrap-execution.test.ts:46` (F-005, \"fixed bootstrap helper performs only typed steps and persists replayable success without duplicate effects\") failed on Windows CI on #1048 (job 145431730176, 1 of 1997 tests) with `EPERM, Permission denied` on `nerv-bootstrap-effects-*`; the change under test does not touch it. Same family as B-067: removing a temp folder Windows still holds",
+    "Fix: test/fixtures/node-bootstrap.ts closes with removeDir (test/fixtures/teardown.ts: retries five times 200 ms apart, never fails the run over a leftover folder), like the other fixtures; what the tests prove is unchanged. It does not reproduce on a Mac, so the evidence is the CI run, as for B-076-T04 to T06",
+    "Verified when the next five Windows runs pass this file without a rerun"
+  ],
+  "prs": [
+    {
+      "pr": 1049,
+      "note": "implemented"
+    }
+  ]
+}
