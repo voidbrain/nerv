@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {generateKeyPairSync} from 'node:crypto';
 import {inspectNode,runNodeCommand,type CommandRequest} from '../../src/node-inspection.ts';
-import {bootstrapPlan} from '../../src/node-bootstrap.ts';
+import {bootstrapPlan} from '../../src/node-bootstrap.ts';import {removeDir} from './teardown.ts';
 export const now=new Date('2026-11-08T12:00:00Z');
 export const publicKey=generateKeyPairSync('ed25519').publicKey.export({format:'der',type:'spki'}).toString('base64');
 export async function fixture(){
@@ -19,5 +19,5 @@ export async function fixture(){
   if(failure==='hold-build')prefix=prefix.replace('if(args[0]',`if(args.includes('build')||args.includes('npm run build')){${waitCode('build-held','build-go')}}if(args[0]`);
   return runNodeCommand({program:process.execPath,args:['--input-type=commonjs','-'],input:prefix+request.input,timeoutMs:30000,maxBytes:32768,mayWrite:request.mayWrite});
  };
- return {home,plan,calls,runner,close:()=>rmSync(home,{recursive:true,force:true})};
+ return {home,plan,calls,runner,close:()=>removeDir(home)};
 }
