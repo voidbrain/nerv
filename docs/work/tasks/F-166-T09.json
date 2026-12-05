@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Reviews named by what they do",
   "goal": "The owner knows what each review is for",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"find skills, save tokens.. something more explicit\"",
     "Each review kind gets a plain name and one line on what it looks for, e.g. Token: \"Save tokens: where agent sessions spend more than they need\"; Skills: \"Find skills: repeated work worth a shared skill\"; Audit, Maintenance, Architecture likewise; Italian and English",

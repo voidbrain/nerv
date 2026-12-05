@@ -27,6 +27,7 @@ for (const [language, words] of /** @type {const} */ ([
       overdue: 'overdue',
       open: 'Open steps',
       kind: 'Keep the rules working',
+      audit: 'Health check',
       help: "Whether the project's rules and checks still catch what they should",
       gap: 'Gap review',
       gapHelp: 'What one project lacks that the others have',
@@ -39,6 +40,7 @@ for (const [language, words] of /** @type {const} */ ([
       overdue: 'in ritardo',
       open: 'Passi aperti',
       kind: 'Regole in ordine',
+      audit: 'Controllo generale',
       help: 'Se regole e controlli del progetto colgono ancora ciò che devono',
       gap: 'Revisione delle lacune',
       gapHelp: 'Cosa manca a un progetto che gli altri hanno',
@@ -134,7 +136,7 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
         const heads = await evaluate(`[...${table}.querySelectorAll('th')].map((h) => h.textContent.trim())`);
         assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
-        const shared = heads.indexOf('Audit');
+        const shared = heads.indexOf(words.audit);
         const some = heads.findIndex((h) => h.endsWith('*'));
         assert.ok(shared > 0 && some > shared, `the shared procedure before the project-only one, marked: ${heads}`);
         const row = (repo) =>
