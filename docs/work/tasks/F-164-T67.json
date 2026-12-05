@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Narrower, taller cards: more columns, titles on three lines",
   "goal": "More steps per screen, fewer cut titles",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"with cards less witdh and more heigh would space be optimized?\" (screenshot: 300 px cards, three columns, titles cut at two lines)",
     "Cards about 220 px wide, the title on up to three lines, smaller gaps: four columns where three fit today",

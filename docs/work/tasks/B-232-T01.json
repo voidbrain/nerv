@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-232-T01",
+  "parent": "B-232",
+  "title": "Dimmed cards are muted, not underlined like a search match",
+  "goal": "Hover reads as focus, not as a search",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, with a screenshot: \"when i hover a card, other underlined?\"",
+    "Cause: in web/src/work-graph.ts the rule for dimmed cards (.wg-node.dim title and ID) was joined to the search-match rule (.wg-node-title mark) when F-169-T05 added it, so dimmed cards got the accent underline and bold instead of the muted colour",
+    "Dimmed titles and IDs are muted (var(--muted)) with no underline; only a search match is underlined",
+    "A failing browser test committed first: test/workshop-dim.browser.mjs",
+    "2026-12-05, implemented: the dimmed rule (muted title and ID) and the search-match rule (bold, accent underline) are separate again in web/src/work-graph.ts. test/workshop-dim.browser.mjs failed first on the underline; a second test commit waits for the 100 ms colour transition, checks unchanged"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-232.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0.25,
+    "baselineAgentHours": 0.25,
+    "estimateAgentHours": 0.25,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

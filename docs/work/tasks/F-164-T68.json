@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "The Workshop fills the window; only its panels scroll",
   "goal": "No page scroll, more rows of steps",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"whole page not scrollable\"; earlier \"steps area still too small ... showing just 4 rows\" (a 466 px view on a 1000 px window; the window-tall fix #1077 was closed as superseded by this layout)",
     "The page is exactly the window height and never scrolls; the side column, the steps view and the task panel scroll inside themselves; the steps view takes all the height the header and toolbar leave",
