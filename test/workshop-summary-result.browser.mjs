@@ -202,8 +202,12 @@ for (const [language, words] of /** @type {const} */ ([
         const close = `document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]')`;
         await until(`!!${close}`, 10000);
         assert.equal(await evaluate(`${close}.textContent.trim()`), words.close);
+        // the dialog's close event comes a task after Close: open again only once it has come
+        await evaluate(
+          `document.querySelector('dialog[open]').addEventListener('close', () => (window.__closed = true), { once: true })`,
+        );
         await evaluate(`${close}.click()`);
-        await until(`!document.querySelector('dialog[open]')`, 10000);
+        await until(`!document.querySelector('dialog[open]') && window.__closed === true`, 10000);
         // accept it with a note: the dialog closes, the review reads Accepted with the note, nothing is left to check
         await evaluate(`${buttons}[0].click()`);
         const note = `document.querySelector('dialog[open] [data-testid="li-summary-mark-note"] input')`;
