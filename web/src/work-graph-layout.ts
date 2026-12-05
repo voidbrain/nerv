@@ -89,6 +89,71 @@ export function layoutSituationTree(
   };
 }
 
+const ROW_H = 32;
+const ROW_GAP_LIST = 4;
+const LANE_W = 10;
+
+/**
+ * F-164-T58 (owner, "a simple top down list of the order"), the List layout: one row per node in the queue `order`,
+ * `width` wide, top down. Each dependency between shown rows is an arc in a gutter left of the rows, from the
+ * prerequisite's row to the dependent's; arcs that overlap take their own lanes, like a git graph. No flow lines: the
+ * row order is the flow.
+ */
+export function layoutList(
+  nodes: readonly WorkGraphNode[],
+  edges: readonly WorkGraphEdge[],
+  order: readonly string[],
+  width: number,
+): WorkGraphLayout {
+  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
+  const queue = queued(nodes, order);
+  const at = new Map(queue.map((n, i) => [n.id, i]));
+  const deps = edges
+    .filter((e) => at.has(e.from) && at.has(e.to))
+    .map((e) => ({ e, top: Math.min(at.get(e.from)!, at.get(e.to)!), end: Math.max(at.get(e.from)!, at.get(e.to)!) }));
+  // a lane is free again below the last row its arc reaches; arcs taken top first
+  const lanes: number[] = [];
+  const laneOf = new Map<WorkGraphEdge, number>();
+  for (const d of [...deps].sort((a, b) => a.top - b.top || a.end - b.end)) {
+    let lane = lanes.findIndex((end) => end <= d.top);
+    if (lane < 0) lane = lanes.push(0) - 1;
+    lanes[lane] = d.end;
+    laneOf.set(d.e, lane);
+  }
+  const gutter = PAD + Math.max(1, lanes.length) * LANE_W;
+  const rowW = Math.max(240, width - gutter - PAD);
+  const placed: PlacedNode[] = queue.map((node, i) => ({
+    node,
+    rank: i + 1,
+    x: gutter,
+    y: PAD + i * (ROW_H + ROW_GAP_LIST),
+    width: rowW,
+    height: ROW_H,
+  }));
+  const out: PlacedEdge[] = deps.map(({ e }) => {
+    const a = placed[at.get(e.from)!]!;
+    const b = placed[at.get(e.to)!]!;
+    const y1 = a.y + ROW_H / 2;
+    const y2 = b.y + ROW_H / 2;
+    const x = gutter - (laneOf.get(e)! + 1) * LANE_W;
+    return {
+      kind: 'dependency',
+      from: e.from,
+      to: e.to,
+      path: `M ${gutter} ${y1} C ${x} ${y1}, ${x} ${y2}, ${gutter} ${y2}`,
+      tip: { x: gutter, y: y2, dx: 1, dy: 0 },
+      critical: a.node.onCriticalPath && b.node.onCriticalPath,
+    };
+  });
+  return {
+    width: gutter + rowW + PAD,
+    height: PAD * 2 + queue.length * ROW_H + (queue.length - 1) * ROW_GAP_LIST,
+    nodes: placed,
+    edges: out,
+    heads: [],
+  };
+}
+
 /** Nodes in the queue `order` (nodes it does not name follow, by ID). */
 function queued(nodes: readonly WorkGraphNode[], order: readonly string[]): WorkGraphNode[] {
   const pos = new Map(order.map((id, i) => [id, i]));
