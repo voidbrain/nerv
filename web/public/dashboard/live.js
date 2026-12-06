@@ -66,7 +66,7 @@
   function toSortie(s) {
     const d = detailCache[s.id]; const actions = d ? d.detail.map(a => {
       TOOLS[a.tool] = TOOLS[a.tool] || { effect:a.ballot.effect };
-      return { tool:a.tool, args:a.args, status:a.status, ballot:a.ballot, rejects:0, ...(a.durationMs != null ? { durationMs:a.durationMs } : {}), ...(a.evaInstance ? { evaInstance:a.evaInstance } : {}) };
+      return { tool:a.tool, args:a.args, status:a.status, ballot:a.ballot, rejects:0, id:a.id, ...(a.durationMs != null ? { durationMs:a.durationMs } : {}), ...(a.evaInstance ? { evaInstance:a.evaInstance } : {}) };
     }) : s.patterns.map(p => ({ tool:"", args:{}, status:"proposed", ballot:{ pattern:p } }));
     const status = mapStatus(s);
     // One pass through the flow is one action: after the plan, only the latest action counts, so a step an earlier
@@ -88,7 +88,7 @@
       }
     }
     return { id:short(s.id), realId:s.id, title:s.title, preset:null, pilot:s.source === "misato" ? "misato" : "owner", source:"aoba", proactive:false, consult:consulted.has(s.id), advisor:advisedBy.get(s.id) || null, forwarded:forwardedTo.get(s.id) || null, forwardedBaseId:(forwardedTo.baseIds && forwardedTo.baseIds.get(s.id)) || null, origin:originOf.get(s.id) || null, remoteSortie:remoteSorties.get(s.id) || null, // F-025: lit when a consultant advised Misato (its advice is in Comms)
-      timings:d && Array.isArray(d.timings) ? d.timings : null, nodeTimings:nt, phaseStartedAt:(typeof phaseStarted !== "undefined" && phaseStarted.get(s.id)) || Date.parse(s.created),
+      timings:d && Array.isArray(d.timings) ? d.timings : null, rounds:d && Array.isArray(d.rounds) ? d.rounds : [], nodeTimings:nt, phaseStartedAt:(typeof phaseStarted !== "undefined" && phaseStarted.get(s.id)) || Date.parse(s.created),
       why:s.why || "", created:s.created, trust:s.trust, battery:0, spent:0, started:Date.parse(s.created), ended:s.closed ? Date.parse(s.closed) : null, status, phase, done,
       actions, current:Math.max(0, actions.length - 1), ballot:last && last.ballot && last.ballot.verdicts ? last.ballot : null, outcome:known.get(s.id) || null, happened:[], note:"" };
   }

@@ -6737,7 +6737,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
 |---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-129-t01"></a>F-129-T01 — List a sortie's model rounds with role, model and duration | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-129-T02](#f-129-t02) | old-dashboard-migration |
-| 🟡 Medium | <a id="f-129-t02"></a>F-129-T02 — Show model thinking rows in the dashboard sortie view | 2 h | 0 h | 2 h | Planned | [F-129-T01](#f-129-t01) | [F-129-T03](#f-129-t03) | old-dashboard-migration |
+| 🟡 Medium | <a id="f-129-t02"></a>F-129-T02 — Show model thinking rows in the dashboard sortie view | 2 h | 0 h | 2 h | Implemented; verification pending | [F-129-T01](#f-129-t01) | [F-129-T03](#f-129-t03) | old-dashboard-migration |
 | 🟢 Small | <a id="f-129-t03"></a>F-129-T03 — Agent: read a live sortie's model thinking rows on NERV-01 (read-only) | 0.25 h | 0 h | 0.25 h | Planned | [F-129-T02](#f-129-t02) | — | old-dashboard-migration |
 | 🔴 Large | **Total** | 4.25 h | 0 h (0 of 3 steps recorded) | 4.25 h | 0 of 3 completed | | | |
 
@@ -6748,7 +6748,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner request 2026-11-25, NERV-01 sortie `148eef28`; opened in [#769](https://github.com/voidbrain/nerv/pull/769); [#783](https://github.com/voidbrain/nerv/pull/783); [#1160](https://github.com/voidbrain/nerv/pull/1160) |
+| PR / evidence | Owner request 2026-11-25, NERV-01 sortie `148eef28`; opened in [#769](https://github.com/voidbrain/nerv/pull/769); [#783](https://github.com/voidbrain/nerv/pull/783); [#1160](https://github.com/voidbrain/nerv/pull/1160); [#1175](https://github.com/voidbrain/nerv/pull/1175) |
 | Opened | 2026-11-25 |
 | Verification | — |
 | Reviewed | 2026-11-25 |
