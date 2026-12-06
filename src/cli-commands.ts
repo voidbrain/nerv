@@ -868,14 +868,16 @@ export async function tryRunCliCommand(
     };
     if (!sub) {
       console.log(`NERV · ${builtinToolDescriptors.length} built-in tool(s)`);
-      for (const descriptor of builtinToolDescriptors)
+      // F-176-T01: NERV's own first, then the servers by name; tools by name within each.
+      const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+      for (const descriptor of [...builtinToolDescriptors].sort(byName))
         console.log(`   ${descriptor.name} · ${descriptor.effect} · version ${descriptor.version}`);
       if (!tools.mcp.length) {
         console.log(
           'No MCP servers yet. Add one, for example: nerv tools add files npx -y @modelcontextprotocol/server-filesystem ~/NERV-files',
         );
       }
-      for (const s of tools.mcp) {
+      for (const s of [...tools.mcp].sort((a, b) => a.id.localeCompare(b.id))) {
         if (s.off) {
           const kept = tools.grants.filter((g) => g.server === s.id).length;
           console.log(`${s.id} · ${serverLabel(s)} · off, not asked: nerv modules on ${s.id} · ${kept} grant(s) kept`);
@@ -891,7 +893,7 @@ export async function tryRunCliCommand(
           continue;
         }
         console.log(`${s.id} · ${serverLabel(s)} · ${list.length} tool(s)`);
-        for (const t of list) {
+        for (const t of [...list].sort(byName)) {
           const g = tools.grants.find((x) => x.server === s.id && x.tool === t.name);
           const fp = toolFingerprint(t);
           const state = !g
