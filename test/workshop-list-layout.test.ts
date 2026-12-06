@@ -1,6 +1,6 @@
 // F-164-T58 (owner 2026-12-04: "a simple top down list of the order … the whole tasks view"; "dependencies arrows can
 // be on the side? flow not needed since they are a list"): the List layout, pure part. One row per step in queue order,
-// all the same width and height, top down; each dependency an arc in a gutter beside the rows, one lane per arc where
+// all the same width, top down; each dependency a line in a gutter beside the rows, one lane per arc where
 // arcs overlap, like a git graph; no flow lines. Neutral invented data.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -42,7 +42,7 @@ describe('F-164-T58 the List layout', () => {
     assert.deepEqual(layoutList([], [], [], 600).nodes, []);
   });
 
-  it('draws each dependency between shown rows as an arc in the gutter, overlapping arcs in their own lanes, no flow', () => {
+  it('draws each dependency between shown rows as a line in the gutter, overlapping arcs in their own lanes, no flow', () => {
     const l = layoutList(nodes, EDGES, ORDER, 600);
     assert.deepEqual(
       l.edges.map((e) => [e.kind, e.from, e.to]),
@@ -51,12 +51,13 @@ describe('F-164-T58 the List layout', () => {
         ['dependency', 'alpha:F-001-T01', 'alpha:F-001-T03'],
       ],
     );
-    // both arcs start and end at the rows' left edge, and bow into the gutter, each to its own depth
-    const depth = (path: string) => Math.min(...[...path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[1])));
+    // B-238 (owner 2026-12-06, "lines on right"): both lines run in the gutter right of the rows, each in its own lane
+    const depth = (path: string) => Math.max(...[...path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[1])));
     const [a, b] = l.edges.map((e) => depth(e.path));
-    assert.ok(a! < l.nodes[0]!.x && b! < l.nodes[0]!.x);
-    assert.notEqual(a, b, 'overlapping arcs take different lanes');
-    assert.ok(Math.min(a!, b!) >= 0);
+    const right = l.nodes[0]!.x + l.nodes[0]!.width;
+    assert.ok(a! > right && b! > right);
+    assert.notEqual(a, b, 'overlapping lines take different lanes');
+    assert.ok(Math.max(a!, b!) <= l.width);
   });
 });
 

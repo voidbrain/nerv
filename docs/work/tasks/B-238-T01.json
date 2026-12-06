@@ -4,7 +4,7 @@
   "parent": "B-238",
   "title": "List view: lines drawn whole and joined right, in a gutter on the right; cards fixed at the left in two lines",
   "goal": "Every dependency line visibly leads somewhere",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-06 in chat, with a screenshot of the List view (cards 266-270): \"dep line cut out\"",
     "Owner 2026-12-06 in chat, correcting the first reading: \"my line cut off was about ending line on screen glitch\", with three more screenshots: lines between neighbouring cards drawn as big loops (175-177), \"wrong joint\" (the arrowhead beside the card edge, not on it, 250), \"segmented\" (a line broken into separate pieces with gaps, 270). Each line is drawn whole from card edge to card edge, its arrowhead touching the target card, with no loose ends, gaps or loops; neighbouring cards join with a short straight line. Cause found first with a failing layout test per glitch (the B-217-T01 canvas window, which redraws only around what shows, is a suspect)",
