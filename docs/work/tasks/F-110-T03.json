@@ -13,7 +13,8 @@
   ],
   "acceptance": [
     "Test on the panel and its save",
-    "Owner confirms one change on the live dashboard"
+    "Owner confirms one change on the live dashboard",
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [
     "F-110-T02"

@@ -8,7 +8,8 @@
   "acceptance": [
     "A failing test first (test/dashboard-live-views.test.mjs): a base card with push status shows 'N devices', the last delivery result and time, and the last open time or 'not opened yet'; with no device it says so",
     "Own base only (push is local to a base); the line sits beside the Telegram lines in channelLine, no backlog IDs in text, wording in both voices (plain and Eva), phone width keeps it on its own wrapped line",
-    "The doctor push status (src/store-push.ts status()) gains the last opened time from delivery_channels.opened_at; a test across store and card"
+    "The doctor push status (src/store-push.ts status()) gains the last opened time from delivery_channels.opened_at; a test across store and card",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "dependsOn": [],
   "resources": [

@@ -10,7 +10,8 @@
     "Advanced is rendered below the two Settings columns, full width",
     "Button 'Reload models' with the help line 'Re-reads the model settings from config.json'",
     "The status card shows 'Status: ok' ('Stato' in Italian); the Doctor hint drops 'Remote-node probes come later.' (no step plans them)",
-    "Tests changed first (owner changed the requirement); tokens only; style guide updated"
+    "Tests changed first (owner changed the requirement); tokens only; style guide updated",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-152-T06"

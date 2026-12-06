@@ -8,7 +8,8 @@
   "acceptance": [
     "A failing test (committed first) starts a planner call, a consultant call and a Casper check against a fake model in a temporary home and expects the service's thinking snapshot to list each while it runs and to be empty after it ends, on success, on a model error and on a timeout; today no such state exists",
     "Each entry carries pilot name (the same name the sortie line shows, e.g. Maya), role (planner, consultant, Casper), model, sortie ID and the start time; no prompt text, no answer text",
-    "A plain TypeScript module in src/ (no framework imports) holds the registry: begin returns a handle, end is idempotent, a stuck entry expires after a ceiling so a crashed call never shows thinking forever; unit tests for begin, end, double end, expiry and invalid input"
+    "A plain TypeScript module in src/ (no framework imports) holds the registry: begin returns a handle, end is idempotent, a stuck entry expires after a ceiling so a crashed call never shows thinking forever; unit tests for begin, end, double end, expiry and invalid input",
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "dependsOn": [],
   "resources": [
