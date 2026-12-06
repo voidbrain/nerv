@@ -63,6 +63,20 @@ describe('F-164-T25 Now lane and area filter', () => {
   });
 });
 
+describe('B-223 a step to verify leaves the Now lane', () => {
+  it('leaves out a pinned step that is implemented and waits to be verified', () => {
+    const base = { repo: 'alpha', title: 'Invented', area: 'core', pinned: true, state: 'available' };
+    const lane = nowLane([
+      { ...base, id: 'alpha:F-001-T01', placement: 1, status: 'implemented' },
+      { ...base, id: 'alpha:F-001-T02', placement: 2, status: 'planned' },
+    ]);
+    assert.deepEqual(
+      lane.map((n) => n.id),
+      ['alpha:F-001-T02'],
+    );
+  });
+});
+
 describe('F-164-T25 work_graph nodes carry pinned and placement (coordinator:F-035-T06)', () => {
   it('reads them, and defaults an older index to unpinned with no placement', async () => {
     const { readWorkGraphAnswer } = await import('../src/live-index.ts');
