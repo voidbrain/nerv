@@ -67,6 +67,8 @@ test(
     const store = new Store(':memory:', undefined, { home });
     store.codingPrOpener = () => PR_URL;
     Object.assign(store, {
+      // F-167-T01: the header's language select saves NERV's language; this service keeps it in memory.
+      setLanguage: async (language) => ({ language }),
       liveIndexOrder: () => fakeLiveIndexOrder(fake.checkout),
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       proposeOrder: (input) => {

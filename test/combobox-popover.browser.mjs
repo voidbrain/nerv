@@ -41,7 +41,6 @@ const BELOW = [
   'nerv-models-panel [data-role="casper"]',
   'nerv-models-panel [data-role="consultant"]',
   'nerv-models-panel [data-pilot="printer"]',
-  'nerv-language-panel',
   'nerv-modules-panel',
 ];
 const key = (sel, k) =>
