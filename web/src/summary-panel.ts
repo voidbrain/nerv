@@ -129,6 +129,7 @@ export const underDialog = (html: string): string =>
           <bx-stacked-bar-chart
             [label]="t().liChartSteps"
             [categories]="c.repos"
+            [categoryIcons]="c.icons"
             [series]="c.steps"
             [emptyText]="t().liChartEmpty"
             [tableLabel]="t().liChartTable"
@@ -414,6 +415,10 @@ export const underDialog = (html: string): string =>
       --bx-disclosure-fg: var(--text);
       --bx-control-fg: var(--text);
     }
+    /* A project's icon under a column: the chart gives it no colour, so the page text colour (emoji keep their own). */
+    .charts ::ng-deep svg text.icon {
+      fill: var(--text);
+    }
     .chart-prs h3 {
       margin: 0;
       font-size: 13px;
@@ -639,6 +644,7 @@ export class SummaryPanel {
   readonly charts = input<{
     records: DonutChartSlice[];
     repos: string[];
+    icons: Record<string, string>;
     steps: StackedBarSeries[];
     hours: SunburstNode | null;
   } | null>(null);

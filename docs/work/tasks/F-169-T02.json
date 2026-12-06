@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A note saved as a draft (NERV SQLite, like order drafts) and shown on the card; committed with the next batched PR as owner evidence in that record (owner's words, date); a coding job on that step receives the note in its prompt",
-    "2026-12-05, implemented, split: the note is saved in NERV's SQLite (src/step-notes.ts, /api/live-index/notes: GET, PUT {ref, text}, DELETE ?ref=; a step ref and 1–2000 characters), shown in the task panel with Save and Remove (web/src/step-note.ts, the Bricks composer) and as a ✎ mark on the card (words for screen readers); a coding job on a noted step gets the note in its prompt before its approval card (Store.prepareProposal), so the owner sees it on the card. Writing the note into the step's record as owner evidence moves to F-169-T04. Tests: test/step-notes.test.ts (the API into SQLite, invalid input, the job prompt) and test/workshop-notes.browser.mjs (Italian and English, reload, remove, axe), committed failing first"
+    "2026-12-05, implemented, split: the note is saved in NERV's SQLite (src/step-notes.ts, /api/live-index/notes: GET, PUT {ref, text}, DELETE ?ref=; a step ref and 1–2000 characters), shown in the task panel with Save and Remove (web/src/step-note.ts, the Bricks composer) and as a ✎ mark on the card (words for screen readers); a coding job on a noted step gets the note in its prompt before its approval card (Store.prepareProposal), so the owner sees it on the card. Writing the note into the step's record as owner evidence moves to F-169-T04. Tests: test/step-notes.test.ts (the API into SQLite, invalid input, the job prompt) and test/workshop-notes.browser.mjs (Italian and English, reload, remove, axe), committed failing first",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-169-T01"
