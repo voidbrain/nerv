@@ -60,6 +60,8 @@ test('the Coding jobs card streams a running job’s redacted output until it en
   const allow = [{ id: 'sample', localPath: repo, defaultBranch: 'main' }];
   // The job data through the real reader, with gh faked: no PR until the test opens one.
   Object.assign(store, {
+    // F-167-T01: the header's language select saves NERV's language; this service keeps it in memory.
+    setLanguage: async (language) => ({ language }),
     // The service's /api/actions path: one sortie per owner action, through the gate (cards for these tools).
     act: (action) => {
       const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');

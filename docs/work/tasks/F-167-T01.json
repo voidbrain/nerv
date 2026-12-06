@@ -4,7 +4,7 @@
   "parent": "F-167",
   "title": "Single saved language control in the header",
   "goal": "One language setting everywhere",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-02 in chat",
     "A committed failing test first; the header control calls the same validated API as Settings did; the page follows the saved language; the per-page switch and its state are removed (no dead code)"

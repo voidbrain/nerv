@@ -140,7 +140,7 @@
         "test/modules.browser.mjs",
         "test/models-panel.browser.mjs",
         "test/combobox-popover.browser.mjs",
-        "test/language-panel.browser.mjs",
+        "test/language-control.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/health-diagnostics.browser.mjs"
       ],

@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
-import { LanguagePanel } from '../language-panel.ts';
+import { LanguageControl } from '../language-control.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
@@ -57,7 +57,7 @@ const ACCENT_KEY = {
     LiveIndexCard,
     AgendaCard,
     CodingJobsCard,
-    LanguagePanel,
+    LanguageControl,
     ModelsPanel,
     ModulesPanel,
     UpdatePrompt,
@@ -104,13 +104,7 @@ const ACCENT_KEY = {
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
       </nav>
       <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
-        <label
-          >Lingua / Language
-          <select #langSel [value]="lang.lang()" (change)="lang.set(langSel.value)">
-            <option value="it">Italiano</option>
-            <option value="en">English</option>
-          </select></label
-        >
+        <nerv-language-control />
         <label
           >{{ t().themeLabel }}
           <select #themeSel [value]="theme.choice().theme" (change)="setTheme(themeSel.value)">
@@ -194,7 +188,6 @@ const ACCENT_KEY = {
         }
         <nerv-coding-jobs-card />
         <nerv-models-panel />
-        <nerv-language-panel />
         <nerv-modules-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
           <p class="meta">
@@ -469,7 +462,7 @@ export class DashboardShell {
     });
     effect(() => {
       const language = this.feed.language();
-      untracked(() => this.lang.adopt(language));
+      if (language) untracked(() => this.lang.set(language));
     });
     // A hidden page reads nothing; it reads and reconnects when it is visible again.
     const visibility = () => (document.hidden ? this.feed.pause() : this.feed.resume());
