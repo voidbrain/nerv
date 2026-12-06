@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
+import { nextActionOf } from './step-recap.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
@@ -443,6 +444,7 @@ export async function readLiveIndexRecord(
     html: renderMarkdown(markdown),
     truncated: doc.truncated,
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
+    nextAction: doc.format === 'markdown' ? nextActionOf(doc.text) : null,
   };
 }
 
