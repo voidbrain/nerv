@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: '2 agents: NERV F-164-T53 · Harness F-119-T12',
@@ -51,9 +51,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${strip}`, 30000);
-        assert.equal(await evaluate(`${strip}.textContent.replace(/\\s+/g, ' ').trim()`), '● ' + WORDS[language]);
+        const text = `${strip}?.textContent.replace(/\\s+/g, ' ').trim()`;
+        await until(`${text} === ${JSON.stringify('● ' + WORDS[language])}`, 10000);
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('nerv-running-agents')), { violations: [], undecided: [] }, 'axe');
+        // axe cannot decide a one-character mark; its contrast is measured instead.
+        assert.deepEqual(
+          await evaluate(axeRun('nerv-running-agents', { '.dot': 'measured by textContrast below' })),
+          { violations: [], undecided: [] },
+          'axe',
+        );
+        assert.deepEqual(await evaluate(textContrast('nerv-running-agents .dot')), [], 'the dot is readable');
         // A click opens the coding jobs on /full.
         await evaluate(`${strip}.querySelector('a').click()`);
         await until(`location.pathname === '/full' && !!document.querySelector('#coding-jobs')`, 30000);
