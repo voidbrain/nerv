@@ -1,5 +1,8 @@
 {
   "schemaVersion": 1,
   "exclude": {},
-  "nervModelPacks": ["evals/gauntlet/nerv-planner-v1.json"]
+  "nervModelPacks": [
+    "evals/gauntlet/nerv-planner-v1.json",
+    "evals/gauntlet/nerv-chronicle-v1.json"
+  ]
 }
