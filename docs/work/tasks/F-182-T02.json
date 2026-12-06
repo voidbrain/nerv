@@ -2,12 +2,12 @@
   "version": 1,
   "id": "F-182-T02",
   "parent": "F-182",
-  "title": "Fix or update the 13 failing browser tests and add them to CI",
+  "title": "Fix or update the 14 failing browser tests and add them to CI",
   "goal": "Every remaining test/*.browser.mjs file passes and runs in evals/suite.json in CI",
   "status": "planned",
   "acceptance": [
-    "Investigate each of the 13 failing browser tests (sortable-order, work-graph, workshop-done-column, workshop-filters, workshop-layouts, workshop-list-layout, workshop-list, workshop-notes, workshop-page, workshop-summary-gaps, workshop-summary-launch, workshop-summary-result, workshop-top): fix real regressions or update outdated expectations with explicit reasons",
-    "Add all 13 to evals/suite.json browser groups so 100% of test/*.browser.mjs files run in CI",
+    "Investigate each of the 14 failing browser tests (card-time [Linux CI overlap of move buttons on .wg-slack], sortable-order, work-graph, workshop-done-column, workshop-filters, workshop-layouts, workshop-list-layout, workshop-list, workshop-notes, workshop-page, workshop-summary-gaps, workshop-summary-launch, workshop-summary-result, workshop-top): fix real regressions or update outdated expectations with explicit reasons",
+    "Add all 14 to evals/suite.json browser groups so 100% of test/*.browser.mjs files run in CI",
     "Add a check asserting every test/*.browser.mjs file belongs to a browser* group in evals/suite.json"
   ],
   "dependsOn": [

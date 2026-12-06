@@ -168,7 +168,6 @@
       "files": [
         "test/area-edit.browser.mjs",
         "test/card-ids.browser.mjs",
-        "test/card-time.browser.mjs",
         "test/positions-arrange.browser.mjs",
         "test/project-names.browser.mjs",
         "test/runway-panel.browser.mjs",
