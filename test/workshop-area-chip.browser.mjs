@@ -112,8 +112,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(
             await evaluate(`${chips}.map((c) => [c.textContent.trim(), c.getAttribute('aria-label')])`),
             [
-              ['Invented API', `${remove} Invented API`],
-              ['Invented UI', `${remove} Invented UI`],
+              ['Invented API ×', `${remove} Invented API`],
+              ['Invented UI ×', `${remove} Invented UI`],
             ],
           );
           await evaluate(AXE_SOURCE);

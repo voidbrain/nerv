@@ -243,6 +243,21 @@ function readLines(): { dependency: boolean; flow: boolean } {
             <span>{{ countText(t().wgCountSelected, sel) }}</span>
           }
         </p>
+        @if (areas().length) {
+          <span class="wg-area-chips" role="group" [attr.aria-label]="t().wgAreaChips">
+            @for (ref of areas(); track ref) {
+              <button
+                type="button"
+                class="wg-area-chip"
+                data-testid="wg-area-chip"
+                [attr.aria-label]="t().wgAreaChipOff + ' ' + areaTitle(ref)"
+                (click)="areaOff.emit(ref)"
+              >
+                {{ areaTitle(ref) }}<span aria-hidden="true"> ×</span>
+              </button>
+            }
+          </span>
+        }
         <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
           <bx-icon-button size="sm" data-testid="wg-zoom-out" icon="minus" [label]="t().wgZoomOut" [disabled]="!zoomUsed()" (pressed)="zoomBy(-1)" />
           <button type="button" class="wg-btn" data-testid="wg-zoom-reset" [attr.aria-label]="t().wgZoomReset" [attr.aria-disabled]="!zoomUsed() || null" (click)="zoomUsed() && zoom.set(1)">
@@ -260,7 +275,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         [class.fill]="fill()"
         [style.max-height.px]="fill() && narrow() ? viewMax() : null"
       >
-      @if (!graph().nodes.length) {
+      @if (!graph().nodes.length || pickedNone()) {
         <p class="wg-empty">
           {{ doneNotListed() ? t().wgDoneNotListed.replace('{n}', '' + doneNotListed()) : t().wgEmpty }}
         </p>
@@ -952,6 +967,29 @@ function readLines(): { dependency: boolean; flow: boolean } {
       --bx-surface-raised: var(--panel2);
     }
     /* The counters on the toolbar line: total, shown (when filtered), selected; muted text, no boxes. */
+    .wg-area-chips {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .wg-area-chip {
+      min-height: 24px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel2);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .wg-area-chip:hover {
+      border-color: var(--accent);
+    }
+    .wg-area-chip:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
     .wg-counts {
       display: flex;
       flex-wrap: wrap;
@@ -1993,6 +2031,12 @@ export class WorkGraphView {
   /** F-164-T52: the Your turn tab: only the owner's steps, their kind filter and count; none of the graph's controls. */
   readonly todo = input(false);
   readonly nodeSelect = output<string>();
+  /** F-164-T86: a picked area's chip asks the Areas panel to take it out. */
+  readonly areaOff = output<string>();
+  /** F-164-T86: a picked area's name: its title in the areas list, else its ID. */
+  protected areaTitle(ref: string): string {
+    return this.areaList().find((a) => a.ref === ref)?.title ?? ref.slice(ref.indexOf(':') + 1);
+  }
 
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
@@ -2031,6 +2075,8 @@ export class WorkGraphView {
     const listed = this.graph().nodes.filter((n) => n.state === 'done' && picked.has(`${n.repo}:${n.area}`)).length;
     return Math.max(0, counted - listed);
   });
+  /** F-164-T86: the area pick, now made in the view, leaves no step at all. */
+  protected readonly pickedNone = computed(() => this.areas().length > 0 && !this.filtered().length);
   /** B-231: the done steps Show done off hides, said in the Done column with Show done in place. */
   protected readonly hiddenDone = computed(() =>
     this.views().showDone ? 0 : this.filtered().filter((n) => n.state === 'done').length,

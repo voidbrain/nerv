@@ -176,9 +176,6 @@ function readSideHidden(): boolean {
             @let fo = filterOpts();
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterRepo }}</span><bx-combobox data-testid="wg-filter-repo" [ariaLabel]="t().wgFilterRepo" [placeholder]="t().wgFilterRepo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterLane }}</span><bx-combobox data-testid="wg-filter-lane" [ariaLabel]="t().wgFilterLane" [placeholder]="t().wgFilterLane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
-            @if (gr.graph.facets.areas.length) {
-              <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterArea }}</span><bx-combobox data-testid="wg-filter-area" [ariaLabel]="t().wgFilterArea" [placeholder]="t().wgFilterArea" [options]="fo.area" [value]="filterArea()" (valueChange)="setFilter('area', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
-            }
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterGoal }}</span><bx-combobox data-testid="wg-filter-goal" [ariaLabel]="t().wgFilterGoal" [placeholder]="t().wgFilterGoal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
           </div>
       }
@@ -287,6 +284,7 @@ function readSideHidden(): boolean {
               [fill]="true"
               [todo]="tab() === 'todo'"
               [areaList]="areaList()"
+              (areaOff)="pickArea($event, true)"
             />
           </div>
           <nerv-live-index-search-outside
@@ -780,7 +778,6 @@ export class LiveIndexCard implements OnInit {
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
-  protected readonly filterArea = signal('');
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
   protected readonly runningSteps = signal<string[]>([]);
@@ -848,16 +845,15 @@ export class LiveIndexCard implements OnInit {
   /** B-191: the Goal select's options, captured from the last unfiltered graph. The filtered graph shrinks with
    *  each chosen goal, and an option list built from it hides every other goal behind a "None" first. */
   protected readonly goals = signal<{ id: string; title: string }[]>([]);
-  /** F-164-T62: the four filters' options, each with its description as the hint the search matches too. */
+  /** F-164-T62: the three filters' options, each with its description as the hint the search matches too. */
   protected readonly filterOpts = computed(() => {
     const v = this.graphView();
     const g = v?.state === 'ready' ? v.graph : null;
     return filterOptions({
       all: this.t().wgAll,
       noGoal: this.t().wgNoGoal,
-      facets: g?.facets ?? { repos: [], lanes: [], areas: [] },
+      facets: g?.facets ?? { repos: [], lanes: [] },
       repos: g?.repos ?? [],
-      areas: this.areaList(),
       goals: this.goals(),
     });
   });
@@ -1086,12 +1082,6 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T39: a click picks an area (the others hide), the same click clears it; Shift adds or takes it out. */
   protected pickArea(ref: string, add = false): void {
     this.pickedAreas.update((current) => pickAreas(current, ref, add));
-    // B-224: the toolbar's Area filter follows: the picked area's ID when one area is picked, else All.
-    const picked = this.pickedAreas();
-    const id = picked.length === 1 ? picked[0]!.slice(picked[0]!.indexOf(':') + 1) : '';
-    if (id === this.filterArea()) return;
-    this.filterArea.set(id);
-    void this.readGraph();
   }
 
   /** F-166-T02: the Summary tab's project health, read when the tab opens and on Refresh. */
@@ -1165,20 +1155,10 @@ export class LiveIndexCard implements OnInit {
     }
   }
 
-  protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', val: string): void {
+  protected setFilter(kind: 'repo' | 'lane' | 'target', val: string): void {
     if (kind === 'repo') this.filterRepo.set(val);
     else if (kind === 'lane') this.filterLane.set(val);
-    else if (kind === 'area') {
-      this.filterArea.set(val);
-      // B-224: and the side column picks that area in every project that has it (All picks none).
-      const refs = val
-        ? this.areaList()
-            .filter((a) => a.id === val)
-            .map((a) => `${a.repo}:${a.id}`)
-        : [];
-      const now = this.pickedAreas();
-      if (refs.length !== now.length || refs.some((r) => !now.includes(r))) this.pickedAreas.set(refs);
-    } else this.filterTarget.set(val);
+    else this.filterTarget.set(val);
     void this.readGraph();
   }
 
@@ -1219,7 +1199,6 @@ export class LiveIndexCard implements OnInit {
       const params = new URLSearchParams();
       if (this.filterRepo()) params.set('repo', this.filterRepo());
       if (this.filterLane()) params.set('lane', this.filterLane());
-      if (this.filterArea()) params.set('area', this.filterArea());
       if (this.filterTarget()) params.set('target', this.filterTarget());
       const qs = params.toString() ? `?${params.toString()}` : '';
       const v = (await this.session.request(`live-index/graph${qs}`)) as LiveIndexGraphView;
