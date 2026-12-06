@@ -8,7 +8,8 @@
   "acceptance": [
     "GET /api/thinking is read-only and answers admin and read-only clients like GET /api/pilots; it returns the entries of T01 (pilot, role, model, sortie, startedAt) and an empty list when nothing thinks",
     "A change of the registry changes dashboardRevision (src/runtime.ts, src/store.ts: the revision stays two numbers separated by a colon, so the feed's format check in src/dashboard-feed.ts still passes), so the connected dashboard re-reads once per change; no timer or interval is added on the client or the server for this; elapsed time is not pushed",
-    "A test across the registry, the revision, the feed and the endpoint: a begin is announced to a connected client, an end is announced, a client with no right gets nothing; the failing join test of T01 now passes up to the endpoint"
+    "A test across the registry, the revision, the feed and the endpoint: a begin is announced to a connected client, an end is announced, a client with no right gets nothing; the failing join test of T01 now passes up to the endpoint",
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "dependsOn": [
     "F-148-T02"

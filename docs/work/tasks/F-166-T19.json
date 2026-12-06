@@ -8,7 +8,8 @@
   "acceptance": [
     "Found 2026-12-05 by F-166-T15: web/public/dashboard/dashboard.js and live.js are plain scripts outside web/src and still format dates themselves (toLocaleString, toLocaleDateString, an ISO day on the clock)",
     "Each date there reads as src/dates.ts writes it (\"25 Nov\", the year only when not this year, full date and time on hover), through a served copy or a build of the formatter, never a second implementation; or the step closes when F-130 retires those pages",
-    "Italian and English; browser test; axe"
+    "Italian and English; browser test; axe",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "web/public/dashboard/**",
