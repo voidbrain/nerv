@@ -5787,7 +5787,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-229-T01 — Find and fix the race in the page reader test (Planned).
+💻 **→** Next: B-229-T01 — Find and fix the race in the page reader test (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5799,7 +5799,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-229-t01"></a>B-229-T01 — Find and fix the race in the page reader test | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-229-t01"></a>B-229-T01 — Find and fix the race in the page reader test | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
 
 <details>
@@ -5809,10 +5809,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | CI run 47524828534 on #1085 |
+| PR / evidence | CI run 47524828534 on #1085; [#1148](https://github.com/voidbrain/nerv/pull/1148) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
-| Reviewed | 2026-12-05 |
+| Reviewed | 2026-12-06 |
 
 </details>
 
