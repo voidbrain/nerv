@@ -368,10 +368,12 @@ export type SearchState = (typeof SEARCH_STATES)[number];
 /**
  * F-169-T01: one hit of the coordinator's `search` (coordinator:F-036): an open record or step, by its text.
  * F-169-T05: or an area; with the area, remaining hours and state the index gives (null from an older index).
+ * F-169-T11: or an idea (coordinator:F-036-T03), repo:ideas/<file>, with the records it names and no area, hours or state.
  */
 export interface SearchHit {
   ref: string;
-  kind: 'record' | 'step' | 'area';
+  kind: 'record' | 'step' | 'area' | 'idea';
+  records?: string[];
   title: string;
   snippet: string;
   area: string | null;
@@ -384,7 +386,7 @@ export type LiveIndexSearchView =
   { state: 'ready'; hits: SearchHit[]; truncated: boolean; skipped: string[] } | { state: 'missing'; reason: string };
 
 /** F-169-T05: the scope chips: which kinds of item, and which of their fields, a search reads. */
-export const SEARCH_KINDS = ['records', 'steps', 'areas'] as const;
+export const SEARCH_KINDS = ['records', 'steps', 'areas', 'ideas'] as const;
 export const SEARCH_FIELDS = ['id', 'title', 'description'] as const;
 export interface SearchScope {
   kinds?: (typeof SEARCH_KINDS)[number][];
@@ -394,6 +396,9 @@ export interface SearchScope {
 const SEARCH_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
 const AREA_LABEL = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const AREA_REF = /^[a-z][a-z0-9-]{0,39}:[a-z0-9][a-z0-9-]{0,39}$/;
+const IDEA_REF = /^[a-z][a-z0-9-]{0,39}:ideas\/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\.md$/;
+const NAMED_REF = /^(?:[a-z][a-z0-9-]{0,39}:)?[BF]-\d+(?:-T\d+)?$/;
+const HIT_REF = { record: SEARCH_REF, step: SEARCH_REF, area: AREA_REF, idea: IDEA_REF } as const;
 
 /** F-169-T01: parses a `search` structured answer; refuses any hit that is not repo:ID with text fields. */
 export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated: boolean; skipped: string[] } {
@@ -406,8 +411,12 @@ export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated
     if (
       !x ||
       typeof x.ref !== 'string' ||
-      !(x.kind === 'area' ? AREA_REF : SEARCH_REF).test(x.ref) ||
-      (x.kind !== 'record' && x.kind !== 'step' && x.kind !== 'area') ||
+      !(x.kind === 'record' || x.kind === 'step' || x.kind === 'area' || x.kind === 'idea') ||
+      !HIT_REF[x.kind].test(x.ref) ||
+      !(
+        x.records === undefined ||
+        (Array.isArray(x.records) && x.records.every((r) => typeof r === 'string' && NAMED_REF.test(r)))
+      ) ||
       typeof x.title !== 'string' ||
       typeof x.snippet !== 'string' ||
       !(x.area == null || (typeof x.area === 'string' && AREA_LABEL.test(x.area))) ||
@@ -418,6 +427,7 @@ export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated
     return {
       ref: x.ref,
       kind: x.kind,
+      ...(x.kind === 'idea' ? { records: ((x.records as string[] | undefined) ?? []).slice(0, 20) } : {}),
       title: x.title.slice(0, 300),
       snippet: x.snippet.slice(0, 300),
       area: (x.area as string | null | undefined) ?? null,

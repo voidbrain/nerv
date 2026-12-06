@@ -4,7 +4,7 @@
   "parent": "B-237",
   "title": "Step panel: text fits the panel, the record rendered, and the panel resizable",
   "goal": "The step panel reads without sideways scrolling, at the width the owner wants",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat, with a screenshot of the step panel: \"details panel scrolls. adapt text to panel and make it resizable. reopen on default size\"",
     "No sideways scroll at any panel width: long words and paths wrap; the record's Markdown is rendered with the sanitised renderer of src/coding-job-view.ts (tables as tables, no raw pipes or <br />), moved here from F-164-T10 (assumption, cheap to undo)",
