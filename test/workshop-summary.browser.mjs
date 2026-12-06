@@ -39,6 +39,7 @@ for (const [language, words] of /** @type {const} */ ([
       dec2: /\b2 Dec\b/,
       dec5: /\b5 Dec\b/,
       december: /December/,
+      week: 'Week of',
     },
   ],
   [
@@ -57,6 +58,7 @@ for (const [language, words] of /** @type {const} */ ([
       dec2: /\b2 dic\b/,
       dec5: /\b5 dic\b/,
       december: /dicembre/,
+      week: 'Settimana del',
     },
   ],
 ])) {
@@ -96,6 +98,12 @@ for (const [language, words] of /** @type {const} */ ([
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+      // F-149-T06: merged PRs per week from work_stats.
+      liveIndexMerged: () => ({
+        state: 'ready',
+        weeks: ['2026-11-23', '2026-11-30'],
+        repos: [{ repo: 'alpha', values: [2, 3] }],
+      }),
       liveIndexRunway: () => ({
         state: 'ready',
         runway: [{ repo: 'alpha', agentHours: 3.5, atLeast: true, unestimated: [], blocks: [], unblockOwnerHours: 1 }],
@@ -192,6 +200,21 @@ for (const [language, words] of /** @type {const} */ ([
           true,
           'the charts follow the solution-wide table',
         );
+        // F-149-T06: merged PRs per week, a bricks chart with its data table; the old "not served yet" note is gone.
+        const prs = `document.querySelector('[data-testid="li-charts"] [data-testid="li-chart-prs"]')`;
+        await until(`!!${prs}?.querySelector('svg')`, 10000);
+        const prRows = await evaluate(
+          `[...${prs}.querySelectorAll('table tbody tr')].map(r => [...r.children].map(c => c.textContent.trim()).join('|'))`,
+        );
+        assert.ok(
+          prRows.some((r) => r.startsWith(`${words.week} 23`) && r.endsWith('|2')),
+          prRows.join(' / '),
+        );
+        assert.ok(
+          prRows.some((r) => r.startsWith(`${words.week} 30`) && r.endsWith('|3')),
+          prRows.join(' / '),
+        );
+        assert.ok((await evaluate(`${prs}.textContent`)).includes('Alpha'), 'each project by its name');
         // choosing a project opens its reviews below the tables
         await evaluate(`${row('Alpha')}.querySelector('button').click()`);
         await until(`!!${card('alpha')}`, 10000);
