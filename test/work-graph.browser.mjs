@@ -737,8 +737,9 @@ test(
           `(() => { const [a, b] = [...document.querySelectorAll('[data-testid="li-charts"] > *')].map(e => e.getBoundingClientRect()); return Math.abs(a.top - b.top) < 1 && b.left > a.right; })()`,
           5000,
         );
+        // F-149-T05 (requirement changed): a project with an icon is labelled by the icon, its name on hover.
         const repoLabels = await evaluate(
-          `[...document.querySelectorAll('[data-testid="li-charts"] bx-stacked-bar-chart svg text')].filter(t => ['Alpha Works', 'Beta'].includes(t.textContent.trim())).map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })`,
+          `[...document.querySelectorAll('[data-testid="li-charts"] bx-stacked-bar-chart svg text')].filter(t => ['Alpha Works', 'Beta'].includes(t.classList.contains('icon') ? t.querySelector('title')?.textContent : t.textContent.trim())).map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })`,
         );
         assert.equal(repoLabels.length, 2, 'one axis label per repository');
         assert.ok(repoLabels[1][0] > repoLabels[0][0], 'repositories run left to right: vertical bars');

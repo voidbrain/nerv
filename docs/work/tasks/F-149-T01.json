@@ -10,7 +10,8 @@
     "The surface card renders them with the bricks release that has the charts (bricks:F-014-T07); a figure the tools do not serve is recorded as a coordinator request, not computed here",
     "Browser test: the charts and their data tables render in light and dark",
     "Owner 2026-12-02 in chat: option A, \"first move\": NERV adopts the @voidbrain/bricks package with the Angular upgrade (F-130-T18) before the charts are built with real bricks charts; no local copies. PR throughput is requested from the coordinator (its read tools do not serve it); live charts also need the work_graph size fix (PR #910).",
-    "2026-12-02: implemented: a Charts tab on the live index card draws records by state (bricks bx-donut-chart) and steps per repository by state (bx-stacked-bar-chart) from the work_graph answer (src/live-index-charts.ts), each with the bricks data table; merged PRs over time shows a plain note until the coordinator serves it. The work graph serves a status only for records without steps, so a record's state is derived from its steps (blocked, available, locked, done when all are). Bricks 0.6.0 has every chart type needed: no bricks request."
+    "2026-12-02: implemented: a Charts tab on the live index card draws records by state (bricks bx-donut-chart) and steps per repository by state (bx-stacked-bar-chart) from the work_graph answer (src/live-index-charts.ts), each with the bricks data table; merged PRs over time shows a plain note until the coordinator serves it. The work graph serves a status only for records without steps, so a record's state is derived from its steps (blocked, available, locked, done when all are). Bricks 0.6.0 has every chart type needed: no bricks request.",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "F-147-T01",

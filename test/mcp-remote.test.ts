@@ -204,6 +204,60 @@ test('the HTTP client: a session kept, an SSE answer read, a wrong path and a de
   await assert.rejects(new McpHttpClient({ id: 'hub', url: hub.url }).listTools(), UNREACHABLE);
 });
 
+test('a busy index: an initialize or a listing that times out once is asked again; a call never is (B-243)', async () => {
+  // The coordinator's index answers on one thread and pauses while it rebuilds; its first answer of each kind here
+  // comes after the client's listing timeout, the next at once. The reads that come before a call are asked again;
+  // the call itself, which may change hardware on another server, is not.
+  const seen: string[] = [];
+  const late = new Set(['initialize', 'tools/list', 'tools/call']);
+  const s: Server = createServer((req, res) => {
+    let raw = '';
+    req
+      .on('data', (d) => (raw += d))
+      .on('end', () => {
+        const m = JSON.parse(raw) as { id?: number; method: string };
+        seen.push(m.method);
+        if (m.id === undefined) {
+          res.statusCode = 202;
+          return res.end();
+        }
+        const result =
+          m.method === 'initialize'
+            ? { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'index' } }
+            : m.method === 'tools/list'
+              ? { tools: [TOOLS[0]] }
+              : { content: [{ type: 'text', text: 'Room tent: EC 1.4.' }] };
+        const send = () => {
+          if (res.destroyed) return;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
+        };
+        if (late.delete(m.method)) setTimeout(send, 400);
+        else send();
+      });
+  });
+  await new Promise<void>((d) => s.listen(0, '127.0.0.1', d));
+  const url = `http://127.0.0.1:${(s.address() as { port: number }).port}/mcp`;
+  try {
+    const c = new McpHttpClient({ id: 'index', url }, 150, 150);
+    assert.deepEqual(
+      (await c.listTools()).map((t) => t.name),
+      ['hub_overview'],
+    );
+    await assert.rejects(c.callTool('hub_overview', {}), /did not answer in time/);
+    assert.deepEqual(await c.callTool('hub_overview', {}), { text: 'Room tent: EC 1.4.', isError: false });
+    assert.deepEqual(
+      seen.filter((m) => m !== 'notifications/initialized'),
+      ['initialize', 'initialize', 'tools/list', 'tools/list', 'tools/call', 'tools/call'],
+    );
+  } finally {
+    await new Promise<void>((d) => {
+      s.close(() => d());
+      s.closeAllConnections();
+    });
+  }
+});
+
 test('an answer larger than 4 MiB is cut off while it streams, for a listing and a call (F-123)', async () => {
   let sent = 0;
   let mode: 'list' | 'call' = 'list';
