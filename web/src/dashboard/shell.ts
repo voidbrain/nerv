@@ -13,6 +13,7 @@ import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { UsageRings } from '../usage-rings.ts';
+import { RunningAgents } from '../running-agents.ts';
 import { BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
@@ -63,6 +64,7 @@ const ACCENT_KEY = {
     ModulesPanel,
     UpdatePrompt,
     UsageRings,
+    RunningAgents,
   ],
   host: {
     class: 'dash',
@@ -100,6 +102,7 @@ const ACCENT_KEY = {
       }
       @if (session.token()) {
         <nerv-usage-rings />
+        <nerv-running-agents />
       }
       <nav [attr.aria-label]="t().dashViews">
         @if (workshop) {
@@ -191,7 +194,7 @@ const ACCENT_KEY = {
           <nerv-agenda-card />
           <nerv-live-index-card />
         }
-        <nerv-coding-jobs-card />
+        <nerv-coding-jobs-card id="coding-jobs" />
         <nerv-models-panel />
         <nerv-modules-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
