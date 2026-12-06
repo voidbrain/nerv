@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-166-T22",
+  "parent": "F-166",
+  "title": "Agent: tokens per session shows numbers on this Mac once review jobs record token counts",
+  "goal": "See the tokens measure working on real review jobs, not only invented ones",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-06 building F-166-T21: this Mac's work-usage store holds 0 usage events, so the tokens measure reads \"cannot be measured\" on the live Summary",
+    "When review jobs of a repository record token counts (tools/work-usage.mjs import, for example --format=claude-message) on both sides of an accepted run, the agent reads that review's Adoption line on development NERV (throwaway NERV_HOME and port, the real store read-only) and pastes it with the job counts (no prompt or message text) into F-166"
+  ],
+  "resources": [
+    "docs/work/records/F-166.md"
+  ],
+  "capabilities": [
+    "typescript"
+  ],
+  "validation": [
+    "Agent-run read-only check, recorded in F-166"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h",
+    "basis": "One read-only check. Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "F-166-T21"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}
