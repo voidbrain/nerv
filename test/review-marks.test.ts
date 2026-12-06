@@ -2,6 +2,8 @@
 // SQLite per result document and run date, so a newer run reads To check again. The join from the HTTP API into the
 // store, and the Summary's count of results to check. Neutral invented data.
 import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
@@ -11,7 +13,9 @@ describe('F-166-T10 review result marks, through the HTTP API into SQLite', () =
   it('saves, replaces, lists and refuses a malformed mark', async () => {
     const store = new Store(':memory:');
     const token = 'm'.repeat(32);
-    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    // F-166-T21: no work-usage store, so the answer's counted review jobs are none.
+    const usageStore = join(tmpdir(), `nerv-no-usage-${process.pid}`);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome', usageStore });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
     const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
     const call = async (method: string, body?: unknown, query = '') => {
@@ -24,7 +28,7 @@ describe('F-166-T10 review result marks, through the HTTP API into SQLite', () =
     };
     const result = { repo: 'alpha', file: 'docs/audits/2026-12-02.md', last: '2026-12-02' };
     try {
-      assert.deepEqual((await call('GET')).data, { marks: [] });
+      assert.deepEqual((await call('GET')).data, { marks: [], tokens: [] });
       assert.equal((await call('PUT', { ...result, mark: 'declined', note: '  too broad  ' })).status, 200);
       assert.equal((await call('PUT', { ...result, mark: 'accepted' })).status, 200);
       assert.equal((await call('PUT', { ...result, last: '2026-11-25', mark: 'declined' })).status, 200);
