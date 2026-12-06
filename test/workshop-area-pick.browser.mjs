@@ -2,7 +2,7 @@
 // F-164-T39 (owner 2026-12-04: "can substitute with dim on hover, hide on click?", "shift click areas will
 // multiselect"): in Chrome (run `npm run build` first), hovering or focusing an area in the areas panel dims the other
 // areas' steps; a click (or Enter) hides them and the same click shows every step again; Shift adds or takes out an
-// area; no Hide other areas switch. Italian and English; axe clean (the phone waits on B-239). Neutral invented data.
+// area; no Hide other areas switch. Italian and English; axe clean, on the phone too (B-239). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -122,8 +122,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(click('alpha:ui'));
         await until(`${shown} === ${JSON.stringify(all)}`, 5000);
 
-        // Phone width waits on B-239: on main the page already scrolls sideways there (the side column's Now strip),
-        // which also leaves axe unsure of the side column's text.
+        // B-239: the phone. The page fits 390 px; the Now strip scrolls inside itself; axe clean.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+        await until(`matchMedia('(max-width: 640px)').matches`, 5000);
+        const wide = await evaluate(
+          `({ page: document.documentElement.scrollWidth, now: document.querySelector('[data-testid="wg-now"]').getBoundingClientRect().right })`,
+        );
+        assert.ok(wide.page <= 390 && wide.now <= 390, `the page fits the phone: ${JSON.stringify(wide)}`);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
