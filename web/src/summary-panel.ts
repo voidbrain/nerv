@@ -88,6 +88,9 @@ export const underDialog = (html: string): string =>
         }
         @case ('failed') {
           <p class="warn">{{ t().liFailed }} {{ reason() }}</p>
+          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('health')">
+            {{ t().smTryAgain }}
+          </button>
         }
       }
       @if (view()?.state === 'ready') {
@@ -173,6 +176,9 @@ export const underDialog = (html: string): string =>
                 }
                 @case ('failed') {
                   <p class="warn">{{ t().liFailed }} {{ mergedReason() }}</p>
+          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('merged')">
+            {{ t().smTryAgain }}
+          </button>
                 }
               }
             }
@@ -283,6 +289,9 @@ export const underDialog = (html: string): string =>
           }
           @case ('failed') {
             <p class="warn">{{ t().liFailed }} {{ gapReason() }}</p>
+          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('gaps')">
+            {{ t().smTryAgain }}
+          </button>
           }
           @case ('ready') {
             @if (gapRows().length) {
@@ -634,6 +643,8 @@ export class SummaryPanel {
   } | null>(null);
   /** F-169-T10: a counted step picked here opens in the Steps tab's task panel. */
   readonly openStep = output<string>();
+  /** B-243: a card whose read failed asks the card to read it again. */
+  readonly retry = output<'health' | 'merged' | 'gaps'>();
   protected readonly chainOpen = signal('');
   protected readonly nodeIds = computed(() => new Set(this.nodes().map((n) => n.id)));
   readonly charts = input<{
