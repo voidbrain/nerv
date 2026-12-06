@@ -8,6 +8,10 @@ Each record contains its operation, stable ID and start time, plus an observatio
 
 Local OpenAI-compatible input counts include cached input; pricing subtracts that cache bucket before applying ordinary input rates. Anthropic input, cache-read and cache-creation buckets are separate. Missing cloud cache counts prevent a cost estimate. Automatic SDK retries are disabled so an API attempt cannot hide additional charged requests behind one observation. Same-provider server-side fallback stays enabled; only the provider's returned accounting is observable. Failed requests may have been billed even when the provider supplies no usage. A refusal with reported usage retains that usage. No prompts, completions, endpoint URLs, raw provider errors or credentials are stored for accounting.
 
+## Agent allowance rings
+
+F-170-T06: `GET /api/usage` (admin token or dashboard session) reads the allowance snapshots the harness work-usage tool keeps (`node tools/work-usage.mjs allowance` or `claude-status`; project-harness F-048), from `allowances/` in the store at `NERV_WORK_USAGE_STORE`, default `~/.local/state/project-harness/work-usage`. It keeps the newest snapshot per provider and returns each window's share used, the even-pace share for the time gone (`expectedPercent`, null when the window or its reset is unknown) and a tone: `ok` at or under the pace, `warn` up to 10 points over, `danger` beyond. A missing store answers `{ "state": "unavailable" }`. The header of `/full` and `/workshop` draws one 🧱 Bricks ring per window (S session, W week, M month), named in words, with the snapshot's age; with no snapshot it shows nothing, never zero.
+
 ## Price snapshots
 
 Optionally create `model-prices.json` in NERV_HOME, an array of explicit price snapshots. Each snapshot uses an exact route and **returned** model; there are no family guesses or built-in rates. It records ISO currency, source URL and price date. Rates are per million tokens. This neutral example is illustrative, not a provider quote:
