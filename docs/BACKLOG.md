@@ -1867,7 +1867,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-235-T01 — The Workshop fills the window in every theme; the page never scrolls (Planned).
+💻 **→** Next: B-235-T01 — The Workshop fills the window in every theme; the page never scrolls (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1879,7 +1879,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-235-t01"></a>B-235-T01 — The Workshop fills the window in every theme; the page never scrolls | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-235-t01"></a>B-235-T01 — The Workshop fills the window in every theme; the page never scrolls | 1 h | 0 h | 1 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
 
 <details>
@@ -1889,7 +1889,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122) |
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122); [#1132](https://github.com/voidbrain/nerv/pull/1132) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
