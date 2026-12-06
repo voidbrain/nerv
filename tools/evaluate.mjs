@@ -97,7 +97,7 @@ export async function run(args=[],{supervised=false}={}){
  if(config.check)return {checked:true,id:suite.id,groups:suite.groups.length};
  const selected=config.only?suite.groups.filter(g=>g.id===config.only):suite.groups;
  if(!selected.length)throw Error('Unknown evaluation group');
- const started=new Date().toISOString(),results=[],deadline=Date.now()+900000,revision=evidenceRevision(selected.some(g=>g.id==='browser'));
+ const started=new Date().toISOString(),results=[],deadline=Date.now()+900000,revision=evidenceRevision(selected.some(g=>g.id.startsWith('browser')));
  for(let iteration=0;iteration<config.repeat;iteration++){
   // The seed controls group ordering; native integration clocks and real model sampling are not deterministic.
   let value=(config.seed+iteration)>>>0;const ordered=selected.map(g=>({group:g,key:(value=(Math.imul(value,1664525)+1013904223)>>>0)})).sort((a,b)=>a.key-b.key);
