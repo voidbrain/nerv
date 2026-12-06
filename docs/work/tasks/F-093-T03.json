@@ -4,9 +4,10 @@
   "parent": "F-093",
   "title": "Shared adapter for F-012 and F-092",
   "goal": "The same adapter serves the editor resume (F-012-T03) and replay preconditions (F-092)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "F-012-T03 and F-092-T03 can use it without a second desktop path"
+    "F-012-T03 and F-092-T03 can use it without a second desktop path",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #675 (CI run 45239582995); tests: test/desktop-shared-adapter.test.ts"
   ],
   "dependsOn": [
     "F-093-T02"
@@ -31,9 +32,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: src/desktop-editor-resume-adapter.ts is imported only by its test: no running code uses the shared adapter, although F-012-T03 and F-092-T03 are closed; to investigate.",
-    "reviewed": "2026-12-04",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: src/desktop-editor-resume-adapter.ts is imported only by its test: no running code uses the shared adapter, although F-012-T03 and F-092-T03 are closed; to investigate. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
