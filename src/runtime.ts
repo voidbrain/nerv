@@ -476,6 +476,7 @@ export class Runtime implements StoreApi {
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
       externalTools: (force) => this.externalTools(force),
       toolsProcess: () => this.toolsProcess(),
+      agenda: () => this.agenda(),
     }));
   }
   useExtraSeat(spec: ExtraSeatSpec): () => void {

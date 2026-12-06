@@ -278,12 +278,18 @@ export class StoreSorties {
   }
 
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
-  runAction(sortieId: string, proposal: Proposal, worker?: WorkerLease, agency?: AgencySnapshot): ActResult {
+  runAction(
+    sortieId: string,
+    proposal: Proposal,
+    worker?: WorkerLease,
+    agency?: AgencySnapshot,
+    agenda?: unknown,
+  ): ActResult {
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
-    if (!worker) return this.runActionCore(sortieId, proposal, undefined, agency);
+    if (!worker) return this.runActionCore(sortieId, proposal, undefined, agency, agenda);
     return transaction(this.host.db, () => {
       this.assertWorker(worker);
-      const result = this.runActionCore(sortieId, proposal, worker.expires, agency);
+      const result = this.runActionCore(sortieId, proposal, worker.expires, agency, agenda);
       if (result.approvalId) this.host.workerJobs.bindApproval(worker, result.approvalId, result);
       return result;
     });
@@ -294,6 +300,7 @@ export class StoreSorties {
     proposal: Proposal,
     approvalUntil?: number,
     agency?: AgencySnapshot,
+    agenda?: unknown,
   ): ActResult {
     if (proposal.tool === 'memory.remember' && Array.isArray(proposal.args.texts)) {
       const texts = proposal.args.texts;
@@ -371,6 +378,7 @@ export class StoreSorties {
     if (p.grantId && hasExecutor(proposal.tool)) {
       const outcome = this.run(sortieId, p.actionId, p.grantId, proposal.tool, proposal.args, {
         agency,
+        agenda,
         deferRemote: true,
       });
       if (outcome instanceof Promise) {
@@ -409,9 +417,9 @@ export class StoreSorties {
      * `deferRemote`: only the gate's own call (actions.act) leaves a remote slice for the coordinator to send.
      * `ownerApproved`: the grant comes from the owner approving this action's card.
      */
-    options: { agency?: AgencySnapshot; deferRemote?: boolean; ownerApproved?: boolean } = {},
+    options: { agency?: AgencySnapshot; agenda?: unknown; deferRemote?: boolean; ownerApproved?: boolean } = {},
   ): RunOutcome | Promise<RunOutcome> {
-    const { agency, deferRemote = false, ownerApproved = false } = options;
+    const { agency, agenda, deferRemote = false, ownerApproved = false } = options;
     this.host.ledger.authorize(grantId, tool, args);
     const execT0 = performance.now();
     const failed = (e: unknown): RunOutcome => ({ error: e instanceof Error ? e.message : 'Executor failed.' });
@@ -421,6 +429,7 @@ export class StoreSorties {
         sortieId,
         tainted: this.host.ledger.trust(sortieId) === 'tainted',
         ...(agency ? { agency } : {}),
+        ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),
       });
     } catch (e) {
