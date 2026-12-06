@@ -14,8 +14,8 @@ export interface ModelRound {
   role: 'consultant' | 'misato';
   model?: string;
   durationMs: number;
-  /** When the round's event was recorded: its place among the sortie's actions (F-129-T02). */
-  created: string;
+  /** The action this round proposed, when it proposed one: its place among the sortie's actions (F-129-T02). */
+  actionId?: string;
 }
 export interface RoleTimingStats {
   role: string;

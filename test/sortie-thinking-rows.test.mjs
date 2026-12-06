@@ -107,11 +107,13 @@ test('F-129-T02: a round with no recorded model shows the role only', () => {
   const store = new Store(':memory:');
   try {
     const id = store.ledger.openSortie(OWNER_SOURCE, 'Older sortie', 'trusted');
+    // As the runtime records it: the action first, then the step that proposed it, naming it.
+    const { actionId } = store.ledger.propose(id, { tool: 'reminders.list', args: {}, stage: 'production' });
     store.ledger.note(id, 'misato.step', {
       step: /** @type {any} */ ({ outcome: 'grant', tool: 'reminders.list' }),
+      actionId,
       durationMs: 1200,
     });
-    store.ledger.propose(id, { tool: 'reminders.list', args: {}, stage: 'production' });
     const rows = rowsOf(render(store.ledger.sortie(id)));
     assert.equal(rows[0]?.round, true, JSON.stringify(rows));
     assert.equal(rows[0]?.text, 'Misato thinking · 1 s');
