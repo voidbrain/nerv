@@ -117,19 +117,43 @@ export type AdoptionEffect =
   | { state: 'waiting' }
   | { state: 'not measured'; why: 'findings' | 'skills' | 'tokens' };
 
+/** F-166-T21: one review job's counted tokens (input plus output), from the private work-usage store. */
+export interface ReviewJobTokens {
+  repo: string;
+  started: string;
+  tokens: number;
+}
+
 /**
  * F-166-T12: what an accepted result changed, measured at the review's next run: findings still open (fewer worked),
- * or the named skill used (1) or not (0). Tokens per session are not measured yet: the coordinator never serves them
- * and this Mac's work-usage store records no token counts. Null for a decline, a mark with no measure or no runs.
+ * or the named skill used (1) or not (0). F-166-T21: tokens compare the average per review job of that repository in
+ * the accepted run (after the run before it, up to its day) with the next run's (after the accepted day, up to the
+ * next run's day); not measured while either side has no counted job. Null for a decline, a mark with no measure or
+ * no runs.
  */
-export function adoptionEffect(runs: readonly ReviewRun[] | undefined, m: ReviewMark): AdoptionEffect | null {
+export function adoptionEffect(
+  runs: readonly ReviewRun[] | undefined,
+  m: ReviewMark,
+  tokens: readonly ReviewJobTokens[] = [],
+): AdoptionEffect | null {
   if (!runs || m.mark !== 'accepted' || !m.measure) return null;
   const at = runs.findIndex((r) => r.date === m.last);
-  const [run, next] = [runs[at], runs[at + 1]];
+  const [previous, run, next] = [runs[at - 1], runs[at], runs[at + 1]];
   if (!run) return null;
   if (!next) return { state: 'waiting' };
-  if (m.measure === 'tokens') return { state: 'not measured', why: 'tokens' };
   let before: number, after: number;
+  if (m.measure === 'tokens') {
+    const average = (from: string, to: string): number | null => {
+      const jobs = tokens.filter(
+        (j) => j.repo === m.repo && j.started.slice(0, 10) > from && j.started.slice(0, 10) <= to,
+      );
+      return jobs.length ? Math.round(jobs.reduce((n, j) => n + j.tokens, 0) / jobs.length) : null;
+    };
+    const [b, a] = [average(previous?.date ?? '', run.date), average(run.date, next.date)];
+    if (b === null || a === null) return { state: 'not measured', why: 'tokens' };
+    [before, after] = [b, a];
+    return { state: after < before ? 'worked' : after === before ? 'no change' : 'worse', before, after };
+  }
   if (m.measure === 'findings') {
     if (run.openFindings === null || next.openFindings === null) return { state: 'not measured', why: 'findings' };
     [before, after] = [run.openFindings, next.openFindings];

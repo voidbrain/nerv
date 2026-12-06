@@ -1,26 +1,14 @@
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
-import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import { reorderOutcome } from '../../src/solution-order.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
-import {
-  isStalePositionsMessage,
-  laneOf,
-  NOW_DIVIDER,
-  positionsAfterLane,
-  type Positions,
-  type PositionsRequest,
-  type PositionsView,
-} from '../../src/workshop-positions.ts';
+import { laneOf, NOW_DIVIDER, positionsAfterLane } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
 import { BxDialog } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
-import { Session } from './session.ts';
+import { PositionsDraft } from './positions-draft.ts';
 import { SortableList, type SortableItem } from './sortable-list.ts';
-
-/** As the order draft (workshop-v2.md, "Where state lives"): a draft untouched this long is committed by itself. */
-const QUIET_COMMIT_MS = 15 * 60_000;
 
 /**
  * F-164-T26: the Workshop's arrange mode, beside the areas panel. One lane to drag: the Now pins, a line, then the
@@ -354,42 +342,23 @@ export class PositionsArranger {
   readonly pick = output<string>();
 
   protected readonly t = inject(Language).t;
-  private readonly session = inject(Session);
+  /** F-164-T41: the positions draft, shared with the cards' move buttons. */
+  protected readonly positionsDraft = inject(PositionsDraft);
   /** F-164-T42: Arrange folds, folded by default; the choice is kept on this device. */
   protected readonly open = signal(sectionOpen('arrange'));
-  protected readonly view = signal<PositionsView | null>(null);
-  protected readonly draft = signal<PositionsRequest | null>(null);
-  protected readonly state = signal<'idle' | 'saving' | 'waiting' | 'done' | 'error'>('idle');
-  protected readonly message = signal('');
-  protected readonly prUrls = signal<string[]>([]);
-  private quietTimer: ReturnType<typeof setTimeout> | null = null;
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
-  private pending: {
-    sortieId: string;
-    actionId: string;
-    approvalId: string;
-    after: number;
-    done: () => Promise<void>;
-  } | null = null;
+  protected readonly view = this.positionsDraft.view;
+  protected readonly draft = this.positionsDraft.draft;
+  protected readonly state = this.positionsDraft.state;
+  protected readonly message = this.positionsDraft.message;
+  protected readonly prUrls = this.positionsDraft.prUrls;
+  private readonly positions = this.positionsDraft.positions;
+  private readonly areaOrder = this.positionsDraft.areaOrder;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      if (this.quietTimer !== null) clearTimeout(this.quietTimer);
-      if (this.pollTimer !== null) clearInterval(this.pollTimer);
-    });
-    if (this.open()) void this.load();
+    if (this.open()) void this.positionsDraft.load();
   }
 
-  private readonly ready = computed(() => {
-    const v = this.view();
-    return v?.state === 'ready' ? v : null;
-  });
-  private readonly positions = computed<Positions>(
-    () => this.draft()?.positions ?? this.ready()?.positions ?? { now: [], areas: {} },
-  );
-  private readonly areaOrder = computed(() => this.draft()?.areaOrder ?? this.ready()?.areaOrder ?? []);
-
-  protected readonly busy = computed(() => this.state() === 'saving' || this.state() === 'waiting');
+  protected readonly busy = this.positionsDraft.busy;
   /** F-164-T27: the picked area, the repositories that own areas, and a pinned step dropped into another area. */
   protected readonly pickedArea = computed(() => this.areas().find((a) => a.ref === this.selected()) ?? null);
   protected readonly repos = computed(() => [...new Set(this.areas().map((a) => a.repo))]);
@@ -413,34 +382,13 @@ export class PositionsArranger {
   protected toggle(): void {
     this.open.update((o) => !o);
     setSectionOpen('arrange', this.open());
-    if (this.open() && !this.view()) void this.load();
+    if (this.open() && !this.view()) void this.positionsDraft.load();
   }
 
   protected pickArea(ev: Event): void {
     const ref = (ev.target as HTMLSelectElement).value;
     // The card's pick toggles; an empty choice clears the current area.
     this.pick.emit(ref || this.selected());
-  }
-
-  /** Reads the positions from origin and the saved draft; a draft made on other bases is dropped (main moved on). */
-  private async load(): Promise<void> {
-    try {
-      const view = (await this.session.request('live-index/positions')) as PositionsView;
-      this.view.set(view);
-      const saved = (await this.session.request('live-index/positions/draft')) as {
-        draft: { request: PositionsRequest } | null;
-      };
-      const d = saved.draft?.request ?? null;
-      if (d && view.state === 'ready' && d.positionsBase === view.positionsBase && d.areasBase === view.areasBase)
-        this.draft.set(d);
-      else if (d) {
-        await this.session.request('live-index/positions/draft', { method: 'DELETE' });
-        this.state.set('error');
-        this.message.set(this.t().wgPosStale);
-      }
-    } catch (e) {
-      this.view.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
-    }
   }
 
   protected dragLane(ids: readonly string[]): void {
@@ -455,12 +403,16 @@ export class PositionsArranger {
         )
       : undefined;
     if (moved) this.pendingMove.set(moved);
-    void this.save({ positions: positionsAfterLane(this.positions(), this.selected(), ids) });
+    void this.positionsDraft.save({ positions: positionsAfterLane(this.positions(), this.selected(), ids) });
   }
 
   protected confirmMove(n: WorkGraphNode): void {
     const to = this.pickedArea();
-    if (to) void this.editArea({ repo: n.repo, op: { kind: 'move-step', step: n.stepId, from: n.area, to: to.id } });
+    if (to)
+      void this.positionsDraft.editArea({
+        repo: n.repo,
+        op: { kind: 'move-step', step: n.stepId, from: n.area, to: to.id },
+      });
   }
 
   protected removeOp(area: string, moveTo: string): AreaEditRequest['op'] {
@@ -475,50 +427,20 @@ export class PositionsArranger {
   }
 
   protected dragAreas(ids: readonly string[]): void {
-    void this.save({ areaOrder: [...ids] });
+    void this.positionsDraft.save({ areaOrder: [...ids] });
   }
 
-  private async save(change: { positions?: Positions; areaOrder?: string[] }): Promise<void> {
-    const v = this.ready();
-    if (!v) return;
-    const request: PositionsRequest = {
-      positions: change.positions ?? this.positions(),
-      positionsBase: v.positionsBase,
-      areaOrder: change.areaOrder ?? this.areaOrder(),
-      areasBase: v.areasBase,
-    };
-    this.draft.set(request);
-    if (this.state() === 'done' || this.state() === 'error') this.state.set('idle');
-    if (this.quietTimer !== null) clearTimeout(this.quietTimer);
-    try {
-      await this.session.request('live-index/positions/draft', { method: 'PUT', body: JSON.stringify(request) });
-      this.quietTimer = setTimeout(() => {
-        this.quietTimer = null;
-        if (this.state() === 'idle') void this.commit();
-      }, QUIET_COMMIT_MS);
-    } catch (e) {
-      this.fail(e instanceof Error ? e.message : 'Request failed');
-    }
+  protected dropDraft(): Promise<void> {
+    return this.positionsDraft.drop();
   }
 
-  protected async dropDraft(): Promise<void> {
-    if (this.quietTimer !== null) clearTimeout(this.quietTimer);
-    this.quietTimer = null;
-    this.draft.set(null);
-    this.state.set('idle');
-    await this.session.request('live-index/positions/draft', { method: 'DELETE' });
+  protected commit(): Promise<void> {
+    return this.positionsDraft.commit();
   }
 
-  /** Checks the draft against origin, then opens the PR behind the owner's Orange card. */
-  protected async commit(): Promise<void> {
-    const request = this.draft();
-    if (!request) return;
-    if (this.quietTimer !== null) clearTimeout(this.quietTimer);
-    this.quietTimer = null;
-    await this.gate('live-index/positions/propose', request, 'solution.positions_pr', async () => {
-      this.draft.set(null);
-      await this.session.request('live-index/positions/draft', { method: 'DELETE' });
-    });
+  protected editArea(request: AreaEditRequest): Promise<void> {
+    this.pendingMove.set(null);
+    return this.positionsDraft.editArea(request);
   }
 
   /** F-164-T43: the area whose Edit dialog is open, or null. */
@@ -528,98 +450,4 @@ export class PositionsArranger {
     this.editing.set(null);
     void this.editArea(request);
   }
-
-  /** F-164-T27: an area edit, checked by the coordinator's area-edit job, then its PRs behind the Orange card. */
-  protected async editArea(request: AreaEditRequest): Promise<void> {
-    this.pendingMove.set(null);
-    await this.gate('live-index/areas/propose', request, 'solution.area_edit_pr', async () => {});
-  }
-
-  /** Proposes, asks for the owner's Orange card, then waits for the PR links (or the refusal) in the sortie events. */
-  private async gate(propose: string, request: unknown, tool: string, done: () => Promise<void>): Promise<void> {
-    this.state.set('saving');
-    this.prUrls.set([]);
-    try {
-      const proposal = (await this.session.request(propose, { method: 'POST', body: JSON.stringify(request) })) as
-        { ok: true; title: string } | { ok: false; message: string };
-      if (!proposal.ok) return this.fail(proposal.message);
-      const act = (await this.session.request('actions', {
-        method: 'POST',
-        body: JSON.stringify({ request: proposal.title, tool, args: request, stage: 'production' }),
-      })) as {
-        outcome: string;
-        sortieId: string;
-        actionId: string;
-        approvalId?: string;
-        reason?: string;
-        result?: unknown;
-      };
-      if (act.outcome === 'grant') return void this.finish(prLinks(act.result), done);
-      if (act.outcome === 'approval' && act.approvalId) {
-        this.pending = { sortieId: act.sortieId, actionId: act.actionId, approvalId: act.approvalId, after: 0, done };
-        this.state.set('waiting');
-        this.pollTimer = setInterval(() => void this.poll(), 3000);
-        return;
-      }
-      this.fail(act.reason ?? 'the change was refused');
-    } catch (e) {
-      this.fail(e instanceof Error ? e.message : 'Request failed');
-    }
-  }
-
-  private async poll(): Promise<void> {
-    const p = this.pending;
-    if (!p) return;
-    try {
-      const events = (await this.session.request(`sorties/${p.sortieId}/events?after=${p.after}`)) as {
-        sequence: number;
-        kind: string;
-        actionId: string | null;
-        payload: unknown;
-      }[];
-      if (events.length) p.after = Math.max(...events.map((e) => e.sequence));
-      const outcome = reorderOutcome(events, p.actionId, p.approvalId);
-      const result = (
-        events.find((e) => e.actionId === p.actionId && e.kind === 'action.done')?.payload as
-          { result?: unknown } | undefined
-      )?.result;
-      if (outcome.state === 'done') await this.finish(prLinks(result), p.done);
-      else if (outcome.state === 'failed') this.fail(outcome.message);
-      else if (outcome.state === 'rejected') this.fail(this.t().liOrderRejected);
-      else if (outcome.state === 'expired') this.fail(this.t().liOrderExpired);
-    } catch {
-      /* A failed poll keeps waiting; the next one retries. */
-    }
-  }
-
-  private stop(): void {
-    if (this.pollTimer !== null) clearInterval(this.pollTimer);
-    this.pollTimer = null;
-    this.pending = null;
-  }
-
-  private async finish(urls: string[], done: () => Promise<void>): Promise<void> {
-    this.stop();
-    this.prUrls.set(urls);
-    this.state.set('done');
-    await done();
-  }
-
-  private fail(message: string): void {
-    this.stop();
-    this.state.set('error');
-    if (isStalePositionsMessage(message)) {
-      this.message.set(this.t().wgPosStale);
-      this.view.set(null);
-      this.draft.set(null);
-      void this.session.request('live-index/positions/draft', { method: 'DELETE' }).then(() => this.load());
-    } else this.message.set(message);
-  }
-}
-
-/** The PR links an action's result names: `prUrls` (one per repository) or the single `prUrl`. */
-function prLinks(result: unknown): string[] {
-  const r = (result ?? {}) as { prUrl?: unknown; prUrls?: unknown };
-  const urls = Array.isArray(r.prUrls) ? r.prUrls : [r.prUrl];
-  return urls.filter((u): u is string => typeof u === 'string' && /^https:\/\/\S+$/.test(u));
 }

@@ -10,9 +10,12 @@
     "The installed PWA knows the known bases (the Kaji registry order), tries the configured base first and falls back to the first reachable base when its base is off, saying which base it is on",
     "The base switcher lists the known bases and switches explicitly; the owner's choice is remembered per device",
     "Pairing across bases is kept safe: the phone may only see what the target base's pairing already allows",
-    "A committed failing browser test first (two invented bases, one off); no real model runs"
+    "A committed failing browser test first (two invented bases, one off); no real model runs",
+    "2026-12-06: built to docs/decisions/base-addresses.md (F-163-T05) once the owner answers F-163-T06; also say whether each base is installed as its own app, and that the fallback screen comes from the cached shell and base list"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-163-T06"
+  ],
   "resources": [
     "src/**",
     "web/src/**",
