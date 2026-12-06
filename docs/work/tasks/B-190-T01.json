@@ -4,7 +4,7 @@
   "parent": "B-190",
   "title": "Mount the update prompt on the full dashboard shell, failing browser test first",
   "goal": "An installed /full PWA sees the new-build Reload prompt and picks up new builds without a manual restart",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; theme tokens only",
     "A browser test committed first fails without the fix: on /full, when a new build is ready the nerv-update-prompt appears and Reload swaps to the new build (the same contract web/src/nodo.ts already exercises on /)",
