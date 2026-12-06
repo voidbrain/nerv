@@ -1639,7 +1639,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-224-T01 — Picking an area in the side column updates the Area filter, and back (Planned).
+💻 **→** Next: B-224-T01 — Picking an area in the side column updates the Area filter, and back (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1651,7 +1651,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-224-t01"></a>B-224-T01 — Picking an area in the side column updates the Area filter, and back | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-224-t01"></a>B-224-T01 — Picking an area in the side column updates the Area filter, and back | 1 h | 0 h | 1 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
 
 <details>
@@ -1661,7 +1661,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075) |
+| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1143](https://github.com/voidbrain/nerv/pull/1143) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
