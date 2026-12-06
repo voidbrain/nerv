@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-181-T03",
+  "parent": "F-181",
+  "title": "The batch river page in the Workshop",
+  "goal": "The owner sees past, running and queued batches and when the next ones arrive",
+  "status": "planned",
+  "acceptance": [
+    "Builds the layout the owner chose in F-181-T01 with the 🧱 Bricks component it names",
+    "Running and queued batches come from NERV's queues (F-164-T12); start estimates from the forecast (F-170); a batch click opens its steps in a side panel",
+    "Italian and English; axe clean; no horizontal scroll at 390 px; browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-181-T01"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/**",
+    "docs/work/records/F-181.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 4,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 4,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
