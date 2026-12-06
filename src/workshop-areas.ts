@@ -3,6 +3,7 @@
  * (`solution_areas`, coordinator:F-035-T02) and each work-graph node's `pinned` and `placement`
  * (coordinator:F-035-T06); NERV reads them, lists the Now lane and numbers the picked area's nodes. No framework, no I/O.
  */
+import { toVerify } from './workshop-cards.ts';
 
 export interface WorkshopArea {
   rank: number;
@@ -63,12 +64,17 @@ export interface NowNode {
   area: string;
   pinned: boolean;
   placement: number | null;
+  state?: string;
+  status?: string;
 }
 
-/** The Now lane: pinned nodes in placement order, each with its home area ("repo:area"). */
+/**
+ * The Now lane: pinned nodes in placement order, each with its home area ("repo:area"). B-223: a step that only waits
+ * to be verified is not active work, so it leaves the lane.
+ */
 export function nowLane(nodes: readonly NowNode[]): (NowNode & { home: string })[] {
   return nodes
-    .filter((n) => n.pinned)
+    .filter((n) => n.pinned && !toVerify({ state: n.state ?? '', status: n.status }))
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id))
     .map((n) => ({ ...n, home: `${n.repo}:${n.area}` }));
 }

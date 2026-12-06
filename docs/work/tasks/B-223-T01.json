@@ -4,7 +4,7 @@
   "parent": "B-223",
   "title": "A step to verify leaves the Now lane and its task panel says To verify",
   "goal": "Implemented steps never read as active work",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05: \"nerv:F-164-T59 is to verify, is still in the active tasks, details says Available\"",
     "The Now lane leaves out a pinned step to verify (src/workshop-cards.ts toVerify), or shows it marked to verify, never as active; the task panel state word reads To verify / Da verificare for such a step",
