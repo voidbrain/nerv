@@ -747,7 +747,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
           <dl class="wg-detail-dl">
             <dt>{{ t().wgFilterRepo }}</dt>
-            <dd>{{ sel.repo }}</dd>
+            <dd data-testid="wg-project">{{ repoMark(graph().repos, sel.repo).name }}</dd>
             <dt>{{ t().wgFilterLane }}</dt>
             <dd>{{ sel.lane }}</dd>
             <dt>{{ t().wgEstimate }}</dt>

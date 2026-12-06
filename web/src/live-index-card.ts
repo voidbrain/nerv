@@ -14,7 +14,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { WorkshopStatus } from './workshop-status.ts';
 import { hoursLeftTree, liveIndexCharts } from '../../src/live-index-charts.ts';
-import { areaTokens, chainGaps, type ChainGap, repoMark } from '../../src/workshop-cards.ts';
+import { areaTokens, chainGaps, type ChainGap, refName, repoMark } from '../../src/workshop-cards.ts';
 import {
   liveIndexAgeMinutes,
   matchesFound,
@@ -208,7 +208,7 @@ function readSideHidden(): boolean {
             <p class="warn" data-testid="wg-unknown">
               {{ t().liUnknown }}:
               @for (u of gr.unknown; track u.repo; let last = $last) {
-                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
+                <strong>{{ repoMark(graphRepos(), u.repo).name }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
               }
             </p>
           }
@@ -248,6 +248,7 @@ function readSideHidden(): boolean {
               @if (!sideHidden()) {
               <nerv-areas-panel
                 [view]="shownAreasView()"
+                [repos]="gr.graph.repos"
                 [now]="now()"
                 [selected]="pickedAreas()"
                 [colours]="areaColours()"
@@ -259,12 +260,14 @@ function readSideHidden(): boolean {
               />
               <nerv-positions-arranger
                 [nodes]="gr.graph.nodes"
+                [projects]="gr.graph.repos"
                 [areas]="areaList()"
                 [selected]="selectedArea()"
                 (pick)="pickArea($event)"
               />
               <nerv-runway-panel
                 [view]="runwayView()"
+                [repos]="gr.graph.repos"
                 [nodes]="gr.graph.nodes"
                 [sourceProblems]="gr.graph.sourceProblems"
                 (open)="workGraph()?.selectNode($event)"
@@ -341,7 +344,7 @@ function readSideHidden(): boolean {
                 <ul class="rows" id="li-order-unranked-list">
                   @for (r of unranked(); track r.ref) {
                     <li [attr.data-ref]="r.ref">
-                      <span class="title">{{ r.ref }} <span class="repo">· {{ r.steps }} · {{ r.hours }} h</span></span>
+                      <span class="title">{{ refName(graphRepos(), r.ref) }} <span class="repo">· {{ r.steps }} · {{ r.hours }} h</span></span>
                       <button type="button" class="rank" (click)="rank(r.ref)">
                         {{ t().liOrderRankEnd }}<span class="sr-only"> · {{ r.ref }}</span>
                       </button>
@@ -438,7 +441,7 @@ function readSideHidden(): boolean {
             <p class="warn">
               {{ t().liUnknown }}:
               @for (u of r.unknown; track u.repo; let last = $last) {
-                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
+                <strong>{{ repoMark(graphRepos(), u.repo).name }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
               }
             </p>
           }
@@ -979,7 +982,10 @@ export class LiveIndexCard implements OnInit {
     const steps = new Map<string, string[]>();
     for (const r of this.ranked())
       if (r.item)
-        steps.set(r.item, [...(steps.get(r.item) ?? []), `${r.rank}. ${r.id} ${title.get(r.id) ?? ''}`.trim()]);
+        steps.set(r.item, [
+          ...(steps.get(r.item) ?? []),
+          `${r.rank}. ${refName(this.graphRepos(), r.id)} ${title.get(r.id) ?? ''}`.trim(),
+        ]);
     const order = this.order();
     const moved = new Map((this.draft()?.moved ?? []).map((m) => [m.ref, m.because]));
     return order.map((ref) => {
@@ -991,7 +997,7 @@ export class LiveIndexCard implements OnInit {
           )
         : '';
       const detail = [notes.get(ref) ?? '', why, (steps.get(ref) ?? []).join(' · ')].filter(Boolean).join(' — ');
-      return { id: ref, label: ref, ...(detail ? { detail } : {}) };
+      return { id: ref, label: refName(this.graphRepos(), ref), ...(detail ? { detail } : {}) };
     });
   });
   protected readonly saveDisabled = computed(() => {
@@ -1085,6 +1091,8 @@ export class LiveIndexCard implements OnInit {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.nodes : [];
   });
+  protected readonly repoMark = repoMark;
+  protected readonly refName = refName;
   protected readonly graphRepos = computed(() => {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.repos : [];

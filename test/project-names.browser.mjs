@@ -61,7 +61,11 @@ test('Workshop views name projects by their display names', { timeout: 180000 },
       nothingToDo: [],
       unknown: [],
     }),
-    liveIndexOrder: () => ({ state: 'ready', order: ['nerv:F-001', 'fpvbuddy:F-002', 'zeta:F-003'] }),
+    liveIndexOrder: () => ({
+      state: 'ready',
+      base: 'a'.repeat(40),
+      refs: ['nerv:F-001', 'fpvbuddy:F-002', 'zeta:F-003'].map((ref) => ({ ref, note: '' })),
+    }),
     liveIndexRecord: (ref) => ({ state: 'ready', html: `<p>Record ${ref}</p>`, truncated: false, ownerLink: null }),
   });
   const token = 'h'.repeat(32);
