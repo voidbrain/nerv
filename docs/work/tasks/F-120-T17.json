@@ -11,7 +11,8 @@
     "node tools/gauntlet.mjs model-run --pack=embedded --only=led-blink-gpiozero-regression,pwm-servo-rpigpio-regression,button-toggle-gpiozero-holdout,edge-counter-rpigpio-holdout --profile=node_modules/@voidbrain/gauntlet-protocol/examples/profiles/gemma4-12b.json --allow-models --execute --out=/private/tmp/f120-t17-embedded.json && node tools/gauntlet.mjs ledger --pack=embedded --report=/private/tmp/f120-t17-embedded.json",
     "node tools/gauntlet.mjs model-run --pack=cad-3d --only=spacer-cylinder-regression,l-bracket-regression,open-tray-holdout,flanged-bushing-holdout --profile=node_modules/@voidbrain/gauntlet-protocol/examples/profiles/gemma4-12b.json --allow-models --execute --out=/private/tmp/f120-t17-cad-3d.json && node tools/gauntlet.mjs ledger --pack=cad-3d --report=/private/tmp/f120-t17-cad-3d.json",
     "Then node tools/gauntlet.mjs pending | grep -E '^(cad-3d|coding|embedded)/' prints nothing, and the ledger change goes into a PR (check:gauntlet-ledger passes). Coding cases take up to 180 s each: at most about 36 min for the 12",
-    "Until then this step names cad-3d/*, coding/* and embedded/* so check:gauntlet-runs passes"
+    "Until then this step names cad-3d/*, coding/* and embedded/* so check:gauntlet-runs passes",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "F-120-T16"

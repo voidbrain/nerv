@@ -10,7 +10,8 @@
     "A Now lane above the areas shows pinned steps in their order, each with its home area as a label",
     "Replaces the area minimap (F-164-T08)",
     "Owner 2026-12-03 (\"ok\"): option B with a Now lane: a drag within an area changes the place inside it and travels with the area; a drag into another area retags the step after a \"move to area X?\" confirmation; a drag above every area pins it in Now, keeping its home area (progress and label); out of Now returns it to its old place; ranks recomputed: Now, then area by area",
-    "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first"
+    "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "dependsOn": [
     "F-164-T24"

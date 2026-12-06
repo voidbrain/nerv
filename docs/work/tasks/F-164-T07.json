@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A tree view beside the matrix (switchable), the critical path highlighted, blocked subtrees compacted with a count and expandable",
-    "Owner 2026-12-03 (\"drop the dependency and build the tree view now\"): built on the existing live-index graph (dependencies, critical path, states); categories and areas are added to the cards later by F-164-T03 and F-164-T22"
+    "Owner 2026-12-03 (\"drop the dependency and build the tree view now\"): built on the existing live-index graph (dependencies, critical path, states); categories and areas are added to the cards later by F-164-T03 and F-164-T22",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [
