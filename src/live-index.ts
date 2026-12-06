@@ -325,6 +325,8 @@ export type LiveIndexRecordView =
       truncated: boolean;
       /** F-164-T23: an owner step's procedure (its task's ownerLink), a docs/ Markdown path of the same repository. */
       ownerLink: string | null;
+      /** F-169-T13: a record's latest next action, for the panel's status recap; null for a step or none. */
+      nextAction: { day: string | null; text: string } | null;
     }
   | { state: 'missing'; reason: string };
 
