@@ -26,9 +26,6 @@
     "npm test",
     "CI"
   ],
-  "dependsOn": [
-    "F-166-T12"
-  ],
   "effort": {
     "size": "small",
     "estimate": "2 h",
@@ -39,6 +36,13 @@
     "estimateAgentHours": 2,
     "ownerHours": 0
   },
+  "dependsOn": [
+    "F-166-T12"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
   "areas": [
     "backlog-integration"
   ]

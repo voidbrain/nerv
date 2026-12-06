@@ -13,9 +13,9 @@ export interface ReviewMark {
   mark: 'accepted' | 'declined';
   note: string;
   /** F-166-T12: how an accepted result's effect is measured at the next run; '' for none. */
-  measure: Measure;
+  measure?: Measure;
   /** The skill the next run should use, when the measure is a skill. */
-  skill: string;
+  skill?: string;
 }
 
 export const MEASURES = ['findings', 'skill', 'tokens'] as const;
