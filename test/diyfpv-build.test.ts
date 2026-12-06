@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -167,6 +169,42 @@ describe('F-099-T04 read a diyfpv.com build through the browser adapter', () => 
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('B-229: returns only once the browser no longer lists the read tab', async () => {
+    // A stand-in for Chrome's debugging port: /json/close answers at once ("Target is closing") and the tab leaves
+    // /json/list a little later, as Chrome does.
+    let listed = true;
+    const server = createServer((req, res) => {
+      if (req.url === '/json/close/tab-9') {
+        setTimeout(() => (listed = false), 100);
+        res.end('Target is closing');
+      } else if (req.url === '/json/list') {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(listed ? [{ id: 'tab-9', type: 'page', url: LINK, title: '' }] : []));
+      } else {
+        res.statusCode = 404;
+        res.end();
+      }
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const reader = createCdpPageReader({
+        port: (server.address() as AddressInfo).port,
+        pollMs: 1,
+        openTab: async (url) => ({ id: 'tab-9', type: 'page', url, title: '', webSocketDebuggerUrl: 'ws://x/tab-9' }),
+        connect: async (): Promise<CdpSession> => ({
+          async send() {
+            return { result: { value: { ...PAGE, ready: true } } };
+          },
+          onEvent() {},
+          close() {},
+        }),
+      });
+      await reader.readPageTables(LINK, [DIYFPV_BUILDER_ORIGIN]);
+      assert.equal(listed, false, 'the read tab is closed when the read returns');
+    } finally {
+      await new Promise((done) => server.close(done));
     }
   });
 });
