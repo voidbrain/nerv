@@ -189,3 +189,45 @@ describe('F-090-T11 GET /api/coding/jobs/:id', () => {
     }
   });
 });
+
+// B-237 (owner 2026-12-05, a screenshot of the step panel): a record's Markdown reads as the record, not as raw
+// Markdown: tables as tables, line breaks as breaks, the collapsed sections' tags never shown. Neutral invented data.
+describe('B-237 the record Markdown in the step panel', () => {
+  const record = [
+    '### F-001',
+    '',
+    '| Signal | Priority |',
+    '|:---:|---|',
+    '| 🔴 | P3 |',
+    '',
+    'First line<br />second line',
+    '',
+    '<details>',
+    '<summary>Next action and estimates</summary>',
+    '',
+    'Inside the section.',
+    '',
+    '</details>',
+  ].join('\n');
+  const html = renderMarkdown(record);
+
+  it('renders a pipe table as a table, without its pipes or the separator row', () => {
+    assert.match(html, /<table>[\s\S]*<th[^>]*>Signal<\/th>[\s\S]*<td[^>]*>🔴<\/td>[\s\S]*<\/table>/);
+    assert.doesNotMatch(html, /\||:---:/);
+  });
+
+  it('turns a <br /> into a line break and never shows the tag', () => {
+    assert.match(html, /First line<br>second line/);
+    assert.doesNotMatch(html, /&lt;br/);
+  });
+
+  it('shows a collapsed section as its summary and its text, never the raw tags', () => {
+    assert.doesNotMatch(html, /&lt;\/?(details|summary)/);
+    assert.match(html, /Next action and estimates/);
+    assert.match(html, /Inside the section\./);
+  });
+
+  it('still escapes any other HTML', () => {
+    assert.match(renderMarkdown('<script>x</script> | a |'), /&lt;script&gt;/);
+  });
+});
