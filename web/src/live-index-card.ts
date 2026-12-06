@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { WorkshopStatus } from './workshop-status.ts';
-import { liveIndexCharts } from '../../src/live-index-charts.ts';
+import { hoursLeftTree, liveIndexCharts } from '../../src/live-index-charts.ts';
 import { areaTokens, chainGaps, type ChainGap, repoMark } from '../../src/workshop-cards.ts';
 import {
   liveIndexAgeMinutes,
@@ -881,6 +881,11 @@ export class LiveIndexCard implements OnInit {
       // B-212: each project by the name the coordinator serves, not its repository ID.
       repos: c.repos.map((id) => repoMark(gr.graph.repos, id).name),
       steps: c.steps.map((s) => ({ name: word[s.state], values: s.values, tone: STATE_TONE[s.state] })),
+      hours: hoursLeftTree(gr.graph.nodes, {
+        solution: t.liChartSolution,
+        project: (id) => repoMark(gr.graph.repos, id).name,
+        area: (repo, id) => this.areaList().find((a) => a.repo === repo && a.id === id)?.title ?? id,
+      }),
     };
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));

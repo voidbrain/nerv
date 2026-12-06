@@ -228,17 +228,22 @@ for (const [language, words] of /** @type {const} */ ([
           5000,
         );
         await evaluate(AXE_SOURCE);
-        for (const mode of ['light', 'dark']) {
-          await evaluate(
-            `(() => { const s = document.querySelectorAll('nerv-dashboard select')[2]; s.value = '${mode}'; s.dispatchEvent(new Event('change')); })()`,
+        const pick = (index, value) =>
+          evaluate(
+            `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
           );
-          await new Promise((done) => setTimeout(done, 150));
-          assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe on the Summary charts · ${mode}`);
-          assert.deepEqual(
-            await evaluate(textContrast('[data-testid="li-charts"]')),
-            [],
-            `chart text contrast · ${mode}`,
-          );
+        for (const theme of ['eva', 'simple']) {
+          for (const mode of ['light', 'dark']) {
+            await pick(1, theme);
+            await pick(2, mode);
+            await new Promise((done) => setTimeout(done, 150));
+            assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe on the Summary charts · ${theme} ${mode}`);
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="li-charts"]')),
+              [],
+              `chart text contrast · ${theme} ${mode}`,
+            );
+          }
         }
         // choosing a project opens its reviews below the tables
         await evaluate(`${row('Alpha')}.querySelector('button').click()`);
