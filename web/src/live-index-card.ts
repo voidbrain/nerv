@@ -173,12 +173,12 @@ function readSideHidden(): boolean {
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
           <div class="wg-filters">
             @let fo = filterOpts();
-            <bx-combobox data-testid="wg-filter-repo" [ariaLabel]="t().wgFilterRepo" [placeholder]="t().wgFilterRepo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-            <bx-combobox data-testid="wg-filter-lane" [ariaLabel]="t().wgFilterLane" [placeholder]="t().wgFilterLane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
+            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterRepo }}</span><bx-combobox data-testid="wg-filter-repo" [ariaLabel]="t().wgFilterRepo" [placeholder]="t().wgFilterRepo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
+            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterLane }}</span><bx-combobox data-testid="wg-filter-lane" [ariaLabel]="t().wgFilterLane" [placeholder]="t().wgFilterLane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
             @if (gr.graph.facets.areas.length) {
-              <bx-combobox data-testid="wg-filter-area" [ariaLabel]="t().wgFilterArea" [placeholder]="t().wgFilterArea" [options]="fo.area" [value]="filterArea()" (valueChange)="setFilter('area', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
+              <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterArea }}</span><bx-combobox data-testid="wg-filter-area" [ariaLabel]="t().wgFilterArea" [placeholder]="t().wgFilterArea" [options]="fo.area" [value]="filterArea()" (valueChange)="setFilter('area', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
             }
-            <bx-combobox data-testid="wg-filter-goal" [ariaLabel]="t().wgFilterGoal" [placeholder]="t().wgFilterGoal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
+            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterGoal }}</span><bx-combobox data-testid="wg-filter-goal" [ariaLabel]="t().wgFilterGoal" [placeholder]="t().wgFilterGoal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
           </div>
       }
       </nerv-live-index-search>
@@ -597,17 +597,41 @@ function readSideHidden(): boolean {
       opacity: 0.5;
       cursor: not-allowed;
     }
-    /* The filters follow the search on its line as compact pickers, named by their placeholder. */
+    /* The filters follow the search on its line as compact pickers, each with its name shown inside the box. */
     .wg-filters {
       flex: 0 1 auto;
       display: flex;
       gap: var(--bx-space-1) var(--bx-space-2);
       min-width: 0;
     }
+    .wg-filter {
+      flex: 0 1 10rem;
+      min-width: 7rem;
+      display: flex;
+      align-items: center;
+      gap: var(--bx-space-1);
+      padding-inline-start: var(--bx-space-2);
+      border: 1px solid var(--border);
+      border-radius: var(--bx-radius);
+      background: var(--panel2);
+    }
+    .wg-filter:focus-within {
+      border-color: var(--accent);
+    }
+    /* The simple page's global input rule puts 9 px above every field; inside the box the field sits level. */
+    .wg-filter bx-combobox ::ng-deep input {
+      margin-top: 0;
+    }
+    .wg-filter-name {
+      flex: none;
+      color: var(--muted);
+      font-size: 0.85em;
+      white-space: nowrap;
+    }
     .wg-filters bx-combobox {
-      flex: 0 1 9rem;
-      min-width: 6rem;
-      --bx-control-border: var(--border);
+      flex: 1 1 auto;
+      min-width: 0;
+      --bx-control-border: transparent;
       --bx-control-fg: var(--text);
       --bx-control-bg: var(--panel2);
       --bx-text: var(--text);
@@ -630,8 +654,8 @@ function readSideHidden(): boolean {
         flex: 1 1 100%;
         flex-wrap: wrap;
       }
-      .wg-filters bx-combobox {
-        flex: 1 1 8rem;
+      .wg-filter {
+        flex: 1 1 10rem;
       }
     }
     .wg-goal-box {
