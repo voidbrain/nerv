@@ -11,7 +11,8 @@
     "Collapsed by default with its count; the setting is remembered like the other side column sections (F-164-T42)",
     "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first",
     "2026-12-05, blocked before code: the work graph serves no day a step was closed or implemented (no field in 🚦 Coordinator work_graph nodes, and no Coordinator record plans one), so \"the last 7 days\", \"newest first\" and \"its day\" cannot be built; the same field F-164-T71 needs. Next: a Coordinator record serves a closing day per node, then this step is unblocked",
-    "2026-12-05, unblocked: coordinator:F-033-T28 serves implementedOn and closedOn, and coordinator:F-033-T29 (coordinator#267) serves the steps closed in the last 7 days as done nodes. Implemented (queue 1 batch 5): the window is today and the 6 days before on this device, as the index counts them; the section folds with bx-disclosure and its open state is kept under nerv.workshop.sections, which F-164-T69 extends to the other sections."
+    "2026-12-05, unblocked: coordinator:F-033-T28 serves implementedOn and closedOn, and coordinator:F-033-T29 (coordinator#267) serves the steps closed in the last 7 days as done nodes. Implemented (queue 1 batch 5): the window is today and the 6 days before on this device, as the index counts them; the section folds with bx-disclosure and its open state is kept under nerv.workshop.sections, which F-164-T69 extends to the other sections.",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "coordinator:F-033-T28"

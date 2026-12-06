@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Tests committed first fail without the change: the record_document answer read in its contract shape; HTTP join with a fake coordinator index and the real tools process for a repository with no checkout; a step's JSON shown as text; no record and no grant said in plain words with the exact grant command",
-    "Browser test: the record comes from the index, sanitised, with a cut-at-24,000-characters note, in Italian and English"
+    "Browser test: the record comes from the index, sanitised, with a cut-at-24,000-characters note, in Italian and English",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-164-T10"

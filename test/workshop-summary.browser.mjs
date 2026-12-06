@@ -210,6 +210,27 @@ for (const [language, words] of /** @type {const} */ ([
           true,
           'the charts follow the solution-wide table',
         );
+        // F-149-T05 (owner 2026-12-04: "can use just the proj icon so dont need to rotate (proper proj name on hover)"):
+        // the steps chart draws a project's icon unrotated under its column, its name on hover; a project without an
+        // icon keeps its name; the table keeps the names.
+        const steps = `document.querySelector('[data-testid="li-charts"] > bx-stacked-bar-chart')`;
+        await until(`!!${steps}?.querySelector('svg')`, 10000);
+        assert.deepEqual(
+          await evaluate(
+            `[...${steps}.querySelectorAll('svg text.icon')].map((t) => [t.firstChild.textContent.trim(), t.querySelector('title')?.textContent, t.getAttribute('transform')])`,
+          ),
+          [['🅰️', 'Alpha', null]],
+        );
+        assert.ok(
+          (
+            await evaluate(`[...${steps}.querySelectorAll('svg text:not(.icon)')].map((t) => t.textContent).join(' ')`)
+          ).includes('Beta'),
+          'a project with no icon keeps its name',
+        );
+        assert.match(
+          await evaluate(`${steps}.querySelector('table').textContent`),
+          /Alpha[\s\S]*Beta|Beta[\s\S]*Alpha/,
+        );
         // F-149-T06: merged PRs per week, a bricks chart with its data table; the old "not served yet" note is gone.
         const prs = `document.querySelector('[data-testid="li-charts"] [data-testid="li-chart-prs"]')`;
         await until(`!!${prs}?.querySelector('svg')`, 10000);

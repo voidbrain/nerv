@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Proposal command prints pilot, chosen model, pack, pass rate and run date; nothing applied without the owner's yes",
-    "Example outcome checked against real evidence, not assumed: reminders gemma4:12b, coding qwen3-coder:30b, hard planning cloud Sonnet 5.5 only if local fails"
+    "Example outcome checked against real evidence, not assumed: reminders gemma4:12b, coding qwen3-coder:30b, hard planning cloud Sonnet 5.5 only if local fails",
+    "2026-12-06, kept implemented (verify sweep): live: checked against real model evidence"
   ],
   "dependsOn": [
     "F-155-T01",

@@ -8,7 +8,8 @@
   "acceptance": [
     "From two 320 px columns up the records donut and the steps chart share a row; at 320 px they stack with no sideways scroll",
     "The steps chart uses bricks' vertical (column) orientation, with the label rotation of bricks 0.8.0",
-    "Axe and SVG text contrast pass side by side in dark and light, Italian and English (test/work-graph.browser.mjs)"
+    "Axe and SVG text contrast pass side by side in dark and light, Italian and English (test/work-graph.browser.mjs)",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-149-T01"
