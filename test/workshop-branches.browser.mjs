@@ -83,9 +83,10 @@ for (const [language, words] of /** @type {const} */ ([
         const tree = `document.querySelector('[data-testid="wg-branches"]')`;
         await until(`!!${tree}`, 10000);
         const text = await evaluate(`${tree}.textContent.replace(/\\s+/g, ' ')`);
-        assert.ok(text.indexOf(words.needs) < text.indexOf('alpha:F-001-T01'), `needs above: ${text}`);
-        assert.ok(text.indexOf(words.waits) < text.indexOf('beta:F-010-T01'), `waits below: ${text}`);
-        assert.ok(text.indexOf('alpha:F-001-T01') < text.indexOf('beta:F-010-T01'), text);
+        // B-237: refs as project icon, name and ID (owner 2026-12-05), never the repository slug
+        assert.ok(text.indexOf(words.needs) < text.indexOf('🚦 Alpha:F-001-T01'), `needs above: ${text}`);
+        assert.ok(text.indexOf(words.waits) < text.indexOf('Beta:F-010-T01'), `waits below: ${text}`);
+        assert.ok(text.indexOf('🚦 Alpha:F-001-T01') < text.indexOf('Beta:F-010-T01'), text);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the branches open');
         // a row scrolls to its card and focuses it; the panel stays on the step
