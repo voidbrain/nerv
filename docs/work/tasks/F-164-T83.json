@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-164-T83",
+  "parent": "F-164",
+  "title": "Your turn: items as cards, 3 or 4 per row",
+  "goal": "Your turn uses the width without one card stretching across the row",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat: \"your turn. they went cards but dont need to occupy all the row. 3 or 4 per row?\"",
+    "Assumption (cheap to undo, owner may change it): a grid of cards about 320 px wide, so 4 per row at 1440 px with the side column hidden, 3 with it open, 1 on the phone; the order stays most urgent first, row by row",
+    "No horizontal scroll at 390 px; axe clean; browser test on the cards per row at 1440 px"
+  ],
+  "dependsOn": [
+    "F-164-T76"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
