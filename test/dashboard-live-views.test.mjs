@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { loadDashboard, touched } from './fixtures/live-view.mjs';
 import { Store } from '../src/store.ts';
+import { nervWhen, nervWhenHtml } from './fixtures/dashboard-dates.mjs';
 
 // B-145: the sections that rewrote the most DOM on every poll (EVA heartbeat status, the questions strip, the flow
 // and Misato's apartment) update only the values that changed, so Web Inspector keeps what the owner expanded.
@@ -196,7 +197,8 @@ test('F-152: the base card shows phone push devices, the last push and its open 
   assert.match(t, /Phone push · 2 devices/);
   assert.match(t, /Last push accepted · /);
   assert.match(t, /opened /);
-  assert.ok(html.includes(new Date(at).toLocaleString()), 'times read as local date and time');
+  // F-166-T19 changed this on purpose: times are the shared formatter's, a <time datetime> (was toLocaleString).
+  assert.ok(html.includes(`opened ${nervWhenHtml(at)}`), 'times read through the shared date formatter');
   assert.match(
     cardText(
       cardLines({
@@ -262,9 +264,8 @@ test('F-152: the store push status carries the last open time to the card', asyn
     assert.match(t, /Phone push · 1 device/);
     assert.match(
       t,
-      new RegExp(
-        'opened ' + new Date(String(health.lastOpened)).toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-      ),
+      // F-166-T19: the shared formatter's text (was toLocaleString)
+      new RegExp('opened\\s+' + nervWhen(String(health.lastOpened)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     );
   } finally {
     store.close();

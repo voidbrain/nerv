@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import './fixtures/dashboard-dates.mjs';
 
 const source = readFileSync('web/public/dashboard/live.js', 'utf8');
 const start = source.indexOf('  /** B-134: the Phone push line');
