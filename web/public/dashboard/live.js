@@ -341,7 +341,7 @@
     const iso = obj ? (kind === "until" && r.end ? r.end : r.due) : r;
     const d = new Date(iso);
     const today = new Date().toDateString() === d.toDateString();
-    const day = today ? "" : d.toLocaleDateString(undefined, { weekday:"short", day:"numeric", month:"short" }) + " ";
+    const day = today ? "" : window.nervDates.formatDate(d.toISOString(), "en").short + " ";
     const clock = dt => pad(dt.getHours()) + ":" + pad(dt.getMinutes());
     if (kind === "all-day") return day + "all day";
     if (kind === "from-to" && obj && r.end) return day + clock(d) + "–" + clock(new Date(r.end));
@@ -655,7 +655,7 @@
     const n = p.devices || 0, u = p.unpaired || 0, last = p.last;
     const devices = n + (n === 1 ? " device" : " devices") + (u ? " · " + u + " unpaired subscription" + (u === 1 ? "" : "s") : "");
     if (!last) return ["Phone push", n || u ? "ok" : "warn", devices + " · no delivery yet"];
-    const when = new Date(last.at).toLocaleString();
+    const when = nervWhen(last.at);
     return ["Phone push", last.ok ? "ok" : "danger", devices + " · " + (last.ok ? "last ok (" + last.status + ")" : "last failed (" + last.status + (last.reason ? " " + last.reason : "") + ")") + " · " + when];
   }
   // B-142: health rows (start)
@@ -825,7 +825,7 @@
     }
     initMap();
   }
-  const sinceText = t => { if (!t) return "never heard"; const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 90 ? "seen " + s + " s ago" : s < 5400 ? "last seen " + Math.round(s / 60) + " min ago" : "last seen " + new Date(t).toLocaleString(); };
+  const sinceText = t => { if (!t) return "never heard"; const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 90 ? "seen " + s + " s ago" : s < 5400 ? "last seen " + Math.round(s / 60) + " min ago" : "last seen " + nervWhen(t); };
   /** F-152: the phone push line for this base (push is local to a base): devices, the last push and its open time. */
   function pushLines(p) {
     if (!p) return "<div class='tiny muted'>Phone push · state not reported</div>";
@@ -836,10 +836,10 @@
     const sent = !last
       ? "No push sent yet"
       : last.ok
-        ? "Last push accepted · " + esc(new Date(last.at).toLocaleString())
-        : "<span class='warn'>Last push failed (" + esc(last.status + (last.reason ? " " + last.reason : "")) + ")</span> · " + esc(new Date(last.at).toLocaleString());
+        ? "Last push accepted · " + nervWhenHtml(last.at)
+        : "<span class='warn'>Last push failed (" + esc(last.status + (last.reason ? " " + last.reason : "")) + ")</span> · " + nervWhenHtml(last.at);
     return "<div class='tiny muted'>Phone push · " + n + (n === 1 ? " device" : " devices") + (u ? " · " + u + " unpaired subscription" + (u === 1 ? "" : "s") : "") + "</div>" +
-      "<div class='tiny muted'>" + sent + " · " + (p.lastOpened ? "opened " + esc(new Date(p.lastOpened).toLocaleString()) : "not opened yet") + "</div>";
+      "<div class='tiny muted'>" + sent + " · " + (p.lastOpened ? "opened " + nervWhenHtml(p.lastOpened) : "not opened yet") + "</div>";
   }
   // A heartbeat reports a route check, not successful delivery to a phone.
   function channelLine(b) {
@@ -854,10 +854,10 @@
     const apiState = telegramApiState(b);
     const connection = apiState === "unknown" && fresh && !c.api ? "not checked yet" : apiState;
     return "<div class='tiny muted'>Telegram · " + esc(route + destination) + "</div>" +
-      "<div class='tiny muted'><span class='" + (apiState === "responding" ? "ok" : apiState === "failed" ? "warn" : "muted") + "'>● Midori API · " + esc(connection) + "</span>" + (c.api ? " · checked " + esc(new Date(c.api.at).toLocaleString()) : "") + "</div>" +
-      "<div class='tiny muted'>Route checked " + esc(new Date(c.checkedAt).toLocaleString()) + (!fresh ? " · stale or offline" : "") + "</div>" +
-      (c.lastReceived ? "<div class='tiny muted'>Last received " + esc(new Date(c.lastReceived).toLocaleString()) + "</div>" : "") +
-      (d ? "<div class='tiny muted'>Last send " + esc(d.result === "accepted" ? "accepted" : "failed") + " via " + esc(d.route === "main" ? "main" : "local bot") + " · " + esc(new Date(d.at).toLocaleString()) + " (phone receipt unknown)</div>" : "<div class='tiny muted'>No send result reported</div>") +
+      "<div class='tiny muted'><span class='" + (apiState === "responding" ? "ok" : apiState === "failed" ? "warn" : "muted") + "'>● Midori API · " + esc(connection) + "</span>" + (c.api ? " · checked " + nervWhenHtml(c.api.at) : "") + "</div>" +
+      "<div class='tiny muted'>Route checked " + nervWhenHtml(c.checkedAt) + (!fresh ? " · stale or offline" : "") + "</div>" +
+      (c.lastReceived ? "<div class='tiny muted'>Last received " + nervWhenHtml(c.lastReceived) + "</div>" : "") +
+      (d ? "<div class='tiny muted'>Last send " + esc(d.result === "accepted" ? "accepted" : "failed") + " via " + esc(d.route === "main" ? "main" : "local bot") + " · " + nervWhenHtml(d.at) + " (phone receipt unknown)</div>" : "<div class='tiny muted'>No send result reported</div>") +
       push;
   }
   window.renderBases = function () {
@@ -1002,7 +1002,7 @@
       const requested = o ? "Requested: " + o.requestedModel + " · " + o.outcome + " · " + o.durationMs + " ms" : "";
       const tokens = o ? "Input: " + count(o.inputTokens) + " · output: " + count(o.outputTokens) + " · cache read: " + count(o.cacheReadTokens) + " · cache write: " + count(o.cacheWriteTokens) + " (provider reported)" : "Tokens unavailable";
       const price = r.cost && r.cost.status === "estimated" ? " · price as of " + r.cost.price.asOf + " · " + r.cost.price.source : "";
-      return "<li style='margin-bottom:8px;overflow-wrap:anywhere'><b>" + esc(title) + "</b><div class='tiny muted'>" + esc(r.operation + " · " + new Date(r.started).toLocaleString()) + "</div><div class='small'>" + esc(requested) + "</div><div class='tiny'>" + esc(tokens) + "</div><div class='tiny'>" + esc(money(r.cost) + price) + "</div></li>";
+      return "<li style='margin-bottom:8px;overflow-wrap:anywhere'><b>" + esc(title) + "</b><div class='tiny muted'>" + esc(r.operation) + " · " + nervWhenHtml(r.started) + "</div><div class='small'>" + esc(requested) + "</div><div class='tiny'>" + esc(tokens) + "</div><div class='tiny'>" + esc(money(r.cost) + price) + "</div></li>";
     }).join("");
     return { summary, heading, html:"<p class='small'>" + esc(heading) + "</p><p class='tiny muted'>This page only · not an invoice. Budget limits and forecasts unavailable.</p><ul style='padding-left:18px'>" + rows + "</ul>" };
   }
@@ -1175,7 +1175,7 @@
     document.getElementById("away").innerHTML = "<div class='small' style='margin-bottom:6px'>Since your last visit: <b class='ok'>" + count("done") + "</b> done, <b class='danger'>" + count("failed") + "</b> failed, <b class='warn'>" + count("stood-down") + "</b> stopped, and Pen Pen delivered <b>" + delivered + "</b> reminders.</div>" +
       ended.slice(0, 8).map(s => "<div class='row small'><span><span class='" + (s.status === "done" ? "ok" : s.status === "failed" ? "danger" : "warn") + "'>■</span> " + dayTime(s.ended) + " · " + esc(s.title) + "</span><a href='#' data-s='" + s.id + "' class='muted tiny'>open</a></div>" + (s.outcome ? "<div class='tiny muted' style='margin:0 0 4px 12px'>" + esc(s.outcome) + "</div>" : "")).join("") +
       "<button class='btn sm' id='btn-seen' style='margin-top:4px'>Mark as read</button>" +
-      (state.brief ? "<details class='brief' id='brief-box' style='margin-top:6px'" + (state.briefOpen ? " open" : "") + "><summary class='small'>Hyuga's brief · " + esc(new Date(state.brief.created).toLocaleString(undefined, { weekday:"short", hour:"2-digit", minute:"2-digit" })) + "</summary><pre class='tiny' style='white-space:pre-wrap;margin:4px 0 0'>" + esc(state.brief.message) + "</pre></details>" : "");
+      (state.brief ? "<details class='brief' id='brief-box' style='margin-top:6px'" + (state.briefOpen ? " open" : "") + "><summary class='small'>Hyuga's brief · " + nervWhenHtml(state.brief.created) + "</summary><pre class='tiny' style='white-space:pre-wrap;margin:4px 0 0'>" + esc(state.brief.message) + "</pre></details>" : "");
   };
   // The panel redraws on every refresh: the brief stays open once the owner opened it.
   document.addEventListener("toggle", e => { if (e.target && e.target.id === "brief-box") { state.briefOpen = e.target.open; readBrief(); } }, true);
@@ -1394,7 +1394,7 @@
   // tab before the fix of #707 shows as "<kind> · dashboard app" with an old last use. Revoking this device ends its
   // pairing at once: the next request is refused (401) and the sign-in bar says the pairing ended.
   state.devices = null; state.devicesMsg = null;
-  const deviceDay = t => new Date(t).toLocaleDateString();
+  const deviceDay = t => window.nervDates.formatDate(new Date(t).toISOString(), "en").short;
   const deviceAgo = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
   function renderDevices() {
     const box = document.getElementById("settings-devices"); if (!box) return;

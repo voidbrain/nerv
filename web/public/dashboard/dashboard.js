@@ -116,9 +116,13 @@ function highlight(text, q) {
   const needle = esc(n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return t.replace(new RegExp(needle, "gi"), m => "<mark>" + m + "</mark>");
 }
 function esc(v) { return String(v).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+// Dates as NERV writes them everywhere (src/dates.ts, served as dates.js): "25 Nov 14:30", the year only when it is
+// not this year, the whole date and time on hover.
+function nervWhen(t) { const f = window.nervDates.formatDate(new Date(t).toISOString(), "en"); return (f.short + " " + f.time).trim(); }
+function nervWhenHtml(t) { const iso = new Date(t).toISOString(), f = window.nervDates.formatDate(iso, "en"); return "<time datetime='" + iso + "' title='" + esc(f.full) + "'>" + esc((f.short + " " + f.time).trim()) + "</time>"; }
 function hhmm(t) { const d = new Date(t); return d.toTimeString().slice(0, 5); }
 /* B-002: a time with its day when it is not today (browser local time): 14:05 · yesterday 14:05 · 3 Nov 14:05 · 3 Nov 2025 14:05. */
-function dayTime(t, now) { const d = new Date(t), n = new Date(now === undefined ? Date.now() : now), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1); const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); if (same(d, n)) return hhmm(t); if (same(d, y)) return "yesterday " + hhmm(t); return d.toLocaleDateString("en-GB", d.getFullYear() === n.getFullYear() ? { day:"numeric", month:"short" } : { day:"numeric", month:"short", year:"numeric" }) + " " + hhmm(t); }
+function dayTime(t, now) { const d = new Date(t), n = new Date(now === undefined ? Date.now() : now), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1); const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); if (same(d, n)) return hhmm(t); if (same(d, y)) return "yesterday " + hhmm(t); const f = window.nervDates.formatDate(d.toISOString(), "en", { now: n }); return f.short + " " + f.time; }
 function ago(t) { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h"; }
 function L() { return state.theme === "eva" ? LABELS.eva : LABELS.neutral; }
 function isEvaFull() { return state.theme === "eva"; }
@@ -1333,7 +1337,7 @@ function frame(now) {
 }
 setInterval(() => {
   const d = new Date(); document.getElementById("clock").textContent = d.toTimeString().slice(0, 8);
-  document.getElementById("clock-date").textContent = d.toISOString().slice(0, 10) + " · " + Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const day = window.nervDates.formatDate(d.toISOString(), "en"), clockDate = document.getElementById("clock-date"); clockDate.textContent = day.short + " · " + Intl.DateTimeFormat().resolvedOptions().timeZone; clockDate.title = day.full;
   if (!LIVE) state.approvals.filter(a => a.expires <= Date.now()).forEach(a => decide(a.id, "expired"));
   renderNeeds(); renderQuestions();
 }, 1000);
