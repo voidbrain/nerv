@@ -37,7 +37,7 @@ test('a dimmed card is muted, never underlined like a search match', { timeout: 
     edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-002-T01', kind: 'depends' }],
     repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
   });
-  let views = { showDone: false, expanded: false, hideOthers: false };
+  let views = { showDone: false, expanded: false };
   const store = new Store(':memory:', undefined, { home });
   Object.assign(store, {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),

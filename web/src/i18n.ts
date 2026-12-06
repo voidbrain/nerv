@@ -519,7 +519,7 @@ export const messages = {
     wgNowWhat: 'I passi fissati per partire per primi, ognuno con la sua area.',
     wgDoneWhat: 'I passi chiusi o implementati negli ultimi 7 giorni, dal più recente.',
     wgAreasWhat:
-      'Le aree della soluzione in ordine, con i passi fatti, aperti e le ore rimaste; un clic ne evidenzia i passi.',
+      "Le aree della soluzione in ordine, con i passi fatti, aperti e le ore rimaste; passandoci sopra le altre si attenuano, un clic mostra solo i suoi passi, Maiusc+clic aggiunge un'area.",
     wgRunwayWhat: 'Per progetto, le ore che gli agenti possono lavorare prima di un blocco, e cosa lo sblocca.',
     wgNowEmpty: 'Niente fissato in Adesso.',
     wgDone: 'Fatti',
@@ -544,7 +544,6 @@ export const messages = {
     wgBlockUnavailable: 'prerequisito non disponibile',
     wgBlockCycle: 'ciclo',
     wgBlockRecord: 'record segnato Bloccato',
-    wgHideOthers: 'Nascondi le altre aree',
     wgAreaPos: 'n. {n} nell’area',
     wgArrange: 'Riordina',
     wgArrangeWhat: 'Fissa i passi in Adesso, ordina le aree e i loro passi, modifica le aree.',
@@ -1160,7 +1159,7 @@ export const messages = {
     wgNowWhat: 'The steps pinned to start first, each with its area.',
     wgDoneWhat: 'The steps closed or implemented in the last 7 days, newest first.',
     wgAreasWhat:
-      "The solution's areas in order, with their steps done, open and hours left; a click picks an area's steps.",
+      "The solution's areas in order, with their steps done, open and hours left; hovering one dims the others, a click shows only its steps, Shift-click adds an area.",
     wgRunwayWhat: 'Per project, the hours agents can work before a block, and what unblocks it.',
     wgNowEmpty: 'Nothing pinned in Now.',
     wgDone: 'Done',
@@ -1185,7 +1184,6 @@ export const messages = {
     wgBlockUnavailable: 'unavailable prerequisite',
     wgBlockCycle: 'cycle',
     wgBlockRecord: 'record marked Blocked',
-    wgHideOthers: 'Hide other areas',
     wgAreaPos: '#{n} in this area',
     wgArrange: 'Arrange',
     wgArrangeWhat: 'Pin steps in Now, order the areas and their steps, and edit areas.',

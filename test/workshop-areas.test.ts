@@ -2,7 +2,7 @@
 // F-164-T36: the place inside the picked area.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { areaPositions, nowLane, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
+import { areaPositions, nowLane, pickAreas, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
 
 describe('F-164-T25 solution_areas answer', () => {
   it('reads areas in rank order and the problems; an unknown area shows its id as the title', () => {
@@ -93,7 +93,7 @@ describe('F-164-T36 the place inside the picked area', () => {
   ];
 
   it('numbers the area nodes in queue order; nodes the order does not name follow by ID', () => {
-    const at = areaPositions(['alpha:F-003', 'alpha:F-002', 'beta:F-004', 'alpha:F-001'], nodes, 'alpha:api');
+    const at = areaPositions(['alpha:F-003', 'alpha:F-002', 'beta:F-004', 'alpha:F-001'], nodes, ['alpha:api']);
     assert.deepEqual(
       [...at],
       [
@@ -105,6 +105,37 @@ describe('F-164-T36 the place inside the picked area', () => {
   });
 
   it('is empty without an area', () => {
-    assert.equal(areaPositions(['alpha:F-001'], nodes, '').size, 0);
+    assert.equal(areaPositions(['alpha:F-001'], nodes, []).size, 0);
+  });
+
+  // F-164-T39 (owner 2026-12-04, "shift click areas will multiselect"): with several areas picked, each card keeps its
+  // place in its own area.
+  it('numbers each picked area on its own', () => {
+    const at = areaPositions(['alpha:F-003', 'alpha:F-002', 'beta:F-004', 'alpha:F-001'], nodes, [
+      'alpha:api',
+      'alpha:ui',
+    ]);
+    assert.deepEqual([...at].sort(), [
+      ['alpha:F-001', 2],
+      ['alpha:F-002', 1],
+      ['alpha:F-003', 1],
+      ['alpha:F-005', 3],
+    ]);
+  });
+});
+
+// F-164-T39 (owner 2026-12-04): a click picks one area (again: none); Shift adds an area to the pick or takes it out.
+describe('F-164-T39 picking areas', () => {
+  it('picks one area with a click, and clears it with the same click', () => {
+    assert.deepEqual(pickAreas([], 'alpha:api', false), ['alpha:api']);
+    assert.deepEqual(pickAreas(['alpha:api'], 'alpha:api', false), []);
+    assert.deepEqual(pickAreas(['alpha:api', 'beta:ui'], 'alpha:api', false), ['alpha:api']);
+    assert.deepEqual(pickAreas(['alpha:api'], 'beta:ui', false), ['beta:ui']);
+  });
+
+  it('adds or takes out an area with Shift', () => {
+    assert.deepEqual(pickAreas(['alpha:api'], 'beta:ui', true), ['alpha:api', 'beta:ui']);
+    assert.deepEqual(pickAreas(['alpha:api', 'beta:ui'], 'alpha:api', true), ['beta:ui']);
+    assert.deepEqual(pickAreas([], 'beta:ui', true), ['beta:ui']);
   });
 });

@@ -43,7 +43,7 @@ for (const language of ['en', 'it']) {
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
-      workshopViews: () => ({ showDone: false, expanded: true, hideOthers: false }),
+      workshopViews: () => ({ showDone: false, expanded: true }),
       // F-169-T04: the notes go to their records behind the owner's card; here the card is only asked for.
       proposeNotes: async (input) => {
         proposed.push(input);

@@ -363,7 +363,7 @@ test(
         // The switch changes the view at once; the service stores it when the PUT lands.
         for (let i = 0; i < 100 && !store.workshopViews().get().showDone; i++)
           await new Promise((r) => setTimeout(r, 50));
-        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false, hideOthers: false });
+        assert.deepEqual(store.workshopViews().get(), { showDone: true, expanded: false });
         // B-216: with nothing hovered, focused or selected, a critical-path card has the plain frame: the accent frame
         // means focus or selection only; "critical" is said in words and by the thicker line.
         const frames = await evaluate(
@@ -515,34 +515,23 @@ test(
           await evaluate(`document.querySelector('[data-testid="wg-now"]').innerText`),
           /F-003-T01[\s\S]*beta:ui/,
         );
-        // F-164-T36 (owner 2026-12-04, replaces T25's filter): a click picks the area; every card stays with its
-        // number in the whole queue, the others are dimmed, and the area's cards show their place inside it.
+        // F-164-T36 (owner 2026-12-04, replaces T25's filter): a click picks the area, and the area's cards show their
+        // place inside it beside their number in the whole queue. F-164-T39 (deliberate, owner 2026-12-04): the click
+        // hides the other areas' cards (hover dims them, test/workshop-area-pick.browser.mjs).
         const nodeIds = `[...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => n.dataset.nodeId)`;
-        const ranksBefore = await evaluate(
-          `[...document.querySelectorAll('nerv-work-graph .wg-node .wg-rank')].map((r) => r.textContent.trim())`,
-        );
+        const rankOf = `Object.fromEntries([...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => [n.dataset.nodeId, n.querySelector('.wg-rank')?.textContent.trim()]))`;
+        const ranksBefore = await evaluate(rankOf);
         await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
-        await until(`document.querySelectorAll('nerv-work-graph .wg-node.outside').length === 2`, 10000);
-        assert.equal((await evaluate(nodeIds)).length, 4);
-        assert.deepEqual(
-          (
-            await evaluate(
-              `[...document.querySelectorAll('nerv-work-graph .wg-node.outside')].map((n) => n.dataset.nodeId)`,
-            )
-          ).sort(),
-          ['beta:F-002-T01', 'beta:F-003-T01'],
-        );
-        assert.deepEqual(
-          await evaluate(
-            `[...document.querySelectorAll('nerv-work-graph .wg-node .wg-rank')].map((r) => r.textContent.trim())`,
-          ),
-          ranksBefore,
-        );
+        await until(`${nodeIds}.length === 2`, 10000);
+        assert.deepEqual((await evaluate(nodeIds)).sort(), ['alpha:F-001-T01', 'alpha:F-001-T02']);
+        const ranksAfter = await evaluate(rankOf);
+        for (const id of Object.keys(ranksAfter))
+          assert.equal(ranksAfter[id], ranksBefore[id], `${id} keeps its number`);
         // B-209: the finished step comes after the open one, so the open step is first in its area.
         assert.deepEqual(
           JSON.parse(
             await evaluate(
-              `JSON.stringify(Object.fromEntries([...document.querySelectorAll('nerv-work-graph .wg-node:not(.outside)')].map((n) => [n.dataset.nodeId, n.querySelector('.wg-area-pos')?.textContent.trim()])))`,
+              `JSON.stringify(Object.fromEntries([...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => [n.dataset.nodeId, n.querySelector('.wg-area-pos')?.textContent.trim()])))`,
             ),
           ),
           { 'alpha:F-001-T02': '#1 in this area', 'alpha:F-001-T01': '#2 in this area' },
@@ -554,18 +543,9 @@ test(
           'true',
         );
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with an area picked and the others dimmed');
-        // The Dim / Hide switch (kept server-side): Hide leaves only the area's cards, numbers unchanged.
-        await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').click()`);
-        await until(`JSON.stringify(${nodeIds}) === '["alpha:F-001-T01","alpha:F-001-T02"]'`, 10000);
-        assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').getAttribute('aria-checked')`),
-          'true',
-        );
-        await evaluate(`document.querySelector('[data-testid="wg-hide-others"]').click()`);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with an area picked and the others hidden');
         await evaluate(`document.querySelector('[data-testid="wg-areas"] button[data-area="alpha:api"]').click()`);
-        await until(`document.querySelectorAll('nerv-work-graph .wg-node.outside').length === 0`, 10000);
-        assert.equal((await evaluate(nodeIds)).length, 4);
+        await until(`${nodeIds}.length === 4`, 10000);
 
         // Goal filter ("time to reach goal"). F-164-T62 (deliberate): the filter is a type-to-search combobox.
         const goalBox = `document.querySelector('[data-testid="wg-filter-goal"] input[role="combobox"]')`;

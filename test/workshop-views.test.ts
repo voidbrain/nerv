@@ -85,26 +85,13 @@ describe('F-164 the join: Workshop view settings shared through the HTTP API in 
       return { status: res.status, data: await res.json() };
     };
     try {
-      // F-164-T36 (owner 2026-12-04): a third setting, hideOthers (default false: dim the other areas).
-      assert.deepEqual((await call('GET')).data, { showDone: false, expanded: false, hideOthers: false });
-      assert.deepEqual((await call('PUT', { showDone: true })).data, {
-        showDone: true,
-        expanded: false,
-        hideOthers: false,
-      });
-      assert.deepEqual((await call('PUT', { expanded: true })).data, {
-        showDone: true,
-        expanded: true,
-        hideOthers: false,
-      });
-      assert.deepEqual((await call('PUT', { hideOthers: true })).data, {
-        showDone: true,
-        expanded: true,
-        hideOthers: true,
-      });
-      assert.deepEqual((await call('GET')).data, { showDone: true, expanded: true, hideOthers: true });
+      // F-164-T39 (deliberate, owner 2026-12-04): the Hide other areas switch is gone: an area click hides, hover dims.
+      assert.deepEqual((await call('GET')).data, { showDone: false, expanded: false });
+      assert.deepEqual((await call('PUT', { showDone: true })).data, { showDone: true, expanded: false });
+      assert.deepEqual((await call('PUT', { expanded: true })).data, { showDone: true, expanded: true });
+      assert.deepEqual((await call('GET')).data, { showDone: true, expanded: true });
       assert.equal((await call('PUT', { showDone: 'yes' })).status, 400);
-      assert.equal((await call('PUT', { hideOthers: 'dim' })).status, 400);
+      assert.equal((await call('PUT', { hideOthers: true })).status, 400);
       assert.equal((await call('PUT', { colour: 1 })).status, 400);
     } finally {
       await new Promise<void>((done) => {

@@ -55,7 +55,7 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
-import { doneLane, nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
@@ -295,10 +295,11 @@ function readSideHidden(): boolean {
               <nerv-areas-panel
                 [view]="shownAreasView()"
                 [now]="now()"
-                [selected]="selectedArea()"
+                [selected]="pickedAreas()"
                 [colours]="areaColours()"
                 [done]="doneSteps()"
-                (pick)="pickArea($event)"
+                (pick)="pickArea($event.ref, $event.add)"
+                (hover)="hoverArea.set($event)"
                 (openStep)="workGraph()?.selectNode($event)"
                 (lightStep)="workGraph()?.light($event)"
               />
@@ -320,7 +321,8 @@ function readSideHidden(): boolean {
               [graph]="gr.graph"
               [skin]="eva() ? 'eva-skill-tree' : 'plain'"
               [order]="rankedIds()"
-              [area]="selectedArea()"
+              [areas]="pickedAreas()"
+              [hoverArea]="hoverArea()"
               [found]="foundRefs()"
               [query]="searchFound()?.query ?? ''"
               [running]="runningSteps()"
@@ -823,7 +825,11 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T31: the agent runway per project, read when the Workshop opens. */
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
-  protected readonly selectedArea = signal('');
+  /** F-164-T39: the picked areas (their steps alone show) and the area under the pointer or focus (the rest dim). */
+  protected readonly pickedAreas = signal<string[]>([]);
+  protected readonly hoverArea = signal('');
+  /** The arranger works on one area: the picked one when exactly one is picked. */
+  protected readonly selectedArea = computed(() => (this.pickedAreas().length === 1 ? this.pickedAreas()[0]! : ''));
   /** F-169-T05: what the search box found; it filters the views and the areas in place. */
   protected readonly searchFound = signal<SearchFound | null>(null);
   protected readonly foundRefs = computed(() => this.searchFound()?.hits.map((h) => h.ref) ?? null);
@@ -1061,9 +1067,9 @@ export class LiveIndexCard implements OnInit {
     if (found && this.tab() !== 'graph') this.switchTab('graph');
   }
 
-  /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */
-  protected pickArea(ref: string): void {
-    this.selectedArea.update((current) => (current === ref ? '' : ref));
+  /** F-164-T39: a click picks an area (the others hide), the same click clears it; Shift adds or takes it out. */
+  protected pickArea(ref: string, add = false): void {
+    this.pickedAreas.update((current) => pickAreas(current, ref, add));
   }
 
   /** F-166-T02: the Summary tab's project health, read when the tab opens and on Refresh. */
