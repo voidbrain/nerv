@@ -1981,7 +1981,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-240-T01 — Selected tests run the no-backlog-ID guard for web/src and src changes (Planned).
+💻 **→** Next: B-240-T01 — Selected tests run the no-backlog-ID guard for web/src and src changes (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1993,7 +1993,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-240-t01"></a>B-240-T01 — Selected tests run the no-backlog-ID guard for web/src and src changes | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-240-t01"></a>B-240-T01 — Selected tests run the no-backlog-ID guard for web/src and src changes | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
 
 <details>
@@ -2003,7 +2003,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | [#1136](https://github.com/voidbrain/nerv/pull/1136) (the main fix) |
+| PR / evidence | [#1136](https://github.com/voidbrain/nerv/pull/1136) (the main fix); [#1140](https://github.com/voidbrain/nerv/pull/1140) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
