@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat: \"charts, Merged PRs over time ... bug or still to be done?\": still to be done, and now unblocked: coordinator:F-029-T01 (closed) serves merged PRs per day and week in the work_stats read tool, with a backfill (coordinator:F-029-T03)",
     "The Charts tab reads work_stats through a read grant (nerv tools grant), maps merged PRs per day or week in src/ with unit tests, and draws a bricks bar or line chart with its data table; the stale \"the coordinator does not serve merged PRs yet\" note goes; not set up says the grant command",
-    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean",
+    "2026-12-06, kept implemented (verify sweep): its acceptance still names work or a wait"
   ],
   "resources": [
     "src/**",

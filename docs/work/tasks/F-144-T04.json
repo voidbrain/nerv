@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"ollama a+b, c as option in dashboard\".",
     "A setting keepLoadedAlways (default false) makes the keep-alive value -1; the validated settings API accepts only a boolean; tests cover default off, on, and that it overrides the duration",
-    "Image runs: when an image run unloads Ollama models (the runner flag --unload-ollama, owned outside this repository: T06 finds where) NERV does not reload them straight away while the run is active"
+    "Image runs: when an image run unloads Ollama models (the runner flag --unload-ollama, owned outside this repository: T06 finds where) NERV does not reload them straight away while the run is active",
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "dependsOn": [
     "F-144-T02"

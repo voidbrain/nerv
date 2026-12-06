@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Italian and English cases added to the Gauntlet pack (invented neutral data); a case that the Consultant is never sent a local-only note",
-    "Real-model run only with the owner's yes and a cloud key (F-157); until then the cases run on fakes"
+    "Real-model run only with the owner's yes and a cloud key (F-157); until then the cases run on fakes",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "F-154-T02"

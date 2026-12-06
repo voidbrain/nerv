@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "The dashboard documentation names the thinking state: what it shows, that it comes from the existing feed, that it is not an EVA job and not an activity log, and that it carries no prompt or answer text; STYLE-GUIDE.md lists any new token or component",
-    "F-148 evidence names the PRs; the ROADMAP row and the generated views are rebuilt (npm run work:build, node tools/backlog-recap.mjs) and the checks pass"
+    "F-148 evidence names the PRs; the ROADMAP row and the generated views are rebuilt (npm run work:build, node tools/backlog-recap.mjs) and the checks pass",
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "dependsOn": [
     "F-148-T04"

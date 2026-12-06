@@ -11,7 +11,8 @@
     "In a night model plan on a quiet Mac, from a development worktree at origin/main with node_modules installed, never ~/.nerv-app; OUT is a new private directory outside any checkout; the night profile (8,192 context, 4,096-token cap, thinking only if ollama show lists it) is written in OUT and added under evals/gauntlet/profiles in the morning PR",
     "node tools/gauntlet.mjs all --fresh --profile=<night profile> --allow-models --execute --out-dir=$OUT/f-126-t08 (without --allow-expensive); at most about 135 min of suite time",
     "`all` records validating reports in the worktree's evals/gauntlet/ledger.json; that change goes into a reviewed PR the next morning (check:gauntlet-ledger passes), never pushed overnight",
-    "A inkling-2-mini column is added to the comparison table in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md and summarised in F-126 for F-126-T03, including the Italian packs"
+    "A inkling-2-mini column is added to the comparison table in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md and summarised in F-126 for F-126-T03, including the Italian packs",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "F-126-T02"
