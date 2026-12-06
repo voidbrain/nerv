@@ -315,7 +315,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 </button>
           </ng-template>
           <h3 class="wg-turn-head" data-testid="wg-turn-now">{{ t().wgTurnNow }} ({{ turn().now.length }})</h3>
-          <ul class="wg-list" data-testid="wg-turn-now-list" [attr.aria-label]="t().wgTurnNow">
+          <ul class="wg-list wg-turn-cards" data-testid="wg-turn-now-list" [attr.aria-label]="t().wgTurnNow">
             @for (n of turn().now; track n.id) {
               <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: slackShort(n) }" /></li>
             } @empty {
@@ -324,7 +324,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           </ul>
           @if (turn().waiting.length) {
             <bx-disclosure data-testid="wg-turn-waiting" [summary]="t().wgTurnWaiting + ' (' + turn().waiting.length + ')'">
-              <ul class="wg-list" [attr.aria-label]="t().wgTurnWaiting">
+              <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnWaiting">
                 @for (w of turn().waiting; track w.node.id) {
                   <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: w.node, why: waitsText(w.waitsOn) }" /></li>
                 }
@@ -333,7 +333,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           }
           @if (turn().blocked.length) {
             <bx-disclosure data-testid="wg-turn-blocked" [summary]="t().wgTurnBlocked + ' (' + turn().blocked.length + ')'">
-              <ul class="wg-list" [attr.aria-label]="t().wgTurnBlocked">
+              <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnBlocked">
                 @for (n of turn().blocked; track n.id) {
                   <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: n.block ? blockWords(n.block) : '' }" /></li>
                 }
@@ -1124,6 +1124,44 @@ function readLines(): { dependency: boolean; flow: boolean } {
       .wg-list-row > .wg-node-title {
         flex: 1 1 calc(100% - 9em - 20px);
       }
+    }
+    /* F-164-T83: Your turn's steps as cards about 300 px wide, most urgent first row by row; on a card the icon,
+       project, step ID and hours, then the title, then kind and area, then why it is in its group. */
+    .wg-turn-cards {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+      align-items: stretch;
+    }
+    .wg-turn-cards > li {
+      display: flex;
+      min-width: 0;
+    }
+    .wg-turn-cards .wg-list-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      align-content: flex-start;
+    }
+    .wg-turn-cards .wg-list-row > * {
+      order: 2;
+    }
+    .wg-turn-cards .wg-list-row > .wg-list-icon,
+    .wg-turn-cards .wg-list-row > .wg-list-project,
+    .wg-turn-cards .wg-list-row > .wg-node-id,
+    .wg-turn-cards .wg-list-row > .wg-node-meta {
+      order: 0;
+      flex: none;
+      width: auto;
+    }
+    .wg-turn-cards .wg-list-row > .wg-node-meta {
+      margin-inline-start: auto;
+    }
+    .wg-turn-cards .wg-list-row > .wg-node-title {
+      order: 1;
+      flex: 1 1 100%;
+    }
+    .wg-turn-cards .wg-list-row > .wg-turn-why {
+      order: 3;
+      flex: 1 1 100%;
     }
     .wg-list-project,
     .wg-list-kind {
