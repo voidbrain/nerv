@@ -143,6 +143,7 @@
         "test/language-control.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/health-diagnostics.browser.mjs",
+        "test/workshop-done-area.browser.mjs",
         "test/workshop-toolbar.browser.mjs",
         "test/workshop-kept-focus.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",

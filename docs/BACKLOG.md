@@ -1941,7 +1941,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-244-T01 — Show done shows an area's done steps (Planned).
+💻 **→** Next: B-244-T01 — Show done shows an area's done steps (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1953,7 +1953,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-244-t01"></a>B-244-T01 — Show done shows an area's done steps | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-244-t01"></a>B-244-T01 — Show done shows an area's done steps | 1 h | 0 h | 1 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
 
 <details>
@@ -1963,7 +1963,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Pending; [#1182](https://github.com/voidbrain/nerv/pull/1182) |
+| PR / evidence | Pending; [#1182](https://github.com/voidbrain/nerv/pull/1182); [#1189](https://github.com/voidbrain/nerv/pull/1189) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
