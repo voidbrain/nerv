@@ -14,6 +14,7 @@ import { WorkshopStatus } from '../workshop-status.ts';
 import { BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
+import { UpdatePrompt } from '../update-prompt';
 
 /**
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
@@ -47,7 +48,18 @@ const ACCENT_KEY = {
  */
 @Component({
   selector: 'nerv-dashboard',
-  imports: [RouterLink, SignIn, Panel, BxStat, LiveIndexCard, CodingJobsCard, LanguagePanel, ModelsPanel, ModulesPanel],
+  imports: [
+    RouterLink,
+    SignIn,
+    Panel,
+    BxStat,
+    LiveIndexCard,
+    CodingJobsCard,
+    LanguagePanel,
+    ModelsPanel,
+    ModulesPanel,
+    UpdatePrompt,
+  ],
   host: {
     class: 'dash',
     '[class.ws]': 'workshop',
@@ -122,6 +134,7 @@ const ACCENT_KEY = {
       </div>
     </header>
     <main>
+      <nerv-update-prompt [t]="t()" />
       <h1 class="sr-only">{{ workshop ? t().wsTitle : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />

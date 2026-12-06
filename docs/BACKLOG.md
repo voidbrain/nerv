@@ -14,7 +14,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | Status | Features | Bugs |
 |---|---:|---:|
 | **Open** | 84 | 95 |
-| **Require Human 🧑** | 22 | 31 |
+| **Require Human 🧑** | 22 | 32 |
 
 ### Require Human 🧑
 
@@ -37,7 +37,8 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | [F-148](#f-148) |  | [B-148](#b-148) |  |
 | [F-007](#f-007) |  | [B-149](#b-149) |  |
 | [F-157](#f-157) |  | [B-180](#b-180) |  |
-| [F-152](#f-152) |  | [B-199](#b-199) |  |
+| [F-152](#f-152) |  | [B-190](#b-190) |  |
+|  |  | [B-199](#b-199) |  |
 |  |  | [B-200](#b-200) |  |
 |  |  | [B-099](#b-099) |  |
 |  |  | [B-182](#b-182) |  |
@@ -55,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 657.75 h agent + 25 h owner across 554 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 657.75 h agent + 25.25 h owner across 555 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1556,44 +1557,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | PR / evidence | — (no PR yet; branch `fix/b-workgraph-structured`, commits `7ae2bd7b` test, `429c2ec3` fix). Test: `test/work-graph.test.ts` and `test/work-graph.browser.mjs` (B-189), fixture `test/fixtures/big-work-graph.ts`. ; fix: [#910](https://github.com/voidbrain/nerv/pull/910) |
 | Opened | 2026-12-02 |
 | Verification | Unit/integration 2026-12-02 (`test/work-graph.test.ts`, B-189 join, 841 nodes + cross-repo edges through the real tools process); Browser/accessibility 2026-12-02 (`test/work-graph.browser.mjs`, Chrome, 841 nodes, axe clean, 320 px text fallback). CI pending (no PR). |
-| Reviewed | 2026-12-02 |
-
-</details>
-
----
-### <a id="b-190"></a>[🐞 B-190](#top)
-
-**The "new build, Reload" prompt never mounts on the full dashboard shell, so an installed /full PWA can run a stale build indefinitely**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-190-T01 — Mount the update prompt on the full dashboard shell, failing browser test first (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner report 2026-12-02: the installed NERV app on the iPhone, parked on the full dashboard (`/full`), never showed the Models card after it shipped ([F-161](work/records/F-161.md), [#898](https://github.com/voidbrain/nerv/pull/898)). The update prompt (`web/src/update-prompt.ts`, F-004-T01: the service worker downloads a new build in the background and the prompt offers Reload) is mounted only on Nodo (`web/src/nodo.ts`, the simple page `/`); the full dashboard shell (`web/src/dashboard/shell.ts`, `/full`) never renders `nerv-update-prompt`. iOS keeps an installed PWA alive, so a tab left on `/full` never sees "new build, Reload" and keeps running the cached stale shell indefinitely — new cards and fixes never appear until the app is fully restarted. |
-| **Reproduce** | Install `/full` as an iPhone PWA and leave it open across a service update that ships a new build: the shell keeps the old bundle (e.g. no Models card) and no Reload prompt appears. On `/` (Nodo) the same update does show the prompt. |
-| **Check** | The dashboard shell mounts `nerv-update-prompt` like Nodo; a browser test committed failing first shows the prompt appears on `/full` when a new build is ready and Reload swaps to it; the installed `/full` PWA picks up new builds without a manual restart. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-190-t01"></a>B-190-T01 — Mount the update prompt on the full dashboard shell, failing browser test first | 1 h | 0 h | 1 h | Planned | old-dashboard-migration |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-190.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | — (record only; no PR yet). Related: [F-004](work/records/F-004.md) (the update prompt, F-004-T01), [F-161](work/records/F-161.md) (the Models card the stale shell missed) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915) |
-| Opened | 2026-12-02 |
-| Verification | Pending |
 | Reviewed | 2026-12-02 |
 
 </details>
@@ -3934,6 +3897,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | PR / evidence | Tests: `test/push-first.test.ts`, B-180 dashboard/service/fallback join cases (committed before the fix). Code: `web/public/dashboard/live.js`, `web/public/dashboard/dashboard.js`.; [#869](https://github.com/voidbrain/nerv/pull/869) (merged 2026-11-27 on green CI) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915) |
 | Opened | 2026-11-27 |
 | Verification | Unit/integration 2026-11-27: the joined dashboard/service/fallback regression in `test/push-first.test.ts` passes on #869's green CI run. Human (live): pending (B-180-T02). |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="b-190"></a>[🐞 B-190](#top)
+
+**The "new build, Reload" prompt never mounts on the full dashboard shell, so an installed /full PWA can run a stale build indefinitely**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h agent + 0.25 h owner | — | — | 🤖 | 🧑‍🔧 | — |
+
+🧑 **→** B-190-T02, after the next `nerv update` with a new build: on the installed iPhone app, leave the full dashboard open, switch away and back; a Reload line appears and Reload stays on the full dashboard.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-12-02: the installed NERV app on the iPhone, parked on the full dashboard (`/full`), never showed the Models card after it shipped ([F-161](work/records/F-161.md), [#898](https://github.com/voidbrain/nerv/pull/898)). The update prompt (`web/src/update-prompt.ts`, F-004-T01: the service worker downloads a new build in the background and the prompt offers Reload) is mounted only on Nodo (`web/src/nodo.ts`, the simple page `/`); the full dashboard shell (`web/src/dashboard/shell.ts`, `/full`) never renders `nerv-update-prompt`. iOS keeps an installed PWA alive, so a tab left on `/full` never sees "new build, Reload" and keeps running the cached stale shell indefinitely — new cards and fixes never appear until the app is fully restarted. |
+| **Reproduce** | Install `/full` as an iPhone PWA and leave it open across a service update that ships a new build: the shell keeps the old bundle (e.g. no Models card) and no Reload prompt appears. On `/` (Nodo) the same update does show the prompt. |
+| **Check** | The dashboard shell mounts `nerv-update-prompt` like Nodo; a browser test committed failing first shows the prompt appears on `/full` when a new build is ready and Reload swaps to it; the installed `/full` PWA picks up new builds without a manual restart. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who |
+|---|---|---|---|---|---|---|---|---|:---:|
+| 🟢 Small | <a id="b-190-t01"></a>B-190-T01 — Mount the update prompt on the full dashboard shell, failing browser test first | 1 h | 0 h | 1 h | Implemented; verification pending | — | [B-190-T02](#b-190-t02) | old-dashboard-migration | 🤖 |
+| 🟢 Small | <a id="b-190-t02"></a>B-190-T02 — Owner check: the installed iPhone app on the full dashboard offers Reload after an update | — | 0 h | 0 h agent + 0.25 h owner | Planned | [B-190-T01](#b-190-t01) | — | old-dashboard-migration | ⏳ 🧑‍🔧 |
+| 🟢 Small | **Total** | 1 h (1 of 2 steps) | 0 h (0 of 2 steps recorded) | 1 h agent + 0.25 h owner | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-190.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — (record only; no PR yet). Related: [F-004](work/records/F-004.md) (the update prompt, F-004-T01), [F-161](work/records/F-161.md) (the Models card the stale shell missed) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915); [#1159](https://github.com/voidbrain/nerv/pull/1159) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
 | Reviewed | 2026-12-02 |
 
 </details>
