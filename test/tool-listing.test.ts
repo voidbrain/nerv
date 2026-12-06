@@ -39,10 +39,30 @@ test('F-021-T05: NERV’s own tools and the granted MCP tools, with versions; su
     },
   );
   assert.deepEqual(all.suspended, external.suspended);
-  assert.deepEqual(
-    all.tools.map((t) => t.name),
-    [...all.tools.map((t) => t.name)].sort((a, b) => a.localeCompare(b)),
-  );
+});
+
+test('F-176-T01: NERV’s own tools first, then each MCP server by name; tools by name within each', () => {
+  const doc = (name: string, source: `mcp:${string}`) => ({
+    name,
+    effect: 'read',
+    about: '',
+    args: '{}',
+    version: 'v',
+    source,
+  });
+  const listing = toolListing({
+    docs: [
+      doc('zeta.b', 'mcp:zeta'),
+      doc('alpha.write', 'mcp:alpha'),
+      doc('zeta.a', 'mcp:zeta'),
+      doc('alpha.read', 'mcp:alpha'),
+    ],
+    byName: new Map(),
+    suspended: [],
+  });
+  const names = listing.tools.map((t) => t.name);
+  const own = [...builtinToolDescriptors.map((d) => d.name)].sort((a, b) => a.localeCompare(b));
+  assert.deepEqual(names, [...own, 'alpha.read', 'alpha.write', 'zeta.a', 'zeta.b']);
 });
 
 test('F-021-T05: GET /api/tools through the server; without a runtime it lists NERV’s own tools', async () => {
