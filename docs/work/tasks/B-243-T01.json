@@ -4,12 +4,13 @@
   "parent": "B-243",
   "title": "Summary cards load from the index instead of timing out",
   "goal": "The Summary charts and the gap review show their data whenever the index answers",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-06 in chat: three Summary cards read \"The index could not be read: MCP server 127.0.0.1:7380 did not answer in time.\" while a direct work_graph call answered in about 1 s",
     "Find the cause (concurrent calls on one connection, a cold start, a per-call timeout shorter than a cold work_graph) and record it here",
     "A test committed failing first reproduces it; the fix makes the cards load",
-    "A card whose read does fail says so and has a Try again button; Italian and English"
+    "A card whose read does fail says so and has a Try again button; Italian and English",
+    "2026-12-06, implemented: cause: the message is the HTTP client's 10 s timeout on the initialize or tools/list that NERV sends before every index call (the 110 s call timeout says the same words only after 20 s, which the tools process reports differently). The coordinator answers on one thread and pauses while its poll rebuilds the caches every 5.5 minutes: measured 2.7 s for one tools/list over 824 reads in 7 minutes at 12:25 UTC; the Summary's three reads at once plus a loaded Mac stretch that past 10 s. Fix: an initialize or tools/list that times out is asked once more (never a tools/call, which may change hardware on another server); each failed Summary card (projects, merged PRs, gap review) has Try again. Tests: test/mcp-remote.test.ts B-243 (committed failing first with the owner's message), test/summary-retry.browser.mjs (Italian and English, axe; in the CI browser suite)"
   ],
   "dependsOn": [],
   "resources": [
