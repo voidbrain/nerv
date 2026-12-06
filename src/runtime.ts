@@ -68,6 +68,7 @@ import {
   readLiveIndexOrder,
   readLiveIndexAreas,
   readLiveIndexRunway,
+  readLiveIndexMerged,
   readLiveIndexHealth,
   readLiveIndexGaps,
   readLiveIndexRecord,
@@ -731,6 +732,10 @@ export class Runtime implements StoreApi {
 
   liveIndexRunway(): Promise<LiveIndexRunwayView> {
     return readLiveIndexRunway({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+  /** F-149-T06: merged PRs per week and project, from the live index. */
+  liveIndexMerged(): Promise<import('./workshop-merged.ts').LiveIndexMergedView> {
+    return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
   async agenda(): Promise<AgendaView> {
