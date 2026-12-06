@@ -68,6 +68,8 @@ export interface SearchFound {
           </button>
         }
       </div>
+      <!-- F-169-T10: the page's filters follow the chips on the same line. -->
+      <ng-content />
       <div role="status" aria-live="polite" class="meta" data-testid="li-search-status">
         @if (busy()) {
           {{ t().liSearching }}
