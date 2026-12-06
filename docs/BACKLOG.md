@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 8 | 59 | 23 |
+| **This week** | 22 | 8 | 59 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 81 | 93 |
+| **Open** | 82 | 93 |
 | **Require Human 🧑** | 28 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 624 h agent + 26.25 h owner across 507 open steps of 81 features and 89 other records. 169.5 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 628 h agent + 26.25 h owner across 509 open steps of 82 features and 89 other records. 169.5 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2908,6 +2908,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="f-182"></a>[✨ F-182](#top)
+
+**Run all browser acceptance tests in CI through parallel browser groups**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-182-T02, fix or update the 13 failing legacy browser tests and add them to CI.
+
+| | |
+|---|---|
+| **Issue** | `evals/suite.json` listed only 29 of the 87 `test/*.browser.mjs` files, so 58 browser tests never ran in CI and the steps relying on them could not be closed in verify sweeps. Meanwhile the single `browser` group was already near its 180 s timeout. |
+| **Reproduce** | Compare `test/*.browser.mjs` against the `browser` group in `evals/suite.json`: 58 files are absent. |
+| **Check** | Every `test/*.browser.mjs` file runs in CI through `evals/suite.json` across balanced parallel browser groups without exceeding the per-group timeout; failing legacy browser tests are either fixed or tracked with explicit backlog steps. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-182-t01"></a>F-182-T01 — Run all 45 passing unrun browser tests in CI via parallel browser-extended job | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-182-T02](#f-182-t02) | ci-and-tests | [PR #1209](https://github.com/voidbrain/nerv/pull/1209) |
+| 🟡 Medium | <a id="f-182-t02"></a>F-182-T02 — Fix or update the 14 failing browser tests and add them to CI | 2.5 h | 0 h | 2.5 h | Planned | [F-182-T01](#f-182-t01) | — | ci-and-tests | — |
+| 🟡 Medium | **Total** | 4 h | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-182.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-182-T01: [PR #1209](https://github.com/voidbrain/nerv/pull/1209). [#1209](https://github.com/voidbrain/nerv/pull/1209) |
+| Opened | 2026-12-06 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
 
 </details>
 
