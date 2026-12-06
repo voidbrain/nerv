@@ -4,7 +4,7 @@
   "parent": "B-240",
   "title": "Selected tests run the no-backlog-ID guard for web/src and src changes",
   "goal": "A backlog ID in shown text fails the PR, not main",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-06 (queue 1 batch 7): test/user-text-ids.test.ts was not among the selected tests for web/src-only PRs, so three PRs merged green with IDs in style and template strings",
     "The verification group that covers web/src and src selects test/user-text-ids.test.ts; a test of tools/selected-tests.mjs (or the group mapping) committed failing first",

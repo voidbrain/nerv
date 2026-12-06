@@ -24,6 +24,7 @@ test('NERV policy selects doc, affected, risk, stale and explicit full scopes wi
     'test/brief-recovery.test.ts',
     'test/brief.test.ts',
     'test/telegram.test.ts',
+    'test/user-text-ids.test.ts',
   ]);
   for (const files of [['src/worker-link.ts'], ['src/store.ts'], ['.github/workflows/ci.yml'], ['src/new-module.ts']])
     assert.equal(plan(config.verification, { ...fresh, files }).full, true, files.join(','));
@@ -147,7 +148,12 @@ test('Windows glob separators normalize to repository paths before validating se
     expand: (pattern) => [pattern.replaceAll('/', '\\')],
     exists: () => true,
   });
-  assert.deepEqual(paths, ['test/brief-recovery.test.ts', 'test/brief.test.ts', 'test/telegram.test.ts']);
+  assert.deepEqual(paths, [
+    'test/brief-recovery.test.ts',
+    'test/brief.test.ts',
+    'test/telegram.test.ts',
+    'test/user-text-ids.test.ts',
+  ]);
 });
 
 test('retired-reference metadata selects documentation checks without hiding unknown executables or source risks', () => {
