@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-240-T01",
+  "parent": "B-240",
+  "title": "Selected tests run the no-backlog-ID guard for web/src and src changes",
+  "goal": "A backlog ID in shown text fails the PR, not main",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-06 (queue 1 batch 7): test/user-text-ids.test.ts was not among the selected tests for web/src-only PRs, so three PRs merged green with IDs in style and template strings",
+    "The verification group that covers web/src and src selects test/user-text-ids.test.ts; a test of tools/selected-tests.mjs (or the group mapping) committed failing first",
+    "Editing .harness.json is a harness change: decide project-only (the groups are NERV's) per AGENTS.md \"Changing a harness file\" and say so in the PR"
+  ],
+  "resources": [
+    ".harness.json",
+    "tools/selected-tests.mjs",
+    "test/user-text-ids.test.ts",
+    "docs/work/records/B-240.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed: one group mapping and its test. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

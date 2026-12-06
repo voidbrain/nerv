@@ -106,7 +106,7 @@ function readSideHidden(): boolean {
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
       @if (page()) {
-        <!-- F-169-T10: on the Workshop page the tabs sit on the title line; the snapshot line is in the page header. -->
+        <!-- On the Workshop page the tabs sit on the title line; the snapshot line is in the page header. -->
         <div panel-meta class="view-tabs-wrap">
           <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
             <button
@@ -591,7 +591,7 @@ function readSideHidden(): boolean {
       opacity: 0.5;
       cursor: not-allowed;
     }
-    /* F-169-T10: the filters follow the search on its line as compact pickers, named by their placeholder. */
+    /* The filters follow the search on its line as compact pickers, named by their placeholder. */
     .wg-filters {
       flex: 0 1 auto;
       display: flex;
