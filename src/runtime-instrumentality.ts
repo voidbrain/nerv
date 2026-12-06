@@ -253,6 +253,7 @@ export class RuntimeInstrumentality {
     schedule: () => { mode?: { at: string } | { when: 'idle' }; timeZone: string },
     everyMs = 60_000,
     clock: () => Date = () => new Date(),
+    onNightChronicle?: (now: Date) => Promise<void>,
   ) {
     this.instrumentalitySchedule = schedule;
     let busy = false;
@@ -267,9 +268,10 @@ export class RuntimeInstrumentality {
           (await this.host.nervous.call('memory.episodes', { limit: 1 })) as { created: string; until: string }[]
         )[0];
         const day = localClock(now, timeZone).date;
+        let runInstrumentality = true;
         if ('at' in mode) {
           if (!briefDue(now, timeZone, mode.at, undefined)) return;
-          if (last && localClock(new Date(last.created), timeZone).date === day) return;
+          if (last && localClock(new Date(last.created), timeZone).date === day) runInstrumentality = false;
         } else {
           const activity = (await this.host.nervous.call('memory.lastRequest')) as string | null;
           if (
@@ -278,26 +280,30 @@ export class RuntimeInstrumentality {
             now.getTime() - Date.parse(activity) < 3_600_000 ||
             (last && now.getTime() - Date.parse(last.until) < 20 * 3_600_000)
           )
-            return;
+            runInstrumentality = false;
         }
-        const claim = (await this.host.nervous.call('instrumentality.claim', {
-          slot: ('at' in mode ? 'at:' : 'idle:') + day,
-          now: now.toISOString(),
-        })) as InstrumentalityRun | null;
-        if (!claim) return;
-        const result = await this.consolidate(now, claim.id).catch(() => ({
-          exchanges: 0,
-          proposed: 0,
-          skipped: 0,
-          error: 'Consolidation unavailable.',
-        }));
-        if (result.error)
-          await this.host.nervous.call('instrumentality.finish', {
-            id: claim.id,
-            status: 'failed',
-            reason: runFailure(result.error),
-            now: clock().toISOString(),
-          });
+        if (runInstrumentality) {
+          const claim = (await this.host.nervous.call('instrumentality.claim', {
+            slot: ('at' in mode ? 'at:' : 'idle:') + day,
+            now: now.toISOString(),
+          })) as InstrumentalityRun | null;
+          if (claim) {
+            const result = await this.consolidate(now, claim.id).catch(() => ({
+              exchanges: 0,
+              proposed: 0,
+              skipped: 0,
+              error: 'Consolidation unavailable.',
+            }));
+            if (result.error)
+              await this.host.nervous.call('instrumentality.finish', {
+                id: claim.id,
+                status: 'failed',
+                reason: runFailure(result.error),
+                now: clock().toISOString(),
+              });
+          }
+        }
+        if (onNightChronicle) await onNightChronicle(clock());
       } catch {
         /* A durable pending claim remains unknown and is eligible for the one later attempt. */
       } finally {

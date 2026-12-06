@@ -4,7 +4,7 @@
   "parent": "F-151",
   "title": "Schedule the writing in the night window, never beside another model run",
   "goal": "The service writes yesterday's missing Eva entries once a night, after Instrumentality, never in owner hours",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test (committed first) with a fake clock and fake model: nothing is written inside owner hours or while another night model run (Instrumentality or a Gauntlet run) is active; in the night window the missing days are written one at a time; a second pass the same night writes nothing; a failure leaves the template stored and does not stop the next night",
     "The window and order reuse the settings Instrumentality already reads; no new setting unless the join shows one is needed (then it goes to the owner)",
