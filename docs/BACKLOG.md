@@ -6006,7 +6006,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-141-T01 measures the bundle and sets the budgets.
+💻 **→** Next: F-141-T01 implemented; close on green CI.
 
 | | |
 |---|---|
@@ -6018,7 +6018,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-141-t01"></a>F-141-T01 — Measure the bundle and set warning and error budgets | 0.5 h | 0 h | 0.5 h | Ready | old-dashboard-migration |
+| 🟢 Small | <a id="f-141-t01"></a>F-141-T01 — Measure the bundle and set warning and error budgets | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | old-dashboard-migration |
 | 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
 
 <details>
@@ -6028,7 +6028,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), N2, S12, M9, proposal 22); `angular.json`; [#815](https://github.com/voidbrain/nerv/pull/815) |
+| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), N2, S12, M9, proposal 22); `angular.json`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1170](https://github.com/voidbrain/nerv/pull/1170) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
