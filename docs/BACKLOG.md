@@ -1943,7 +1943,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-239-T01 — The Workshop fits the phone: the Now strip scrolls inside itself (Planned).
+💻 **→** Next: B-239-T01 — The Workshop fits the phone: the Now strip scrolls inside itself (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1955,7 +1955,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-239-t01"></a>B-239-T01 — The Workshop fits the phone: the Now strip scrolls inside itself | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-239-t01"></a>B-239-T01 — The Workshop fits the phone: the Now strip scrolls inside itself | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
 
 <details>
@@ -1965,7 +1965,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | [#1120](https://github.com/voidbrain/nerv/pull/1120) |
+| PR / evidence | [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1133](https://github.com/voidbrain/nerv/pull/1133) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
