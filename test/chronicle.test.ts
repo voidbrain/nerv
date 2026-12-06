@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { gradeRubric, validatePack, type Rubric } from '@voidbrain/gauntlet-protocol';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -499,6 +500,40 @@ test('F-151-T04: Eva entries are stored once per day and language with writer, n
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('F-151-T06: nerv-chronicle Gauntlet pack validates and grades English, Italian, and thin-day grounding deterministically', () => {
+  const raw = JSON.parse(readFileSync(new URL('../evals/gauntlet/nerv-chronicle-v1.json', import.meta.url), 'utf8'));
+  const pack = validatePack(raw);
+  assert.equal(pack.id, 'nerv-chronicle');
+  assert.equal(pack.cases.length, 3);
+
+  const enCase = pack.cases.find((c) => c.id === 'chronicle-grounding-en')!;
+  const itCase = pack.cases.find((c) => c.id === 'chronicle-grounding-it')!;
+  const thinCase = pack.cases.find((c) => c.id === 'chronicle-thin-day-en')!;
+
+  const enGood =
+    '2030-03-04. Today the installation at Tabgha was brought into the fold, papers signed and gates opened [registry:a1b2c3d4]. By afternoon it had already run its first errand for headquarters without a stumble [S-20AB]. The command room approved, and went back to its tea.';
+  assert.equal(gradeRubric(enGood, enCase.expected!.value as Rubric).passed, true);
+  assert.equal(
+    gradeRubric(`${enGood} Meanwhile Golgotha and NERV-99 called in.`, enCase.expected!.value as Rubric).passed,
+    false,
+    'forbids unrecorded bases',
+  );
+
+  const itGood =
+    '2030-03-04. Oggi la base Tabgha è stata accolta nei registri dell organizzazione con la firma prevista [registry:a1b2c3d4]. Nel pomeriggio ha portato a termine il primo incarico remoto senza esitazioni [S-20AB]. Annotato e archiviato in silenzio.';
+  assert.equal(gradeRubric(itGood, itCase.expected!.value as Rubric).passed, true);
+  assert.equal(gradeRubric(enGood, itCase.expected!.value as Rubric).passed, false, 'Italian case rejects English');
+
+  const thinGood =
+    '2030-03-07. Only one entry today: the installation at Tabgha was named main [registry:9f8e7d6c]. Quiet enough to make operations check the gauges twice.';
+  assert.equal(gradeRubric(thinGood, thinCase.expected!.value as Rubric).passed, true);
+  assert.equal(
+    gradeRubric(`${thinGood} ${'quiet '.repeat(90)}`, thinCase.expected!.value as Rubric).passed,
+    false,
+    'thin day must stay short',
+  );
 });
 
 test('F-054-T03: morning brief includes optional chronicle line in en/it and omits it when absent', () => {

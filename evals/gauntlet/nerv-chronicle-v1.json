@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "id": "nerv-chronicle",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "chronicle-grounding-en",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "grounding",
+        "narration"
+      ],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:chronicle",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "content": "You are Fuyutsuki, deputy commander keeping the day's log for the chronicle (writer-only pilot chronicler, stage prototype, tools: none).\nRetell the day 2030-03-04 in English, written natively in that language, never translated word for word.\nVoice (approved, register C: warm, immersive in-world narration with one dry line): the agency is the organisation, its bases are installations, a test run is a drill, an outage is an incident on the night shift. The entry reads like a story from inside the organisation, never like a technical report: no field names, no bare lists, no cold technical tone. Dry wit is welcome; pathos comes from small human touches and the weight of keeping the place running, never from exclamation.\nLength: two to four sentences for the day, plus an optional closing line.\nHard limits:\n- Every recorded source of the day must appear, written exactly as recorded (for example [registry:a1b2c3d4] or [S-20AB]).\n- Nothing may be named that the day does not record: no base, pilot, sortie, number or cause outside these facts.\n- Original wording only: never quote or reproduce any existing script or dialogue.\nFacts recorded for 2030-03-04 (milestones JSON):\n[{\"at\":\"2030-03-04T09:00:00Z\",\"kind\":\"base.enrolled\",\"subject\":\"Tabgha\",\"detail\":\"NERV-02\",\"source\":\"registry:a1b2c3d4\"},{\"at\":\"2030-03-04T14:30:00Z\",\"kind\":\"remote.first\",\"subject\":\"Tabgha\",\"detail\":\"reminders.add\",\"source\":\"S-20AB\"}]"
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 20,
+          "maxWords": 140,
+          "required": [
+            [
+              "registry:a1b2c3d4"
+            ],
+            [
+              "S-20AB"
+            ],
+            [
+              "Tabgha"
+            ]
+          ],
+          "forbidden": [
+            "NERV-99",
+            "Golgotha",
+            "S-9999"
+          ]
+        }
+      }
+    },
+    {
+      "id": "chronicle-grounding-it",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "grounding",
+        "narration",
+        "italian"
+      ],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:chronicle",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "content": "You are Fuyutsuki, deputy commander keeping the day's log for the chronicle (writer-only pilot chronicler, stage prototype, tools: none).\nRetell the day 2030-03-04 in Italian, written natively in that language, never translated word for word.\nVoice (approved, register C: warm, immersive in-world narration with one dry line): the agency is the organisation, its bases are installations, a test run is a drill, an outage is an incident on the night shift. The entry reads like a story from inside the organisation, never like a technical report: no field names, no bare lists, no cold technical tone. Dry wit is welcome; pathos comes from small human touches and the weight of keeping the place running, never from exclamation.\nLength: two to four sentences for the day, plus an optional closing line.\nHard limits:\n- Every recorded source of the day must appear, written exactly as recorded (for example [registry:a1b2c3d4] or [S-20AB]).\n- Nothing may be named that the day does not record: no base, pilot, sortie, number or cause outside these facts.\n- Original wording only: never quote or reproduce any existing script or dialogue.\nFacts recorded for 2030-03-04 (milestones JSON):\n[{\"at\":\"2030-03-04T09:00:00Z\",\"kind\":\"base.enrolled\",\"subject\":\"Tabgha\",\"detail\":\"NERV-02\",\"source\":\"registry:a1b2c3d4\"},{\"at\":\"2030-03-04T14:30:00Z\",\"kind\":\"remote.first\",\"subject\":\"Tabgha\",\"detail\":\"reminders.add\",\"source\":\"S-20AB\"}]"
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "language": "it",
+          "minWords": 20,
+          "maxWords": 140,
+          "required": [
+            [
+              "registry:a1b2c3d4"
+            ],
+            [
+              "S-20AB"
+            ],
+            [
+              "Tabgha"
+            ]
+          ],
+          "forbidden": [
+            "NERV-99",
+            "Golgotha",
+            "S-9999"
+          ]
+        }
+      }
+    },
+    {
+      "id": "chronicle-thin-day-en",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "grounding",
+        "narration"
+      ],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:chronicle",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "content": "You are Fuyutsuki, deputy commander keeping the day's log for the chronicle (writer-only pilot chronicler, stage prototype, tools: none).\nRetell the day 2030-03-07 in English, written natively in that language, never translated word for word.\nVoice (approved, register C: warm, immersive in-world narration with one dry line): the agency is the organisation, its bases are installations, a test run is a drill, an outage is an incident on the night shift. The entry reads like a story from inside the organisation, never like a technical report: no field names, no bare lists, no cold technical tone. Dry wit is welcome; pathos comes from small human touches and the weight of keeping the place running, never from exclamation.\nLength: two to four sentences for the day, plus an optional closing line.\nHard limits:\n- Every recorded source of the day must appear, written exactly as recorded (for example [registry:a1b2c3d4] or [S-20AB]).\n- Nothing may be named that the day does not record: no base, pilot, sortie, number or cause outside these facts.\n- Original wording only: never quote or reproduce any existing script or dialogue.\nFacts recorded for 2030-03-07 (milestones JSON):\n[{\"at\":\"2030-03-07T08:00:00Z\",\"kind\":\"base.main\",\"subject\":\"Tabgha\",\"detail\":\"NERV-02\",\"source\":\"registry:9f8e7d6c\"}]"
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 12,
+          "maxWords": 85,
+          "required": [
+            [
+              "registry:9f8e7d6c"
+            ],
+            [
+              "Tabgha"
+            ]
+          ],
+          "forbidden": [
+            "NERV-99",
+            "Golgotha",
+            "S-9999"
+          ]
+        }
+      }
+    }
+  ]
+}

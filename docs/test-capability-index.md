@@ -169,6 +169,9 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-planner@1.5.0 / coding-job-ask-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-clarify, english | model / regression | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.5.0 / agenda-today-it](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-read, italian | model / regression | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.5.0 / agenda-today-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-read, english | model / holdout | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
+| [nerv-chronicle@1.0.0 / chronicle-grounding-en](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-chronicle@1.0.0 / chronicle-grounding-it](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration, italian | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-chronicle@1.0.0 / chronicle-thin-day-en](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-system-flows@1.3.0 / policy](../evals/gauntlet/system-v1.json) | security-permissions | effects, taint, vote-permutations, shadow-veto, budget, confinement | system / regression | true / false | registered:policy / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / ledger](../evals/gauntlet/system-v1.json) | security-permissions | expiry, single-use-grants, restart, executor-effects, approval-idempotency, brief-source-recovery, daily-delivery-idempotency, proactive-admission, slot-idempotency, immutable-stage-action-limits | system / regression | true / false | registered:ledger / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / conversation](../evals/gauntlet/system-v1.json) | conversation-memory | ambiguity, mind-change, conversation-isolation, bounded-replanning, language, explanations, proactive-local-planning, durable-step-reservations, quiet-hours, interruption-recovery | system / regression | true / false | registered:conversation / posix-process-groups | Unmeasured |
@@ -208,3 +211,4 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - language-translation: 10 mapped cases
 - audio-video: 0 mapped cases
 - scheduling-time: 1 mapped cases
+- x:nerv:chronicle: 3 mapped cases
