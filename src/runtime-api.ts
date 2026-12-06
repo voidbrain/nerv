@@ -184,6 +184,8 @@ export interface StoreApi {
   liveIndexRunway?(): Promise<import('./workshop-runway.ts').LiveIndexRunwayView>;
   /** F-166-T02: each repository's harness version, audit and reviews, through the `project_health` read grant. */
   liveIndexHealth?(): Promise<import('./workshop-health.ts').LiveIndexHealthView>;
+  /** F-149-T06: merged PRs per week and project, through the `work_stats` read grant. */
+  liveIndexMerged?(): Promise<import('./workshop-merged.ts').LiveIndexMergedView>;
   /** F-166-T05: the Gap review proposals, through the `gap_review` read grant. */
   liveIndexGaps?(): Promise<import('./workshop-gaps.ts').LiveIndexGapsView>;
   /** F-150: the coordinator's solution order, read by the reorder job on the configured checkout. */
