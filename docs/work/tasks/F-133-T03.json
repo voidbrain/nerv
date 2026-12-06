@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "implemented",
+  "status": "closed",
   "privacy": "Neutral invented messages, devices and receipts only; no tokens, push endpoints, chat IDs or personal data in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
@@ -11,7 +11,8 @@
   "goal": "The channels guide and a copy-paste owner page describe the new order for briefs and update notices",
   "acceptance": [
     "docs/guides/channels-and-watches.md states which items go push first and which stay on Telegram",
-    "A section of docs/acceptance/f004-t06-phone-push-procedure.md (or its own page) gives F-133-T04 copy-paste commands with the expected result after each, and is F-133-T04's ownerLink"
+    "A section of docs/acceptance/f004-t06-phone-push-procedure.md (or its own page) gives F-133-T04 copy-paste commands with the expected result after each, and is F-133-T04's ownerLink",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #786 (CI run 45731342468); tests: test/angular.browser.mjs, test/dashboard-poll.test.ts, test/native-auth.test.ts, test/push-first-briefs.test.ts, test/push-first.test.ts, test/update-scheduler.test.ts"
   ],
   "dependsOn": [
     "F-133-T02"
@@ -31,8 +32,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: one guide paragraph and one procedure section. Not a measurement. 2026-11-26: implemented: channels guide paragraph and the F-133-T04 section of docs/acceptance/f004-t06-phone-push-procedure.md. Remaining: CI.",
-    "reviewed": "2026-11-26",
+    "basis": "Estimated 2026-11-26: one guide paragraph and one procedure section. Not a measurement. 2026-11-26: implemented: channels guide paragraph and the F-133-T04 section of docs/acceptance/f004-t06-phone-push-procedure.md. Remaining: CI. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5

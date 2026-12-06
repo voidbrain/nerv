@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Unranked work follows the solution area order",
   "goal": "The Workshop starts with the solution order, and the rest follows the areas",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The order's items come first in their order; work whose record the order does not list follows, by its area's place in the solution area order (coordinator:F-035, docs/solution-areas.json), untagged or unordered last, then repository and ID",
     "NERV reads area and areaRank from the work graph (misc and null from an older coordinator)",
-    "Owner 2026-12-03, option B (\"b\"), replacing design rule 1 (\"not ranked listed first\"); the expectation change in the rule 1 test is deliberate"
+    "Owner 2026-12-03, option B (\"b\"), replacing design rule 1 (\"not ranked listed first\"); the expectation change in the rule 1 test is deliberate",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #970 (CI run 47111898206); #974 (CI run 47128931722); tests: test/backlog-built-views.test.mjs, test/roadmap-status.test.mjs, test/work-graph.test.ts, test/workshop-order.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

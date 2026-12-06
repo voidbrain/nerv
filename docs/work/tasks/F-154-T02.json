@@ -4,13 +4,14 @@
   "parent": "F-154",
   "title": "Resolve each role to its own route at run time; state what the Consultant may send",
   "goal": "Misato and the Consultant call their own route and model; the Consultant on cloud sends only what its rule allows, written in the record and in the code comment",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test across config and runtime (models resolved per role, not from one shared cloud model); a failed route reports failure, no automatic fallback",
     "The Consultant on cloud gets the owner question and Misato's plan context only: no tool results marked private or local-only, no memory facts, no Grover data until F-156 lets the owner allow a category",
     "Local-only input still never leaves the machine (areas.md: never fall back to cloud for local-only input)",
     "Prompt caching on every cloud call: the stable prefix (Misato's instructions, tool index, rules) comes first and the volatile parts (time, request, context) after the last cache breakpoint; a test across the request builder and the usage record checks `usage.cache_read_input_tokens` > 0 on a repeated call (cached input costs about a tenth)",
-    "The per-model concurrency budget (src/model-budget.ts, default 2) is set per route: local models stay at 1-2, cloud models may run several sorties in parallel (e.g. 4-8), bounded by Anthropic rate limits and the F-156 budget; separate budgets let a cloud Consultant run alongside a local Misato (tested)"
+    "The per-model concurrency budget (src/model-budget.ts, default 2) is set per route: local models stay at 1-2, cloud models may run several sorties in parallel (e.g. 4-8), bounded by Anthropic rate limits and the F-156 budget; separate budgets let a cloud Consultant run alongside a local Misato (tested)",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #916 (CI run 46903051525); tests: test/combobox-popover.browser.mjs, test/model-catalogue.test.ts, test/model-cli-choice.test.ts, test/model-params.test.ts, test/model-roles.test.ts, test/model-routes-runtime.test.ts and more"
   ],
   "dependsOn": [
     "F-154-T01"
@@ -39,9 +40,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-27 from the planned code paths. No actual: a continuation session cannot tell when the step started.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the planned code paths. No actual: a continuation session cannot tell when the step started. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
