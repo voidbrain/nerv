@@ -15,7 +15,8 @@
     "Owner 2026-12-05 in chat: \"timeline, a main tab or a view tab?\" -> a Steps view (owner yes): Timeline is a view in the Steps tab, with the same search, filters, selection and task panel; the side column collapses on its own while it shows and one click brings it back. Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
   ],
   "dependsOn": [
-    "F-170-T01"
+    "F-170-T01",
+    "F-170-T08"
   ],
   "resources": [
     "src/**",
