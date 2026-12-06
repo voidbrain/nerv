@@ -1024,6 +1024,7 @@ export const methodSchemas = {
         },
       },
       agency: { type: 'object' },
+      agenda: { type: 'object' },
     },
     additionalProperties: false,
   },
