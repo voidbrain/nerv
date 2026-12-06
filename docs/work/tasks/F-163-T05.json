@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-163-T05",
+  "parent": "F-163",
+  "title": "Design: how the phone learns each base's dashboard address and checks it is up",
+  "goal": "F-163-T01 can be built without guessing a base's address or exposing a base",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-06 (queue 1 batch 11) when F-163-T01 was picked: the Kaji registry holds each base's Kaji line address (a Tailscale IP and port), not the address its dashboard is served at (config phone.url or the tailnet name over HTTPS), and the installed PWA lives on one origin, so another base is another origin with its own sign-in",
+    "A short design in docs/ answers: where the PWA reads the known bases' dashboard addresses (for example each base announcing its phone.url over the Kaji line, or a list in config), how it checks one is up without a credential (an unauthenticated health answer, its CORS rule, what it reveals), and that a switch is a navigation to that base's own origin and pairing; reviewed in a fresh context; F-163-T01 then names it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-163.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "distributed-contracts",
+    "privacy-review"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": []
+}
