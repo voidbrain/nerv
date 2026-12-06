@@ -10,6 +10,7 @@ import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
 import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
+import { WorkshopStatus } from '../workshop-status.ts';
 import { BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
@@ -57,7 +58,34 @@ const ACCENT_KEY = {
     <header class="dash-head">
       <a class="dash-brand" routerLink="/">NERV <span>{{ workshop ? t().wsBrand : t().dashBrand }}</span></a>
       <p class="feed" role="status">{{ feedLabel() }}</p>
+      @if (workshop && session.token()) {
+        <!-- F-169-T10: the Workshop's snapshot age, index screen and Refresh on the header line. -->
+        <p class="feed ws-status">
+          @if (status.screen(); as screen) {
+            <span data-testid="ws-age">{{
+              status.age() === null ? t().liNoSnapshot : t().wsAge + ': ' + status.age() + ' ' + t().liMinutes
+            }}</span>
+            ·
+            <a [href]="screen" target="_blank" rel="noopener" data-testid="ws-screen" [title]="t().liScreen">{{
+              t().wsScreen
+            }}</a>
+          }
+          <button
+            type="button"
+            class="ws-refresh"
+            data-testid="ws-refresh"
+            [attr.aria-label]="t().refresh"
+            [title]="t().refresh"
+            [disabled]="status.busy()"
+            (click)="status.refresh()"
+          >
+          </button>
+        </p>
+      }
       <nav [attr.aria-label]="t().dashViews">
+        @if (workshop) {
+          <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+        }
         <a routerLink="/">{{ t().simpleView }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
       </nav>
@@ -101,7 +129,6 @@ const ACCENT_KEY = {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        <p class="ws-bar"><a routerLink="/full" data-testid="ws-back">{{ t().wsBack }}</a></p>
         @if (!modules.loaded()) {
           <p class="meta" role="status">{{ t().modLoading }}</p>
         } @else if (modules.shown('coordinator')) {
@@ -241,18 +268,44 @@ const ACCENT_KEY = {
       margin: 0;
       font-size: 13px;
     }
+    /* The simple page's global nav rule puts 65 px above every nav; the header's sits on its line. */
     nav {
       display: flex;
       gap: 12px;
+      margin: 0;
     }
     nav a {
       color: inherit;
     }
-    .ws-bar {
-      margin: 0 0 12px;
+    /* F-169-T10: the Workshop's snapshot line and its Refresh icon button sit on the header line. */
+    .ws-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
-    .ws-bar a {
-      color: var(--accent);
+    .ws-status a {
+      color: inherit;
+    }
+    .ws-refresh {
+      padding: 2px 8px;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font-size: 14px;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    /* The glyphs are drawn, not read: the button and the link are named in words. */
+    .ws-refresh::before {
+      content: '↻' / '';
+    }
+    .ws-back::before {
+      content: '← ' / '';
+    }
+    :host(.ws) .dash-head {
+      gap: 8px 12px;
+      margin-bottom: 8px;
     }
     .theme {
       display: flex;
@@ -348,6 +401,7 @@ export class DashboardShell {
   protected readonly feed = inject(LiveFeed);
   protected readonly modules = inject(Modules);
   protected readonly theme = inject(ThemeService);
+  protected readonly status = inject(WorkshopStatus);
   protected readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly accents = Object.keys(ACCENTS) as Accent[];
