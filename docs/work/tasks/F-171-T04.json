@@ -4,7 +4,7 @@
   "parent": "F-171",
   "title": "Misato reads the agenda: a read tool for \"cosa c'è oggi?\"",
   "goal": "The owner asks Misato what is on today and gets the agenda",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split 2026-12-06 from F-171-T01 (queue 1 batch 9): the agenda data and GET /api/agenda landed there; Misato's executors run in another process than the tools process that reads the live index, so a read tool needs that path first",
     "A read tool (for example work.agenda) returns F-171-T01's agenda to Misato, Pattern Green, with its result shape checked; Misato answers \"cosa c'è oggi?\" / \"what's on today?\" from the result in the owner's language; Italian and English planner cases; tests with invented data"
