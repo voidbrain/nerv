@@ -7912,7 +7912,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who |
 |---|---|---|---|---|---|---|---|---|:---:|
-| 🟡 Medium | <a id="f-180-t01"></a>F-180-T01 — Design: two more periodic reviews: outside improvements and suitable models | 1.5 h | 0 h | 1.5 h | Planned | — | [F-180-T02](#f-180-t02) | workshop-and-planning | 🤖 |
+| 🟡 Medium | <a id="f-180-t01"></a>F-180-T01 — Design: two more periodic reviews: outside improvements and suitable models | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-180-T02](#f-180-t02) | workshop-and-planning | 🤖 |
 | 🟢 Small | <a id="f-180-t02"></a>F-180-T02 — Owner decision: yes or no on each proposed review | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-180-T01](#f-180-t01) | — | workshop-and-planning | ⏳ 🤔 |
 | 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h agent + 0.25 h owner | 0 of 2 completed | | | | |
 
@@ -7923,10 +7923,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1083](https://github.com/voidbrain/nerv/pull/1083) |
+| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1154](https://github.com/voidbrain/nerv/pull/1154) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
-| Reviewed | 2026-12-05 |
+| Reviewed | 2026-12-06 |
 
 </details>
 
