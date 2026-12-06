@@ -663,7 +663,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
-                  <!-- B-236: the wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
+                  <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
                   @if (startsShort(p.node) || slackShort(p.node)) {
                     <span class="wg-node-time" aria-hidden="true">
                       @if (startsShort(p.node); as s) {
@@ -1396,7 +1396,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       color: var(--accent);
       font-size: 12px;
     }
-    /* B-236: the wait and the slack on their own line under the title; each stays whole and wraps as a unit. */
+    /* The wait and the slack on their own line under the title; each stays whole and wraps as a unit. */
     .wg-node-time {
       display: flex;
       flex: 0 0 auto;

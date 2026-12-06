@@ -43,7 +43,7 @@ const underDialog = (html: string): string =>
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       @if (chain(); as c) {
-        <!-- F-169-T10: the longest chain and what it does not count yet, one muted sentence; a count lists its items. -->
+        <!-- The longest chain and what it does not count yet, one muted sentence; a count lists its items. -->
         <p class="meta chain" data-testid="li-summary-chain">
           {{ t().wgChainAll }}: {{ c.hours }} {{ t().wgHours }}@if (c.gaps.length) {, {{ t().wgNotCounting }}
             @for (g of c.gaps; track g.kind; let last = $last) {
@@ -422,7 +422,7 @@ const underDialog = (html: string): string =>
       font-size: 0.8rem;
       color: var(--muted);
     }
-    /* F-169-T10: the longest chain's sentence; each count is a small button that lists what it counts. */
+    /* The longest chain's sentence; each count is a small button that lists what it counts. */
     .chain {
       overflow-wrap: anywhere;
     }

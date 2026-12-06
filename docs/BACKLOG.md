@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 4 | 54 | 17 |
+| **This week** | 20 | 4 | 55 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 94 |
+| **Open** | 84 | 95 |
 | **Require Human 🧑** | 22 | 31 |
 
 ### Require Human 🧑
@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 656.25 h agent + 25 h owner across 553 open steps of 84 features and 91 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 656.75 h agent + 25 h owner across 554 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1969,6 +1969,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="b-240"></a>[🐞 B-240](#top)
+
+**CI's selected tests skip the "no backlog ID in shown text" guard when only web/src changes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-240-T01 — Selected tests run the no-backlog-ID guard for web/src and src changes (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-06 by queue 1 batch 7: #1132, #1133 and #1135 put backlog IDs in Angular style and template strings and merged green, yet `test/user-text-ids.test.ts` (B-102, B-158) failed on main: the validate job runs only the affected groups' tests (`tools/selected-tests.mjs`, `.harness.json` verification groups) and full-suite was skipped, so that guard never ran. Fixed on main by #1136. |
+| **Reproduce** | A PR that changes only `web/src/*.ts` and adds `/* B-999: x */` inside a component's `styles`: CI passes; `node --test test/user-text-ids.test.ts` fails. |
+| **Check** | B-240-T01: a change under `web/src` or `src` selects `test/user-text-ids.test.ts`; a test of the selection committed failing first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-240-t01"></a>B-240-T01 — Selected tests run the no-backlog-ID guard for web/src and src changes | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-240.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1136](https://github.com/voidbrain/nerv/pull/1136) (the main fix) |
+| Opened | 2026-12-06 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
 
 </details>
 
