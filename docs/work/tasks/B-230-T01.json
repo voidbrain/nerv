@@ -4,7 +4,7 @@
   "parent": "B-230",
   "title": "Kanban: steps to verify sit in the Available column",
   "goal": "Each step in the column its state says",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"kanban, to verify elements in the available col.\"",
     "With columns by State, an implemented step (to verify, F-164-T59) shows in a To verify column, never Available, unless Hide to verify hides it; the Kanban preset already does this (kanbanColumn)",

@@ -228,7 +228,8 @@ function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: rea
 export type MatrixRows = 'area' | 'project';
 export type MatrixCols = 'state' | 'kanban';
 export type KanbanColumn = 'planned' | 'progress' | 'pr' | 'verify' | 'done';
-const STATE_COLUMNS = ['available', 'locked', 'blocked', 'done'];
+// B-230: a step to verify (F-164-T59) has its own column by State too, never Available.
+const STATE_COLUMNS = ['available', 'verify', 'locked', 'blocked', 'done'];
 const KANBAN_COLUMNS: KanbanColumn[] = ['planned', 'progress', 'pr', 'verify', 'done'];
 const HEAD_W = 150;
 /** F-164-T73: the narrowest a Kanban card gets so that every column fits the window. */
@@ -268,7 +269,8 @@ export function layoutMatrix(
 ): WorkGraphLayout {
   const queue = queued(nodes, order);
   const rowOf = (n: WorkGraphNode) => (rows === 'project' ? n.repo : `${n.repo}:${n.area}`);
-  const colOf = (n: WorkGraphNode): string => (cols === 'kanban' ? kanbanColumn(n, running) : n.state);
+  const colOf = (n: WorkGraphNode): string =>
+    cols === 'kanban' ? kanbanColumn(n, running) : n.state !== 'done' && toVerify(n) ? 'verify' : n.state;
   const colKeys: string[] = cols === 'kanban' ? KANBAN_COLUMNS : STATE_COLUMNS;
   const rowKeys = [...new Set(queue.map(rowOf))];
   const cells = new Map<string, WorkGraphNode[]>();
