@@ -8,7 +8,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { adoptionEffect, readReviewTokens } from '../src/review-marks.ts';
+import { adoptionEffect } from '../src/review-marks.ts';
+import { readReviewTokens } from '../src/review-tokens.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 
