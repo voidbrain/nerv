@@ -64,7 +64,6 @@ export function nextActionOf(markdown: string): { day: string | null; text: stri
   const plain = line
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\*\*|__|`/g, '')
-    .replace(/<[^>]*>/g, '')
     .trim();
   const dated = /^(\d{4}-\d{2}-\d{2}):?\s+/.exec(plain);
   const rest = dated ? plain.slice(dated[0].length) : plain;
