@@ -10,7 +10,8 @@
     "The answer route appears only once Misato planned without an action",
     "With no sortie selected every route is on the map, conditional ones dashed and dimmed",
     "MAGI → Misato, Misato apartment → Misato and EVA Cage → Misato light when the sortie took them",
-    "Owner looks at a few live sorties (S-6AD9 among them)"
+    "Owner looks at a few live sorties (S-6AD9 among them)",
+    "2026-12-06, kept implemented (verify sweep): needs a visual check"
   ],
   "dependsOn": [],
   "resources": [

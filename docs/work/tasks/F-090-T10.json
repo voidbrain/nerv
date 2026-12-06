@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A bounded, read-only output stream per job (server-sent events) with secrets and tokens redacted; it survives a page reload and ends with the job; works on the phone",
-    "Read docs/STYLE-GUIDE.md first; tests for redaction and the bound"
+    "Read docs/STYLE-GUIDE.md first; tests for redaction and the bound",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "dependsOn": [
     "F-090-T07"

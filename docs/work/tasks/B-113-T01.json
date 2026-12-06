@@ -9,7 +9,8 @@
     "Failing tests first: a session survives a server restart; the file holds only hashes, mode 0600",
     "Rotating the admin token or revoking ends stored sessions, also after a restart",
     "After Update started the button stays busy until the new revision answers",
-    "Owner updates from the dashboard and stays signed in"
+    "Owner updates from the dashboard and stays signed in",
+    "2026-12-06, kept implemented (verify sweep): owner: updating from the dashboard and staying signed in is the owner's check on the live service"
   ],
   "dependsOn": [],
   "resources": [

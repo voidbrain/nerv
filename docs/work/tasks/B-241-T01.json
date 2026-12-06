@@ -10,7 +10,8 @@
     "Each compact filter (Project, Lane, Area, Goal) shows its name with its value, for example \"Project: All\" or a small name label inside the box; its accessible label is kept",
     "Italian and English; axe clean; at phone width (390 px) nothing scrolls sideways and the names stay readable",
     "A browser test committed failing first: each filter's visible text includes its name",
-    "2026-12-06, implemented: each Workshop filter sits in a .wg-filter box (--panel2, --border, --accent on focus) that shows its name as a muted prefix (aria-hidden; the field keeps its placeholder and aria-label) before the value, e.g. \"Project All\"; the boxes are 10 rem, so the search and the four filters still share one line at 1440 px, and wrap on the phone. Test committed failing first: test/workshop-top.browser.mjs (each filter shows its name as visible text, Italian and English; the existing one-line, axe and 390 px checks pass); test/workshop-filters.browser.mjs passes"
+    "2026-12-06, implemented: each Workshop filter sits in a .wg-filter box (--panel2, --border, --accent on focus) that shows its name as a muted prefix (aria-hidden; the field keeps its placeholder and aria-label) before the value, e.g. \"Project All\"; the boxes are 10 rem, so the search and the four filters still share one line at 1440 px, and wrap on the phone. Test committed failing first: test/workshop-top.browser.mjs (each filter shows its name as visible text, Italian and English; the existing one-line, axe and 390 px checks pass); test/workshop-filters.browser.mjs passes",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "resources": [
     "web/src/**",

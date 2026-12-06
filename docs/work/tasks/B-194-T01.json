@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A committed failing test first; the fix never edits that test to pass",
-    "A browser test checks the visible ghost and the drop indicator; axe stays clean in Simple and Eva, dark and light"
+    "A browser test checks the visible ghost and the drop indicator; axe stays clean in Simple and Eva, dark and light",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [
