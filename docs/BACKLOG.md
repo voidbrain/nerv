@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 4 | 55 | 17 |
+| **This week** | 20 | 4 | 56 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 95 |
+| **Open** | 84 | 96 |
 | **Require Human 🧑** | 22 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 657.75 h agent + 25.25 h owner across 555 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 658.25 h agent + 25.25 h owner across 556 open steps of 84 features and 93 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2013,6 +2013,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | [#1136](https://github.com/voidbrain/nerv/pull/1136) (the main fix); [#1140](https://github.com/voidbrain/nerv/pull/1140) |
+| Opened | 2026-12-06 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+### <a id="b-241"></a>[🐞 B-241](#top)
+
+**Workshop filters show only their value, so "All, All, All" does not say which filter is which**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-241-T01 — Each compact Workshop filter shows its name with its value (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat, with a screenshot of the Workshop filter row showing four pickers that read "All", "All", "All", "None (full graph)": "all, all, all. all what?". Since F-169-T10 (#1135) the Project, Lane, Area and Goal filters are compact pickers that show only their value once one is chosen, so no one can tell which is which. |
+| **Reproduce** | Open the Workshop Steps tab on a wide window: the four pickers after the search box read "All", "All", "All", "None (full graph)" with no visible name. |
+| **Check** | B-241-T01: each compact filter shows its name with its value; a browser test committed failing first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-241-t01"></a>B-241-T01 — Each compact Workshop filter shows its name with its value | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-241.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Pending; [#1162](https://github.com/voidbrain/nerv/pull/1162) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
