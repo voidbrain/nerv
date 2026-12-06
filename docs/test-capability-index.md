@@ -179,6 +179,8 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-system-flows@1.3.0 / bases](../evals/gauntlet/system-v1.json) | distributed-coordination | signed-bases, remote-idempotency, seat-delay, shadow-after-decision, lease-fencing, outbound-reconnect, approval-locks, signed-cancellation, legacy-quarantine, hostile-frames, connection-admission, proactive-dispatch-revalidation, quiet-remote-followups | system / regression | true / false | registered:bases / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / stress](../evals/gauntlet/system-v1.json) | ci-operations | bounded-queues, brain-stall, crash, parallel-writes, latency | system / regression | true / true | registered:stress / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, waiting-state, approval, topic-change, accessibility | system / regression | true / true | registered:browser / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-a](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-a / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-b](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-b / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / script-plans](../evals/gauntlet/system-v1.json) | security-permissions | script-plan-comparison, eva03-per-call-gate | system / regression | true / false | registered:script-plans / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / scheduling-reminders](../evals/gauntlet/system-v1.json) | scheduling-time | reminder-time-kinds, existing-reminder-fact-check | system / regression | true / false | registered:scheduling-reminders / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / memory-and-chronicle](../evals/gauntlet/system-v1.json) | conversation-memory | subject-memory, typo-tolerant-recall, grounded-persona, recorded-chronicle | system / regression | true / false | registered:memory-and-chronicle / posix-process-groups | Unmeasured |
@@ -205,7 +207,7 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - tools: 60 mapped cases
 - conversation-memory: 2 mapped cases
 - distributed-coordination: 3 mapped cases
-- ui-visual: 1 mapped cases
+- ui-visual: 3 mapped cases
 - security-permissions: 8 mapped cases
 - documents-data: 4 mapped cases
 - language-translation: 10 mapped cases

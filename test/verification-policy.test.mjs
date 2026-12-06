@@ -54,7 +54,7 @@ test('CI has PR and push-to-main triggers, manual/periodic selection and a full 
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /cancel-in-progress: true/);
   const marker = workflow.slice(workflow.indexOf('  full-suite:'));
-  assert.match(marker, /needs: \[plan, validate, windows, native-macos\]/);
+  assert.match(marker, /needs: \[plan, validate, browser-extended, windows, native-macos\]/);
   assert.match(marker, /if: always\(\) && needs.plan.outputs.full == 'true'/);
   for (const name of ['PLAN', 'VALIDATE', 'WINDOWS', 'NATIVE'])
     assert.ok(marker.includes('test "$' + name + '" = success'), name + ' must succeed');
