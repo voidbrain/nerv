@@ -111,12 +111,8 @@ for (const [language, words] of /** @type {const} */ ([
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${box('repo')} && !!${box('lane')} && !!${box('area')} && !!${box('goal')}`, 30000);
-        assert.equal(
-          await evaluate(
-            `document.querySelector('[data-testid="wg-filter-repo"]').closest('label').textContent.trim().startsWith(${JSON.stringify(words.project)})`,
-          ),
-          true,
-        );
+        // F-169-T10 (deliberate): the filter is named by its placeholder and accessible label, no label line.
+        assert.equal(await evaluate(`${box('repo')}.getAttribute('aria-label')`), words.project);
 
         // A project by its label, an area by its scope, a goal by its title.
         await evaluate(type('repo', 'Bravo'));

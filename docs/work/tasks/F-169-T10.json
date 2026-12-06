@@ -4,7 +4,7 @@
   "parent": "F-169",
   "title": "Workshop top: one header line, filters beside the search, the longest-chain line moves to Summary",
   "goal": "The steps view starts near the top of the window",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat, with a screenshot of the Workshop top: \"Snapshot age: 0 min · Open the index screen (on this machine) · Refresh can go in the header\"; \"16.75 h, not counting 22 records with no steps yet [22] what is this?\"; \"steps, your turn summary can go close to work across projects\"; \"search and filters can go one line\"; \"chart cannot start mid page\"",
     "Page header: one line holds NERV Workshop, Connected · live, snapshot age, the index-screen link, Refresh (icon button with a name), Simple view, Old dashboard and the language/theme/mode/colour pickers; \"Back to the dashboard\" joins that line; no empty lines above the panel",
@@ -12,7 +12,8 @@
     "On a wide window the search box, its scope chips and the Project, Lane, Area and Goal filters share one line (the filters as compact pickers with their name as placeholder and accessible label); on the phone they wrap",
     "Owner 2026-12-05 in chat, choosing where the longest-chain line goes: \"summary\". The longest-chain and records-with-no-steps lines leave the Workshop top and move into Summary as one muted sentence that says what it means, e.g. \"Longest chain 16.75 h · 22 records have no steps yet, so their time is not counted\", with the 22 as a link that lists them",
     "A browser test at 1440 px: the steps view starts within the top quarter of the window; at 390 px nothing scrolls sideways; Italian and English; axe clean; tests committed failing first",
-    "The view toolbar (Graph, Tree, Collapse all...) is F-164-T70, not this step"
+    "The view toolbar (Graph, Tree, Collapse all...) is F-164-T70, not this step",
+    "2026-12-06, implemented: on the Workshop page the header is one line (NERV Workshop, the connection, \"Snapshot: N min\", the index screen link, Refresh as a named ↻ button, ← Dashboard, Simple view, Old dashboard, the pickers; the old \"Back to the dashboard\" line is gone and the global nav margin no longer pushes it down); the card hands its snapshot and Refresh to the header through WorkshopStatus (web/src/workshop-status.ts); the tabs sit on the \"Work across projects\" title line; the four filters follow the search box and chips on one line as 9 rem pickers named by placeholder and aria-label (projected into the search), the status line under it, wrapping on the phone; the longest-chain table left the top and is one muted sentence first on Summary (\"Longest chain across all projects: 16.75 h, not counting [22] records with no steps yet: their time is not known yet, so the chain may be longer.\"), each count listing its items and a step opening the Steps tab's task panel. Tests committed failing first: test/workshop-top.browser.mjs (header one line, tabs on the title line, search and filters on one line, the steps view in the top quarter at 1440x900, nothing sideways at 390 px, axe; Italian and English) and, changed deliberately, workshop-chain, workshop-header, live-index, workshop-filters and work-graph browser tests. Assumption: \"the steps view\" is the steps component with its own toolbar (F-164-T70 owns the toolbar)"
   ],
   "resources": [
     "src/**",

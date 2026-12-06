@@ -73,17 +73,18 @@ for (const [language, name] of /** @type {const} */ ([
         assert.equal(await evaluate(`document.querySelector('#li-search-input').getAttribute('aria-label')`), name);
         assert.equal(await evaluate(`!!document.querySelector('label[for="li-search-input"]')`), false);
 
-        // At 1440 px the box, its chips and the main tabs share one line.
+        // At 1440 px the box and its chips share one line; F-169-T10 (deliberate) moved the main tabs to the panel's
+        // title line.
         const input = await evaluate(box('#li-search-input'));
         const chips = await evaluate(box('nerv-live-index-search .chips'));
-        const tabs = await evaluate(box('.view-tabs'));
         assert.ok(
           Math.abs(input.middle - chips.middle) <= 2,
           `box and chips on one line: ${JSON.stringify([input, chips])}`,
         );
-        assert.ok(
-          Math.abs(input.middle - tabs.middle) <= 2,
-          `box and tabs on one line: ${JSON.stringify([input, tabs])}`,
+        assert.equal(
+          await evaluate(`!!document.querySelector('.panel-head .view-tabs')`),
+          true,
+          'tabs on the title line',
         );
 
         // The steps view starts well above where it did.

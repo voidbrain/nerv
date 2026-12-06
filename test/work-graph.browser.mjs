@@ -763,7 +763,7 @@ test(
           mobile: false,
         });
         await closeIndex();
-        await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button').click()`);
+        await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
         await until(
           `(document.querySelector('[data-testid="wg-status"]')?.innerText || '').includes('not running')`,
           30000,

@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   signal,
@@ -11,6 +12,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { WorkshopStatus } from './workshop-status.ts';
 import { liveIndexCharts } from '../../src/live-index-charts.ts';
 import { areaTokens, chainGaps, type ChainGap, repoMark } from '../../src/workshop-cards.ts';
 import {
@@ -103,63 +105,81 @@ function readSideHidden(): boolean {
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
-      <span panel-meta class="meta">
-        @if (ready(); as r) {
-          {{ age() === null ? t().liNoSnapshot : t().liAge + ': ' + age() + ' ' + t().liMinutes }} ·
-          <a [href]="r.screen" target="_blank" rel="noopener">{{ t().liScreen }}</a> ·
-        }
-        <button type="button" (click)="refresh()" [disabled]="reading() || graphReading()">{{ t().refresh }}</button>
-      </span>
+      @if (page()) {
+        <!-- F-169-T10: on the Workshop page the tabs sit on the title line; the snapshot line is in the page header. -->
+        <div panel-meta class="view-tabs-wrap">
+          <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="tab() === 'graph'"
+              [attr.aria-selected]="tab() === 'graph'"
+              data-testid="li-tab-graph"
+              (click)="switchTab('graph')"
+            >
+              {{ eva() ? t().wgTabGraphEva : t().wgTabGraph }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="tab() === 'todo'"
+              [attr.aria-selected]="tab() === 'todo'"
+              data-testid="li-tab-todo"
+              (click)="switchTab('todo')"
+            >
+              {{ t().liTabTodo }} ({{ todoTotal() }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="tab() === 'order'"
+              [attr.aria-selected]="tab() === 'order'"
+              data-testid="li-tab-order"
+              (click)="switchTab('order')"
+            >
+              {{ t().liTabOrder }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="tab() === 'summary'"
+              [attr.aria-selected]="tab() === 'summary'"
+              data-testid="li-tab-summary"
+              (click)="switchTab('summary')"
+            >
+              {{ t().liTabSummary }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <span panel-meta class="meta">
+          @if (ready(); as r) {
+            {{ age() === null ? t().liNoSnapshot : t().liAge + ': ' + age() + ' ' + t().liMinutes }} ·
+            <a [href]="r.screen" target="_blank" rel="noopener">{{ t().liScreen }}</a> ·
+          }
+          <button type="button" (click)="refresh()" [disabled]="reading() || graphReading()">{{ t().refresh }}</button>
+        </span>
+      }
 
       @if (page()) {
       <div class="li-head">
-      <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)" />
-      <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'graph'"
-          [attr.aria-selected]="tab() === 'graph'"
-          data-testid="li-tab-graph"
-          (click)="switchTab('graph')"
-        >
-          {{ eva() ? t().wgTabGraphEva : t().wgTabGraph }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'todo'"
-          [attr.aria-selected]="tab() === 'todo'"
-          data-testid="li-tab-todo"
-          (click)="switchTab('todo')"
-        >
-          {{ t().liTabTodo }} ({{ todoTotal() }})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'order'"
-          [attr.aria-selected]="tab() === 'order'"
-          data-testid="li-tab-order"
-          (click)="switchTab('order')"
-        >
-          {{ t().liTabOrder }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'summary'"
-          [attr.aria-selected]="tab() === 'summary'"
-          data-testid="li-tab-summary"
-          (click)="switchTab('summary')"
-        >
-          {{ t().liTabSummary }}
-        </button>
-      </div>
+      <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)">
+      @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
+          <div class="wg-filters">
+            @let fo = filterOpts();
+            <bx-combobox data-testid="wg-filter-repo" [ariaLabel]="t().wgFilterRepo" [placeholder]="t().wgFilterRepo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
+            <bx-combobox data-testid="wg-filter-lane" [ariaLabel]="t().wgFilterLane" [placeholder]="t().wgFilterLane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
+            @if (gr.graph.facets.areas.length) {
+              <bx-combobox data-testid="wg-filter-area" [ariaLabel]="t().wgFilterArea" [placeholder]="t().wgFilterArea" [options]="fo.area" [value]="filterArea()" (valueChange)="setFilter('area', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
+            }
+            <bx-combobox data-testid="wg-filter-goal" [ariaLabel]="t().wgFilterGoal" [placeholder]="t().wgFilterGoal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
+          </div>
+      }
+      </nerv-live-index-search>
       </div>
 
       @if (tab() === 'graph' || tab() === 'todo') {
@@ -190,28 +210,6 @@ function readSideHidden(): boolean {
               }
             </p>
           }
-          <div class="wg-filters">
-            @let fo = filterOpts();
-            <label class="wg-field">
-              <span>{{ t().wgFilterRepo }}</span>
-              <bx-combobox data-testid="wg-filter-repo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-            </label>
-            <label class="wg-field">
-              <span>{{ t().wgFilterLane }}</span>
-              <bx-combobox data-testid="wg-filter-lane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-            </label>
-            @if (gr.graph.facets.areas.length) {
-              <label class="wg-field">
-                <span>{{ t().wgFilterArea }}</span>
-                <bx-combobox data-testid="wg-filter-area" [options]="fo.area" [value]="filterArea()" (valueChange)="setFilter('area', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-              </label>
-            }
-            <label class="wg-field">
-              <span>{{ t().wgFilterGoal }}</span>
-              <bx-combobox data-testid="wg-filter-goal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-            </label>
-          </div>
-
           @if (gr.graph.goal; as goal) {
             <p class="wg-goal-box" data-testid="wg-goal-summary">
               <strong>{{ t().wgGoalTime }} ({{ goal.target }}):</strong>
@@ -231,52 +229,6 @@ function readSideHidden(): boolean {
               }
             </p>
           }
-
-          <table class="wg-chain" data-testid="wg-chain">
-            <caption class="wg-sr">{{ t().wgChainCaption }}</caption>
-            <tbody>
-              <tr>
-                <th scope="row">{{ t().wgChainAll }}</th>
-                <td>
-                  {{ gr.graph.totalHours }} {{ t().wgHours }}{{ leftOut() ? ', ' + t().wgNotCounting + ' ' + leftOut() : '' }}
-                </td>
-              </tr>
-              @for (g of chainGapList(); track g.kind) {
-                <tr>
-                  <th scope="row">{{ gapWord(g.kind) }}</th>
-                  <td>
-                    <button
-                      type="button"
-                      class="wg-chain-count"
-                      data-testid="wg-chain-count"
-                      [attr.aria-expanded]="chainOpen() === g.kind"
-                      (click)="chainOpen.set(chainOpen() === g.kind ? '' : g.kind)"
-                    >
-                      {{ g.ids.length }}
-                    </button>
-                    @if (chainOpen() === g.kind) {
-                      <span class="wg-chain-items">
-                        @for (id of g.ids; track id) {
-                          @if (nodeIds().has(id)) {
-                            <button
-                              type="button"
-                              class="wg-chain-count"
-                              data-testid="wg-chain-item"
-                              (click)="workGraph()?.selectNode(id)"
-                            >
-                              {{ id }}
-                            </button>
-                          } @else {
-                            <span data-testid="wg-chain-item">{{ id }}</span>
-                          }
-                        }
-                      </span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
 
           <div class="wg-split" [class.side-hidden]="sideHidden()">
             <div class="wg-side">
@@ -346,6 +298,8 @@ function readSideHidden(): boolean {
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
           [charts]="charts()"
+          [chain]="chainView()"
+          (openStep)="openFromSummary($event)"
         />
       } @else {
         <div role="status" aria-live="polite" data-testid="li-order-status">
@@ -637,21 +591,16 @@ function readSideHidden(): boolean {
       opacity: 0.5;
       cursor: not-allowed;
     }
+    /* F-169-T10: the filters follow the search on its line as compact pickers, named by their placeholder. */
     .wg-filters {
+      flex: 0 1 auto;
       display: flex;
-      flex-wrap: wrap;
-      gap: var(--bx-space-1) var(--bx-space-3);
-      margin-bottom: var(--bx-space-1);
-    }
-    .wg-field {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2px;
-      font-size: 12px;
-      color: var(--muted);
+      gap: var(--bx-space-1) var(--bx-space-2);
       min-width: 0;
     }
-    .wg-field bx-combobox {
+    .wg-filters bx-combobox {
+      flex: 0 1 9rem;
+      min-width: 6rem;
       --bx-control-border: var(--border);
       --bx-control-fg: var(--text);
       --bx-control-bg: var(--panel2);
@@ -662,40 +611,6 @@ function readSideHidden(): boolean {
       --bx-listbox-active: var(--accent);
       font-size: var(--control-font, 13px);
     }
-    /* The longest chain and what it does not count yet: one small table, each row in words, counts open their list. */
-    .wg-chain {
-      border-collapse: collapse;
-      font-size: 13px;
-      color: var(--text);
-      margin: 4px 0;
-    }
-    .wg-chain th {
-      text-align: start;
-      font-weight: 400;
-      color: var(--muted);
-      padding: 2px 12px 2px 0;
-      vertical-align: top;
-    }
-    .wg-chain td {
-      padding: 2px 0;
-      overflow-wrap: anywhere;
-    }
-    .wg-chain-count {
-      font: inherit;
-      color: var(--accent);
-      background: none;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0 6px;
-      min-height: 24px;
-      cursor: pointer;
-    }
-    .wg-chain-items {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-inline-start: 6px;
-    }
     .wg-sr {
       position: absolute;
       width: 1px;
@@ -703,6 +618,15 @@ function readSideHidden(): boolean {
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+    @media (max-width: 640px) {
+      .wg-filters {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+      }
+      .wg-filters bx-combobox {
+        flex: 1 1 8rem;
+      }
     }
     .wg-goal-box {
       padding: 8px 10px;
@@ -913,8 +837,13 @@ export class LiveIndexCard implements OnInit {
     const g = this.graphReady()?.graph.gaps;
     return g ? chainGaps(g) : [];
   });
-  protected readonly chainOpen = signal('');
-  protected readonly nodeIds = computed(() => new Set(this.graphReady()?.graph.nodes.map((n) => n.id) ?? []));
+  /** F-169-T10: the longest chain and its gaps, said on the Summary tab. */
+  protected readonly chainView = computed(() => {
+    const gr = this.graphReady();
+    if (!gr) return null;
+    const gaps = this.chainGapList().map((g) => ({ ...g, words: this.gapWord(g.kind).toLowerCase() }));
+    return { hours: gr.graph.totalHours, gaps };
+  });
   protected gapWord(kind: ChainGap['kind']): string {
     const t = this.t();
     return { noSteps: t.wgGapNoSteps, noEstimate: t.wgGapNoEstimate, dangling: t.wgGapDangling, broken: t.wgGapBroken }[
@@ -1035,7 +964,33 @@ export class LiveIndexCard implements OnInit {
     );
   });
 
+  /** F-169-T10: a step picked on the Summary tab opens in the Steps tab's task panel once the graph is drawn. */
+  private readonly pendingOpen = signal('');
+  private readonly status = inject(WorkshopStatus);
+  protected openFromSummary(id: string): void {
+    this.pendingOpen.set(id);
+    this.switchTab('graph');
+  }
+
   constructor() {
+    effect(() => {
+      const id = this.pendingOpen();
+      const graph = this.workGraph();
+      if (id && graph) {
+        graph.selectNode(id);
+        this.pendingOpen.set('');
+      }
+    });
+    // F-169-T10: on the Workshop page the header shows the snapshot line and Refresh.
+    effect(() => {
+      const age = this.age();
+      const screen = this.ready()?.screen ?? null;
+      const busy = this.reading() || this.graphReading();
+      if (!this.page()) return;
+      this.status.age.set(age);
+      this.status.screen.set(screen);
+      this.status.busy.set(busy);
+    });
     void this.read();
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
@@ -1047,7 +1002,9 @@ export class LiveIndexCard implements OnInit {
 
   /** F-164-T30: the Workshop page opens on the Workshop tab; the dashboard card reads only the index's status. */
   ngOnInit(): void {
-    if (this.page()) this.switchTab('graph');
+    if (!this.page()) return;
+    this.switchTab('graph');
+    this.status.refresh = () => void this.refresh();
   }
 
   protected switchTab(next: 'graph' | 'todo' | 'order' | 'summary'): void {
