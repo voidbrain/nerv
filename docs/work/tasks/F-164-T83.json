@@ -9,7 +9,8 @@
     "Owner 2026-12-06 in chat: \"your turn. they went cards but dont need to occupy all the row. 3 or 4 per row?\"",
     "Assumption (cheap to undo, owner may change it): a grid of cards about 320 px wide, so 4 per row at 1440 px with the side column hidden, 3 with it open, 1 on the phone; the order stays most urgent first, row by row",
     "No horizontal scroll at 390 px; axe clean; browser test on the cards per row at 1440 px",
-    "2026-12-06, implemented: Now, Waiting and Blocked are grids of cards about 300 px wide (auto-fill), most urgent first row by row; 3 per row at 1440 px with the side column open, 4 hidden, 1 at 390 px with no sideways scroll; the hours stay on a card's first line (B-233). test/workshop-turn-cards.browser.mjs committed failing first (axe; in the CI browser suite); test/workshop-turn.browser.mjs unchanged and passing"
+    "2026-12-06, implemented: Now, Waiting and Blocked are grids of cards about 300 px wide (auto-fill), most urgent first row by row; 3 per row at 1440 px with the side column open, 4 hidden, 1 at 390 px with no sideways scroll; the hours stay on a card's first line (B-233). test/workshop-turn-cards.browser.mjs committed failing first (axe; in the CI browser suite); test/workshop-turn.browser.mjs unchanged and passing",
+    "2026-12-06, kept implemented (batch closing sweep): the owner judges the card size and the cards per row (taste)"
   ],
   "dependsOn": [
     "F-164-T76"
