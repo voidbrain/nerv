@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
+import { buildAgenda, mergedOn, pasteTexts, type Agenda } from './agenda.ts';
 import { nextActionOf } from './step-recap.ts';
-import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
+import type { RepoName } from './workshop-cards.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
 import { readRunwayAnswer, type LiveIndexRunwayView } from './workshop-runway.ts';
 import { readMergedAnswer, type LiveIndexMergedView } from './workshop-merged.ts';
@@ -351,7 +352,7 @@ export async function readLiveIndexGraph(
 
 /** F-171-T01: the agenda of the day, or why the work graph it is built from cannot be read. */
 export type AgendaView =
-  | { state: 'ready'; agenda: Agenda; snapshot: string | null; commands: string[] }
+  | { state: 'ready'; agenda: Agenda; snapshot: string | null; commands: string[]; repos: RepoName[] }
   | Exclude<LiveIndexGraphView, { state: 'ready' }>;
 
 /**
@@ -384,9 +385,16 @@ export async function readAgenda(
       merged = null;
     }
   }
+  const agenda = buildAgenda({ day: input.day, nodes: view.graph.nodes, merged, jobs: input.jobs });
+  // F-171-T02: each owner to-do's text to paste, from its task JSON; none when record_document is not granted
+  for (const s of agenda.todo.slice(0, 10)) {
+    const doc = await liveIndexRecordDocument(options, s.id);
+    if (!('reason' in doc) && doc.format === 'json') s.paste = pasteTexts(doc.text);
+  }
   return {
     state: 'ready',
-    agenda: buildAgenda({ day: input.day, nodes: view.graph.nodes, merged, jobs: input.jobs }),
+    agenda,
+    repos: view.graph.repos,
     snapshot: view.snapshot,
     commands: grant ? [] : [`nerv tools grant ${LIVE_INDEX_SERVER}/work_stats`],
   };
