@@ -88,6 +88,9 @@ export const underDialog = (html: string): string =>
         }
         @case ('failed') {
           <p class="warn">{{ t().liFailed }} {{ reason() }}</p>
+          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('health')">
+            {{ t().smTryAgain }}
+          </button>
         }
       }
       @if (view()?.state === 'ready') {
@@ -129,6 +132,7 @@ export const underDialog = (html: string): string =>
           <bx-stacked-bar-chart
             [label]="t().liChartSteps"
             [categories]="c.repos"
+            [categoryIcons]="c.icons"
             [series]="c.steps"
             [emptyText]="t().liChartEmpty"
             [tableLabel]="t().liChartTable"
@@ -173,6 +177,9 @@ export const underDialog = (html: string): string =>
                 }
                 @case ('failed') {
                   <p class="warn">{{ t().liFailed }} {{ mergedReason() }}</p>
+          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('merged')">
+            {{ t().smTryAgain }}
+          </button>
                 }
               }
             }
@@ -283,6 +290,9 @@ export const underDialog = (html: string): string =>
           }
           @case ('failed') {
             <p class="warn">{{ t().liFailed }} {{ gapReason() }}</p>
+          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('gaps')">
+            {{ t().smTryAgain }}
+          </button>
           }
           @case ('ready') {
             @if (gapRows().length) {
@@ -413,6 +423,10 @@ export const underDialog = (html: string): string =>
       --bx-chart-border: var(--border);
       --bx-disclosure-fg: var(--text);
       --bx-control-fg: var(--text);
+    }
+    /* A project's icon under a column: the chart gives it no colour, so the page text colour (emoji keep their own). */
+    .charts ::ng-deep svg text.icon {
+      fill: var(--text);
     }
     .chart-prs h3 {
       margin: 0;
@@ -634,11 +648,14 @@ export class SummaryPanel {
   } | null>(null);
   /** F-169-T10: a counted step picked here opens in the Steps tab's task panel. */
   readonly openStep = output<string>();
+  /** B-243: a card whose read failed asks the card to read it again. */
+  readonly retry = output<'health' | 'merged' | 'gaps'>();
   protected readonly chainOpen = signal('');
   protected readonly nodeIds = computed(() => new Set(this.nodes().map((n) => n.id)));
   readonly charts = input<{
     records: DonutChartSlice[];
     repos: string[];
+    icons: Record<string, string>;
     steps: StackedBarSeries[];
     hours: SunburstNode | null;
   } | null>(null);

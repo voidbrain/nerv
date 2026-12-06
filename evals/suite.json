@@ -143,7 +143,8 @@
         "test/language-control.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/health-diagnostics.browser.mjs",
-        "test/workshop-done-area.browser.mjs"
+        "test/workshop-done-area.browser.mjs",
+        "test/summary-retry.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
