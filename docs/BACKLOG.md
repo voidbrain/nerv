@@ -6679,7 +6679,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🔴 Large | 7.25 h agent + 0.25 h owner | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-151-T03, the Eva prompt from the approved voice.
+💻 **→** Next: F-151-T04, store the entry and its writer.
 
 | | |
 |---|---|
@@ -6692,7 +6692,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-151-t01"></a>F-151-T01 — Draft Fuyutsuki's voice and sample entries | 1 h | 0 h | 1 h | Planned | — | — | assistant-skills | 🤖 | [PR #858](https://github.com/voidbrain/nerv/pull/858) |
-| 🟡 Medium | <a id="f-151-t03"></a>F-151-T03 — Failing test, then Fuyutsuki writes the Eva entry with the model, gated and with fallback | 1.75 h | 0 h | 1.75 h | Planned | — | [F-151-T04](#f-151-t04), [F-151-T06](#f-151-t06) | assistant-skills | 🤖 | [PR #858](https://github.com/voidbrain/nerv/pull/858) |
+| 🟡 Medium | <a id="f-151-t03"></a>F-151-T03 — Failing test, then Fuyutsuki writes the Eva entry with the model, gated and with fallback | 1.75 h | 0 h | 1.75 h | Implemented; verification pending | — | [F-151-T04](#f-151-t04), [F-151-T06](#f-151-t06) | assistant-skills | 🤖 | [PR #858](https://github.com/voidbrain/nerv/pull/858) |
 | 🟡 Medium | <a id="f-151-t04"></a>F-151-T04 — Store each Eva entry once per day with its writer | 1.25 h | 0 h | 1.25 h | Planned | [F-151-T03](#f-151-t03) | [F-151-T05](#f-151-t05), [F-151-T07](#f-151-t07) | assistant-skills | ⏳ 🤖 | [PR #858](https://github.com/voidbrain/nerv/pull/858) |
 | 🟡 Medium | <a id="f-151-t05"></a>F-151-T05 — Schedule the writing in the night window, never beside another model run | 1.5 h | 0 h | 1.5 h | Planned | [F-151-T04](#f-151-t04) | [F-151-T08](#f-151-t08) | assistant-skills | ⏳ 🤖 | [PR #858](https://github.com/voidbrain/nerv/pull/858) |
 | 🟢 Small | <a id="f-151-t06"></a>F-151-T06 — Gauntlet cases for grounding, Italian and English | 1 h | 0 h | 1 h | Planned | [F-151-T03](#f-151-t03) | [F-151-T08](#f-151-t08) | assistant-skills | ⏳ 🤖 | [PR #858](https://github.com/voidbrain/nerv/pull/858) |
@@ -6715,7 +6715,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-151-T01: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T02: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T03: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T04: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T05: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T06: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T07: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T08: [PR #858](https://github.com/voidbrain/nerv/pull/858). Plan: [#858](https://github.com/voidbrain/nerv/pull/858); [#938](https://github.com/voidbrain/nerv/pull/938) |
+| PR / evidence | Steps: F-151-T01: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T02: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T03: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T04: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T05: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T06: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T07: [PR #858](https://github.com/voidbrain/nerv/pull/858) · F-151-T08: [PR #858](https://github.com/voidbrain/nerv/pull/858). Plan: [#858](https://github.com/voidbrain/nerv/pull/858); [#938](https://github.com/voidbrain/nerv/pull/938); [#1204](https://github.com/voidbrain/nerv/pull/1204) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |

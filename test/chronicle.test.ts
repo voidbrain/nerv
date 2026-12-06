@@ -11,6 +11,7 @@ import { Registry, canonical, createRootKey, signRecord, unlockRootKey, type Reg
 import {
   CHRONICLER_PILOT,
   chronicleDays,
+  buildEvaChroniclePrompt,
   composeChronicle,
   composeEvaChronicle,
   gatherMilestones,
@@ -232,7 +233,143 @@ test('F-054-T02: Chronicler pilot is writer-only Proto and its Eva retelling is 
   );
   assert.equal(rejected.grounded, true);
   assert.equal(rejected.fallback, true);
-  assert.equal(rejected.text, composeEvaChronicle([day], 'en'));
+  assert.ok(rejected.text.startsWith(composeEvaChronicle([day], 'en')), 'fallback keeps the template entry');
+  assert.match(rejected.text, /Template entry/, 'and says quietly that it is the template');
+});
+
+test("F-151-T03: the Eva prompt carries the approved C voice, its hard limits, the language and the day's facts", () => {
+  const day = {
+    day: '2030-01-02',
+    milestones: [
+      m('2030-01-02T09:00:00Z', 'base.enrolled', 'Tabgha', 'NERV-02', 'registry:a1b2c3d4'),
+      m('2030-01-02T10:00:00Z', 'remote.first', 'Tabgha', 'reminders.add', 'S-BBBB'),
+    ],
+  };
+  const prompt = buildEvaChroniclePrompt(day, 'en');
+  assert.match(prompt, /Fuyutsuki/);
+  assert.match(prompt, /deputy commander/i, "Fuyutsuki keeps the day's log as deputy commander");
+  assert.match(prompt, /organisation|organization/i, 'the agency is the organisation');
+  assert.match(prompt, /installations?/i, 'bases are installations');
+  assert.match(prompt, /drill/i, 'a test run is a drill');
+  assert.match(prompt, /night shift/i, 'an outage is an incident on the night shift');
+  assert.match(prompt, /dry/i, 'register C: one dry line');
+  assert.match(prompt, /two to four sentences/i, 'length per day plus an optional closing line');
+  assert.match(prompt, /exactly as recorded/i, 'every recorded source appears written exactly as recorded');
+  assert.match(prompt, /\[registry:/, 'sources are shown as recorded, in square brackets');
+  assert.match(prompt, /does not record/i, "nothing outside the day's facts may be named");
+  assert.match(prompt, /script or dialogue/i, 'no quoting or reproduction of any existing script or dialogue');
+  assert.match(prompt, /translated word for word/i, 'written natively, never translated word for word');
+  assert.match(prompt, /cold technical/i, 'no field names, no bare lists, no cold technical tone');
+  assert.match(prompt, /English/, 'the requested language is named');
+  assert.ok(prompt.includes(JSON.stringify(day.milestones)), "the day's milestones JSON is the facts");
+  assert.ok(prompt.includes('2030-01-02') && prompt.includes('NERV-02') && prompt.includes('S-BBBB'));
+
+  const it = buildEvaChroniclePrompt(day, 'it');
+  assert.match(it, /Italian/, 'the builder is language-aware');
+  assert.ok(it.includes(JSON.stringify(day.milestones)));
+});
+
+test('F-151-T03: a grounded model reply is returned as written; verifier failure, model error or no usable reply falls back to the template, labelled, in the entry language', async () => {
+  const day = {
+    day: '2030-01-02',
+    milestones: [m('2030-01-02T09:00:00Z', 'base.enrolled', 'Tabgha', 'NERV-02', 'registry:a1b2c3d4')],
+  };
+  const voice =
+    '2030-01-02. The installation at Tabgha was brought into the fold, papers signed [registry:a1b2c3d4]. Someone had remembered to leave the gates unlocked. Noted. Filed.';
+  const ok = await retellChronicleDayWithPilot(day, async () => `  ${voice}\n\n`, 'en');
+  assert.equal(ok.grounded, true);
+  assert.equal(ok.fallback, false);
+  assert.equal(ok.text, voice, 'a passing reply is returned verbatim (trimmed), not rewritten');
+
+  const missing = await retellChronicleDayWithPilot(
+    day,
+    async () => 'A quiet day at the installation, gates left open.',
+    'en',
+  );
+  assert.equal(missing.fallback, true, 'a reply omitting a recorded source fails the gate');
+  assert.ok(missing.text.startsWith(composeEvaChronicle([day], 'en')));
+  assert.ok(
+    missing.text.endsWith('\n\n(Template entry: not written by the local model.)'),
+    'the entry says so quietly',
+  );
+
+  const threw = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      throw new Error('model unavailable');
+    },
+    'it',
+  );
+  assert.equal(threw.fallback, true);
+  assert.ok(threw.text.startsWith(composeEvaChronicle([day], 'it')));
+  assert.ok(
+    threw.text.endsWith('\n\n(Voce dal template: non scritta dal modello locale.)'),
+    'labelled in the entry language',
+  );
+
+  // Empty reply retries once then falls back to the labelled template (at most 2 calls).
+  let emptyCalls = 0;
+  const empty = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      emptyCalls++;
+      return '   ';
+    },
+    'en',
+  );
+  assert.equal(emptyCalls, 2, 'at most one retry before falling back');
+  assert.equal(empty.fallback, true);
+
+  // First draft omits a source; the single retry fixes it and succeeds.
+  let retryCalls = 0;
+  const retried = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      retryCalls++;
+      return retryCalls === 1 ? 'Tabgha joined quietly.' : voice;
+    },
+    'en',
+    { model: 'gemma4:26b' },
+  );
+  assert.equal(retryCalls, 2);
+  assert.equal(retried.fallback, false);
+  assert.equal(retried.text, voice);
+  assert.equal(retried.writer, 'gemma4:26b');
+
+  // Primary model fails to load -> configured fallback model succeeds.
+  const viaFallback = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      throw new Error('primary model failed to load');
+    },
+    'en',
+    {
+      model: 'gemma4:26b',
+      fallbackModelName: 'gemma4:12b',
+      fallbackModel: async () => voice,
+    },
+  );
+  assert.equal(viaFallback.fallback, false);
+  assert.equal(viaFallback.text, voice);
+  assert.equal(viaFallback.writer, 'gemma4:12b');
+
+  // Both primary and fallback models fail -> labelled template with writer = 'template'.
+  const bothFailed = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      throw new Error('primary down');
+    },
+    'en',
+    {
+      model: 'gemma4:26b',
+      fallbackModelName: 'gemma4:12b',
+      fallbackModel: async () => {
+        throw new Error('fallback down');
+      },
+    },
+  );
+  assert.equal(bothFailed.fallback, true);
+  assert.equal(bothFailed.writer, 'template');
 });
 
 test('F-054-T03: morning brief includes optional chronicle line in en/it and omits it when absent', () => {
