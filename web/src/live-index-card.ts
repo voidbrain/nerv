@@ -912,6 +912,10 @@ export class LiveIndexCard implements OnInit {
       records: c.records.map((r) => ({ label: word[r.state], value: r.value, tone: STATE_TONE[r.state] })),
       // B-212: each project by the name the coordinator serves, not its repository ID.
       repos: c.repos.map((id) => repoMark(gr.graph.repos, id).name),
+      // F-149-T05: each project's icon under its column, its name on hover; one without an icon keeps its name.
+      icons: Object.fromEntries(
+        gr.graph.repos.filter((r) => r.emoji).map((r) => [repoMark(gr.graph.repos, r.id).name, r.emoji as string]),
+      ),
       steps: c.steps.map((s) => ({ name: word[s.state], values: s.values, tone: STATE_TONE[s.state] })),
       hours: hoursLeftTree(gr.graph.nodes, {
         solution: t.liChartSolution,
