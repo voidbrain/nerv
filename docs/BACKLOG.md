@@ -1066,7 +1066,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | [F-164-T82](#f-164-t82) | 🤖 | — | — |
 
-💻 **→** Next: B-233-T01 — Your turn: hours readable in full, area shown by name (Planned).
+💻 **→** Next: B-233-T01 — Your turn: hours readable in full, area shown by name (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1078,7 +1078,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
 |---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-233-t01"></a>B-233-T01 — Your turn: hours readable in full, area shown by name | 0.5 h | 0 h | 0.5 h | Planned | — | [F-164-T82](#f-164-t82) | workshop-and-planning |
+| 🟢 Small | <a id="b-233-t01"></a>B-233-T01 — Your turn: hours readable in full, area shown by name | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | — | [F-164-T82](#f-164-t82) | workshop-and-planning |
 | 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | | |
 
 <details>
@@ -1088,7 +1088,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner screenshot in chat 2026-12-05; [#1121](https://github.com/voidbrain/nerv/pull/1121) |
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1121](https://github.com/voidbrain/nerv/pull/1121); [#1130](https://github.com/voidbrain/nerv/pull/1130) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
