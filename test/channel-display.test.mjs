@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
+import './fixtures/dashboard-dates.mjs';
 const source = readFileSync('web/public/dashboard/live.js', 'utf8');
 const code = source.slice(source.indexOf('  function channelLine'), source.indexOf('  window.renderBases ='));
 const esc = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

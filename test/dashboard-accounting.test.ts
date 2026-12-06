@@ -7,6 +7,7 @@ import { Store } from '../src/store.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { authorize } from '../src/rpc.ts';
+import './fixtures/dashboard-dates.mjs';
 const source = readFileSync('web/public/dashboard/live.js', 'utf8');
 const viewSource = source.slice(source.indexOf('  function usageView('), source.indexOf('  window.renderBudget'));
 const usageView = new Function('esc', viewSource + '\nreturn usageView;')((s: unknown) =>
