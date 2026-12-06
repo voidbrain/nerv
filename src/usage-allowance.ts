@@ -73,7 +73,7 @@ export function readAllowances(store: string): AllowanceSnapshot[] {
   const newest = new Map<string, AllowanceSnapshot>();
   for (const name of readdirSync(dir)) {
     if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
-    let snap: AllowanceSnapshot | null = null;
+    let snap: AllowanceSnapshot | null;
     try {
       snap = readSnapshot(JSON.parse(readFileSync(join(dir, name), 'utf8')));
     } catch {
