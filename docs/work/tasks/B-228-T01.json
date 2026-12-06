@@ -4,7 +4,7 @@
   "parent": "B-228",
   "title": "Summary Launch says it is proposing, and a refusal says it was not proposed",
   "goal": "The Launch words say what happened",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Agent check F-166-T04, 2026-12-05: Launch showed \"Reading the work graph…\" while proposing and \"The index could not be read: Repository \\\"hobo\\\" is not in codingRepos …\" when the gate refused it",
     "While the proposal is made the word reads like \"Proposing…\" / \"Proposta in corso…\"; a refusal reads like \"Not proposed: <reason>\" / \"Non proposto: <motivo>\" (the wording of F-169-T07's New record); the success line stays",
