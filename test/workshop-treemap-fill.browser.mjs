@@ -104,17 +104,17 @@ for (const mode of /** @type {const} */ (['dark', 'light'])) {
             10000,
           );
 
-          // The top level: each project filled with its colour; NERV is purple.
+          // The top level: each project filled with its colour; NERV is orange (owner 2026-12-06).
           const top = await evaluate(fills('project'));
           const behind = await evaluate(panel);
           assert.deepEqual(
             top.map(([key, colour]) => [key, colour]),
             [
               ['beta', top[0][1]],
-              ['nerv', 'var(--eva01)'],
+              ['nerv', 'var(--orange)'],
             ],
           );
-          assert.ok(top[0][1] && top[0][1] !== 'var(--eva01)', 'Beta has a colour of its own');
+          assert.ok(top[0][1] && top[0][1] !== 'var(--orange)', 'Beta has a colour of its own');
           for (const [key, , bg] of top) assert.notEqual(bg, behind, `${key} is filled`);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the filled projects');
