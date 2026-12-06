@@ -6964,8 +6964,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-171-t01"></a>F-171-T01 — Agenda data: today's to-dos, done, in progress, next | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-171-T02](#f-171-t02), [F-171-T04](#f-171-t04) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
+| 🟡 Medium | <a id="f-171-t02"></a>F-171-T02 — Agenda view on the dashboard and the phone | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [F-171-T01](#f-171-t01) | [F-171-T03](#f-171-t03) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
 | 🟡 Medium | <a id="f-171-t04"></a>F-171-T04 — Misato reads the agenda: a read tool for "cosa c'è oggi?" | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [F-171-T01](#f-171-t01) | — | workshop-and-planning | — |
-| 🟡 Medium | <a id="f-171-t02"></a>F-171-T02 — Agenda view on the dashboard and the phone | 1.5 h | 0 h | 1.5 h | Planned | [F-171-T01](#f-171-t01) | [F-171-T03](#f-171-t03) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
 | 🟢 Small | <a id="f-171-t03"></a>F-171-T03 — Owner: use the agenda for a morning | — | 0 h | 0.25 h owner | Planned | [F-171-T02](#f-171-t02) | — | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
 | 🔴 Large | **Total** | 5 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 5 h agent + 0.25 h owner | 0 of 4 completed | | | | |
 
@@ -6976,7 +6976,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-171-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1152](https://github.com/voidbrain/nerv/pull/1152); [#1169](https://github.com/voidbrain/nerv/pull/1169) |
+| PR / evidence | Steps: F-171-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1152](https://github.com/voidbrain/nerv/pull/1152); [#1168](https://github.com/voidbrain/nerv/pull/1168); [#1169](https://github.com/voidbrain/nerv/pull/1169) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
