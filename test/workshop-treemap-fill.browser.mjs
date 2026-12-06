@@ -119,6 +119,16 @@ for (const mode of /** @type {const} */ (['dark', 'light'])) {
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the filled projects');
 
+          // Size by Hours (the default: Beta's 4 h outweigh NERV's 2 + 2) or Steps (NERV's two outweigh Beta's one).
+          const share = `(() => { const size = (k) => ${heads('project')}.filter((h) => h.dataset.key === k).map((h) => h.offsetWidth * h.offsetHeight)[0]; return size('nerv') / size('beta'); })()`;
+          assert.equal(await evaluate(`document.querySelector('[data-testid="wg-tm-size"]').value`), 'hours');
+          assert.ok((await evaluate(share)) < 1.2, 'by hours NERV is about as large as Beta');
+          await evaluate(
+            `(() => { const s = document.querySelector('[data-testid="wg-tm-size"]'); s.value = 'steps'; s.dispatchEvent(new Event('change')); })()`,
+          );
+          await until(`${share} > 1.5`, 5000);
+          assert.equal(JSON.parse(await evaluate(`localStorage.getItem('nerv.workshop.layout')`)).size, 'steps');
+
           // Inside NERV: each area box in its own colour, the Areas panel's swatch.
           await evaluate(`${heads('project')}.find((h) => h.dataset.key === 'nerv').click()`);
           await until(`${heads('area')}.length === 2`, 10000);
