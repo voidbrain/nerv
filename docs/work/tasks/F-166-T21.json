@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-166-T21",
+  "parent": "F-166",
+  "title": "Measure tokens per session for an accepted review result",
+  "goal": "Show whether an accepted improvement lowered token use",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-06 building F-166-T12: the Tokens per session measure reads \"cannot be measured\" because this Mac's work-usage store holds no token events: events/ is empty and every job file says coverage unavailable",
+    "When the store records token counts per job (the harness work-usage import), NERV reads them privately (never in git, never sent) and compares the average tokens per review job of that repository before and after the accepted run: fewer worked, same no change, more worse, with the numbers",
+    "Italian and English; a test committed failing first with an invented store in a throwaway folder"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h",
+    "basis": "A reader of the store plus the comparison beside the findings and skill measures of F-166-T12.",
+    "reviewed": "2026-12-06",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "F-166-T12"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}
