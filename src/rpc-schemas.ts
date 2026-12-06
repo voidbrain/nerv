@@ -581,6 +581,7 @@ export const methodSchemas = {
       status: { enum: ['done', 'failed'] },
       reply: { type: 'string', minLength: 1, maxLength: 4000 },
       durationMs: { type: 'number', minimum: 0 },
+      model: { type: 'string', minLength: 1, maxLength: 200 },
     },
     additionalProperties: false,
   },

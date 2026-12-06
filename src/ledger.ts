@@ -21,7 +21,7 @@ import {
   type Verdict,
 } from './policy.ts';
 import type { Step } from './misato.ts';
-import { type RoleTimingStats, type SortieTiming } from './timing.ts';
+import { type ModelRound, type RoleTimingStats, type SortieTiming } from './timing.ts';
 import {
   EVENT_SCHEMA_VERSION,
   encodePayload,
@@ -667,7 +667,9 @@ export class Ledger {
   sorties(limit = 20, before?: string, q?: string): SortieSummary[] {
     return this.queries.sorties(limit, before, q);
   }
-  sortie(id: string): (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[] }) | undefined {
+  sortie(
+    id: string,
+  ): (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | undefined {
     return this.queries.sortie(id);
   }
   timingSummary(since: string): RoleTimingStats[] {
@@ -743,13 +745,17 @@ export class Ledger {
     return { count: rows.length, sorties: rows.slice(0, 5).map(({ id, title }) => ({ id, title })), proposal };
   }
   /** Misato's reply to the owner, kept with the sortie it answers. */
-  reply(sortieId: string, text: string, now = new Date(), durationMs?: number): void {
+  reply(sortieId: string, text: string, now = new Date(), durationMs?: number, model?: string): void {
     this.tx(() =>
       this.event(
         sortieId,
         null,
         'misato.reply',
-        { text: text.slice(0, 4000), ...(durationMs !== undefined ? { durationMs } : {}) },
+        {
+          text: text.slice(0, 4000),
+          ...(durationMs !== undefined ? { durationMs } : {}),
+          ...(model ? { model: model.slice(0, 200) } : {}),
+        },
         now,
       ),
     );
