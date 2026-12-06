@@ -83,12 +83,24 @@ describe('F-164-T29 matrix', () => {
     );
     assert.deepEqual(
       m.heads.filter((h) => h.kind === 'col').map((h) => h.key),
-      ['available', 'locked', 'blocked', 'done'],
+      // B-230 added the To verify column to the columns by State (deliberate: owner 2026-12-05).
+      ['available', 'verify', 'locked', 'blocked', 'done'],
     );
     const two = layoutMatrix([A1, { ...A2, state: 'available' as const }], [], ORDER, 'area', 'state', RUNNING);
     const [p, q] = two.nodes;
     assert.equal(p!.x, q!.x);
     assert.ok(q!.y >= p!.y + p!.height);
+  });
+});
+
+describe('B-230 columns by State', () => {
+  it('puts an implemented step (to verify) in the To verify column, never Available', () => {
+    const V = node('alpha:F-001-T03', { status: 'implemented' });
+    const m = layoutMatrix([A1, V], [], ['alpha:F-001-T01', 'alpha:F-001-T03'], 'area', 'state', RUNNING);
+    const col = (key: string) => m.heads.find((h) => h.kind === 'col' && h.key === key)!;
+    const at = (id: string) => m.nodes.find((p) => p.node.id === id)!;
+    assert.equal(at('alpha:F-001-T03').x, col('verify').x);
+    assert.equal(at('alpha:F-001-T01').x, col('available').x);
   });
 });
 
