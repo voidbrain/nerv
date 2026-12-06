@@ -4,10 +4,11 @@
   "parent": "F-159",
   "title": "Owner guide and documentation for modules",
   "goal": "A copy-paste guide for the owner check and the CLI help and guides naming modules",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "docs/acceptance page: turn Grover off, ask \"quali piante ho?\" (no Grover tool), turn it on, ask again (works, no re-granting), with the expected result after each step",
-    "CLI help lists `modules`; the tools guide says remove differs from off"
+    "CLI help lists `modules`; the tools guide says remove differs from off",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #885 (CI run 46015238612); tests: test/modules.browser.mjs, test/modules.test.ts"
   ],
   "dependsOn": [
     "F-159-T03"
@@ -35,9 +36,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Implemented 2026-11-27 test first; actual is elapsed agent time to the PR.",
-    "reviewed": "2026-11-27",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Implemented 2026-11-27 test first; actual is elapsed agent time to the PR. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
