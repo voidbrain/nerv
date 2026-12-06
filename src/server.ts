@@ -18,7 +18,8 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { NativeAuth } from './native-auth.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
-import { resolve, sep, extname } from 'node:path';
+import { join, resolve, sep, extname } from 'node:path';
+import { homedir } from 'node:os';
 import type { StoreApi } from './runtime.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
@@ -44,6 +45,7 @@ import { COMMAND_CATALOG } from './chat-command.ts';
 import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
+import { readAllowances, usageView } from './usage-allowance.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -119,6 +121,8 @@ export function makeServer(
     phoneBase?: PhoneBase;
     /** Health sampling interval (F-103-T01 default 60 s); tests shorten it. */
     healthSampleIntervalMs?: number;
+    /** F-170-T06: the harness work-usage store whose allowance snapshots feed the header's usage rings. */
+    usageStore?: string;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -674,6 +678,21 @@ export function makeServer(
         if (req.method === 'GET') reply(200, { decisions: decisions.list() });
         else if (req.method === 'PUT') reply(200, { decision: decisions.decline(await body(req, 4000)) });
         else reply(405, { error: 'Method not allowed.' });
+      } else if (req.method === 'GET' && path === '/api/usage') {
+        // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
+        if (url.search) throw new Error('Unknown usage query.');
+        const usageStore =
+          options.usageStore ??
+          process.env.NERV_WORK_USAGE_STORE ??
+          join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
+        let snapshots;
+        try {
+          snapshots = readAllowances(usageStore);
+        } catch {
+          reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
+          return;
+        }
+        reply(200, usageView(snapshots, Date.now()));
       } else if (req.method === 'GET' && path === '/api/agenda') {
         // F-171-T01: the agenda of the day.
         if (url.search) throw new Error('Unknown agenda query.');
