@@ -4,7 +4,7 @@
   "parent": "F-129",
   "title": "Show model thinking rows in the dashboard sortie view",
   "goal": "The sortie view shows \"Misato thinking (model) · 69 s\" rows in order next to the EVA rows",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test across the API and the dashboard rendering: a sortie with model rounds renders one row per round with role, model and seconds, in event order with the EVA rows",
     "A round with no recorded model shows the role only; text follows docs/STYLE-GUIDE.md and var(--…) tokens"
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-25: rows in the sortie view from the new rounds field and a render test. Not a measurement.",
-    "reviewed": "2026-11-25",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: rows in the sortie view from the new rounds field and a render test. Not a measurement. Closed 2026-12-06 (closing sweep).",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
