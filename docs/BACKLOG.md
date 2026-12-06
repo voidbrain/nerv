@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 658.25 h agent + 25 h owner across 555 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 657.75 h agent + 25 h owner across 554 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6121,7 +6121,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-206-T01 — Drop placeholder the size of the dragged row; rows behind stop blinking (Implemented; verification pending).
 
@@ -6133,11 +6133,18 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-206-t01"></a>B-206-T01 — Drop placeholder the size of the dragged row; rows behind stop blinking | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [B-206-T02](#b-206-t02) | workshop-and-planning | [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1004](https://github.com/voidbrain/nerv/pull/1004) Implemented |
-| 🟢 Small | <a id="b-206-t02"></a>B-206-T02 — Agent check: drag one item in the order list; nothing behind blinks | 0.5 h | 0 h | 0.5 h | Planned | [B-206-T01](#b-206-t01) | — | workshop-and-planning | [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟡 Medium | **Total** | 2 h | 0 h (0 of 2 steps recorded) | 2 h | 0 of 2 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-206-t01"></a>B-206-T01 — Drop placeholder the size of the dragged row; rows behind stop blinking | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1004](https://github.com/voidbrain/nerv/pull/1004) Implemented |
+| 🟡 Medium | **Total** | 2 h | 0 h (0 of 2 steps recorded) | 1.5 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-206-t02"></a>B-206-T02 — Agent check: drag one item in the order list; nothing behind blinks | 0.5 h | 0 h | Completed | [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6146,7 +6153,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-206-T01: [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1004](https://github.com/voidbrain/nerv/pull/1004) Implemented · B-206-T02: [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#1001](https://github.com/voidbrain/nerv/pull/1001); fix: [#1004](https://github.com/voidbrain/nerv/pull/1004) |
+| PR / evidence | Steps: B-206-T01: [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1004](https://github.com/voidbrain/nerv/pull/1004) Implemented · B-206-T02: [PR #1001](https://github.com/voidbrain/nerv/pull/1001) recorded; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#1001](https://github.com/voidbrain/nerv/pull/1001); fix: [#1004](https://github.com/voidbrain/nerv/pull/1004); [#1156](https://github.com/voidbrain/nerv/pull/1156) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
