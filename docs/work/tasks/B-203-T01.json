@@ -9,7 +9,8 @@
     "Failing test first: a tree row is at most 32 px high at desktop and phone widths",
     "Each row shows a state dot, the ID, the title cut with a tooltip, and the hours; a click or Enter opens the side panel with the details",
     "Owner 2026-12-03: \"elements occupy all the row and the working area is small. i barely can see 4-5\"",
-    "Axe clean; Italian and English; STYLE-GUIDE tokens"
+    "Axe clean; Italian and English; STYLE-GUIDE tokens",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [

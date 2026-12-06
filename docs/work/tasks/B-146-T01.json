@@ -8,7 +8,8 @@
   "acceptance": [
     "A committed test fails first",
     "At 390 px two columns, no horizontal scroll",
-    "Enable only when push is supported, permission not denied and this device not subscribed; subscribed shows Turn off; denied a short muted hint"
+    "Enable only when push is supported, permission not denied and this device not subscribed; subscribed shows Turn off; denied a short muted hint",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "dependsOn": [],
   "resources": [

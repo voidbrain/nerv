@@ -8,7 +8,8 @@
   "acceptance": [
     "A Jobs list and a job view with live output (F-090-T10) and the job data (F-090-T11); approve, ask for changes (a follow-up prompt) and stop are approval cards; merge stays automatic only on all-green (merge-when-green), never a button that bypasses checks",
     "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; bricks components; a join test across the view and the API",
-    "Stated assumption (owner away, cheap to undo; coordinator 2026-12-03): \"approve\" has two readings, both built: Open PR (the coding.push_pr card) while the job has no PR, Approve (`gh pr review --approve`, a card) once it has one; merging only through merge-when-green. 🧑 The owner confirms or picks one"
+    "Stated assumption (owner away, cheap to undo; coordinator 2026-12-03): \"approve\" has two readings, both built: Open PR (the coding.push_pr card) while the job has no PR, Approve (`gh pr review --approve`, a card) once it has one; merging only through merge-when-green. 🧑 The owner confirms or picks one",
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [
     "F-090-T10",

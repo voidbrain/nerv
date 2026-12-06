@@ -8,7 +8,8 @@
   "acceptance": [
     "A committed test fails first: the node's border width is the same plain, lineage, critical and selected",
     "Emphasis by border colour plus an inset box-shadow (or outline), STYLE-GUIDE tokens only; .dim fades text colour and border colour with an ease-out of about 200 ms and no instant border-style switch; prefers-reduced-motion keeps it instant",
-    "Phone width unchanged; no backlog IDs in text"
+    "Phone width unchanged; no backlog IDs in text",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [

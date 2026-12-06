@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat: \"coordinator live index area says 8 closed. none on kanban close col\"",
     "The Done column is empty because Show done is off and done steps are filtered first. When the layout has a Done column, it either shows the done steps or says in place how many are hidden, with a one-click Show done",
-    "A failing browser test first: Show done off, Kanban by State, 8 done steps in an area: the Done column says 8 and offers Show done"
+    "A failing browser test first: Show done off, Kanban by State, 8 done steps in an area: the Done column says 8 and offers Show done",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "resources": [
     "src/**",
