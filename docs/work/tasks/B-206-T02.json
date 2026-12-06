@@ -4,10 +4,11 @@
   "parent": "B-206",
   "title": "Agent check: drag one item in the order list; nothing behind blinks",
   "goal": "The owner confirms the feel",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Open http://127.0.0.1:4317, Workshop order list, drag one item three places down. Expected: a placeholder shows where it lands and no row behind flashes. Reply ok or what blinks",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-06, done by the agent in headless Chrome on a development NERV built from main 5ba0e98e (a throwaway home, a fake coordinator with an invented six-item order; the owner's service, token and data were not used): Workshop, Order tab, alpha:F-001 dragged by its handle three places down in 60 pointer moves: a dashed placeholder 47 px high, the dragged row's height, marked the landing slot; each passed row (F-002, F-003, F-004) changed its transform exactly once (none to translateY(-53px)), the rows behind (F-005, F-006) never; the drop gave F-002, F-003, F-004, F-001, F-005, F-006; no page errors"
   ],
   "dependsOn": [
     "B-206-T01"
@@ -30,8 +31,8 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
