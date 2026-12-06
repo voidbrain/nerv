@@ -53,7 +53,9 @@ import {
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions, type WorkshopArea } from '../../src/workshop-areas.ts';
-import { yourTurn } from '../../src/workshop-turn.ts';
+import { turnLines, yourTurn } from '../../src/workshop-turn.ts';
+import { orderAfterPositions, positionsAfterMove, positionsAfterPin } from '../../src/workshop-positions.ts';
+import { PositionsDraft } from './positions-draft.ts';
 import {
   areaTokens,
   depStatus,
@@ -65,7 +67,14 @@ import {
   toVerify,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { BxDisclosure, BxIconButton } from '@voidbrain/bricks/components';
+import {
+  BxDisclosure,
+  BxIconButton,
+  BxWorkGraph,
+  type WorkGraphHighlight,
+  type WorkGraphLabels,
+  type WorkGraphNode as BxCard,
+} from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
@@ -154,7 +163,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxDisclosure, BxIconButton, NgTemplateOutlet],
+  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -233,6 +242,35 @@ function readLines(): { dependency: boolean; flow: boolean } {
             (pressed)="toggleLines('flow')"
           />
         </span>
+        @if (positionsDraft.draft() || positionsDraft.state() !== 'idle') {
+          <span class="wg-pos-bar" data-testid="wg-pos-bar" role="status">
+            @switch (positionsDraft.state()) {
+              @case ('saving') {
+                {{ t().liOrderSaving }}
+              }
+              @case ('waiting') {
+                {{ t().liOrderWaiting }}
+              }
+              @case ('done') {
+                @for (url of positionsDraft.prUrls(); track url) {
+                  <a [href]="url" target="_blank" rel="noopener">{{ t().wgPosPr }}</a>
+                }
+              }
+              @case ('error') {
+                <span class="wg-pos-warn">{{ positionsDraft.message() }}</span>
+              }
+            }
+            @if (positionsDraft.draft() && !positionsDraft.busy()) {
+              {{ t().wgPosDraftShort }}
+              <button type="button" class="wg-btn" data-testid="wg-pos-bar-commit" (click)="positionsDraft.commit()">
+                {{ t().wgPosCommit }}
+              </button>
+              <button type="button" class="wg-btn" data-testid="wg-pos-bar-drop" (click)="positionsDraft.drop()">
+                {{ t().liOrderDrop }}
+              </button>
+            }
+          </span>
+        }
         <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
           @let c = counts();
           <span>{{ countText(t().wgCountAll, c.total) }}</span>
@@ -322,22 +360,62 @@ function readLines(): { dependency: boolean; flow: boolean } {
               <li class="wg-empty">{{ t().liNothing }}</li>
             }
           </ul>
+          <ng-template #turnCard let-c>
+            @let n = turnCards().get(c.id)!;
+            @let r = repoMark(graph().repos, n.repo);
+            <span class="wg-tc-line"
+              ><span aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span
+              ><span class="wg-list-project">{{ r?.name ?? n.repo }}</span>&ngsp;<span class="wg-node-id">{{ n.stepId }}</span></span
+            >&ngsp;<span class="wg-tc-title">{{ n.title }}</span>&ngsp;<span class="wg-tc-line wg-tc-muted">{{ turnWhy(n) }}</span>
+          </ng-template>
           @if (turn().waiting.length) {
             <bx-disclosure data-testid="wg-turn-waiting" [summary]="t().wgTurnWaiting + ' (' + turn().waiting.length + ')'">
-              <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnWaiting">
-                @for (w of turn().waiting; track w.node.id) {
-                  <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: w.node, why: waitsText(w.waitsOn) }" /></li>
-                }
-              </ul>
+              @let wl = turnGraphs().waiting;
+              @if (wl.edges.length) {
+                <bx-work-graph
+                  class="wg-turn-graph"
+                  [label]="t().wgTurnWaiting"
+                  [nodes]="wl.nodes"
+                  [edges]="wl.edges"
+                  [highlight]="wl.dim"
+                  [labels]="bxLabels()"
+                  [nodeTemplate]="turnCard"
+                  [selectable]="false"
+                  [menu]="false"
+                  (nodeOpen)="openTurnCard($event)"
+                />
+              } @else {
+                <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnWaiting">
+                  @for (w of turn().waiting; track w.node.id) {
+                    <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: w.node, why: waitsText(w.waitsOn) }" /></li>
+                  }
+                </ul>
+              }
             </bx-disclosure>
           }
           @if (turn().blocked.length) {
             <bx-disclosure data-testid="wg-turn-blocked" [summary]="t().wgTurnBlocked + ' (' + turn().blocked.length + ')'">
-              <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnBlocked">
-                @for (n of turn().blocked; track n.id) {
-                  <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: n.block ? blockWords(n.block) : '' }" /></li>
-                }
-              </ul>
+              @let bl = turnGraphs().blocked;
+              @if (bl.edges.length) {
+                <bx-work-graph
+                  class="wg-turn-graph"
+                  [label]="t().wgTurnBlocked"
+                  [nodes]="bl.nodes"
+                  [edges]="bl.edges"
+                  [highlight]="bl.dim"
+                  [labels]="bxLabels()"
+                  [nodeTemplate]="turnCard"
+                  [selectable]="false"
+                  [menu]="false"
+                  (nodeOpen)="openTurnCard($event)"
+                />
+              } @else {
+                <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnBlocked">
+                  @for (n of turn().blocked; track n.id) {
+                    <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: n.block ? blockWords(n.block) : '' }" /></li>
+                  }
+                </ul>
+              }
             </bx-disclosure>
           }
         </div>
@@ -404,6 +482,26 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
                     <span class="wg-sr">{{ stateWord(r.node.state) }}</span>
                   </button>
+                  @if (!r.repeat && r.node.state !== 'done') {
+                    <span class="wg-move wg-move-row" data-testid="wg-move" role="group" [attr.aria-label]="t().wgMove + ' ' + r.node.stepId">
+                      <bx-icon-button
+                        size="sm"
+                        data-testid="wg-move-earlier"
+                        icon="chevron-up"
+                        [label]="t().wgMoveEarlier + ' ' + r.node.stepId"
+                        [disabled]="!canMove(r.node.id, -1)"
+                        (pressed)="move(r.node.id, -1)"
+                      />
+                      <bx-icon-button
+                        size="sm"
+                        data-testid="wg-move-later"
+                        icon="chevron-down"
+                        [label]="t().wgMoveLater + ' ' + r.node.stepId"
+                        [disabled]="!canMove(r.node.id, 1)"
+                        (pressed)="move(r.node.id, 1)"
+                      />
+                    </span>
+                  }
                 } @else {
                   <button
                     type="button"
@@ -587,6 +685,34 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 }
               }
               @for (p of layout().nodes; track p.node.id) {
+                @if (moveUsed() && p.node.state !== 'done') {
+                  @let side = layoutChoice().kind === 'matrix';
+                  <span
+                    class="wg-move"
+                    data-testid="wg-move"
+                    role="group"
+                    [attr.aria-label]="t().wgMove + ' ' + p.node.stepId"
+                    [style.left.px]="p.x + p.width - 58"
+                    [style.top.px]="p.y + p.height - 28"
+                  >
+                    <bx-icon-button
+                      size="sm"
+                      data-testid="wg-move-earlier"
+                      [icon]="side ? 'chevron-left' : 'chevron-up'"
+                      [label]="t().wgMoveEarlier + ' ' + p.node.stepId"
+                      [disabled]="!canMove(p.node.id, -1)"
+                      (pressed)="move(p.node.id, -1)"
+                    />
+                    <bx-icon-button
+                      size="sm"
+                      data-testid="wg-move-later"
+                      [icon]="side ? 'chevron-right' : 'chevron-down'"
+                      [label]="t().wgMoveLater + ' ' + p.node.stepId"
+                      [disabled]="!canMove(p.node.id, 1)"
+                      (pressed)="move(p.node.id, 1)"
+                    />
+                  </span>
+                }
                 <button
                   type="button"
                   class="wg-node wg-node-box"
@@ -732,9 +858,22 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
               }
             </div>
-            <button type="button" class="wg-btn" data-testid="wg-panel-close" (click)="closePanel()">
-              {{ t().wgCloseDetail }}
-            </button>
+            <span class="wg-detail-actions">
+              @if (sel.state !== 'done') {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="wg-pin"
+                  [attr.aria-pressed]="pinned(sel.id)"
+                  (click)="pin(sel.id, !pinned(sel.id))"
+                >
+                  {{ pinned(sel.id) ? t().wgUnpin : t().wgPinNow }}
+                </button>
+              }
+              <button type="button" class="wg-btn" data-testid="wg-panel-close" (click)="closePanel()">
+                {{ t().wgCloseDetail }}
+              </button>
+            </span>
           </div>
           <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
           @let recap = recapOf(sel);
@@ -1163,6 +1302,42 @@ function readLines(): { dependency: boolean; flow: boolean } {
       order: 3;
       flex: 1 1 100%;
     }
+    /* Waiting and Blocked with dependency lines: bricks' work graph on the workspace tokens; a card holds the
+       project and step ID, the title on up to two lines, then kind, area and why on one muted line. */
+    .wg-turn-graph {
+      display: block;
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-surface-sunken: var(--bg);
+      --bx-warn: var(--warn);
+      --bx-ok: var(--ok);
+    }
+    .wg-tc-line {
+      display: flex;
+      gap: 4px;
+      min-width: 0;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wg-tc-muted {
+      display: block;
+      color: var(--muted);
+    }
+    .wg-tc-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
     .wg-list-project,
     .wg-list-kind {
       font-weight: 700;
@@ -1303,6 +1478,38 @@ function readLines(): { dependency: boolean; flow: boolean } {
       z-index: 0;
       display: block;
       pointer-events: none;
+    }
+    /* A card's Move earlier and Move later (Bricks icon buttons), on its bottom-right corner above it. */
+    .wg-move {
+      position: absolute;
+      z-index: 2;
+      display: inline-flex;
+      gap: 4px;
+      --bx-text: var(--text);
+      --bx-border: var(--border);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-surface-raised: var(--panel2);
+    }
+    .wg-move-row {
+      position: static;
+      margin-inline-start: 4px;
+      vertical-align: middle;
+    }
+    .wg-detail-actions {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .wg-pos-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+    }
+    .wg-pos-warn {
+      color: var(--warn);
     }
     .wg-node-box {
       position: absolute;
@@ -2051,7 +2258,38 @@ export class WorkGraphView {
   readonly graph = input.required<WorkGraphData>();
   readonly skin = input<'plain' | 'eva-skill-tree'>('plain');
   /** F-164: the queue order (node ids, rank 1 first) the cards follow. */
-  readonly order = input<readonly string[]>([]);
+  /** The queue order from the coordinator's placement (B-209); the views follow a positions draft on top of it. */
+  readonly placed = input<readonly string[]>([], { alias: 'order' });
+  /** F-164-T41: the positions draft the cards' move buttons and Pin to Now write (shared with Arrange). */
+  protected readonly positionsDraft = inject(PositionsDraft);
+  /** F-164-T41: the order the views draw and number: the placement, with the uncommitted draft applied at once. */
+  protected readonly order = computed(() => {
+    const d = this.positionsDraft.draft()?.positions;
+    return d ? orderAfterPositions(this.placed(), this.graph().nodes, d) : this.placed();
+  });
+  /** F-164-T41: a card's Move earlier (-1) or later (+1): one place inside its area, or inside Now when pinned. */
+  protected async move(id: string, by: -1 | 1): Promise<void> {
+    if (!(await this.positionsDraft.ready())) return;
+    const next = positionsAfterMove(this.positionsDraft.positions(), this.graph().nodes, id, by);
+    if (next) await this.positionsDraft.save({ positions: next });
+  }
+  /** F-164-T41: whether a move is possible, once the positions are read (before, every button is offered). */
+  protected canMove(id: string, by: -1 | 1): boolean {
+    if (this.positionsDraft.view()?.state !== 'ready') return true;
+    return !!positionsAfterMove(this.positionsDraft.positions(), this.graph().nodes, id, by);
+  }
+  protected pinned(id: string): boolean {
+    return this.positionsDraft.positions().now.includes(id);
+  }
+  /** F-164-T41: Pin to Now / Unpin from the task panel. */
+  protected async pin(id: string, on: boolean): Promise<void> {
+    if (!(await this.positionsDraft.ready())) return;
+    await this.positionsDraft.save({ positions: positionsAfterPin(this.positionsDraft.positions(), id, on) });
+  }
+  /** F-164-T41: the views with move buttons on their cards: Graph, Kanban (Matrix), List and Tree; not the Treemap. */
+  protected readonly moveUsed = computed(
+    () => this.mode() === 'tree' || (this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap'),
+  );
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
   /** B-233: the areas list, so a Your turn row names its area; the ID stands in when the list has no name for it. */
@@ -2280,6 +2518,69 @@ export class WorkGraphView {
     const t = yourTurn(this.graph().nodes, this.order());
     return { now: t.now.filter(keep), waiting: t.waiting.filter((w) => keep(w.node)), blocked: t.blocked.filter(keep) };
   });
+  /**
+   * F-164-T82: Waiting and Blocked drawn by bricks' bx-work-graph when their steps wait on unfinished steps: the steps
+   * waited on outside the group first, dimmed, then the group's; a line per dependency. No lines: the grid stays.
+   */
+  protected readonly turnGraphs = computed(() => {
+    const t = this.turn();
+    const all = this.graph().nodes;
+    const draw = (group: readonly WorkGraphNode[]) => {
+      const l = turnLines(group, all);
+      return {
+        edges: l.edges,
+        nodes: l.cards.map((n, i): BxCard => ({
+          id: n.id,
+          label: n.title,
+          rank: i + 1,
+          remainingHours: n.ownerKind ? n.ownerHours : n.remainingHours,
+          actualHours: null,
+          slack: n.slack,
+          state: n.state,
+          critical: n.onCriticalPath,
+        })),
+        dim: Object.fromEntries([...l.context].map((id) => [id, 'dim'])) as Record<string, WorkGraphHighlight>,
+      };
+    };
+    return { waiting: draw(t.waiting.map((w) => w.node)), blocked: draw(t.blocked) };
+  });
+  /** The steps the Your turn graphs draw, by id. */
+  protected readonly turnCards = computed(() => new Map(this.graph().nodes.map((n) => [n.id, n])));
+  /** A Your turn card's last line: its kind and area, then why it waits (or that it is waited on). */
+  protected turnWhy(n: WorkGraphNode): string {
+    const why = !n.ownerKind
+      ? ''
+      : n.state === 'blocked'
+        ? n.block
+          ? this.blockWords(n.block)
+          : ''
+        : this.waitsText(n.dependsOn.filter((id) => this.turnCards().get(id)?.state !== 'done'));
+    return [n.ownerKind ? this.kindWord(n.ownerKind) : '', this.areaName(n), why].filter(Boolean).join(' · ');
+  }
+  /** Bricks' work graph words in the page's language. */
+  protected readonly bxLabels = computed((): Partial<WorkGraphLabels> => ({
+    graph: this.t().wgBxGraph,
+    textList: this.t().wgBxTextList,
+    view: this.t().wgBxView,
+    lineFrom: this.t().wgBxLineFrom,
+    lineTo: this.t().wgBxLineTo,
+    dependsOn: this.t().wgBxDependsOn,
+    unlocks: this.t().wgBxUnlocks,
+    critical: this.t().wgBxCritical,
+    slack: this.t().wgBxSlack,
+    hours: this.t().wgHours,
+    cycle: this.t().wgBxCycle,
+    done: this.t().wgBxDone,
+    available: this.t().wgBxAvailable,
+    locked: this.t().wgBxLocked,
+    blocked: this.t().wgBxBlocked,
+    needs: this.t().wgBxNeeds,
+    waits: this.t().wgBxWaits,
+  }));
+  protected openTurnCard(id: string): void {
+    this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.selectNode(id);
+  }
   /** F-164-T75: what a waiting step waits on: "after Beta F-010-T01". */
   protected waitsText(ids: readonly string[]): string {
     const names = ids.map((id) => {
@@ -2436,6 +2737,8 @@ export class WorkGraphView {
       cancelAnimationFrame(frame);
     });
     // F-164-T30: while the task panel is open the page knows it, so on the phone everything under it is hidden.
+    // F-164-T41: a positions draft saved earlier is read back, so the numbers follow it.
+    void this.positionsDraft.restore();
     effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
     destroy.onDestroy(() => document.documentElement.classList.remove('wg-sheet-open'));
     effect((cleanup) => {

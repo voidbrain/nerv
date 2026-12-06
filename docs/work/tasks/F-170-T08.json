@@ -42,5 +42,6 @@
   "prs": [],
   "areas": [
     "workshop-and-planning"
-  ]
+  ],
+  "ownerLink": "docs/decisions/forecast.md"
 }

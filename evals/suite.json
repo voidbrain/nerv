@@ -153,7 +153,10 @@
         "test/workshop-treemap-fill.browser.mjs",
         "test/workshop-area-chip.browser.mjs",
         "test/summary-retry.browser.mjs",
-        "test/workshop-turn-cards.browser.mjs"
+        "test/workshop-turn-cards.browser.mjs",
+        "test/workshop-move.browser.mjs",
+        "test/workshop-turn-lines.browser.mjs",
+        "test/running-agents.browser.mjs"
       ],
       "families": [
         "dashboard-operator",

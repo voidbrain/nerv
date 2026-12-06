@@ -1,0 +1,40 @@
+# How the phone learns each base's dashboard address and checks it is up (F-163-T05)
+
+Status: **proposed, the owner decides** (2026-12-06). Reviewed in a fresh context (design reviewer, 2026-12-06): no blocker; its fixes are written in (the existing `/api/bases`, first-hand heartbeat field, the existing address resolver, https only, `/api/alive` placement and headers, installed-PWA limits, accepted risks). Unblocks F-163-T01 (PWA base fallback and base switcher). Nothing here is built yet.
+
+## Problem
+
+The installed PWA lives on one origin (one base's `phone.url`, B-128, or its tailnet name over HTTPS). The Kaji registry knows each base's **Kaji line** address (a Tailscale IP and port), not the address its **dashboard** is served at. Another base is another origin, with its own sign-in and pairing. F-163-T01 needs, without guessing and without exposing a base: (1) the known bases' dashboard addresses, (2) a way to see whether one is up before switching, (3) a switch that never carries one base's credential to another.
+
+## 1. Where the dashboard addresses come from
+
+| Option | How | For | Against |
+|---|---|---|---|
+| **A. Announced over the Kaji line (recommended)** | Each base adds its dashboard origin to the heartbeat it already sends over a request signed with its key (`src/kaji-link.ts`); the address is the one `src/cli-commands.ts` already resolves (`phone.url`, else the tailnet name), no second lookup. The receiver validates it with `validatePhone` / `pairingBase` (`src/config.ts`) and keeps it first-hand in memory like the heard offers and pilots (not a Gehirn registry record). The existing authenticated `GET /api/bases` (`src/server.ts`, `store.bases()`) gains an optional `dashboard` field per entry, which a paired device reads | Signed first-hand by the sending base, follows a base that moves; nothing typed twice | An optional heartbeat field (older bases have none and are listed without an address); a test across both sides: sender, receiver, `/api/bases` |
+| B. A list in each base's config | `bases: [{ id, url }]` typed on every base | No contract change | Typed N times, drifts, no signature |
+| C. The phone remembers each origin it was paired on | Local storage per device | No server change | Knows only bases already paired on that device; nothing for a new one |
+
+Recommendation: **A**, with C as the phone's cache (the last list it read, for when its own base is off). Only `https:` dashboard origins are offered as switchable: an HTTPS PWA cannot fetch an `http://` base (mixed content), so such a base is listed as not reachable from the phone.
+
+## 2. Checking a base is up without a credential
+
+Each base answers, before its authentication gate (`src/server.ts`), an **unauthenticated** `GET /api/alive` with `{ "ok": true, "base": "NERV-02" }` (its public id only, no name, version, load or anything else), `Cache-Control: no-store`, `Vary: Origin`, and `Access-Control-Allow-Origin` set only to the **known bases' dashboard origins** from the same `/api/bases` list (never `*`); no cookies or credentials accepted on it (`credentials: 'omit'` on the fetch, `Access-Control-Allow-Credentials` never sent). It is a simple GET, so there is no preflight and OPTIONS is not handled. The origin allowlist stops another page reading the reply, not the request itself; harmless, since the reply reveals only the base id, which the tailnet already reveals by answering on that address. Accepted risks: the reply is unsigned, so a server at a listed address could claim a base id and pass the up check (the address itself came from a signed heartbeat, and no credential moves on a switch); no Host check exists today (DNS rebinding), and this endpoint does not widen it. The PWA fetches it with a 3-second timeout; a failure or another `base` id reads "off". The PWA's service worker never caches it (`ngsw-bypass`).
+
+Alternative considered: an image or `no-cors` probe (no server change) — rejected because it cannot tell a NERV base from any other server at that address.
+
+## 3. A switch is a navigation, never a credential hand-off
+
+Choosing another base in the switcher navigates the page to that base's own origin (`location.assign(origin + '/')`). That origin has its own session; if the phone is not paired there, it shows that base's normal pairing (a login code from that base's own admin, F-039). No token, session or pairing ticket from the current base is sent to the other one, in the URL or otherwise. The remembered choice (per device) is only the chosen base id; the fallback on start ("my base is off, the first reachable one is X") offers the switch with the reason, and switches by itself only when the owner turned that on.
+
+Limits of an installed PWA: on iOS and Android, opening another origin from an installed app usually shows it in an in-app browser, not in the app; each base the owner wants as an app is installed separately from its own origin. When the home base is off, the fallback screen can only come from the service worker's cached shell and the cached base list. F-163-T01's acceptance names both.
+
+## Answers for F-163-T01
+
+- Addresses: `GET /api/bases` on the current base (option A), cached on the phone.
+- Up check: unauthenticated `GET /api/alive` with CORS limited to known base origins, no credentials, the base id only.
+- Switch: a navigation to the other base's origin and its own pairing.
+
+## Open questions for the owner
+
+1. Approve option A (each base announces its dashboard address over the Kaji line)?
+2. When the phone's base is off, switch to the first reachable base by itself, or only offer the switch?

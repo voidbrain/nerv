@@ -9,10 +9,12 @@
     "Owner 2026-12-03 in chat (\"flow chart elements for planning, brainstorming ... etc? other? human and agent create, genui chat\", \"can also be used to visualize code?\", then \"ok\")",
     "Boards as JSON in the owning repository (docs/boards/<name>.json), schema-checked; open in the Workshop and in chat through bricks' board surface",
     "The agent edits only through operations (add box or note, connect, move, group, label), validated and attributed; the owner edits by pointer or keys; both see each other's changes",
-    "Italian and English; axe clean; tests committed failing first"
+    "Italian and English; axe clean; tests committed failing first",
+    "2026-12-06, not started (queue batch, carried to the next batch): its Bricks prerequisite is released (bricks 0.12.0: the board surface, boardSurfaceSchema, BOARD_OP_KINDS and applyBoardOps validate an agent's operations), so NERV needs the repository file format and check, the agent's operation tool with attribution, and the owner's edits saved back; it depends on F-004-T11's catalogue and answer route, so it follows it"
   ],
   "dependsOn": [
-    "bricks:F-021-T07"
+    "bricks:F-021-T07",
+    "F-004-T11"
   ],
   "resources": [
     "web/src/live-index-card.ts",

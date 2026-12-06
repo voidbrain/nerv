@@ -1,5 +1,5 @@
 import { Component, inject, InjectionToken, isDevMode, type ApplicationConfig } from '@angular/core';
-import { provideRouter, RouterOutlet, type Routes } from '@angular/router';
+import { provideRouter, RouterOutlet, withInMemoryScrolling, type Routes } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { isInstalled } from './device-pairing.ts';
 import { LiveFeed } from './live-feed.ts';
@@ -52,7 +52,7 @@ function browserStorage(kind: 'localStorage' | 'sessionStorage'): Storage | unde
 export function appConfig(code: string | null): ApplicationConfig {
   return {
     providers: [
-      provideRouter(routes),
+      provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' })),
       // F-004-T01: the production build registers the service worker (offline shell, update prompt); `ng serve` does not.
       // F-004-T09: workspace-sw.js runs ngsw-worker.js and posts a tapped reminder push's receipt.
       provideServiceWorker('workspace-sw.js', { enabled: !isDevMode() }),
