@@ -4,11 +4,12 @@
   "parent": "B-240",
   "title": "Selected tests run the no-backlog-ID guard for web/src and src changes",
   "goal": "A backlog ID in shown text fails the PR, not main",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-06 (queue 1 batch 7): test/user-text-ids.test.ts was not among the selected tests for web/src-only PRs, so three PRs merged green with IDs in style and template strings",
     "The verification group that covers web/src and src selects test/user-text-ids.test.ts; a test of tools/selected-tests.mjs (or the group mapping) committed failing first",
-    "Editing .harness.json is a harness change: decide project-only (the groups are NERV's) per AGENTS.md \"Changing a harness file\" and say so in the PR"
+    "Editing .harness.json is a harness change: decide project-only (the groups are NERV's) per AGENTS.md \"Changing a harness file\" and say so in the PR",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #1140 (CI run 47603729947); tests: test/verification-policy.test.mjs"
   ],
   "resources": [
     ".harness.json",
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-06 at agent speed: one group mapping and its test. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06 at agent speed: one group mapping and its test. Not a measurement. Closed 2026-12-06.",
     "reviewed": "2026-12-06",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0

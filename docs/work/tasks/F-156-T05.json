@@ -4,11 +4,12 @@
   "parent": "F-156",
   "title": "Reminders category, and action arguments follow their action category",
   "goal": "A reminder text or an action detail reaches the cloud only when its own category is allowed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-02 in chat: a category for reminders (\"yes\"), and for Misato action arguments option 2: each follows its own category (reminder text = reminders, grover.* = Grover, other actions = tool results, tainted ones = tainted)",
     "A committed failing test first; the new category is denied by default and listed by nerv models cloud categories; deliberate change of the expected category list in test/cloud-privacy.test.ts",
-    "Italian and English case: a reminder text in Italian is not sent while reminders is denied"
+    "Italian and English case: a reminder text in Italian is not sent while reminders is denied",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #914 (CI run 46853999465); tests: test/cloud-privacy-cases.test.ts, test/cloud-privacy.test.ts"
   ],
   "dependsOn": [
     "F-156-T02"
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 0.75,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75,
     "actualAgentHours": 1.5,
