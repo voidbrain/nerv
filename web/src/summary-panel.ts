@@ -444,7 +444,10 @@ export const underDialog = (html: string): string =>
       --bx-blue: var(--blue);
       --bx-green: var(--green);
       --bx-orange: var(--orange);
-      --bx-violet: var(--eva01);
+      --bx-series-blue: var(--blue);
+      --bx-series-green: var(--green);
+      --bx-series-orange: var(--orange);
+      --bx-series-violet: var(--eva01);
       --bx-chart-bg: var(--panel2);
       --bx-chart-fg: var(--text);
       --bx-chart-axis: var(--muted);
