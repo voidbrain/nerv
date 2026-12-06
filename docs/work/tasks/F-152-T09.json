@@ -8,7 +8,8 @@
   "acceptance": [
     "At 360-390 px one card per row, at 1440 px two per row; inside the box; nothing scrolls sideways; axe and contrast pass",
     "No border between a card's label/value rows; card padding at most 3px 6px; no blank space between rows",
-    "Tests changed first (owner changed the requirement); tokens only; style guide updated"
+    "Tests changed first (owner changed the requirement); tokens only; style guide updated",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-152-T08"

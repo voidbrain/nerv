@@ -9,7 +9,8 @@
     "layoutWorkGraph takes the columns from the available width (card width plus gap), at least 1, recalculated on resize; the phone keeps 1",
     "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
     "Owner feedback 2026-12-04 in chat, on the live Workshop (\"zoom. when i go 80% there is space on right. should cards reorder?\"): the cards per row follow the zoom too: at 80% as many cards as fit the canvas at that scale",
-    "2026-12-05, implemented: columnsFor(width, zoom) in web/src/work-graph-layout.ts counts the cards a row holds on the canvas at the current zoom (at least one) from the layout's own card width and gap; the graph's columns are computed from the canvas width (ResizeObserver) and the zoom, so a resize or a zoom re-lays the rows; the phone keeps one. Tests: test/work-graph.test.ts (committed failing first) and test/workshop-columns.browser.mjs (ten steps: a row at 80% holds more cards than at 100%, and the same again after reset; it fails on main's code). No new text, so no Italian strings"
+    "2026-12-05, implemented: columnsFor(width, zoom) in web/src/work-graph-layout.ts counts the cards a row holds on the canvas at the current zoom (at least one) from the layout's own card width and gap; the graph's columns are computed from the canvas width (ResizeObserver) and the zoom, so a resize or a zoom re-lays the rows; the phone keeps one. Tests: test/work-graph.test.ts (committed failing first) and test/workshop-columns.browser.mjs (ten steps: a row at 80% holds more cards than at 100%, and the same again after reset; it fails on main's code). No new text, so no Italian strings",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [],
   "resources": [

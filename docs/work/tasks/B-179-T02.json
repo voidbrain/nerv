@@ -8,7 +8,8 @@
   "acceptance": [
     "The B-179 test passes unchanged",
     "A report whose source key differs from NERV's is still refused",
-    "The night's cad-3d rest report records its four cases"
+    "The night's cad-3d rest report records its four cases",
+    "2026-12-06, kept implemented (verify sweep): live: needs the night's cad-3d report"
   ],
   "resources": [
     "tools/gauntlet.mjs",

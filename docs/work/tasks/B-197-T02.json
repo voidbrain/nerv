@@ -8,7 +8,8 @@
   "acceptance": [
     "Tests committed first fail without the fix: added refs parsed and validated, a from: null move read, --added passed only when records are added",
     "Join test across NERV and a fake Coordinator job: HTTP propose with added, Orange card, approval, PR branch carries the new record at its place",
-    "Browser test: Add to the end, Commit order, the approval card, PR; no needs-the-Coordinator-update message in either language"
+    "Browser test: Add to the end, Commit order, the approval card, PR; no needs-the-Coordinator-update message in either language",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/solution-order.ts",

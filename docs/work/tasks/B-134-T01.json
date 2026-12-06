@@ -10,7 +10,8 @@
     "Default subject https://github.com/voidbrain/nerv, configurable with config push.subject (https URL or mailto with a dotted domain, not .local or localhost)",
     "A failed send logs the endpoint host, status and the push service's reason, never the full endpoint or keys; 404/410 still delete the subscription",
     "Health shows a read-only Phone push line: subscribed devices, last delivery result (ok or failed with reason) and time",
-    "docs/acceptance/f004-t06-phone-push-procedure.md uses a working nerv remind command"
+    "docs/acceptance/f004-t06-phone-push-procedure.md uses a working nerv remind command",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "dependsOn": [],
   "resources": [

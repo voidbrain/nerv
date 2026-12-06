@@ -9,7 +9,8 @@
     "Owner feedback 2026-12-04 in chat, on the live Workshop (\"tasks have colors, nice. is there a legend?\")",
     "The areas panel shows each area's colour beside its name, the same token the cards' leading edge uses; the line legend (solid dependency, dashed order) stays beside it",
     "Never colour alone: the area name stays on the card; Italian and English; axe clean; tests committed failing first",
-    "2026-12-05 (queue 1 batch 5): the areas panel shows each area's swatch in the card edge's token; the line legend stays in the toolbar; NERV-local interim until bricks:F-017-T14 (F-178)."
+    "2026-12-05 (queue 1 batch 5): the areas panel shows each area's swatch in the card edge's token; the line legend stays in the toolbar; NERV-local interim until bricks:F-017-T14 (F-178).",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "F-164-T28"
