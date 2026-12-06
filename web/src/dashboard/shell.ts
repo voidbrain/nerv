@@ -203,9 +203,11 @@ const ACCENT_KEY = {
       padding: 16px;
     }
     /* On a wide screen the Workshop page is the window's height and never scrolls; its card takes the
-       height the header leaves, and its panels scroll inside themselves. The phone keeps one scrolling column. */
+       height the header leaves, and its panels scroll inside themselves. The phone keeps one scrolling column.
+       B-235: positioned, so visually hidden text out of view in a panel is clipped here instead of stretching the page. */
     @media (min-width: 641px) {
       :host(.ws) {
+        position: relative;
         box-sizing: border-box;
         height: 100vh;
         height: 100dvh;
