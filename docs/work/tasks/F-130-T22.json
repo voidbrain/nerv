@@ -9,9 +9,12 @@
     "Owner 2026-12-04 in chat: \"final version of the four pages will not scroll\" (the pages: Home, Dashboard, Workshop, Coding; nerv:F-174-T01)",
     "On a desktop window each page fills the height below its bar with no page scroll; a panel or view that holds more scrolls inside itself; the dense Dashboard lays its panels in a grid that fits, with a panel opening larger in place rather than growing the page; the Workshop already does this (F-164-T30) and the check covers it",
     "On the phone the page may scroll in one column (assumption; B-182 still requires no page wider than the screen); a browser test fails when any of the four pages scrolls at 1440x900",
-    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width",
+    "2026-12-06, agent (Queue 1, batch 10): not started: the Coding page does not exist yet (routes are Home, Dashboard and Workshop; the Coding page is F-174-T07, after the F-174-T01 design), and the browser test must cover all four pages, so this step waits on F-174-T07"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-174-T07"
+  ],
   "resources": [
     "web/src/**",
     "test/**",
@@ -38,7 +41,7 @@
     "size": "small",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
+    "reviewed": "2026-12-06",
     "agentHours": 3,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3,
