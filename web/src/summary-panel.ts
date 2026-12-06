@@ -677,12 +677,12 @@ export class SummaryPanel {
     const job = reviewJob(repo, kind);
     if (!job) return;
     const say = (text: string) => this.launched.update((m) => new Map(m).set(`${repo}:${kind}`, text));
-    say(this.t().wgLoading);
+    say(this.t().smProposing);
     try {
       await this.session.request('actions', { method: 'POST', body: JSON.stringify(job) });
       say(this.t().smLaunched);
     } catch (e) {
-      say(`${this.t().liFailed} ${e instanceof Error ? e.message : ''}`);
+      say(`${this.t().liNewRecordFailed} ${e instanceof Error ? e.message : ''}`);
     }
   }
 
