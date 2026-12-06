@@ -24,6 +24,7 @@ test('NERV policy selects doc, affected, risk, stale and explicit full scopes wi
     'test/brief-recovery.test.ts',
     'test/brief.test.ts',
     'test/telegram.test.ts',
+    'test/user-text-ids.test.ts',
   ]);
   for (const files of [['src/worker-link.ts'], ['src/store.ts'], ['.github/workflows/ci.yml'], ['src/new-module.ts']])
     assert.equal(plan(config.verification, { ...fresh, files }).full, true, files.join(','));
@@ -147,7 +148,12 @@ test('Windows glob separators normalize to repository paths before validating se
     expand: (pattern) => [pattern.replaceAll('/', '\\')],
     exists: () => true,
   });
-  assert.deepEqual(paths, ['test/brief-recovery.test.ts', 'test/brief.test.ts', 'test/telegram.test.ts']);
+  assert.deepEqual(paths, [
+    'test/brief-recovery.test.ts',
+    'test/brief.test.ts',
+    'test/telegram.test.ts',
+    'test/user-text-ids.test.ts',
+  ]);
 });
 
 test('retired-reference metadata selects documentation checks without hiding unknown executables or source risks', () => {
@@ -174,4 +180,19 @@ test('B-156: a scheduled run has its own concurrency group, so a push to main do
   assert.equal(resolve('push'), 'CI-refs/heads/main');
   assert.notEqual(resolve('schedule'), resolve('push'));
   assert.match(workflow, /cancel-in-progress: true/);
+});
+
+// B-240 (found 2026-12-06): three web/src PRs merged green with backlog IDs in shown strings, because the selected
+// tests for a web/src or src change left out the guard. Every group that maps web/ or src/ paths selects it.
+test('B-240: a scoped run for any web/src or src group runs the no-backlog-ID guard', () => {
+  const shipping = config.verification.groups.filter((g) => g.paths.some((p) => /^(web|src)\//.test(p)));
+  assert.ok(shipping.some((g) => g.id === 'frontend'));
+  for (const g of shipping)
+    assert.ok(
+      selectedTests(config, [g.id], []).includes('test/user-text-ids.test.ts'),
+      `${g.id} selects test/user-text-ids.test.ts`,
+    );
+  const web = plan(config.verification, { ...fresh, files: ['web/src/work-graph.ts'] });
+  assert.equal(web.full, false);
+  assert.ok(selectedTests(config, web.groups, web.files).includes('test/user-text-ids.test.ts'));
 });
