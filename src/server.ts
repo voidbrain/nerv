@@ -46,6 +46,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { readAllowances, usageView } from './usage-allowance.ts';
+import { readReviewTokens } from './review-tokens.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -128,6 +129,11 @@ export function makeServer(
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
   // Read now, when the service starts: the dashboard shows the code running, not what the checkout holds later.
   const build = buildInfo();
+  /** The harness work-usage store: allowance snapshots (F-170-T06) and review jobs' token counts (F-166-T21). */
+  const usageStore = () =>
+    options.usageStore ??
+    process.env.NERV_WORK_USAGE_STORE ??
+    join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
   const loginCodes = new Map<string, number>();
   const codeTtl = options.loginCodeTtlMs ?? LOGIN_CODE_TTL_MS;
   // Login codes are bound to the admin token that minted them: a rotated token ends the pending ones (review of #700).
@@ -681,13 +687,9 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
-        const usageStore =
-          options.usageStore ??
-          process.env.NERV_WORK_USAGE_STORE ??
-          join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
         let snapshots;
         try {
-          snapshots = readAllowances(usageStore);
+          snapshots = readAllowances(usageStore());
         } catch {
           reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
           return;
@@ -843,7 +845,8 @@ export function makeServer(
           return;
         }
         const marks = store.reviewMarks();
-        if (req.method === 'GET') reply(200, { marks: marks.list() });
+        // F-166-T21: with the counted review jobs of the private work-usage store, for the tokens measure.
+        if (req.method === 'GET') reply(200, { marks: marks.list(), tokens: readReviewTokens(usageStore()) });
         else if (req.method === 'PUT') reply(200, { mark: marks.save(await body(req, 4000)) });
         else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/positions/draft') {
