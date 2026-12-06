@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-242-T01",
+  "parent": "B-242",
+  "title": "Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless",
+  "goal": "Green code passes CI the first time",
+  "status": "planned",
+  "acceptance": [
+    "test/instrumentality.test.ts idle mode, test/model.test.ts S² ask (cancelled on Windows) and the headless native TLS listener startup: each cause found and fixed so the test waits on its condition, with a test or scripted repeat that shows it; never a longer timeout alone",
+    "20 consecutive green CI runs of the windows and headless jobs recorded as evidence"
+  ],
+  "resources": [
+    "test/**",
+    "src/**",
+    "docs/work/records/B-242.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "node --test test/instrumentality.test.ts test/model.test.ts"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

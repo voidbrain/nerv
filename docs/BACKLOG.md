@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 4 | 56 | 17 |
+| **This week** | 20 | 4 | 57 | 17 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 84 | 96 |
+| **Open** | 84 | 97 |
 | **Require Human 🧑** | 22 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 661 h agent + 25.25 h owner across 557 open steps of 84 features and 93 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 655.25 h agent + 25.25 h owner across 552 open steps of 82 features and 94 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2778,6 +2778,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-242"></a>[🐞 B-242](#top)
+
+**CI flakes on Windows and headless: three unrelated tests failed green code once each on one PR**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-242-T01 — Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless (Planned).
+
+| | |
+|---|---|
+| **Issue** | NERV#1171 (a header language control, web only) failed CI three times on tests it does not touch, each passing on a rerun: (1) windows, test/instrumentality.test.ts "idle mode: consolidates after an hour without requests…" (run 47631899524); (2) validate › test:headless, "native TLS listener joins service lifecycle and paired credentials survive restart": Startup timeout (run 47637873914); (3) windows, test/model.test.ts "ask travels coordinator → brain process → S²…" cancelled (run 47641441088). |
+| **Reproduce** | The three runs above, first attempts. |
+| **Check** | B-242-T01: each cause found and fixed with a test or a scripted repeat that shows it (a timing wait on a condition, not a longer timeout); 20 consecutive green CI runs of the windows and headless jobs. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-242-t01"></a>B-242-T01 — Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless | 2 h | 0 h | 2 h | Planned | ci-and-tests |
+| 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-242.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Runs [47631899524](https://github.com/voidbrain/nerv/actions/runs/47631899524), [47637873914](https://github.com/voidbrain/nerv/actions/runs/47637873914), [47641441088](https://github.com/voidbrain/nerv/actions/runs/47641441088); [#1176](https://github.com/voidbrain/nerv/pull/1176) |
+| Opened | 2026-12-06 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
 ### <a id="f-083"></a>[✨ F-083](#top)
 
 **Saved recipes: keep them by category, recall them, compute only from saved values**
@@ -5032,7 +5070,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 25.5 h | `coordinator:F-036-T02`, `coordinator:F-036-T03`, `coordinator:B-015-T01` | [F-164-T70](#f-164-t70) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 23.5 h | `coordinator:F-036-T02`, `coordinator:F-036-T03`, `coordinator:B-015-T01` | [F-164-T70](#f-164-t70) | 🤖 | — | — |
 
 💻 **→** Next: F-169-T01 — Search across records and steps (Implemented; verification pending).
 
@@ -5057,14 +5095,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-169-t10"></a>F-169-T10 — Workshop top: one header line, filters beside the search, the longest-chain line moves to Summary | 2 h | 0 h | 2 h | Implemented; verification pending | [F-169-T09](#f-169-t09) | — | workshop-and-planning | — |
 | 🟢 Small | <a id="f-169-t11"></a>F-169-T11 — Search: an Ideas chip, and idea hits that open the idea | 1 h | 0 h | 1 h | Implemented; verification pending | `coordinator:F-036-T03` | — | workshop-and-planning | — |
 | 🟢 Small | <a id="f-169-t12"></a>F-169-T12 — Search marks follow the index: word starts and quoted phrases | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | `coordinator:B-015-T01` | — | workshop-and-planning | — |
-| 🟡 Medium | <a id="f-169-t13"></a>F-169-T13 — Every step opens with a status recap: state, what it waits on, next action | 2 h | 0 h | 2 h | Implemented; verification pending | — | — | workshop-and-planning | — |
-| 🟣 Very large | **Total** | 26 h | 0.5 h (1 of 13 steps recorded) | 25.5 h | 1 of 13 completed | | | | |
+| 🟣 Very large | **Total** | 26 h | 0.5 h (1 of 13 steps recorded) | 23.5 h | 2 of 13 completed | | | | |
 
-<details><summary>Done steps (1)</summary>
+<details><summary>Done steps (2)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
 | — | <a id="f-169-t03"></a>F-169-T03 — Agent check: try search and a note | 0.5 h | 0.5 h (stated) | Completed | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
+| — | <a id="f-169-t13"></a>F-169-T13 — Every step opens with a status recap: state, what it waits on, next action | 2 h | 0 h | Completed | — |
 
 </details>
 
@@ -6004,7 +6042,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0 h | — | — | — | — | — |
 
 💻 **→** Next: F-141-T01 implemented; close on green CI.
 
@@ -6016,10 +6054,17 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-141-t01"></a>F-141-T01 — Measure the bundle and set warning and error budgets | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | old-dashboard-migration |
-| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| — | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0 h | 1 of 1 completed |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status |
+|---|---|---|---|---|
+| — | <a id="f-141-t01"></a>F-141-T01 — Measure the bundle and set warning and error budgets | 0.5 h | 0 h | Completed |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6037,15 +6082,62 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-167"></a>[✨ F-167](#top)
+
+**One language control in the header, saved for NERV and applied to the page**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-167-T02 — Agent check: switch the language from the header (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-02 in chat: drop the header's per-page "Lingua / Language" switch and keep only NERV's saved language, moved into the header; changing it also switches the current page. |
+| **Reproduce** | The header switch changes only the current page; Settings → Language saves NERV's language in config.json; the two overlap and confuse. |
+| **Check** | The header has one control that saves NERV's language (config.json: chat, brief, dashboard) and switches the page at once; the Settings language panel and the per-page switch are removed; Italian and English. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-167-t02"></a>F-167-T02 — Agent check: switch the language from the header | 0.5 h | 0 h | 0.5 h | Planned | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
+| 🟢 Small | <a id="f-167-t03"></a>F-167-T03 — The simple page's language: the saved control once signed in | 0.5 h | 0 h | 0.5 h | Planned | old-dashboard-migration | — |
+| 🟢 Small | **Total** | 2 h | 0 h (0 of 3 steps recorded) | 1 h | 1 of 3 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-167-t01"></a>F-167-T01 — Single saved language control in the header | 1 h | 0 h | Completed | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-167.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-167-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-167-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1171](https://github.com/voidbrain/nerv/pull/1171) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
 ### <a id="f-168"></a>[✨ F-168](#top)
 
 **Capitalized project names in the dashboard**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0 h | — | — | — | — | — |
 
-💻 **→** Next: F-168-T01 — Display names for projects (Implemented; verification pending).
+💻 **→** Next: all steps closed; verify and close the record.
 
 | | |
 |---|---|
@@ -6055,10 +6147,17 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-168-t01"></a>F-168-T01 — Display names for projects | 0.75 h | 0 h | 0.75 h | Implemented; verification pending | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
-| 🟢 Small | **Total** | 0.75 h | 0 h (0 of 1 steps recorded) | 0.75 h | 0 of 1 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| — | **Total** | 0.75 h | 0 h (0 of 1 steps recorded) | 0 h | 1 of 1 completed | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-168-t01"></a>F-168-T01 — Display names for projects | 0.75 h | 0 h | Completed | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6419,6 +6518,53 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-129"></a>[✨ F-129](#top)
+
+**The sortie view shows model thinking time next to EVA activity**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.25 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-129-T01 — List a sortie's model rounds with role, model and duration (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-25, from sortie `148eef28` on NERV-01 ([B-143](work/records/F-129.md#b-143)): EVA activity covered milliseconds (`tools.read` 4 ms, `reminders.add` 22 ms) while the consultant took 69 s and four Misato rounds 16–50 s each, so the sortie view hides where the time went. The ledger already records `durationMs` (and the model on `misato.consult`) for model rounds; the sortie view does not show them as activity. |
+| **Reproduce** | Open a finished chat sortie in the dashboard: its activity lists the EVA actions and their milliseconds, with no row for the consultant's or Misato's model time. |
+| **Check** | Each model round of a sortie (consultant, each Misato step and the reply) shows in order as a row such as "Misato thinking (gemma4:12b) · 69 s", next to the EVA rows; a round without a recorded model says the role only; a test across the ledger query and the dashboard rendering; the owner's visual check on a live sortie. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-129-t01"></a>F-129-T01 — List a sortie's model rounds with role, model and duration | 2 h | 0 h | 2 h | Implemented; verification pending | old-dashboard-migration |
+| 🟢 Small | <a id="f-129-t03"></a>F-129-T03 — Agent: read a live sortie's model thinking rows on NERV-01 (read-only) | 0.25 h | 0 h | 0.25 h | Planned | old-dashboard-migration |
+| 🟡 Medium | **Total** | 4.25 h | 0 h (0 of 3 steps recorded) | 2.25 h | 1 of 3 completed | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status |
+|---|---|---|---|---|
+| — | <a id="f-129-t02"></a>F-129-T02 — Show model thinking rows in the dashboard sortie view | 2 h | 0 h | Completed |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-129.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner request 2026-11-25, NERV-01 sortie `148eef28`; opened in [#769](https://github.com/voidbrain/nerv/pull/769); [#783](https://github.com/voidbrain/nerv/pull/783); [#1160](https://github.com/voidbrain/nerv/pull/1160); [#1175](https://github.com/voidbrain/nerv/pull/1175) |
+| Opened | 2026-11-25 |
+| Verification | — |
+| Reviewed | 2026-11-25 |
+
+</details>
+
+---
 ### <a id="f-160"></a>[✨ F-160](#top)
 
 **Work graph view on the Work across projects card, with the Eva skill tree skin**
@@ -6541,42 +6687,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-167"></a>[✨ F-167](#top)
+### <a id="f-171"></a>[✨ F-171](#top)
 
-**One language control in the header, saved for NERV and applied to the page**
+**Agenda of the day: to do, done today, in progress and queued**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3.5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-167-T01 — Single saved language control in the header (Implemented; verification pending).
+💻 **→** Next: F-171-T01 — Agenda data: today's to-dos, done, in progress, next (Implemented; verification pending).
 
 | | |
 |---|---|
-| **Issue** | Owner 2026-12-02 in chat: drop the header's per-page "Lingua / Language" switch and keep only NERV's saved language, moved into the header; changing it also switches the current page. |
-| **Reproduce** | The header switch changes only the current page; Settings → Language saves NERV's language in config.json; the two overlap and confuse. |
-| **Check** | The header has one control that saves NERV's language (config.json: chat, brief, dashboard) and switches the page at once; the Settings language panel and the per-page switch are removed; Italian and English. |
+| **Issue** | Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners: "an agenda of the day with todo, what done and what in list". |
+| **Reproduce** | There is no single daily view; the owner reads chat, the inbox and the Workshop separately. |
+| **Check** | An agenda (on /full and the phone, also asked of Misato as "cosa c'è oggi?") lists today's owner to-dos (checks, decisions, with copy-paste steps), what landed today (PRs merged, steps done, nights' results), what is in progress (agents, jobs, nights) and what is next in each queue; Italian and English. |
 
 **Feature steps**
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-167-t01"></a>F-167-T01 — Single saved language control in the header | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-167-T02](#f-167-t02), [F-167-T03](#f-167-t03) | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
-| 🟢 Small | <a id="f-167-t02"></a>F-167-T02 — Agent check: switch the language from the header | 0.5 h | 0 h | 0.5 h | Planned | [F-167-T01](#f-167-t01) | — | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟢 Small | <a id="f-167-t03"></a>F-167-T03 — The simple page's language: the saved control once signed in | 0.5 h | 0 h | 0.5 h | Planned | [F-167-T01](#f-167-t01) | — | old-dashboard-migration | — |
-| 🟡 Medium | **Total** | 2 h | 0 h (0 of 3 steps recorded) | 2 h | 0 of 3 completed | | | | |
+| 🟡 Medium | <a id="f-171-t01"></a>F-171-T01 — Agenda data: today's to-dos, done, in progress, next | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-171-T04](#f-171-t04) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
+| 🟢 Small | <a id="f-171-t03"></a>F-171-T03 — Owner: use the agenda for a morning | — | 0 h | 0.25 h owner | Planned | — | — | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
+| 🟡 Medium | <a id="f-171-t04"></a>F-171-T04 — Misato reads the agenda: a read tool for "cosa c'è oggi?" | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [F-171-T01](#f-171-t01) | — | workshop-and-planning | — |
+| 🟡 Medium | **Total** | 5 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 3.5 h agent + 0.25 h owner | 1 of 4 completed | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-171-t02"></a>F-171-T02 — Agenda view on the dashboard and the phone | 1.5 h | 0 h | Completed | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-167.md)
+[Full notes & evidence](work/records/F-171.md)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-167-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-167-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1171](https://github.com/voidbrain/nerv/pull/1171) |
-| Opened | 2026-12-02 |
+| PR / evidence | Steps: F-171-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1152](https://github.com/voidbrain/nerv/pull/1152); [#1168](https://github.com/voidbrain/nerv/pull/1168); [#1169](https://github.com/voidbrain/nerv/pull/1169) |
+| Opened | 2026-12-03 |
 | Verification | Pending |
-| Reviewed | 2026-12-02 |
+| Reviewed | 2026-12-06 |
 
 </details>
 
@@ -6713,46 +6867,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-25 |
 | Verification | Unit/integration pending: test/delivery-state.test.ts on CI for [PR #759](https://github.com/voidbrain/nerv/pull/759), test/push-first.test.ts for [PR #760](https://github.com/voidbrain/nerv/pull/760). |
 | Reviewed | 2026-11-26 |
-
-</details>
-
----
-### <a id="f-129"></a>[✨ F-129](#top)
-
-**The sortie view shows model thinking time next to EVA activity**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 4.25 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-129-T01 — List a sortie's model rounds with role, model and duration (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner request 2026-11-25, from sortie `148eef28` on NERV-01 ([B-143](work/records/F-129.md#b-143)): EVA activity covered milliseconds (`tools.read` 4 ms, `reminders.add` 22 ms) while the consultant took 69 s and four Misato rounds 16–50 s each, so the sortie view hides where the time went. The ledger already records `durationMs` (and the model on `misato.consult`) for model rounds; the sortie view does not show them as activity. |
-| **Reproduce** | Open a finished chat sortie in the dashboard: its activity lists the EVA actions and their milliseconds, with no row for the consultant's or Misato's model time. |
-| **Check** | Each model round of a sortie (consultant, each Misato step and the reply) shows in order as a row such as "Misato thinking (gemma4:12b) · 69 s", next to the EVA rows; a round without a recorded model says the role only; a test across the ledger query and the dashboard rendering; the owner's visual check on a live sortie. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
-|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-129-t01"></a>F-129-T01 — List a sortie's model rounds with role, model and duration | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-129-T02](#f-129-t02) | old-dashboard-migration |
-| 🟡 Medium | <a id="f-129-t02"></a>F-129-T02 — Show model thinking rows in the dashboard sortie view | 2 h | 0 h | 2 h | Implemented; verification pending | [F-129-T01](#f-129-t01) | [F-129-T03](#f-129-t03) | old-dashboard-migration |
-| 🟢 Small | <a id="f-129-t03"></a>F-129-T03 — Agent: read a live sortie's model thinking rows on NERV-01 (read-only) | 0.25 h | 0 h | 0.25 h | Planned | [F-129-T02](#f-129-t02) | — | old-dashboard-migration |
-| 🔴 Large | **Total** | 4.25 h | 0 h (0 of 3 steps recorded) | 4.25 h | 0 of 3 completed | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-129.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Owner request 2026-11-25, NERV-01 sortie `148eef28`; opened in [#769](https://github.com/voidbrain/nerv/pull/769); [#783](https://github.com/voidbrain/nerv/pull/783); [#1160](https://github.com/voidbrain/nerv/pull/1160); [#1175](https://github.com/voidbrain/nerv/pull/1175) |
-| Opened | 2026-11-25 |
-| Verification | — |
-| Reviewed | 2026-11-25 |
 
 </details>
 
@@ -6940,47 +7054,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
-
-</details>
-
----
-### <a id="f-171"></a>[✨ F-171](#top)
-
-**Agenda of the day: to do, done today, in progress and queued**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-171-T01 — Agenda data: today's to-dos, done, in progress, next (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners: "an agenda of the day with todo, what done and what in list". |
-| **Reproduce** | There is no single daily view; the owner reads chat, the inbox and the Workshop separately. |
-| **Check** | An agenda (on /full and the phone, also asked of Misato as "cosa c'è oggi?") lists today's owner to-dos (checks, decisions, with copy-paste steps), what landed today (PRs merged, steps done, nights' results), what is in progress (agents, jobs, nights) and what is next in each queue; Italian and English. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-171-t01"></a>F-171-T01 — Agenda data: today's to-dos, done, in progress, next | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-171-T02](#f-171-t02), [F-171-T04](#f-171-t04) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
-| 🟡 Medium | <a id="f-171-t02"></a>F-171-T02 — Agenda view on the dashboard and the phone | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [F-171-T01](#f-171-t01) | [F-171-T03](#f-171-t03) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
-| 🟡 Medium | <a id="f-171-t04"></a>F-171-T04 — Misato reads the agenda: a read tool for "cosa c'è oggi?" | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [F-171-T01](#f-171-t01) | — | workshop-and-planning | — |
-| 🟢 Small | <a id="f-171-t03"></a>F-171-T03 — Owner: use the agenda for a morning | — | 0 h | 0.25 h owner | Planned | [F-171-T02](#f-171-t02) | — | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
-| 🔴 Large | **Total** | 5 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 5 h agent + 0.25 h owner | 0 of 4 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-171.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-171-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1152](https://github.com/voidbrain/nerv/pull/1152); [#1168](https://github.com/voidbrain/nerv/pull/1168); [#1169](https://github.com/voidbrain/nerv/pull/1169) |
-| Opened | 2026-12-03 |
-| Verification | Pending |
-| Reviewed | 2026-12-06 |
 
 </details>
 
