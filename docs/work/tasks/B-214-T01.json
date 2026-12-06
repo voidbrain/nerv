@@ -9,7 +9,8 @@
     "Owner 2026-12-04 in chat: \"eva theme all cards are orange. no area color\"",
     "Failing browser test first (test/workshop-eva-area.browser.mjs): in Simple and Eva each card's leading edge is its area's colour; the Eva state frame colours only the other sides",
     "Carried into the Bricks area zone (bricks:F-017-T12): every skin keeps the area zone",
-    "Built 2026-12-04: after the Eva state frames, the leading edge takes the area colour again; the test passes in Simple and Eva"
+    "Built 2026-12-04: after the Eva state frames, the leading edge takes the area colour again; the test passes in Simple and Eva",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "web/src/work-graph.ts",
