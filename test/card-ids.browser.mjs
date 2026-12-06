@@ -122,7 +122,8 @@ test(
         // the slack ("can wait 10 h") or "critical path".
         assert.equal(
           await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-starts').textContent.trim()`),
-          '· ≥6.5 h before it',
+          // B-236 (deliberate): on a line of its own, so no leading separator.
+          '≥6.5 h before it',
         );
         assert.equal(
           await evaluate(
