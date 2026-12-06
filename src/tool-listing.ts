@@ -42,7 +42,13 @@ export function toolListing(external?: ExternalTools): ToolListing {
     };
   });
   return {
-    tools: [...own, ...granted].sort((a, b) => a.name.localeCompare(b.name)),
+    // F-176-T01: NERV's own first, then each server by name; tools by name within a server.
+    tools: [...own, ...granted].sort(
+      (a, b) =>
+        Number(a.source !== 'nerv') - Number(b.source !== 'nerv') ||
+        a.source.localeCompare(b.source) ||
+        a.name.localeCompare(b.name),
+    ),
     suspended: [...(external?.suspended ?? [])],
   };
 }
