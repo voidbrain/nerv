@@ -6,7 +6,8 @@
   "goal": "Confirm on NERV-01, read-only, that a real sortie after the update shows the consultant and Misato rows with model and seconds",
   "status": "planned",
   "acceptance": [
-    "On NERV-01 after the update reaches F-129-T02, the newest sortie with a misato.consult round, read through the same data the sortie view renders (read-only, no chat sent), lists the consultant and Misato rows with their model and seconds, adding up to about the sortie's duration; the agent pastes the rows and the sortie id (no message text) into F-129"
+    "On NERV-01 after the update reaches F-129-T02, the newest sortie with a misato.consult round, read through the same data the sortie view renders (read-only, no chat sent), lists the consultant and Misato rows with their model and seconds, adding up to about the sortie's duration; the agent pastes the rows and the sortie id (no message text) into F-129",
+    "2026-12-06 (queue batch): the check reads NERV-01's live sorties, which only the owner's service and token reach (agents never use them), so it is the owner's again. Copy-paste: open http://127.0.0.1:4317/dashboard/ on NERV-01 (or run `curl -s -H \"authorization: Bearer $(cat ~/.nerv/token)\" 'http://127.0.0.1:4317/api/sorties?limit=20'`), open the newest sortie whose plan shows a \"Consultant thinking\" row. Expected: rows \"Consultant thinking · <model> · N s\" and \"Misato thinking · <model> · N s\" among the EVA rows, their seconds adding up to about the sortie's duration. Paste in chat the sortie id and the rows (no message text)"
   ],
   "dependsOn": [
     "F-129-T02"
@@ -15,7 +16,7 @@
     "docs/work/records/F-129.md"
   ],
   "capabilities": [
-    "evidence-review"
+    "owner-release"
   ],
   "privacy": "Neutral invented sorties and model names only.",
   "validation": [
@@ -27,12 +28,13 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-11-25: one chat request and a look at its sortie. Not a measurement. 2026-11-26: converted from an owner check to an agent read-only check (owner-step triage): the rows and seconds are data, any sortie after the update shows them.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0.25,
+    "basis": "Estimated 2026-11-25: one chat request and a look at its sortie. Not a measurement. 2026-11-26: converted from an owner check to an agent read-only check (owner-step triage): the rows and seconds are data, any sortie after the update shows them. 2026-12-06: back to an owner check: it needs the owner's live service and token.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0.25,
-    "ownerHours": 0
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
   "areas": [
     "old-dashboard-migration"
