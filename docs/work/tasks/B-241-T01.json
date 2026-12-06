@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-241-T01",
+  "parent": "B-241",
+  "title": "Each compact Workshop filter shows its name with its value",
+  "goal": "Anyone can tell the Project, Lane, Area and Goal filters apart at a glance",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat, with a screenshot of the Workshop filter row showing four pickers that read \"All\", \"All\", \"All\", \"None (full graph)\": \"all, all, all. all what?\"",
+    "Each compact filter (Project, Lane, Area, Goal) shows its name with its value, for example \"Project: All\" or a small name label inside the box; its accessible label is kept",
+    "Italian and English; axe clean; at phone width (390 px) nothing scrolls sideways and the names stay readable",
+    "A browser test committed failing first: each filter's visible text includes its name"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-241.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed: four picker labels and a browser test. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
