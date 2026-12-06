@@ -4,9 +4,10 @@
   "parent": "B-179",
   "title": "Failing test: gauntlet ledger records a multi-case model-runner report",
   "goal": "The B-179 test in test/gauntlet.test.mjs fails on main",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The B-179 test in test/gauntlet.test.mjs fails on main with \"Inconsistent token totals\" and is committed before the fix"
+    "The B-179 test in test/gauntlet.test.mjs fails on main with \"Inconsistent token totals\" and is committed before the fix",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #863 (CI run 45965931722); tests: test/gauntlet.test.mjs"
   ],
   "resources": [
     "test/gauntlet.test.mjs",
@@ -23,8 +24,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Done 2026-11-27 with a stand-in coding runner. Not a measurement.",
-    "reviewed": "2026-11-27",
+    "basis": "Done 2026-11-27 with a stand-in coding runner. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25,

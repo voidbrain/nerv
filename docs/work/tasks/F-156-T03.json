@@ -4,10 +4,11 @@
   "parent": "F-156",
   "title": "Italian and English cases: private data is not sent",
   "goal": "Gauntlet-style cases (fake route that records what it receives) for Italian and English requests that touch memory, Grover and tainted results",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each denied category is absent from the recorded request; an allowed one is present",
-    "Invented data only"
+    "Invented data only",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #909 (CI run 46846105085); #914 (CI run 46853999465); tests: test/cloud-budget.test.ts, test/cloud-privacy-cases.test.ts, test/cloud-privacy.test.ts, test/model-setup.test.ts"
   ],
   "dependsOn": [
     "F-156-T02"
@@ -36,9 +37,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. 2026-12-02: Italian and English cases through a fake cloud route that records each request: denied categories absent, allowed present.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. 2026-12-02: Italian and English cases through a fake cloud route that records each request: denied categories absent, allowed present. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75,

@@ -4,10 +4,11 @@
   "parent": "F-090",
   "title": "Agent adapters: claude, codex and opencode runners with fake binaries",
   "goal": "NERV can run each coding agent headless and read its result",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed failing test first with fake agent binaries: argv built exactly as the design says, output parsed into tests passed, summary, tokens and cost; timeout and cancel kill the process tree; a missing binary or login is a named setup error",
-    "Binds the CodingJobAgentRunner of src/coding-job.ts; no real agent is run in tests"
+    "Binds the CodingJobAgentRunner of src/coding-job.ts; no real agent is run in tests",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #906 (CI run 46778974806); #907 (CI run 46844102827); tests: test/coding-agents.test.ts"
   ],
   "dependsOn": [
     "F-090-T05"
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
