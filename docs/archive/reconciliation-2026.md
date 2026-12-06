@@ -748,3 +748,7 @@ Each PR names itself in its step's `prs` (the draft's "no record" lines read onl
 ## 2026-12-05 — main `01357c9`
 
 Reconciled in the F-164-T73 PR. PRs #1065–#1100 (35) merged with no failing check; #1065 is named in F-164-T12's step. Implemented steps stay open for their checks; harness 12.0.0 not reconciled here.
+
+## 2026-12-06 — main `aab2155`
+
+Reconciled in the B-227-T01 PR. PRs #1102–#1145 (43) merged with no failing check, each named in its records (F-164, F-166, F-169, F-178, B-221, B-223–B-225, B-233–B-240). Implemented steps stay open for their checks; harness 12.0.0 not reconciled here.
