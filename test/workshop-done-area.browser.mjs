@@ -67,7 +67,10 @@ for (const [language, says] of /** @type {const} */ ([
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('button.area[data-area="alpha:speed"]')`, 30000);
         await until(`!!document.querySelector('[data-testid="wg-show-done"]')`, 10000);
-        await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
+        // Show done is a plain button, or an icon button's inner button since the compact toolbar.
+        await evaluate(
+          `(document.querySelector('[data-testid="wg-show-done"] button') ?? document.querySelector('[data-testid="wg-show-done"]')).click()`,
+        );
         await evaluate(`document.querySelector('button.area[data-area="alpha:speed"]').click()`);
         await until(`!!document.querySelector('.wg-empty')`, 10000);
         await new Promise((done) => setTimeout(done, 300));
