@@ -533,8 +533,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 #edges
                 class="wg-svg"
                 aria-hidden="true"
-                [attr.width]="seen().width"
-                [attr.height]="seen().height"
+                [attr.width]="seen().width * pixelRatio()"
+                [attr.height]="seen().height * pixelRatio()"
+                [style.width.px]="seen().width"
+                [style.height.px]="seen().height"
                 [style.left.px]="seen().x"
                 [style.top.px]="seen().y"
               ></canvas>
@@ -967,6 +969,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-view.fill {
       overflow: auto;
+      /* Room for the scroll bar kept, so the rows never move when more steps show */
+      scrollbar-gutter: stable;
     }
     .wg-list {
       list-style: none;
@@ -1335,26 +1339,35 @@ function readLines(): { dependency: boolean; flow: boolean } {
       -webkit-line-clamp: none;
       line-clamp: none;
     }
-    /* The List layout: one line per step, rank first, the title cut to one line, the state in words at the end. */
+    /* The List layout: two lines per step. The rank, state, project icon, ID, hours, wait and slack on the first, the
+       state in words at its end; the whole title on the second, wrapping, never cut. */
     .wg-node-box.wg-row {
       flex-direction: row;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      padding: 2px 8px;
+      align-content: flex-start;
+      gap: 0 8px;
+      padding: 6px 8px 6px 12px;
+      line-height: 18px;
     }
     .wg-node-box.wg-row .wg-rank {
       position: static;
     }
-    /* A row's top line may shrink on a narrow screen: its time words end in an ellipsis, the state stays in view. */
     .wg-node-box.wg-row .wg-node-top {
       flex: 0 1 auto;
-      overflow: hidden;
+      min-width: 0;
+    }
+    .wg-node-box.wg-row .wg-row-state {
+      margin-inline-start: auto;
     }
     .wg-node-box.wg-row .wg-node-title {
-      flex: 1 1 auto;
-      min-width: 0;
-      -webkit-line-clamp: 1;
-      line-clamp: 1;
+      order: 1;
+      flex: 1 0 100%;
+      display: block;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      line-height: 18px;
+      overflow-wrap: anywhere;
     }
     .wg-row-state {
       flex: none;
@@ -2044,6 +2057,8 @@ export class WorkGraphView {
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   /** B-217: the part of the stage the line canvas covers (what can be seen plus a margin), never the whole stage. */
   protected readonly seen = signal<Seen>({ x: 0, y: 0, width: 0, height: 0 });
+  /** B-238: canvas pixels per CSS pixel, so lines stay sharp and whole on a high-density screen. */
+  protected readonly pixelRatio = signal(1);
   /** F-164-T28, F-164-T67: as many cards side by side as the canvas has room for (220 px each, 28 px apart). */
   /** F-164-T17: cards per row from the canvas width at the current zoom; one on the phone. */
   private readonly columns = computed(() => columnsFor(this.wrapWidth(), this.zoom()));
@@ -2061,6 +2076,7 @@ export class WorkGraphView {
     afterRenderEffect(() => {
       this.drawn();
       const { x: seenX, y: seenY } = this.seen();
+      const ratio = this.pixelRatio();
       const roles = this.lineRoles();
       this.theme.choice();
       const canvas = this.edgesCanvas()?.nativeElement;
@@ -2075,7 +2091,7 @@ export class WorkGraphView {
       };
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(1, 0, 0, 1, -seenX, -seenY);
+      ctx.setTransform(ratio, 0, 0, ratio, -seenX * ratio, -seenY * ratio);
       this.drawn().forEach((e, i) => {
         // F-164-T19: while a step is focused, what it needs is solid, what waits on it dotted, the rest faint.
         const role = roles?.[i];
@@ -2118,6 +2134,7 @@ export class WorkGraphView {
         this.layout(),
         fresh ? { x: 0, y: 0, width: 0, height: 0 } : untracked(this.seen),
       );
+      this.pixelRatio.set(Math.max(1, Math.round(devicePixelRatio || 1)));
       const now = untracked(this.seen);
       if (next.x !== now.x || next.y !== now.y || next.width !== now.width || next.height !== now.height)
         this.seen.set(next);

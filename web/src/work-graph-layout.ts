@@ -90,15 +90,26 @@ export function layoutSituationTree(
   };
 }
 
-const ROW_H = 32;
-const ROW_GAP_LIST = 4;
+/** B-238: a row's top line and each line of its title. */
+const LINE_H = 18;
+const ROW_PAD = 6;
+/** The title's widest average letter, so the estimate never leaves a title cut. */
+const TITLE_CHAR_W = 7.5;
+const ROW_GAP_LIST = 12;
+/** The gutter right of the rows, the same whatever is shown, so the rows never move. */
+const LIST_GUTTER = 96;
 const LANE_W = 10;
+const PORT_GAP = 6;
+const TURN = 4;
 
 /**
  * F-164-T58 (owner, "a simple top down list of the order"), the List layout: one row per node in the queue `order`,
- * `width` wide, top down. Each dependency between shown rows is an arc in a gutter left of the rows, from the
- * prerequisite's row to the dependent's; arcs that overlap take their own lanes, like a git graph. No flow lines: the
- * row order is the flow.
+ * top down. B-238 (owner 2026-12-06, "better items on left, lines on right?"): the rows start at the left edge, all
+ * one width whatever is shown; each row is two lines or more, the top line then the whole title. Each dependency
+ * between rows that are not neighbours runs in a gutter right of the rows, out of the prerequisite's right edge and back
+ * into the dependent's, with small rounded corners; lines that overlap take their own lanes, like a git graph.
+ * Neighbouring rows join with one short straight line through the gap between them. No flow lines: the row order is
+ * the flow.
  */
 export function layoutList(
   nodes: readonly WorkGraphNode[],
@@ -109,46 +120,77 @@ export function layoutList(
   if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
   const queue = queued(nodes, order);
   const at = new Map(queue.map((n, i) => [n.id, i]));
+  const rowW = Math.max(240, width - PAD - LIST_GUTTER);
+  const right = PAD + rowW;
+  const titleLines = (title: string) => Math.max(1, Math.ceil((title.length * TITLE_CHAR_W) / (rowW - 24)));
+  let y = PAD;
+  const placed: PlacedNode[] = queue.map((node, i) => {
+    const height = ROW_PAD * 2 + LINE_H * (1 + titleLines(node.title));
+    const p = { node, rank: i + 1, x: PAD, y, width: rowW, height };
+    y += height + ROW_GAP_LIST;
+    return p;
+  });
   const deps = edges
-    .filter((e) => at.has(e.from) && at.has(e.to))
-    .map((e) => ({ e, top: Math.min(at.get(e.from)!, at.get(e.to)!), end: Math.max(at.get(e.from)!, at.get(e.to)!) }));
-  // a lane is free again below the last row its arc reaches; arcs taken top first
+    .filter((e) => at.has(e.from) && at.has(e.to) && e.from !== e.to)
+    .map((e) => ({ e, a: at.get(e.from)!, b: at.get(e.to)! }));
+  const far = deps.filter((d) => Math.abs(d.a - d.b) > 1);
+  // a lane is free again below the last row its line reaches; lines taken top first
   const lanes: number[] = [];
   const laneOf = new Map<WorkGraphEdge, number>();
-  for (const d of [...deps].sort((a, b) => a.top - b.top || a.end - b.end)) {
-    let lane = lanes.findIndex((end) => end <= d.top);
+  for (const d of [...far].sort(
+    (p, q) => Math.min(p.a, p.b) - Math.min(q.a, q.b) || Math.max(p.a, p.b) - Math.max(q.a, q.b),
+  )) {
+    let lane = lanes.findIndex((end) => end < Math.min(d.a, d.b));
     if (lane < 0) lane = lanes.push(0) - 1;
-    lanes[lane] = d.end;
+    lanes[lane] = Math.max(d.a, d.b);
     laneOf.set(d.e, lane);
   }
-  const gutter = PAD + Math.max(1, lanes.length) * LANE_W;
-  const rowW = Math.max(240, width - gutter - PAD);
-  const placed: PlacedNode[] = queue.map((node, i) => ({
-    node,
-    rank: i + 1,
-    x: gutter,
-    y: PAD + i * (ROW_H + ROW_GAP_LIST),
-    width: rowW,
-    height: ROW_H,
-  }));
-  const out: PlacedEdge[] = deps.map(({ e }) => {
-    const a = placed[at.get(e.from)!]!;
-    const b = placed[at.get(e.to)!]!;
-    const y1 = a.y + ROW_H / 2;
-    const y2 = b.y + ROW_H / 2;
-    const x = gutter - (laneOf.get(e)! + 1) * LANE_W;
+  const laneW = Math.min(LANE_W, (LIST_GUTTER - 16) / Math.max(1, lanes.length));
+  // where each line leaves or reaches a row's right edge: spread along it, so arrowheads never sit on each other
+  const ports = new Map<number, WorkGraphEdge[]>();
+  for (const d of far) for (const i of [d.a, d.b]) ports.set(i, [...(ports.get(i) ?? []), d.e]);
+  const portY = (i: number, e: WorkGraphEdge) => {
+    const p = placed[i]!;
+    const list = ports.get(i)!;
+    const step = Math.min(PORT_GAP, (p.height - 8) / list.length);
+    return p.y + p.height / 2 + (list.indexOf(e) - (list.length - 1) / 2) * step;
+  };
+  const out: PlacedEdge[] = deps.map(({ e, a: ia, b: ib }) => {
+    const a = placed[ia]!;
+    const b = placed[ib]!;
+    const critical = a.node.onCriticalPath && b.node.onCriticalPath;
+    if (Math.abs(ia - ib) === 1) {
+      const down = ib > ia;
+      const x = right - 28 - (down ? 0 : 10);
+      const y1 = down ? a.y + a.height : a.y;
+      const y2 = down ? b.y : b.y + b.height;
+      return {
+        kind: 'dependency',
+        from: e.from,
+        to: e.to,
+        path: `M ${x} ${y1} L ${x} ${y2}`,
+        tip: { x, y: y2, dx: 0, dy: down ? 1 : -1 },
+        critical,
+      };
+    }
+    const y1 = portY(ia, e);
+    const y2 = portY(ib, e);
+    const x = right + 8 + laneOf.get(e)! * laneW;
+    const s = y2 > y1 ? 1 : -1;
     return {
       kind: 'dependency',
       from: e.from,
       to: e.to,
-      path: `M ${gutter} ${y1} C ${x} ${y1}, ${x} ${y2}, ${gutter} ${y2}`,
-      tip: { x: gutter, y: y2, dx: 1, dy: 0 },
-      critical: a.node.onCriticalPath && b.node.onCriticalPath,
+      path:
+        `M ${right} ${y1} L ${x - TURN} ${y1} Q ${x} ${y1} ${x} ${y1 + s * TURN} ` +
+        `L ${x} ${y2 - s * TURN} Q ${x} ${y2} ${x - TURN} ${y2} L ${right} ${y2}`,
+      tip: { x: right, y: y2, dx: -1, dy: 0 },
+      critical,
     };
   });
   return {
-    width: gutter + rowW + PAD,
-    height: PAD * 2 + queue.length * ROW_H + (queue.length - 1) * ROW_GAP_LIST,
+    width: right + LIST_GUTTER,
+    height: y - ROW_GAP_LIST + PAD,
     nodes: placed,
     edges: out,
     heads: [],
