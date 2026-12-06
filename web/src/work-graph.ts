@@ -1125,7 +1125,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         flex: 1 1 calc(100% - 9em - 20px);
       }
     }
-    /* F-164-T83: Your turn's steps as cards about 300 px wide, most urgent first row by row; on a card the icon,
+    /* Your turn's steps as cards about 300 px wide, most urgent first row by row; on a card the icon,
        project, step ID and hours, then the title, then kind and area, then why it is in its group. */
     .wg-turn-cards {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
