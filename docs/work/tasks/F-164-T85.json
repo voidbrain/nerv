@@ -4,13 +4,13 @@
   "parent": "F-164",
   "title": "One colour per project in every chart, from one place",
   "goal": "A project has the same colour in the sunburst, the treemap and every other chart",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-06 in chat: \"nerv is green in sunburst. purple in treemap. i feel nerv is purple or orange\"",
     "Each project gets one colour, kept in one place (the style guide's tokens or the solution profile), used by the Summary sunburst, the treemap, the merged PRs chart and any other per-project chart",
     "Owner 2026-12-06 in chat, after a purple first try: \"not purple, orange\": NERV is orange in every chart. Where orange is also the interface accent (selected buttons), a chart keeps its NERV areas readable apart from the selection state (selection is shown by outline or weight, not by colour alone)",
     "docs/STYLE-GUIDE.md lists the project colours; a test checks the sunburst and the treemap take the same colour for the same project",
-    "2026-12-06, in progress: the one place is `projectTokens` in src/workshop-cards.ts (NERV --eva01 purple, the assumption above), used by the treemap (F-164-T84); the Summary sunburst and the merged PRs chart need 🧱 Bricks:F-027-T01 (a branch tone on the sunburst and a violet chart tone, bricks#139) and its release, which waits for the owner's approval of Bricks' npm environment; then they take the same colour per project and the style guide lists the colours"
+    "2026-12-06, implemented: adopted @voidbrain/bricks 0.13.0; `projectTokens` and `projectChartTones` in src/workshop-cards.ts map NERV to `--orange` / `orange` and the other projects to `--blue`, `--eva01` (`violet`), `--danger`, `--info`, `--ok`, `--warn` in turn (never reusing orange); Summary sunburst (`hoursLeftTree` + `live-index-card.ts`), merged PRs chart (`summary-panel.ts`, mapping `--bx-violet: var(--eva01)`), and treemap all read from that one place; updated `docs/STYLE-GUIDE.md`, `test/workshop-area-colours.test.ts` (verifying sunburst and treemap agree), and `test/workshop-treemap-fill.browser.mjs` (expectation updated deliberately from purple to orange per owner's 2026-12-06 decision)"
   ],
   "dependsOn": [],
   "resources": [

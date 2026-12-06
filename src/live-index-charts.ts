@@ -1,4 +1,5 @@
 import type { WorkGraphNode, WorkGraphNodeState } from './live-index.ts';
+import type { ProjectChartTone } from './workshop-cards.ts';
 
 /** The order states take in every chart, so colours and table rows stay stable between reads. */
 const STATES: readonly WorkGraphNodeState[] = ['available', 'blocked', 'locked', 'done'];
@@ -45,9 +46,10 @@ export function liveIndexCharts(nodes: readonly WorkGraphNode[]): LiveIndexChart
   };
 }
 
-/** A sunburst branch: its label, and the hours of a leaf (a branch's size is the sum of its leaves). */
+/** A sunburst branch: its label, optional chart tone, and the hours of a leaf (a branch's size is the sum of its leaves). */
 export interface HoursNode {
   label: string;
+  tone?: ProjectChartTone;
   value?: number;
   children?: HoursNode[];
 }
@@ -62,7 +64,12 @@ const hundredths = (h: number) => Math.round(h * 100) / 100;
  */
 export function hoursLeftTree(
   nodes: readonly WorkGraphNode[],
-  names: { solution: string; project: (repo: string) => string; area: (repo: string, area: string) => string },
+  names: {
+    solution: string;
+    project: (repo: string) => string;
+    area: (repo: string, area: string) => string;
+    tone?: (repo: string) => ProjectChartTone | undefined;
+  },
 ): HoursNode | null {
   const hours = new Map<string, Map<string, Map<string, number>>>();
   for (const n of nodes) {
@@ -78,15 +85,19 @@ export function hoursLeftTree(
   return {
     label: names.solution,
     children: [...hours]
-      .map(([repo, areas]) => ({
-        label: names.project(repo),
-        children: [...areas]
-          .map(([area, records]) => ({
-            label: names.area(repo, area),
-            children: [...records].map(([label, h]) => ({ label, value: hundredths(h) })).sort(byLabel),
-          }))
-          .sort(byLabel),
-      }))
+      .map(([repo, areas]) => {
+        const tone = names.tone?.(repo);
+        return {
+          label: names.project(repo),
+          ...(tone ? { tone } : {}),
+          children: [...areas]
+            .map(([area, records]) => ({
+              label: names.area(repo, area),
+              children: [...records].map(([label, h]) => ({ label, value: hundredths(h) })).sort(byLabel),
+            }))
+            .sort(byLabel),
+        };
+      })
       .sort(byLabel),
   };
 }
