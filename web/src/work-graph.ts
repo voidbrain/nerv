@@ -63,7 +63,7 @@ import {
   toVerify,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { BxDisclosure, BxTag } from '@voidbrain/bricks/components';
+import { BxDisclosure } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
@@ -147,7 +147,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxTag, BxDisclosure, NgTemplateOutlet],
+  imports: [StepNote, BxDisclosure, NgTemplateOutlet],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -223,10 +223,12 @@ function readLines(): { dependency: boolean; flow: boolean } {
       </div>
       <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
         @let c = counts();
-        <bx-tag>{{ countText(t().wgCountAll, c.total) }}</bx-tag>
-        <bx-tag>{{ countText(t().wgCountShown, c.shown) }}</bx-tag>
+        <span>{{ countText(t().wgCountAll, c.total) }}</span>
+        @if (c.shown.steps !== c.total.steps || c.shown.hours !== c.total.hours || c.shown.verify !== c.total.verify) {
+          <span>{{ countText(t().wgCountShown, c.shown) }}</span>
+        }
         @if (c.selected; as sel) {
-          <bx-tag>{{ countText(t().wgCountSelected, sel) }}</bx-tag>
+          <span>{{ countText(t().wgCountSelected, sel) }}</span>
         }
       </p>
       }
@@ -925,11 +927,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
       gap: 8px 12px;
       font-size: 12px;
     }
-    /* The counter line under the toolbar: total, shown, selected. */
+    /* The counter line under the toolbar: total, shown (when filtered), selected; muted text, no boxes. */
     .wg-counts {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 12px;
       margin: 6px 0 0;
       font-size: 12px;
       color: var(--muted);
