@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05: \"nerv:F-164-T59 is to verify, is still in the active tasks, details says Available\"",
     "The Now lane leaves out a pinned step to verify (src/workshop-cards.ts toVerify), or shows it marked to verify, never as active; the task panel state word reads To verify / Da verificare for such a step",
-    "A failing unit test for nowLane and a failing browser test for the panel committed first; Italian and English; axe clean"
+    "A failing unit test for nowLane and a failing browser test for the panel committed first; Italian and English; axe clean",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/**",

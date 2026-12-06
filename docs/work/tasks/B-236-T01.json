@@ -9,7 +9,8 @@
     "Owner screenshot 2026-12-05 of the Graph view: card top lines read \"⏱ 2h r… can …\" (F-164-T77 text cut by ellipses)",
     "At every card width the top line keeps the ID and \"⏱ <hours>\" whole; \"N h before it\" and \"can wait N h\" or \"critical path\" sit on a line of their own under the title (or in the tooltip when the card is too narrow), never cut mid-word; same in every view and theme",
     "A failing browser test committed first (no ellipsis inside the time text at 1440 px); axe clean; Italian and English",
-    "2026-12-06, implemented: the wait before it and the slack left the card's top line for a muted line of their own under the title (`.wg-node-time`), each part whole (nowrap) and wrapping as a unit, `·` drawn between them; the top line keeps the ID and \"⏱ <hours>\" whole; cards are 90 px tall (was 74) to hold the line; \"N h before it\" lost its leading separator. test/card-time.browser.mjs (1440 px, Simple and Eva, Italian and English, axe) committed failing first; card-ids' expectation changed deliberately"
+    "2026-12-06, implemented: the wait before it and the slack left the card's top line for a muted line of their own under the title (`.wg-node-time`), each part whole (nowrap) and wrapping as a unit, `·` drawn between them; the top line keeps the ID and \"⏱ <hours>\" whole; cards are 90 px tall (was 74) to hold the line; \"N h before it\" lost its leading separator. test/card-time.browser.mjs (1440 px, Simple and Eva, Italian and English, axe) committed failing first; card-ids' expectation changed deliberately",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "web/src/**",
