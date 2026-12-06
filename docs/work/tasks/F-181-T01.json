@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-181-T01",
+  "parent": "F-181",
+  "title": "Design: the batch river page, two or three layouts for the owner to choose",
+  "goal": "The owner picks how past, running and queued batches look before anything is built",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat: \"initial idea of graph - situation tree was a more dynamic tree with branches, loops etc. but i can understand there is not so much variety. maybe we can keep what already done but add a page, using batches in this way: upper zone, the past, just the closer one, scrolling show history; middle, actual batches, clicking maybe show (aside?) the about 10 tasks, duration, situation in a table, link for more; zoom out shows like small dna genes (areas / job types) maybe batch status too (waiting), so can show more, dependencies and followers too (of the whole batch / of the clicked one); after running batches, the queued ones (depending if some or all) so can also estimate when coming; closing queue of batches reunite lines. how to handle incoming planned / not planned night runs / humans sessions? bottom zone (future) but separate lines / areas (different line type too?)\"",
+    "A design doc in docs/design/ with two or three layouts (mockups as images or a Pencil file): zones past / running / queued / future; the side panel of a batch (its ~10 steps, duration, status, links); the zoomed-out gene strip (area or task type colours, waiting state); dependency and follower lines for a batch or a step; lines that merge when a batch closes",
+    "How incoming work is shown: planned night runs and owner sessions as separate lanes in the future zone, with a distinct line style (for example dashed for planned, dotted for unplanned); what the data source is for each (F-164-T12 queues, F-170 forecast, night queue files today)",
+    "A recommendation, and the Bricks component it needs named; the owner chooses (🧑)"
+  ],
+  "dependsOn": [
+    "F-164-T12"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/**",
+    "docs/work/records/F-181.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "design-system"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0.25
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
