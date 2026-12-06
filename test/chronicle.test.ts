@@ -306,6 +306,70 @@ test('F-151-T03: a grounded model reply is returned as written; verifier failure
     threw.text.endsWith('\n\n(Voce dal template: non scritta dal modello locale.)'),
     'labelled in the entry language',
   );
+
+  // Empty reply retries once then falls back to the labelled template (at most 2 calls).
+  let emptyCalls = 0;
+  const empty = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      emptyCalls++;
+      return '   ';
+    },
+    'en',
+  );
+  assert.equal(emptyCalls, 2, 'at most one retry before falling back');
+  assert.equal(empty.fallback, true);
+
+  // First draft omits a source; the single retry fixes it and succeeds.
+  let retryCalls = 0;
+  const retried = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      retryCalls++;
+      return retryCalls === 1 ? 'Tabgha joined quietly.' : voice;
+    },
+    'en',
+    { model: 'gemma4:26b' },
+  );
+  assert.equal(retryCalls, 2);
+  assert.equal(retried.fallback, false);
+  assert.equal(retried.text, voice);
+  assert.equal(retried.writer, 'gemma4:26b');
+
+  // Primary model fails to load -> configured fallback model succeeds.
+  const viaFallback = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      throw new Error('primary model failed to load');
+    },
+    'en',
+    {
+      model: 'gemma4:26b',
+      fallbackModelName: 'gemma4:12b',
+      fallbackModel: async () => voice,
+    },
+  );
+  assert.equal(viaFallback.fallback, false);
+  assert.equal(viaFallback.text, voice);
+  assert.equal(viaFallback.writer, 'gemma4:12b');
+
+  // Both primary and fallback models fail -> labelled template with writer = 'template'.
+  const bothFailed = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      throw new Error('primary down');
+    },
+    'en',
+    {
+      model: 'gemma4:26b',
+      fallbackModelName: 'gemma4:12b',
+      fallbackModel: async () => {
+        throw new Error('fallback down');
+      },
+    },
+  );
+  assert.equal(bothFailed.fallback, true);
+  assert.equal(bothFailed.writer, 'template');
 });
 
 test('F-054-T03: morning brief includes optional chronicle line in en/it and omits it when absent', () => {
