@@ -4,10 +4,11 @@
   "parent": "F-163",
   "title": "Design: how the phone learns each base's dashboard address and checks it is up",
   "goal": "F-163-T01 can be built without guessing a base's address or exposing a base",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-06 (queue 1 batch 11) when F-163-T01 was picked: the Kaji registry holds each base's Kaji line address (a Tailscale IP and port), not the address its dashboard is served at (config phone.url or the tailnet name over HTTPS), and the installed PWA lives on one origin, so another base is another origin with its own sign-in",
-    "A short design in docs/ answers: where the PWA reads the known bases' dashboard addresses (for example each base announcing its phone.url over the Kaji line, or a list in config), how it checks one is up without a credential (an unauthenticated health answer, its CORS rule, what it reveals), and that a switch is a navigation to that base's own origin and pairing; reviewed in a fresh context; F-163-T01 then names it"
+    "A short design in docs/ answers: where the PWA reads the known bases' dashboard addresses (for example each base announcing its phone.url over the Kaji line, or a list in config), how it checks one is up without a credential (an unauthenticated health answer, its CORS rule, what it reveals), and that a switch is a navigation to that base's own origin and pairing; reviewed in a fresh context; F-163-T01 then names it",
+    "2026-12-06, implemented: docs/decisions/base-addresses.md recommends option A (dashboard origin in the signed Kaji heartbeat, validated on receipt, on the existing /api/bases), an unauthenticated /api/alive answering the base id only with CORS limited to known base origins, https bases only, and a switch as a navigation to the other origin and its own pairing; installed-PWA limits and accepted risks named. Reviewed in a fresh context (design reviewer): no blocker, its six fixes written in. F-163-T01 now names it; F-163-T06 asks the owner two questions"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,7 +40,9 @@
     "reviewed": "2026-12-06",
     "agentHours": 1,
     "baselineAgentHours": 1,
-    "estimateAgentHours": 1
+    "estimateAgentHours": 1,
+    "actualAgentHours": 0.75,
+    "actualSource": "stated"
   },
   "areas": [
     "old-dashboard-migration"
