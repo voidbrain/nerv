@@ -414,7 +414,7 @@ export class LiveIndexSearch {
         </ul>
       </section>
     }
-    <!-- F-169-T11: an idea opens here, read from its project's checkout. -->
+    <!-- An idea opens here, read from its project's checkout. -->
     <bx-dialog [open]="!!idea()" [heading]="idea()?.title ?? ''" (closed)="idea.set(null)">
       @if (idea(); as d) {
         <section class="doc" data-testid="li-search-idea" [attr.aria-label]="d.title">
@@ -459,7 +459,7 @@ export class LiveIndexSearch {
       min-height: 24px;
       cursor: pointer;
     }
-    /* F-169-T11: an idea reads in a large dialog over the page, as a Summary result does; it scrolls inside. */
+    /* An idea reads in a large dialog over the page, as a Summary result does; it scrolls inside. */
     bx-dialog {
       --bx-dialog-width: 1200px;
       --bx-dialog-bg: var(--panel);
