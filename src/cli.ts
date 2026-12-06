@@ -73,6 +73,7 @@ import {
   composeChronicle,
   composeEvaChronicle,
   composeEvaChronicleWithStored,
+  dashboardChronicleEntries,
   ensureEvaChronicleDay,
   gatherMilestones,
   retellChronicleDayWithPilot,
@@ -470,6 +471,7 @@ try {
         // The Simple or Eva chronicle, from recorded milestones only; DAYS limits it to the last N days (default 30).
         const eva = args.includes('--eva');
         const pilotRetell = args.includes('--pilot');
+        const asJson = args.includes('--json');
         const langIdx = args.indexOf('--lang');
         const langFlag = langIdx >= 0 ? args[langIdx + 1] : undefined;
         if (langIdx >= 0 && langFlag !== 'it' && langFlag !== 'en')
@@ -488,7 +490,7 @@ try {
           skipIdx.add(rewriteIdx);
           skipIdx.add(rewriteIdx + 1);
         }
-        const dayArg = args.find((a, i) => !skipIdx.has(i) && a !== '--eva' && a !== '--pilot');
+        const dayArg = args.find((a, i) => !skipIdx.has(i) && a !== '--eva' && a !== '--pilot' && a !== '--json');
         const days = dayArg === undefined ? 30 : Number(dayArg);
         if (!Number.isSafeInteger(days) || days < 1 || days > 3660)
           throw new Error('Usage: chronicle [DAYS] [--eva] (1–3660)');
@@ -497,7 +499,11 @@ try {
           config.timeZone,
           new Date(Date.now() - days * 86_400_000),
         );
-        if (eva && rewriteDay) {
+        if (asJson) {
+          console.log(
+            JSON.stringify(dashboardChronicleEntries(grouped, language, eva ? 'Eva' : 'Simple', local().db), null, 2),
+          );
+        } else if (eva && rewriteDay) {
           const target = grouped.find((d) => d.day === rewriteDay);
           if (!target) throw new Error(`No recorded milestones for ${rewriteDay}.`);
           const entry = await ensureEvaChronicleDay(
