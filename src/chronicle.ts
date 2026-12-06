@@ -427,6 +427,66 @@ export function composeEvaChronicleWithStored(days: ChronicleDay[], language: 'i
   });
   return [header, ...sections].join('\n\n');
 }
+
+export interface DashboardChronicleEntry {
+  day: string;
+  version: 'Simple' | 'Eva';
+  text: string;
+  sources: string[];
+  writer?: string;
+  language?: 'it' | 'en';
+  fallback?: boolean;
+  fallbackReason?: string;
+}
+
+/**
+ * Builds the chronicle rows the dashboard renders. Simple entries never carry writer or language;
+ * Eva entries carry writer, language and fallback metadata when using the template.
+ */
+export function dashboardChronicleEntries(
+  days: ChronicleDay[],
+  language: 'it' | 'en',
+  version: 'Simple' | 'Eva',
+  db?: DatabaseSync,
+): DashboardChronicleEntry[] {
+  const evaHeader = language === 'it' ? 'Registro di Comando — Fuyutsuki' : 'Command Log — Fuyutsuki';
+  return days.map((d) => {
+    const sources = d.milestones.map((m) => m.source);
+    if (version === 'Simple') {
+      return {
+        day: d.day,
+        version: 'Simple',
+        text: composeChronicle([d], language),
+        sources,
+      };
+    }
+    const stored = db ? readEvaChronicleEntry(db, d.day, language) : undefined;
+    if (stored) {
+      return {
+        day: d.day,
+        version: 'Eva',
+        text: stored.text,
+        sources,
+        writer: stored.writer,
+        language: stored.language,
+        fallback: stored.fallback,
+        ...(stored.fallback ? { fallbackReason: 'model unavailable or check failed' } : {}),
+      };
+    }
+    const raw = composeEvaChronicle([d], language);
+    const text = raw.startsWith(`${evaHeader}\n\n`) ? raw.slice(evaHeader.length + 2) : raw;
+    return {
+      day: d.day,
+      version: 'Eva',
+      text,
+      sources,
+      writer: 'template',
+      language,
+      fallback: true,
+      fallbackReason: 'not written yet',
+    };
+  });
+}
 const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
 /**
  * Reads the recorded milestones from the agency's database: the registry under the pinned root (each record's
