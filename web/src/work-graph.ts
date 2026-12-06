@@ -243,6 +243,21 @@ function readLines(): { dependency: boolean; flow: boolean } {
             <span>{{ countText(t().wgCountSelected, sel) }}</span>
           }
         </p>
+        @if (areas().length) {
+          <span class="wg-area-chips" role="group" [attr.aria-label]="t().wgAreaChips">
+            @for (ref of areas(); track ref) {
+              <button
+                type="button"
+                class="wg-area-chip"
+                data-testid="wg-area-chip"
+                [attr.aria-label]="t().wgAreaChipOff + ' ' + areaTitle(ref)"
+                (click)="areaOff.emit(ref)"
+              >
+                {{ areaTitle(ref) }}<span aria-hidden="true"> ×</span>
+              </button>
+            }
+          </span>
+        }
         <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
           <bx-icon-button size="sm" data-testid="wg-zoom-out" icon="minus" [label]="t().wgZoomOut" [disabled]="!zoomUsed()" (pressed)="zoomBy(-1)" />
           <button type="button" class="wg-btn" data-testid="wg-zoom-reset" [attr.aria-label]="t().wgZoomReset" [attr.aria-disabled]="!zoomUsed() || null" (click)="zoomUsed() && zoom.set(1)">
@@ -260,8 +275,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
         [class.fill]="fill()"
         [style.max-height.px]="fill() && narrow() ? viewMax() : null"
       >
-      @if (!graph().nodes.length) {
-        <p class="wg-empty">{{ t().wgEmpty }}</p>
+      @if (!graph().nodes.length || pickedNone()) {
+        <p class="wg-empty">
+          {{ doneNotListed() ? t().wgDoneNotListed.replace('{n}', '' + doneNotListed()) : t().wgEmpty }}
+        </p>
       } @else if (mode() === 'list') {
         <div class="wg-list-wrap" data-testid="wg-list">
           <label class="wg-bar-label">
@@ -298,7 +315,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 </button>
           </ng-template>
           <h3 class="wg-turn-head" data-testid="wg-turn-now">{{ t().wgTurnNow }} ({{ turn().now.length }})</h3>
-          <ul class="wg-list" data-testid="wg-turn-now-list" [attr.aria-label]="t().wgTurnNow">
+          <ul class="wg-list wg-turn-cards" data-testid="wg-turn-now-list" [attr.aria-label]="t().wgTurnNow">
             @for (n of turn().now; track n.id) {
               <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: slackShort(n) }" /></li>
             } @empty {
@@ -307,7 +324,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           </ul>
           @if (turn().waiting.length) {
             <bx-disclosure data-testid="wg-turn-waiting" [summary]="t().wgTurnWaiting + ' (' + turn().waiting.length + ')'">
-              <ul class="wg-list" [attr.aria-label]="t().wgTurnWaiting">
+              <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnWaiting">
                 @for (w of turn().waiting; track w.node.id) {
                   <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: w.node, why: waitsText(w.waitsOn) }" /></li>
                 }
@@ -316,7 +333,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           }
           @if (turn().blocked.length) {
             <bx-disclosure data-testid="wg-turn-blocked" [summary]="t().wgTurnBlocked + ' (' + turn().blocked.length + ')'">
-              <ul class="wg-list" [attr.aria-label]="t().wgTurnBlocked">
+              <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnBlocked">
                 @for (n of turn().blocked; track n.id) {
                   <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: n.block ? blockWords(n.block) : '' }" /></li>
                 }
@@ -950,6 +967,29 @@ function readLines(): { dependency: boolean; flow: boolean } {
       --bx-surface-raised: var(--panel2);
     }
     /* The counters on the toolbar line: total, shown (when filtered), selected; muted text, no boxes. */
+    .wg-area-chips {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .wg-area-chip {
+      min-height: 24px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel2);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .wg-area-chip:hover {
+      border-color: var(--accent);
+    }
+    .wg-area-chip:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
     .wg-counts {
       display: flex;
       flex-wrap: wrap;
@@ -1084,6 +1124,44 @@ function readLines(): { dependency: boolean; flow: boolean } {
       .wg-list-row > .wg-node-title {
         flex: 1 1 calc(100% - 9em - 20px);
       }
+    }
+    /* Your turn's steps as cards about 300 px wide, most urgent first row by row; on a card the icon,
+       project, step ID and hours, then the title, then kind and area, then why it is in its group. */
+    .wg-turn-cards {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+      align-items: stretch;
+    }
+    .wg-turn-cards > li {
+      display: flex;
+      min-width: 0;
+    }
+    .wg-turn-cards .wg-list-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      align-content: flex-start;
+    }
+    .wg-turn-cards .wg-list-row > * {
+      order: 2;
+    }
+    .wg-turn-cards .wg-list-row > .wg-list-icon,
+    .wg-turn-cards .wg-list-row > .wg-list-project,
+    .wg-turn-cards .wg-list-row > .wg-node-id,
+    .wg-turn-cards .wg-list-row > .wg-node-meta {
+      order: 0;
+      flex: none;
+      width: auto;
+    }
+    .wg-turn-cards .wg-list-row > .wg-node-meta {
+      margin-inline-start: auto;
+    }
+    .wg-turn-cards .wg-list-row > .wg-node-title {
+      order: 1;
+      flex: 1 1 100%;
+    }
+    .wg-turn-cards .wg-list-row > .wg-turn-why {
+      order: 3;
+      flex: 1 1 100%;
     }
     .wg-list-project,
     .wg-list-kind {
@@ -1991,6 +2069,12 @@ export class WorkGraphView {
   /** F-164-T52: the Your turn tab: only the owner's steps, their kind filter and count; none of the graph's controls. */
   readonly todo = input(false);
   readonly nodeSelect = output<string>();
+  /** F-164-T86: a picked area's chip asks the Areas panel to take it out. */
+  readonly areaOff = output<string>();
+  /** F-164-T86: a picked area's name: its title in the areas list, else its ID. */
+  protected areaTitle(ref: string): string {
+    return this.areaList().find((a) => a.ref === ref)?.title ?? ref.slice(ref.indexOf(':') + 1);
+  }
 
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
@@ -2016,6 +2100,21 @@ export class WorkGraphView {
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
   });
+  /**
+   * B-244: with Show done on, the picked areas' done steps the Areas panel counts but the graph does not list: the
+   * index lists a done step only while open work depends on it.
+   */
+  protected readonly doneNotListed = computed(() => {
+    if (!this.views().showDone || !this.areas().length) return 0;
+    const picked = new Set(this.areas());
+    const counted = this.areaList()
+      .filter((a) => picked.has(a.ref))
+      .reduce((sum, a) => sum + a.done, 0);
+    const listed = this.graph().nodes.filter((n) => n.state === 'done' && picked.has(`${n.repo}:${n.area}`)).length;
+    return Math.max(0, counted - listed);
+  });
+  /** F-164-T86: the area pick, now made in the view, leaves no step at all. */
+  protected readonly pickedNone = computed(() => this.areas().length > 0 && !this.filtered().length);
   /** B-231: the done steps Show done off hides, said in the Done column with Show done in place. */
   protected readonly hiddenDone = computed(() =>
     this.views().showDone ? 0 : this.filtered().filter((n) => n.state === 'done').length,

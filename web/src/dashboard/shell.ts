@@ -12,6 +12,7 @@ import { Session } from '../session.ts';
 import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
+import { UsageRings } from '../usage-rings.ts';
 import { BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
@@ -61,6 +62,7 @@ const ACCENT_KEY = {
     ModelsPanel,
     ModulesPanel,
     UpdatePrompt,
+    UsageRings,
   ],
   host: {
     class: 'dash',
@@ -95,6 +97,9 @@ const ACCENT_KEY = {
           >
           </button>
         </p>
+      }
+      @if (session.token()) {
+        <nerv-usage-rings />
       }
       <nav [attr.aria-label]="t().dashViews">
         @if (workshop) {
