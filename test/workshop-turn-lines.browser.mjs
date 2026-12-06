@@ -80,7 +80,8 @@ for (const [language, words] of /** @type {const} */ ([
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         const todoTab = `document.querySelector('[data-testid="li-tab-todo"]')`;
         await until(`!!${todoTab}`, 30000);
-        assert.match(await evaluate(`${todoTab}.textContent`), new RegExp(words.tab));
+        // The page's language arrives after the first render: wait for it.
+        await until(`${todoTab}.textContent.includes(${JSON.stringify(words.tab)})`, 10000);
         await evaluate(`${todoTab}.click()`);
         await until(`!!document.querySelector('[data-testid="wg-turn-waiting"]')`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-turn-waiting"] summary').click()`);
