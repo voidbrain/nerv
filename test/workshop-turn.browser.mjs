@@ -69,7 +69,23 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
   const store = new Store(':memory:', undefined, { home });
   Object.assign(store, {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-    liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+    liveIndexAreas: () => ({
+      state: 'ready',
+      problems: [],
+      areas: [
+        {
+          rank: 1,
+          ref: 'alpha:core',
+          repo: 'alpha',
+          id: 'core',
+          title: 'Garden core',
+          known: true,
+          done: 0,
+          open: 2,
+          hoursLeft: 4,
+        },
+      ],
+    }),
     liveIndexRecord: (ref) => ({
       state: 'ready',
       html: `<p>Record ${ref}</p>`,
@@ -113,8 +129,43 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
         await evaluate(`document.querySelector('[data-testid="wg-turn-waiting"]').textContent`),
         /Try the new lamp[\s\S]*after Beta F-010-T01/,
       );
+      // B-233 (owner 2026-12-05: "remaining estimate not readable", "area still id"): the hours whole, on the row's
+      // first line at desktop width; the area by its name, the ID only when the areas list has no name for it.
+      const rowParts = `(() => {
+        const rows = [...document.querySelectorAll('[data-testid="wg-turn-now-list"] [data-testid="wg-list-row"]')];
+        return rows.map((r) => {
+          const hours = r.querySelector('.wg-node-meta');
+          const id = r.querySelector('.wg-node-id');
+          return {
+            hours: hours.textContent.trim(),
+            whole: hours.scrollWidth <= hours.clientWidth,
+            firstLine: Math.abs(hours.getBoundingClientRect().top - id.getBoundingClientRect().top) < 8,
+            area: r.querySelector('.wg-list-area').textContent.trim(),
+          };
+        });
+      })()`;
+      assert.deepEqual(await evaluate(rowParts), [
+        { hours: '0.5 h', whole: true, firstLine: true, area: 'Garden core' },
+        { hours: '1 h', whole: true, firstLine: true, area: 'Garden core' },
+      ]);
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on Your turn');
+      // The phone: the hours still whole.
+      await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+      await until(`innerWidth === 390`, 10000);
+      assert.deepEqual(
+        (await evaluate(rowParts)).map((r) => [r.hours, r.whole]),
+        [
+          ['0.5 h', true],
+          ['1 h', true],
+        ],
+      );
+      // Beta's area has no name in the areas list: its ID stands in.
+      await evaluate(`document.querySelector('[data-testid="wg-turn-blocked"] summary').click()`);
+      assert.equal(
+        await evaluate(`document.querySelector('[data-testid="wg-turn-blocked"] .wg-list-area').textContent.trim()`),
+        'core',
+      );
       assert.deepEqual(errors, [], 'no page errors');
     });
   } finally {
