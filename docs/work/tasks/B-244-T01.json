@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-244-T01",
+  "parent": "B-244",
+  "title": "Show done shows an area's done steps",
+  "goal": "Show done does what it says for any filter",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat, screenshot: Area agent-speed, Show done on: \"0 steps · 0 h\", \"No open steps match the selected filters\", while the Areas panel says done 32 · open 0",
+    "With Show done on, the done steps of the chosen area are shown; if the index does not serve them (closed long ago), the empty message says so in words instead of \"No open steps\"",
+    "A browser test committed failing first; Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-244.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}

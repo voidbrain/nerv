@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-164-T85",
+  "parent": "F-164",
+  "title": "One colour per project in every chart, from one place",
+  "goal": "A project has the same colour in the sunburst, the treemap and every other chart",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat: \"nerv is green in sunburst. purple in treemap. i feel nerv is purple or orange\"",
+    "Each project gets one colour, kept in one place (the style guide's tokens or the solution profile), used by the Summary sunburst, the treemap, the merged PRs chart and any other per-project chart",
+    "Assumption (cheap to undo, owner may choose orange): NERV is purple, because orange is the interface accent (selected buttons) and would read as \"selected\"",
+    "docs/STYLE-GUIDE.md lists the project colours; a test checks the sunburst and the treemap take the same colour for the same project"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "design-system"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
