@@ -1791,7 +1791,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-231-T01 — Kanban: the Done column is empty while the live index counts closed steps (Planned).
+💻 **→** Next: B-231-T01 — Kanban: the Done column is empty while the live index counts closed steps (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1803,7 +1803,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-231-t01"></a>B-231-T01 — Kanban: the Done column is empty while the live index counts closed steps | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-231-t01"></a>B-231-T01 — Kanban: the Done column is empty while the live index counts closed steps | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
 
 <details>
@@ -1813,10 +1813,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1089](https://github.com/voidbrain/nerv/pull/1089) |
+| PR / evidence | Owner chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1089](https://github.com/voidbrain/nerv/pull/1089); [#1150](https://github.com/voidbrain/nerv/pull/1150) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
-| Reviewed | 2026-12-05 |
+| Reviewed | 2026-12-06 |
 
 </details>
 
