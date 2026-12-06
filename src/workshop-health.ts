@@ -16,7 +16,32 @@ export interface Review {
   overdue: boolean;
   /** F-166-T06: the review's result document in its repository, when the index names one. */
   result?: string;
+  /** F-166-T12: each run, oldest first, when the index sends them (coordinator:F-033-T32). */
+  runs?: ReviewRun[];
 }
+
+/** One run of a review: its day, result, the skills it recorded and the records still naming it; null when unknown. */
+export interface ReviewRun {
+  date: string;
+  result: string | null;
+  skills: string[] | null;
+  openFindings: number | null;
+}
+
+const readRun = (v: unknown): ReviewRun => {
+  const x = v as Record<string, unknown> | null;
+  const bad = () => new Error('the index sent a malformed run');
+  if (!x || typeof x.date !== 'string' || !DAY.test(x.date)) throw bad();
+  const result = x.result ?? null;
+  if (result !== null && (typeof result !== 'string' || !RESULT.test(result) || result.split('/').includes('..')))
+    throw bad();
+  const skills = x.skills ?? null;
+  if (skills !== null && (!Array.isArray(skills) || skills.some((k) => typeof k !== 'string' || !REPO.test(k))))
+    throw bad();
+  const open = x.openFindings ?? null;
+  if (open !== null && (typeof open !== 'number' || !Number.isSafeInteger(open) || open < 0)) throw bad();
+  return { date: x.date, result, skills: skills === null ? null : [...skills], openFindings: open };
+};
 
 const STATES = ['fine', 'due', 'overdue', 'never run', 'unknown'] as const;
 export type ActivityState = (typeof STATES)[number];
@@ -119,6 +144,7 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
           throw new Error('the index sent a malformed result path');
         return {
           ...(result ? { result } : {}),
+          ...(Array.isArray(y.runs) ? { runs: y.runs.map(readRun) } : {}),
           kind: y.kind,
           last: dayOrNull(y.last),
           days: typeof y.days === 'number' && Number.isFinite(y.days) ? y.days : null,
