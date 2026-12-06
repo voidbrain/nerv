@@ -335,16 +335,26 @@ export function createCdpPageReader(options: CdpPageReaderOptions) {
       if (!res.ok) throw new Error(`Browser debugging port ${options.port} answered ${res.status}.`);
       return (await res.json()) as CdpTarget;
     });
+  const renderTimeoutMs = options.renderTimeoutMs ?? 15_000;
+  const pollMs = options.pollMs ?? 250;
+  // B-229: Chrome answers /json/close before the tab is gone ("Target is closing"); wait until /json/list no longer
+  // lists it (within timeoutMs), so a read returns with its tab closed.
   const closeTab =
     options.closeTab ??
     (async (id: string) => {
+      const deadline = Date.now() + timeoutMs;
       await fetch(`${base}/json/close/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(timeoutMs) }).catch(
         () => undefined,
       );
+      while (Date.now() < deadline) {
+        const targets = (await fetch(`${base}/json/list`, { signal: AbortSignal.timeout(timeoutMs) })
+          .then((r) => r.json())
+          .catch(() => null)) as CdpTarget[] | null;
+        if (!Array.isArray(targets) || !targets.some((t) => t.id === id)) return;
+        await new Promise((done) => setTimeout(done, pollMs));
+      }
     });
   const connect = options.connect ?? defaultConnect(timeoutMs);
-  const renderTimeoutMs = options.renderTimeoutMs ?? 15_000;
-  const pollMs = options.pollMs ?? 250;
 
   return {
     async readPageTables(url: string, allowedOrigins: readonly string[]): Promise<PageTables> {
