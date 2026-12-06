@@ -10,7 +10,8 @@
     "One folded stack above the draggable list; expanding lists records with Add to the end; ranking saves the draft at once",
     "Commit order with a newly ranked record creates no card and says the Coordinator must accept new records; the hand-off is written in the record",
     "Commit order and Drop the draft align; Commit order's outcome or the reason it is disabled shows beside it, in Italian and English",
-    "A pointer drag moves the passed rows out of the way live (no drop line), back on cancel or drop"
+    "A pointer drag moves the passed rows out of the way live (no drop line), back on cancel or drop",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/workshop-order.ts",

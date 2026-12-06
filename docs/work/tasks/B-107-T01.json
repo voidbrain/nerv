@@ -8,7 +8,8 @@
   "acceptance": [
     "Browser test in test/evaluation.browser.mjs fails on the previous layout and passes on the fix",
     "Pilot grid is 2 columns (1 below 600 px); name and second name stack full width",
-    "Owner confirms on the live dashboard"
+    "Owner confirms on the live dashboard",
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [],
   "resources": [
