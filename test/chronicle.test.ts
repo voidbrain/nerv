@@ -16,6 +16,7 @@ import {
   composeChronicle,
   composeEvaChronicle,
   composeEvaChronicleWithStored,
+  dashboardChronicleEntries,
   ensureEvaChronicleDay,
   gatherMilestones,
   readEvaChronicleEntry,
@@ -534,6 +535,69 @@ test('F-151-T06: nerv-chronicle Gauntlet pack validates and grades English, Ital
     false,
     'thin day must stay short',
   );
+});
+
+test('F-151-T07: dashboard chronicle data carries writer and language for Eva entries only, and renderChronicle shows a quiet writer label for Eva without changing Simple', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-chronicle-dash-'));
+  try {
+    const store = new Store(join(home, 'nerv.sqlite'));
+    const day = {
+      day: '2030-01-02',
+      milestones: [m('2030-01-02T09:00:00Z', 'base.enrolled', 'Tabgha', 'NERV-02', 'registry:a1b2c3d4')],
+    };
+    const voice = '2030-01-02. The installation at Tabgha was brought into the fold [registry:a1b2c3d4]. Noted. Filed.';
+    await ensureEvaChronicleDay(store.db, day, async () => voice, 'en', {
+      model: 'gemma4:26b',
+      now: () => new Date('2030-01-03T03:00:00Z'),
+    });
+
+    // Simple entries carry neither writer nor language.
+    const simpleEntries = dashboardChronicleEntries([day], 'en', 'Simple', store.db);
+    assert.equal(simpleEntries.length, 1);
+    assert.equal(simpleEntries[0]!.version, 'Simple');
+    assert.equal('writer' in simpleEntries[0]!, false, 'Simple entry carries no writer');
+    assert.equal('language' in simpleEntries[0]!, false, 'Simple entry carries no language');
+
+    // Stored Eva entry carries writer and language.
+    const evaEntries = dashboardChronicleEntries([day], 'en', 'Eva', store.db);
+    assert.equal(evaEntries.length, 1);
+    assert.equal(evaEntries[0]!.version, 'Eva');
+    assert.equal(evaEntries[0]!.text, voice);
+    assert.equal(evaEntries[0]!.writer, 'gemma4:26b');
+    assert.equal(evaEntries[0]!.language, 'en');
+    assert.equal(evaEntries[0]!.fallback, false);
+
+    // Unwritten Eva day (Italian) carries template writer and fallback reason.
+    const unwrittenIt = dashboardChronicleEntries([day], 'it', 'Eva', store.db);
+    assert.equal(unwrittenIt[0]!.writer, 'template');
+    assert.equal(unwrittenIt[0]!.language, 'it');
+    assert.equal(unwrittenIt[0]!.fallback, true);
+    assert.ok(unwrittenIt[0]!.fallbackReason, 'template entry explains why in a few words');
+
+    // Verify dashboard.js renderChronicle renders the quiet writer label for Eva and omits it for Simple.
+    const dashSrc = readFileSync(join(process.cwd(), 'web/public/dashboard/dashboard.js'), 'utf8');
+    const match = dashSrc.match(/function renderChronicle\(\) \{[\s\S]*?\n\}/);
+    assert.ok(match, 'renderChronicle exists in dashboard.js');
+    const esc = (s: unknown) =>
+      String(s ?? '').replace(
+        /[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+      );
+    const box = { innerHTML: '' };
+    const sub = { textContent: '' };
+    const state = { chronicle: [...simpleEntries, ...evaEntries, ...unwrittenIt] };
+    const document = {
+      getElementById: (id: string) => (id === 'chronicle' ? box : id === 'chronicle-sub' ? sub : null),
+    };
+    new Function('state', 'document', 'esc', `${match[0]}; renderChronicle();`)(state, document, esc);
+    assert.match(box.innerHTML, /gemma4:26b/, 'Eva entry renders model writer label');
+    assert.match(box.innerHTML, /template/, 'template Eva entry renders template label');
+    const firstRow = box.innerHTML.split("<div class='row small'>")[1] ?? '';
+    assert.ok(!firstRow.includes('gemma4:26b') && !firstRow.includes('template'), 'Simple row shows no writer label');
+    store.close();
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('F-054-T03: morning brief includes optional chronicle line in en/it and omits it when absent', () => {

@@ -4,7 +4,7 @@
   "parent": "F-151",
   "title": "Dashboard Chronicle tab shows which writer produced each Eva entry",
   "goal": "Each Eva entry shows its writer: the model, or the template when the model was unavailable or its text failed the check",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test (committed first) over the chronicle data the dashboard reads: an Eva entry carries writer and language; the Simple entry carries none",
     "The Chronicle tab shows a small quiet label per Eva entry (model name, or template with the reason in a few words) using existing tokens, with no new colour; read docs/STYLE-GUIDE.md first; the Simple entries look as today",
@@ -46,6 +46,9 @@
   "prs": [
     {
       "pr": 858
+    },
+    {
+      "pr": 1207
     }
   ],
   "areas": [
