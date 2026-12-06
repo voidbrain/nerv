@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-190-T02",
+  "parent": "B-190",
+  "title": "Owner check: the installed iPhone app on the full dashboard offers Reload after an update",
+  "goal": "The installed app picks up a new build without a restart",
+  "status": "planned",
+  "acceptance": [
+    "After the next `nerv update` that ships a new build: open the installed NERV app on the iPhone, go to the full dashboard (Dashboard link), leave it there, then put the app in the background and bring it back. Expected: a line \"A new version of NERV Agency is ready\" (or \"È pronta una nuova versione\") with Reload; Reload shows the new build and stays on the full dashboard. Reply ok, or what the app showed",
+    "Only a person with the installed app on the phone can show this; the browser part is covered by test/pwa.browser.mjs (B-190-T01)"
+  ],
+  "dependsOn": [
+    "B-190-T01"
+  ],
+  "resources": [
+    "docs/work/records/B-190.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-check"
+  ],
+  "validation": [
+    "owner runs the steps"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-06: one app switch after an update. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "ownerHours": 0.25,
+    "agentHours": 0,
+    "ownerKind": "procedure"
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
