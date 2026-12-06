@@ -351,9 +351,21 @@ test(
       assert.match(own, /NERV · \d+ built-in tool\(s\)/);
       assert.match(own, /reminders\.add · write-local · version [0-9a-f]{16}/);
       assert.match(own, /No MCP servers yet/);
+      // F-176-T01: built-ins by name, so families (batteries.*, reminders.*) stay together.
+      const ownNames = [...own.matchAll(/^ {3}(\S+) · /gm)].map((m) => m[1]!);
+      assert.deepEqual(
+        ownNames,
+        [...ownNames].sort((a, b) => a.localeCompare(b)),
+      );
       assert.equal(run('tools', 'add', 'notes', process.execPath, FAKE).status, 0);
+      assert.equal(run('tools', 'add', 'alpha', process.execPath, FAKE).status, 0);
       const list = run('tools').stdout;
       assert.match(list, /notes\.read_note · read-only · not granted/);
+      // F-176-T01: NERV first, then the servers by name; within a server, tools by name.
+      assert.ok(
+        list.indexOf('NERV · ') < list.indexOf('alpha · ') && list.indexOf('alpha · ') < list.indexOf('notes · '),
+      );
+      assert.ok(list.indexOf('notes.delete_note') < list.indexOf('notes.read_note'));
       assert.match(list, /notes\.delete_note · destructive · not granted/);
       const bad = run('tools', 'grant', 'notes/delete_note');
       assert.notEqual(bad.status, 0);
