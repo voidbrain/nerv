@@ -138,12 +138,17 @@ test(
 
         // Plain voice: the snapshot's age, the index screen, the unreadable project, the owner's steps in the List.
         assert.equal(await evaluate(text('h2')), 'Work across projects');
+        // F-169-T10 (deliberate): on the Workshop page the snapshot line and Refresh sit in the page header.
         assert.match(
-          await evaluate(text('[panel-meta]')),
-          /^Snapshot age: 1[23] min · Open the index screen \(on this machine\) · Refresh$/,
+          await evaluate(`document.querySelector('.ws-status').textContent.replace(/\\s+/g, ' ').trim()`),
+          /^Snapshot: 1[23] min · Index screen$/,
         );
         assert.equal(
-          await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] a').href`),
+          await evaluate(`document.querySelector('[data-testid="ws-refresh"]').getAttribute('aria-label')`),
+          'Refresh',
+        );
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="ws-screen"]').href`),
           url.replace(/mcp$/, ''),
         );
         assert.match(
@@ -186,7 +191,7 @@ test(
           index.close(done);
           index.closeAllConnections();
         });
-        await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button').click()`);
+        await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
         await until(`${rows} === 0`, 30000);
         assert.match(
           await evaluate(shown('[data-testid="wg-status"]')),
