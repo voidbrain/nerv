@@ -269,10 +269,12 @@ test('the Workshop filter menus: names in the body colour, area names', { timeou
                 `${name} option ${r.name} at ${width} px overlaps the one above`,
               );
           }
-          assert.ok(
-            rows.some((r) => r.described),
-            `${name} menu at ${width} px shows descriptions`,
-          );
+          // Area options carry no description (their name is the area's title).
+          if (name !== 'area')
+            assert.ok(
+              rows.some((r) => r.described),
+              `${name} menu at ${width} px shows descriptions`,
+            );
           if (name === 'area') {
             assert.equal(rows[1].name, 'Invented adoption area, named in words that need a second line here');
             assert.equal(rows.at(-1).name, 'nameless');
