@@ -1074,8 +1074,15 @@ function renderChronicle() {
   const sub = document.getElementById("chronicle-sub");
   const days = Array.isArray(state.chronicle) ? state.chronicle : [];
   if (sub) sub.textContent = days.length ? days.length + " day(s) recorded" : "No milestones recorded yet.";
+  const writerLabel = d => {
+    if (d.version !== "Eva" || !d.writer) return "";
+    const label = d.fallback || d.writer === "template"
+      ? "template" + (d.fallbackReason ? " (" + d.fallbackReason + ")" : "")
+      : "written by " + d.writer;
+    return "<div class='tiny muted'>" + esc(label) + "</div>";
+  };
   box.innerHTML = days.length
-    ? days.map(d => "<div class='row small'><div><strong>" + esc(d.day) + "</strong>" + (d.version ? " <span class='tiny muted'>" + esc(d.version) + "</span>" : "") + "<div>" + esc(d.text) + "</div>" + (Array.isArray(d.sources) && d.sources.length ? "<div class='tiny muted'>" + d.sources.map(esc).join(" · ") + "</div>" : "") + "</div></div>").join("")
+    ? days.map(d => "<div class='row small'><div><strong>" + esc(d.day) + "</strong>" + (d.version ? " <span class='tiny muted'>" + esc(d.version) + "</span>" : "") + "<div>" + esc(d.text) + "</div>" + (Array.isArray(d.sources) && d.sources.length ? "<div class='tiny muted'>" + d.sources.map(esc).join(" · ") + "</div>" : "") + writerLabel(d) + "</div></div>").join("")
     : "<div class='tiny muted'>Entries appear here from recorded registry, pilot, and route milestones.</div>";
 }
 function renderSettings() {
