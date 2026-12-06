@@ -9,7 +9,8 @@
     "Owner 2026-12-05 in chat: \"i would not scroll if possible (cards refacement maybe already solves.)\"",
     "At 1440 px with the side column open, every Kanban column fits without horizontal scroll; check first whether the narrower cards (F-164-T67) already do it, and record the measurement; otherwise columns share the width and cards shrink to a minimum",
     "A browser test measures scrollWidth against clientWidth at 1440 px",
-    "2026-12-05, measured first: the narrower cards of F-164-T67 did not do it: at 1440 px with the side column open the five Kanban columns (Planned, In progress, In PR, To verify, Done) were 1408 px in a 1089 px canvas. Now the columns share the canvas width, cards from 220 px down to at least 150 px (the zoom counts); test/workshop-kanban-fit.browser.mjs measures it"
+    "2026-12-05, measured first: the narrower cards of F-164-T67 did not do it: at 1440 px with the side column open the five Kanban columns (Planned, In progress, In PR, To verify, Done) were 1408 px in a 1089 px canvas. Now the columns share the canvas width, cards from 220 px down to at least 150 px (the zoom counts); test/workshop-kanban-fit.browser.mjs measures it",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [

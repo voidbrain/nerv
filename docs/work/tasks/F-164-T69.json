@@ -10,7 +10,8 @@
     "Each section (Running, Done, Queues, Areas, Runway) has a collapse button with aria-expanded, remembered on this device; Runway collapsed by default",
     "Italian and English; tests committed failing first",
     "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
-    "2026-12-05 (queue 1 batch 5): Now, Done, Areas and Runway are 🧱 Bricks bx-disclosure folds (native details and summary, so the expanded state is announced), each with one line saying what it lists, kept on this device in nerv.workshop.sections; Now and Areas open, Done and Runway folded by default; Arrange's button gives aria-expanded and is kept too. Running is not built yet (F-164-T65): it folds the same way when it lands. The Queues section moved to F-164-T81, because queues and Parked do not exist yet (F-164-T12); stated in the PR, cheap to undo."
+    "2026-12-05 (queue 1 batch 5): Now, Done, Areas and Runway are 🧱 Bricks bx-disclosure folds (native details and summary, so the expanded state is announced), each with one line saying what it lists, kept on this device in nerv.workshop.sections; Now and Areas open, Done and Runway folded by default; Arrange's button gives aria-expanded and is kept too. Running is not built yet (F-164-T65): it folds the same way when it lands. The Queues section moved to F-164-T81, because queues and Parked do not exist yet (F-164-T12); stated in the PR, cheap to undo.",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-164-T68"
