@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-167-T03",
+  "parent": "F-167",
+  "title": "The simple page's language: the saved control once signed in",
+  "goal": "The simple page follows NERV's saved language too",
+  "status": "planned",
+  "acceptance": [
+    "Split 2026-12-06 from F-167-T01 (queue 1 batch 11): T01 put the saved control in the dashboard and Workshop header; the simple page (/) keeps its own switch, used before sign-in",
+    "A committed failing test first; signed in, the simple page's header control saves through PUT /api/settings/language and the page follows the saved language; signed out it switches the page only, as on the dashboard"
+  ],
+  "dependsOn": [
+    "F-167-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

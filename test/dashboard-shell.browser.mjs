@@ -34,6 +34,8 @@ test(
     const root = mkdtempSync(join(tmpdir(), 'nerv-f130-web-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = new Store(':memory:');
+    // F-167-T01: the header's language select saves NERV's language; this service keeps it in memory.
+    Object.assign(store, { setLanguage: async (language) => ({ language }) });
     const first = store.ledger.openSortie('owner', 'Neutral sortie one', 'trusted');
     store.ledger.openSortie('owner', 'Neutral sortie two', 'trusted');
     const token = 'w'.repeat(32);

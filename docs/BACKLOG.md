@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 660.5 h agent + 25.25 h owner across 556 open steps of 84 features and 93 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 661 h agent + 25.25 h owner across 557 open steps of 84 features and 93 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6547,9 +6547,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-167-T01 — Single saved language control in the header (Planned).
+💻 **→** Next: F-167-T01 — Single saved language control in the header (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6561,9 +6561,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-167-t01"></a>F-167-T01 — Single saved language control in the header | 1 h | 0 h | 1 h | Planned | — | [F-167-T02](#f-167-t02) | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
+| 🟢 Small | <a id="f-167-t01"></a>F-167-T01 — Single saved language control in the header | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-167-T02](#f-167-t02), [F-167-T03](#f-167-t03) | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
 | 🟢 Small | <a id="f-167-t02"></a>F-167-T02 — Agent check: switch the language from the header | 0.5 h | 0 h | 0.5 h | Planned | [F-167-T01](#f-167-t01) | — | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | | | |
+| 🟢 Small | <a id="f-167-t03"></a>F-167-T03 — The simple page's language: the saved control once signed in | 0.5 h | 0 h | 0.5 h | Planned | [F-167-T01](#f-167-t01) | — | old-dashboard-migration | — |
+| 🟡 Medium | **Total** | 2 h | 0 h (0 of 3 steps recorded) | 2 h | 0 of 3 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6572,7 +6573,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-167-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-167-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#929](https://github.com/voidbrain/nerv/pull/929) |
+| PR / evidence | Steps: F-167-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-167-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1171](https://github.com/voidbrain/nerv/pull/1171) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
