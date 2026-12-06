@@ -1,3 +1,4 @@
+// @ts-check
 // F-166-T19: the old dashboard (plain scripts in web/public/dashboard) writes dates as the rest of NERV does, through
 // the one formatter (src/dates.ts, built into dates.js by `npm run build`, run it first): the clock's day reads
 // "6 Dec", the year only when not this year, the whole date on hover. The old dashboard is English only; the service
@@ -18,8 +19,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const root = mkdtempSync(join(tmpdir(), 'nerv-old-dates-web-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = new Store(':memory:');
-    store.modelUsage = async (before, limit) => store.usage.page(before, limit);
-    store.lilith = { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() };
+    Object.assign(store, {
+      modelUsage: async (/** @type {number} */ before, /** @type {number} */ limit) => store.usage.page(before, limit),
+      lilith: { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() },
+    });
     const token = 'r'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
