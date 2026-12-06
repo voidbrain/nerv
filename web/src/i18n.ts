@@ -629,6 +629,8 @@ export const messages = {
     wgGapBroken: 'Passi con una catena interrotta',
     wgProblems: 'Problemi del grafo',
     wgEmpty: 'Nessun passo aperto corrisponde ai filtri.',
+    wgDoneNotListed:
+      'Quest’area ha {n} passi fatti, ma l’indice elenca un passo fatto solo finché un lavoro aperto ne dipende, quindi qui non ne compare nessuno.',
     wgCloseDetail: 'Chiudi dettaglio',
     wgPanelResize: 'Ridimensiona il pannello (frecce sinistra e destra)',
     wgHours: 'h',
@@ -1305,6 +1307,8 @@ export const messages = {
     wgGapBroken: 'Steps with a broken chain',
     wgProblems: 'Graph problems',
     wgEmpty: 'No open steps match the selected filters.',
+    wgDoneNotListed:
+      'This area has {n} done steps, but the index lists a done step only while open work depends on it, so none show here.',
     wgCloseDetail: 'Close detail',
     wgPanelResize: 'Resize the panel (Left and Right arrows)',
     wgHours: 'h',
