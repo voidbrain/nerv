@@ -59,7 +59,7 @@ const ACCENT_KEY = {
       <a class="dash-brand" routerLink="/">NERV <span>{{ workshop ? t().wsBrand : t().dashBrand }}</span></a>
       <p class="feed" role="status">{{ feedLabel() }}</p>
       @if (workshop && session.token()) {
-        <!-- F-169-T10: the Workshop's snapshot age, index screen and Refresh on the header line. -->
+        <!-- The Workshop's snapshot age, index screen and Refresh on the header line. -->
         <p class="feed ws-status">
           @if (status.screen(); as screen) {
             <span data-testid="ws-age">{{
@@ -204,7 +204,7 @@ const ACCENT_KEY = {
     }
     /* On a wide screen the Workshop page is the window's height and never scrolls; its card takes the
        height the header leaves, and its panels scroll inside themselves. The phone keeps one scrolling column.
-       B-235: positioned, so visually hidden text out of view in a panel is clipped here instead of stretching the page. */
+       Positioned, so visually hidden text out of view in a panel is clipped here instead of stretching the page. */
     @media (min-width: 641px) {
       :host(.ws) {
         position: relative;
@@ -279,7 +279,7 @@ const ACCENT_KEY = {
     nav a {
       color: inherit;
     }
-    /* F-169-T10: the Workshop's snapshot line and its Refresh icon button sit on the header line. */
+    /* The Workshop's snapshot line and its Refresh icon button sit on the header line. */
     .ws-status {
       display: flex;
       align-items: center;
