@@ -12,7 +12,8 @@
   "acceptance": [
     "Fixture: a subscribed device and two brief-kind items, a morning brief and an invented update notice",
     "Across the join (inbox write, push dispatch with a fake push service, the Telegram loop with a fake Bot API): each is pushed first, Telegram stays silent until the 10-minute deadline, a tap receipt (POST /api/push/opened) stops the fallback, an untapped one reaches Telegram once",
-    "It fails on main before F-133-T02 and is not edited to pass"
+    "It fails on main before F-133-T02 and is not edited to pass",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "dependsOn": [],
   "resources": [

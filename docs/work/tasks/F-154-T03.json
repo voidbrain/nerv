@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Test first on the CLI parsing and the report; picker shows the three cloud models with prices per million tokens (Haiku 5.5 $0.10/$0.50, Sonnet 5.5 $2/$10, Opus 5.5 $4/$20 in/out)",
-    "Plain and Eva wording, STYLE-GUIDE tokens, phone width; no backlog IDs in text"
+    "Plain and Eva wording, STYLE-GUIDE tokens, phone width; no backlog IDs in text",
+    "2026-12-06, kept implemented (verify sweep): device: phone width is not covered by a CI browser test"
   ],
   "dependsOn": [
     "F-154-T02"

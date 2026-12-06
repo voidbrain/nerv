@@ -9,7 +9,8 @@
     "The Order tab, the queue and the graph read the order and its commit from the live index (coordinator:F-032 solution_order); the local checkout is no longer read for display",
     "A reorder starts from the commit the live index served and re-checks against a fresh origin/main before its PR; an order that moved meanwhile goes through the existing conflict re-apply (owner decision 2026-12-03: the live index can trail a merge by up to about 10 minutes)",
     "Tests committed failing first on a fake live index; join test across the card and the reorder job",
-    "Owner 2026-12-03 (\"start NERV:F-164-T15\"). Needs coordinator:F-032-T05 (solution_order serves base) and the owner's grant: nerv tools grant coordinator/solution_order. Deliberate test changes: staleness is judged against origin (the fake index and the order change go through origin), and not-set-up names the grant command"
+    "Owner 2026-12-03 (\"start NERV:F-164-T15\"). Needs coordinator:F-032-T05 (solution_order serves base) and the owner's grant: nerv tools grant coordinator/solution_order. Deliberate test changes: staleness is judged against origin (the fake index and the order change go through origin), and not-set-up names the grant command",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "coordinator:F-032-T01"

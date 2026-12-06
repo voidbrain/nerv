@@ -8,7 +8,8 @@
   "acceptance": [
     "Failing join test first across config, the tools process and Misato's offered tools: off offers no tool of the server (no stale cache) and the server receives no request; on offers them again without a new grant",
     "A tool whose description changed while off stays suspended after on",
-    "The tools process refuses a call to an off server; the live index read says off without calling; doctor does not report an off server as broken"
+    "The tools process refuses a call to an off server; the live index read says off without calling; doctor does not report an off server as broken",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "F-159-T01"

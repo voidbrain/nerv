@@ -8,7 +8,8 @@
   "acceptance": [
     "The `work_graph` tool joins the coordinator server's read grants (read-only, a writing tool still refused); `GET /api/live-index/graph` returns the payload with its snapshot time and source links, or an unreachable answer that is never shown as no work",
     "A test across the CLI grants, the service and the API with a fake index, committed failing first: a graph with a critical path, a problem entry, the index stopped",
-    "The guide remote-mcp.md names the new tool"
+    "The guide remote-mcp.md names the new tool",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "coordinator:F-026-T03",
