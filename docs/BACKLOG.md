@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 660.25 h agent + 25.25 h owner across 557 open steps of 84 features and 93 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 660.5 h agent + 25.25 h owner across 556 open steps of 84 features and 93 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -595,7 +595,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 3.25 h agent + 0.75 h owner | [B-170-T06](#b-170-t06), `bricks:F-021-T02`, `bricks:F-021-T03`, `bricks:F-021-T04`, `bricks:F-021-T05`, `bricks:F-021-T06` | [F-122-T02](#f-122-t02), [F-175-T02](#f-175-t02) | 🤖 | 🧑‍🔧 | — |
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h agent + 0.75 h owner | [B-170-T06](#b-170-t06), `bricks:F-021-T02`, `bricks:F-021-T03`, `bricks:F-021-T04`, `bricks:F-021-T05`, `bricks:F-021-T06` | [F-122-T02](#f-122-t02), [F-175-T02](#f-175-t02) | ⏳ | 🧑‍🔧 | — |
 
 🧑 **→** F-004-T10: push first, Telegram as fallback, and mark the tapped reminder done in the app ([steps](acceptance/f004-t06-phone-push-procedure.md#push-first-telegram-as-fallback-f-004-t10)).
 
@@ -609,12 +609,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-004-t07"></a>F-004-T07 — Record the evidence of F-004-T06 and close it | 0.25 h | 0 h | 0.25 h | Planned | — | — | old-dashboard-migration | 🤖 | — |
 | 🟢 Small | <a id="f-004-t10"></a>F-004-T10 — Owner check: push first, Telegram as fallback on the phone | — | 0 h | 0 h agent + 0.75 h owner | Planned | [B-170-T06](#b-170-t06) | [F-122-T02](#f-122-t02) | old-dashboard-migration | ⏳ 🧑‍🔧 | — |
 | 🟡 Medium | <a id="f-004-t11"></a>F-004-T11 — Register bricks' input surfaces: choice, order, proposal, owner check, form | 3 h | 0 h | 3 h | Planned | `bricks:F-021-T02`, `bricks:F-021-T03`, `bricks:F-021-T04`, `bricks:F-021-T05`, `bricks:F-021-T06` | [F-175-T02](#f-175-t02) | workshop-and-planning | ⏳ 🤖 | [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded |
-| 🟡 Medium | **Total** | 19 h (9 of 11 steps) | 4.5 h (6 of 11 steps recorded) | 3.25 h agent + 0.75 h owner | 8 of 11 completed | | | | | |
+| 🟡 Medium | **Total** | 19 h (9 of 11 steps) | 4.5 h (6 of 11 steps recorded) | 3 h agent + 0.75 h owner | 9 of 11 completed | | | | | |
 
-<details><summary>Done steps (8)</summary>
+<details><summary>Done steps (9)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
@@ -624,6 +623,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | — | <a id="f-004-t04"></a>F-004-T04 — Schema-validated registered component renderer (GenUI) | 3 h | 0.75 h (stated) | Completed | — |
 | — | <a id="f-004-t05"></a>F-004-T05 — Web push subscription and delivery | 3 h | 0.5 h (stated) | Completed | — |
 | — | <a id="f-004-t06"></a>F-004-T06 — Phone install and push acceptance | — | 0 h | Completed | — |
+| — | <a id="f-004-t07"></a>F-004-T07 — Record the evidence of F-004-T06 and close it | 0.25 h | 0 h | Completed | — |
 | — | <a id="f-004-t08"></a>F-004-T08 — Dashboard Settings → Notifications: enable push on the installed app | 1.75 h | 1.5 h (stated) | Completed | [PR #729](https://github.com/voidbrain/nerv/pull/729) |
 | — | <a id="f-004-t09"></a>F-004-T09 — Delivery order: push first, Telegram as fallback | 2 h | 0 h | Completed | [PR #760](https://github.com/voidbrain/nerv/pull/760) |
 
@@ -636,7 +636,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-004-T08: [PR #729](https://github.com/voidbrain/nerv/pull/729) · F-004-T09: [PR #760](https://github.com/voidbrain/nerv/pull/760) · F-004-T11: [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded. F-004-T09 [PR #760](https://github.com/voidbrain/nerv/pull/760) push first, Telegram as fallback (test/push-first.test.ts); F-004-T08 [PR #729](https://github.com/voidbrain/nerv/pull/729) dashboard push (test/evaluation.browser.mjs); Reconcile: [PR #304](https://github.com/voidbrain/nerv/pull/304). [PR #303](https://github.com/voidbrain/nerv/pull/303) F-004-T05 web push (test/push.test.ts, test/angular.browser.mjs); [PR #300](https://github.com/voidbrain/nerv/pull/300) F-004-T04 GenUI renderer (test/protocol.test.ts, test/surface-dom.test.mjs, test/angular.browser.mjs); [PR #299](https://github.com/voidbrain/nerv/pull/299) F-004-T03 doctor view (test/angular.browser.mjs); [PR #298](https://github.com/voidbrain/nerv/pull/298) F-004-T02 reminder CRUD (test/angular.browser.mjs); Reconcile: [PR #288](https://github.com/voidbrain/nerv/pull/288). [PR #286](https://github.com/voidbrain/nerv/pull/286) F-004-T01 PWA shell, CI [43168006619](https://github.com/voidbrain/nerv/actions/runs/43168006619) (attempt 1 validate failed on B-050, attempt 2 green) (test/pwa.browser.mjs, test/pwa.test.mjs); [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #157](https://github.com/voidbrain/nerv/pull/157) scoped browser acceptance and fixes; Foundation CI #1 green; PR #1 merged; CI run 41254646946 green; scoped audit and local checks; [#736](https://github.com/voidbrain/nerv/pull/736); [#783](https://github.com/voidbrain/nerv/pull/783) |
+| PR / evidence | Steps: F-004-T08: [PR #729](https://github.com/voidbrain/nerv/pull/729) · F-004-T09: [PR #760](https://github.com/voidbrain/nerv/pull/760) · F-004-T11: [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded. F-004-T09 [PR #760](https://github.com/voidbrain/nerv/pull/760) push first, Telegram as fallback (test/push-first.test.ts); F-004-T08 [PR #729](https://github.com/voidbrain/nerv/pull/729) dashboard push (test/evaluation.browser.mjs); Reconcile: [PR #304](https://github.com/voidbrain/nerv/pull/304). [PR #303](https://github.com/voidbrain/nerv/pull/303) F-004-T05 web push (test/push.test.ts, test/angular.browser.mjs); [PR #300](https://github.com/voidbrain/nerv/pull/300) F-004-T04 GenUI renderer (test/protocol.test.ts, test/surface-dom.test.mjs, test/angular.browser.mjs); [PR #299](https://github.com/voidbrain/nerv/pull/299) F-004-T03 doctor view (test/angular.browser.mjs); [PR #298](https://github.com/voidbrain/nerv/pull/298) F-004-T02 reminder CRUD (test/angular.browser.mjs); Reconcile: [PR #288](https://github.com/voidbrain/nerv/pull/288). [PR #286](https://github.com/voidbrain/nerv/pull/286) F-004-T01 PWA shell, CI [43168006619](https://github.com/voidbrain/nerv/actions/runs/43168006619) (attempt 1 validate failed on B-050, attempt 2 green) (test/pwa.browser.mjs, test/pwa.test.mjs); [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #157](https://github.com/voidbrain/nerv/pull/157) scoped browser acceptance and fixes; Foundation CI #1 green; PR #1 merged; CI run 41254646946 green; scoped audit and local checks; [#736](https://github.com/voidbrain/nerv/pull/736); [#783](https://github.com/voidbrain/nerv/pull/783); [#1174](https://github.com/voidbrain/nerv/pull/1174) |
 | Opened | 2026-11-01 |
 | Verification | Browser/accessibility 2026-11-12 (F-004-T01, F-004-T02, F-004-T03, F-004-T04, F-004-T05): test/pwa.browser.mjs, test/pwa.test.mjs, test/push.test.ts, and test/angular.browser.mjs passed with AXE checks; GenUI registered component renderer and Web Push subscription/delivery verified in PR #303 CI (run 43226982598). Browser/accessibility 2026-11-24 (F-004-T08): `test/evaluation.browser.mjs` dashboard push join on the production build, CI [run 45502275722](https://github.com/voidbrain/nerv/actions/runs/45502275722) (PR #729). Phone install and a received push: Real-device 2026-11-25, the owner's iPhone showed a push once Apple returned 201 ([B-134](work/records/F-004.md#b-134)); completing a reminder from the app pending (F-004-T10). Unit/integration pending: test/push-first.test.ts on CI for [PR #760](https://github.com/voidbrain/nerv/pull/760) (F-004-T09); phone check pending (F-004-T10). |
 | Reviewed | 2026-11-26 |
@@ -6501,47 +6501,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-163"></a>[✨ F-163](#top)
-
-**Multi-base dashboard: PWA falls back to another base, base switcher, per-base version and "update this base"**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 3.5 h agent + 0.5 h owner | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-163-T01 — PWA base fallback and base switcher (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner request 2026-12-02: the installed PWA should fall back to another base when its base is off (for example NERV-02 over the tailnet when NERV-01 is off), with a base switcher, the per-base version and an "update this base" button. Today the phone points at one base (`config.json` `phone.url`): when that base is off the PWA cannot load, and there is no switcher, no per-base version and no update button (searched first: B-172, F-016, F-135, F-117, F-102, F-152, none covers it). Updating a base that is not serving the dashboard needs the remote-update design, a design step that is Claude's and not yet recorded; this record covers only what this repository builds and verifies. |
-| **Reproduce** | Power off the base the installed PWA points at: the PWA shows a dead page; the dashboard has no base switcher and shows the serving base's version only. |
-| **Check** | With its base off, the PWA falls back to the first reachable known base (registry order, the configured base first) and says which base it is on; the switcher lists the known bases and the owner's choice is remembered per device; every base shows its version; "update this base" on the serving base starts the lifecycle update with an owner confirmation; a base that is not serving the dashboard shows no update button until the remote-update design lands; tests came first; the owner confirms on the phone (F-163-T04). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who |
-|---|---|---|---|---|---|---|---|---|:---:|
-| 🟡 Medium | <a id="f-163-t01"></a>F-163-T01 — PWA base fallback and base switcher | 2 h | 0 h | 2 h | Planned | — | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | old-dashboard-migration | 🤖 |
-| 🟢 Small | <a id="f-163-t02"></a>F-163-T02 — Per-base version on the dashboard | 0.5 h | 0 h | 0.5 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 |
-| 🟢 Small | <a id="f-163-t03"></a>F-163-T03 — "Update this base" button on the serving base | 1 h | 0 h | 1 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 |
-| 🟢 Small | <a id="f-163-t04"></a>F-163-T04 — Owner: try the multi-base dashboard on the phone | — | 0 h | 0.5 h owner | Planned | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | — | old-dashboard-migration | ⏳ 🧑‍🔧 |
-| 🟡 Medium | **Total** | 3.5 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 3.5 h agent + 0.5 h owner | 0 of 4 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-163.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Plan: [#917](https://github.com/voidbrain/nerv/pull/917) |
-| Opened | 2026-12-02 |
-| Verification | Pending |
-| Reviewed | 2026-12-02 |
-
-</details>
-
----
 ### <a id="f-165"></a>[✨ F-165](#top)
 
 **Services status: GitHub, cloud model providers, Tailscale and npm on the dashboard and in doctor**
@@ -6938,6 +6897,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-27 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
+
+</details>
+
+---
+### <a id="f-163"></a>[✨ F-163](#top)
+
+**Multi-base dashboard: PWA falls back to another base, base switcher, per-base version and "update this base"**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🔴 Large | 4.5 h agent + 0.5 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-163-T01 — PWA base fallback and base switcher (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-12-02: the installed PWA should fall back to another base when its base is off (for example NERV-02 over the tailnet when NERV-01 is off), with a base switcher, the per-base version and an "update this base" button. Today the phone points at one base (`config.json` `phone.url`): when that base is off the PWA cannot load, and there is no switcher, no per-base version and no update button (searched first: B-172, F-016, F-135, F-117, F-102, F-152, none covers it). Updating a base that is not serving the dashboard needs the remote-update design, a design step that is Claude's and not yet recorded; this record covers only what this repository builds and verifies. |
+| **Reproduce** | Power off the base the installed PWA points at: the PWA shows a dead page; the dashboard has no base switcher and shows the serving base's version only. |
+| **Check** | With its base off, the PWA falls back to the first reachable known base (registry order, the configured base first) and says which base it is on; the switcher lists the known bases and the owner's choice is remembered per device; every base shows its version; "update this base" on the serving base starts the lifecycle update with an owner confirmation; a base that is not serving the dashboard shows no update button until the remote-update design lands; tests came first; the owner confirms on the phone (F-163-T04). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who |
+|---|---|---|---|---|---|---|---|---|:---:|
+| 🟡 Medium | <a id="f-163-t01"></a>F-163-T01 — PWA base fallback and base switcher | 2 h | 0 h | 2 h | Planned | — | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | old-dashboard-migration | 🤖 |
+| 🟢 Small | <a id="f-163-t05"></a>F-163-T05 — Design: how the phone learns each base's dashboard address and checks it is up | 1 h | 0 h | 1 h | Planned | — | — | old-dashboard-migration | 🤖 |
+| 🟢 Small | <a id="f-163-t02"></a>F-163-T02 — Per-base version on the dashboard | 0.5 h | 0 h | 0.5 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 |
+| 🟢 Small | <a id="f-163-t03"></a>F-163-T03 — "Update this base" button on the serving base | 1 h | 0 h | 1 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 |
+| 🟢 Small | <a id="f-163-t04"></a>F-163-T04 — Owner: try the multi-base dashboard on the phone | — | 0 h | 0.5 h owner | Planned | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | — | old-dashboard-migration | ⏳ 🧑‍🔧 |
+| 🔴 Large | **Total** | 4.5 h (4 of 5 steps) | 0 h (0 of 5 steps recorded) | 4.5 h agent + 0.5 h owner | 0 of 5 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-163.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Plan: [#917](https://github.com/voidbrain/nerv/pull/917); [#1174](https://github.com/voidbrain/nerv/pull/1174) |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
 
 </details>
 
@@ -7597,7 +7598,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | 🧑‍🔧 | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | 🧑‍🔧 | — |
 
 🧑 **→** B-184-T02, after the lifecycle update: run `nerv open full` and check the full dashboard opens signed in.
 
@@ -7609,11 +7610,18 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-184-t01"></a>B-184-T01 — Add nerv open full: the one-time sign-in landing on the full dashboard | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | — | [B-184-T02](#b-184-t02) | old-dashboard-migration | — |
-| 🟢 Small | <a id="b-184-t02"></a>B-184-T02 — Agent check: open the full dashboard with nerv open full | 0.5 h | 0 h | 0.5 h | Planned | [B-184-T01](#b-184-t01) | — | old-dashboard-migration | [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 2 steps recorded) | 1 h | 0 of 2 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-184-t01"></a>B-184-T01 — Add nerv open full: the one-time sign-in landing on the full dashboard | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | old-dashboard-migration | — |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 2 steps recorded) | 0.5 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-184-t02"></a>B-184-T02 — Agent check: open the full dashboard with nerv open full | 0.5 h | 0 h | Completed | [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -7622,7 +7630,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-184-T02: [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. [#880](https://github.com/voidbrain/nerv/pull/880) (merged 2026-11-27 on green CI). Test: `test/cli-open.test.ts`, `test/headless.integration.ts` (committed failing first) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915) |
+| PR / evidence | Steps: B-184-T02: [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. [#880](https://github.com/voidbrain/nerv/pull/880) (merged 2026-11-27 on green CI). Test: `test/cli-open.test.ts`, `test/headless.integration.ts` (committed failing first) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915); [#1174](https://github.com/voidbrain/nerv/pull/1174) |
 | Opened | 2026-11-27 |
 | Verification | Unit/integration 2026-11-27: `test/cli-open.test.ts` and `test/headless.integration.ts` pass on #880's green CI run. Human (live): pending (B-184-T02). |
 | Reviewed | 2026-12-02 |
