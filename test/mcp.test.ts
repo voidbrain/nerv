@@ -352,7 +352,7 @@ test(
       assert.match(own, /reminders\.add · write-local · version [0-9a-f]{16}/);
       assert.match(own, /No MCP servers yet/);
       // F-176-T01: built-ins by name, so families (batteries.*, reminders.*) stay together.
-      const ownNames = [...own.matchAll(/^   (\S+) · /gm)].map((m) => m[1]!);
+      const ownNames = [...own.matchAll(/^ {3}(\S+) · /gm)].map((m) => m[1]!);
       assert.deepEqual(
         ownNames,
         [...ownNames].sort((a, b) => a.localeCompare(b)),

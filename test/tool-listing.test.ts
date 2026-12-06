@@ -42,7 +42,14 @@ test('F-021-T05: NERV’s own tools and the granted MCP tools, with versions; su
 });
 
 test('F-176-T01: NERV’s own tools first, then each MCP server by name; tools by name within each', () => {
-  const doc = (name: string, source: string) => ({ name, effect: 'read', about: '', args: '{}', version: 'v', source });
+  const doc = (name: string, source: `mcp:${string}`) => ({
+    name,
+    effect: 'read',
+    about: '',
+    args: '{}',
+    version: 'v',
+    source,
+  });
   const listing = toolListing({
     docs: [
       doc('zeta.b', 'mcp:zeta'),
