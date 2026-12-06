@@ -175,3 +175,18 @@ test('B-156: a scheduled run has its own concurrency group, so a push to main do
   assert.notEqual(resolve('schedule'), resolve('push'));
   assert.match(workflow, /cancel-in-progress: true/);
 });
+
+// B-240 (found 2026-12-06): three web/src PRs merged green with backlog IDs in shown strings, because the selected
+// tests for a web/src or src change left out the guard. Every group that maps web/ or src/ paths selects it.
+test('B-240: a scoped run for any web/src or src group runs the no-backlog-ID guard', () => {
+  const shipping = config.verification.groups.filter((g) => g.paths.some((p) => /^(web|src)\//.test(p)));
+  assert.ok(shipping.some((g) => g.id === 'frontend'));
+  for (const g of shipping)
+    assert.ok(
+      selectedTests(config, [g.id], []).includes('test/user-text-ids.test.ts'),
+      `${g.id} selects test/user-text-ids.test.ts`,
+    );
+  const web = plan(config.verification, { ...fresh, files: ['web/src/work-graph.ts'] });
+  assert.equal(web.full, false);
+  assert.ok(selectedTests(config, web.groups, web.files).includes('test/user-text-ids.test.ts'));
+});
