@@ -4,11 +4,12 @@
   "parent": "F-161",
   "title": "Model catalogue API: category, size, capabilities and strength",
   "goal": "The dashboard can group and sort models without guessing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner request 2026-11-30 in chat.",
     "A read endpoint lists Ollama's local models and the configured cloud models with category (coding if the name or family says coder, devstral or codestral; vision and embedding from the capabilities; otherwise general; an owner override in config), parameter size, capabilities and a strength score (pass rate over the packs the gauntlet ledger has for that model, or none)",
-    "A committed failing test first; invented model lists in tests"
+    "A committed failing test first; invented model lists in tests",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #895 (CI run 46384759706); #898 (CI run 46662778650); tests: test/model-catalogue.test.ts, test/models-panel.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-11-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-11-30",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-30 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

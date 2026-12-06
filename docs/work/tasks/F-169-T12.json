@@ -4,11 +4,12 @@
   "parent": "F-169",
   "title": "Search marks follow the index: word starts and quoted phrases",
   "goal": "The marked words are the ones that made a hit",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-06 by queue 1 batch 7 after coordinator:B-015-T01 (#270): the index now matches a query word only where a word of the text starts and a \"quoted phrase\" as written, but searchMarks (src/live-index.ts) still marks every substring, so \"wing\" is marked inside \"showing\" on a hit found for another reason, and a quoted phrase marks its words anywhere",
     "searchMarks marks a word only at the start of a word of the text and a quoted phrase only where its words stand together in order; isIdQuery unchanged",
-    "Unit tests committed failing first (test/live-index-search.test.ts); the Workshop browser search test still passes"
+    "Unit tests committed failing first (test/live-index-search.test.ts); the Workshop browser search test still passes",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #1145 (CI run 47600739490); tests: test/live-index-search.test.ts"
   ],
   "dependsOn": [
     "coordinator:B-015-T01"
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-06 at agent speed: one pure function and its tests. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06 at agent speed: one pure function and its tests. Not a measurement. Closed 2026-12-06.",
     "reviewed": "2026-12-06",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0
