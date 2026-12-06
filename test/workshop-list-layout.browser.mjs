@@ -83,12 +83,14 @@ for (const [language, words] of /** @type {const} */ ([
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!document.querySelector('[data-testid="wg-layout-list"]')`, 30000);
+          await until(`!!document.querySelector('[data-testid="wg-layout-list"] button')`, 30000);
           assert.equal(
-            await evaluate(`document.querySelector('[data-testid="wg-layout-list"]').textContent.trim()`),
+            await evaluate(
+              `document.querySelector('[data-testid="wg-layout-list"] button').getAttribute('aria-label')`,
+            ),
             words.list,
           );
-          await evaluate(`document.querySelector('[data-testid="wg-layout-list"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="wg-layout-list"] button').click()`);
           await until(`${rows}.length === 3`, 10000);
 
           // Top down in rank order, one left edge; each row says its state in words.
@@ -112,12 +114,18 @@ for (const [language, words] of /** @type {const} */ ([
             /F-001-T01[\s\S]*Invented step alpha:F-001-T01/,
           );
 
-          // The dependency on the side, no flow lines; the flow switch is gone, the dependency switch stays.
+          // The dependency on the side, no flow lines; the flow switch is disabled in place (F-164-T70: requirement changed,
+          // it was removed), the dependency switch stays.
           assert.equal(await evaluate(`${stage}.dataset.lines`), '1 dependency · 0 flow');
-          assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-lines-flow"]')`), false);
-          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+          assert.equal(
+            await evaluate(
+              `document.querySelector('[data-testid="wg-lines-flow"] button').getAttribute('aria-disabled')`,
+            ),
+            'true',
+          );
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(`${stage}.dataset.lines === '0 dependency · 0 flow'`, 5000);
-          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(`${stage}.dataset.lines === '1 dependency · 0 flow'`, 5000);
 
           // Hover lights the row's line; a click opens the task panel.

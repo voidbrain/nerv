@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "One compact toolbar: icon buttons, every control in a fixed place",
   "goal": "A quieter toolbar",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"very noisy, needs all? can use icon buttons, same elements moves\" (screenshots: three rows of text buttons; Dependency and Flow move when Matrix adds Rows and Columns)",
     "One line: the view picker (Graph, Tree, Kanban, Treemap, List, Timeline) as a menu or icon group; Collapse all, Expand all, Show done, Hide to verify and the line switches as icon toggles with a name (aria-label and tooltip); Chain, Area and Record (what lights up on hover and click, F-164-T32) become icons, not text buttons",
@@ -13,7 +13,8 @@
     "Counters as muted text at the end of the line, not chips; \"shown\" appears only when a filter hides steps (see B-227)",
     "Bricks first: icon buttons and toggles from Bricks (record a bricks step if one is missing); Italian and English; axe; phone width",
     "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
-    "2026-12-05: Bricks has no icon-only button or icon toggle and none of the toolbar icons; recorded as 🧱 Bricks:F-006-T14 (bricks#110), which this step waits on"
+    "2026-12-05: Bricks has no icon-only button or icon toggle and none of the toolbar icons; recorded as 🧱 Bricks:F-006-T14 (bricks#110), which this step waits on",
+    "2026-12-06, implemented on @voidbrain/bricks 0.12.0 (bx-icon-button, bricks:F-006-T14): one toolbar line in web/src/work-graph.ts: the view picker Graph, Tree, Kanban, Treemap and List as icon toggles (Graph and Tree were a separate pair; Timeline joins with F-170-T02), Collapse all, Expand all, Show done and Hide to verify, Highlight Chain, Area and Record, Dependency and Flow lines, each named by aria-label and tooltip; the counters as muted text on the same line; zoom at the right end. Lines and zoom are disabled in place in Tree and Treemap, Flow in List, so nothing moves; Kanban's rows and columns and the treemap's path and colour keep a line of their own under the toolbar. The toolbar sits 4 px closer to the search line. test/workshop-toolbar.browser.mjs (committed failing first; en, it, axe at 1440 px; added to the CI browser suite in evals/suite.json) checks names, one line and no movement across the five views. The browser tests that clicked text buttons now click the Bricks button inside each control; requirement changed in three (lines and zoom were removed, now disabled: workshop-layouts, workshop-list-layout, workshop-treemap). Phone width: the toolbar wraps; no phone browser test yet (B-239 covers the 390 px sideways scroll)"
   ],
   "dependsOn": [
     "F-169-T09",

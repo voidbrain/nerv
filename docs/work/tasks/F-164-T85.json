@@ -9,7 +9,8 @@
     "Owner 2026-12-06 in chat: \"nerv is green in sunburst. purple in treemap. i feel nerv is purple or orange\"",
     "Each project gets one colour, kept in one place (the style guide's tokens or the solution profile), used by the Summary sunburst, the treemap, the merged PRs chart and any other per-project chart",
     "Assumption (cheap to undo, owner may choose orange): NERV is purple, because orange is the interface accent (selected buttons) and would read as \"selected\"",
-    "docs/STYLE-GUIDE.md lists the project colours; a test checks the sunburst and the treemap take the same colour for the same project"
+    "docs/STYLE-GUIDE.md lists the project colours; a test checks the sunburst and the treemap take the same colour for the same project",
+    "2026-12-06, in progress: the one place is `projectTokens` in src/workshop-cards.ts (NERV --eva01 purple, the assumption above), used by the treemap (F-164-T84); the Summary sunburst and the merged PRs chart need 🧱 Bricks:F-027-T01 (a branch tone on the sunburst and a violet chart tone, bricks#139) and its release, which waits for the owner's approval of Bricks' npm environment; then they take the same colour per project and the style guide lists the colours"
   ],
   "dependsOn": [],
   "resources": [

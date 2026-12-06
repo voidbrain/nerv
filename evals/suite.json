@@ -143,7 +143,17 @@
         "test/language-control.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/health-diagnostics.browser.mjs",
-        "test/summary-retry.browser.mjs"
+        "test/adoption-effect.browser.mjs",
+        "test/usage-rings.browser.mjs",
+        "test/workshop-done-area.browser.mjs",
+        "test/workshop-toolbar.browser.mjs",
+        "test/workshop-kept-focus.browser.mjs",
+        "test/workshop-treemap-fit.browser.mjs",
+        "test/workshop-treemap-fill.browser.mjs",
+        "test/workshop-done-area.browser.mjs",
+        "test/workshop-area-chip.browser.mjs",
+        "test/summary-retry.browser.mjs",
+        "test/workshop-turn-cards.browser.mjs"
       ],
       "families": [
         "dashboard-operator",

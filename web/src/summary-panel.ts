@@ -22,8 +22,9 @@ import {
   summaryRows,
   type ActivityState,
   type LiveIndexHealthView,
+  type Review,
 } from '../../src/workshop-health.ts';
-import { markOf, resultsToCheck, type ReviewMark } from '../../src/review-marks.ts';
+import { adoptionEffect, markOf, resultsToCheck, type Measure, type ReviewMark } from '../../src/review-marks.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { Language } from './language.ts';
@@ -224,6 +225,9 @@ export const underDialog = (html: string): string =>
                       markText(r.repo, v)
                     }}</span>
                   }
+                  @if (effectText(r.repo, v); as effect) {
+                    <span class="mark" data-testid="li-summary-effect">{{ effect }}</span>
+                  }
                   @if (v.result?.endsWith('.md')) {
                     <button
                       type="button"
@@ -265,6 +269,23 @@ export const underDialog = (html: string): string =>
               [value]="markNote()"
               (valueChange)="markNote.set($event)"
             />
+            <bx-select
+              data-testid="li-summary-measure"
+              selectId="li-summary-measure"
+              [ariaLabel]="t().smMeasure"
+              [options]="measureOptions()"
+              [value]="markMeasure()"
+              (valueChange)="markMeasure.set($any($event))"
+            />
+            @if (markMeasure() === 'skill') {
+              <bx-input
+                data-testid="li-summary-measure-skill"
+                [ariaLabel]="t().smMeasureSkillName"
+                [placeholder]="t().smMeasureSkillName"
+                [value]="markSkill()"
+                (valueChange)="markSkill.set($event)"
+              />
+            }
             <button type="button" class="open" data-testid="li-summary-accept" (click)="mark('accepted')">
               {{ t().smAccept }}
             </button>
@@ -701,6 +722,18 @@ export class SummaryPanel {
   /** F-166-T10: the owner's marks on review results, and the note typed beside Accept and Decline. */
   private readonly marks = signal<readonly ReviewMark[]>([]);
   protected readonly markNote = signal('');
+  /** F-166-T12: how an accepted result is measured at the next run, and the skill when that is the measure. */
+  protected readonly markMeasure = signal<Measure>('');
+  protected readonly markSkill = signal('');
+  protected readonly measureOptions = computed(() => {
+    const t = this.t();
+    return [
+      { value: '', label: t.smMeasureNone },
+      { value: 'findings', label: t.smMeasureFindings },
+      { value: 'skill', label: t.smMeasureSkill },
+      { value: 'tokens', label: t.smMeasureTokens },
+    ];
+  });
   protected readonly markState = signal('');
   protected readonly toCheck = computed(() => {
     const v = this.view();
@@ -731,6 +764,31 @@ export class SummaryPanel {
     return m.note ? `${word}: ${m.note}` : word;
   }
 
+  /**
+   * F-166-T12: the effect of the newest accepted result with a measure among this review's runs, compared with the run
+   * after it: "Adoption worked: 4 → 1 findings still open"; null when no accepted result names a measure.
+   */
+  protected effectText(repo: string, review: Review): string | null {
+    const runs = review.runs;
+    if (!runs) return null;
+    const t = this.t();
+    const m = this.marks()
+      .filter((x) => x.repo === repo && x.measure && runs.some((r) => r.date === x.last && r.result === x.file))
+      .sort((a, b) => b.last.localeCompare(a.last))[0];
+    const e = m ? adoptionEffect(runs, m) : null;
+    if (!m || !e) return null;
+    const what =
+      m.measure === 'findings'
+        ? t.smMeasureFindings
+        : m.measure === 'tokens'
+          ? t.smMeasureTokens
+          : `${t.smMeasureSkill} ${m.skill}`;
+    if (e.state === 'waiting') return `${t.smEffect} (${what}): ${t.smEffectWaiting}`;
+    if (e.state === 'not measured') return `${t.smEffect} (${what}): ${t.smEffectNotMeasured}`;
+    const word = e.state === 'worked' ? t.smEffectWorked : e.state === 'worse' ? t.smEffectWorse : t.smEffectSame;
+    return `${t.smEffect} (${what}): ${word}, ${e.before} → ${e.after}`;
+  }
+
   /** Saves the mark on the open result's run and closes the dialog; a refusal is said in the dialog. */
   protected async mark(mark: 'accepted' | 'declined'): Promise<void> {
     const d = this.shown();
@@ -738,7 +796,15 @@ export class SummaryPanel {
     try {
       await this.session.request('live-index/review-marks', {
         method: 'PUT',
-        body: JSON.stringify({ repo: d.repo, file: d.file, last: d.last, mark, note: this.markNote() }),
+        body: JSON.stringify({
+          repo: d.repo,
+          file: d.file,
+          last: d.last,
+          mark,
+          note: this.markNote(),
+          ...(mark === 'accepted' && this.markMeasure() ? { measure: this.markMeasure() } : {}),
+          ...(mark === 'accepted' && this.markMeasure() === 'skill' ? { skill: this.markSkill().trim() } : {}),
+        }),
       });
       this.shown.set(null);
       await this.readMarks();
@@ -769,6 +835,8 @@ export class SummaryPanel {
 
   protected async openResult(repo: string, file: string, last: string | null, event: Event): Promise<void> {
     this.markNote.set('');
+    this.markMeasure.set('');
+    this.markSkill.set('');
     this.markState.set('');
     // The dialog returns focus to what had it when it opened; Safari does not focus a clicked button by itself.
     (event.currentTarget as HTMLElement).focus();
