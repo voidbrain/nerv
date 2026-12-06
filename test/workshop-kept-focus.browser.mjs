@@ -61,6 +61,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const lit = `(${card('alpha:F-001-T01')}.classList.contains('needs') && ${card('alpha:F-001-T03')}.classList.contains('waits'))`;
       const unlit = `(!document.querySelector('[data-testid="wg-stage"]').dataset.highlight)`;
       const panel = `document.querySelector('[data-testid="wg-detail"]')`;
+      // The panel closes and focus goes back to the card, which lights as any focused card does until the pointer
+      // leaves it; the kept focus itself is gone.
+      const gone = async () => {
+        await until(`!${panel}`, 5000);
+        await evaluate(`${card('alpha:F-001-T02')}.dispatchEvent(new MouseEvent('mouseleave'))`);
+        await until(unlit, 5000);
+      };
       const keep = async () => {
         await evaluate(`${card('alpha:F-001-T02')}.click()`);
         await until(`!!${panel}`, 5000);
@@ -101,19 +108,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // Escape in the panel ends it.
           await evaluate(`${panel}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-          await until(`!${panel} && ${unlit}`, 5000);
+          await gone();
 
           // Close ends it.
           await keep();
           await until(lit, 5000);
           await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
-          await until(`!${panel} && ${unlit}`, 5000);
+          await gone();
 
           // A click on empty space ends it.
           await keep();
           await until(lit, 5000);
           await evaluate(`document.querySelector('[data-testid="wg-stage"]').click()`);
-          await until(`!${panel} && ${unlit}`, 5000);
+          await gone();
           assert.deepEqual(b.errors, [], 'no page errors');
         });
       } finally {
