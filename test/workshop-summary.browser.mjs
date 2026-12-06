@@ -13,12 +13,16 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, svgStill, textContrast } from './fixtures/axe.mjs';
 
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
 // with textContrast (F-149-T01).
 const CHART_SVG = 'measured by textContrast against the chart background';
-const AXE = axeRun('nerv-live-index-card', { 'bx-donut-chart svg': CHART_SVG, 'bx-stacked-bar-chart svg': CHART_SVG });
+const AXE = axeRun('nerv-live-index-card', {
+  'bx-donut-chart svg': CHART_SVG,
+  'bx-stacked-bar-chart svg': CHART_SVG,
+  'bx-sunburst-chart svg': CHART_SVG,
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -39,6 +43,9 @@ for (const [language, words] of /** @type {const} */ ([
       dec2: /\b2 Dec\b/,
       dec5: /\b5 Dec\b/,
       december: /December/,
+      hoursLeft: 'Hours left by project, area and record',
+      solutionWord: 'Solution',
+      back: 'Back:',
     },
   ],
   [
@@ -57,6 +64,9 @@ for (const [language, words] of /** @type {const} */ ([
       dec2: /\b2 dic\b/,
       dec5: /\b5 dic\b/,
       december: /dicembre/,
+      hoursLeft: 'Ore rimaste per progetto, area e scheda',
+      solutionWord: 'Soluzione',
+      back: 'Indietro:',
     },
   ],
 ])) {
@@ -192,6 +202,49 @@ for (const [language, words] of /** @type {const} */ ([
           true,
           'the charts follow the solution-wide table',
         );
+        // F-149-T04: hours left as a sunburst, solution → project → area → record, with its data table; a click
+        // zooms into a project and the centre goes back; axe and SVG text contrast in dark and light.
+        const sun = `document.querySelector('[data-testid="li-charts"] bx-sunburst-chart')`;
+        await until(`!!${sun}?.querySelector('svg')`, 10000);
+        assert.ok((await evaluate(`${sun}.textContent`)).includes(words.hoursLeft), 'the sunburst is named');
+        assert.equal(await evaluate(`${sun}.querySelector('.centre-label').textContent.trim()`), words.solutionWord);
+        const sunTable = await evaluate(
+          `[...${sun}.querySelectorAll('table tbody tr')].map(r => [...r.children].map(c => c.textContent.trim()).join('|')).join(' / ')`,
+        );
+        assert.match(sunTable, /Alpha/, `the table lists the project: ${sunTable}`);
+        assert.match(sunTable, /F-001/, `and its record: ${sunTable}`);
+        assert.doesNotMatch(sunTable, /Beta/, 'a project with nothing left is not drawn');
+        await evaluate(
+          `[...${sun}.querySelectorAll('g.datum')].find(g => g.getAttribute('aria-label').startsWith('Alpha')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
+        );
+        await until(`${sun}.querySelector('.centre-label')?.textContent.trim() === 'Alpha'`, 5000);
+        assert.ok(
+          (await evaluate(`${sun}.querySelector('g.centre').getAttribute('aria-label')`)).startsWith(words.back),
+          'zoomed in, the centre names the way back',
+        );
+        await evaluate(`${sun}.querySelector('g.centre').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+        await until(
+          `${sun}.querySelector('.centre-label')?.textContent.trim() === ${JSON.stringify(words.solutionWord)}`,
+          5000,
+        );
+        await evaluate(AXE_SOURCE);
+        const pick = (index, value) =>
+          evaluate(
+            `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
+          );
+        for (const theme of ['eva', 'simple']) {
+          for (const mode of ['light', 'dark']) {
+            await pick(1, theme);
+            await pick(2, mode);
+            await new Promise((done) => setTimeout(done, 150));
+            assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe on the Summary charts · ${theme} ${mode}`);
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="li-charts"]')),
+              [],
+              `chart text contrast · ${theme} ${mode}`,
+            );
+          }
+        }
         // choosing a project opens its reviews below the tables
         await evaluate(`${row('Alpha')}.querySelector('button').click()`);
         await until(`!!${card('alpha')}`, 10000);
