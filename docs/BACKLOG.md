@@ -1677,7 +1677,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-225-T01 — The focused search box no longer covers its scope chips (Planned).
+💻 **→** Next: B-225-T01 — The focused search box no longer covers its scope chips (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1689,7 +1689,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-225-t01"></a>B-225-T01 — The focused search box no longer covers its scope chips | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-225-t01"></a>B-225-T01 — The focused search box no longer covers its scope chips | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
 
 <details>
@@ -1699,7 +1699,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075) |
+| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1144](https://github.com/voidbrain/nerv/pull/1144) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
