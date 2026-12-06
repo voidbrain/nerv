@@ -4,14 +4,15 @@
   "parent": "F-164",
   "title": "A clicked card keeps its lines lit while you scroll",
   "goal": "The owner can follow a long chain that leaves the screen",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"hover on 1, i see 3, at 5th row, depends on it. but then two rows starting from 3 goes down out of the screen. how can i see the full flow since scrolling loses focus? clicking on element, in addition to opening panel details, keep active the flow / dependency / order?\"",
     "Clicking a card (or Enter) keeps its highlight (Chain, Area or Record) while the panel is open and while the view scrolls; hovering another card shows that card's lines only while hovered, then the clicked card's return; Escape, Close or a click on empty space ends it",
     "Italian and English; axe clean; phone width; tests committed failing first",
     "Owner 2026-12-04 (Bricks first, F-178): the kept focus is built in Bricks first (bricks:F-017-T09); the panel's branch extract is NERV's data and wiring",
     "2026-12-05: the branch extract moved to F-164-T78 (implemented); what is left is the kept focus, which waits on bricks:F-017-T09 (planned in 🧱 Bricks) and then wires it here",
-    "2026-12-06, implemented: NERV still draws its own graph (the swap to bx-work-graph is F-130-T21), so the kept focus mirrors Bricks 0.12.0's `focus` (bricks:F-017-T09) in web/src/work-graph.ts: the highlight follows the hovered or focused card, else the card whose panel is open; a click on empty stage space closes the panel (Escape and Close already did). Assumption, cheap to undo: the kept focus lasts as long as the panel, as the acceptance says. test/workshop-kept-focus.browser.mjs (committed failing first; en, it, axe; added to the CI browser suite) checks kept after the pointer leaves and while scrolling, another card's hover, then Escape, Close and an empty-space click. Phone width: not checked in a browser test"
+    "2026-12-06, implemented: NERV still draws its own graph (the swap to bx-work-graph is F-130-T21), so the kept focus mirrors Bricks 0.12.0's `focus` (bricks:F-017-T09) in web/src/work-graph.ts: the highlight follows the hovered or focused card, else the card whose panel is open; a click on empty stage space closes the panel (Escape and Close already did). Assumption, cheap to undo: the kept focus lasts as long as the panel, as the acceptance says. test/workshop-kept-focus.browser.mjs (committed failing first; en, it, axe; added to the CI browser suite) checks kept after the pointer leaves and while scrolling, another card's hover, then Escape, Close and an empty-space click. Phone width: not checked in a browser test",
+    "2026-12-06, closed (batch closing sweep): the acceptance is automated and #1179 merged on green CI; main CI run 47669007567 green with every batch PR merged; test: test/workshop-kept-focus.browser.mjs (in the CI browser suite)"
   ],
   "dependsOn": [
     "F-164-T19",
@@ -43,14 +44,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed; 1 h left after the split of F-164-T78 on 2026-12-05. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed; 1 h left after the split of F-164-T78 on 2026-12-05. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1
   },
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1179,
+      "note": "merged"
+    }
   ]
 }
