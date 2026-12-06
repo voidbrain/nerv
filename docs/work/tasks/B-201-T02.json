@@ -4,10 +4,11 @@
   "parent": "B-201",
   "title": "Agent check: hover on the Workshop moves nothing and dims smoothly",
   "goal": "The owner confirms the feel",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "After `nerv update`: open the dashboard Workshop matrix and move the pointer slowly across several cards. Expected: no card grows or shifts; the cards outside the lineage fade over a moment instead of switching at once. Reply ok, or what still jumps",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-06, done by the agent in headless Chrome on a development NERV built from main 5ba0e98e (a throwaway home, invented data: 8 cards in 4 two-step chains; the owner's service, token and data were not used): the pointer moved slowly (20 steps per card) across 4 cards; no card or title moved or resized (0 of 8 boxes changed), every card kept a 1.5 px border and a 5 px area edge on every hover; on moving from one chain to another, a card leaving the lineage faded its title from rgb(230,232,238) to rgb(139,147,167) through 6 intermediate colours over about 100 ms, border style solid throughout; no page errors"
   ],
   "dependsOn": [
     "B-201-T01"
@@ -30,8 +31,8 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
