@@ -4,7 +4,7 @@
   "parent": "F-168",
   "title": "Display names for projects",
   "goal": "Project names read as product names",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-02 in chat",
     "One mapping from repository id to display name (unknown ids shown as given), used by the live index card, Workshop, charts and Order tab; a test covers each view; the coordinator's live screen is the coordinator's own hand-off"
@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 0.75,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-06 (closing sweep).",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
