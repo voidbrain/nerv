@@ -4,7 +4,7 @@
  * again. The Summary tab counts the results without a mark for their run.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import type { ProjectHealth } from './workshop-health.ts';
+import type { ProjectHealth, ReviewRun } from './workshop-health.ts';
 
 export interface ReviewMark {
   repo: string;
@@ -12,13 +12,21 @@ export interface ReviewMark {
   last: string;
   mark: 'accepted' | 'declined';
   note: string;
+  /** F-166-T12: how an accepted result's effect is measured at the next run; '' for none. */
+  measure: Measure;
+  /** The skill the next run should use, when the measure is a skill. */
+  skill: string;
 }
+
+export const MEASURES = ['findings', 'skill', 'tokens'] as const;
+export type Measure = (typeof MEASURES)[number] | '';
 
 const REPO = /^[a-z][a-z0-9-]{0,39}$/;
 const RESULT = /^docs\/[A-Za-z0-9._/-]{1,200}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const NOTE_MAX = 500;
-const KEYS = ['repo', 'file', 'last', 'mark', 'note'];
+const KEYS = ['repo', 'file', 'last', 'mark', 'note', 'measure', 'skill'];
+const SKILL = /^[a-z][a-z0-9-]{0,39}$/;
 
 /** A mark checked: a repository, its result document under docs/, the run's day, the mark and up to 500 characters. */
 export function parseReviewMark(value: unknown): ReviewMark {
@@ -32,7 +40,22 @@ export function parseReviewMark(value: unknown): ReviewMark {
   if (v.mark !== 'accepted' && v.mark !== 'declined') throw new Error('mark is accepted or declined.');
   const note = v.note === undefined ? '' : typeof v.note === 'string' ? v.note.trim() : null;
   if (note === null || note.length > NOTE_MAX) throw new Error(`A note has at most ${NOTE_MAX} characters.`);
-  return { repo: v.repo, file: v.file, last: v.last, mark: v.mark, note };
+  const measure = v.measure ?? '';
+  if (measure !== '' && !MEASURES.includes(measure as (typeof MEASURES)[number]))
+    throw new Error('measure is findings, skill or tokens.');
+  if (measure !== '' && v.mark !== 'accepted') throw new Error('Only an accepted result is measured.');
+  const skill = v.skill ?? '';
+  if (measure === 'skill' ? typeof skill !== 'string' || !SKILL.test(skill) : skill !== '')
+    throw new Error('A skill measure names one skill, and only a skill measure does.');
+  return {
+    repo: v.repo,
+    file: v.file,
+    last: v.last,
+    mark: v.mark,
+    note,
+    measure: measure as Measure,
+    skill: skill as string,
+  };
 }
 
 export class ReviewMarkStore {
@@ -43,11 +66,19 @@ export class ReviewMarkStore {
       'CREATE TABLE IF NOT EXISTS workshop_review_marks(repo TEXT NOT NULL, file TEXT NOT NULL, last TEXT NOT NULL, ' +
         'mark TEXT NOT NULL, note TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(repo, file, last))',
     );
+    // F-166-T12: a table from before measures gains them, empty.
+    const columns = (db.prepare('PRAGMA table_info(workshop_review_marks)').all() as { name: string }[]).map(
+      (c) => c.name,
+    );
+    for (const c of ['measure', 'skill'])
+      if (!columns.includes(c)) db.exec(`ALTER TABLE workshop_review_marks ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`);
   }
 
   list(): ReviewMark[] {
     return this.db
-      .prepare('SELECT repo, file, last, mark, note FROM workshop_review_marks ORDER BY repo, file, last')
+      .prepare(
+        'SELECT repo, file, last, mark, note, measure, skill FROM workshop_review_marks ORDER BY repo, file, last',
+      )
       .all() as unknown as ReviewMark[];
   }
 
@@ -55,10 +86,11 @@ export class ReviewMarkStore {
     const m = parseReviewMark(input);
     this.db
       .prepare(
-        'INSERT INTO workshop_review_marks(repo, file, last, mark, note, updated) VALUES(?, ?, ?, ?, ?, ?) ' +
-          'ON CONFLICT(repo, file, last) DO UPDATE SET mark = excluded.mark, note = excluded.note, updated = excluded.updated',
+        'INSERT INTO workshop_review_marks(repo, file, last, mark, note, measure, skill, updated) VALUES(?, ?, ?, ?, ?, ?, ?, ?) ' +
+          'ON CONFLICT(repo, file, last) DO UPDATE SET mark = excluded.mark, note = excluded.note, ' +
+          'measure = excluded.measure, skill = excluded.skill, updated = excluded.updated',
       )
-      .run(m.repo, m.file, m.last, m.mark, m.note, now.toISOString());
+      .run(m.repo, m.file, m.last, m.mark, m.note, m.measure, m.skill, now.toISOString());
     return m;
   }
 }
@@ -78,4 +110,32 @@ export function resultsToCheck(projects: readonly ProjectHealth[], marks: readon
     (n, p) => n + p.reviews.filter((r) => r.result && r.last && !markOf(marks, p.repo, r)).length,
     0,
   );
+}
+
+export type AdoptionEffect =
+  | { state: 'worked' | 'no change' | 'worse'; before: number; after: number }
+  | { state: 'waiting' }
+  | { state: 'not measured'; why: 'findings' | 'skills' | 'tokens' };
+
+/**
+ * F-166-T12: what an accepted result changed, measured at the review's next run: findings still open (fewer worked),
+ * or the named skill used (1) or not (0). Tokens per session are not measured yet: the coordinator never serves them
+ * and this Mac's work-usage store records no token counts. Null for a decline, a mark with no measure or no runs.
+ */
+export function adoptionEffect(runs: readonly ReviewRun[] | undefined, m: ReviewMark): AdoptionEffect | null {
+  if (!runs || m.mark !== 'accepted' || !m.measure) return null;
+  const at = runs.findIndex((r) => r.date === m.last);
+  const [run, next] = [runs[at], runs[at + 1]];
+  if (!run) return null;
+  if (!next) return { state: 'waiting' };
+  if (m.measure === 'tokens') return { state: 'not measured', why: 'tokens' };
+  let before: number, after: number;
+  if (m.measure === 'findings') {
+    if (run.openFindings === null || next.openFindings === null) return { state: 'not measured', why: 'findings' };
+    [before, after] = [run.openFindings, next.openFindings];
+    return { state: after < before ? 'worked' : after === before ? 'no change' : 'worse', before, after };
+  }
+  if (next.skills === null) return { state: 'not measured', why: 'skills' };
+  [before, after] = [run.skills?.includes(m.skill) ? 1 : 0, next.skills.includes(m.skill) ? 1 : 0];
+  return { state: after > before ? 'worked' : after === before ? 'no change' : 'worse', before, after };
 }

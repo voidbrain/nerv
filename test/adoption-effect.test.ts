@@ -28,6 +28,7 @@ const mark = (measure: string, skill = '') => ({
 describe('F-166-T12 did adoption work', () => {
   it('reads each review run from project_health, and none when the index sends none', () => {
     const answer = (runs: unknown) => ({
+      version: 1,
       projects: [
         {
           repo: 'alpha',
