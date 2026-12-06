@@ -1601,7 +1601,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-223-T01 — A step to verify leaves the Now lane and its task panel says To verify (Planned).
+💻 **→** Next: B-223-T01 — A step to verify leaves the Now lane and its task panel says To verify (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1613,7 +1613,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-223-t01"></a>B-223-T01 — A step to verify leaves the Now lane and its task panel says To verify | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | <a id="b-223-t01"></a>B-223-T01 — A step to verify leaves the Now lane and its task panel says To verify | 1 h | 0 h | 1 h | Implemented; verification pending | workshop-and-planning |
 | 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
 
 <details>
@@ -1623,7 +1623,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner screenshot in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074) |
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1142](https://github.com/voidbrain/nerv/pull/1142) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |

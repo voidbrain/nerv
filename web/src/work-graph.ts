@@ -725,7 +725,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           ></div>
           <div class="wg-detail-head">
             <div>
-              <strong>{{ sel.id }}</strong> · <span class="wg-state-word">{{ stateWord(sel.state) }}</span>
+              <strong>{{ sel.id }}</strong> · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : stateWord(sel.state) }}</span>
               @if (sel.onCriticalPath) {
                 · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
               }
@@ -2802,6 +2802,10 @@ export class WorkGraphView {
     }[this.depOf(id)];
   }
 
+  /** B-223: a step that only waits to be verified says so in the task panel, never Available. */
+  protected isToVerify(n: WorkGraphNode): boolean {
+    return toVerify(n);
+  }
   protected stateWord(state: WorkGraphNodeState): string {
     const tr = this.t();
     if (this.skin() === 'eva-skill-tree') {
