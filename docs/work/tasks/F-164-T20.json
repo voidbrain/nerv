@@ -9,7 +9,8 @@
     "Steps not shown form inline blocks in their place in the order, each with its count and agent and owner hours; a click or key opens one block; Expand all and Collapse all open or close every block, replacing the fixed 10 or all",
     "Kept beside F-164-T06 (columns and lanes folded into a summary): owner decision 2026-12-03, \"Keep both\"",
     "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
-    "2026-12-05, implemented (option A, owner 2026-12-05): the steps before and after the window fold into one inline block each, in their place before and after the cards, with count and hours (\"10 before · 10 h\", \"+ 15 more · 15 h\"); a click or Enter opens that block in place; Expand all shows every step and Collapse all closes the blocks and brings the window back; replaces the fixed next 10 + one stack (its unit test replaced on purpose). Tests as F-164-T21"
+    "2026-12-05, implemented (option A, owner 2026-12-05): the steps before and after the window fold into one inline block each, in their place before and after the cards, with count and hours (\"10 before · 10 h\", \"+ 15 more · 15 h\"); a click or Enter opens that block in place; Expand all shows every step and Collapse all closes the blocks and brings the window back; replaces the fixed next 10 + one stack (its unit test replaced on purpose). Tests as F-164-T21",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [

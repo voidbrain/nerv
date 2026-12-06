@@ -9,7 +9,8 @@
     "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\")",
     "Tree rows react to hover and focus like matrix cards: the chosen highlight (F-164-T32) with the needs and waits styles (F-164-T19); rows outside it dim within text contrast",
     "Keyboard focus does the same as hover; Italian and English; axe clean; tests committed failing first",
-    "Built 2026-12-04: Tree rows take the same lineage, dim, needed and waits styles as the graph cards from hover and keyboard focus; the tag sits inline before the hours"
+    "Built 2026-12-04: Tree rows take the same lineage, dim, needed and waits styles as the graph cards from hover and keyboard focus; the tag sits inline before the hours",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-164-T32"

@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat, on the Your turn tab: \"i should align items (icons, titles, feat is duplicated)\" (screenshot: the project icon, name, step ID, record ID, kind and title start at a different place on every row; the record ID repeats the start of the step ID)",
     "Rows are a grid: icon, project, step ID, kind (Do or Decide), title, area, hours each in its own column, the same width on every row; the record ID is dropped (the step ID names it; the record stays in the panel)",
-    "Phone width: icon, step ID and title, the rest on a second line; Italian and English; axe; a browser test checks the columns line up"
+    "Phone width: icon, step ID and title, the rest on a second line; Italian and English; axe; a browser test checks the columns line up",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [

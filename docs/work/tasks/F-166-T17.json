@@ -10,7 +10,8 @@
     "One table: project icon, what is missing, its evidence (a link), the project that should own it, Accept and Decline; a project filter; dates through F-166-T15",
     "Accept drafts the missing record and its first step as a PR in the owning project through solution.new_record_pr behind the approval card (the New record flow of F-169-T07), and the row then shows the PR; Decline asks for an optional reason and hides that proposal; it does not come back while its evidence is unchanged (stored in NERV's SQLite, validated route, tests)",
     "Italian and English; axe; tests committed failing first",
-    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")"
+    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/**",

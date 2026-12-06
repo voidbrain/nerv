@@ -10,7 +10,8 @@
     "renderSkills in web/public/dashboard/dashboard.js (about line 892) fetches /api/skills and lists the skills of the chosen tab (Seed | Sprout | Ripe | Dropped, Create | Try | Use | Dropped in the simple theme) with the stage counts on the tabs, each row showing id, version, status, and the latest evaluation as with-skill against baseline counts; the \"Planned · not connected yet\" text is gone",
     "With no skills the panel says exactly \"No skills yet. Create one with nerv skills stage <package.json>\"; a failed request shows the error, not an empty state; no fake skills outside tests (the demo data of the old dashboard is not reused)",
     "A test across the join (failing first): a skill staged in a temporary home with src/skills.ts shows in the served dashboard's panel on its stage tab, and an empty home shows the empty-state text; it follows the existing dashboard test pattern and the style guide (docs/STYLE-GUIDE.md: tokens, voice) with no new literal colour",
-    "The panel stays read-only: promotion and rollback stay on the CLI (owner approval), no buttons are added"
+    "The panel stays read-only: promotion and rollback stay on the CLI (owner approval), no buttons are added",
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [
     "F-145-T01"
