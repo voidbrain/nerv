@@ -868,7 +868,8 @@
         "tests": [
           "test/brief.test.ts",
           "test/brief-recovery.test.ts",
-          "test/telegram.test.ts"
+          "test/telegram.test.ts",
+          "test/user-text-ids.test.ts"
         ]
       },
       {
@@ -890,7 +891,8 @@
           "test/channel-state.test.ts",
           "test/chat-command.test.ts",
           "test/dashboard.test.ts",
-          "test/dashboard-poll.test.ts"
+          "test/dashboard-poll.test.ts",
+          "test/user-text-ids.test.ts"
         ]
       },
       {
@@ -903,7 +905,8 @@
         ],
         "tests": [
           "test/bom.test.ts",
-          "test/model-setup.test.ts"
+          "test/model-setup.test.ts",
+          "test/user-text-ids.test.ts"
         ]
       },
       {
@@ -918,7 +921,8 @@
           "test/model-usage.test.ts",
           "test/health.test.ts",
           "test/dashboard-accounting.test.ts",
-          "test/dummy-plug.test.ts"
+          "test/dummy-plug.test.ts",
+          "test/user-text-ids.test.ts"
         ]
       },
       {
@@ -930,7 +934,8 @@
         ],
         "tests": [
           "test/why.test.ts",
-          "test/sortie-detail.test.mjs"
+          "test/sortie-detail.test.mjs",
+          "test/user-text-ids.test.ts"
         ]
       },
       {
@@ -940,7 +945,8 @@
           "test/build.test.ts"
         ],
         "tests": [
-          "test/build.test.ts"
+          "test/build.test.ts",
+          "test/user-text-ids.test.ts"
         ]
       },
       {
@@ -952,7 +958,8 @@
         ],
         "tests": [
           "test/*.test.mjs",
-          "test/brand.test.ts"
+          "test/brand.test.ts",
+          "test/user-text-ids.test.ts"
         ]
       },
       {
@@ -975,7 +982,8 @@
         ],
         "tests": [
           "test/runtime.test.ts",
-          "test/core.test.ts"
+          "test/core.test.ts",
+          "test/user-text-ids.test.ts"
         ]
       },
       {
