@@ -155,6 +155,7 @@
         "test/summary-retry.browser.mjs",
         "test/workshop-turn-cards.browser.mjs",
         "test/workshop-move.browser.mjs",
+        "test/workshop-turn-lines.browser.mjs",
         "test/running-agents.browser.mjs"
       ],
       "families": [
