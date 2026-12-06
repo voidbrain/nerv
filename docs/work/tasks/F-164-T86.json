@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Workshop: drop the Area filter, the Areas panel does it",
   "goal": "One way to pick areas instead of two that disagree",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-06 in chat, screenshot of the Area filter set to agent-speed next to the Areas panel: \"is area filter useful here?\"",
     "Assumption (cheap to undo, owner may keep it): the Area filter in the top row duplicates the Areas panel (a click shows only that area, Shift-click adds one), so it goes; the panel stays the one place to pick areas, and a chosen area shows as a removable chip in the toolbar line",
-    "Replacing the filter removes its state, its saved choice and its tests; browser test for the chip"
+    "Replacing the filter removes its state, its saved choice and its tests; browser test for the chip",
+    "2026-12-06, implemented: the Area filter is gone with its state, its query parameter, its options (with B-234's area names) and the B-224 sync between it and the side column (test/workshop-area-sync.browser.mjs replaced; test/workshop-filters.test.ts loses its area part, deliberately); the Areas panel is the one place to pick areas, each picked area a chip on the toolbar line whose button takes it out; the pick now filters in the view, so an area left with no steps says so (B-244's words when its done steps are not listed). test/workshop-area-chip.browser.mjs committed failing first (Italian and English, axe; in the CI browser suite)"
   ],
   "dependsOn": [
     "F-164-T70"
