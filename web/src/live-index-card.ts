@@ -655,6 +655,7 @@ function readSideHidden(): boolean {
       --bx-control-border: var(--border);
       --bx-control-fg: var(--text);
       --bx-control-bg: var(--panel2);
+      --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-listbox-bg: var(--panel2);
       --bx-listbox-border: var(--border);
