@@ -1107,7 +1107,7 @@ test(
         }
         const written = JSON.parse(readFileSync(ledger, 'utf8'));
         const recorded = written.entries;
-        assert.equal(recorded.length, win32 ? 107 : 111);
+        assert.equal(recorded.length, win32 ? 109 : 113);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1159,8 +1159,9 @@ test(
     const listed = cli(['pending']);
     assert.equal(listed.status, 1);
     // F-120-T09: 126 cases plus nerv-planner's 36; F-120-T02 adds 7 system cases; F-154-T04 grows nerv-planner to 42;
-    // F-155-T04's coding-pilot pair makes 44 (177); F-171-T04's agenda pair makes 46 (179); F-151-T06 adds 3 chronicle cases (182).
-    assert.equal(listed.stdout.trim().split('\n').length, 182);
+    // F-155-T04's coding-pilot pair makes 44 (177); F-171-T04's agenda pair makes 46 (179); F-151-T06 adds 3 chronicle cases (182);
+    // F-182-T01 adds 2 extended browser system cases (184).
+    assert.equal(listed.stdout.trim().split('\n').length, 184);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1524,7 +1525,7 @@ test(
       assert.equal(runtimeChanged.pendingLines.length, 163);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      assert.equal(scenarioChanged.pendingLines.length, 178);
+      assert.equal(scenarioChanged.pendingLines.length, 180);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');
