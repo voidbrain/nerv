@@ -519,7 +519,11 @@ export class McpHttpClient implements McpConnection {
     this.callTimeoutMs = callTimeoutMs;
     this.host = new URL(server.url).host;
   }
-  private async post(message: object, timeoutMs: number): Promise<Response> {
+  /**
+   * B-243: `again` asks once more after a timeout. Only for the reads before a call (initialize, tools/list): a busy
+   * server, such as the coordinator's index pausing while it rebuilds, then still answers; a call is never repeated.
+   */
+  private async post(message: object, timeoutMs: number, again = false): Promise<Response> {
     if (this.closed) throw new Error('MCP server is not connected.');
     let res: Response;
     try {
@@ -536,6 +540,8 @@ export class McpHttpClient implements McpConnection {
         body: JSON.stringify(message),
       });
     } catch (e) {
+      const name = (e as { name?: string })?.name;
+      if (again && (name === 'TimeoutError' || name === 'AbortError')) return this.post(message, timeoutMs);
       throw new Error(sentence(`MCP server ${httpFailure(this.host, e)}`));
     }
     const session = res.headers.get('mcp-session-id');
@@ -544,7 +550,7 @@ export class McpHttpClient implements McpConnection {
   }
   private async request(method: string, params: object, timeoutMs = this.timeoutMs): Promise<unknown> {
     const id = this.next++;
-    const res = await this.post({ jsonrpc: '2.0', id, method, params }, timeoutMs);
+    const res = await this.post({ jsonrpc: '2.0', id, method, params }, timeoutMs, method !== 'tools/call');
     if (!res.ok) {
       await res.body?.cancel().catch(() => undefined);
       throw new Error(
