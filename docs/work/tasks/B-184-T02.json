@@ -4,7 +4,7 @@
   "parent": "B-184",
   "title": "Agent check: open the full dashboard with nerv open full",
   "goal": "The owner confirms the full dashboard opens signed in",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "On NERV-01 after the lifecycle update, in Terminal: `nerv open full`. Expected: the browser opens http://127.0.0.1:4317/full (the #code part disappears at once) on the full dashboard, signed in, with no sign-in box. Then `nerv open --print`. Expected: one line http://127.0.0.1:4317/#code=… (32 hex characters), as before",
     "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
@@ -27,10 +27,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement. Closed 2026-12-06 by the agent check, evidence in B-184.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
