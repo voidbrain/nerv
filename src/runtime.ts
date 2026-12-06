@@ -74,8 +74,11 @@ import {
   liveIndexRecordDocument,
   readLiveIndexSearch,
   readModules,
+  readAgenda,
+  type AgendaView,
   type ExternalToolsCache,
 } from './runtime-tools.ts';
+import { localClock } from './brief.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import type {
   LiveIndexGraphQuery,
@@ -720,6 +723,12 @@ export class Runtime implements StoreApi {
 
   liveIndexRunway(): Promise<LiveIndexRunwayView> {
     return readLiveIndexRunway({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+  /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
+  async agenda(): Promise<AgendaView> {
+    const jobs = await this.codingJobList().catch(() => []);
+    const day = localClock(new Date(), this.scheduleSettings().timeZone).date;
+    return readAgenda({ home: this.home, toolsProcess: () => this.toolsProcess() }, { day, jobs });
   }
   liveIndexHealth(): Promise<import('./workshop-health.ts').LiveIndexHealthView> {
     return readLiveIndexHealth({ home: this.home, toolsProcess: () => this.toolsProcess() });

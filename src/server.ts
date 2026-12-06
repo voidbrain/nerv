@@ -666,6 +666,14 @@ export function makeServer(
         if (req.method === 'GET') reply(200, { decisions: decisions.list() });
         else if (req.method === 'PUT') reply(200, { decision: decisions.decline(await body(req, 4000)) });
         else reply(405, { error: 'Method not allowed.' });
+      } else if (req.method === 'GET' && path === '/api/agenda') {
+        // F-171-T01: the agenda of the day.
+        if (url.search) throw new Error('Unknown agenda query.');
+        if (!store.agenda) {
+          reply(404, { error: 'Agenda unavailable.' });
+          return;
+        }
+        reply(200, await store.agenda());
       } else if (req.method === 'GET' && path === '/api/live-index/runway') {
         if (!store.liveIndexRunway) {
           reply(404, { error: 'Runway unavailable.' });
