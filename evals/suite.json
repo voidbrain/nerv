@@ -144,6 +144,10 @@
         "test/push-opened.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/workshop-done-area.browser.mjs",
+        "test/workshop-toolbar.browser.mjs",
+        "test/workshop-kept-focus.browser.mjs",
+        "test/workshop-treemap-fit.browser.mjs",
+        "test/workshop-treemap-fill.browser.mjs",
         "test/summary-retry.browser.mjs"
       ],
       "families": [

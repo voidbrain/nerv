@@ -112,7 +112,7 @@ for (const language of ['en', 'it']) {
           'axe on striped and plain cards',
         );
         // the switch: shown by default, hides the steps to verify, remembered after a reload
-        const sw = `document.querySelector('[data-testid="wg-hide-verify"]')`;
+        const sw = `document.querySelector('[data-testid="wg-hide-verify"] button')`;
         assert.equal(await evaluate(`${sw}.getAttribute('aria-checked')`), 'false');
         await evaluate(`${sw}.click()`);
         await until(`${cards}.length === 2 && !${card(1)}`, 5000);

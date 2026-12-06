@@ -89,9 +89,10 @@ test(
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-        // The Workshop opens first; its switch is Graph · Tree; Your turn is a tab with its count.
+        // The Workshop opens first; its view picker (F-164-T70, requirement changed: it was Graph · Tree, now one picker
+        // of named icons) is Graph, Tree, Kanban, Treemap and List; Your turn is a tab with its count.
         const todoTab = `document.querySelector('[data-testid="li-tab-todo"]')`;
-        await until(`!!${todoTab} && !!document.querySelector('[data-testid="wg-view-tree"]')`, 30000);
+        await until(`!!${todoTab} && !!document.querySelector('[data-testid="wg-view-tree"] button')`, 30000);
         assert.equal(
           await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').getAttribute('aria-selected')`),
           'true',
@@ -99,9 +100,9 @@ test(
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-view-list"]')`), false);
         assert.deepEqual(
           await evaluate(
-            `[...document.querySelectorAll('nerv-work-graph .wg-bar [role="group"]')[0].querySelectorAll('button')].map((b) => b.textContent.trim())`,
+            `[...document.querySelectorAll('nerv-work-graph .wg-bar [role="group"]')[0].querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))`,
           ),
-          ['Graph', 'Tree'],
+          ['Graph', 'Tree', 'Kanban', 'Treemap', 'List'],
         );
         assert.equal(await evaluate(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim()`), 'Your turn (2)');
 

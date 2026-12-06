@@ -95,16 +95,16 @@ test(
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-graph"]'));
-          await until(`!!document.querySelector('[data-testid="wg-layout-matrix"]')`, 30000);
+          await until(`!!document.querySelector('[data-testid="wg-layout-matrix"] button')`, 30000);
         };
         await open();
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-layout-tree"]').getAttribute('aria-pressed')`),
+          await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').getAttribute('aria-pressed')`),
           'true',
         );
 
         // Kanban, Stages preset: the running job is In progress, the open PR In PR, the rest Planned.
-        await evaluate(click('[data-testid="wg-layout-matrix"]'));
+        await evaluate(click('[data-testid="wg-layout-matrix"] button'));
         await until(`!!document.querySelector('[data-testid="wg-matrix-cols"]')`, 10000);
         await evaluate(pick('[data-testid="wg-matrix-cols"]', 'kanban'));
         await until(`document.querySelectorAll('[data-testid="wg-head-col"]').length === 4`, 10000);
@@ -132,14 +132,16 @@ test(
         await open();
         await until(`document.querySelectorAll('[data-testid="wg-head-col"]').length === 4`, 10000);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-layout-matrix"]').getAttribute('aria-pressed')`),
+          await evaluate(
+            `document.querySelector('[data-testid="wg-layout-matrix"] button').getAttribute('aria-pressed')`,
+          ),
           'true',
         );
         assert.equal(await evaluate(`document.querySelector('[data-testid="wg-matrix-rows"]').value`), 'project');
 
         // Treemap (F-164-T55: one level at a time): projects, then alpha's area, record and steps; no lines; a focused
         // step highlights its lineage.
-        await evaluate(click('[data-testid="wg-layout-treemap"]'));
+        await evaluate(click('[data-testid="wg-layout-treemap"] button'));
         await until(`document.querySelectorAll('[data-testid="wg-head-project"]').length === 2`, 10000);
         for (const kind of ['project', 'area', 'record']) await evaluate(click(`[data-testid="wg-head-${kind}"]`));
         await until(`!!document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]')`, 10000);
@@ -147,9 +149,12 @@ test(
           await evaluate(`document.querySelector('[data-testid="wg-stage"]').dataset.lines`),
           '0 dependency · 0 flow',
         );
+        // F-164-T70 (requirement changed: the line switches were removed here): they stay in place, disabled.
         assert.equal(
-          await evaluate(`!!document.querySelector('[data-testid="wg-legend"] [data-testid="wg-lines-flow"]')`),
-          false,
+          await evaluate(
+            `document.querySelector('[data-testid="wg-lines-flow"] button').getAttribute('aria-disabled')`,
+          ),
+          'true',
         );
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').focus()`);
         await until(`!!document.querySelector('.wg-node.lineage[data-node-id="alpha:F-001-T01"]')`, 5000);

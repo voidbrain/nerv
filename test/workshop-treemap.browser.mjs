@@ -85,13 +85,18 @@ for (const [language, words] of /** @type {const} */ ([
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!document.querySelector('[data-testid="wg-layout-treemap"]')`, 30000);
-          await evaluate(`document.querySelector('[data-testid="wg-layout-treemap"]').click()`);
+          await until(`!!document.querySelector('[data-testid="wg-layout-treemap"] button')`, 30000);
+          await evaluate(`document.querySelector('[data-testid="wg-layout-treemap"] button').click()`);
 
           // Projects first: two boxes, each a button that names itself; no steps, no zoom.
           await until(`${heads('project')}.length === 2`, 10000);
           assert.equal(await evaluate(`document.querySelectorAll('.wg-node').length`), 0);
-          assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-zoom-in"]')`), false, 'zoom is off');
+          // F-164-T70 (requirement changed: zoom was removed here): zoom stays in place, disabled.
+          assert.equal(
+            await evaluate(`document.querySelector('[data-testid="wg-zoom-in"] button').getAttribute('aria-disabled')`),
+            'true',
+            'zoom is off',
+          );
           assert.deepEqual(await evaluate(`${heads('project')}.map((h) => [h.tagName, h.getAttribute('title')])`), [
             ['BUTTON', 'Alpha'],
             ['BUTTON', 'Beta'],
@@ -100,8 +105,10 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the projects');
 
-          // F-164-T74: boxes coloured by project (the default) with a legend naming each colour; by area from the
-          // area level down; the choice is kept on this device.
+          // F-164-T74, F-164-T84 (requirement changed, owner 2026-12-06: projects were striped, Area left them blank and
+          // Area was not the default): the top level is always each project's colour, with a legend naming each colour;
+          // inside a project, by Area (now the default) each area its own colour, by Project the project's; the
+          // choice is kept on this device.
           const colours = (kind) => `${heads(kind)}.map((h) => h.style.getPropertyValue('--wg-tm-colour'))`;
           const legend = `[...document.querySelectorAll('[data-testid="wg-tm-legend"] li')].map((l) => l.textContent.trim())`;
           const colourBy = (v) =>
@@ -112,22 +119,23 @@ for (const [language, words] of /** @type {const} */ ([
             ),
             true,
           );
-          assert.equal(await evaluate(`document.querySelector('[data-testid="wg-tm-colour"]').value`), 'project');
+          assert.equal(await evaluate(`document.querySelector('[data-testid="wg-tm-colour"]').value`), 'area');
           const byProject = await evaluate(colours('project'));
           assert.ok(byProject.every(Boolean) && byProject[0] !== byProject[1], 'each project its own colour');
           assert.deepEqual(await evaluate(legend), ['🚦 Alpha', 'Beta']);
-          await evaluate(colourBy('area'));
-          await until(`${legend}.length === 0`, 5000);
-          assert.deepEqual(await evaluate(colours('project')), ['', ''], 'a project holds many areas: no colour');
-          assert.equal(JSON.parse(await evaluate(`localStorage.getItem('nerv.workshop.layout')`)).colour, 'area');
           await evaluate(drill('project', 'alpha'));
           await until(`${heads('area')}.length === 2`, 5000);
           assert.deepEqual((await evaluate(legend)).sort(), ['core', 'docs']);
           const byArea = await evaluate(colours('area'));
           assert.ok(byArea.every(Boolean) && byArea[0] !== byArea[1], 'each area its own colour');
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the legend');
-          await evaluate(`document.querySelectorAll('[data-testid="wg-tm-crumb"]')[0].click()`);
           await evaluate(colourBy('project'));
+          await until(`${legend}.length === 1`, 5000);
+          const inProject = await evaluate(colours('area'));
+          assert.equal(inProject[0], byProject[0], 'by Project, the areas take their project colour');
+          assert.equal(inProject[1], byProject[0]);
+          assert.equal(JSON.parse(await evaluate(`localStorage.getItem('nerv.workshop.layout')`)).colour, 'project');
+          await evaluate(`document.querySelectorAll('[data-testid="wg-tm-crumb"]')[0].click()`);
           await until(`${legend}.length === 2`, 5000);
 
           // A project opens its areas, an area its records, a record its steps.

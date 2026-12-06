@@ -164,3 +164,17 @@ describe('F-164-T74 treemap colours', () => {
     assert.equal(treemapColourKey('area', A3, ['alpha', 'alpha:docs', 'alpha:F-002']), 'docs');
   });
 });
+
+describe('F-164-T84 treemap size', () => {
+  it('sizes boxes by hours left by default, or one per step', () => {
+    const area = (l: ReturnType<typeof layoutTreemap>, key: string) => {
+      const h = l.heads.find((x) => x.key === key)!;
+      return h.width * h.height;
+    };
+    // alpha: three steps, 2 + 2 + 0.25 h (one done); beta: one step of 4 h
+    const byHours = layoutTreemap(NODES, 400, 300, []);
+    assert.ok(area(byHours, 'beta') < area(byHours, 'alpha'));
+    const bySteps = layoutTreemap(NODES, 400, 300, [], 'steps');
+    assert.equal(Math.round(area(bySteps, 'alpha') / area(bySteps, 'beta')), 3);
+  });
+});

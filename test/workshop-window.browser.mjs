@@ -116,10 +116,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`!!${q('wg-stack')}`), false);
 
           // Expand all shows every step, without the window; Collapse all brings it back.
-          await evaluate(`${q('wg-expand-all')}.click()`);
+          await evaluate(`${q('wg-expand-all')}.querySelector('button').click()`);
           await until(`(${cards}).length === 25`, 5000);
           assert.equal(await evaluate(`!!${q('wg-window-pos')}`), false);
-          await evaluate(`${q('wg-collapse-all')}.click()`);
+          await evaluate(`${q('wg-collapse-all')}.querySelector('button').click()`);
           await until(`${text('wg-window-pos')} === ${JSON.stringify(w.pos3)}`, 5000);
           assert.deepEqual(errors, [], 'no page errors');
         });
