@@ -186,10 +186,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Extended Workshop browser acceptance
-        run: node tools/evaluate.mjs --only=browser-workshop-a,browser-workshop-b
+      - name: Extended Workshop browser acceptance (group A)
+        run: node tools/evaluate.mjs --only=browser-workshop-a
         env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-a
+      - name: Extended Workshop browser acceptance (group B)
+        run: node tools/evaluate.mjs --only=browser-workshop-b
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-b
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
