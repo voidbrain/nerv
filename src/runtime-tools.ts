@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
+import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
+import type { CodingJobSummary } from './coding-job-output.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
 import { readRunwayAnswer, type LiveIndexRunwayView } from './workshop-runway.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from './workshop-health.ts';
@@ -343,6 +345,49 @@ export async function readLiveIndexGraph(
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
     return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
   }
+}
+
+/** F-171-T01: the agenda of the day, or why the work graph it is built from cannot be read. */
+export type AgendaView =
+  | { state: 'ready'; agenda: Agenda; snapshot: string | null; commands: string[] }
+  | Exclude<LiveIndexGraphView, { state: 'ready' }>;
+
+/**
+ * F-171-T01: the agenda from `work_graph` and NERV's coding jobs, with today's merged PRs from `work_stats` when it is
+ * granted as a read (else they are unknown, and `commands` says how to grant it).
+ */
+export async function readAgenda(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  input: { day: string; jobs: readonly CodingJobSummary[] },
+): Promise<AgendaView> {
+  const view = await readLiveIndexGraph(options);
+  if (view.state !== 'ready') return view;
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const grant = (tools?.grants ?? []).find(
+    (g) => g.server === LIVE_INDEX_SERVER && g.tool === 'work_stats' && g.effect === 'read',
+  );
+  let merged: { repo: string; count: number }[] | null = null;
+  if (grant) {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'work_stats', args: { days: 2 }, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch(() => ({}))) as { structured?: unknown };
+    try {
+      merged = mergedOn(out.structured, input.day);
+    } catch {
+      merged = null;
+    }
+  }
+  return {
+    state: 'ready',
+    agenda: buildAgenda({ day: input.day, nodes: view.graph.nodes, merged, jobs: input.jobs }),
+    snapshot: view.snapshot,
+    commands: grant ? [] : [`nerv tools grant ${LIVE_INDEX_SERVER}/work_stats`],
+  };
 }
 
 const RECORD_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;

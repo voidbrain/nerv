@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 657.25 h agent + 25 h owner across 555 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 658.75 h agent + 25 h owner across 556 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6520,46 +6520,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-171"></a>[✨ F-171](#top)
-
-**Agenda of the day: to do, done today, in progress and queued**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 3.5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-171-T01 — Agenda data: today's to-dos, done, in progress, next (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners: "an agenda of the day with todo, what done and what in list". |
-| **Reproduce** | There is no single daily view; the owner reads chat, the inbox and the Workshop separately. |
-| **Check** | An agenda (on /full and the phone, also asked of Misato as "cosa c'è oggi?") lists today's owner to-dos (checks, decisions, with copy-paste steps), what landed today (PRs merged, steps done, nights' results), what is in progress (agents, jobs, nights) and what is next in each queue; Italian and English. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-171-t01"></a>F-171-T01 — Agenda data: today's to-dos, done, in progress, next | 2 h | 0 h | 2 h | Planned | — | [F-171-T02](#f-171-t02) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
-| 🟡 Medium | <a id="f-171-t02"></a>F-171-T02 — Agenda view on the dashboard and the phone | 1.5 h | 0 h | 1.5 h | Planned | [F-171-T01](#f-171-t01) | [F-171-T03](#f-171-t03) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
-| 🟢 Small | <a id="f-171-t03"></a>F-171-T03 — Owner: use the agenda for a morning | — | 0 h | 0.25 h owner | Planned | [F-171-T02](#f-171-t02) | — | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
-| 🟡 Medium | **Total** | 3.5 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 3.5 h agent + 0.25 h owner | 0 of 3 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-171.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-171-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940) |
-| Opened | 2026-12-03 |
-| Verification | Pending |
-| Reviewed | 2026-12-03 |
-
-</details>
-
----
 ### <a id="f-177"></a>[✨ F-177](#top)
 
 **Docker for NERV and the live index: architecture review**
@@ -6877,6 +6837,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-27 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
+
+</details>
+
+---
+### <a id="f-171"></a>[✨ F-171](#top)
+
+**Agenda of the day: to do, done today, in progress and queued**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🔴 Large | 5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-171-T01 — Agenda data: today's to-dos, done, in progress, next (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners: "an agenda of the day with todo, what done and what in list". |
+| **Reproduce** | There is no single daily view; the owner reads chat, the inbox and the Workshop separately. |
+| **Check** | An agenda (on /full and the phone, also asked of Misato as "cosa c'è oggi?") lists today's owner to-dos (checks, decisions, with copy-paste steps), what landed today (PRs merged, steps done, nights' results), what is in progress (agents, jobs, nights) and what is next in each queue; Italian and English. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-171-t01"></a>F-171-T01 — Agenda data: today's to-dos, done, in progress, next | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-171-T02](#f-171-t02), [F-171-T04](#f-171-t04) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
+| 🟡 Medium | <a id="f-171-t02"></a>F-171-T02 — Agenda view on the dashboard and the phone | 1.5 h | 0 h | 1.5 h | Planned | [F-171-T01](#f-171-t01) | [F-171-T03](#f-171-t03) | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
+| 🟢 Small | <a id="f-171-t03"></a>F-171-T03 — Owner: use the agenda for a morning | — | 0 h | 0.25 h owner | Planned | [F-171-T02](#f-171-t02) | — | workshop-and-planning | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
+| 🟡 Medium | <a id="f-171-t04"></a>F-171-T04 — Misato reads the agenda: a read tool for "cosa c'è oggi?" | 1.5 h | 0 h | 1.5 h | Planned | [F-171-T01](#f-171-t01) | — | workshop-and-planning | — |
+| 🔴 Large | **Total** | 5 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 5 h agent + 0.25 h owner | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-171.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-171-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan · F-171-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1152](https://github.com/voidbrain/nerv/pull/1152) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
 
 </details>
 
