@@ -4,6 +4,7 @@ import { Language } from '../language.ts';
 import { LanguageControl } from '../language-control.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
+import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
@@ -54,6 +55,7 @@ const ACCENT_KEY = {
     Panel,
     BxStat,
     LiveIndexCard,
+    AgendaCard,
     CodingJobsCard,
     LanguageControl,
     ModelsPanel,
@@ -139,7 +141,7 @@ const ACCENT_KEY = {
         @if (!modules.loaded()) {
           <p class="meta" role="status">{{ t().modLoading }}</p>
         } @else if (modules.shown('coordinator')) {
-          <nerv-live-index-card page />
+          <nerv-live-index-card page [openStep]="openStep" />
         } @else {
           <p class="meta">{{ t().wsOff }}</p>
         }
@@ -181,6 +183,7 @@ const ACCENT_KEY = {
         </div>
         <!-- The card exists only while its module is on, so off also stops its polling. -->
         @if (modules.shown('coordinator')) {
+          <nerv-agenda-card />
           <nerv-live-index-card />
         }
         <nerv-coding-jobs-card />
@@ -404,7 +407,10 @@ const ACCENT_KEY = {
 })
 export class DashboardShell {
   /** F-164-T30: /workshop shows only the Workshop, in this same shell (sign-in, language, theme). */
-  protected readonly workshop = inject(ActivatedRoute).snapshot.data['workshop'] === true;
+  private readonly route = inject(ActivatedRoute);
+  protected readonly workshop = this.route.snapshot.data['workshop'] === true;
+  /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
+  protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   protected readonly session = inject(Session);
   protected readonly feed = inject(LiveFeed);
   protected readonly modules = inject(Modules);

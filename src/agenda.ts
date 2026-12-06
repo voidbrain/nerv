@@ -16,6 +16,8 @@ export interface AgendaStep {
   ownerKind: string | null;
   /** Open PR numbers. */
   prs: number[];
+  /** F-171-T02: an owner to-do's text to paste (its acceptance's code spans); empty for other steps or unread. */
+  paste: string[];
 }
 export interface AgendaDone extends AgendaStep {
   became: 'implemented' | 'closed';
@@ -50,6 +52,7 @@ function item(n: WorkGraphNode): AgendaStep {
     hours: n.ownerKind ? n.ownerHours : n.remainingHours,
     ownerKind: n.ownerKind,
     prs: openPrs(n),
+    paste: [],
   };
 }
 
@@ -121,4 +124,20 @@ export function mergedOn(stats: unknown, day: string): { repo: string; count: nu
     if ((count as number) > 0) out.push({ repo, count: count as number });
   }
   return out.sort((a, b) => a.repo.localeCompare(b.repo));
+}
+
+/** F-171-T02: an owner step's text to paste: each code span of its task JSON's acceptance, once, in order. */
+export function pasteTexts(json: string): string[] {
+  let acceptance: unknown;
+  try {
+    acceptance = (JSON.parse(json) as { acceptance?: unknown }).acceptance;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(acceptance)) return [];
+  const spans = acceptance
+    .filter((a): a is string => typeof a === 'string')
+    .flatMap((a) => [...a.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!.trim()))
+    .filter((t) => t && t.length <= 400);
+  return [...new Set(spans)].slice(0, 10);
 }
