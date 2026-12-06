@@ -178,6 +178,8 @@ export interface StoreApi {
   liveIndexSearch?(query: unknown, scope?: unknown): Promise<import('./live-index.ts').LiveIndexSearchView>;
   /** F-164-T25: the solution's areas in order with progress, read through the `solution_areas` read grant. */
   liveIndexAreas?(): Promise<import('./workshop-areas.ts').LiveIndexAreasView>;
+  /** F-171-T01: the agenda of the day, from the live index and NERV's coding jobs. */
+  agenda?(): Promise<import('./runtime-tools.ts').AgendaView>;
   /** F-164-T31: the agent runway per repository, read through the `runway` read grant. */
   liveIndexRunway?(): Promise<import('./workshop-runway.ts').LiveIndexRunwayView>;
   /** F-166-T02: each repository's harness version, audit and reviews, through the `project_health` read grant. */
