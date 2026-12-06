@@ -22,7 +22,10 @@ const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
   ['en', { refresh: 'Refresh', project: 'Project', goal: 'Goal', names: ['Project', 'Lane', 'Area', 'Goal'] }],
-  ['it', { refresh: 'Aggiorna', project: 'Progetto', goal: 'Obiettivo', names: ['Progetto', 'Corsia', 'Area', 'Obiettivo'] }],
+  [
+    'it',
+    { refresh: 'Aggiorna', project: 'Progetto', goal: 'Obiettivo', names: ['Progetto', 'Corsia', 'Area', 'Obiettivo'] },
+  ],
 ])) {
   test(`the Workshop top takes few lines (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-top-web-'));
