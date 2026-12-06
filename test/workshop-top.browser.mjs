@@ -21,8 +21,8 @@ const AXE = axeRun('nerv-dashboard');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { refresh: 'Refresh', project: 'Project', goal: 'Goal' }],
-  ['it', { refresh: 'Aggiorna', project: 'Progetto', goal: 'Obiettivo' }],
+  ['en', { refresh: 'Refresh', project: 'Project', goal: 'Goal', names: ['Project', 'Lane', 'Area', 'Goal'] }],
+  ['it', { refresh: 'Aggiorna', project: 'Progetto', goal: 'Obiettivo', names: ['Progetto', 'Corsia', 'Area', 'Obiettivo'] }],
 ])) {
   test(`the Workshop top takes few lines (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-top-web-'));
@@ -120,6 +120,15 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(line.sameLine, true, 'search and filters share one line');
         assert.deepEqual(line.names[0], [words.project, words.project]);
         assert.deepEqual(line.names[3], [words.goal, words.goal]);
+        // B-241 (owner 2026-12-06, four pickers reading "All", "All", "All", "None (full graph)": "all, all, all. all
+        // what?"): each filter shows its name beside its value, as visible text, not only as a placeholder or label.
+        const shown = await evaluate(`['repo', 'lane', 'area', 'goal'].map((f) => {
+          const box = document.querySelector('[data-testid="wg-filter-' + f + '"]').closest('.wg-filters > *');
+          const name = [...box.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim() && !e.closest('[role="listbox"]'));
+          const r = name?.getBoundingClientRect();
+          return name && r.width > 4 && r.height > 4 && name.checkVisibility() ? name.textContent.trim() : null;
+        })`);
+        assert.deepEqual(shown, words.names, 'each filter shows its name');
 
         // The longest chain left the top: the steps view (with its own toolbar, F-164-T70) starts in the top quarter.
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-chain"]')`), false);
