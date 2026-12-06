@@ -125,8 +125,10 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       display: block;
       min-width: 0;
     }
+    /* B-239: one track no wider than the column, so the phone's Now strip scrolls inside it, never the page. */
     .areas {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 6px;
       min-width: 0;
     }

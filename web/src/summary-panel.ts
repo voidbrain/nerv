@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import {
   BxDialog,
   BxDonutChart,
@@ -42,6 +42,39 @@ export const underDialog = (html: string): string =>
   imports: [BxDataTable, BxDialog, BxInput, BxSelect, BxDonutChart, BxStackedBarChart],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
+      @if (chain(); as c) {
+        <!-- F-169-T10: the longest chain and what it does not count yet, one muted sentence; a count lists its items. -->
+        <p class="meta chain" data-testid="li-summary-chain">
+          {{ t().wgChainAll }}: {{ c.hours }} {{ t().wgHours }}@if (c.gaps.length) {, {{ t().wgNotCounting }}
+            @for (g of c.gaps; track g.kind; let last = $last) {
+              <button
+                type="button"
+                class="chain-count"
+                data-testid="wg-chain-count"
+                [attr.aria-expanded]="chainOpen() === g.kind"
+                (click)="chainOpen.set(chainOpen() === g.kind ? '' : g.kind)"
+              >
+                {{ g.ids.length }}
+              </button>
+              {{ g.words }}{{ last ? '' : ',' }}
+            }: {{ t().smChainMeaning }}}.
+        </p>
+        @for (g of c.gaps; track g.kind) {
+          @if (chainOpen() === g.kind) {
+            <p class="chain-items">
+              @for (id of g.ids; track id) {
+                @if (nodeIds().has(id)) {
+                  <button type="button" class="chain-count" data-testid="wg-chain-item" (click)="openStep.emit(id)">
+                    {{ id }}
+                  </button>
+                } @else {
+                  <span data-testid="wg-chain-item">{{ id }}</span>
+                }
+              }
+            </p>
+          }
+        }
+      }
       @switch (view()?.state) {
         @case (undefined) {
           <p class="meta">{{ t().wgLoading }}</p>
@@ -389,6 +422,27 @@ export const underDialog = (html: string): string =>
       font-size: 0.8rem;
       color: var(--muted);
     }
+    /* F-169-T10: the longest chain's sentence; each count is a small button that lists what it counts. */
+    .chain {
+      overflow-wrap: anywhere;
+    }
+    .chain-count {
+      font: inherit;
+      color: var(--accent);
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 6px;
+      min-height: 24px;
+      cursor: pointer;
+    }
+    .chain-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 0 0 8px;
+      font-size: 0.8rem;
+    }
     .reviews {
       list-style: none;
       margin: 0;
@@ -533,6 +587,15 @@ export class SummaryPanel {
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   readonly repos = input<readonly RepoName[]>([]);
   /** F-166-T13: records by state and steps per project by state, drawn after the two tables. */
+  /** F-169-T10: the longest chain's hours and the kinds of gap it does not count yet, each in words. */
+  readonly chain = input<{
+    hours: number;
+    gaps: readonly { kind: string; ids: readonly string[]; words: string }[];
+  } | null>(null);
+  /** F-169-T10: a counted step picked here opens in the Steps tab's task panel. */
+  readonly openStep = output<string>();
+  protected readonly chainOpen = signal('');
+  protected readonly nodeIds = computed(() => new Set(this.nodes().map((n) => n.id)));
   readonly charts = input<{
     records: DonutChartSlice[];
     repos: string[];
