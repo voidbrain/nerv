@@ -261,7 +261,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
         [style.max-height.px]="fill() && narrow() ? viewMax() : null"
       >
       @if (!graph().nodes.length) {
-        <p class="wg-empty">{{ t().wgEmpty }}</p>
+        <p class="wg-empty">
+          {{ doneNotListed() ? t().wgDoneNotListed.replace('{n}', '' + doneNotListed()) : t().wgEmpty }}
+        </p>
       } @else if (mode() === 'list') {
         <div class="wg-list-wrap" data-testid="wg-list">
           <label class="wg-bar-label">
@@ -2015,6 +2017,19 @@ export class WorkGraphView {
     return [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
+  });
+  /**
+   * B-244: with Show done on, the picked areas' done steps the Areas panel counts but the graph does not list: the
+   * index lists a done step only while open work depends on it.
+   */
+  protected readonly doneNotListed = computed(() => {
+    if (!this.views().showDone || !this.areas().length) return 0;
+    const picked = new Set(this.areas());
+    const counted = this.areaList()
+      .filter((a) => picked.has(a.ref))
+      .reduce((sum, a) => sum + a.done, 0);
+    const listed = this.graph().nodes.filter((n) => n.state === 'done' && picked.has(`${n.repo}:${n.area}`)).length;
+    return Math.max(0, counted - listed);
   });
   /** B-231: the done steps Show done off hides, said in the Done column with Show done in place. */
   protected readonly hiddenDone = computed(() =>
