@@ -62,7 +62,14 @@ export interface RuntimePlanningHost {
   modelCall(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown>;
   reminderPage(offset: number, limit: number): Promise<{ items: Reminder[] }>;
   note(sortieId: string, kind: ChatNoteKind, payload: object): Promise<unknown>;
-  record(sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number): Promise<void>;
+  record(
+    sortieId: string,
+    steps: Step[],
+    step: Step,
+    actionId?: string,
+    durationMs?: number,
+    model?: string,
+  ): Promise<void>;
   baseNames(): Promise<{ id: string; name: string }[]>;
   /** Bases the owner revoked (B-094): named as revoked, never as offline. */
   revokedBases(): Promise<{ id: string; name: string }[]>;
@@ -147,6 +154,10 @@ export class RuntimePlanning {
       });
     // F-146-T03: the active skill this request follows, set before the first planning step.
     let skill: AppliedSkill | undefined;
+    // F-129-T01: a timed round (a step or the reply) records the model that answered this turn.
+    let stepModel: string | undefined;
+    const record = (sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number) =>
+      this.host.record(sortieId, steps, step, actionId, durationMs, durationMs !== undefined ? stepModel : undefined);
     const finish = async (
       status: 'done' | 'failed',
       reply?: string,
@@ -184,7 +195,7 @@ export class RuntimePlanning {
           sortieId,
           status,
           ...(reply ? { reply } : {}),
-          ...(durationMs !== undefined ? { durationMs } : {}),
+          ...(durationMs !== undefined ? { durationMs, ...(stepModel ? { model: stepModel } : {}) } : {}),
         });
       const surfaceStep = [...steps]
         .reverse()
@@ -475,9 +486,15 @@ export class RuntimePlanning {
           },
           MODEL_TIMEOUT_MS,
         )
-        .catch(() => ({ error: 'Brain unavailable.' }))) as { plan?: Plan; invalid?: boolean; error?: string };
+        .catch(() => ({ error: 'Brain unavailable.' }))) as {
+        plan?: Plan;
+        invalid?: boolean;
+        error?: string;
+        model?: string;
+      };
       pendingCloud = false;
       const stepDurationMs = Math.max(0, Math.round(performance.now() - stepT0));
+      stepModel = typeof out.model === 'string' ? out.model : undefined;
       // B-175: after an isolation refusal only a reply is taken; anything else ends with the result itself.
       if (isolationNote && (out.error || !out.plan || !('reply' in out.plan))) return finish('done', answeredReply());
       if (out.error) {
@@ -487,7 +504,7 @@ export class RuntimePlanning {
         return finish('failed', undefined, out.error, stepDurationMs);
       }
       if (!out.plan) {
-        await this.host.record(
+        await record(
           sortieId,
           steps,
           {
@@ -505,7 +522,7 @@ export class RuntimePlanning {
       }
       if ('newRequest' in out.plan) {
         if (!followup?.answering || turn !== 0) {
-          await this.host.record(
+          await record(
             sortieId,
             steps,
             {
@@ -550,7 +567,7 @@ export class RuntimePlanning {
               typeof s.error === 'string' &&
               s.error.startsWith('Your reply ignored the granted fleet.chat result'),
           );
-          await this.host.record(
+          await record(
             sortieId,
             steps,
             { outcome: 'invalid', error: ungroundedFleet.error },
@@ -629,14 +646,14 @@ export class RuntimePlanning {
             },
           });
           for (const rec of scriptRes.receipts) {
-            await this.host.record(sortieId, steps, {
+            await record(sortieId, steps, {
               tool: rec.tool,
               args: { digest: rec.argsDigest },
               outcome: rec.outcome === 'grant' ? 'grant' : rec.outcome === 'approval' ? 'approval' : 'invalid',
               ...(rec.reason ? { error: rec.reason } : {}),
             });
           }
-          await this.host.record(
+          await record(
             sortieId,
             steps,
             {
@@ -666,7 +683,7 @@ export class RuntimePlanning {
               : err instanceof Error
                 ? err.message
                 : String(err);
-          await this.host.record(sortieId, steps, { tool: 'script.plan', args: {}, outcome: 'invalid', error: msg });
+          await record(sortieId, steps, { tool: 'script.plan', args: {}, outcome: 'invalid', error: msg });
         }
         continue;
       }
@@ -683,7 +700,7 @@ export class RuntimePlanning {
         : out.plan.action.args;
       // F-146-T03: a tool outside the applied skill's list goes back to Misato, before the gate sees it.
       if (skill && !skill.tools.includes(tool)) {
-        await this.host.record(
+        await record(
           sortieId,
           steps,
           {
@@ -714,7 +731,7 @@ export class RuntimePlanning {
                   (b) => b.id.toLowerCase() === wanted || b.name.toLowerCase() === wanted,
                 )
               : undefined;
-          await this.host.record(sortieId, steps, {
+          await record(sortieId, steps, {
             tool,
             args,
             outcome: 'invalid',
@@ -738,7 +755,7 @@ export class RuntimePlanning {
             ? canRunRemotePilot({ id: offeredPilot.id, retired: false, tools: offeredPilot.tools }, offer.tools, a.tool)
             : { allowed: false, reason: `${offer.name} does not offer pilot "${String(a.pilot)}".` };
           if (!grant.allowed) {
-            await this.host.record(sortieId, steps, {
+            await record(sortieId, steps, {
               tool,
               args,
               outcome: 'invalid',
@@ -753,7 +770,7 @@ export class RuntimePlanning {
       ) {
         const packs = this.host.home ? readConfig(this.host.home).packs : undefined;
         const enabledDocs = builtinPackRegistry.filterToolDocs(toolDocs, packs);
-        await this.host.record(sortieId, steps, {
+        await record(sortieId, steps, {
           tool,
           args,
           outcome: 'invalid',
@@ -763,7 +780,7 @@ export class RuntimePlanning {
       }
       // F-021: a tool granted for EVA-03 (quarantine) needs a real sandbox, which does not exist yet (F-049): never run unprotected.
       else if (ext.byName.get(tool)?.eva === '03') {
-        await this.host.record(sortieId, steps, {
+        await record(sortieId, steps, {
           tool,
           args,
           outcome: 'invalid',
@@ -775,7 +792,7 @@ export class RuntimePlanning {
       if (tool === 'reminders.add' && !proactive) {
         const titleError = validateReminderTitle(args.title, { request: message, context, memory, steps });
         if (titleError) {
-          await this.host.record(
+          await record(
             sortieId,
             steps,
             { tool, args, outcome: 'invalid', error: titleError },
@@ -794,7 +811,7 @@ export class RuntimePlanning {
           (s) => s.tool === tool && s.outcome === 'grant' && !s.error && argsHash(s.args ?? {}) === argsHash(args),
         )
       ) {
-        await this.host.record(sortieId, steps, {
+        await record(sortieId, steps, {
           tool,
           args,
           outcome: 'invalid',
@@ -812,7 +829,7 @@ export class RuntimePlanning {
         const answerNow = `You already ran ${tool} with these arguments: its result is in your steps. Reply to the owner from it now; do not run it again.`;
         const lastTurn = turn + 1 >= MAX_STEPS + freeReadTurns(steps);
         if (!lastTurn && !steps.some((s) => s.outcome === 'invalid' && s.error === answerNow)) {
-          await this.host.record(
+          await record(
             sortieId,
             steps,
             { tool, args, outcome: 'invalid', error: answerNow },
@@ -831,7 +848,7 @@ export class RuntimePlanning {
       if (declined) return finish('done', declinedReply(lang() === 'it', tool, ownerDeclined(declined)!));
       const dupGuard = guardActionDuplicates(tool, args, memory, steps, pendingReminders);
       if ('error' in dupGuard) {
-        await this.host.record(sortieId, steps, {
+        await record(sortieId, steps, {
           tool,
           args,
           outcome: 'invalid',
@@ -872,7 +889,7 @@ export class RuntimePlanning {
         r.outcome === 'approval'
           ? `Waiting for the owner's approval; NOT done yet. ${r.reason ?? ''}`.trim()
           : r.reason;
-      await this.host.record(
+      await record(
         sortieId,
         steps,
         {
@@ -905,7 +922,7 @@ export class RuntimePlanning {
         isolationNote = isolationRefusalReply(lang(), tool, sameRequest);
         if (!sameRequest) return finish('done', isolationNote);
         if (turn + 1 >= MAX_STEPS + freeReadTurns(steps)) return finish('done', answeredReply());
-        await this.host.record(sortieId, steps, {
+        await record(sortieId, steps, {
           outcome: 'invalid',
           error: `${tool} cannot run in this request. Call no other tool: reply to the owner now from the results already in your steps.`,
         });

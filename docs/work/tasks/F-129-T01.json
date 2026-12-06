@@ -4,7 +4,7 @@
   "parent": "F-129",
   "title": "List a sortie's model rounds with role, model and duration",
   "goal": "The sortie read returns each consultant and Misato round in order with its model and duration",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test: a sortie with a consult, three steps and a reply returns four or five rounds in event order with role, model (when recorded) and durationMs",
     "misato.step and misato.reply events record the model that answered, when they do not yet",
