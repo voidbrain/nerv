@@ -6398,7 +6398,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|
 | **Issue** | Owner 2026-12-02 in chat: "capitalize projects names. NERV all caps." |
 | **Reproduce** | The live index card, Workshop, charts and Order tab show lowercase repository ids (nerv, coordinator, fpvbuddy). |
-| **Check** | Every owner-facing place shows display names: NERV, Coordinator, Gauntlet, Harness, Grover, FPVBuddy, Hobo, Bricks, Openbando; ids stay in data and APIs. |
+| **Check** | Every owner-facing place shows display names: NERV, Coordinator, Gauntlet, Harness, Grover, FPVBuddy, Hobo, Bricks, OpenBando; ids stay in data and APIs. |
 
 **Feature steps**
 
@@ -6421,7 +6421,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-168-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1173](https://github.com/voidbrain/nerv/pull/1173) |
+| PR / evidence | Steps: F-168-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1173](https://github.com/voidbrain/nerv/pull/1173); [#1191](https://github.com/voidbrain/nerv/pull/1191) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
