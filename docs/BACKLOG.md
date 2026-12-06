@@ -2701,7 +2701,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-238-T01 — List view: lines drawn whole and joined right, in a gutter on the right; cards fixed at the left in two lines (Planned).
+💻 **→** Next: B-238-T01 — List view: lines drawn whole and joined right, in a gutter on the right; cards fixed at the left in two lines (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -2713,7 +2713,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-238-t01"></a>B-238-T01 — List view: lines drawn whole and joined right, in a gutter on the right; cards fixed at the left in two lines | 3 h | 0 h | 3 h | Planned | workshop-and-planning |
+| 🟡 Medium | <a id="b-238-t01"></a>B-238-T01 — List view: lines drawn whole and joined right, in a gutter on the right; cards fixed at the left in two lines | 3 h | 0 h | 3 h | Implemented; verification pending | workshop-and-planning |
 | 🟡 Medium | **Total** | 3 h | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | |
 
 <details>
@@ -2723,7 +2723,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner screenshot in chat 2026-12-06; [#1128](https://github.com/voidbrain/nerv/pull/1128); [#1129](https://github.com/voidbrain/nerv/pull/1129) |
+| PR / evidence | Owner screenshot in chat 2026-12-06; [#1128](https://github.com/voidbrain/nerv/pull/1128); [#1129](https://github.com/voidbrain/nerv/pull/1129); [#1138](https://github.com/voidbrain/nerv/pull/1138) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
