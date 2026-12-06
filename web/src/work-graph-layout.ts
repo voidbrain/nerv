@@ -93,8 +93,8 @@ export function layoutSituationTree(
 /** B-238: a row's top line and each line of its title. */
 const LINE_H = 18;
 const ROW_PAD = 6;
-/** The title's widest average letter, so the estimate never leaves a title cut. */
-const TITLE_CHAR_W = 7.5;
+/** The title's widest average letter, so the estimate never leaves a title cut; F-169-T13 fits the recap with it. */
+export const TITLE_CHAR_W = 7.5;
 const ROW_GAP_LIST = 12;
 /** The gutter right of the rows, the same whatever is shown, so the rows never move. */
 const LIST_GUTTER = 96;

@@ -24,7 +24,6 @@ for (const [language, words] of /** @type {const} */ ([
       waiting: 'Waiting',
       waitingOn: 'Waiting on',
       owner: 'Your turn',
-      verify: 'To verify',
       available: 'Available',
       next: 'Next action',
       day: '5 Dec',
@@ -36,7 +35,6 @@ for (const [language, words] of /** @type {const} */ ([
       waiting: 'In attesa',
       waitingOn: 'In attesa di',
       owner: 'Tocca a te',
-      verify: 'Da verificare',
       available: 'Disponibile',
       next: 'Prossima azione',
       day: '5 dic',
@@ -65,7 +63,7 @@ for (const [language, words] of /** @type {const} */ ([
       version: 1,
       nodes: [
         step('alpha:F-001-T01', { ownerKind: 'decision' }),
-        step('alpha:F-001-T02', { state: 'locked', status: 'implemented' }),
+        step('alpha:F-001-T02', { state: 'locked' }),
         step('beta:F-010-T01', {
           state: 'locked',
           dependsOn: ['alpha:F-001-T01', 'alpha:F-001-T02'],
@@ -100,7 +98,7 @@ for (const [language, words] of /** @type {const} */ ([
     const all = (sel) =>
       `[...document.querySelectorAll('${sel}')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
     const card = (id) => `.wg-node[data-node-id="${id}"]`;
-    const line = `${words.waiting} · ${words.waitingOn} 🚦 Alpha:F-001-T01 (${words.owner}), 🚦 Alpha:F-001-T02 (${words.verify})`;
+    const line = `${words.waiting} · ${words.waitingOn} 🚦 Alpha:F-001-T01 (${words.owner}), 🚦 Alpha:F-001-T02 (${words.waiting})`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const login = await (
@@ -116,7 +114,7 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(await evaluate(text('[data-testid="wg-recap-state"]')), words.waiting);
         assert.deepEqual(await evaluate(all('[data-testid="wg-recap-wait"]')), [
           `🚦 Alpha:F-001-T01 ${words.owner}`,
-          `🚦 Alpha:F-001-T02 ${words.verify}`,
+          `🚦 Alpha:F-001-T02 ${words.waiting}`,
         ]);
         const next = await evaluate(
           `(() => { const p = document.querySelector('[data-testid="wg-recap-next"]').cloneNode(true); p.querySelectorAll('.bx-sr-only').forEach((s) => s.remove()); return p.textContent.replace(/\\s+/g, ' ').trim(); })()`,
@@ -135,14 +133,27 @@ for (const [language, words] of /** @type {const} */ ([
         // A ref opens its step, whose recap has nothing to wait on and its record no next action.
         await evaluate(`document.querySelector('[data-testid="wg-recap-wait"]').click()`);
         await until(`${text('[data-testid="wg-recap-state"]')} === '${words.available}'`, 10000);
-        await until(`document.querySelector('[data-testid="wg-doc-body"]')?.textContent.includes('alpha:F-001')`, 10000);
+        await until(
+          `document.querySelector('[data-testid="wg-doc-body"]')?.textContent.includes('alpha:F-001')`,
+          10000,
+        );
         assert.equal(await evaluate(`document.querySelectorAll('[data-testid="wg-recap-wait"]').length`), 0);
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-recap-next"]')`), false);
 
-        await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
-        await page('Emulation.clearDeviceMetricsOverride', {});
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1600,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
 
         // The List layout: the one line after a waiting row's title, where it fits; none on a step that waits on nothing.

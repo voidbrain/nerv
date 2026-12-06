@@ -57,7 +57,10 @@ describe('F-169-T13 the status recap', () => {
   });
 
   it('says available, to verify and done in words, with nothing to wait on', () => {
-    assert.equal(recapLine(stepRecap(node('available', { dependsOn: ['alpha:F-001-T01'] }), of), words, label), 'Available');
+    assert.equal(
+      recapLine(stepRecap(node('available', { dependsOn: ['alpha:F-001-T01'] }), of), words, label),
+      'Available',
+    );
     assert.equal(recapLine(stepRecap(node('locked', { status: 'implemented' }), of), words, label), 'To verify');
     assert.equal(recapLine(stepRecap(node('done', { dependsOn: ['alpha:F-001-T02'] }), of), words, label), 'Done');
   });
@@ -69,7 +72,7 @@ describe('F-169-T13 the status recap', () => {
   });
 });
 
-describe('F-169-T13 the record\'s latest next action', () => {
+describe("F-169-T13 the record's latest next action", () => {
   it('takes the first entry of the Next action line as one sentence, without Markdown, with its day', () => {
     const md = [
       '### F-001',

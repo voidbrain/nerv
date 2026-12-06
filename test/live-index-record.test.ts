@@ -209,7 +209,7 @@ describe('F-164-T14 the join: the task panel reads any repository through record
     }
   });
 
-  it('F-169-T13: passes on a record\'s latest next action for the status recap; none for a step', async () => {
+  it("F-169-T13: passes on a record's latest next action for the status recap; none for a step", async () => {
     const { get, close } = await setup(true);
     try {
       assert.deepEqual((await get('ref=beta:F-003')).data.nextAction, {

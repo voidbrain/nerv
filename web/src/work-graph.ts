@@ -43,6 +43,7 @@ import {
   layoutMatrix,
   layoutSituationTree,
   layoutTreemap,
+  TITLE_CHAR_W,
   treemapColourKey,
   type TreemapColour,
   type LayoutHead,
@@ -68,6 +69,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
+import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
+import { formatDate, type FormattedDate } from '../../src/dates.ts';
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -617,7 +620,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   [style.width.px]="p.width"
                   [style.--wg-card-h.px]="p.height"
                   [attr.aria-haspopup]="'dialog'"
-                  [attr.title]="layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title : null"
+                  [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node)"
                   (click)="openNode(p.node.id, $event)"
                   (keydown)="onNodeKey($event, p.node.id)"
                   (focus)="focusedId.set(p.node.id)"
@@ -674,7 +677,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     }
                     <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
                   </span>
-                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
+                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
                   @if (startsShort(p.node) || slackShort(p.node)) {
                     <span class="wg-node-time" aria-hidden="true">
@@ -745,6 +748,39 @@ function readLines(): { dependency: boolean; flow: boolean } {
             </button>
           </div>
           <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
+          @let recap = recapOf(sel);
+          <section class="wg-recap" data-testid="wg-recap" [attr.aria-label]="t().wgRecap">
+            <p class="wg-recap-state" data-testid="wg-recap-state">{{ recapWords().state[recap.state] }}</p>
+            @if (recap.waits.length) {
+              <p class="wg-recap-waits">
+                <span class="wg-recap-label">{{ t().wgRecapWaitingOn }}</span>
+                @for (w of recap.waits; track w.id) {
+                  <button type="button" class="wg-chip" data-testid="wg-recap-wait" (click)="selectNode(w.id)">
+                    {{ refLabel(w.id) }} <span class="wg-dep-status" [attr.data-s]="w.status">{{ recapWords().status[w.status] }}</span>
+                  </button>
+                }
+              </p>
+            } @else if (recap.block; as b) {
+              <p class="wg-recap-waits" data-testid="wg-recap-block">
+                @if (hasNode(b.id)) {
+                  <button type="button" class="wg-chip" (click)="selectNode(b.id)">{{ blockWords(b) }}</button>
+                } @else {
+                  {{ blockWords(b) }}
+                }
+              </p>
+            }
+            @if (recapNext(); as next) {
+              <p class="wg-recap-next" data-testid="wg-recap-next">
+                <span class="wg-recap-label">{{ t().wgRecapNext }}@if (next.day) {
+                    · <time [attr.datetime]="next.day" [title]="day(next.day).full"
+                      ><span class="bx-sr-only">{{ day(next.day).full }}</span
+                      ><span aria-hidden="true">{{ day(next.day).short }}</span></time
+                    >
+                  }</span>
+                {{ next.text }}
+              </p>
+            }
+          </section>
           <dl class="wg-detail-dl">
             <dt>{{ t().wgFilterRepo }}</dt>
             <dd>{{ sel.repo }}</dd>
@@ -1755,6 +1791,42 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-doc-file {
       display: block;
     }
+    /* The status recap at the top of the panel: the state in words, what the step waits on, the next action. */
+    .wg-recap {
+      display: grid;
+      gap: 4px;
+      margin: 6px 0 10px;
+      padding: 8px 10px;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--accent);
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+    .wg-recap p {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .wg-recap-state {
+      font-weight: 600;
+    }
+    .wg-recap-waits {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .wg-recap-label {
+      margin-inline-end: 4px;
+      color: var(--muted);
+    }
+    .wg-recap time {
+      white-space: nowrap;
+    }
+    .wg-row-recap {
+      color: var(--muted);
+      font-size: 11px;
+    }
     .wg-chip {
       max-width: 100%;
       overflow-wrap: anywhere;
@@ -2501,6 +2573,7 @@ export class WorkGraphView {
     this.ownerLink.set('');
     this.explainText.set('');
     this.explainState.set('');
+    this.recapNext.set(null);
     if (node.ownerKind) void this.readOwnerLink(id);
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
@@ -2599,8 +2672,15 @@ export class WorkGraphView {
         ? `live-index/record?${new URLSearchParams({ ref }).toString()}`
         : `live-index/doc?${new URLSearchParams({ repo, file }).toString()}`;
       const r = (await this.session.request(path)) as
-        { state: 'ready'; html: string; truncated?: boolean } | { state: 'missing'; reason: string };
+        | {
+            state: 'ready';
+            html: string;
+            truncated?: boolean;
+            nextAction?: { day: string | null; text: string } | null;
+          }
+        | { state: 'missing'; reason: string };
       if (this.docFile() !== file) return;
+      if (ref) this.recapNext.set(r.state === 'ready' ? (r.nextAction ?? null) : null);
       this.doc.set(
         r.state === 'ready'
           ? { state: 'ready', html: r.html, reason: '', truncated: r.truncated === true }
@@ -2841,6 +2921,56 @@ export class WorkGraphView {
       blocked: t.wgDepBlocked,
       unknown: t.wgDepUnknown,
     }[this.depOf(id)];
+  }
+
+  /** F-169-T13: the record's latest next action, read with the panel's record. */
+  protected readonly recapNext = signal<{ day: string | null; text: string } | null>(null);
+  protected readonly recapWords = computed((): RecapWords => {
+    const t = this.t();
+    return {
+      state: {
+        done: t.wgStateDone,
+        verify: t.wgVerify,
+        available: t.wgStateAvailable,
+        waiting: t.wgRecapWaiting,
+        blocked: t.wgStateBlocked,
+      },
+      status: {
+        done: t.wgDepDone,
+        verify: t.wgVerify,
+        owner: t.wgDepOwner,
+        ready: t.wgDepReady,
+        waiting: t.wgDepWaiting,
+        blocked: t.wgDepBlocked,
+        unknown: t.wgDepUnknown,
+      },
+      waitingOn: t.wgRecapWaitingOn,
+      block: (b) => blockText(t, b),
+    };
+  });
+  private readonly nodeById = computed(() => new Map(this.graph().nodes.map((n) => [n.id, n])));
+  /** F-169-T13: the step's state, what it waits on and the block its chain reaches. */
+  protected recapOf(n: WorkGraphNode): StepRecap {
+    const byId = this.nodeById();
+    return stepRecap(n, (id) => byId.get(id));
+  }
+  /** F-169-T13: the recap in one line, the card's hover title. */
+  protected recapText(n: WorkGraphNode): string {
+    return recapLine(this.recapOf(n), this.recapWords(), (id) => this.refLabel(id));
+  }
+  /**
+   * F-169-T13: the recap after a List row's title, only when the step waits on something and it fits on that line; a
+   * row in an open PR keeps saying that instead.
+   */
+  protected rowRecap(n: WorkGraphNode, width: number): string {
+    const r = this.recapOf(n);
+    if ((!r.waits.length && !r.block) || this.waitingWords(n)) return '';
+    const text = this.recapText(n);
+    return (n.title.length + text.length + 3) * TITLE_CHAR_W <= width - 24 ? text : '';
+  }
+  /** F-166-T15: a date as NERV writes it. */
+  protected day(value: string): FormattedDate {
+    return formatDate(value, this.language.lang());
   }
 
   /** B-223: a step that only waits to be verified says so in the task panel, never Available. */
