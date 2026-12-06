@@ -959,6 +959,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
       color: var(--muted);
       font-size: 12px;
     }
+    .wg-bar-label {
+      margin: 0;
+    }
     .wg-btn {
       background: var(--panel2);
       color: var(--text);
@@ -1169,6 +1172,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       outline-offset: -2px;
     }
     .wg-crumbs {
+      margin: 0;
       color: var(--muted);
     }
     .wg-node-box.wg-tm {
@@ -2085,7 +2089,7 @@ export class WorkGraphView {
         (this.wrapWidth() - 28) / this.zoom(),
       );
     if (c.kind === 'treemap')
-      return layoutTreemap(nodes, Math.max(280, this.wrapWidth() - 12), this.narrow() ? 640 : 560, this.treemapPath());
+      return layoutTreemap(nodes, Math.max(280, this.wrapWidth() - 12), this.treemapHeight(), this.treemapPath());
     return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
@@ -2218,6 +2222,11 @@ export class WorkGraphView {
   /** F-164-T17: cards per row from the canvas width at the current zoom; one on the phone. */
   private readonly columns = computed(() => columnsFor(this.wrapWidth(), this.zoom()));
   private readonly wrapWidth = signal(1200);
+  /** F-164-T87: the treemap takes the height the filling view leaves under its controls (fixed on the phone). */
+  private readonly wrapRoom = signal(0);
+  private readonly treemapHeight = computed(() =>
+    this.narrow() ? 640 : this.fill() && this.wrapRoom() ? Math.max(240, this.wrapRoom()) : 560,
+  );
   private readonly viewBox = viewChild<ElementRef<HTMLElement>>('view');
   /** F-164-T30: on the phone, the view's height when it fills the window: from its top to the window's bottom, at
    * least 320 px (F-164-T68: a wide screen gives it the height by layout). */
@@ -2316,10 +2325,16 @@ export class WorkGraphView {
     effect((cleanup) => {
       const el = this.wrap()?.nativeElement;
       if (!el || typeof ResizeObserver !== 'function') return;
-      const watch = new ResizeObserver(() => {
+      const view = this.viewBox()?.nativeElement;
+      const measure = () => {
         this.wrapWidth.set(el.clientWidth);
-      });
+        // the wrap's border and padding (10 px) and the view's bottom edge
+        if (view)
+          this.wrapRoom.set(Math.floor(view.getBoundingClientRect().bottom - el.getBoundingClientRect().top - 12));
+      };
+      const watch = new ResizeObserver(measure);
       watch.observe(el);
+      if (view) watch.observe(view);
       cleanup(() => watch.disconnect());
     });
     effect((cleanup) => {
