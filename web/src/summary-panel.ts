@@ -11,7 +11,7 @@ import {
   type SunburstNode,
 } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
-import type { RepoName } from '../../src/workshop-cards.ts';
+import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import {
@@ -652,7 +652,7 @@ export class SummaryPanel {
     return {
       weeks: v.weeks.map((w) => `${t.liChartWeek} ${this.day(w).short}`),
       series: v.repos.map((r) => ({
-        name: this.repos().find((x) => x.id === r.repo)?.label ?? r.repo,
+        name: repoMark(this.repos(), r.repo).name,
         values: r.values,
       })),
     };
