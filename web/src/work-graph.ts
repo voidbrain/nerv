@@ -46,6 +46,7 @@ import {
   TITLE_CHAR_W,
   treemapColourKey,
   type TreemapColour,
+  type TreemapSize,
   type LayoutHead,
   type MatrixCols,
   type MatrixRows,
@@ -54,9 +55,9 @@ import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions, type WorkshopArea } from '../../src/workshop-areas.ts';
 import { yourTurn } from '../../src/workshop-turn.ts';
 import {
-  AREA_TOKENS,
   areaTokens,
   depStatus,
+  projectTokens,
   type DepStatus,
   repoMark,
   slackOf,
@@ -85,6 +86,8 @@ interface LayoutChoice {
   cols: MatrixCols;
   /** F-164-T74: what the treemap's boxes are coloured by. */
   colour: TreemapColour;
+  /** F-164-T84: what sizes the treemap's boxes: hours left (the default) or the number of steps. */
+  size: TreemapSize;
 }
 const LAYOUT_KEY = 'nerv.workshop.layout';
 
@@ -100,14 +103,15 @@ function readHighlight(): HighlightMode {
 }
 
 function readLayoutChoice(): LayoutChoice {
-  const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state', colour: 'project' };
+  const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state', colour: 'area', size: 'hours' };
   try {
     const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
     return {
       kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
       rows: v?.rows === 'project' ? 'project' : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
-      colour: v?.colour === 'area' ? 'area' : fallback.colour,
+      colour: v?.colour === 'project' ? 'project' : fallback.colour,
+      size: v?.size === 'steps' ? 'steps' : fallback.size,
     };
   } catch {
     return fallback;
@@ -452,6 +456,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 <select class="wg-btn" data-testid="wg-tm-colour" [value]="layoutChoice().colour" (change)="onTreemapColour($event)">
                   <option value="project">{{ t().wgByProject }}</option>
                   <option value="area">{{ t().wgByArea }}</option>
+                </select>
+              </label>
+              <label class="wg-bar-label">
+                {{ t().wgTmSize }}
+                <select class="wg-btn" data-testid="wg-tm-size" [value]="layoutChoice().size" (change)="onTreemapSize($event)">
+                  <option value="hours">{{ t().wgTmHours }}</option>
+                  <option value="steps">{{ t().wgTmSteps }}</option>
                 </select>
               </label>
               @if (treemapLegend().length) {
@@ -1140,9 +1151,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
       pointer-events: auto;
       cursor: pointer;
     }
-    /* A treemap box's colour is a stripe on its leading edge; its name stays in the box. */
+    /* A treemap box is filled with its colour, mixed into the panel so its name keeps its contrast. */
     .wg-drill[style*='--wg-tm-colour'] {
-      border-inline-start: 6px solid var(--wg-tm-colour);
+      background: color-mix(in srgb, var(--wg-tm-colour) 38%, var(--panel));
     }
     .wg-tm-legend {
       display: flex;
@@ -2089,7 +2100,13 @@ export class WorkGraphView {
         (this.wrapWidth() - 28) / this.zoom(),
       );
     if (c.kind === 'treemap')
-      return layoutTreemap(nodes, Math.max(280, this.wrapWidth() - 12), this.treemapHeight(), this.treemapPath());
+      return layoutTreemap(
+        nodes,
+        Math.max(280, this.wrapWidth() - 12),
+        this.treemapHeight(),
+        this.treemapPath(),
+        c.size,
+      );
     return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
@@ -2823,44 +2840,54 @@ export class WorkGraphView {
     }
   }
 
+  protected onTreemapSize(ev: Event): void {
+    const value = (ev.target as HTMLSelectElement).value;
+    if (value === 'hours' || value === 'steps') this.setLayout({ size: value });
+  }
+
   protected onTreemapColour(ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
     if (value === 'project' || value === 'area') this.setLayout({ colour: value });
   }
 
-  /** F-164-T74: a treemap box's colour: its project's or its area's token; null when it has none. */
+  /**
+   * F-164-T74, F-164-T84: a treemap box's fill. The top level is always its project's colour; inside a project, by
+   * Area (the default) each box takes its area's colour from the Areas panel, by Project its project's.
+   */
   protected treemapColour(box: LayoutHead | WorkGraphNode): string | null {
-    const key = treemapColourKey(this.layoutChoice().colour, box, this.treemapPath());
-    return key === null ? null : this.treemapToken(key);
+    const c = this.treemapColourOf(box);
+    return c && this.treemapToken(c.by, c.key);
   }
 
-  private treemapToken(key: string): string | null {
-    if (this.layoutChoice().colour === 'area') {
-      const token = this.areaColours().get(key);
-      return token ? `var(${token})` : null;
-    }
-    const i = this.graph().repos.findIndex((r) => r.id === key);
-    return i < 0 ? null : `var(${AREA_TOKENS[i % AREA_TOKENS.length]!})`;
+  private treemapColourOf(box: LayoutHead | WorkGraphNode): { by: 'project' | 'area'; key: string } | null {
+    if (!('id' in box) && box.kind === 'project') return { by: 'project', key: box.key };
+    const by = this.layoutChoice().colour;
+    const key = treemapColourKey(by, box, this.treemapPath());
+    return key === null ? null : { by, key };
+  }
+
+  private readonly projectColours = computed(() => projectTokens(this.graph().repos));
+
+  private treemapToken(by: 'project' | 'area', key: string): string | null {
+    const token = by === 'area' ? this.areaColours().get(key) : this.projectColours().get(key);
+    return token ? `var(${token})` : null;
   }
 
   /** F-164-T74: each colour on the treemap now, with what it stands for. */
   protected readonly treemapLegend = computed(() => {
     if (this.layoutChoice().kind !== 'treemap') return [];
     const l = this.layout();
-    const keys = new Set<string>();
+    const seen = new Map<string, { by: 'project' | 'area'; key: string }>();
     for (const box of [...l.heads, ...l.nodes.map((p) => p.node)]) {
-      const key = treemapColourKey(this.layoutChoice().colour, box, this.treemapPath());
-      if (key !== null) keys.add(key);
+      const c = this.treemapColourOf(box);
+      if (c) seen.set(`${c.by}:${c.key}`, c);
     }
-    return [...keys].flatMap((key) => {
-      const colour = this.treemapToken(key);
+    return [...seen].flatMap(([id, c]) => {
+      const colour = this.treemapToken(c.by, c.key);
       if (!colour) return [];
-      const head = { kind: 'project' as const, key, x: 0, y: 0, width: 0, height: 0 };
-      const name =
-        this.layoutChoice().colour === 'area'
-          ? key
-          : [this.headMark(head), this.headText(head)].filter(Boolean).join(' ');
-      return [{ key, colour, name }];
+      const head = { kind: 'project' as const, key: c.key, x: 0, y: 0, width: 0, height: 0 };
+      const name = c.by === 'area' ? c.key : [this.headMark(head), this.headText(head)].filter(Boolean).join(' ');
+      return [{ key: id, colour, name }];
     });
   });
 

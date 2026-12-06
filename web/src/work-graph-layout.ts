@@ -360,8 +360,11 @@ export function layoutTreemap(
   width: number,
   height: number,
   path: readonly string[],
+  size: TreemapSize = 'hours',
 ): WorkGraphLayout {
-  const weight = (n: WorkGraphNode) => (n.state === 'done' ? 0.25 : Math.max(n.remainingHours ?? 0, 0.5));
+  // F-164-T84: by hours left (a done step a quarter, an unestimated one half an hour), or one per step.
+  const weight = (n: WorkGraphNode) =>
+    size === 'steps' ? 1 : n.state === 'done' ? 0.25 : Math.max(n.remainingHours ?? 0, 0.5);
   const level = Math.min(path.length, TREEMAP_LEVELS.length);
   const inside = nodes.filter((n) => path.every((k, i) => TREEMAP_LEVELS[i]?.key(n) === k));
   const keyOf = level < TREEMAP_LEVELS.length ? TREEMAP_LEVELS[level]!.key : (n: WorkGraphNode) => n.id;
@@ -395,6 +398,8 @@ export function layoutTreemap(
 
 /** F-164-T74: what the treemap's boxes are coloured by. */
 export type TreemapColour = 'project' | 'area';
+/** F-164-T84: what sizes the treemap's boxes. */
+export type TreemapSize = 'hours' | 'steps';
 
 /**
  * F-164-T74: the key a treemap box is coloured by, a project or a first-level area; null for a project box coloured by
