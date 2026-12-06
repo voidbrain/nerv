@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 637.25 h agent + 25.75 h owner across 512 open steps of 81 features and 89 other records. 167.5 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 637.25 h agent + 26 h owner across 513 open steps of 81 features and 89 other records. 168.25 h of actual effort recorded on 153 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7268,9 +7268,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 4.5 h agent + 0.5 h owner | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🔴 Large | 4.5 h agent + 0.75 h owner | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-163-T01 — PWA base fallback and base switcher (Planned).
+💻 **→** Next: F-163-T05 — Design: how the phone learns each base's dashboard address and checks it is up (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7282,12 +7282,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who |
 |---|---|---|---|---|---|---|---|---|:---:|
-| 🟡 Medium | <a id="f-163-t01"></a>F-163-T01 — PWA base fallback and base switcher | 2 h | 0 h | 2 h | Planned | — | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | old-dashboard-migration | 🤖 |
-| 🟢 Small | <a id="f-163-t05"></a>F-163-T05 — Design: how the phone learns each base's dashboard address and checks it is up | 1 h | 0 h | 1 h | Planned | — | — | old-dashboard-migration | 🤖 |
+| 🟢 Small | <a id="f-163-t05"></a>F-163-T05 — Design: how the phone learns each base's dashboard address and checks it is up | 1 h | 0.75 h so far (stated) | 1 h | Implemented; verification pending | — | [F-163-T06](#f-163-t06) | old-dashboard-migration | 🤖 |
+| 🟢 Small | <a id="f-163-t06"></a>F-163-T06 — Owner: approve how the phone finds the other bases | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-163-T05](#f-163-t05) | [F-163-T01](#f-163-t01) | old-dashboard-migration | ⏳ 🤔 |
+| 🟡 Medium | <a id="f-163-t01"></a>F-163-T01 — PWA base fallback and base switcher | 2 h | 0 h | 2 h | Planned | [F-163-T06](#f-163-t06) | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | old-dashboard-migration | ⏳ 🤖 |
 | 🟢 Small | <a id="f-163-t02"></a>F-163-T02 — Per-base version on the dashboard | 0.5 h | 0 h | 0.5 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 |
 | 🟢 Small | <a id="f-163-t03"></a>F-163-T03 — "Update this base" button on the serving base | 1 h | 0 h | 1 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 |
 | 🟢 Small | <a id="f-163-t04"></a>F-163-T04 — Owner: try the multi-base dashboard on the phone | — | 0 h | 0.5 h owner | Planned | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | — | old-dashboard-migration | ⏳ 🧑‍🔧 |
-| 🔴 Large | **Total** | 4.5 h (4 of 5 steps) | 0 h (0 of 5 steps recorded) | 4.5 h agent + 0.5 h owner | 0 of 5 completed | | | | |
+| 🔴 Large | **Total** | 4.5 h (5 of 6 steps) | 0.75 h (1 of 6 steps recorded) | 4.5 h agent + 0.75 h owner | 0 of 6 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -7296,7 +7297,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Plan: [#917](https://github.com/voidbrain/nerv/pull/917); [#1174](https://github.com/voidbrain/nerv/pull/1174) |
+| PR / evidence | Plan: [#917](https://github.com/voidbrain/nerv/pull/917); [#1174](https://github.com/voidbrain/nerv/pull/1174); [#1201](https://github.com/voidbrain/nerv/pull/1201) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
