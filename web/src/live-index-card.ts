@@ -8,6 +8,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
   type OnInit,
 } from '@angular/core';
@@ -729,6 +730,8 @@ function readSideHidden(): boolean {
 export class LiveIndexCard implements OnInit {
   /** F-164-T30: on the Workshop page the card is the whole Workshop; on the dashboard, a short status and a link. */
   readonly page = input(false, { transform: booleanAttribute });
+  /** F-171-T02: a step to open in the task panel once the graph holds it (the agenda's links). */
+  readonly openStep = input('');
   private readonly session = inject(Session);
   private readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
@@ -1023,10 +1026,12 @@ export class LiveIndexCard implements OnInit {
     effect(() => {
       const id = this.pendingOpen();
       const graph = this.workGraph();
-      if (id && graph) {
-        graph.selectNode(id);
-        this.pendingOpen.set('');
-      }
+      // F-171-T02: kept until the graph holds the step, so a link followed before the graph loads still opens it
+      if (id && graph?.selectNode(id)) this.pendingOpen.set('');
+    });
+    effect(() => {
+      const id = this.openStep();
+      if (id) untracked(() => this.openFromSummary(id));
     });
     // F-169-T10: on the Workshop page the header shows the snapshot line and Refresh.
     effect(() => {

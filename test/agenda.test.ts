@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { buildAgenda, mergedOn, type Agenda } from '../src/agenda.ts';
+import { buildAgenda, mergedOn, pasteTexts, type Agenda } from '../src/agenda.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
@@ -109,6 +109,22 @@ describe('F-171-T01 buildAgenda', () => {
   });
 });
 
+describe('F-171-T02 pasteTexts', () => {
+  it("lists an owner step's text to paste: each code span of its acceptance, once, in order", () => {
+    const json = JSON.stringify({
+      id: 'F-001-T01',
+      acceptance: [
+        'In Terminal: `nerv open full`. Expected: the page opens.',
+        'Then `nerv open --print` and `nerv open full`',
+      ],
+    });
+    assert.deepEqual(pasteTexts(json), ['nerv open full', 'nerv open --print']);
+    assert.deepEqual(pasteTexts('{"acceptance": "not a list"}'), []);
+    assert.deepEqual(pasteTexts('not json'), []);
+    assert.deepEqual(pasteTexts(JSON.stringify({ acceptance: ['`' + 'x'.repeat(401) + '`', '` `'] })), []);
+  });
+});
+
 describe('F-171-T01 mergedOn', () => {
   it("reads the day's merged PRs per repository from a work_stats answer", () => {
     const stats = {
@@ -151,6 +167,7 @@ const GRAPH = {
   snapshot: '2026-12-06T09:00:00.000Z',
   nodes: [step('alpha:F-001-T01', { placement: 1, ownerKind: 'decision', ownerHours: 0.5 })],
   edges: [],
+  repos: [{ id: 'alpha', emoji: '🚦', label: 'Alpha' }],
 };
 
 function fakeIndex(): Promise<Server> {
@@ -163,18 +180,31 @@ function fakeIndex(): Promise<Server> {
       const json = (result: unknown) =>
         res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
       if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
-      if (m.method === 'tools/list') return json({ tools: [tool('work_graph'), tool('work_stats')] });
+      if (m.method === 'tools/list')
+        return json({ tools: [tool('work_graph'), tool('work_stats'), tool('record_document')] });
       const today = new Date().toISOString().slice(0, 10);
       const a =
         m.params.name === 'work_graph'
           ? GRAPH
-          : {
-              days: 2,
-              since: today,
-              records: {},
-              steps: {},
-              merged: { alpha: { from: today, daily: { [today]: 2 } } },
-            };
+          : m.params.name === 'record_document'
+            ? {
+                version: 1,
+                ref: m.params.arguments.ref,
+                document: {
+                  kind: 'step',
+                  format: 'json',
+                  text: JSON.stringify({ id: 'F-001-T01', acceptance: ['Paste `nerv doctor`. Expected: ok'] }),
+                  truncated: false,
+                  source: { repo: 'alpha', file: 'docs/work/tasks/F-001-T01.json', commit: null, url: null },
+                },
+              }
+            : {
+                days: 2,
+                since: today,
+                records: {},
+                steps: {},
+                merged: { alpha: { from: today, daily: { [today]: 2 } } },
+              };
       json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
     });
   });
@@ -202,7 +232,7 @@ describe('F-171-T01 the join: the agenda reads work_graph and work_stats through
       JSON.stringify({
         tools: {
           mcp: [{ id: 'coordinator', url }],
-          grants: [grant('work_graph'), ...(stats ? [grant('work_stats')] : [])],
+          grants: [grant('work_graph'), ...(stats ? [grant('work_stats'), grant('record_document')] : [])],
         },
       }),
     );
@@ -247,6 +277,9 @@ describe('F-171-T01 the join: the agenda reads work_graph and work_stats through
         [['alpha:F-001-T01', 0.5]],
       );
       assert.deepEqual(agenda.merged, [{ repo: 'alpha', count: 2 }]);
+      // F-171-T02: the view names projects as the index does and shows an owner step's text to paste.
+      assert.deepEqual(r.data.repos, [{ id: 'alpha', emoji: '🚦', label: 'Alpha' }]);
+      assert.deepEqual(agenda.todo[0]!.paste, ['nerv doctor']);
       assert.deepEqual(r.data.commands, []);
       assert.equal((await get('?x=1')).status, 400);
     } finally {
@@ -260,6 +293,8 @@ describe('F-171-T01 the join: the agenda reads work_graph and work_stats through
       const r = await get('');
       assert.equal(r.data.state, 'ready');
       assert.equal((r.data.agenda as Agenda).merged, null);
+      // without the record_document grant the to-do has nothing to paste, never an error
+      assert.deepEqual((r.data.agenda as Agenda).todo[0]!.paste, []);
       assert.deepEqual(r.data.commands, ['nerv tools grant coordinator/work_stats']);
     } finally {
       await close();
