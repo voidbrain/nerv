@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-101-T12",
+  "parent": "F-101",
+  "title": "Misato writes a drone check into FPVBuddy's drone log",
+  "goal": "A request about a drone's condition lands in FPVBuddy's log as well as a reminder",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat, on sortie S-16E8 (\"Ricordami di controllare il braccio anteriore sinistro di supernova\": Misato only added a NERV reminder) and S-816D (\"Hai usato l'mcp di fpvbuddy? Dovrebbe segnarlo nel log\"): \"why nerv didn't use fpvbuddy tools?\"",
+    "Cause found 2026-12-06: FPVBuddy's MCP server has no tool to write a drone log entry (its tools: batteries, spares, drones, crashes, storage alerts, preflight, drone like and colour), so no grant could exist; the drone log is 🚁 FPVBuddy's to add first",
+    "When FPVBuddy serves the drone log tools: grant them (read on EVA-00, write-external on EVA-01, owner runs `nerv tools grant`), and the planner pack gains Italian and English cases where a drone check request both sets a reminder and logs the entry on the named drone",
+    "Asked \"did you use FPVBuddy?\", Misato answers from the sortie's actions, never from memory"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/**",
+    "docs/work/records/F-101.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "fpv"
+  ],
+  "prs": []
+}
