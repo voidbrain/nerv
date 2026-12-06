@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-169-T13",
+  "parent": "F-169",
+  "title": "Every step opens with a status recap: state, what it waits on, next action",
+  "goal": "The owner sees why a step is where it is without reading its record",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat, on coordinator:F-033-T15 (its wait on project-harness:F-126-T01 and the F-024-T08 date showed only inside the record text): \"this was hidden in the panel details but we will have a status recap for all, correct?\"",
+    "Assumption, cheap to undo: \"status recap\" means a short block at the top of every step's task panel, before the record: its state in words (Available, Waiting on <ref> with that step's state, Waiting until <date>, To verify, Done), what it waits on (each dependency with its state, owner decisions named), and the record's latest next action as one sentence",
+    "The same one line shows on the card's hover title and in the List view's second line where it fits",
+    "Built from the live index node and record (no model call); a ref opens its step; Italian and English; axe; phone width; tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-169.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
