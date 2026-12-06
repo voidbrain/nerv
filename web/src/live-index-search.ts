@@ -140,11 +140,12 @@ export interface SearchFound {
     }
     /* One line on a wide window: the box takes the free width, the chips and the status follow; on the
        phone they wrap. */
+    /* A row gap wider than the focus ring, so the focused box never meets the chips wrapped under it. */
     .search {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--bx-space-1) var(--bx-space-2);
+      gap: calc(var(--bx-focus-width) + var(--bx-focus-offset) + 2px) var(--bx-space-2);
       min-width: 0;
     }
     bx-input {
