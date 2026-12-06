@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 655.75 h agent + 25 h owner across 552 open steps of 84 features and 91 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 656.25 h agent + 25 h owner across 553 open steps of 84 features and 91 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1859,44 +1859,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="b-234"></a>[🐞 B-234](#top)
-
-**Workshop filter menus: option names and descriptions overlap, names show the area ID**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-234-T01 — Filter menus: names and descriptions on their own lines, area names, no overlap (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-05 in chat, with a screenshot of the Area filter: "issues on rich ui selects". In the open menu of the Area filter (bx-combobox, F-164-T62, #1109) each option's name (the area ID: adoption, alerts, app, backlog-integration) and its description (What bricks ships for each project; Alerts for NERV) are drawn on top of each other and of the next option; names are muted grey like disabled options; descriptions wrap but rows do not grow. |
-| **Reproduce** | Workshop, Area filter: open it; desktop width. |
-| **Check** | B-234-T01: each option's name and description on their own lines, no overlap; names in body colour; the area's name shown, its ID only as a fallback; failing browser test committed first. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-234-t01"></a>B-234-T01 — Filter menus: names and descriptions on their own lines, area names, no overlap | 1 h | 0 h | 1 h | Planned | workshop-and-planning |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-234.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122) |
-| Opened | 2026-12-05 |
-| Verification | Pending |
-| Reviewed | 2026-12-05 |
-
-</details>
-
----
 ### <a id="b-235"></a>[🐞 B-235](#top)
 
 **Simple theme: the Workshop page still scrolls, showing empty background below the panels**
@@ -2608,7 +2570,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120) |
+| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="b-234"></a>[🐞 B-234](#top)
+
+**Workshop filter menus: option names and descriptions overlap, names show the area ID**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | `bricks:B-006-T01` | — | 🤖 | — | — |
+
+💻 **→** Next: B-234-T01 — Filter menus: names and descriptions on their own lines, area names, no overlap (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a screenshot of the Area filter: "issues on rich ui selects". In the open menu of the Area filter (bx-combobox, F-164-T62, #1109) each option's name (the area ID: adoption, alerts, app, backlog-integration) and its description (What bricks ships for each project; Alerts for NERV) are drawn on top of each other and of the next option; names are muted grey like disabled options; descriptions wrap but rows do not grow. |
+| **Reproduce** | Workshop, Area filter: open it; desktop width. |
+| **Check** | B-234-T01: names in body colour; the area's name shown, its ID only as a fallback; failing browser test committed first. B-234-T02 (after 🧱 Bricks:B-006-T01): each option's name and description on their own lines, no overlap, at desktop and phone width. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
+|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-234-t01"></a>B-234-T01 — Filter menus: names and descriptions on their own lines, area names, no overlap | 1 h | 0 h | 1 h | Implemented; verification pending | — | [B-234-T02](#b-234-t02) | workshop-and-planning |
+| 🟢 Small | <a id="b-234-t02"></a>B-234-T02 — Filter menus: adopt the Bricks listbox fix, rows never overlap, description on its own line | 0.5 h | 0 h | 0.5 h | Planned | [B-234-T01](#b-234-t01), `bricks:B-006-T01` | — | workshop-and-planning |
+| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-234.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122); [#1131](https://github.com/voidbrain/nerv/pull/1131) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
