@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Dates on the old dashboard as NERV writes them",
   "goal": "The old dashboard reads dates like every other page",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-05 by F-166-T15: web/public/dashboard/dashboard.js and live.js are plain scripts outside web/src and still format dates themselves (toLocaleString, toLocaleDateString, an ISO day on the clock)",
     "Each date there reads as src/dates.ts writes it (\"25 Nov\", the year only when not this year, full date and time on hover), through a served copy or a build of the formatter, never a second implementation; or the step closes when F-130 retires those pages",
