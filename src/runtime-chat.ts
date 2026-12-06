@@ -473,13 +473,14 @@ export class RuntimeChat {
   }
 
   /** Records a step, cutting an oversized result so the event stays within its bound. */
-  async record(sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number) {
+  async record(sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number, model?: string) {
     const fitted = JSON.stringify(step).length > 12000 ? { ...step, result: { truncated: true } } : step;
     steps.push(fitted);
     await this.note(sortieId, 'misato.step', {
       step: fitted,
       ...(actionId ? { actionId } : {}),
       ...(durationMs !== undefined ? { durationMs } : {}),
+      ...(model ? { model: model.slice(0, 200) } : {}),
     });
   }
 }
