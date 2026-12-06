@@ -9,7 +9,8 @@
     "Owner 2026-12-05 in chat, on Your turn: \"since here (Your turn) steps are not always mandatory, can be cards like tasks, dependency arrows if needed\"",
     "Now, Waiting and Blocked (F-164-T75) show owner steps as the same cards as the Workshop views (area zone, project icon, ID, kind, title, hours and slack); a step that waits on another draws the dependency line between their cards; groups and counts stay",
     "Built from the Bricks card and graph components (record a Bricks step if one is missing); Italian and English; axe; phone width; failing tests first",
-    "Assumption (cheap to undo): \"not always mandatory\" means the cards can show that a step may wait (its slack); nothing is hidden"
+    "Assumption (cheap to undo): \"not always mandatory\" means the cards can show that a step may wait (its slack); nothing is hidden",
+    "2026-12-06, queue 1 batch 7: not started. Bricks 0.10.0's bx-work-graph has English-only text (Graph, Text list, Select, More actions for) and always draws a checkbox and a ⋯ button on each card, so Your turn cannot be built from it in Italian or without dead controls; bricks:F-017-T07 (planned: translatable text, optional card controls) and its release come first"
   ],
   "resources": [
     "web/src/**",
@@ -38,7 +39,8 @@
     "ownerHours": 0
   },
   "dependsOn": [
-    "B-233-T01"
+    "B-233-T01",
+    "bricks:F-017-T07"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [
