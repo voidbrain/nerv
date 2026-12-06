@@ -493,6 +493,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
               [style.width.px]="layout().width"
               [style.height.px]="layout().height"
               [style.transform]="'scale(' + zoom() + ')'"
+              (click)="onStageClick($event)"
             >
               <canvas
                 #edges
@@ -2027,13 +2028,16 @@ export class WorkGraphView {
   /** F-164-T32: what hover and focus highlight, remembered on this device. */
   protected readonly highlightModes = ['chain', 'area', 'record'] as const;
   protected readonly highlight = signal<HighlightMode>(readHighlight());
+  /** F-164-T46: the hovered or focused step, else the clicked one while its panel is open (kept focus, as bricks'
+   * bx-work-graph `focus` does since bricks:F-017-T09). */
+  private readonly litId = computed(() => this.focusedId() || this.selectedId());
   private readonly roles = computed(() =>
-    this.focusedId() ? highlightRoles(this.graph().nodes, this.focusedId(), this.highlight()) : null,
+    this.litId() ? highlightRoles(this.graph().nodes, this.litId(), this.highlight()) : null,
   );
   /** F-164-T19: each drawn line's part in the highlight while a step is focused (none: the line dims). */
   private readonly lineRoles = computed(() => {
     const roles = this.roles();
-    return roles ? this.drawn().map((e) => lineRole(e, roles, this.focusedId())) : null;
+    return roles ? this.drawn().map((e) => lineRole(e, roles, this.litId())) : null;
   });
   protected readonly highlightCount = computed(() => {
     const r = this.lineRoles();
@@ -2634,6 +2638,12 @@ export class WorkGraphView {
     const repo = repoMark(this.graph().repos, id.slice(0, at));
     return `${repo.mark === repo.name ? '' : repo.mark + ' '}${repo.name}:${id.slice(at + 1)}`;
   }
+  /** F-164-T46: a click on empty stage space lets the kept card go (Escape and Close do too). */
+  protected onStageClick(ev: MouseEvent): void {
+    const on = ev.target as Element | null;
+    if (this.selectedId() && (on === ev.currentTarget || on?.classList.contains('wg-svg'))) this.closePanel();
+  }
+
   protected closePanel(): void {
     this.panelWidth.set(null);
     this.selectedId.set('');
