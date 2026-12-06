@@ -9,7 +9,8 @@
     "Picking an area keeps each card's number in the whole solution queue and adds its place inside the area (\"#47 · 3rd in this area\")",
     "Other cards are dimmed, not removed; a Dim / Hide switch (default Dim) is kept server-side with the other Workshop views",
     "Owner 2026-12-04 in a 𖣂 nerv session: \"maintaining the global counter and show another pos in this queue\", \"dimming others instead of filtering out ... a switch (dim/hide, default dim?)\"",
-    "Italian and English; STYLE-GUIDE tokens; axe clean; tests committed failing first"
+    "Italian and English; STYLE-GUIDE tokens; axe clean; tests committed failing first",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-164-T26"

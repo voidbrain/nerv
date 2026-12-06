@@ -10,7 +10,8 @@
     "Three groups, each with its count: Now (available), Waiting (each names what it waits on, e.g. \"after NERV F-164-T03\", and a date wait reads \"from 15 Dec\"), Blocked; Waiting and Blocked folded by default",
     "Inside Now, most urgent first: by slack (the hours an owner step can wait before it delays the longest chain), shown as \"can wait 10 h\" or \"on the critical path\"; then the queue order",
     "The tab's count is Now's count; Italian and English; axe; tests committed failing first",
-    "2026-12-05: implemented except the date wait: the live index sends no notBefore yet (🚦 Coordinator:F-033-T15 serves it); that part is F-164-T79"
+    "2026-12-05: implemented except the date wait: the live index sends no notBefore yet (🚦 Coordinator:F-033-T15 serves it); that part is F-164-T79",
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [],
   "resources": [
