@@ -141,6 +141,31 @@ describe('F-169-T01 search answers are read only in the contract shape', () => {
   });
 });
 
+describe('F-169-T12 the marks follow the index: word starts and quoted phrases', () => {
+  it('marks a word only where a word of the text starts', () => {
+    assert.deepEqual(searchMarks('Showing the wings', 'wing'), [
+      { text: 'Showing the ', mark: false },
+      { text: 'wing', mark: true },
+      { text: 's', mark: false },
+    ]);
+    assert.deepEqual(searchMarks('showing', 'wing'), [{ text: 'showing', mark: false }]);
+  });
+
+  it('marks a quoted phrase only where its words stand together in order', () => {
+    assert.deepEqual(searchMarks('Paint the shed, then the gate', '"the gate"'), [
+      { text: 'Paint the shed, then ', mark: false },
+      { text: 'the gate', mark: true },
+    ]);
+    assert.deepEqual(searchMarks('gate the', '"the gate"'), [{ text: 'gate the', mark: false }]);
+    // a phrase and a loose word together
+    assert.deepEqual(searchMarks('Paint the shed, then the gate', 'paint "the gate"'), [
+      { text: 'Paint', mark: true },
+      { text: ' the shed, then ', mark: false },
+      { text: 'the gate', mark: true },
+    ]);
+  });
+});
+
 describe('F-169-T05 the query words are marked, and a list of IDs is a list', () => {
   it('marks every word of the query, ignoring case, in order of the text', () => {
     assert.deepEqual(searchMarks('Paint the shed, then the gate', 'shed PAINT'), [

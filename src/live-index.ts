@@ -447,20 +447,25 @@ export function isIdQuery(query: string): boolean {
 
 /** F-169-T05: a text in parts, each word of the query (letters or digits, any case) marked where it occurs. */
 export function searchMarks(text: string, query: string): { text: string; mark: boolean }[] {
-  const words = [
-    ...new Set(
-      query
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter(Boolean),
-    ),
-  ];
+  // F-169-T12: as the index matches (coordinator:B-015-T01): a word where a word of the text starts, a "quoted phrase"
+  // only where its words stand together in order.
+  const split = (q: string) =>
+    q
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+  const phrases = [...query.matchAll(/"([^"]*)"/g)].map((m) => split(m[1]!)).filter((p) => p.length);
+  const loose = split(query.replace(/"[^"]*"/g, ' ')).map((w) => [w]);
+  const words = [...new Map([...phrases, ...loose].map((p) => [p.join(' '), p])).values()];
   if (!text) return [];
   if (!words.length) return [{ text, mark: false }];
-  const escaped = words.sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const patterns = words
+    .sort((a, b) => b.join(' ').length - a.join(' ').length)
+    .map((p) => '(?<![\\p{L}\\p{N}])' + p.map(escape).join('[^\\p{L}\\p{N}]+'));
   const out: { text: string; mark: boolean }[] = [];
   let last = 0;
-  for (const m of text.matchAll(new RegExp(escaped.join('|'), 'giu'))) {
+  for (const m of text.matchAll(new RegExp(patterns.join('|'), 'giu'))) {
     if (m.index > last) out.push({ text: text.slice(last, m.index), mark: false });
     out.push({ text: m[0], mark: true });
     last = m.index + m[0].length;
