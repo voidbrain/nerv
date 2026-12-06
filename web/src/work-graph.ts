@@ -661,14 +661,19 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       >
                     }
                     <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
-                    @if (startsShort(p.node); as s) {
-                      <span class="wg-starts" aria-hidden="true">{{ s }}</span>
-                    }
-                    @if (slackShort(p.node); as k) {
-                      <span class="wg-slack" aria-hidden="true">{{ k }}</span>
-                    }
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
+                  <!-- B-236: the wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
+                  @if (startsShort(p.node) || slackShort(p.node)) {
+                    <span class="wg-node-time" aria-hidden="true">
+                      @if (startsShort(p.node); as s) {
+                        <span class="wg-starts">{{ s }}</span>
+                      }
+                      @if (slackShort(p.node); as k) {
+                        <span class="wg-slack">{{ k }}</span>
+                      }
+                    </span>
+                  }
                   @if (layoutChoice().kind === 'list') {
                     <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
                   }
@@ -1391,15 +1396,25 @@ function readLines(): { dependency: boolean; flow: boolean } {
       color: var(--accent);
       font-size: 12px;
     }
-    .wg-starts,
-    .wg-slack {
-      flex: 0 1 auto;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    /* B-236: the wait and the slack on their own line under the title; each stays whole and wraps as a unit. */
+    .wg-node-time {
+      display: flex;
+      flex: 0 0 auto;
+      flex-wrap: wrap;
+      gap: 0 4px;
       font-size: 11px;
       color: var(--muted);
+    }
+    .wg-starts,
+    .wg-slack {
+      white-space: nowrap;
+    }
+    .wg-starts + .wg-slack::before {
+      content: '· ' / '';
+    }
+    /* A row has no line to spare: the time follows the title and keeps its words. */
+    .wg-node-box.wg-row .wg-node-time {
+      flex-wrap: nowrap;
     }
     .wg-repo {
       flex: 0 0 auto;
