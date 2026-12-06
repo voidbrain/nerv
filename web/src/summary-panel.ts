@@ -11,6 +11,7 @@ import {
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import type { RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import {
   bricksBehind,
   procedureCell,
@@ -133,9 +134,33 @@ export const underDialog = (html: string): string =>
             [categoryHeader]="t().liChartRepo"
             [totalHeader]="t().liChartTotal"
           />
-          <section class="chart-missing" aria-labelledby="li-chart-prs">
-            <h3 id="li-chart-prs">{{ t().liChartPrs }}</h3>
-            <p class="meta">{{ t().liChartPrsMissing }}</p>
+          <section class="chart-prs" data-testid="li-chart-prs">
+            @if (mergedChart(); as m) {
+              <bx-stacked-bar-chart
+                [label]="t().liChartPrs"
+                [categories]="m.weeks"
+                [series]="m.series"
+                [emptyText]="t().liChartEmpty"
+                [tableLabel]="t().liChartTable"
+                [legendLabel]="t().liChartLegend"
+                [categoryHeader]="t().liChartWeekHeader"
+                [totalHeader]="t().liChartTotal"
+              />
+            } @else {
+              <h3>{{ t().liChartPrs }}</h3>
+              @switch (merged()?.state) {
+                @case (undefined) {
+                  <p class="meta">{{ t().wgLoading }}</p>
+                }
+                @case ('not-set-up') {
+                  <p class="meta">{{ t().liNotSetUp }}</p>
+                  <pre><code>{{ mergedCommands() }}</code></pre>
+                }
+                @case ('failed') {
+                  <p class="warn">{{ t().liFailed }} {{ mergedReason() }}</p>
+                }
+              }
+            }
           </section>
         </div>
       }
@@ -374,7 +399,7 @@ export const underDialog = (html: string): string =>
       --bx-disclosure-fg: var(--text);
       --bx-control-fg: var(--text);
     }
-    .chart-missing h3 {
+    .chart-prs h3 {
       margin: 0;
       font-size: 13px;
       color: var(--title);
@@ -601,6 +626,29 @@ export class SummaryPanel {
     repos: string[];
     steps: StackedBarSeries[];
   } | null>(null);
+
+  /** F-149-T06: merged PRs per week and project, from the coordinator's work_stats. */
+  readonly merged = input<LiveIndexMergedView | null>(null);
+  protected readonly mergedChart = computed(() => {
+    const v = this.merged();
+    if (v?.state !== 'ready') return null;
+    const t = this.t();
+    return {
+      weeks: v.weeks.map((w) => `${t.liChartWeek} ${this.day(w).short}`),
+      series: v.repos.map((r) => ({
+        name: this.repos().find((x) => x.id === r.repo)?.label ?? r.repo,
+        values: r.values,
+      })),
+    };
+  });
+  protected readonly mergedCommands = computed(() => {
+    const v = this.merged();
+    return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
+  });
+  protected readonly mergedReason = computed(() => {
+    const v = this.merged();
+    return v?.state === 'failed' ? v.reason : '';
+  });
 
   private readonly language = inject(Language);
   protected readonly t = this.language.t;

@@ -13,7 +13,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, svgStill, textContrast } from './fixtures/axe.mjs';
 
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
 // with textContrast (F-149-T01).
@@ -215,6 +215,15 @@ for (const [language, words] of /** @type {const} */ ([
           prRows.join(' / '),
         );
         assert.ok((await evaluate(`${prs}.textContent`)).includes('Alpha'), 'each project by its name');
+        await evaluate(AXE_SOURCE);
+        for (const mode of ['light', 'dark']) {
+          await evaluate(
+            `(() => { const s = document.querySelectorAll('nerv-dashboard select')[2]; s.value = '${mode}'; s.dispatchEvent(new Event('change')); })()`,
+          );
+          await new Promise((done) => setTimeout(done, 150));
+          assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe on the merged PRs chart · ${mode}`);
+          assert.deepEqual(await evaluate(textContrast(`[data-testid="li-chart-prs"]`)), [], `chart text · ${mode}`);
+        }
         // choosing a project opens its reviews below the tables
         await evaluate(`${row('Alpha')}.querySelector('button').click()`);
         await until(`!!${card('alpha')}`, 10000);
