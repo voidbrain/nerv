@@ -924,7 +924,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         min-height: 0;
       }
     }
-    /* F-164-T70: one line of Bricks icon buttons on the workspace tokens, the counters, then the zoom at the end. */
+    /* One line of Bricks icon buttons on the workspace tokens, the counters, then the zoom at the end. */
     .wg-bar {
       display: flex;
       flex-wrap: wrap;
