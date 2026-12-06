@@ -55,5 +55,10 @@
   "areas": [
     "mcp-and-tools"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1211,
+      "note": "implemented"
+    }
+  ]
 }
