@@ -1158,8 +1158,8 @@ test(
     const listed = cli(['pending']);
     assert.equal(listed.status, 1);
     // F-120-T09: 126 cases plus nerv-planner's 36; F-120-T02 adds 7 system cases; F-154-T04 grows nerv-planner to 42;
-    // F-155-T04's coding-pilot pair makes 44 (177).
-    assert.equal(listed.stdout.trim().split('\n').length, 177);
+    // F-155-T04's coding-pilot pair makes 44 (177); F-171-T04's agenda pair makes 46 (179).
+    assert.equal(listed.stdout.trim().split('\n').length, 179);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1516,14 +1516,14 @@ test(
       const modelChanged = await main(['pending', '--profile=' + profilePath, '--model-digest=' + '9'.repeat(64)]);
       // F-120-T03: the coding, embedded and cad-3d runners ask the model, so their cases follow it too (114 = every
       // common case but multi-step-agent's scripted runner); F-120-T09 adds nerv-planner's 36 model cases,
-      // F-154-T04 six more and F-155-T04 two more (158).
-      assert.equal(modelChanged.pendingLines.length, 158);
+      // F-154-T04 six more, F-155-T04 two more and F-171-T04 two more (160).
+      assert.equal(modelChanged.pendingLines.length, 160);
       assert.ok(modelChanged.pendingLines.every((l) => l.endsWith('(model-changed)')));
       const runtimeChanged = await main(['pending', '--profile=' + profilePath, '--runtime-hash=' + '8'.repeat(64)]);
-      assert.equal(runtimeChanged.pendingLines.length, 158);
+      assert.equal(runtimeChanged.pendingLines.length, 160);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      assert.equal(scenarioChanged.pendingLines.length, 173);
+      assert.equal(scenarioChanged.pendingLines.length, 175);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

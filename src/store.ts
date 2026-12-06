@@ -834,9 +834,15 @@ export class Store {
     return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
-  runAction(sortieId: string, proposal: Proposal, worker?: WorkerLease, agency?: AgencySnapshot): ActResult {
+  runAction(
+    sortieId: string,
+    proposal: Proposal,
+    worker?: WorkerLease,
+    agency?: AgencySnapshot,
+    agenda?: unknown,
+  ): ActResult {
     if (!worker) this.assertActiveCoordinator();
-    return this.sortiesController.runAction(sortieId, proposal, worker, agency);
+    return this.sortiesController.runAction(sortieId, proposal, worker, agency, agenda);
   }
   /**
    * Scheduler tick: stands down approvals past their TTL, then closes the sorties nothing will finish any more (B-026):

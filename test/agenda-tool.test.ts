@@ -40,7 +40,10 @@ test('work.agenda is a documented read with a checked result shape', () => {
   assert.ok(toolDocs.some((d) => d.name === 'work.agenda'));
   const out = execute({} as ReminderBackend, 'work.agenda', {}, { agenda: AGENDA }) as { day: string };
   assert.equal(out.day, '2026-12-06');
-  assert.throws(() => execute({} as ReminderBackend, 'work.agenda', { day: 'x' }, { agenda: AGENDA }), /day/);
+  assert.throws(
+    () => execute({} as ReminderBackend, 'work.agenda', { day: 'x' }, { agenda: AGENDA }),
+    /Arguments allowed: none/,
+  );
   assert.throws(() => execute({} as ReminderBackend, 'work.agenda', {}, {}), /not available/);
   assert.throws(() => validateToolResult('work.agenda', { todo: [] }), /Malformed result from work\.agenda/);
 });
