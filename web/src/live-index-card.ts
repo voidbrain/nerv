@@ -307,6 +307,7 @@ function readSideHidden(): boolean {
           [merged]="mergedView()"
           [chain]="chainView()"
           (openStep)="openFromSummary($event)"
+          (retry)="retrySummary($event)"
         />
       } @else {
         <div role="status" aria-live="polite" data-testid="li-order-status">
@@ -912,6 +913,10 @@ export class LiveIndexCard implements OnInit {
       records: c.records.map((r) => ({ label: word[r.state], value: r.value, tone: STATE_TONE[r.state] })),
       // B-212: each project by the name the coordinator serves, not its repository ID.
       repos: c.repos.map((id) => repoMark(gr.graph.repos, id).name),
+      // F-149-T05: each project's icon under its column, its name on hover; one without an icon keeps its name.
+      icons: Object.fromEntries(
+        gr.graph.repos.filter((r) => r.emoji).map((r) => [repoMark(gr.graph.repos, r.id).name, r.emoji as string]),
+      ),
       steps: c.steps.map((s) => ({ name: word[s.state], values: s.values, tone: STATE_TONE[s.state] })),
       hours: hoursLeftTree(gr.graph.nodes, {
         solution: t.liChartSolution,
@@ -1102,6 +1107,20 @@ export class LiveIndexCard implements OnInit {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.repos : [];
   });
+
+  /** B-243: Try again on a Summary card whose read failed: shows Loading, then reads it again. */
+  protected retrySummary(which: 'health' | 'merged' | 'gaps'): void {
+    if (which === 'health') {
+      this.healthView.set(null);
+      void this.readHealth();
+    } else if (which === 'merged') {
+      this.mergedView.set(null);
+      void this.readMerged();
+    } else {
+      this.gapsView.set(null);
+      void this.readGaps();
+    }
+  }
 
   protected async readHealth(): Promise<void> {
     try {
