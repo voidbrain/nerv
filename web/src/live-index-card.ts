@@ -166,7 +166,8 @@ function readSideHidden(): boolean {
       }
 
       @if (page()) {
-      <div class="li-head">
+      <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. -->
+      <div class="li-head" [class.li-head-off]="tab() !== 'graph' && tab() !== 'todo'">
       <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)">
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
           <div class="wg-filters">
@@ -552,6 +553,9 @@ function readSideHidden(): boolean {
       align-items: center;
       gap: var(--bx-space-1) var(--bx-space-3);
       margin-bottom: var(--bx-space-2);
+    }
+    .li-head-off {
+      display: none;
     }
     .li-head nerv-live-index-search {
       flex: 1 1 32rem;
