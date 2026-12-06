@@ -130,7 +130,7 @@ for (const [language, words] of /** @type {const} */ ([
 
         await evaluate(type('area', 'Guides'));
         await until(`${options}.length === 1`, 5000);
-        assert.match((await evaluate(options))[0], /^docs/);
+        assert.match((await evaluate(options))[0], /^Guides/);
         await evaluate(`${box('area')}.blur()`);
 
         await evaluate(type('goal', 'fence'));
@@ -162,3 +162,129 @@ for (const [language, words] of /** @type {const} */ ([
     }
   });
 }
+
+// B-234 (owner 2026-12-05, a screenshot of the open Area filter: "issues on rich ui selects"): in every filter menu the
+// names read in the body colour (they had Bricks' default text colour, too dark on the panel: axe failed) and an area
+// option shows the area's name (its ID only when the areas list has none). The rows that shrink and overlap when the
+// menu scrolls, and the description on its own line, are Bricks' listbox (bricks:B-006-T01; adopted in B-234-T02).
+test('the Workshop filter menus: names in the body colour, area names', { timeout: 180000 }, async () => {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-filters-web-'));
+  const home = mkdtempSync(join(tmpdir(), 'nerv-filters-home-'));
+  cpSync(resolve('dist/web/browser'), root, { recursive: true });
+  const ids = ['adoption', 'alerts', 'app', 'backlog', 'charts', 'core', 'docs', 'fleet', 'gates', 'hooks', 'nameless'];
+  const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+    version: 1,
+    nodes: ids.map((area, i) => ({
+      id: `alpha:F-0${10 + i}-T01`,
+      repo: 'alpha',
+      stepId: `F-0${10 + i}-T01`,
+      parent: `F-0${10 + i}`,
+      kind: 'step',
+      title: `Invented step about ${area} with a title long enough to wrap in a narrow menu`,
+      state: 'available',
+      areas: [area],
+      area,
+      remainingHours: 1,
+      dependsOn: [],
+    })),
+    edges: [],
+    facets: { repos: ['alpha', 'beta'], lanes: ['agent'], areas: ids },
+    repos: [
+      { id: 'alpha', emoji: '🚦', label: 'Alpha with a rather long invented project label' },
+      { id: 'beta', emoji: null, label: 'Bravo' },
+    ],
+  });
+  const store = new Store(':memory:', undefined, { home });
+  Object.assign(store, {
+    liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+    liveIndexAreas: () => ({
+      state: 'ready',
+      problems: [],
+      areas: ids
+        .filter((id) => id !== 'nameless')
+        .map((id, i) => ({
+          rank: i + 1,
+          ref: `alpha:${id}`,
+          repo: 'alpha',
+          id,
+          title: `Invented ${id} area, named in words that need a second line here`,
+          known: true,
+          done: 0,
+          open: 1,
+          hoursLeft: 1,
+        })),
+    }),
+  });
+  const token = 't'.repeat(32);
+  const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+  const box = (name) => `document.querySelector('[data-testid="wg-filter-${name}"] input[role="combobox"]')`;
+  const open = (name) =>
+    `(() => { const i = ${box(name)}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`;
+  // Each option: its name and whether it reads in the body colour.
+  const menu = (name) => `(() => {
+    const opts = [...document.querySelectorAll('[data-testid="wg-filter-${name}"] [role="option"]')];
+    const text = getComputedStyle(document.querySelector('nerv-live-index-card')).getPropertyValue('--text').trim();
+    const probe = document.createElement('span');
+    probe.style.color = text;
+    document.body.append(probe);
+    const textColour = getComputedStyle(probe).color;
+    probe.remove();
+    return opts.map((o) => {
+      const label = o.querySelector('.label');
+      return { name: label.textContent.trim(), body: getComputedStyle(label).color === textColour };
+    });
+  })()`;
+  try {
+    await browser(async ({ page, evaluate, until, errors }) => {
+      const login = await (
+        await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+      ).json();
+      await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+      await until(`!!${box('area')}`, 30000);
+      for (const width of [1280, 390]) {
+        if (width === 390)
+          await page('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 2, mobile: true });
+        for (const name of ['repo', 'area', 'goal']) {
+          await evaluate(open(name));
+          await until(
+            `document.querySelectorAll('[data-testid="wg-filter-${name}"] [role="option"]').length > 2`,
+            5000,
+          );
+          const rows = await evaluate(menu(name));
+          for (const r of rows) {
+            assert.equal(r.body, true, `${name} option ${r.name} at ${width} px reads in the body colour`);
+          }
+          if (name === 'area') {
+            assert.equal(rows[1].name, 'Invented adoption area, named in words that need a second line here');
+            assert.equal(rows.at(-1).name, 'nameless');
+          }
+          await evaluate(AXE_SOURCE);
+          // The open menu covers the page under it, so axe reads the menu itself. Wrapped options still shrink and
+          // overlap in Bricks 0.10.0's listbox, so axe cannot tell their background: accepted until bricks:B-006-T01
+          // ships and B-234-T02 adopts it (then this acceptance goes).
+          assert.deepEqual(
+            await evaluate(
+              axeRun(`[data-testid="wg-filter-${name}"] [role="listbox"]`, {
+                '[role="option"]': 'bricks:B-006-T01: listbox options shrink and overlap',
+              }),
+            ),
+            NO_FINDINGS,
+            `axe on the ${name} menu at ${width} px`,
+          );
+          await evaluate(`${box(name)}.blur()`);
+        }
+      }
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  } finally {
+    await new Promise((done) => {
+      server.close(() => done(undefined));
+      server.closeAllConnections();
+    });
+    store.close();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+});
