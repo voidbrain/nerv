@@ -25,6 +25,7 @@ const CHART_SVG = 'measured by textContrast against the chart background';
 const CHARTS_AXE = axeRun('nerv-live-index-card', {
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
+  'bx-sunburst-chart svg': CHART_SVG,
 });
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };

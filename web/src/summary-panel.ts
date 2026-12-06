@@ -5,8 +5,10 @@ import {
   BxInput,
   BxSelect,
   BxStackedBarChart,
+  BxSunburstChart,
   type DonutChartSlice,
   type StackedBarSeries,
+  type SunburstNode,
 } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import type { RepoName } from '../../src/workshop-cards.ts';
@@ -40,7 +42,7 @@ export const underDialog = (html: string): string =>
 
 @Component({
   selector: 'nerv-summary-panel',
-  imports: [BxDataTable, BxDialog, BxInput, BxSelect, BxDonutChart, BxStackedBarChart],
+  imports: [BxDataTable, BxDialog, BxInput, BxSelect, BxDonutChart, BxStackedBarChart, BxSunburstChart],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       @if (chain(); as c) {
@@ -133,6 +135,19 @@ export const underDialog = (html: string): string =>
             [legendLabel]="t().liChartLegend"
             [categoryHeader]="t().liChartRepo"
             [totalHeader]="t().liChartTotal"
+          />
+          <bx-sunburst-chart
+            [label]="t().liChartHours"
+            [data]="c.hours"
+            unit="h"
+            [emptyText]="t().liChartEmpty"
+            [tableLabel]="t().liChartTable"
+            [legendLabel]="t().liChartLegend"
+            [itemHeader]="t().liChartBranch"
+            [valueHeader]="t().liChartHoursHeader"
+            [shareHeader]="t().liChartShare"
+            [totalLabel]="t().liChartTotal"
+            [zoomOutLabel]="t().liChartBack"
           />
           <section class="chart-prs" data-testid="li-chart-prs">
             @if (mergedChart(); as m) {
@@ -625,6 +640,7 @@ export class SummaryPanel {
     records: DonutChartSlice[];
     repos: string[];
     steps: StackedBarSeries[];
+    hours: SunburstNode | null;
   } | null>(null);
 
   /** F-149-T06: merged PRs per week and project, from the coordinator's work_stats. */
