@@ -340,6 +340,7 @@ process.on('message', (value: unknown) => {
             params.reply as string,
             new Date(),
             typeof params.durationMs === 'number' ? params.durationMs : undefined,
+            typeof params.model === 'string' ? params.model : undefined,
           );
         return params.status ? store.ledger.close(id, params.status as 'done' | 'failed') : false;
       }

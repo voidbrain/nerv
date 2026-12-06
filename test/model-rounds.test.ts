@@ -93,3 +93,13 @@ test('F-129-T01: a round without a recorded model says its role only', async () 
     store.close();
   }
 });
+
+test('F-129-T01: sorties.finish takes a model name of 1 to 200 characters, nothing else', async () => {
+  const { validateParams } = await import('../src/rpc.ts');
+  const finish = (model: unknown) => () =>
+    validateParams('sorties.finish', { sortieId: 's1', reply: 'Done.', durationMs: 5, model });
+  assert.doesNotThrow(finish('planner-model'));
+  assert.throws(finish(''), /Invalid method parameters/);
+  assert.throws(finish('m'.repeat(201)), /Invalid method parameters/);
+  assert.throws(finish(7), /Invalid method parameters/);
+});
