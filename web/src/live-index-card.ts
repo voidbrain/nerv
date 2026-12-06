@@ -834,7 +834,13 @@ export class LiveIndexCard implements OnInit {
   protected readonly selectedArea = computed(() => (this.pickedAreas().length === 1 ? this.pickedAreas()[0]! : ''));
   /** F-169-T05: what the search box found; it filters the views and the areas in place. */
   protected readonly searchFound = signal<SearchFound | null>(null);
-  protected readonly foundRefs = computed(() => this.searchFound()?.hits.map((h) => h.ref) ?? null);
+  /** F-169-T11: ideas have no card, so they never filter the views; a search that found only ideas leaves them whole. */
+  protected readonly foundRefs = computed(() => {
+    const f = this.searchFound();
+    if (!f) return null;
+    const placed = f.hits.filter((h) => h.kind !== 'idea');
+    return placed.length || !f.hits.length ? placed.map((h) => h.ref) : null;
+  });
   /** The areas panel while searching: the areas found, and those holding a found step or record. */
   protected readonly shownAreasView = computed(() => {
     const v = this.areasView();

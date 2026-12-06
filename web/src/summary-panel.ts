@@ -34,7 +34,7 @@ import { Session } from './session.ts';
  * said in words. Data only from the live index (`project_health`, `runway`, `work_graph`).
  */
 /** F-166-T08: the document's headings go under the dialog's h2 title (h1 becomes h3, deeper ones down to h6). */
-const underDialog = (html: string): string =>
+export const underDialog = (html: string): string =>
   html.replace(/<(\/?)h([1-6])\b/g, (_, slash: string, n: string) => `<${slash}h${Math.min(6, Number(n) + 2)}`);
 
 @Component({
