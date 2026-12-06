@@ -1,3 +1,4 @@
+import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, inject, input, output, signal } from '@angular/core';
 import { BxDisclosure } from '@voidbrain/bricks/components';
 import type { LiveIndexAreasView, NowNode } from '../../src/workshop-areas.ts';
@@ -100,7 +101,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
                   }
                   {{ a.title }}</span
                 >
-                <span class="repo">{{ a.repo }}</span>
+                <span class="repo">{{ projectName(a.repo) }}</span>
                 <span class="progress">
                   {{ t().wgAreaDone }} {{ a.done }} · {{ t().wgAreaOpen }} {{ a.open }} · {{ a.hoursLeft }} h
                 </span>
@@ -274,6 +275,11 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
 })
 export class AreasPanel {
   readonly view = input<LiveIndexAreasView | null>(null);
+  /** F-168-T01: the projects' display names (the work graph's repos). */
+  readonly repos = input<readonly RepoName[]>([]);
+  protected projectName(id: string): string {
+    return repoMark(this.repos(), id).name;
+  }
   readonly now = input<readonly (NowNode & { home: string })[]>([]);
   /** The picked areas ("repo:area"). */
   readonly selected = input<readonly string[]>([]);

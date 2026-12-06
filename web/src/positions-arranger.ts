@@ -1,3 +1,4 @@
+import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { reorderOutcome } from '../../src/solution-order.ts';
@@ -51,7 +52,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
               <select [value]="selected()" (change)="pickArea($event)" data-testid="wg-arrange-area">
                 <option value="">{{ t().wgArrangeNoArea }}</option>
                 @for (a of areas(); track a.ref) {
-                  <option [value]="a.ref">{{ a.title }} · {{ a.repo }}</option>
+                  <option [value]="a.ref">{{ a.title }} · {{ projectName(a.repo) }}</option>
                 }
               </select>
             </label>
@@ -88,7 +89,7 @@ const QUIET_COMMIT_MS = 15 * 60_000;
             <ul class="edit-list">
               @for (a of areas(); track a.ref) {
                 <li>
-                  <span>{{ a.title }} <span class="meta">{{ a.repo }}</span></span>
+                  <span>{{ a.title }} <span class="meta">{{ projectName(a.repo) }}</span></span>
                   <button type="button" data-testid="wg-area-edit" [attr.data-area]="a.ref" (click)="editing.set(a)">
                     {{ t().wgAreaEditOne }}<span class="sr"> {{ a.title }}</span>
                   </button>
@@ -342,6 +343,11 @@ const QUIET_COMMIT_MS = 15 * 60_000;
 export class PositionsArranger {
   /** The work graph's nodes (titles, areas, states) and the solution's areas in order (titles). */
   readonly nodes = input<readonly WorkGraphNode[]>([]);
+  /** F-168-T01: the projects' display names (the work graph's repos). */
+  readonly projects = input<readonly RepoName[]>([]);
+  protected projectName(id: string): string {
+    return repoMark(this.projects(), id).name;
+  }
   readonly areas = input<readonly WorkshopArea[]>([]);
   /** The picked area ("repo:area"), or ''. */
   readonly selected = input('');
