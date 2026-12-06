@@ -2663,7 +2663,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-237-T01 — Step panel: text fits the panel, the record rendered, and the panel resizable (Planned).
+💻 **→** Next: B-237-T01 — Step panel: text fits the panel, the record rendered, and the panel resizable (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -2675,7 +2675,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-237-t01"></a>B-237-T01 — Step panel: text fits the panel, the record rendered, and the panel resizable | 2 h | 0 h | 2 h | Planned | workshop-and-planning |
+| 🟡 Medium | <a id="b-237-t01"></a>B-237-T01 — Step panel: text fits the panel, the record rendered, and the panel resizable | 2 h | 0 h | 2 h | Implemented; verification pending | workshop-and-planning |
 | 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
 
 <details>
@@ -2685,7 +2685,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner screenshot in chat 2026-12-05; [#1126](https://github.com/voidbrain/nerv/pull/1126) |
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1126](https://github.com/voidbrain/nerv/pull/1126); [#1139](https://github.com/voidbrain/nerv/pull/1139) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
