@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "Treemap fits the window and the rows above it are compact",
   "goal": "The whole treemap is seen without scrolling the page",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat, after the treemap screenshot (toolbar, a counters line, a blank band, the layout switch with Colour by, \"All projects\" on its own line, then a treemap taller than the window): \"also avoid that piece that force to scroll. still some to compacto above?\"",
     "The treemap takes the height the window leaves (as F-164-T68 does for the other views), so the page never scrolls at 1440x900; the boxes shrink, not the page",
     "Above it: the layout switch, Colour by and the breadcrumb (All projects) share one line, no blank band between the toolbar and the switch; the counters move onto the toolbar line with F-164-T70",
     "Browser test committed failing first at 1440x900: the treemap's bottom is inside the window and the document does not scroll",
-    "2026-12-06, implemented: above 640 px the treemap's height is the room the filling steps view leaves under its controls (at least 240 px; 640 px on the phone as before), so at 1440x900 neither the page nor the view scrolls; the breadcrumb, Colour by and the legend share one line: the blank band came from the page-wide `nav` and `label` margins (65 px and 20 px), now zero there; the counters are on the toolbar line since F-164-T70. test/workshop-treemap-fit.browser.mjs committed failing first, added to the CI browser suite"
+    "2026-12-06, implemented: above 640 px the treemap's height is the room the filling steps view leaves under its controls (at least 240 px; 640 px on the phone as before), so at 1440x900 neither the page nor the view scrolls; the breadcrumb, Colour by and the legend share one line: the blank band came from the page-wide `nav` and `label` margins (65 px and 20 px), now zero there; the counters are on the toolbar line since F-164-T70. test/workshop-treemap-fit.browser.mjs committed failing first, added to the CI browser suite",
+    "2026-12-06, closed (batch closing sweep): the acceptance is automated and #1183 merged on green CI; main CI run 47669007567 green with every batch PR merged; test: test/workshop-treemap-fit.browser.mjs (in the CI browser suite)"
   ],
   "dependsOn": [
     "F-164-T70"
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement. Closed 2026-12-06.",
     "reviewed": "2026-12-06",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -48,5 +49,10 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1183,
+      "note": "merged"
+    }
+  ]
 }

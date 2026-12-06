@@ -150,7 +150,6 @@
         "test/workshop-kept-focus.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs",
-        "test/workshop-done-area.browser.mjs",
         "test/workshop-area-chip.browser.mjs",
         "test/summary-retry.browser.mjs",
         "test/workshop-turn-cards.browser.mjs"

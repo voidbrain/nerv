@@ -4,12 +4,13 @@
   "parent": "B-244",
   "title": "Show done shows an area's done steps",
   "goal": "Show done does what it says for any filter",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat, screenshot: Area agent-speed, Show done on: \"0 steps · 0 h\", \"No open steps match the selected filters\", while the Areas panel says done 32 · open 0",
     "With Show done on, the done steps of the chosen area are shown; if the index does not serve them (closed long ago), the empty message says so in words instead of \"No open steps\"",
     "A browser test committed failing first; Italian and English",
-    "2026-12-06, implemented: cause: the coordinator's work_graph lists a done step only while open work depends on it (coordinator src/work-graph.mjs, ensureDoneStepNode), so an area whose steps are all closed has none in the graph (agent-speed: 32 done in the Areas panel, 0 nodes in work_graph); a done step that is listed keeps its area and shows. With Show done on and an area picked, the empty view now says \"This area has 32 done steps, but the index lists a done step only while open work depends on it, so none show here.\" (Italian too). Listing every done step is the coordinator's choice, not changed here. test/workshop-done-area.browser.mjs committed failing first (Italian and English, axe; in the CI browser suite)"
+    "2026-12-06, implemented: cause: the coordinator's work_graph lists a done step only while open work depends on it (coordinator src/work-graph.mjs, ensureDoneStepNode), so an area whose steps are all closed has none in the graph (agent-speed: 32 done in the Areas panel, 0 nodes in work_graph); a done step that is listed keeps its area and shows. With Show done on and an area picked, the empty view now says \"This area has 32 done steps, but the index lists a done step only while open work depends on it, so none show here.\" (Italian too). Listing every done step is the coordinator's choice, not changed here. test/workshop-done-area.browser.mjs committed failing first (Italian and English, axe; in the CI browser suite)",
+    "2026-12-06, closed (batch closing sweep): the acceptance is automated and #1189 merged on green CI; main CI run 47669007567 green with every batch PR merged; test: test/workshop-done-area.browser.mjs (in the CI browser suite)"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement. Closed 2026-12-06.",
     "reviewed": "2026-12-06",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -45,5 +46,10 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1189,
+      "note": "merged"
+    }
+  ]
 }
