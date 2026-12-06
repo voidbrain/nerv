@@ -30,6 +30,8 @@ for (const [language, words] of /** @type {const} */ ([
       close: 'Close',
       launch: 'Launch',
       proposed: 'Proposed',
+      proposing: 'Proposing…',
+      refused: 'Not proposed: Repository "alpha" is not in codingRepos',
     },
   ],
   [
@@ -42,6 +44,8 @@ for (const [language, words] of /** @type {const} */ ([
       close: 'Chiudi',
       launch: 'Avvia',
       proposed: 'Proposto',
+      proposing: 'Proposta in corso…',
+      refused: 'Non proposto: Repository "alpha" is not in codingRepos',
     },
   ],
 ])) {
@@ -79,6 +83,10 @@ for (const [language, words] of /** @type {const} */ ([
     });
     /** @type {any[]} */
     const acted = [];
+    // B-228: the first proposal waits until the test lets it through; the second is refused by the gate.
+    /** @type {(value?: unknown) => void} */
+    let letThrough = () => {};
+    const held = new Promise((done) => (letThrough = done));
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
@@ -91,6 +99,8 @@ for (const [language, words] of /** @type {const} */ ([
       }),
       act: async (input) => {
         acted.push(input);
+        if (acted.length > 1) throw new Error('Repository "alpha" is not in codingRepos');
+        await held;
         return { status: 'waiting', card: { id: 'c1', tool: input.tool } };
       },
       workshopDoc: (repo, file) =>
@@ -156,6 +166,9 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(await evaluate(`${launch}.length`), 2, 'each review with a known procedure has Launch');
         assert.equal(await evaluate(`${launch}[0].textContent.trim()`), words.launch);
         await evaluate(`${launch}[0].click()`);
+        const said = `${card('alpha')}.querySelector('[data-testid="li-summary-launched"]')?.textContent.trim()`;
+        await until(`${said} === ${JSON.stringify(words.proposing)}`, 10000);
+        letThrough();
         await until(
           `${card('alpha')}.querySelector('[data-testid="li-summary-launched"]')?.textContent.includes(${JSON.stringify(words.proposed)})`,
           10000,
@@ -168,6 +181,12 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(acted[0].tool, 'coding.start_job');
         assert.equal(acted[0].args.repoId, 'alpha');
         assert.match(acted[0].args.prompt, /docs\/agents\/audit\.md/);
+        // B-228: a refusal says the job was not proposed, with the gate's reason.
+        await evaluate(`${launch}[0].click()`);
+        await until(
+          `[...${card('alpha')}.querySelectorAll('[data-testid="li-summary-launched"]')].some((e) => e.textContent.trim() === ${JSON.stringify(words.refused)})`,
+          10000,
+        );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe after a launch');
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
