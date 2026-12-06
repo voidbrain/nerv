@@ -78,6 +78,8 @@ export interface RuntimeApprovalsHost {
   /** F-123: granted MCP tools and the process that calls them, for an MCP action the owner approved. */
   externalTools?(force?: boolean): Promise<ExternalTools>;
   toolsProcess?(): ProcessClient;
+  /** F-171-T04: the agenda of the day (GET /api/agenda's answer), read here because the live index is read here. */
+  agenda?(): Promise<unknown>;
 }
 
 /**
@@ -325,6 +327,13 @@ export class RuntimeApprovals {
             })),
           }))
         : undefined;
+    const agenda =
+      action.tool === 'work.agenda' && this.host.agenda
+        ? await this.host.agenda().catch((e: unknown) => ({
+            state: 'failed',
+            reason: e instanceof Error ? e.message.slice(0, 300) : 'The agenda could not be read.',
+          }))
+        : undefined;
     const itemKeys = itemKeysForTool(action.tool, action.args);
     const acted = (await this.host.itemLocks.withLock(
       itemKeys,
@@ -340,6 +349,7 @@ export class RuntimeApprovals {
             ...(casper ? { casper } : {}),
             ...(extras.length ? { extras } : {}),
             ...(agency ? { agency } : {}),
+            ...(agenda ? { agenda } : {}),
           },
           gateCallTimeoutMs(action.tool),
         ),
