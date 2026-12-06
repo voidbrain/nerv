@@ -1396,7 +1396,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       display: block;
       pointer-events: none;
     }
-    /* F-164-T41: a card's Move earlier and Move later (Bricks icon buttons), on its bottom-right corner above it. */
+    /* A card's Move earlier and Move later (Bricks icon buttons), on its bottom-right corner above it. */
     .wg-move {
       position: absolute;
       z-index: 2;
