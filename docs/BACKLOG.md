@@ -5950,7 +5950,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-176-T01 — nerv tools: tools sorted by name within each server, servers in a fixed order (Planned).
+💻 **→** Next: F-176-T01 — nerv tools: tools sorted by name within each server, servers in a fixed order (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5962,7 +5962,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-176-t01"></a>F-176-T01 — nerv tools: tools sorted by name within each server, servers in a fixed order | 0.5 h | 0 h | 0.5 h | Planned | workshop-and-planning | [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded |
+| 🟢 Small | <a id="f-176-t01"></a>F-176-T01 — nerv tools: tools sorted by name within each server, servers in a fixed order | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded |
 | 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
 
 <details>
@@ -5972,10 +5972,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-176-T01: [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded. Plan: [#998](https://github.com/voidbrain/nerv/pull/998) |
+| PR / evidence | Steps: F-176-T01: [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded. Plan: [#998](https://github.com/voidbrain/nerv/pull/998); [#1153](https://github.com/voidbrain/nerv/pull/1153) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
-| Reviewed | 2026-12-04 |
+| Reviewed | 2026-12-06 |
 
 </details>
 
