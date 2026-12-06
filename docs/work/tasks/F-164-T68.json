@@ -9,7 +9,8 @@
     "Owner 2026-12-05 in chat: \"whole page not scrollable\"; earlier \"steps area still too small ... showing just 4 rows\" (a 466 px view on a 1000 px window; the window-tall fix #1077 was closed as superseded by this layout)",
     "The page is exactly the window height and never scrolls; the side column, the steps view and the task panel scroll inside themselves; the steps view takes all the height the header and toolbar leave",
     "A browser test at 1440x900 and 1000 px tall: no page scroll, the steps view fills to the bottom; axe; phone width keeps one scrolling column",
-    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
+    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [

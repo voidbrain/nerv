@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "test/dashboard-live-views.test.mjs: a <table> with caption, <th scope=col> and <th scope=row>, one row for the service sample (RSS, heap, loop delay, polls) and one per link; empty states keep a single readable row; the warning state is text as well as colour",
-    "Units in the header or cell (MB, ms, bytes shown as KB/MB when large), not-applicable cells show a dash with an accessible name"
+    "Units in the header or cell (MB, ms, bytes shown as KB/MB when large), not-applicable cells show a dash with an accessible name",
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "dependsOn": [],
   "resources": [
