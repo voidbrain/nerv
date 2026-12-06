@@ -4,7 +4,7 @@
   "parent": "F-169",
   "title": "The search box shows only on the tabs it acts on",
   "goal": "No control that does nothing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"is search useful in summary?\": no: it filters Steps (and Your turn); in Charts and Summary it does nothing",
     "The search box and its scope chips show on Steps and Your turn only; a query is kept when the owner comes back; or, if the owner prefers, Summary filters its projects by the query (decide in the PR, cheap to change)",
