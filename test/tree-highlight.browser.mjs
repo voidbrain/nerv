@@ -67,12 +67,12 @@ test('tree rows highlight like the graph: needed, waits, the chosen switch', { t
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
-        await until(`!!document.querySelector('[data-testid="wg-hl-chain"]')`, 30000);
+        await until(`!!document.querySelector('[data-testid="wg-hl-chain"] button')`, 30000);
       };
       const lit = (id) => `${card(id)}.classList.contains('lineage')`;
       const dim = (id) => `${card(id)}.classList.contains('dim')`;
       await open();
-      await evaluate(`document.querySelector('[data-testid="wg-view-tree"]').click()`);
+      await evaluate(`document.querySelector('[data-testid="wg-view-tree"] button').click()`);
       await until(`!!document.querySelector('[data-testid="wg-tree"]')`, 10000);
       const goal = await evaluate(`!!document.querySelector('[data-testid="wg-tree-goal"]')`);
       if (goal)
@@ -86,7 +86,7 @@ test('tree rows highlight like the graph: needed, waits, the chosen switch', { t
       );
       // The switch is reachable from the Tree view; Chain by default.
       assert.equal(
-        await evaluate(`document.querySelector('[data-testid="wg-hl-chain"]').getAttribute('aria-pressed')`),
+        await evaluate(`document.querySelector('[data-testid="wg-hl-chain"] button').getAttribute('aria-pressed')`),
         'true',
       );
 
@@ -101,7 +101,7 @@ test('tree rows highlight like the graph: needed, waits, the chosen switch', { t
       await until(`${tag('alpha:F-001-T01')} === ''`, 5000);
 
       // Area, by keyboard focus: the docs row lights alone; the core rows dim.
-      await evaluate(`document.querySelector('[data-testid="wg-hl-area"]').click()`);
+      await evaluate(`document.querySelector('[data-testid="wg-hl-area"] button').click()`);
       await evaluate(`${card('alpha:F-001-T03')}.focus()`);
       await until(dim('alpha:F-001-T01'), 5000);
       assert.equal(await evaluate(dim('alpha:F-001-T02')), true);

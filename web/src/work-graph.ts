@@ -64,7 +64,7 @@ import {
   toVerify,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { BxDisclosure } from '@voidbrain/bricks/components';
+import { BxDisclosure, BxIconButton } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
@@ -150,90 +150,103 @@ function readLines(): { dependency: boolean; flow: boolean } {
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxDisclosure, NgTemplateOutlet],
+  imports: [StepNote, BxDisclosure, BxIconButton, NgTemplateOutlet],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
       } @else {
-      <div class="wg-bar">
-        <div class="wg-group" role="group" [attr.aria-label]="t().wgViewMode">
-          <button
-            type="button"
-            class="wg-btn"
-            data-testid="wg-view-graph"
-            [class.active]="mode() === 'graph'"
-            [attr.aria-pressed]="mode() === 'graph'"
-            (click)="graphMode.set('graph')"
-          >
-            {{ t().wgViewGraph }}
-          </button>
-          <button
-            type="button"
-            class="wg-btn"
-            data-testid="wg-view-tree"
-            [class.active]="mode() === 'tree'"
-            [attr.aria-pressed]="mode() === 'tree'"
-            (click)="graphMode.set('tree')"
-          >
-            {{ t().wgViewTree }}
-          </button>
-        </div>
-        <div class="wg-group" role="group" [attr.aria-label]="t().wgViews">
-          <button type="button" class="wg-btn" data-testid="wg-collapse-all" (click)="collapseAll()">
-            {{ t().wgCollapseAll }}
-          </button>
-          <button type="button" class="wg-btn" data-testid="wg-expand-all" (click)="setViews({ expanded: true })">
-            {{ t().wgExpandAll }}
-          </button>
-          <button
-            type="button"
-            class="wg-btn"
-            role="switch"
-            data-testid="wg-show-done"
-            [attr.aria-checked]="views().showDone"
-            [class.active]="views().showDone"
-            (click)="setViews({ showDone: !views().showDone })"
-          >
-            {{ t().wgShowDone }}
-          </button>
-          <button
-            type="button"
-            class="wg-btn"
-            role="switch"
-            data-testid="wg-hide-verify"
-            [attr.aria-checked]="hideVerify()"
-            [class.active]="hideVerify()"
-            (click)="toggleHideVerify()"
-          >
-            {{ t().wgHideVerify }}
-          </button>
-        </div>
-        <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
-          @for (k of highlightModes; track k) {
-            <button
-              type="button"
-              class="wg-btn"
-              [attr.data-testid]="'wg-hl-' + k"
-              [class.active]="highlight() === k"
-              [attr.aria-pressed]="highlight() === k"
-              (click)="setHighlight(k)"
-            >
-              {{ k === 'area' ? t().wgHighlightArea : k === 'record' ? t().wgHighlightRecord : t().wgHighlightChain }}
-            </button>
+      <div class="wg-bar" data-testid="wg-bar">
+        <span class="wg-group" role="group" [attr.aria-label]="t().wgLayout">
+          @for (v of viewPicks; track v.id) {
+            <bx-icon-button
+              #pick
+              kind="toggle"
+              size="sm"
+              [attr.data-testid]="v.testid"
+              [icon]="v.icon"
+              [label]="v.label()"
+              [on]="viewOn(v.id)"
+              (pressed)="pickView(v.id); pick.on.set(viewOn(v.id))"
+            />
           }
         </span>
+        <span class="wg-group" role="group" [attr.aria-label]="t().wgViews">
+          <bx-icon-button size="sm" data-testid="wg-collapse-all" icon="collapse-all" [label]="t().wgCollapseAll" (pressed)="collapseAll()" />
+          <bx-icon-button size="sm" data-testid="wg-expand-all" icon="expand-all" [label]="t().wgExpandAll" (pressed)="setViews({ expanded: true })" />
+          <bx-icon-button
+            kind="switch"
+            size="sm"
+            data-testid="wg-show-done"
+            icon="show-done"
+            [label]="t().wgShowDone"
+            [on]="views().showDone"
+            (pressed)="setViews({ showDone: !views().showDone })"
+          />
+          <bx-icon-button
+            kind="switch"
+            size="sm"
+            data-testid="wg-hide-verify"
+            icon="hide-to-verify"
+            [label]="t().wgHideVerify"
+            [on]="hideVerify()"
+            (pressed)="toggleHideVerify()"
+          />
+        </span>
+        <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
+          @for (k of highlightModes; track k) {
+            <bx-icon-button
+              #hl
+              kind="toggle"
+              size="sm"
+              [attr.data-testid]="'wg-hl-' + k"
+              [icon]="k"
+              [label]="t().wgHighlight + ': ' + (k === 'area' ? t().wgHighlightArea : k === 'record' ? t().wgHighlightRecord : t().wgHighlightChain)"
+              [on]="highlight() === k"
+              (pressed)="setHighlight(k); hl.on.set(true)"
+            />
+          }
+        </span>
+        <span class="wg-group" role="group" [attr.aria-label]="t().wgLines">
+          <bx-icon-button
+            kind="switch"
+            size="sm"
+            data-testid="wg-lines-deps"
+            icon="dependency-lines"
+            [label]="t().wgLines + ': ' + t().wgLinesDependency"
+            [on]="lines().dependency"
+            [disabled]="!linesUsed()"
+            (pressed)="toggleLines('dependency')"
+          />
+          <bx-icon-button
+            kind="switch"
+            size="sm"
+            data-testid="wg-lines-flow"
+            icon="flow-lines"
+            [label]="t().wgLines + ': ' + t().wgLinesFlow"
+            [on]="lines().flow"
+            [disabled]="!linesUsed() || layoutChoice().kind === 'list'"
+            (pressed)="toggleLines('flow')"
+          />
+        </span>
+        <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
+          @let c = counts();
+          <span>{{ countText(t().wgCountAll, c.total) }}</span>
+          @if (c.shown.steps !== c.total.steps || c.shown.hours !== c.total.hours || c.shown.verify !== c.total.verify) {
+            <span>{{ countText(t().wgCountShown, c.shown) }}</span>
+          }
+          @if (c.selected; as sel) {
+            <span>{{ countText(t().wgCountSelected, sel) }}</span>
+          }
+        </p>
+        <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
+          <bx-icon-button size="sm" data-testid="wg-zoom-out" icon="minus" [label]="t().wgZoomOut" [disabled]="!zoomUsed()" (pressed)="zoomBy(-1)" />
+          <button type="button" class="wg-btn" data-testid="wg-zoom-reset" [attr.aria-label]="t().wgZoomReset" [attr.aria-disabled]="!zoomUsed() || null" (click)="zoomUsed() && zoom.set(1)">
+            {{ zoomPercent() }}
+          </button>
+          <bx-icon-button size="sm" data-testid="wg-zoom-in" icon="plus" [label]="t().wgZoomIn" [disabled]="!zoomUsed()" (pressed)="zoomBy(1)" />
+        </span>
       </div>
-      <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
-        @let c = counts();
-        <span>{{ countText(t().wgCountAll, c.total) }}</span>
-        @if (c.shown.steps !== c.total.steps || c.shown.hours !== c.total.hours || c.shown.verify !== c.total.verify) {
-          <span>{{ countText(t().wgCountShown, c.shown) }}</span>
-        }
-        @if (c.selected; as sel) {
-          <span>{{ countText(t().wgCountSelected, sel) }}</span>
-        }
-      </p>
       }
 
       <div
@@ -408,21 +421,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
             {{ blockText(t().wgStackBefore, b) }}
           </button>
         }
+          @if (layoutChoice().kind === 'treemap' || layoutChoice().kind === 'matrix') {
           <div class="wg-legend" data-testid="wg-legend">
-            <span class="wg-group" role="group" [attr.aria-label]="t().wgLayout">
-              @for (k of layoutKinds; track k) {
-                <button
-                  type="button"
-                  class="wg-btn"
-                  [attr.data-testid]="'wg-layout-' + k"
-                  [class.active]="layoutChoice().kind === k"
-                  [attr.aria-pressed]="layoutChoice().kind === k"
-                  (click)="setLayout({ kind: k })"
-                >
-                  {{ layoutWord(k) }}
-                </button>
-              }
-            </span>
             @if (layoutChoice().kind === 'treemap') {
               <nav class="wg-group wg-crumbs" [attr.aria-label]="t().wgTreemapPath">
                 <button
@@ -478,48 +478,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 </select>
               </label>
             }
-            @if (layoutChoice().kind !== 'treemap') {
-            <span class="wg-group" role="group" [attr.aria-label]="t().wgLines">
-            <button
-              type="button"
-              role="switch"
-              class="wg-btn"
-              data-testid="wg-lines-deps"
-              [attr.aria-checked]="lines().dependency"
-              [class.active]="lines().dependency"
-              (click)="toggleLines('dependency')"
-            >
-              <span class="wg-line-key dependency" aria-hidden="true"></span> {{ t().wgLinesDependency }}
-            </button>
-            @if (layoutChoice().kind !== 'list') {
-            <button
-              type="button"
-              role="switch"
-              class="wg-btn"
-              data-testid="wg-lines-flow"
-              [attr.aria-checked]="lines().flow"
-              [class.active]="lines().flow"
-              (click)="toggleLines('flow')"
-            >
-              <span class="wg-line-key flow" aria-hidden="true"></span> {{ t().wgLinesFlow }}
-            </button>
-            }
-            </span>
-            }
-            @if (layoutChoice().kind !== 'treemap') {
-            <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
-              <button type="button" class="wg-btn wg-zoom-step" data-sign="−" data-testid="wg-zoom-out" (click)="zoomBy(-1)">
-                <span class="wg-sr">{{ t().wgZoomOut }}</span>
-              </button>
-              <button type="button" class="wg-btn" data-testid="wg-zoom-reset" [attr.aria-label]="t().wgZoomReset" (click)="zoom.set(1)">
-                {{ zoomPercent() }}
-              </button>
-              <button type="button" class="wg-btn wg-zoom-step" data-sign="+" data-testid="wg-zoom-in" (click)="zoomBy(1)">
-                <span class="wg-sr">{{ t().wgZoomIn }}</span>
-              </button>
-            </span>
-            }
           </div>
+          }
           <div #wrap class="wg-canvas-wrap" data-testid="wg-svg-wrap">
             <div class="wg-zoom-box" [style.width.px]="layout().width * zoom()" [style.height.px]="layout().height * zoom()">
             <div
@@ -940,8 +900,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-root {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 10px;
-      margin-top: 8px;
+      gap: 8px;
+      margin-top: 4px;
     }
     /* On a wide screen a filling view takes all the height its host is given and scrolls inside itself. */
     @media (min-width: 641px) {
@@ -964,19 +924,26 @@ function readLines(): { dependency: boolean; flow: boolean } {
         min-height: 0;
       }
     }
+    /* F-164-T70: one line of Bricks icon buttons on the workspace tokens, the counters, then the zoom at the end. */
     .wg-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
+      gap: 6px 12px;
       font-size: 12px;
+      --bx-text: var(--text);
+      --bx-border: var(--border);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-surface-raised: var(--panel2);
     }
-    /* The counter line under the toolbar: total, shown (when filtered), selected; muted text, no boxes. */
+    /* The counters on the toolbar line: total, shown (when filtered), selected; muted text, no boxes. */
     .wg-counts {
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
-      margin: 6px 0 0;
+      margin: 0;
+      min-width: 0;
       font-size: 12px;
       color: var(--muted);
     }
@@ -1226,22 +1193,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
       gap: 6px;
       margin-bottom: 6px;
     }
-    .wg-line-key {
-      display: inline-block;
-      width: 22px;
-      vertical-align: middle;
-      border-top: 2px solid var(--border);
-    }
-    .wg-line-key.flow {
-      border-top: 2px dashed var(--muted);
-    }
-    .wg-zoom-step::before {
-      content: attr(data-sign);
-    }
     .wg-zoom {
       display: inline-flex;
+      align-items: center;
       gap: 2px;
       margin-inline-start: auto;
+    }
+    .wg-zoom .wg-btn[aria-disabled='true'] {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
     .wg-svg {
       position: absolute;
@@ -2084,7 +2044,25 @@ export class WorkGraphView {
   });
   /** F-164-T29: Tree, Kanban or Treemap and Kanban's rows and columns, remembered on this device. F-164-T54: Kanban
    * was Matrix; its stored kind stays 'matrix', so a remembered choice is kept. */
-  protected readonly layoutKinds = ['tree', 'matrix', 'treemap', 'list'] as const;
+  /** F-164-T70: one view picker: Graph (the situation tree), Tree (the text tree), Kanban, Treemap and List. */
+  protected readonly viewPicks = [
+    { id: 'graph', icon: 'graph', testid: 'wg-view-graph', label: () => this.t().wgViewGraph },
+    { id: 'tree', icon: 'tree', testid: 'wg-view-tree', label: () => this.t().wgViewTree },
+    { id: 'matrix', icon: 'kanban', testid: 'wg-layout-matrix', label: () => this.t().wgLayoutKanban },
+    { id: 'treemap', icon: 'treemap', testid: 'wg-layout-treemap', label: () => this.t().wgLayoutTreemap },
+    { id: 'list', icon: 'list', testid: 'wg-layout-list', label: () => this.t().wgLayoutList },
+  ] as const;
+  protected viewOn(id: (typeof this.viewPicks)[number]['id']): boolean {
+    if (id === 'tree') return this.mode() === 'tree';
+    return this.mode() === 'graph' && this.layoutChoice().kind === (id === 'graph' ? 'tree' : id);
+  }
+  protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
+    this.graphMode.set(id === 'tree' ? 'tree' : 'graph');
+    if (id !== 'tree') this.setLayout({ kind: id === 'graph' ? 'tree' : id });
+  }
+  /** F-164-T70: lines and zoom belong to the card views; elsewhere their buttons stay, disabled. */
+  protected readonly linesUsed = computed(() => this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap');
+  protected readonly zoomUsed = this.linesUsed;
   protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
@@ -2865,12 +2843,6 @@ export class WorkGraphView {
     const value = (ev.target as HTMLSelectElement).value;
     if (which === 'rows' && (value === 'area' || value === 'project')) this.setLayout({ rows: value });
     if (which === 'cols' && (value === 'state' || value === 'kanban')) this.setLayout({ cols: value });
-  }
-
-  protected layoutWord(kind: LayoutChoice['kind']): string {
-    const t = this.t();
-    if (kind === 'list') return t.wgLayoutList;
-    return kind === 'matrix' ? t.wgLayoutKanban : kind === 'treemap' ? t.wgLayoutTreemap : t.wgLayoutTree;
   }
 
   /** A treemap group shows its name only where the layout left it a label strip. */

@@ -67,8 +67,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-graph"]'));
-          await until(`!!document.querySelector('[data-testid="wg-layout-matrix"]')`, 30000);
-          await evaluate(click('[data-testid="wg-layout-matrix"]'));
+          await until(`!!document.querySelector('[data-testid="wg-layout-matrix"] button')`, 30000);
+          await evaluate(click('[data-testid="wg-layout-matrix"] button'));
           await until(`!!document.querySelector('[data-testid="wg-matrix-cols"]')`, 10000);
           await evaluate(
             `(() => { const s = document.querySelector('[data-testid="wg-matrix-cols"]'); s.value = 'state'; s.dispatchEvent(new Event('change')); })()`,

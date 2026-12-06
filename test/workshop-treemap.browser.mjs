@@ -85,13 +85,18 @@ for (const [language, words] of /** @type {const} */ ([
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!document.querySelector('[data-testid="wg-layout-treemap"]')`, 30000);
-          await evaluate(`document.querySelector('[data-testid="wg-layout-treemap"]').click()`);
+          await until(`!!document.querySelector('[data-testid="wg-layout-treemap"] button')`, 30000);
+          await evaluate(`document.querySelector('[data-testid="wg-layout-treemap"] button').click()`);
 
           // Projects first: two boxes, each a button that names itself; no steps, no zoom.
           await until(`${heads('project')}.length === 2`, 10000);
           assert.equal(await evaluate(`document.querySelectorAll('.wg-node').length`), 0);
-          assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-zoom-in"]')`), false, 'zoom is off');
+          // F-164-T70 (requirement changed: zoom was removed here): zoom stays in place, disabled.
+          assert.equal(
+            await evaluate(`document.querySelector('[data-testid="wg-zoom-in"] button').getAttribute('aria-disabled')`),
+            'true',
+            'zoom is off',
+          );
           assert.deepEqual(await evaluate(`${heads('project')}.map((h) => [h.tagName, h.getAttribute('title')])`), [
             ['BUTTON', 'Alpha'],
             ['BUTTON', 'Beta'],

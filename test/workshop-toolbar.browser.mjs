@@ -29,7 +29,6 @@ const CONTROLS = [
   'wg-lines-deps',
   'wg-lines-flow',
   'wg-zoom-out',
-  'wg-zoom-reset',
   'wg-zoom-in',
 ];
 const NAMES = {
@@ -109,7 +108,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
             assert.ok(b, `${id} is a Bricks icon button`);
             assert.ok(b[0], `${id} has a name`);
-            if (!id.startsWith('wg-zoom')) assert.equal(b[1], '', `${id} shows no text`);
+            assert.equal(b[1], '', `${id} shows no text`);
           }
           for (const [id, name] of Object.entries(NAMES[language]))
             assert.equal(await evaluate(`${button(id)}.getAttribute('aria-label')`), name, id);
