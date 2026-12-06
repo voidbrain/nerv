@@ -9,7 +9,8 @@
     "Owner 2026-12-04 in chat: \"why is nerv:B-099-T02 selected even if no hover? is it its Available · critical state?\"",
     "Failing browser test first (test/work-graph.browser.mjs): with nothing focused or selected, a critical-path card has the same frame as any card",
     "Assumption (cheap to change): critical is said by the card's words and the thicker line, with no frame of its own",
-    "Built 2026-12-04: the critical card frame is removed; the tree's critical cards keep their own mark"
+    "Built 2026-12-04: the critical card frame is removed; the tree's critical cards keep their own mark",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "web/src/work-graph.ts",

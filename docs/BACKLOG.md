@@ -2629,7 +2629,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164) |
+| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164); [#1185](https://github.com/voidbrain/nerv/pull/1185) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
