@@ -1,8 +1,8 @@
 // F-164-T40: each area's colour, the same token the cards' leading edge uses, shared by the cards and the areas
 // panel's legend: the theme's area tokens in turn, in the order the areas first appear in the queue. Neutral data.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
-import { AREA_TOKENS, areaTokens } from '../src/workshop-cards.ts';
+import { describe, it } from 'node:test';
+import { AREA_TOKENS, areaTokens, projectTokens } from '../src/workshop-cards.ts';
 
 it('gives each area a token in the order the areas first appear in the queue', () => {
   const nodes = [
@@ -27,4 +27,13 @@ it('gives each area a token in the order the areas first appear in the queue', (
     AREA_TOKENS[0],
     'in turn',
   );
+});
+
+describe('F-164-T85 one colour per project', () => {
+  it('keeps NERV purple wherever it is listed; the others take the other tokens in turn', () => {
+    const colours = projectTokens([{ id: 'alpha' }, { id: 'nerv' }, { id: 'beta' }]);
+    assert.equal(colours.get('nerv'), '--eva01');
+    assert.deepEqual([colours.get('alpha'), colours.get('beta')], ['--eva00', '--eva02']);
+    assert.equal(projectTokens([{ id: 'nerv' }]).get('nerv'), '--eva01');
+  });
 });

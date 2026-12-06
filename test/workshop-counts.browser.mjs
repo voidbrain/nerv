@@ -114,7 +114,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(lighter, 0, 'no counter is a light box on the dark page');
 
           // A filter: hiding the steps to verify leaves the open work as it was, now shown apart from the total.
-          await evaluate(`document.querySelector('[data-testid="wg-hide-verify"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="wg-hide-verify"] button').click()`);
           await until(`(${line}).includes(${JSON.stringify(w.shown)})`, 5000);
           assert.equal(await verifyCount(), 1, 'to verify only in the total');
 

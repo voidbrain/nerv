@@ -108,6 +108,18 @@ export function depStatus(node: { state: string; status?: string; ownerKind: str
 /** F-164-T40: the theme tokens the areas take in turn (the cards' leading edge and the areas panel's legend). */
 export const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'] as const;
 
+/**
+ * F-164-T85: each project's colour token, kept here for every per-project view: a known project keeps its own (NERV
+ * purple, owner 2026-12-06: "i feel nerv is purple or orange"; orange is the interface accent, so it would read as
+ * selected); the others take the rest of the area tokens in turn, in the order the index lists the projects.
+ */
+export const PROJECT_TOKENS: Readonly<Record<string, string>> = { nerv: '--eva01' };
+export function projectTokens(repos: readonly { id: string }[]): Map<string, string> {
+  const free = AREA_TOKENS.filter((t) => !Object.values(PROJECT_TOKENS).includes(t));
+  let next = 0;
+  return new Map(repos.map((r) => [r.id, PROJECT_TOKENS[r.id] ?? free[next++ % free.length]!]));
+}
+
 /** F-164-T40: each area's token, in the order the areas first appear in the queue (`order`, node IDs). */
 export function areaTokens(
   order: readonly string[],
