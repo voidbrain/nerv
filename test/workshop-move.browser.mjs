@@ -119,10 +119,9 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(click('[data-testid="wg-panel-close"]'));
         // Commit positions waits on the owner's Orange card.
         await evaluate(click('[data-testid="wg-pos-bar-commit"]'));
-        await until(
-          `(document.querySelector('[data-testid="wg-pos-bar"]')?.textContent ?? '').length > 0 && !document.querySelector('[data-testid="wg-pos-bar-commit"]')`,
-          30000,
-        );
+        // The bar hides Commit while it saves, before the card exists: wait for the card itself.
+        for (let i = 0; i < 300 && !store.ledger.pendingApprovals().length; i++)
+          await new Promise((done) => setTimeout(done, 100));
         assert.equal(store.ledger.pendingApprovals().length, 1, 'the commit waits on an approval card');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
