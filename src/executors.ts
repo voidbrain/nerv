@@ -140,6 +140,8 @@ export const builtinTools: Tool[] = [
   { name: 'sorties.explain', effect: 'read' },
   { name: 'approvals.list', effect: 'read' },
   { name: 'agency.status', effect: 'read' },
+  // F-171-T04: the agenda of the day; the service reads it from the live index and passes it with the action.
+  { name: 'work.agenda', effect: 'read' },
   // F-113-T02: one subject's full tool docs for the planner; reads the static catalogue only.
   { name: 'tools.read', effect: 'read' },
   // Only the brief and Instrumentality schedules: local, reversible by setting the previous values back.
@@ -284,6 +286,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'sorties.explain': 'agency',
   'approvals.list': 'agency',
   'agency.status': 'agency',
+  'work.agenda': 'agency',
   'tools.read': 'agency',
   'settings.schedule': 'agency',
   'kaji.run': 'agency',
@@ -498,6 +501,13 @@ const rawToolDocs: ToolDoc[] = [
     about:
       "Reads this base's health (state, degraded reasons, model routes and pending reminders) and the status of all enrolled NERV bases (id, name, whether it is this base or the main base, online or offline, last seen, health state and reasons, and channel).",
     args: '{"base"?: base id or name}',
+  },
+  {
+    name: 'work.agenda',
+    effect: 'read',
+    about:
+      "Reads the owner's agenda of the day across the projects: the owner's to-dos (owner steps whose turn it is, with hours and the text to paste), what landed today (steps closed or implemented, PRs merged per project), what is in progress (running coding jobs, steps with an open PR) and the next step of each project. Name a project by its label.",
+    args: 'none, {}',
   },
   {
     name: 'tools.read',
@@ -720,6 +730,10 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
   'sorties.explain': { kind: 'object', required: {} },
   'approvals.list': { kind: 'object', required: { approvals: 'array', questions: 'array' } },
   'agency.status': { kind: 'object', required: { health: 'object' } },
+  'work.agenda': {
+    kind: 'object',
+    required: { day: 'string', todo: 'array', done: 'array', running: 'array', inReview: 'array', next: 'array' },
+  },
   'tools.read': { kind: 'object', required: { subject: 'string', tools: 'array' } },
   'lists.show': { kind: 'object', required: {} },
   'gmail.search': { kind: 'object', required: { tainted: 'boolean', query: 'string', messages: 'array' } },
@@ -902,6 +916,8 @@ export interface ExecuteContext {
   sortieId?: string;
   tainted?: boolean;
   agency?: AgencySnapshot;
+  /** F-171-T04: the agenda the service read for work.agenda (GET /api/agenda's answer). */
+  agenda?: unknown;
   ownerApproved?: boolean;
 }
 export function hasExecutor(tool: string): boolean {
@@ -1017,6 +1033,10 @@ function executeRaw(
           ...(d.returns ? { returns: d.returns } : {}),
         })),
       };
+    }
+    case 'work.agenda': {
+      only(args, []);
+      return agendaResult(context.agenda);
     }
     case 'agency.status': {
       only(args, ['base']);
@@ -1688,4 +1708,25 @@ function executeRaw(
     default:
       throw new Error('No executor for this tool.');
   }
+}
+
+/** F-171-T04: the agenda for Misato, its projects by label; why not, when the service could not read it. */
+function agendaResult(view: unknown): unknown {
+  const v = view as
+    | { state: 'ready'; agenda: Record<string, unknown>; repos?: { id: string; label: string }[]; commands?: string[] }
+    | { state: string; reason?: string; commands?: string[] }
+    | undefined;
+  if (!v || typeof v !== 'object') throw new Error('The agenda is not available here.');
+  if (v.state !== 'ready' || !('agenda' in v))
+    throw new Error(
+      `The agenda cannot be read now: ${('reason' in v && v.reason) || v.commands?.join(', ') || v.state}`.slice(
+        0,
+        300,
+      ),
+    );
+  return {
+    ...v.agenda,
+    projects: (v.repos ?? []).map((r) => ({ id: r.id, label: r.label })),
+    ...(v.commands?.length ? { toEnable: v.commands } : {}),
+  };
 }
