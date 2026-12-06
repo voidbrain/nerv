@@ -157,7 +157,7 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
 
         // The List layout: the one line after a waiting row's title, where it fits; none on a step that waits on nothing.
-        await evaluate(`document.querySelector('[data-testid="wg-layout-list"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-layout-list"] button').click()`);
         await until(`!!document.querySelector('[data-testid="wg-row-recap"]')`, 10000);
         assert.deepEqual(await evaluate(all('[data-testid="wg-row-recap"]')), [`· ${line}`]);
         assert.deepEqual(errors, [], 'no page errors');

@@ -66,16 +66,16 @@ test('the highlight switch: chain, area or record, remembered', { timeout: 18000
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
-        await until(`!!document.querySelector('[data-testid="wg-hl-chain"]')`, 30000);
+        await until(`!!document.querySelector('[data-testid="wg-hl-chain"] button')`, 30000);
       };
       const lit = (id) => `${card(id)}.classList.contains('lineage')`;
-      const pressed = (k) => `document.querySelector('[data-testid="wg-hl-${k}"]').getAttribute('aria-pressed')`;
+      const pressed = (k) => `document.querySelector('[data-testid="wg-hl-${k}"] button').getAttribute('aria-pressed')`;
       await open();
-      await evaluate(`document.querySelector('[data-testid="wg-layout-tree"]').click()`);
+      await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
       assert.equal(await evaluate(pressed('chain')), 'true');
 
       // Area: hovering a core step lights the other core steps, not the docs one; no needed or waits tags.
-      await evaluate(`document.querySelector('[data-testid="wg-hl-area"]').click()`);
+      await evaluate(`document.querySelector('[data-testid="wg-hl-area"] button').click()`);
       await evaluate(`${card('alpha:F-001-T01')}.dispatchEvent(new MouseEvent('mouseenter'))`);
       await until(lit('alpha:F-002-T01'), 5000);
       assert.equal(await evaluate(lit('alpha:F-001-T02')), true);
@@ -86,7 +86,7 @@ test('the highlight switch: chain, area or record, remembered', { timeout: 18000
       await evaluate(`${card('alpha:F-001-T01')}.dispatchEvent(new MouseEvent('mouseleave'))`);
 
       // Record: keyboard focus lights the other steps of F-001, not F-002.
-      await evaluate(`document.querySelector('[data-testid="wg-hl-record"]').click()`);
+      await evaluate(`document.querySelector('[data-testid="wg-hl-record"] button').click()`);
       await evaluate(`${card('alpha:F-001-T01')}.focus()`);
       await until(lit('alpha:F-001-T03'), 5000);
       assert.equal(await evaluate(lit('alpha:F-002-T01')), false);

@@ -358,10 +358,10 @@ test(
         // F-164: done steps are hidden by default; Show done (kept server-side, shared between devices) shows them.
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 3`, 30000);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-show-done"]').getAttribute('aria-checked')`),
+          await evaluate(`document.querySelector('[data-testid="wg-show-done"] button').getAttribute('aria-checked')`),
           'false',
         );
-        await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-show-done"] button').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
         // The switch changes the view at once; the service stores it when the PUT lands.
         for (let i = 0; i < 100 && !store.workshopViews().get().showDone; i++)
@@ -402,19 +402,21 @@ test(
         const lines = `document.querySelector('[data-testid="wg-stage"]').dataset.lines`;
         assert.match(await evaluate(lines), /^[1-9]\d* dependency · 3 flow$/);
         assert.match(
-          await evaluate(`document.querySelector('[data-testid="wg-legend"]').innerText`),
+          await evaluate(
+            `['wg-lines-deps', 'wg-lines-flow'].map((id) => document.querySelector('[data-testid="' + id + '"] button').getAttribute('aria-label')).join(' ')`,
+          ),
           /Dependency[\s\S]*Flow/,
         );
-        await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-lines-flow"] button').click()`);
         await until(`/· 0 flow$/.test(${lines})`, 5000);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').getAttribute('aria-checked')`),
+          await evaluate(`document.querySelector('[data-testid="wg-lines-flow"] button').getAttribute('aria-checked')`),
           'false',
         );
-        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
         await until(`${lines} === '0 dependency · 0 flow'`, 5000);
-        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
-        await evaluate(`document.querySelector('[data-testid="wg-lines-flow"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-lines-flow"] button').click()`);
         await until(`/· 3 flow$/.test(${lines})`, 5000);
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').focus()`);
         await evaluate(
@@ -425,7 +427,7 @@ test(
           `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`,
         );
         assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
-        await evaluate(`document.querySelector('[data-testid="wg-zoom-in"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-zoom-in"] button').click()`);
         await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1.25)'`, 5000);
         await evaluate(`document.querySelector('[data-testid="wg-zoom-reset"]').click()`);
         await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1)'`, 5000);
@@ -601,10 +603,10 @@ test(
           evaluate(
             `[...document.querySelectorAll('.wg-tree-row')].map(li => li.textContent.replace(/\\s+/g, ' ').trim().split(' · ')[0])`,
           );
-        await evaluate(`document.querySelector('[data-testid="wg-view-tree"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-view-tree"] button').click()`);
         await until(`!!document.querySelector('[data-testid="wg-tree"]')`, 5000);
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-view-tree"]').getAttribute('aria-pressed')`),
+          await evaluate(`document.querySelector('[data-testid="wg-view-tree"] button').getAttribute('aria-pressed')`),
           'true',
         );
         assert.equal(await evaluate(`document.querySelector('[data-testid="wg-tree-goal"]').value`), 'beta:F-002-T01');
@@ -650,7 +652,7 @@ test(
         await evaluate(`document.querySelector('.wg-tree-card').click()`);
         await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 5000);
         await closePanel();
-        await evaluate(`document.querySelector('[data-testid="wg-view-graph"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
         await until(`!!document.querySelector('[data-testid="wg-svg-wrap"]')`, 5000);
 
         // Reduced motion removes node transitions.
@@ -870,15 +872,15 @@ test(
           `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${SELECT.lang}]; s.value = 'it'; s.dispatchEvent(new Event('change')); })()`,
         );
         await until(
-          `document.querySelector('[data-testid="wg-show-done"]')?.textContent.trim() === 'Mostra fatti'`,
+          `document.querySelector('[data-testid="wg-show-done"] button')?.getAttribute('aria-label') === 'Mostra fatti'`,
           5000,
         );
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-collapse-all"]').textContent.trim()`),
+          await evaluate(`document.querySelector('[data-testid="wg-collapse-all"] button').getAttribute('aria-label')`),
           'Comprimi tutto',
         );
         assert.equal(
-          await evaluate(`document.querySelector('[data-testid="wg-expand-all"]').textContent.trim()`),
+          await evaluate(`document.querySelector('[data-testid="wg-expand-all"] button').getAttribute('aria-label')`),
           'Espandi tutto',
         );
         assert.match(
@@ -888,13 +890,16 @@ test(
         await evaluate(
           `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${SELECT.lang}]; s.value = 'en'; s.dispatchEvent(new Event('change')); })()`,
         );
-        await until(`document.querySelector('[data-testid="wg-show-done"]')?.textContent.trim() === 'Show done'`, 5000);
+        await until(
+          `document.querySelector('[data-testid="wg-show-done"] button')?.getAttribute('aria-label') === 'Show done'`,
+          5000,
+        );
         assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-stack"]').textContent`),
           /^\s*\+ \d+ more · [\d.]+ h\s*$/,
         );
-        await evaluate(`document.querySelector('[data-testid="wg-expand-all"]').click()`);
-        await evaluate(`document.querySelector('[data-testid="wg-show-done"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-expand-all"] button').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-show-done"] button').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === ${BIG_NODE_COUNT}`, 60000);
         assert.equal(await evaluate(`document.querySelectorAll('nerv-work-graph .wg-node').length`), BIG_NODE_COUNT);
         assert.equal(
