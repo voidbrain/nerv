@@ -855,8 +855,9 @@ function renderDetail(s) {
   const box = document.getElementById("detail");
   if (!s) { box.innerHTML = "<div class='muted'>No sortie selected. Pick one in Sorties, or ask Misato below to start one.</div>"; document.getElementById("detail-sub").textContent = ""; return; }
   document.getElementById("detail-sub").textContent = "pilot " + s.pilot + " · " + pilotStage(s.pilot) + " stage · editable by you";
-  const plan = "<div class='plan'><div class='small muted' style='margin-bottom:4px'>PLAN (Misato proposes one action at a time)</div><ol>" + s.actions.map((a, i) =>
-    "<li><span class='ix'>" + (i + 1) + "</span><span><b>" + esc(a.tool) + "</b><br/><span class='tiny muted'>" + esc(JSON.stringify(a.args)) + "</span></span><span>" + actionBadge(a) + (a.durationMs != null ? " <span class='tiny muted'>· " + formatDurationMs(a.durationMs) + "</span>" : "") + "</span></li>").join("") + "</ol>" +
+  const actionRows = s.actions.map((a, i) => ({ id:a.id, html:
+    "<li><span class='ix'>" + (i + 1) + "</span><span><b>" + esc(a.tool) + "</b><br/><span class='tiny muted'>" + esc(JSON.stringify(a.args)) + "</span></span><span>" + actionBadge(a) + (a.durationMs != null ? " <span class='tiny muted'>· " + formatDurationMs(a.durationMs) + "</span>" : "") + "</span></li>" }));
+  const plan = "<div class='plan'><div class='small muted' style='margin-bottom:4px'>PLAN (Misato proposes one action at a time)</div><ol>" + withRounds(actionRows, s.rounds).join("") + "</ol>" +
     "<div class='row' style='margin-top:6px'><button class='btn sm danger' data-spear='" + s.id + "'>Spear this sortie</button><span class='tiny muted'>battery $" + s.spent.toFixed(3) + " / $" + s.battery.toFixed(2) + "</span></div></div>";
   const a = s.actions[Math.min(s.current, s.actions.length - 1)]; const b = a && a.ballot;
   const advice = s.advisor ? "<div class='tiny muted' style='margin-bottom:4px'>Advised by " + esc(s.advisor) + " before Misato planned (advice only, no vote)</div>" : "";
@@ -870,6 +871,19 @@ function renderDetail(s) {
     "<div class='tiny muted' style='margin-top:2px'>" + esc(syncFormula(b)) + "</div>" +
     "<div class='verdicts'>" + b.verdicts.map(v => { const tag = v.seat.startsWith("extra:") ? (v.shadow ? " (peer · shadow)" : " (peer · veto-only)") : (v.shadow ? " (shadow)" : ""); return "<span class='vchip " + v.vote + (v.shadow ? " shadow" : "") + "'>" + esc(seatName(v.seat) + tag) + ": " + esc(v.reason) + (v.durationMs != null ? " · " + formatDurationMs(v.durationMs) : "") + "</span>"; }).join("") + "</div></div>";
   box.innerHTML = advice + timingsHtml + plan + act;
+}
+// F-129-T02: each model round (who thought, the model when recorded, how long) as a row among the actions, in event
+// order. A round's event is written when its step is recorded, after the action it proposed, so a round that names its
+// action goes just before it; the rounds without one keep their place in the rounds' order (a consult first, a reply last).
+function withRounds(actionRows, rounds) {
+  const html = r => "<li class='round'><span class='ix'></span><span class='tiny muted'>" + (r.role === "consultant" ? "Consultant" : "Misato") + " thinking" + (r.model ? " · " + esc(r.model) : "") + " · " + formatDurationMs(r.durationMs) + "</span><span></span></li>";
+  const pending = [...(rounds || [])]; const out = [];
+  for (const a of actionRows) {
+    const at = pending.findIndex(r => r.actionId === a.id);
+    if (at >= 0) out.push(...pending.splice(0, at + 1).map(html));
+    out.push(a.html);
+  }
+  return out.concat(pending.map(html));
 }
 function actionBadge(a) {
   const m = { planned:"b-muted", proposed:"b-info", waiting:"b-warn", done:"b-ok", rejected:"b-danger", "stood-down":"b-muted", failed:"b-danger" };

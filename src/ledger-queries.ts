@@ -200,13 +200,14 @@ export class LedgerQueries {
       )
       .all(sortieId) as { kind: string; payload: string }[];
     return rows.flatMap((r) => {
-      const p = JSON.parse(r.payload) as { durationMs?: unknown; model?: unknown };
+      const p = JSON.parse(r.payload) as { durationMs?: unknown; model?: unknown; actionId?: unknown };
       if (typeof p.durationMs !== 'number') return [];
       return [
         {
           role: r.kind === 'misato.consult' ? 'consultant' : 'misato',
           ...(typeof p.model === 'string' && p.model ? { model: p.model } : {}),
           durationMs: p.durationMs,
+          ...(typeof p.actionId === 'string' && p.actionId ? { actionId: p.actionId } : {}),
         } as ModelRound,
       ];
     });
