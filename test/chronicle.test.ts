@@ -511,8 +511,7 @@ test('F-151-T07: dashboard chronicle data carries writer and language for Eva en
       day: '2030-01-02',
       milestones: [m('2030-01-02T09:00:00Z', 'base.enrolled', 'Tabgha', 'NERV-02', 'registry:a1b2c3d4')],
     };
-    const voice =
-      '2030-01-02. The installation at Tabgha was brought into the fold [registry:a1b2c3d4]. Noted. Filed.';
+    const voice = '2030-01-02. The installation at Tabgha was brought into the fold [registry:a1b2c3d4]. Noted. Filed.';
     await ensureEvaChronicleDay(store.db, day, async () => voice, 'en', {
       model: 'gemma4:26b',
       now: () => new Date('2030-01-03T03:00:00Z'),
@@ -546,11 +545,16 @@ test('F-151-T07: dashboard chronicle data carries writer and language for Eva en
     const match = dashSrc.match(/function renderChronicle\(\) \{[\s\S]*?\n\}/);
     assert.ok(match, 'renderChronicle exists in dashboard.js');
     const esc = (s: unknown) =>
-      String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+      String(s ?? '').replace(
+        /[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+      );
     const box = { innerHTML: '' };
     const sub = { textContent: '' };
     const state = { chronicle: [...simpleEntries, ...evaEntries, ...unwrittenIt] };
-    const document = { getElementById: (id: string) => (id === 'chronicle' ? box : id === 'chronicle-sub' ? sub : null) };
+    const document = {
+      getElementById: (id: string) => (id === 'chronicle' ? box : id === 'chronicle-sub' ? sub : null),
+    };
     new Function('state', 'document', 'esc', `${match[0]}; renderChronicle();`)(state, document, esc);
     assert.match(box.innerHTML, /gemma4:26b/, 'Eva entry renders model writer label');
     assert.match(box.innerHTML, /template/, 'template Eva entry renders template label');
