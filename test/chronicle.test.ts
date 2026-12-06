@@ -378,24 +378,31 @@ test('F-151-T03: a grounded model reply is returned as written; verifier failure
 test('F-151-T04: Eva entries are stored once per day and language with writer, never auto-regenerated, explicitly rewritable, and separate from Simple across store and CLI', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-chronicle-store-'));
   try {
-    const store = new Store(join(home, 'nerv.db'));
-    const root = createRootKey('pass-t04', '2030-01-01T00:00:00Z');
-    const priv = unlockRootKey(root, 'pass-t04');
-    const reg = new Registry(store.db, root.publicKey);
-    const enrolledAt = new Date(Date.now() - 86_400_000).toISOString();
-    const enrolled = signRecord(
-      {
-        kind: 'enrol',
-        baseId: 'NERV-02',
-        name: 'Tabgha',
-        role: 'satellite',
-        publicKey: pub(),
-        issued: enrolledAt,
-      },
-      priv,
+    const k = createRootKey('correct horse battery');
+    const root = unlockRootKey(k.file, 'correct horse battery');
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        language: 'en',
+        timeZone: 'UTC',
+        models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'm' } },
+        kaji: { root: k.publicKey },
+      }),
     );
+    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
+    const reg = new Registry(store.db, k.publicKey);
+    const enrolledAt = new Date(Date.now() - 86_400_000).toISOString();
+    const enrolled = signRecord(root.privateKey, {
+      kind: 'enrol',
+      serial: 1,
+      baseId: 'NERV-02',
+      name: 'Tabgha',
+      publicKey: pub(),
+      address: '100.64.0.2',
+      issued: enrolledAt,
+    });
     reg.add(enrolled);
-    const grouped = chronicleDays(gatherMilestones(store.db, root.publicKey), 'UTC');
+    const grouped = chronicleDays(gatherMilestones(store.db, k.publicKey), 'UTC');
     assert.equal(grouped.length, 1);
     const day = grouped[0]!;
     const source = day.milestones[0]!.source;
@@ -472,14 +479,6 @@ test('F-151-T04: Eva entries are stored once per day and language with writer, n
     assert.ok(evaRendered.includes('written by gemma4:12b'));
 
     // Join test through the real CLI: Simple stays plain; --eva reads stored entry and writer; --lang it reads Italian.
-    writeFileSync(
-      join(home, 'config.json'),
-      JSON.stringify({
-        language: 'en',
-        timeZone: 'UTC',
-        kaji: { root: root.publicKey },
-      }),
-    );
     store.close();
     const runCli = (args: string[]) => {
       const res = spawnSync(process.execPath, ['src/cli.ts', ...args], {

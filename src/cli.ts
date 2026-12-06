@@ -72,6 +72,8 @@ import {
   chronicleDays,
   composeChronicle,
   composeEvaChronicle,
+  composeEvaChronicleWithStored,
+  ensureEvaChronicleDay,
   gatherMilestones,
   retellChronicleDayWithPilot,
 } from './chronicle.ts';
@@ -465,10 +467,28 @@ try {
         );
         break;
       case 'chronicle': {
-        // F-054: the Simple or Eva chronicle, from recorded milestones only; DAYS limits it to the last N days (default 30).
+        // The Simple or Eva chronicle, from recorded milestones only; DAYS limits it to the last N days (default 30).
         const eva = args.includes('--eva');
         const pilotRetell = args.includes('--pilot');
-        const dayArg = args.find((a) => a !== '--eva' && a !== '--pilot');
+        const langIdx = args.indexOf('--lang');
+        const langFlag = langIdx >= 0 ? args[langIdx + 1] : undefined;
+        if (langIdx >= 0 && langFlag !== 'it' && langFlag !== 'en')
+          throw new Error('Usage: chronicle [DAYS] [--eva] [--lang it|en] [--rewrite YYYY-MM-DD]');
+        const language: 'it' | 'en' = langFlag === 'it' || langFlag === 'en' ? langFlag : config.language;
+        const rewriteIdx = args.indexOf('--rewrite');
+        const rewriteDay = rewriteIdx >= 0 ? args[rewriteIdx + 1] : undefined;
+        if (rewriteIdx >= 0 && (!eva || !rewriteDay || !/^\d{4}-\d{2}-\d{2}$/.test(rewriteDay)))
+          throw new Error('Usage: chronicle [DAYS] --eva --rewrite YYYY-MM-DD [--lang it|en]');
+        const skipIdx = new Set<number>();
+        if (langIdx >= 0) {
+          skipIdx.add(langIdx);
+          skipIdx.add(langIdx + 1);
+        }
+        if (rewriteIdx >= 0) {
+          skipIdx.add(rewriteIdx);
+          skipIdx.add(rewriteIdx + 1);
+        }
+        const dayArg = args.find((a, i) => !skipIdx.has(i) && a !== '--eva' && a !== '--pilot');
         const days = dayArg === undefined ? 30 : Number(dayArg);
         if (!Number.isSafeInteger(days) || days < 1 || days > 3660)
           throw new Error('Usage: chronicle [DAYS] [--eva] (1–3660)');
@@ -477,15 +497,28 @@ try {
           config.timeZone,
           new Date(Date.now() - days * 86_400_000),
         );
-        if (eva && pilotRetell && grouped.length) {
+        if (eva && rewriteDay) {
+          const target = grouped.find((d) => d.day === rewriteDay);
+          if (!target) throw new Error(`No recorded milestones for ${rewriteDay}.`);
+          const entry = await ensureEvaChronicleDay(
+            local().db,
+            target,
+            async () => composeEvaChronicle([target], language),
+            language,
+            { overwrite: true, model: 'template' },
+          );
+          console.log(entry.text);
+        } else if (eva && pilotRetell && grouped.length) {
           const retold = await Promise.all(
             grouped.map((d) =>
-              retellChronicleDayWithPilot(d, async () => composeEvaChronicle([d], config.language), config.language),
+              retellChronicleDayWithPilot(d, async () => composeEvaChronicle([d], language), language),
             ),
           );
           console.log(retold.map((r) => r.text).join('\n\n'));
+        } else if (eva) {
+          console.log(composeEvaChronicleWithStored(grouped, language, local().db));
         } else {
-          console.log((eva ? composeEvaChronicle : composeChronicle)(grouped, config.language));
+          console.log(composeChronicle(grouped, language));
         }
         break;
       }

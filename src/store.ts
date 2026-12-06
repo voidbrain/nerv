@@ -84,6 +84,7 @@ import { PHOTOS_SCHEMA, PhotoStore } from './photos.ts';
 import { createCookingStoreSlice, type CookingStoreSlice } from './packs.ts';
 import { REGISTRY_SCHEMA, Registry } from './kaji.ts';
 import { MILESTONE_SCHEMA } from './milestones.ts';
+import { CHRONICLE_EVA_SCHEMA } from './chronicle.ts';
 import { RESUME_INTENT_SCHEMA, ResumeIntentStore } from './resume-intent.ts';
 import { SESSION_LIMIT_SCHEMA, SessionLimitResumes } from './session-limit-resume.ts';
 import { defaultPolicy, type Ballot, type Policy } from './policy.ts';
@@ -342,6 +343,7 @@ export class Store {
     this.db.exec(REGISTRY_SCHEMA);
     // F-054-T04, additive: milestones recorded from now on (first online, outages and recoveries, promotions).
     this.db.exec(MILESTONE_SCHEMA);
+    this.db.exec(CHRONICLE_EVA_SCHEMA);
     // F-036 slice 3b, additive: actions queued for other bases, and actions other bases asked of this one (by their id, so a
     // resend after a crash returns the first result instead of running twice).
     this.db.exec(
