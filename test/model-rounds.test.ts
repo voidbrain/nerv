@@ -85,10 +85,16 @@ test('F-129-T01: a round without a recorded model says its role only', async () 
     store.ledger.note(id, 'misato.step', { step: { outcome: 'grant', tool: 'reminders.list' }, durationMs: 1200 });
     store.ledger.note(id, 'misato.step', { step: { outcome: 'grant', tool: 'reminders.list' } });
     store.ledger.reply(id, 'Done.', new Date(), 800);
-    assert.deepEqual(store.ledger.sortie(id)?.rounds, [
-      { role: 'misato', durationMs: 1200 },
-      { role: 'misato', durationMs: 800 },
-    ]);
+    // F-129-T02 added `created`, each round's place among the actions; the rest of the shape is unchanged.
+    const rounds = store.ledger.sortie(id)?.rounds ?? [];
+    assert.ok(rounds.every((r) => Number.isFinite(Date.parse(r.created))));
+    assert.deepEqual(
+      rounds.map(({ created: _created, ...r }) => r),
+      [
+        { role: 'misato', durationMs: 1200 },
+        { role: 'misato', durationMs: 800 },
+      ],
+    );
   } finally {
     store.close();
   }

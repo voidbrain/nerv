@@ -4,7 +4,7 @@
   "parent": "F-129",
   "title": "Show model thinking rows in the dashboard sortie view",
   "goal": "The sortie view shows \"Misato thinking (model) · 69 s\" rows in order next to the EVA rows",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test across the API and the dashboard rendering: a sortie with model rounds renders one row per round with role, model and seconds, in event order with the EVA rows",
     "A round with no recorded model shows the role only; text follows docs/STYLE-GUIDE.md and var(--…) tokens"

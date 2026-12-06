@@ -196,9 +196,9 @@ export class LedgerQueries {
   modelRounds(sortieId: string): ModelRound[] {
     const rows = this.host.db
       .prepare(
-        "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('misato.consult','misato.step','misato.reply','misato.asked') ORDER BY sequence",
+        "SELECT kind,payload,created FROM events WHERE sortie_id=? AND kind IN ('misato.consult','misato.step','misato.reply','misato.asked') ORDER BY sequence",
       )
-      .all(sortieId) as { kind: string; payload: string }[];
+      .all(sortieId) as { kind: string; payload: string; created: string }[];
     return rows.flatMap((r) => {
       const p = JSON.parse(r.payload) as { durationMs?: unknown; model?: unknown };
       if (typeof p.durationMs !== 'number') return [];
@@ -207,6 +207,7 @@ export class LedgerQueries {
           role: r.kind === 'misato.consult' ? 'consultant' : 'misato',
           ...(typeof p.model === 'string' && p.model ? { model: p.model } : {}),
           durationMs: p.durationMs,
+          created: r.created,
         } as ModelRound,
       ];
     });

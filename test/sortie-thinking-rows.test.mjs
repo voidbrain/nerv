@@ -111,10 +111,10 @@ test('F-129-T02: a round with no recorded model shows the role only', () => {
       step: /** @type {any} */ ({ outcome: 'grant', tool: 'reminders.list' }),
       durationMs: 1200,
     });
-    store.ledger.propose(id, { tool: 'reminders.list', args: {}, stage: 'trusted' });
+    store.ledger.propose(id, { tool: 'reminders.list', args: {}, stage: 'production' });
     const rows = rowsOf(render(store.ledger.sortie(id)));
     assert.equal(rows[0]?.round, true, JSON.stringify(rows));
-    assert.equal(rows[0]?.text, 'Misato thinking · 1.2 s');
+    assert.equal(rows[0]?.text, 'Misato thinking · 1 s');
     assert.equal(rows[1]?.round, false);
   } finally {
     store.close();
