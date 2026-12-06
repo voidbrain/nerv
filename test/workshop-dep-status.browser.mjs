@@ -83,8 +83,9 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`!!document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]')`, 30000);
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').click()`);
         await until(`${chips('wg-dep')}.length === 1`, 10000);
-        assert.deepEqual(await evaluate(chips('wg-dep')), [`alpha:F-001-T01 ${words.ready}`]);
-        assert.deepEqual(await evaluate(chips('wg-unlock')), [`beta:F-010-T01 ${words.waiting}`]);
+        // B-237: refs as project icon, name and ID (owner 2026-12-05), never the repository slug
+        assert.deepEqual(await evaluate(chips('wg-dep')), [`🚦 Alpha:F-001-T01 ${words.ready}`]);
+        assert.deepEqual(await evaluate(chips('wg-unlock')), [`Beta:F-010-T01 ${words.waiting}`]);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the panel open');
 
@@ -92,8 +93,8 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`document.querySelector('[data-testid="wg-unlock"]').click()`);
         await until(`${chips('wg-dep')}.length === 2`, 10000);
         const deps = await evaluate(chips('wg-dep'));
-        assert.match(deps[0], /^alpha:F-001-T02 /);
-        assert.equal(deps[1], `alpha:F-000-T09 ${words.unknown}`);
+        assert.match(deps[0], /^🚦 Alpha:F-001-T02 /);
+        assert.equal(deps[1], `🚦 Alpha:F-000-T09 ${words.unknown}`);
 
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,

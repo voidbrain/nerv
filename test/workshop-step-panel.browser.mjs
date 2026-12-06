@@ -1,0 +1,189 @@
+// @ts-check
+// B-237 (owner 2026-12-05, a screenshot of the step panel: "details panel scrolls. adapt text to panel and make it
+// resizable. reopen on default size"): the step panel never scrolls sideways, shows the record rendered and refs as
+// project icon, name and ID, and resizes by its leading edge (pointer and keys), back to its default width on reopen.
+// In Chrome (run `npm run build` first); Italian and English; axe clean; phone keeps the full-screen panel. Neutral
+// invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { renderMarkdown } from '../src/coding-job-view.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+
+// The step in an open PR is a striped card; its text contrast on both stripes is measured in workshop-verify.
+const AXE_ROWS = axeRun('nerv-live-index-card', {
+  '.wg-node-box.waiting': 'striped card, measured in workshop-verify.browser.mjs',
+  // over the page the fixed panel covers, axe cannot tell the title's background; textContrast measures it below
+  '#wg-panel-title': 'measured with textContrast in this test',
+});
+const NO_FINDINGS = { violations: [], undecided: [] };
+
+const RECORD = [
+  '### F-001',
+  '',
+  '| Field | Value |',
+  '|---|---|',
+  '| Path | docs/a/very/long/path/that/keeps/going/without/any/space/to/break/it/invented-file-name-for-the-test.md |',
+  '',
+  'First line<br />second line',
+].join('\n');
+
+for (const [language, handleName] of /** @type {const} */ ([
+  ['en', /Resize the panel/],
+  ['it', /Ridimensiona il pannello/],
+])) {
+  test(`the step panel fits its text, renders the record and resizes (${language})`, { timeout: 180000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-step-panel-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-step-panel-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const step = (id, extra = {}) => ({
+      id,
+      repo: id.split(':')[0],
+      stepId: id.split(':')[1],
+      parent: id.split(':')[1].slice(0, 5),
+      kind: 'step',
+      title: `Invented step ${id}`,
+      state: 'available',
+      areas: ['core'],
+      area: 'core',
+      remainingHours: 2,
+      dependsOn: [],
+      ...extra,
+    });
+    const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+      version: 1,
+      nodes: [
+        step('alpha:F-001-T01'),
+        step('beta:F-010-T01', {
+          title: 'A_title_with_one_very_long_word_that_never_has_a_space_to_wrap_at_in_the_invented_panel_text',
+          dependsOn: ['alpha:F-001-T01'],
+        }),
+      ],
+      edges: [{ from: 'alpha:F-001-T01', to: 'beta:F-010-T01', crossRepo: true }],
+      repos: [
+        { id: 'alpha', emoji: '🚦', label: 'Alpha' },
+        { id: 'beta', emoji: '🧱', label: 'Beta' },
+      ],
+    });
+    const store = new Store(':memory:', undefined, { home });
+    Object.assign(store, {
+      liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+      liveIndexRecord: () => ({ state: 'ready', html: renderMarkdown(RECORD), truncated: false, ownerLink: null }),
+    });
+    const token = 'k'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const panel = `document.querySelector('[data-testid="wg-detail"]')`;
+    const open = `document.querySelector('.wg-node[data-node-id="beta:F-010-T01"]').click()`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        await until(`!!document.querySelector('.wg-node[data-node-id="beta:F-010-T01"]')`, 30000);
+        await evaluate(open);
+        await until(`!!document.querySelector('[data-testid="wg-doc-body"] table')`, 10000);
+
+        // Text fits: nothing scrolls sideways; the record reads as a table, no raw pipes or tags.
+        assert.equal(await evaluate(`${panel}.scrollWidth <= ${panel}.clientWidth`), true, 'no sideways scroll');
+        assert.doesNotMatch(
+          await evaluate(`document.querySelector('[data-testid="wg-doc-body"]').textContent`),
+          /\||<br/,
+        );
+        // Refs as project icon, name and ID, never the repository slug.
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[data-testid="wg-dep"]').textContent.replace(/\\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ')`,
+          ),
+          '🚦 Alpha:F-001-T01',
+        );
+
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE_ROWS), NO_FINDINGS, 'axe on the panel');
+        assert.deepEqual(await evaluate(textContrast('#wg-panel-title')), [], 'the panel title contrast');
+
+        // Resizable by its leading edge: a named, focusable handle; arrows and a drag widen it; reopening restores it.
+        const width = `Math.round(${panel}.getBoundingClientRect().width)`;
+        const start = await evaluate(width);
+        const handle = `document.querySelector('[data-testid="wg-panel-resize"]')`;
+        assert.match(await evaluate(`${handle}.getAttribute('aria-label')`), handleName);
+        await evaluate(`${handle}.focus()`);
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key: 'ArrowLeft',
+          code: 'ArrowLeft',
+          windowsVirtualKeyCode: 37,
+        });
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyUp',
+          key: 'ArrowLeft',
+          code: 'ArrowLeft',
+          windowsVirtualKeyCode: 37,
+        });
+        await until(`${width} > ${start}`, 5000);
+        const keyed = await evaluate(width);
+        const box = await evaluate(
+          `(() => { const r = ${handle}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
+        );
+        await page('Input.dispatchMouseEvent', {
+          type: 'mousePressed',
+          x: box.x,
+          y: box.y,
+          button: 'left',
+          clickCount: 1,
+        });
+        await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x - 150, y: box.y, button: 'left' });
+        await page('Input.dispatchMouseEvent', {
+          type: 'mouseReleased',
+          x: box.x - 150,
+          y: box.y,
+          button: 'left',
+          clickCount: 1,
+        });
+        await until(`${width} >= ${keyed + 140}`, 5000);
+        assert.equal(
+          await evaluate(`${panel}.scrollWidth <= ${panel}.clientWidth`),
+          true,
+          'no sideways scroll when wide',
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
+        await until(`!${panel}`, 5000);
+        await evaluate(open);
+        await until(`!!${panel}`, 5000);
+        assert.equal(await evaluate(width), start, 'reopens at the default width');
+
+        // The phone keeps the full-screen panel, still without sideways scroll.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+        await until(`${width} === 390`, 10000);
+        assert.equal(
+          await evaluate(`${panel}.scrollWidth <= ${panel}.clientWidth`),
+          true,
+          'no sideways scroll on the phone',
+        );
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+}

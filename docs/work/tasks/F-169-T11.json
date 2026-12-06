@@ -4,11 +4,12 @@
   "parent": "F-169",
   "title": "Search: an Ideas chip, and idea hits that open the idea",
   "goal": "An idea such as the solar patrol wing is found from the Workshop search",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: searching \"fixed wing\" did not find the fixed-wing idea in 🚦 Coordinator (\"future project in Blueprint. evaluation was run on it\")",
     "The scope chips gain Ideas (after Areas); an idea hit shows its project icon, title, matching line and the records it names, and opens the idea file; ideas do not filter the steps views (they have no card)",
-    "Italian and English; axe; tests committed failing first"
+    "Italian and English; axe; tests committed failing first",
+    "2026-12-06, implemented: SEARCH_KINDS gains ideas and the chips read Records, Steps, Areas, Ideas (Record, Passi, Aree, Idee); readSearchAnswer accepts kind idea with ref repo:ideas/<file>.md and the records it names (IDs only), refusing any other ref; an idea hit is listed under the views with its project icon and name, the kind word, title and matching line, \"Names: F-027-T02, …\" (\"Cita\") and Open the idea (Apri l’idea), which reads docs/ideas/<file> from the project's checkout (/api/live-index/doc) into a bx-dialog; ideas never filter the views (a search that found only ideas leaves them whole). All four kinds still mean no kinds sent. Tests committed failing first: test/workshop-search-ideas.browser.mjs (Italian and English, axe) and test/live-index-search.test.ts; workshop-search's chip loop and the all-kinds call changed deliberately"
   ],
   "resources": [
     "src/**",

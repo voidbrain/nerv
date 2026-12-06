@@ -168,8 +168,9 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
       await evaluate(type(''));
       await until(`!!${card('beta:F-010-T01')} && /Hall wiring/.test(${areasText}) && ${outside}.length === 0`, 5000);
 
-      // Scope chips narrow the search: records only, titles only; the last chip of a group stays on.
-      for (const k of ['kind-steps', 'kind-areas', 'field-id', 'field-description'])
+      // Scope chips narrow the search: records only, titles only; the last chip of a group stays on. F-169-T11
+      // (deliberate): Ideas is a kind chip too.
+      for (const k of ['kind-steps', 'kind-areas', 'kind-ideas', 'field-id', 'field-description'])
         await evaluate(`document.querySelector('[data-testid="li-search-${k}"]').click()`);
       assert.equal(
         await evaluate(`document.querySelector('[data-testid="li-search-kind-records"]').getAttribute('aria-pressed')`),
@@ -179,7 +180,7 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
       await evaluate(type('paint'));
       await until(`/2 found/.test(${status})`, 10000);
       assert.deepEqual(asked.at(-1), ['paint', { kinds: ['records'], fields: ['title'] }]);
-      for (const k of ['kind-steps', 'kind-areas', 'field-id', 'field-description'])
+      for (const k of ['kind-steps', 'kind-areas', 'kind-ideas', 'field-id', 'field-description'])
         await evaluate(`document.querySelector('[data-testid="li-search-${k}"]').click()`);
 
       // A list of IDs shows each of those items, with no words marked.
