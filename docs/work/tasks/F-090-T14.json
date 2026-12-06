@@ -4,11 +4,12 @@
   "parent": "F-090",
   "title": "Coding jobs: per-model budget for local agents and the session-limit resume hand-off",
   "goal": "A local coding job cannot overload Ollama next to NERV chat, and a job stopped by a plan limit resumes once",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "OpenCode talks to Ollama directly, so NERV brain-process ModelBudget does not see its calls: a coding job on a local model takes a lease on that model for its whole run (across the process boundary), and chat on the same model waits or is told",
     "A Claude job whose JSON result reports a usage or session limit is handed to the F-090-T04 resume path once with its session id; a second limit is needs-attention, never a loop",
-    "A committed failing test first for each"
+    "A committed failing test first for each",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #912 (CI run 46857387539); #949 (CI run 47026688942); tests: test/coding-job-budget.test.ts, test/coding-job-runner.test.ts"
   ],
   "dependsOn": [
     "F-090-T07"
@@ -34,9 +35,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
