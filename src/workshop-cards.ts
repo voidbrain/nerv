@@ -25,10 +25,20 @@ export function readRepoNames(value: unknown): RepoName[] {
     }));
 }
 
-/** The mark a card shows for a repository (its icon, else its label, else its id) and the name read aloud. */
+/**
+ * The mark a card shows for a repository (its icon, else its label, else its id) and the name read aloud. F-168-T01:
+ * `name` is the project's display name everywhere a project is named (NERV, Coordinator, FPVBuddy): the index's label
+ * for it (coordinator:F-033-T11, from each repository's manifest), an unknown id as given.
+ */
 export function repoMark(repos: readonly RepoName[], id: string): { mark: string; name: string } {
   const r = repos.find((x) => x.id === id);
   return { mark: r?.emoji ?? r?.label ?? id, name: r?.label ?? id };
+}
+
+/** F-168-T01: a ref ("nerv:F-001") with its project's display name ("NERV:F-001"); one with no project as given. */
+export function refName(repos: readonly RepoName[], ref: string): string {
+  const at = ref.indexOf(':');
+  return at < 0 ? ref : `${repoMark(repos, ref.slice(0, at)).name}${ref.slice(at)}`;
 }
 
 /**

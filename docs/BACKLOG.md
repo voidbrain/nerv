@@ -6045,7 +6045,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-168-T01 — Display names for projects (Planned).
+💻 **→** Next: F-168-T01 — Display names for projects (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6057,7 +6057,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-168-t01"></a>F-168-T01 — Display names for projects | 0.75 h | 0 h | 0.75 h | Planned | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
+| 🟢 Small | <a id="f-168-t01"></a>F-168-T01 — Display names for projects | 0.75 h | 0 h | 0.75 h | Implemented; verification pending | old-dashboard-migration | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
 | 🟢 Small | **Total** | 0.75 h | 0 h (0 of 1 steps recorded) | 0.75 h | 0 of 1 completed | | |
 
 <details>
@@ -6067,7 +6067,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-168-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan. Plan: [#929](https://github.com/voidbrain/nerv/pull/929) |
+| PR / evidence | Steps: F-168-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1173](https://github.com/voidbrain/nerv/pull/1173) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |

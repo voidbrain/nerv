@@ -119,3 +119,13 @@ describe('F-164-T77 slack on the card', () => {
     assert.equal(slackOf(node({ state: 'available' })), null);
   });
 });
+
+describe('F-168-T01 project display names', () => {
+  it('names a ref by its project label, an unknown project and a bare ID as given', async () => {
+    const { refName } = await import('../src/workshop-cards.ts');
+    const repos = [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }];
+    assert.equal(refName(repos, 'nerv:F-001'), 'NERV:F-001');
+    assert.equal(refName(repos, 'zeta:F-003-T01'), 'zeta:F-003-T01');
+    assert.equal(refName(repos, 'F-001'), 'F-001');
+  });
+});

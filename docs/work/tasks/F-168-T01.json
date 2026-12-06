@@ -4,7 +4,7 @@
   "parent": "F-168",
   "title": "Display names for projects",
   "goal": "Project names read as product names",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-02 in chat",
     "One mapping from repository id to display name (unknown ids shown as given), used by the live index card, Workshop, charts and Order tab; a test covers each view; the coordinator's live screen is the coordinator's own hand-off"

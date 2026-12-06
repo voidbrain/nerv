@@ -1,3 +1,4 @@
+import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { LiveIndexRunwayView, StepBlock } from '../../src/workshop-runway.ts';
@@ -50,7 +51,7 @@ export function blockText(t: Texts, b: StepBlock): string {
         <ul class="list">
           @for (w of r.runway; track w.repo) {
             <li>
-              <span class="repo">{{ w.repo }}</span>
+              <span class="repo">{{ projectName(w.repo) }}</span>
               <span class="hours">{{ (w.atLeast ? t().wgAtLeast + ' ' : '') + w.agentHours + ' h' }}</span>
               @if (w.unestimated.length) {
                 <span class="meta">{{ t().wgUnestimated.replace('{n}', '' + w.unestimated.length) }}</span>
@@ -82,7 +83,7 @@ export function blockText(t: Texts, b: StepBlock): string {
           <ul class="list">
             @for (n of r.nothingToDo; track n.repo) {
               <li>
-                <span class="repo">{{ n.repo }}</span> <span class="meta">{{ n.why }}</span>
+                <span class="repo">{{ projectName(n.repo) }}</span> <span class="meta">{{ n.why }}</span>
               </li>
             }
           </ul>
@@ -92,7 +93,7 @@ export function blockText(t: Texts, b: StepBlock): string {
         <h3 class="head">{{ t().wgSourceProblems }}</h3>
         <ul class="list">
           @for (p of problems(); track $index) {
-            <li class="warn"><span class="repo">{{ p.repo }}</span> {{ p.message }}</li>
+            <li class="warn"><span class="repo">{{ projectName(p.repo) }}</span> {{ p.message }}</li>
           }
         </ul>
       }
@@ -186,6 +187,11 @@ export function blockText(t: Texts, b: StepBlock): string {
 })
 export class RunwayPanel {
   readonly view = input<LiveIndexRunwayView | null>(null);
+  /** F-168-T01: the projects' display names (the work graph's repos). */
+  readonly repos = input<readonly RepoName[]>([]);
+  protected projectName(id: string): string {
+    return repoMark(this.repos(), id).name;
+  }
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   /** The work_graph answer's source problems, then the repositories the runway could not read. */
   readonly sourceProblems = input<readonly { repo: string; message: string }[]>([]);
