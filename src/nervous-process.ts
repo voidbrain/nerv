@@ -555,6 +555,7 @@ process.on('message', (value: unknown) => {
                 proposal,
                 params.worker as unknown as WorkerLease | undefined,
                 params.agency as AgencySnapshot | undefined,
+                params.agenda,
               ),
             ),
           );
