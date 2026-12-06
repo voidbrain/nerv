@@ -644,6 +644,14 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndexHealth());
+      } else if (req.method === 'GET' && path === '/api/live-index/merged') {
+        // F-149-T06: the Summary's merged PRs, through the index's work_stats read grant.
+        if (url.search) throw new Error('Unknown merged PRs query.');
+        if (!store.liveIndexMerged) {
+          reply(404, { error: 'Merged PRs unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexMerged());
       } else if (req.method === 'GET' && path === '/api/live-index/gaps') {
         // F-166-T05: the Summary tab's Gap review, through the index's gap_review read grant.
         if (url.search) throw new Error('Unknown gaps query.');

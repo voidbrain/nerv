@@ -57,6 +57,7 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
+import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import { doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
 
@@ -299,6 +300,7 @@ function readSideHidden(): boolean {
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
           [charts]="charts()"
+          [merged]="mergedView()"
           [chain]="chainView()"
           (openStep)="openFromSummary($event)"
         />
@@ -1057,6 +1059,7 @@ export class LiveIndexCard implements OnInit {
     if (next === 'summary' && !this.graphView()) void this.readGraph();
     if (next === 'summary' && !this.healthView()) void this.readHealth();
     if (next === 'summary' && !this.gapsView()) void this.readGaps();
+    if (next === 'summary' && !this.mergedView()) void this.readMerged();
   }
 
   /** F-169-T05: a search filters the Workshop views, so an answer shows them. */
@@ -1103,6 +1106,17 @@ export class LiveIndexCard implements OnInit {
       this.gapsView.set((await this.session.request('live-index/gaps')) as LiveIndexGapsView);
     } catch (e) {
       this.gapsView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
+  }
+
+  /** F-149-T06: merged PRs per week, read with the Summary. */
+  protected readonly mergedView = signal<LiveIndexMergedView | null>(null);
+
+  protected async readMerged(): Promise<void> {
+    try {
+      this.mergedView.set((await this.session.request('live-index/merged')) as LiveIndexMergedView);
+    } catch (e) {
+      this.mergedView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
     }
   }
 
@@ -1159,7 +1173,7 @@ export class LiveIndexCard implements OnInit {
     if (graphTab) await this.readGraph();
     if (graphTab) await this.readAreas();
     if (this.tab() === 'summary')
-      await Promise.all([this.readHealth(), this.readGaps(), this.readGraph(), this.readRunway()]);
+      await Promise.all([this.readHealth(), this.readGaps(), this.readMerged(), this.readGraph(), this.readRunway()]);
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();

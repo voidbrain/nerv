@@ -704,9 +704,10 @@ test(
         assert.equal(tables[1].length, 2, 'one table row per repository');
         assert.match(tables[1][0], /^Alpha Works\|/);
         assert.match(tables[1][1], /^Beta\|/);
+        // F-149-T06 (deliberate, the coordinator serves merged PRs now): without the work_stats read the chart says why.
         assert.match(
           await evaluate(`document.querySelector('[data-testid="li-charts"]').innerText`),
-          /does not serve merged PRs yet/,
+          /Merged PRs unavailable/,
         );
         for (const mode of ['dark', 'light']) {
           for (const theme of ['simple', 'eva']) {
