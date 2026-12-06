@@ -9,7 +9,8 @@
     "Owner 2026-12-04 in chat: \"charts in NERV, why labels on STEPS BY REPOSITORY AND STATE show proj names not capitalized? … Gauntlet and Harness instead of gauntlet-protocol and project-harness\"",
     "Failing browser test first (test/work-graph.browser.mjs, the index's repos with labels): the chart's axis and table name each repository by the label the coordinator serves (coordinator:F-033-T11, .solution.json), the ID only when none is served",
     "The icon-only axis with the name on hover is a Bricks chart variant first (bricks:F-019), adopted in F-149",
-    "Built 2026-12-04: the card maps the chart's repositories through repoMark to the served label; the browser test passes"
+    "Built 2026-12-04: the card maps the chart's repositories through repoMark to the served label; the browser test passes",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "web/src/live-index-card.ts",

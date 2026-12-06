@@ -35,7 +35,8 @@
   "acceptance": [
     "2026-12-05: `test/node-bootstrap-execution.test.ts:46` (F-005, \"fixed bootstrap helper performs only typed steps and persists replayable success without duplicate effects\") failed on Windows CI on #1048 (job 145431730176, 1 of 1997 tests) with `EPERM, Permission denied` on `nerv-bootstrap-effects-*`; the change under test does not touch it. Same family as B-067: removing a temp folder Windows still holds",
     "Fix: test/fixtures/node-bootstrap.ts closes with removeDir (test/fixtures/teardown.ts: retries five times 200 ms apart, never fails the run over a leftover folder), like the other fixtures; what the tests prove is unchanged. It does not reproduce on a Mac, so the evidence is the CI run, as for B-076-T04 to T06",
-    "Verified when the next five Windows runs pass this file without a rerun"
+    "Verified when the next five Windows runs pass this file without a rerun",
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "prs": [
     {
