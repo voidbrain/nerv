@@ -1,4 +1,9 @@
 import { briefDue, composeBrief, gatherBrief, localClock } from './brief.ts';
+import {
+  runNightChroniclePass,
+  type NightChroniclePassOptions,
+  type NightChroniclePassResult,
+} from './chronicle-night.ts';
 import { readConfig } from './config.ts';
 import type { Digest, Exchange } from './instrumentality.ts';
 import { runFailure, runMessage, type InstrumentalityRun } from './instrumentality-runs.ts';
@@ -247,6 +252,10 @@ export class RuntimeInstrumentality {
     };
     if (!this.watchTimer) this.watchTimer = setInterval(tick, everyMs);
     tick();
+  }
+
+  runNightChronicle(options: NightChroniclePassOptions): Promise<NightChroniclePassResult> {
+    return runNightChroniclePass(options);
   }
 
   startInstrumentality(
