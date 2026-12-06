@@ -4,11 +4,12 @@
   "parent": "B-233",
   "title": "Your turn: hours readable in full, area shown by name",
   "goal": "Every Your turn row says how long it takes and where it belongs, in words",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat, with a screenshot of Your turn: \"remaining estimate not readable\"; \"area still id\"",
     "The remaining hours show in full (no ellipsis) at desktop and phone width; the area column shows the area name from the areas list, with the ID only as a fallback when an area has no name",
-    "A failing browser test committed first (extend test/workshop-turn.browser.mjs); axe clean"
+    "A failing browser test committed first (extend test/workshop-turn.browser.mjs); axe clean",
+    "2026-12-06, implemented: the hours cell comes before the why line in the row, so it stays in the hours column on the first line (the why line, spanning the row, had pushed it into the 1.5em icon column of a third line, cut to \"0…\"), and the column is 4.5em; the area cell reads the area's title from the areas list (work-graph input areaList, from the live index card), the ID only when the list has no name. test/workshop-turn.browser.mjs (hours whole on the first line at desktop, whole at 390 px, area name and ID fallback, axe), committed failing first"
   ],
   "resources": [
     "web/src/**",

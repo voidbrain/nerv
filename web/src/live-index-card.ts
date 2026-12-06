@@ -328,6 +328,7 @@ function readSideHidden(): boolean {
               [running]="runningSteps()"
               [fill]="true"
               [todo]="tab() === 'todo'"
+              [areaList]="areaList()"
             />
           </div>
           <nerv-live-index-search-outside

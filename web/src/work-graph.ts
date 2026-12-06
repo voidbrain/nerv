@@ -50,7 +50,7 @@ import {
   type MatrixRows,
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
-import { areaPositions } from '../../src/workshop-areas.ts';
+import { areaPositions, type WorkshopArea } from '../../src/workshop-areas.ts';
 import { yourTurn } from '../../src/workshop-turn.ts';
 import {
   AREA_TOKENS,
@@ -268,11 +268,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   <span class="wg-node-id">{{ n.stepId }}</span>
                   <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
                   <span class="wg-node-title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
-                  <span class="wg-list-area">{{ n.area }}</span>
+                  <span class="wg-list-area">{{ areaName(n) }}</span>
+                  <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
                   @if (why) {
                     <span class="wg-turn-why">{{ why }}</span>
                   }
-                  <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
                 </button>
           </ng-template>
           <h3 class="wg-turn-head" data-testid="wg-turn-now">{{ t().wgTurnNow }} ({{ turn().now.length }})</h3>
@@ -974,7 +974,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-list-row {
       width: 100%;
       display: grid;
-      grid-template-columns: 1.5em 7em 7.5em 4.5em minmax(0, 1fr) 9em 3.5em;
+      grid-template-columns: 1.5em 7em 7.5em 4.5em minmax(0, 1fr) 9em 4.5em;
       align-items: baseline;
       gap: 4px 10px;
       text-align: left;
@@ -1810,6 +1810,8 @@ export class WorkGraphView {
   readonly order = input<readonly string[]>([]);
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
+  /** B-233: the areas list, so a Your turn row names its area; the ID stands in when the list has no name for it. */
+  readonly areaList = input<readonly WorkshopArea[]>([]);
   /** F-164-T39: the area under the pointer or focus in the areas panel, or '': the other areas' cards dim. */
   readonly hoverArea = input('');
   /** F-169-T05: the refs the search box found (steps, records, areas), or null: only their cards show. */
@@ -1967,6 +1969,9 @@ export class WorkGraphView {
   });
   protected readonly listKinds = computed(() => [...new Set(this.openOwnerSteps().map((n) => n.ownerKind!))].sort());
   /** F-164-T75: the owner's open steps as Now, Waiting and Blocked, within the picked area and the kind filter. */
+  protected areaName(n: WorkGraphNode): string {
+    return this.areaList().find((a) => a.repo === n.repo && a.id === n.area)?.title ?? n.area ?? '';
+  }
   protected readonly turn = computed(() => {
     const keep = (n: WorkGraphNode) => !this.hidden(n) && (!this.listKind() || n.ownerKind === this.listKind());
     const t = yourTurn(this.graph().nodes, this.order());
