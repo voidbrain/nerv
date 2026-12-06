@@ -4,7 +4,7 @@
   "parent": "F-169",
   "title": "Search marks follow the index: word starts and quoted phrases",
   "goal": "The marked words are the ones that made a hit",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-06 by queue 1 batch 7 after coordinator:B-015-T01 (#270): the index now matches a query word only where a word of the text starts and a \"quoted phrase\" as written, but searchMarks (src/live-index.ts) still marks every substring, so \"wing\" is marked inside \"showing\" on a hit found for another reason, and a quoted phrase marks its words anywhere",
     "searchMarks marks a word only at the start of a word of the text and a quoted phrase only where its words stand together in order; isIdQuery unchanged",
