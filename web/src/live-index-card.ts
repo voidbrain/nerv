@@ -1029,6 +1029,12 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T39: a click picks an area (the others hide), the same click clears it; Shift adds or takes it out. */
   protected pickArea(ref: string, add = false): void {
     this.pickedAreas.update((current) => pickAreas(current, ref, add));
+    // B-224: the toolbar's Area filter follows: the picked area's ID when one area is picked, else All.
+    const picked = this.pickedAreas();
+    const id = picked.length === 1 ? picked[0]!.slice(picked[0]!.indexOf(':') + 1) : '';
+    if (id === this.filterArea()) return;
+    this.filterArea.set(id);
+    void this.readGraph();
   }
 
   /** F-166-T02: the Summary tab's project health, read when the tab opens and on Refresh. */
@@ -1092,8 +1098,17 @@ export class LiveIndexCard implements OnInit {
   protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', val: string): void {
     if (kind === 'repo') this.filterRepo.set(val);
     else if (kind === 'lane') this.filterLane.set(val);
-    else if (kind === 'area') this.filterArea.set(val);
-    else this.filterTarget.set(val);
+    else if (kind === 'area') {
+      this.filterArea.set(val);
+      // B-224: and the side column picks that area in every project that has it (All picks none).
+      const refs = val
+        ? this.areaList()
+            .filter((a) => a.id === val)
+            .map((a) => `${a.repo}:${a.id}`)
+        : [];
+      const now = this.pickedAreas();
+      if (refs.length !== now.length || refs.some((r) => !now.includes(r))) this.pickedAreas.set(refs);
+    } else this.filterTarget.set(val);
     void this.readGraph();
   }
 

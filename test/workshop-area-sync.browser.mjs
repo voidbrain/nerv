@@ -92,9 +92,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(click('alpha:api'));
           await until(`${filter}.value === ${JSON.stringify(allWord)}`, 5000);
           // the filter picks the area in the side column
-          await evaluate(`${filter}.focus()`);
+          await evaluate(`${filter}.focus(); ${filter}.select()`);
           await page('Input.insertText', { text: 'Invented UI' });
           await until(`!!document.querySelector('[data-testid="wg-filter-area"] [role="option"]')`, 5000);
+          await page('Input.dispatchKeyEvent', {
+            type: 'keyDown',
+            key: 'ArrowDown',
+            code: 'ArrowDown',
+            windowsVirtualKeyCode: 40,
+          });
           await page('Input.dispatchKeyEvent', {
             type: 'keyDown',
             key: 'Enter',
