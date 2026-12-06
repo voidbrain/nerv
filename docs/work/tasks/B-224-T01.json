@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat: \"im in your turn. when i click left card area, content is filter. why area dropdown menu ... not updated?\"",
     "Picking an area in the side column sets the toolbar Area filter to it, clearing it clears both, and choosing in the Area filter picks the area in the side column; in Steps and in Your turn; F-169 may replace the dropdown with the richer search UI: then the same rule holds for it",
-    "A failing browser test committed first; Italian and English"
+    "A failing browser test committed first; Italian and English",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/**",

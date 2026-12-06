@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "CI 2026-12-05 on #1085: \"the read tab is closed\" failed once on an unrelated change",
-    "Find the race, fix it without weakening the requirement that the read tab is closed; 50 runs in a row pass"
+    "Find the race, fix it without weakening the requirement that the read tab is closed; 50 runs in a row pass",
+    "2026-12-06, kept implemented (verify sweep): evidence is 50 local runs in a row, not CI"
   ],
   "resources": [
     "src/**",

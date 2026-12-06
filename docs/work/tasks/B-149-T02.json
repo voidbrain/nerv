@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "implemented",
+  "status": "closed",
   "privacy": "Neutral invented messages, devices and receipts only; no tokens, push endpoints, chat IDs or personal data in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
@@ -12,7 +12,8 @@
   "acceptance": [
     "An authenticated, validated endpoint sets read_at only when it is NULL (first read kept) and only for an item that exists; unknown ids are refused without detail",
     "The dashboard and the workspace call it when the item is shown in a visible page (document.visibilityState visible), not on a background poll",
-    "B-149-T01 passes unedited; test/push-first.test.ts still passes"
+    "B-149-T01 passes unedited; test/push-first.test.ts still passes",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #785 (CI run 45730760071); tests: test/angular.browser.mjs, test/dashboard-poll.test.ts, test/native-auth.test.ts, test/push-first.test.ts"
   ],
   "dependsOn": [
     "B-149-T01"
@@ -41,8 +42,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: one endpoint, one store write, two call sites and a browser case. Not a measurement. 2026-11-26: implemented: POST /api/inbox/<id>/read (store markRead, inbox.read over the coordinator→nervous edge); the workspace reports the inbox items it shows in a visible page, the dashboard the brief opened in a visible page; browser case in test/angular.browser.mjs, dashboard hook in test/dashboard-poll.test.ts. Remaining: CI. Review fixes 2026-11-26: a workspace row counts only once at least half on screen (IntersectionObserver); a newer dashboard brief arrives closed; tests for 401 without sign-in and 403 for a native peer.",
-    "reviewed": "2026-11-26",
+    "basis": "Estimated 2026-11-26: one endpoint, one store write, two call sites and a browser case. Not a measurement. 2026-11-26: implemented: POST /api/inbox/<id>/read (store markRead, inbox.read over the coordinator→nervous edge); the workspace reports the inbox items it shows in a visible page, the dashboard the brief opened in a visible page; browser case in test/angular.browser.mjs, dashboard hook in test/dashboard-poll.test.ts. Remaining: CI. Review fixes 2026-11-26: a workspace row counts only once at least half on screen (IntersectionObserver); a newer dashboard brief arrives closed; tests for 401 without sign-in and 403 for a native peer. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2

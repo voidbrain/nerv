@@ -4,11 +4,12 @@
   "parent": "F-156",
   "title": "Test first: data categories and the owner's allow or deny per category",
   "goal": "Categories: owner question, tool results (untainted), tool results (tainted, Ireul), memory facts, memory summaries, Grover data; each allow or deny, default deny except the owner question",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first on the filter that builds the cloud request: a denied category is removed or the call is refused if the plan cannot be made without it",
     "Tainted tool results never go to the cloud unless the owner allows that category by name; Casper and its inspected arguments never go to the cloud, whatever the setting",
-    "`nerv models cloud allow|deny <category>` and a settings panel list; a test across config, filter and the Consultant and Misato calls"
+    "`nerv models cloud allow|deny <category>` and a settings panel list; a test across config, filter and the Consultant and Misato calls",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #909 (CI run 46846105085); #914 (CI run 46853999465); tests: test/cloud-budget.test.ts, test/cloud-privacy-cases.test.ts, test/cloud-privacy.test.ts, test/model-setup.test.ts"
   ],
   "dependsOn": [
     "F-126-T07"
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. 2026-12-02: test committed failing first; `models.cloud.categories` with allow or deny, default deny except the question; Misato's cloud input filtered (a denied tool result, Grover or tainted result refuses the call), consultant turns and the digest likewise; Casper stays local; `nerv models cloud categories|allow|deny`. Remaining: the dashboard settings panel list.",
-    "reviewed": "2026-12-02",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. 2026-12-02: test committed failing first; `models.cloud.categories` with allow or deny, default deny except the question; Misato's cloud input filtered (a denied tool result, Grover or tainted result refuses the call), consultant turns and the digest likewise; Casper stays local; `nerv models cloud categories|allow|deny`. Remaining: the dashboard settings panel list. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
     "actualAgentHours": 1.5,

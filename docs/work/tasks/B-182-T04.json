@@ -8,7 +8,8 @@
   "acceptance": [
     "A browser check at 320-430 px: every visible control of the reminder form (What, When) ends inside its card's content box",
     "The When field shrinks to its column and matches the What field's height on iOS (iOS simulator, 390 px)",
-    "Style rule uses no new colour"
+    "Style rule uses no new colour",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "B-182-T02"

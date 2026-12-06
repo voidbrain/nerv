@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Test committed failing first",
-    "Owner confirms on the live dashboard"
+    "Owner confirms on the live dashboard",
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [],
   "resources": [

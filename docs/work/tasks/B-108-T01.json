@@ -4,12 +4,13 @@
   "parent": "B-108",
   "title": "Update now runs from a detached helper outside the service",
   "goal": "A manual or scheduled update requested from inside the running service stops, updates and restarts it through the lifecycle",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: an update requested from inside a registered, running service is not refused with the stop-first blocker",
     "The helper outlives the service it stops and records a receipt the dashboard reads after restart",
     "Existing rehearsal, backup and rollback still apply",
-    "The helper updates the install folder from F-117-T01, never the development checkout"
+    "The helper updates the install folder from F-117-T01, never the development checkout",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #668 (CI run 45185639091); #672 (CI run 45221476941); #673 (CI run 45228599911); tests: test/manual-update.test.ts, test/updater-job.test.ts"
   ],
   "dependsOn": [
     "F-117-T01"
@@ -42,10 +43,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Implemented 2026-11-23; live Update now on NERV-01 remains. Kept open 2026-12-04 in the B-202-T01 sweep: no PR is recorded on the step; the change still has to be found and named.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.25,
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-11-23; live Update now on NERV-01 remains. Kept open 2026-12-04 in the B-202-T01 sweep: no PR is recorded on the step; the change still has to be found and named. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 0.25
   },
