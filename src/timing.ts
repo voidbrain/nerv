@@ -9,6 +9,12 @@ export interface SortieTiming {
   shadow?: boolean;
   transferMs?: number;
 }
+/** F-129-T01: one model round of a sortie: the consultant or a Misato step or reply, with the model when recorded. */
+export interface ModelRound {
+  role: 'consultant' | 'misato';
+  model?: string;
+  durationMs: number;
+}
 export interface RoleTimingStats {
   role: string;
   count: number;

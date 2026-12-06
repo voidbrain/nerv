@@ -43,7 +43,7 @@ import {
   type WorkerInferRequest,
 } from './model.ts';
 import type { Effect, Stage } from './policy.ts';
-import type { RoleTimingStats, SortieTiming } from './timing.ts';
+import type { ModelRound, RoleTimingStats, SortieTiming } from './timing.ts';
 import type {
   PilotRegistry,
   CombinationEvidenceRef,
@@ -435,7 +435,7 @@ export class Runtime implements StoreApi {
   }
   async sortie(id: string) {
     return (await this.nervous.call('sorties.get', { id })) as
-      (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[] }) | null;
+      (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | null;
   }
   async events(sortieId: string, after = 0, limit = 50) {
     return (await this.nervous.call('events.page', { sortieId, after, limit })) as SortieEvent[];
@@ -590,8 +590,15 @@ export class Runtime implements StoreApi {
     return this.chatController.note(sortieId, kind, payload);
   }
   /** Records a step, cutting an oversized result so the event stays within its bound. */
-  private async record(sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number) {
-    return this.chatController.record(sortieId, steps, step, actionId, durationMs);
+  private async record(
+    sortieId: string,
+    steps: Step[],
+    step: Step,
+    actionId?: string,
+    durationMs?: number,
+    model?: string,
+  ) {
+    return this.chatController.record(sortieId, steps, step, actionId, durationMs, model);
   }
   /**
    * Misato's loop: plan one action, gate it, show Misato the outcome, repeat until Misato replies or the step limit is
@@ -605,7 +612,8 @@ export class Runtime implements StoreApi {
       modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
       reminderPage: (offset, limit) => this.reminderPage(offset, limit),
       note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
-      record: (sortieId, steps, step, actionId, durationMs) => this.record(sortieId, steps, step, actionId, durationMs),
+      record: (sortieId, steps, step, actionId, durationMs, model) =>
+        this.record(sortieId, steps, step, actionId, durationMs, model),
       baseNames: () => this.baseNames(),
       revokedBases: () => this.revokedBases(),
       pilots: () => this.pilots?.() ?? [],
