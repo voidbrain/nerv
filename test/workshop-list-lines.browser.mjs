@@ -80,8 +80,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!document.querySelector('[data-testid="wg-layout-list"]')`, 30000);
-          await evaluate(`document.querySelector('[data-testid="wg-layout-list"]').click()`);
+          await until(`!!document.querySelector('[data-testid="wg-layout-list"] button')`, 30000);
+          await evaluate(`document.querySelector('[data-testid="wg-layout-list"] button').click()`);
           await until(`${rows}.length > 0 && !!document.querySelector('[data-testid="wg-stack"]')`, 10000);
           const edge = `(() => { const r = ${rows}[0].getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; })()`;
           const before = await evaluate(edge);

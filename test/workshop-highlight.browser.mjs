@@ -65,8 +65,8 @@ test('hover lights the connected lines: needed and waits, tagged in words', { ti
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
       await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
-      await until(`!!document.querySelector('[data-testid="wg-layout-tree"]')`, 30000);
-      await evaluate(`document.querySelector('[data-testid="wg-layout-tree"]').click()`);
+      await until(`!!document.querySelector('[data-testid="wg-view-graph"] button')`, 30000);
+      await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
       await until(`!!${card('alpha:F-001-T02')}`, 10000);
       // Nothing focused: no tags, no highlight count.
       assert.equal(await evaluate(tag('alpha:F-001-T01')), '');
