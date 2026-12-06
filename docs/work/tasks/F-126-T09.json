@@ -12,7 +12,8 @@
     "node tools/gauntlet.mjs all --fresh --profile=<night profile> --allow-models --execute --out-dir=$OUT/f-126-t09 (without --allow-expensive); at most about 135 min of suite time",
     "`all` records validating reports in the worktree's evals/gauntlet/ledger.json; that change goes into a reviewed PR the next morning (check:gauntlet-ledger passes), never pushed overnight",
     "A qwen3.8-27b column is added to the comparison table in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md and summarised in F-126 for F-126-T03, including the Italian packs",
-    "2026-11-30: the first run stopped before any case (night profile quantization q4_k_m, Ollama reports Q4_K_M); rerun on the night of 2026-12-01 (~/nerv-nights/night6) with the corrected profile"
+    "2026-11-30: the first run stopped before any case (night profile quantization q4_k_m, Ollama reports Q4_K_M); rerun on the night of 2026-12-01 (~/nerv-nights/night6) with the corrected profile",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "F-126-T02"

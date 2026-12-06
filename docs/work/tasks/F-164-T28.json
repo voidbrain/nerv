@@ -11,7 +11,8 @@
     "Compact one-line nodes (B-203 format), area colour labels, zoom and pan, click opens the side panel; keyboard moves between nodes along the lines",
     "Owner 2026-12-03 (\"Flow a Where a\", \"maybe we can dinamically switch btwn tree, matrix, maybe masonry, where dimensions are steps? time? other?\", \"flow lines and dependencies lines\")",
     "Tests committed failing first; axe clean; phone width; a browser test covers both line kinds",
-    "Built 2026-12-04: rows by depth among the shown steps (Show done and the area pick as before), as many cards per row as the canvas has room for; a cycle never hangs the layout; flow lines dashed in the muted token; area colours from theme tokens (eva00–03, info, ok, warn) on each card's leading edge; pan by scrolling the canvas; the line switches and zoom are per page, not stored (the stored layout choice is F-164-T29)"
+    "Built 2026-12-04: rows by depth among the shown steps (Show done and the area pick as before), as many cards per row as the canvas has room for; a cycle never hangs the layout; flow lines dashed in the muted token; area colours from theme tokens (eva00–03, info, ok, warn) on each card's leading edge; pan by scrolling the canvas; the line switches and zoom are per page, not stored (the stored layout choice is F-164-T29)",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "B-203-T01"

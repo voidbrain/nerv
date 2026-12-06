@@ -11,7 +11,8 @@
     "The elapsed time is counted on the client from startedAt, with one timer that runs only while something thinks and stops when the list is empty (no request per tick); a call that ends clears the mark on the next feed notification",
     "EVA cages stay for EVA jobs only: the cage count and its subtitle do not change; a thinking pilot is never counted as an active EVA",
     "Both voices are written (NERV theme and plain), the plain one without codenames; no backlog IDs (F-, B-, T-) in user-facing text; the state is readable without colour alone and announced to screen readers politely (aria-live), checked on a narrow viewport",
-    "A test across the endpoint, the feed and the rendered panel (test/dashboard-live-views.test.mjs style): a begin shows the entry with the elapsed time, an end removes it, an empty state shows nothing extra, and the cage count is unchanged; failing first"
+    "A test across the endpoint, the feed and the rendered panel (test/dashboard-live-views.test.mjs style): a begin shows the entry with the elapsed time, an end removes it, an empty state shows nothing extra, and the cage count is unchanged; failing first",
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "dependsOn": [
     "F-148-T03"
