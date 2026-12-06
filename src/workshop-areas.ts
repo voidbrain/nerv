@@ -92,16 +92,30 @@ export function doneLane<
 }
 
 /**
- * F-164-T36: each node's place inside the picked area ("repo:area"), in queue order (nodes the order does not name
+ * F-164-T36: each node's place inside its picked area ("repo:area"), in queue order (nodes the order does not name
  * follow by ID, as the cards do); empty without an area. The card keeps its number in the whole queue beside it.
  */
 export function areaPositions(
   order: readonly string[],
   nodes: readonly { id: string; repo: string; area: string }[],
-  areaRef: string,
+  areaRefs: readonly string[],
 ): Map<string, number> {
   const pos = new Map(order.map((id, i) => [id, i]));
-  const mine = areaRef ? nodes.filter((n) => `${n.repo}:${n.area}` === areaRef) : [];
-  mine.sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
-  return new Map(mine.map((n, i) => [n.id, i + 1]));
+  const out = new Map<string, number>();
+  // F-164-T39: with several areas picked, each card keeps its place in its own area.
+  for (const ref of areaRefs) {
+    const mine = nodes.filter((n) => `${n.repo}:${n.area}` === ref);
+    mine.sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
+    mine.forEach((n, i) => out.set(n.id, i + 1));
+  }
+  return out;
+}
+
+/**
+ * F-164-T39 (owner 2026-12-04): a click picks one area, and the same click on the only picked area clears the pick;
+ * with Shift (`add`) the area joins the pick or leaves it.
+ */
+export function pickAreas(current: readonly string[], ref: string, add: boolean): string[] {
+  if (add) return current.includes(ref) ? current.filter((r) => r !== ref) : [...current, ref];
+  return current.length === 1 && current[0] === ref ? [] : [ref];
 }

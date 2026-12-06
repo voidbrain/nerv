@@ -205,19 +205,6 @@ function readLines(): { dependency: boolean; flow: boolean } {
           >
             {{ t().wgHideVerify }}
           </button>
-          @if (area()) {
-            <button
-              type="button"
-              class="wg-btn"
-              role="switch"
-              data-testid="wg-hide-others"
-              [attr.aria-checked]="views().hideOthers"
-              [class.active]="views().hideOthers"
-              (click)="setViews({ hideOthers: !views().hideOthers })"
-            >
-              {{ t().wgHideOthers }}
-            </button>
-          }
         </div>
         <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
           @for (k of highlightModes; track k) {
@@ -1821,8 +1808,10 @@ export class WorkGraphView {
   readonly skin = input<'plain' | 'eva-skill-tree'>('plain');
   /** F-164: the queue order (node ids, rank 1 first) the cards follow. */
   readonly order = input<readonly string[]>([]);
-  /** F-164-T36: the picked area ("repo:area"), or '': its cards show their place in it, the others dim or hide. */
-  readonly area = input('');
+  /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
+  readonly areas = input<readonly string[]>([]);
+  /** F-164-T39: the area under the pointer or focus in the areas panel, or '': the other areas' cards dim. */
+  readonly hoverArea = input('');
   /** F-169-T05: the refs the search box found (steps, records, areas), or null: only their cards show. */
   readonly found = input<readonly string[] | null>(null);
   /** F-169-T05: the search's words, marked on the cards' titles. */
@@ -1844,7 +1833,7 @@ export class WorkGraphView {
     computation: (g, prev) => (prev?.value && g.nodes.some((n) => n.id === prev.value) ? prev.value : ''),
   });
   /** F-164: show done (off by default) and the tail stack, shared between devices through the service. */
-  protected readonly views = signal<WorkshopViews>({ showDone: false, expanded: false, hideOthers: false });
+  protected readonly views = signal<WorkshopViews>({ showDone: false, expanded: false });
   /** F-164-T20, F-164-T21: the window of steps shown, and which of its two blocks is open. */
   protected readonly windowSize = 10;
   private readonly windowStart = signal(readWindowStart());
@@ -1852,9 +1841,7 @@ export class WorkGraphView {
   protected readonly shown = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     const nodes = (
-      (this.area() && this.views().hideOthers) || this.found()
-        ? this.graph().nodes.filter((n) => !this.outside(n))
-        : this.graph().nodes
+      this.areas().length || this.found() ? this.graph().nodes.filter((n) => !this.hidden(n)) : this.graph().nodes
     ).filter((n) => !this.hideVerify() || !toVerify(n));
     const ordered = [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
@@ -1868,11 +1855,7 @@ export class WorkGraphView {
   });
   /** F-164-T49: open steps and hours in the graph, in what the filters and the area pick leave, and selected. */
   protected readonly counts = computed(() =>
-    workshopCounts(
-      this.graph().nodes,
-      this.shown().visible.filter((n) => !(this.area() && this.outside(n))),
-      this.selectedId() ? [this.selectedId()] : null,
-    ),
+    workshopCounts(this.graph().nodes, this.shown().visible, this.selectedId() ? [this.selectedId()] : null),
   );
   protected countText(template: string, c: Count): string {
     const n = (x: number) => x.toLocaleString(this.language.lang() === 'it' ? 'it-IT' : 'en-US');
@@ -1979,13 +1962,13 @@ export class WorkGraphView {
   private readonly openOwnerSteps = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     return this.graph()
-      .nodes.filter((n) => n.ownerKind && n.state !== 'done' && !this.outside(n))
+      .nodes.filter((n) => n.ownerKind && n.state !== 'done' && !this.hidden(n))
       .sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
   });
   protected readonly listKinds = computed(() => [...new Set(this.openOwnerSteps().map((n) => n.ownerKind!))].sort());
   /** F-164-T75: the owner's open steps as Now, Waiting and Blocked, within the picked area and the kind filter. */
   protected readonly turn = computed(() => {
-    const keep = (n: WorkGraphNode) => !this.outside(n) && (!this.listKind() || n.ownerKind === this.listKind());
+    const keep = (n: WorkGraphNode) => !this.hidden(n) && (!this.listKind() || n.ownerKind === this.listKind());
     const t = yourTurn(this.graph().nodes, this.order());
     return { now: t.now.filter(keep), waiting: t.waiting.filter((w) => keep(w.node)), blocked: t.blocked.filter(keep) };
   });
@@ -2005,10 +1988,16 @@ export class WorkGraphView {
   /** F-164-T23: the selected owner step's procedure (its task's ownerLink), read through the live index. */
   protected readonly ownerLink = signal('');
   protected readonly rankOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
-  protected readonly areaPos = computed(() => areaPositions(this.order(), this.graph().nodes, this.area()));
-  protected outside(n: WorkGraphNode): boolean {
+  protected readonly areaPos = computed(() => areaPositions(this.order(), this.graph().nodes, this.areas()));
+  /** F-164-T39: outside the picked areas or the search, a step does not show. */
+  protected hidden(n: WorkGraphNode): boolean {
     const found = this.foundSet();
-    return (!!this.area() && `${n.repo}:${n.area}` !== this.area()) || (!!found && !matchesFound(n, found));
+    const areas = this.areas();
+    return (areas.length > 0 && !areas.includes(`${n.repo}:${n.area}`)) || (!!found && !matchesFound(n, found));
+  }
+  /** F-164-T39: outside the area under the pointer or focus, a card recedes. */
+  protected outside(n: WorkGraphNode): boolean {
+    return !!this.hoverArea() && `${n.repo}:${n.area}` !== this.hoverArea();
   }
   /** F-169-T05: the refs the search found, or null when nothing is searched. */
   private readonly foundSet = computed(() => {

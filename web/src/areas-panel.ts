@@ -7,8 +7,8 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
 
 /**
  * F-164-T25: the Workshop's areas panel. The Now lane (pinned steps in order, each with its home area) above the
- * solution's areas in order with their progress and problems; a click or Enter on an area asks the card to pick it (F-164-T36: the
- * others dim or hide), again to clear it. Beside the graph on the Mac, a strip above it on the phone. Data only from the
+ * solution's areas in order with their progress and problems. F-164-T39: hovering or focusing an area asks the card to
+ * dim the others' steps; a click or Enter picks it (the others hide), again clears it; Shift adds it to the pick. Beside the graph on the Mac, a strip above it on the phone. Data only from the
  * live index (coordinator:F-035); the card owns the pick.
  */
 @Component({
@@ -86,9 +86,13 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
                 type="button"
                 class="area"
                 [attr.data-area]="a.ref"
-                [attr.aria-pressed]="a.ref === selected()"
+                [attr.aria-pressed]="selected().includes(a.ref)"
                 [class.unknown]="!a.known"
-                (click)="pick.emit(a.ref)"
+                (click)="pick.emit({ ref: a.ref, add: $event.shiftKey })"
+                (mouseenter)="hover.emit(a.ref)"
+                (mouseleave)="hover.emit('')"
+                (focus)="hover.emit(a.ref)"
+                (blur)="hover.emit('')"
               >
                 <span class="title">
                   @if (colours().get(a.id); as c) {
@@ -269,9 +273,11 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
 export class AreasPanel {
   readonly view = input<LiveIndexAreasView | null>(null);
   readonly now = input<readonly (NowNode & { home: string })[]>([]);
-  /** The picked area ("repo:area"), or ''. */
-  readonly selected = input('');
-  readonly pick = output<string>();
+  /** The picked areas ("repo:area"). */
+  readonly selected = input<readonly string[]>([]);
+  readonly pick = output<{ ref: string; add: boolean }>();
+  /** F-164-T39: the area under the pointer or focus, '' when none: the card dims the others' steps. */
+  readonly hover = output<string>();
   /** F-164-T40: each area's colour token (by area ID), the same the cards' leading edge uses: the cards' legend. */
   readonly colours = input<ReadonlyMap<string, string>>(new Map());
   /** F-164-T66: the steps finished in the last 7 days, newest first, each with its project's mark. */
