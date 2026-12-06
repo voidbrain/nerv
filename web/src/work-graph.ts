@@ -559,6 +559,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       }
                       {{ headText(h) }}</span
                     >
+                    @if (h.kind === 'col' && h.key === 'done' && hiddenDone(); as n) {
+                      <span class="wg-done-hidden"
+                        >{{ t().wgDoneHidden.replace('{n}', '' + n) }}
+                        <button type="button" class="wg-btn" data-testid="wg-done-show" (click)="setViews({ showDone: true })">
+                          {{ t().wgShowDone }}
+                        </button></span
+                      >
+                    }
                   </div>
                 } @else {
                   <button
@@ -1086,6 +1094,29 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-head-row,
     .wg-head-col {
       border-bottom: 1px solid var(--border);
+    }
+    .wg-head-col {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--panel2);
+    }
+    .wg-head-col .wg-head-text {
+      min-width: 0;
+    }
+    /* The done steps Show done hides, counted in the Done column head with the switch in place. */
+    .wg-done-hidden {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+    .wg-done-hidden .wg-btn {
+      padding: 0 6px;
+      font-size: 11px;
     }
     .wg-head-project,
     .wg-head-area,
@@ -1927,14 +1958,22 @@ export class WorkGraphView {
   protected readonly windowSize = 10;
   private readonly windowStart = signal(readWindowStart());
   private readonly openBlocks = signal({ openBefore: false, openAfter: false });
-  protected readonly shown = computed(() => {
+  /** The steps the area pick, the search and Hide to verify leave, in queue order (done ones included). */
+  private readonly filtered = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     const nodes = (
       this.areas().length || this.found() ? this.graph().nodes.filter((n) => !this.hidden(n)) : this.graph().nodes
     ).filter((n) => !this.hideVerify() || !toVerify(n));
-    const ordered = [...nodes].sort(
+    return [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
+  });
+  /** B-231: the done steps Show done off hides, said in the Done column with Show done in place. */
+  protected readonly hiddenDone = computed(() =>
+    this.views().showDone ? 0 : this.filtered().filter((n) => n.state === 'done').length,
+  );
+  protected readonly shown = computed(() => {
+    const ordered = this.filtered();
     return windowSteps(ordered, {
       ...this.views(),
       start: this.windowStart(),
