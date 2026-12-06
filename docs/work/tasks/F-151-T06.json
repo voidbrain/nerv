@@ -4,11 +4,12 @@
   "parent": "F-151",
   "title": "Gauntlet cases for grounding, Italian and English",
   "goal": "A pack case checks the model's Eva entry names only the day's facts, in each language",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Two cases (one Italian, one English) in the Gauntlet on invented days: the entry cites every recorded source, invents no source, base or pilot, and stays in the requested language; the Italian case is written as the owner would read it, not translated",
     "A case with a thin day (one fact) checks the entry stays short and still grounded",
-    "Follows the Gauntlet's existing case format and ledger; nothing runs against the live model in CI"
+    "Follows the Gauntlet's existing case format and ledger; nothing runs against the live model in CI",
+    "Pending cases covered by this task until an owner-approved Gauntlet campaign runs them: nerv-chronicle/*"
   ],
   "dependsOn": [
     "F-151-T03"
@@ -45,6 +46,9 @@
   "prs": [
     {
       "pr": 858
+    },
+    {
+      "pr": 1208
     }
   ],
   "areas": [
