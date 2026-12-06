@@ -37,15 +37,32 @@ export class PositionsDraft {
     done: () => Promise<void>;
   } | null = null;
 
-  private readonly ready = computed(() => {
+  private readonly readyView = computed(() => {
     const v = this.view();
     return v?.state === 'ready' ? v : null;
   });
   readonly positions = computed<Positions>(
-    () => this.draft()?.positions ?? this.ready()?.positions ?? { now: [], areas: {} },
+    () => this.draft()?.positions ?? this.readyView()?.positions ?? { now: [], areas: {} },
   );
-  readonly areaOrder = computed(() => this.draft()?.areaOrder ?? this.ready()?.areaOrder ?? []);
+  readonly areaOrder = computed(() => this.draft()?.areaOrder ?? this.readyView()?.areaOrder ?? []);
   readonly busy = computed(() => this.state() === 'saving' || this.state() === 'waiting');
+
+  /** F-164-T41: reads the positions once (a card's move needs them); true when they are ready. */
+  async ready(): Promise<boolean> {
+    if (!this.view()) await this.load();
+    return this.view()?.state === 'ready';
+  }
+
+  /** F-164-T41: on opening the Workshop, a draft saved earlier is read back so the numbers follow it. */
+  async restore(): Promise<void> {
+    if (this.view()) return;
+    try {
+      const saved = (await this.session.request('live-index/positions/draft')) as { draft: unknown };
+      if (saved.draft) await this.load();
+    } catch {
+      /* No saved draft can be read: the views follow the placement. */
+    }
+  }
 
   /** Reads the positions from origin and the saved draft; a draft made on other bases is dropped (main moved on). */
   async load(): Promise<void> {
@@ -69,7 +86,7 @@ export class PositionsDraft {
   }
 
   async save(change: { positions?: Positions; areaOrder?: string[] }): Promise<void> {
-    const v = this.ready();
+    const v = this.readyView();
     if (!v) return;
     const request: PositionsRequest = {
       positions: change.positions ?? this.positions(),
