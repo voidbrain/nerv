@@ -162,7 +162,8 @@ for (const [language, words] of /** @type {const} */ ([
 // B-234 (owner 2026-12-05, a screenshot of the open Area filter: "issues on rich ui selects"): in every filter menu the
 // names read in the body colour (they had Bricks' default text colour, too dark on the panel: axe failed) and an area
 // option shows the area's name (its ID only when the areas list has none). The rows that shrink and overlap when the
-// menu scrolls, and the description on its own line, are Bricks' listbox (bricks:B-006-T01; adopted in B-234-T02).
+// menu scrolls, and the description on its own line, are Bricks' listbox (bricks:B-006-T01 in Bricks 0.11.0, adopted in
+// B-234-T02: option rows never overlap and each description starts under its name, at 1280 and 390 px).
 test('the Workshop filter menus: names in the body colour, area names', { timeout: 180000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-filters-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-filters-home-'));
@@ -229,7 +230,16 @@ test('the Workshop filter menus: names in the body colour, area names', { timeou
     probe.remove();
     return opts.map((o) => {
       const label = o.querySelector('.label');
-      return { name: label.textContent.trim(), body: getComputedStyle(label).color === textColour };
+      const r = o.getBoundingClientRect();
+      const description = o.querySelector('.description')?.getBoundingClientRect();
+      return {
+        name: label.textContent.trim(),
+        body: getComputedStyle(label).color === textColour,
+        top: r.top,
+        bottom: r.bottom,
+        below: !description || description.top >= label.getBoundingClientRect().bottom - 1,
+        described: !!description,
+      };
     });
   })()`;
   try {
@@ -249,23 +259,28 @@ test('the Workshop filter menus: names in the body colour, area names', { timeou
             5000,
           );
           const rows = await evaluate(menu(name));
-          for (const r of rows) {
+          for (const [i, r] of rows.entries()) {
             assert.equal(r.body, true, `${name} option ${r.name} at ${width} px reads in the body colour`);
+            // B-234-T02: rows never overlap, and a description starts on the line under its name.
+            assert.equal(r.below, true, `${name} option ${r.name} at ${width} px has its description under its name`);
+            if (i)
+              assert.ok(
+                r.top >= rows[i - 1].bottom - 1,
+                `${name} option ${r.name} at ${width} px overlaps the one above`,
+              );
           }
+          assert.ok(
+            rows.some((r) => r.described),
+            `${name} menu at ${width} px shows descriptions`,
+          );
           if (name === 'area') {
             assert.equal(rows[1].name, 'Invented adoption area, named in words that need a second line here');
             assert.equal(rows.at(-1).name, 'nameless');
           }
           await evaluate(AXE_SOURCE);
-          // The open menu covers the page under it, so axe reads the menu itself. Wrapped options still shrink and
-          // overlap in Bricks 0.10.0's listbox, so axe cannot tell their background: accepted until bricks:B-006-T01
-          // ships and B-234-T02 adopts it (then this acceptance goes).
+          // The open menu covers the page under it, so axe reads the menu itself; nothing is accepted.
           assert.deepEqual(
-            await evaluate(
-              axeRun(`[data-testid="wg-filter-${name}"] [role="listbox"]`, {
-                '[role="option"]': 'bricks:B-006-T01: listbox options shrink and overlap',
-              }),
-            ),
+            await evaluate(axeRun(`[data-testid="wg-filter-${name}"] [role="listbox"]`)),
             NO_FINDINGS,
             `axe on the ${name} menu at ${width} px`,
           );
