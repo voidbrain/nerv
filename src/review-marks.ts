@@ -90,7 +90,7 @@ export class ReviewMarkStore {
           'ON CONFLICT(repo, file, last) DO UPDATE SET mark = excluded.mark, note = excluded.note, ' +
           'measure = excluded.measure, skill = excluded.skill, updated = excluded.updated',
       )
-      .run(m.repo, m.file, m.last, m.mark, m.note, m.measure, m.skill, now.toISOString());
+      .run(m.repo, m.file, m.last, m.mark, m.note, m.measure ?? '', m.skill ?? '', now.toISOString());
     return m;
   }
 }
@@ -136,6 +136,7 @@ export function adoptionEffect(runs: readonly ReviewRun[] | undefined, m: Review
     return { state: after < before ? 'worked' : after === before ? 'no change' : 'worse', before, after };
   }
   if (next.skills === null) return { state: 'not measured', why: 'skills' };
-  [before, after] = [run.skills?.includes(m.skill) ? 1 : 0, next.skills.includes(m.skill) ? 1 : 0];
+  const skill = m.skill ?? '';
+  [before, after] = [run.skills?.includes(skill) ? 1 : 0, next.skills.includes(skill) ? 1 : 0];
   return { state: after > before ? 'worked' : after === before ? 'no change' : 'worse', before, after };
 }
