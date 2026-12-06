@@ -2074,7 +2074,10 @@ export class WorkGraphView {
   /** A branch row scrolls to its card and focuses it, the panel staying on its step; on the phone it opens that step. */
   protected goToCard(id: string): void {
     const card = this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`);
-    if (!card || this.narrow()) return this.selectNode(id);
+    if (!card || this.narrow()) {
+      this.selectNode(id);
+      return;
+    }
     card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     card.focus({ preventScroll: true });
   }
@@ -2494,9 +2497,9 @@ export class WorkGraphView {
   }
 
   /** Opens a step's panel; F-164-T31: the runway panel opens a block's step here too. */
-  selectNode(id: string): void {
+  selectNode(id: string): boolean {
     const node = this.graph().nodes.find((n) => n.id === id);
-    if (!node) return;
+    if (!node) return false;
     this.selectedId.set(id);
     this.ownerLink.set('');
     this.explainText.set('');
@@ -2506,6 +2509,7 @@ export class WorkGraphView {
     const { repo, file } = recordDocOf(node);
     void this.loadDoc(repo, file, `${repo}:${file.slice(file.lastIndexOf('/') + 1, -3)}`);
     setTimeout(() => this.panel()?.nativeElement.focus());
+    return true;
   }
 
   private async readOwnerLink(id: string): Promise<void> {

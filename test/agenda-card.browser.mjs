@@ -95,7 +95,7 @@ for (const [language, words] of /** @type {const} */ ([
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-      const text = (sel) => `(document.querySelector('${sel}')?.textContent ?? '').replace(/\\s+/g, ' ').trim()`;
+      const text = (sel) => `(document.querySelector('${sel}')?.innerText ?? '').replace(/\\s+/g, ' ').trim()`;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           const login = await (
