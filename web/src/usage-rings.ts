@@ -1,0 +1,109 @@
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { BxRingMeter } from '@voidbrain/bricks/components';
+import type { UsageView, UsageWindow } from '../../src/usage-allowance.ts';
+import { formatDate } from '../../src/dates.ts';
+import { Language } from './language.ts';
+import { Session } from './session.ts';
+
+/** The snapshots change when an agent session ends; a minute is often enough. */
+const EVERY_MS = 60_000;
+
+/**
+ * F-170-T06 (owner 2026-12-03: "small donut for each metric (session 5 hours, week..) S and W inside"): on the header
+ * line, each agent provider's allowance windows as 🧱 Bricks ring meters (bricks:F-026-T01): the filled arc is the share
+ * used, the tick the even pace for the time gone, the tone ok, warn or danger against it; each ring is named in words
+ * (its accessible name and tooltip), and the snapshot's age follows the provider. Nothing shows when no snapshot exists.
+ */
+@Component({
+  selector: 'nerv-usage-rings',
+  imports: [BxRingMeter],
+  template: `
+    @if (view(); as v) {
+      @if (v.state === 'ready' && v.providers.length) {
+        <ul class="usage" data-testid="usage-rings" [attr.aria-label]="t().usTitle">
+          @for (p of v.providers; track p.provider) {
+            <li data-testid="usage-provider" [attr.data-provider]="p.provider">
+              <span class="name">{{ providerName(p.provider) }}</span>
+              @for (w of p.windows; track w.bucket) {
+                <bx-ring-meter
+                  size="sm"
+                  [value]="w.usedPercent"
+                  [max]="100"
+                  [threshold]="w.expectedPercent"
+                  [text]="w.letter"
+                  [tone]="w.tone"
+                  [label]="ringLabel(p.provider, w)"
+                />
+              }
+              <span class="age" [title]="t().usAgeLong.replace('{n}', '' + p.ageMinutes)">{{
+                t().usAge.replace('{n}', '' + p.ageMinutes)
+              }}</span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  `,
+  styles: `
+    .usage {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      color: var(--muted);
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+      --bx-text: var(--text);
+      --bx-border: var(--border);
+      --bx-surface-raised: var(--panel2);
+    }
+    li {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .name {
+      color: var(--text);
+    }
+  `,
+})
+export class UsageRings {
+  private readonly session = inject(Session);
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  protected readonly view = signal<UsageView | null>(null);
+
+  constructor() {
+    void this.load();
+    const timer = setInterval(() => void this.load(), EVERY_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  private async load(): Promise<void> {
+    try {
+      this.view.set((await this.session.request('usage')) as UsageView);
+    } catch (e) {
+      this.view.set({ state: 'unavailable', reason: e instanceof Error ? e.message : '' });
+    }
+  }
+
+  protected providerName(id: string): string {
+    return id.charAt(0).toUpperCase() + id.slice(1);
+  }
+
+  /** "Claude week: 27% used, 64% expected by now, resets Wednesday 9 December 2026 01:00". */
+  protected ringLabel(provider: string, w: UsageWindow): string {
+    const t = this.t();
+    const window =
+      w.letter === 'S' ? t.usSession : w.letter === 'W' ? t.usWeek : w.letter === 'M' ? t.usMonth : w.bucket;
+    const parts = [t.usUsed.replace('{n}', String(Math.round(w.usedPercent)))];
+    if (w.expectedPercent !== null) parts.push(t.usExpected.replace('{n}', String(w.expectedPercent)));
+    if (w.resetsAt) parts.push(t.usResets.replace('{d}', formatDate(w.resetsAt, this.language.lang()).full));
+    return `${this.providerName(provider)} ${window}: ${parts.join(', ')}`;
+  }
+}
