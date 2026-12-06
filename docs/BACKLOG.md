@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 658.25 h agent + 25.25 h owner across 556 open steps of 84 features and 93 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 660.25 h agent + 25.25 h owner across 557 open steps of 84 features and 93 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5032,7 +5032,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 23.5 h | `coordinator:F-036-T02`, `coordinator:F-036-T03`, `coordinator:B-015-T01` | [F-164-T70](#f-164-t70) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 25.5 h | `coordinator:F-036-T02`, `coordinator:F-036-T03`, `coordinator:B-015-T01` | [F-164-T70](#f-164-t70) | 🤖 | — | — |
 
 💻 **→** Next: F-169-T01 — Search across records and steps (Implemented; verification pending).
 
@@ -5057,7 +5057,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-169-t10"></a>F-169-T10 — Workshop top: one header line, filters beside the search, the longest-chain line moves to Summary | 2 h | 0 h | 2 h | Implemented; verification pending | [F-169-T09](#f-169-t09) | — | workshop-and-planning | — |
 | 🟢 Small | <a id="f-169-t11"></a>F-169-T11 — Search: an Ideas chip, and idea hits that open the idea | 1 h | 0 h | 1 h | Implemented; verification pending | `coordinator:F-036-T03` | — | workshop-and-planning | — |
 | 🟢 Small | <a id="f-169-t12"></a>F-169-T12 — Search marks follow the index: word starts and quoted phrases | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | `coordinator:B-015-T01` | — | workshop-and-planning | — |
-| 🟣 Very large | **Total** | 24 h | 0.5 h (1 of 12 steps recorded) | 23.5 h | 1 of 12 completed | | | | |
+| 🟡 Medium | <a id="f-169-t13"></a>F-169-T13 — Every step opens with a status recap: state, what it waits on, next action | 2 h | 0 h | 2 h | Planned | — | — | workshop-and-planning | — |
+| 🟣 Very large | **Total** | 26 h | 0.5 h (1 of 13 steps recorded) | 25.5 h | 1 of 13 completed | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -5074,7 +5075,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-169-T05: [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan; [PR #1064](https://github.com/voidbrain/nerv/pull/1064) search filters in place (owner) · F-169-T06: [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1068](https://github.com/voidbrain/nerv/pull/1068); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1069](https://github.com/voidbrain/nerv/pull/1069); [#1079](https://github.com/voidbrain/nerv/pull/1079); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1116](https://github.com/voidbrain/nerv/pull/1116); [#1119](https://github.com/voidbrain/nerv/pull/1119); [#1123](https://github.com/voidbrain/nerv/pull/1123); [#1124](https://github.com/voidbrain/nerv/pull/1124); [#1135](https://github.com/voidbrain/nerv/pull/1135); [#1137](https://github.com/voidbrain/nerv/pull/1137); [#1145](https://github.com/voidbrain/nerv/pull/1145); [#1151](https://github.com/voidbrain/nerv/pull/1151) |
+| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-169-T05: [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan; [PR #1064](https://github.com/voidbrain/nerv/pull/1064) search filters in place (owner) · F-169-T06: [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1068](https://github.com/voidbrain/nerv/pull/1068); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1069](https://github.com/voidbrain/nerv/pull/1069); [#1079](https://github.com/voidbrain/nerv/pull/1079); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1116](https://github.com/voidbrain/nerv/pull/1116); [#1119](https://github.com/voidbrain/nerv/pull/1119); [#1123](https://github.com/voidbrain/nerv/pull/1123); [#1124](https://github.com/voidbrain/nerv/pull/1124); [#1135](https://github.com/voidbrain/nerv/pull/1135); [#1137](https://github.com/voidbrain/nerv/pull/1137); [#1145](https://github.com/voidbrain/nerv/pull/1145); [#1151](https://github.com/voidbrain/nerv/pull/1151); [#1166](https://github.com/voidbrain/nerv/pull/1166) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
