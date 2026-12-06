@@ -14,7 +14,10 @@ import {
   buildEvaChroniclePrompt,
   composeChronicle,
   composeEvaChronicle,
+  composeEvaChronicleWithStored,
+  ensureEvaChronicleDay,
   gatherMilestones,
+  readEvaChronicleEntry,
   retellChronicleDayWithPilot,
   verifyChronicleMentionsOnlyDayFacts,
   type Milestone,
@@ -370,6 +373,133 @@ test('F-151-T03: a grounded model reply is returned as written; verifier failure
   );
   assert.equal(bothFailed.fallback, true);
   assert.equal(bothFailed.writer, 'template');
+});
+
+test('F-151-T04: Eva entries are stored once per day and language with writer, never auto-regenerated, explicitly rewritable, and separate from Simple across store and CLI', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-chronicle-store-'));
+  try {
+    const store = new Store(join(home, 'nerv.db'));
+    const root = createRootKey('pass-t04', '2030-01-01T00:00:00Z');
+    const priv = unlockRootKey(root, 'pass-t04');
+    const reg = new Registry(store.db, root.publicKey);
+    const enrolledAt = new Date(Date.now() - 86_400_000).toISOString();
+    const enrolled = signRecord(
+      {
+        kind: 'enrol',
+        baseId: 'NERV-02',
+        name: 'Tabgha',
+        role: 'satellite',
+        publicKey: pub(),
+        issued: enrolledAt,
+      },
+      priv,
+    );
+    reg.add(enrolled);
+    const grouped = chronicleDays(gatherMilestones(store.db, root.publicKey), 'UTC');
+    assert.equal(grouped.length, 1);
+    const day = grouped[0]!;
+    const source = day.milestones[0]!.source;
+
+    // Schema holds only day, language, text, writer, grounded, fallback, written_at (no prompt or conversation columns).
+    const cols = (store.db.prepare('PRAGMA table_info(chronicle_eva_entries)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    assert.deepEqual(cols, ['day', 'language', 'text', 'writer', 'grounded', 'fallback', 'written_at']);
+
+    // First write calls the model once and stores the entry.
+    let enCalls = 0;
+    const enText = `${day.day}. The installation at Tabgha was brought into the fold [${source}]. Someone had left the kettle on. Noted.`;
+    const first = await ensureEvaChronicleDay(
+      store.db,
+      day,
+      async () => {
+        enCalls++;
+        return enText;
+      },
+      'en',
+      { model: 'gemma4:26b', now: () => new Date('2030-01-03T03:00:00Z') },
+    );
+    assert.equal(enCalls, 1);
+    assert.equal(first.day, day.day);
+    assert.equal(first.language, 'en');
+    assert.equal(first.text, enText);
+    assert.equal(first.writer, 'gemma4:26b');
+    assert.equal(first.grounded, true);
+    assert.equal(first.fallback, false);
+    assert.equal(first.writtenAt, '2030-01-03T03:00:00.000Z');
+
+    // Asking again without overwrite does NOT call the model.
+    const second = await ensureEvaChronicleDay(
+      store.db,
+      day,
+      async () => {
+        enCalls++;
+        return 'should not be called';
+      },
+      'en',
+      { model: 'gemma4:26b' },
+    );
+    assert.equal(enCalls, 1, 'second call returns stored entry without calling the model');
+    assert.equal(second.text, enText);
+
+    // Italian is stored separately from English for the same day.
+    const itText = `${day.day}. L'installazione di Tabgha è entrata nei registri [${source}]. Annotato. Archiviato.`;
+    const itEntry = await ensureEvaChronicleDay(store.db, day, async () => itText, 'it', {
+      model: 'gemma4:26b',
+      now: () => new Date('2030-01-03T03:05:00Z'),
+    });
+    assert.equal(itEntry.language, 'it');
+    assert.equal(readEvaChronicleEntry(store.db, day.day, 'en')?.text, enText);
+    assert.equal(readEvaChronicleEntry(store.db, day.day, 'it')?.text, itText);
+
+    // Explicit owner rewrite replaces only that day and language.
+    const rewrittenText = `${day.day}. Tabgha joined headquarters before dawn [${source}]. Filed.`;
+    const rewritten = await ensureEvaChronicleDay(store.db, day, async () => rewrittenText, 'en', {
+      model: 'gemma4:12b',
+      overwrite: true,
+      now: () => new Date('2030-01-03T04:00:00Z'),
+    });
+    assert.equal(rewritten.text, rewrittenText);
+    assert.equal(rewritten.writer, 'gemma4:12b');
+    assert.equal(readEvaChronicleEntry(store.db, day.day, 'en')?.text, rewrittenText);
+    assert.equal(readEvaChronicleEntry(store.db, day.day, 'it')?.text, itText, 'other language untouched');
+
+    // Simple version never reads the Eva store; Eva reader returns stored text + writer.
+    const plain = composeChronicle(grouped, 'en');
+    assert.ok(!plain.includes('gemma4:12b') && !plain.includes('headquarters before dawn'));
+    const evaRendered = composeEvaChronicleWithStored(grouped, 'en', store.db);
+    assert.ok(evaRendered.includes(rewrittenText));
+    assert.ok(evaRendered.includes('written by gemma4:12b'));
+
+    // Join test through the real CLI: Simple stays plain; --eva reads stored entry and writer; --lang it reads Italian.
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        language: 'en',
+        timeZone: 'UTC',
+        kaji: { root: root.publicKey },
+      }),
+    );
+    store.close();
+    const runCli = (args: string[]) => {
+      const res = spawnSync(process.execPath, ['src/cli.ts', ...args], {
+        env: { ...process.env, NERV_HOME: home },
+        encoding: 'utf8',
+      });
+      assert.equal(res.status, 0, res.stderr);
+      return res.stdout;
+    };
+    const cliSimple = runCli(['chronicle', '30']);
+    assert.equal(cliSimple.trim(), plain.trim(), 'CLI Simple matches composeChronicle byte-for-byte');
+    const cliEvaEn = runCli(['chronicle', '30', '--eva']);
+    assert.ok(cliEvaEn.includes(rewrittenText), 'CLI --eva shows stored English Eva text');
+    assert.ok(cliEvaEn.includes('written by gemma4:12b'), 'CLI --eva shows the writer');
+    const cliEvaIt = runCli(['chronicle', '30', '--eva', '--lang', 'it']);
+    assert.ok(cliEvaIt.includes(itText), 'CLI --eva --lang it shows stored Italian Eva text');
+    assert.ok(cliEvaIt.includes('gemma4:26b'), 'CLI --eva --lang it shows the Italian writer');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('F-054-T03: morning brief includes optional chronicle line in en/it and omits it when absent', () => {
