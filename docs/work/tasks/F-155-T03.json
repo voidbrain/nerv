@@ -4,11 +4,12 @@
   "parent": "F-155",
   "title": "Define \"fails\" and add the optional Misato fallback to cloud",
   "goal": "A measurable failure rule and an off-by-default fallback, Misato only",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The rule is written in the code and the record: the local answer fails when its structured plan is invalid after one repair retry, a required tool call is rejected by its schema, the call times out, or a pack-defined check on that request type fails; never a judgement of quality",
     "Fallback only to the cloud model the owner set for Misato, only when F-156 allows the data category and the monthly limit has room; local-only input never falls back; Casper never involved",
-    "Tests first for each failure kind, for refusal when budget or privacy forbids, and a join test across router, budget and privacy"
+    "Tests first for each failure kind, for refusal when budget or privacy forbids, and a join test across router, budget and privacy",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #927 (CI run 46961727688); tests: test/model-fallback.test.ts, test/model-roles.test.ts"
   ],
   "dependsOn": [
     "F-155-T02",
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
