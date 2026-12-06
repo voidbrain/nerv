@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-164-T86",
+  "parent": "F-164",
+  "title": "Workshop: drop the Area filter, the Areas panel does it",
+  "goal": "One way to pick areas instead of two that disagree",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat, screenshot of the Area filter set to agent-speed next to the Areas panel: \"is area filter useful here?\"",
+    "Assumption (cheap to undo, owner may keep it): the Area filter in the top row duplicates the Areas panel (a click shows only that area, Shift-click adds one), so it goes; the panel stays the one place to pick areas, and a chosen area shows as a removable chip in the toolbar line",
+    "Replacing the filter removes its state, its saved choice and its tests; browser test for the chip"
+  ],
+  "dependsOn": [
+    "F-164-T70"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}

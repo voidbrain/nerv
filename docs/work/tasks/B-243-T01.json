@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-243-T01",
+  "parent": "B-243",
+  "title": "Summary cards load from the index instead of timing out",
+  "goal": "The Summary charts and the gap review show their data whenever the index answers",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-06 in chat: three Summary cards read \"The index could not be read: MCP server 127.0.0.1:7380 did not answer in time.\" while a direct work_graph call answered in about 1 s",
+    "Find the cause (concurrent calls on one connection, a cold start, a per-call timeout shorter than a cold work_graph) and record it here",
+    "A test committed failing first reproduces it; the fix makes the cards load",
+    "A card whose read does fail says so and has a Try again button; Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/work/records/B-243.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
