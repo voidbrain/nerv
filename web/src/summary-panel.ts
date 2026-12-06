@@ -24,7 +24,14 @@ import {
   type LiveIndexHealthView,
   type Review,
 } from '../../src/workshop-health.ts';
-import { adoptionEffect, markOf, resultsToCheck, type Measure, type ReviewMark } from '../../src/review-marks.ts';
+import {
+  adoptionEffect,
+  markOf,
+  resultsToCheck,
+  type Measure,
+  type ReviewJobTokens,
+  type ReviewMark,
+} from '../../src/review-marks.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { Language } from './language.ts';
@@ -721,6 +728,8 @@ export class SummaryPanel {
   } | null>(null);
   /** F-166-T10: the owner's marks on review results, and the note typed beside Accept and Decline. */
   private readonly marks = signal<readonly ReviewMark[]>([]);
+  /** F-166-T21: the counted review jobs of this Mac's work-usage store, for the tokens measure. */
+  private readonly reviewTokens = signal<readonly ReviewJobTokens[]>([]);
   protected readonly markNote = signal('');
   /** F-166-T12: how an accepted result is measured at the next run, and the skill when that is the measure. */
   protected readonly markMeasure = signal<Measure>('');
@@ -746,7 +755,12 @@ export class SummaryPanel {
 
   private async readMarks(): Promise<void> {
     try {
-      this.marks.set(((await this.session.request('live-index/review-marks')) as { marks: ReviewMark[] }).marks);
+      const answer = (await this.session.request('live-index/review-marks')) as {
+        marks: ReviewMark[];
+        tokens?: ReviewJobTokens[];
+      };
+      this.marks.set(answer.marks);
+      this.reviewTokens.set(answer.tokens ?? []);
     } catch {
       // without marks every result reads To check
     }
@@ -775,7 +789,7 @@ export class SummaryPanel {
     const m = this.marks()
       .filter((x) => x.repo === repo && x.measure && runs.some((r) => r.date === x.last && r.result === x.file))
       .sort((a, b) => b.last.localeCompare(a.last))[0];
-    const e = m ? adoptionEffect(runs, m) : null;
+    const e = m ? adoptionEffect(runs, m, this.reviewTokens()) : null;
     if (!m || !e) return null;
     const what =
       m.measure === 'findings'
