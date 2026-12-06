@@ -9,7 +9,8 @@
     "Split from F-164-T46 on 2026-12-05: the branch extract is NERV's data and wiring; the kept focus waits on bricks:F-017-T09",
     "Owner 2026-12-04 in chat (\"like an extract of the tree branch(es)\"): the panel shows the step's branches as a small tree, what it needs above and what waits on it below, each row a link that scrolls to and focuses that card",
     "Italian and English; axe clean; phone width; tests committed failing first",
-    "2026-12-05, implemented: Needs and Waits on it lists in the task panel, each step once, nested by level, at most 24 rows with the rest counted; a row scrolls to its card and focuses it (on the phone it opens that step); test/workshop-branches.test.ts and test/workshop-branches.browser.mjs"
+    "2026-12-05, implemented: Needs and Waits on it lists in the task panel, each step once, nested by level, at most 24 rows with the rest counted; a row scrolls to its card and focuses it (on the phone it opens that step); test/workshop-branches.test.ts and test/workshop-branches.browser.mjs",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "dependsOn": [],
   "resources": [
