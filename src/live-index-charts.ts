@@ -44,3 +44,49 @@ export function liveIndexCharts(nodes: readonly WorkGraphNode[]): LiveIndexChart
     })),
   };
 }
+
+/** A sunburst branch: its label, and the hours of a leaf (a branch's size is the sum of its leaves). */
+export interface HoursNode {
+  label: string;
+  value?: number;
+  children?: HoursNode[];
+}
+
+const byLabel = (a: HoursNode, b: HoursNode) => a.label.localeCompare(b.label);
+const hundredths = (h: number) => Math.round(h * 100) / 100;
+
+/**
+ * F-149-T04: hours left as a tree for the sunburst: solution → project → area → record, each record sized by the
+ * hours left on its open steps (a record without steps by its own). Done work and records with no hours left are not
+ * drawn; null when nothing is left.
+ */
+export function hoursLeftTree(
+  nodes: readonly WorkGraphNode[],
+  names: { solution: string; project: (repo: string) => string; area: (repo: string, area: string) => string },
+): HoursNode | null {
+  const hours = new Map<string, Map<string, Map<string, number>>>();
+  for (const n of nodes) {
+    if (n.state === 'done' || !n.remainingHours) continue;
+    const record = n.kind === 'record' ? n.id.slice(n.repo.length + 1) : (n.parent ?? n.id);
+    const areas = hours.get(n.repo) ?? new Map<string, Map<string, number>>();
+    const records = areas.get(n.area) ?? new Map<string, number>();
+    records.set(record, (records.get(record) ?? 0) + n.remainingHours);
+    areas.set(n.area, records);
+    hours.set(n.repo, areas);
+  }
+  if (!hours.size) return null;
+  return {
+    label: names.solution,
+    children: [...hours]
+      .map(([repo, areas]) => ({
+        label: names.project(repo),
+        children: [...areas]
+          .map(([area, records]) => ({
+            label: names.area(repo, area),
+            children: [...records].map(([label, h]) => ({ label, value: hundredths(h) })).sort(byLabel),
+          }))
+          .sort(byLabel),
+      }))
+      .sort(byLabel),
+  };
+}
