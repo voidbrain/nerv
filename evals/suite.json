@@ -144,6 +144,7 @@
         "test/push-opened.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/adoption-effect.browser.mjs",
+        "test/review-tokens.browser.mjs",
         "test/usage-rings.browser.mjs",
         "test/workshop-done-area.browser.mjs",
         "test/workshop-toolbar.browser.mjs",

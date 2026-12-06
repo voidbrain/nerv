@@ -4,11 +4,12 @@
   "parent": "F-166",
   "title": "Measure tokens per session for an accepted review result",
   "goal": "Show whether an accepted improvement lowered token use",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-06 building F-166-T12: the Tokens per session measure reads \"cannot be measured\" because this Mac's work-usage store holds no token events: events/ is empty and every job file says coverage unavailable",
     "When the store records token counts per job (the harness work-usage import), NERV reads them privately (never in git, never sent) and compares the average tokens per review job of that repository before and after the accepted run: fewer worked, same no change, more worse, with the numbers",
-    "Italian and English; a test committed failing first with an invented store in a throwaway folder"
+    "Italian and English; a test committed failing first with an invented store in a throwaway folder",
+    "2026-12-06, implemented: src/review-tokens.ts reads the work-usage store's review jobs (jobs/<id>.json with activity review) and sums each job's input and output tokens from its usage events (events/*.json, { job, usage }); a job with no event or an unknown count is left out, never zero. GET /api/live-index/review-marks carries them as `tokens` (the owner's own dashboard only; nothing in git, nothing sent elsewhere). A tokens measure compares the average per review job of that repository in the accepted run (after the run before it, up to its day) with the next run's (after the accepted day, up to the next run's day): fewer worked, same no change, more worse, with the numbers; not measured while a side has no counted job (assumption, cheap to change: a review job is one whose activity is review). On this Mac the store still holds 0 usage events, so the live Summary reads \"cannot be measured\" until review jobs import their counts; F-166-T22 checks it then. Tests committed failing first: test/review-tokens.test.ts (invented store in a throwaway folder, the HTTP answer); test/review-tokens.browser.mjs (Italian and English, axe; in the CI browser suite); changed expectation: test/review-marks.test.ts's first GET now expects { marks: [], tokens: [] } with a missing throwaway store, since the answer deliberately carries the counted jobs"
   ],
   "resources": [
     "src/**",
@@ -34,7 +35,9 @@
     "agentHours": 2,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
-    "ownerHours": 0
+    "ownerHours": 0,
+    "actualAgentHours": 1,
+    "actualSource": "stated"
   },
   "dependsOn": [
     "F-166-T12"
