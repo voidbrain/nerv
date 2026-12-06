@@ -1,8 +1,8 @@
 // @ts-check
-// F-162-T02: Settings Language panel end to end in Chrome (run `npm run build` first).
-// Joins LanguagePanel -> GET/PUT /api/settings/language -> Runtime -> config.json -> GET /api/status.
-// Verifies switching from English to Italian persists to config.json, updates UI and document.documentElement.lang,
-// survives a fresh page sign-in, passes axe in Simple/EVA x Dark/Light, and fits 320 px phone width.
+// F-167-T01 (owner 2026-12-02: one language control in the header): the header's language select is NERV's saved
+// language, end to end in Chrome (run `npm run build` first): LanguageControl -> PUT /api/settings/language -> Runtime
+// -> config.json -> GET /api/status. Switching to Italian saves it and switches the page at once; a fresh sign-in and the
+// Workshop follow it; the Settings panel is gone; axe in Simple/EVA x Dark/Light, and 320 px phone width.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
-const AXE = axeRun('nerv-language-panel');
+const AXE = axeRun('nerv-language-control');
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 
@@ -26,7 +26,7 @@ async function choose(evaluate, index, value) {
 }
 
 test(
-  'F-162-T02 join: Settings Language panel persists to config.json, switches UI live, survives reload, passes axe and mobile width',
+  'F-167-T01 join: the header language control saves to config.json, switches the page at once, and the page follows it',
   { timeout: 180000 },
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-f162-web-'));
@@ -51,27 +51,40 @@ test(
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         await page('Page.navigate', { url: origin + '/full#code=' + (await mintCode()) });
-        await until(`!!document.querySelector('nerv-language-panel input[value="it"]')`, 30000);
+        await until(`!!document.querySelector('nerv-language-control select')`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
+        // One control: the Settings panel is gone, and the header's language select is the saved one.
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-language-panel').length`), 0);
+        assert.equal(
+          await evaluate(
+            `document.querySelectorAll('nerv-dashboard select')[${SELECT.lang}].closest('nerv-language-control') !== null`,
+          ),
+          true,
+        );
+        assert.equal(await evaluate(`document.querySelector('nerv-language-control select').value`), 'en');
 
-        assert.equal(await evaluate(`document.querySelector('nerv-language-panel h2').textContent.trim()`), 'Language');
-        assert.equal(await evaluate(`document.querySelector('nerv-language-panel input[value="en"]').checked`), true);
-
-        // Switch to Italian through Settings -> persists to config.json and switches dashboard live.
-        await evaluate(`document.querySelector('nerv-language-panel input[value="it"]').click()`);
+        // Switch to Italian from the header -> persists to config.json and switches the page at once.
+        await choose(evaluate, SELECT.lang, 'it');
+        await until(`document.documentElement.lang === 'it'`, 10000);
         await until(
-          `document.querySelector('nerv-language-panel [role="status"]')?.textContent.trim() === 'Salvata.'`,
+          `document.querySelector('nerv-language-control [role="status"]')?.textContent.trim() === 'Salvata.'`,
           10000,
         );
         assert.equal(readConfig(home).language, 'it');
-        assert.equal(await evaluate(`document.documentElement.lang`), 'it');
-        assert.equal(await evaluate(`document.querySelector('nerv-language-panel h2').textContent.trim()`), 'Lingua');
 
-        // Fresh page sign-in adopts the persisted Italian language from GET /api/status.
+        // A fresh sign-in follows the saved language.
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: origin + '/full#code=' + (await mintCode()) });
-        await until(`document.querySelector('nerv-language-panel h2')?.textContent.trim() === 'Lingua'`, 30000);
-        assert.equal(await evaluate(`document.querySelector('nerv-language-panel input[value="it"]').checked`), true);
+        await until(
+          `document.documentElement.lang === 'it' && document.querySelector('nerv-language-control select')?.value === 'it'`,
+          30000,
+        );
+
+        // The Workshop page has the same control.
+        await page('Page.navigate', { url: origin + '/workshop' });
+        await until(`document.querySelector('nerv-language-control select')?.value === 'it'`, 30000);
+        await page('Page.navigate', { url: origin + '/full' });
+        await until(`!!document.querySelector('nerv-language-control select')`, 30000);
 
         // Axe across Simple/EVA x Dark/Light + 320 px phone width.
         await evaluate(AXE_SOURCE);

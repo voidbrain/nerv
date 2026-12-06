@@ -327,6 +327,8 @@ test(
     );
     const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
     const store = Object.assign(new Store(':memory:', undefined, { home }), {
+      // F-167-T01: the header's language select saves NERV's language; this service keeps it in memory.
+      setLanguage: async (language) => ({ language }),
       liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
       liveIndexRecord: (ref) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
@@ -833,6 +835,8 @@ test(
     );
     const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
     const store = Object.assign(new Store(':memory:'), {
+      // F-167-T01: the header's language select saves NERV's language; this service keeps it in memory.
+      setLanguage: async (language) => ({ language }),
       liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
       liveIndexRecord: (ref) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
