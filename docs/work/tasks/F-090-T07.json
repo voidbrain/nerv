@@ -4,11 +4,12 @@
   "parent": "F-090",
   "title": "Coding job as an EVA job: approval card, ledger, per-model budget, resume",
   "goal": "A coding job starts only after the owner approves and leaves a ledger trail",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Starting a job shows an approval card (repo, step, agent, model, limits); on approval an EVA job runs the adapter in a fresh worktree; result, tokens and cost go to the ledger; the per-model concurrency budget (src/model-budget.ts) applies; a session limit hands the job to the F-090-T04 resume path",
     "A join test across the gate, the job runner and the adapter (fake binary)",
-    "2026-12-02 as built: tool coding.start_job (write-local, always the owner card, Blue); src/coding-job-runner.ts takes an EVA receipt that locks the repository and refuses a replay, runs the agent in the background in a fresh worktree, closes the receipt and writes the outcome to the inbox; config codingRepos is the allowlist (validated). The per-model budget and the session-limit resume hand-off moved to F-090-T14."
+    "2026-12-02 as built: tool coding.start_job (write-local, always the owner card, Blue); src/coding-job-runner.ts takes an EVA receipt that locks the repository and refuses a replay, runs the agent in the background in a fresh worktree, closes the receipt and writes the outcome to the inbox; config codingRepos is the allowlist (validated). The per-model budget and the session-limit resume hand-off moved to F-090-T14.",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #906 (CI run 46778974806); #912 (CI run 46857387539); tests: test/coding-job-runner.test.ts"
   ],
   "dependsOn": [
     "F-090-T06"
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

@@ -4,11 +4,12 @@
   "parent": "B-195",
   "title": "Keep the dashboard session in the tab's sessionStorage across refreshes",
   "goal": "A /full refresh restores the swapped dashboard session (12 h) from sessionStorage; the admin token stays memory-only and the device credential rule is unchanged",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Tests committed first fail without the fix: a swapped session is restored by start() without a request, an expired entry is dropped and cleaned, end() clears the kept entry",
     "A pasted admin token and a device pairing change no storage rule: nothing of the admin token reaches sessionStorage; a device sign-in adds no session entry",
-    "The session.ts header states the new rule; the fix never edits the committed tests"
+    "The session.ts header states the new rule; the fix never edits the committed tests",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #930 (CI run 46972512941); tests: test/dashboard-shell.browser.mjs, test/live-feed.test.ts, test/session-refresh.test.ts"
   ],
   "resources": [
     "web/src/session.ts",
@@ -29,9 +30,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-02 at agent speed: one storage key, a restore path, a clear path and five unit tests. Not a measurement.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed: one storage key, a restore path, a clear path and five unit tests. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
