@@ -4,12 +4,13 @@
   "parent": "F-146",
   "title": "Apply an active skill when a request matches (runtime consumer)",
   "goal": "A promoted skill changes how NERV answers a matching request; a staged or retired one never does",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"y\" to the skills panel and pre-flight skill plan (earlier: \"pre flight check, ok\", real data).",
     "Found on 2026-11-26 while planning: nothing in NERV applies a skill at run time today (src/skills.ts is only read by the nerv skills commands; pilots carry skill ids but no code reads the instructions). A failing test (committed first) shows an active skill's instructions reaching the planner prompt for a matching request and nothing for a staged, retired or rolled-back one",
     "Matching is by the skill manifest's domain and an owner-readable trigger list in the manifest, not by a model guess; a skill may use only the read tools its requiredCapabilities names and the tools the owner has granted (checkSkillPermissionEscalation holds at run time too); a skill with a write or approval capability is refused here (read-only skills only in this step)",
-    "The instructions enter the prompt as data from the owner-approved package, never from a retrieved page; the tool calls the skill leads to still pass the gate at the executor; the sorties and the replies name the skill and its version"
+    "The instructions enter the prompt as data from the owner-approved package, never from a retrieved page; the tool calls the skill leads to still pass the gate at the executor; the sorties and the replies name the skill and its version",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #870 (CI run 45979224457); tests: test/misato.test.ts, test/resume.test.ts, test/skill-apply.test.ts, test/sortie-detail.test.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-26: a small matcher and one prompt insertion point in the planner, plus tests that staged and retired skills never apply; the insertion point carries the uncertainty. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: no PR is recorded on the step.",
-    "reviewed": "2026-12-04",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: a small matcher and one prompt insertion point in the planner, plus tests that staged and retired skills never apply; the insertion point carries the uncertainty. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: no PR is recorded on the step. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

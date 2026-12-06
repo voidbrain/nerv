@@ -4,12 +4,13 @@
   "parent": "B-215",
   "title": "After a reload the colour menu shows the stored colour",
   "goal": "The menus show what the page uses",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"i set theme green. it goes green. i reload the page. it says orange\"",
     "Failing browser test first (test/dashboard-shell.browser.mjs): after a reload the Theme, Mode and Colour menus show the stored choice and the page keeps the stored colour",
     "Cause: the Colour menu's options come from a loop, so its bound value is set before the options exist and the menu falls back to the first option (Orange); every other menu in web/src built the same way is checked",
-    "Built 2026-12-04: each Colour option marks itself selected from the stored choice; the other loop-built menus start on their first option and are never restored on load, so they are not affected; the test re-injects axe after its reload"
+    "Built 2026-12-04: each Colour option marks itself selected from the stored choice; the other loop-built menus start on their first option and are never restored on load, so they are not affected; the test re-injects axe after its reload",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #1028 (CI run 47364703152); tests: test/dashboard-shell.browser.mjs"
   ],
   "resources": [
     "web/src/**",
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

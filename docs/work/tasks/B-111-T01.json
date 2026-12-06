@@ -8,7 +8,8 @@
   "acceptance": [
     "Failing test first: a server given a real Runtime records samples that /api/health/metrics returns",
     "A failed sample never stops the service",
-    "The live dashboard shows a Service sample after the update"
+    "The live dashboard shows a Service sample after the update",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [],
   "resources": [

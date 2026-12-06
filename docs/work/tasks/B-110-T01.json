@@ -8,7 +8,8 @@
   "acceptance": [
     "Failing test first: no Update now in Settings; the Health action renders only for update-available",
     "The button sits on the Update availability row and reuses the manual update handler",
-    "Owner sees it on the live dashboard when the next update is available"
+    "Owner sees it on the live dashboard when the next update is available",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [],
   "resources": [

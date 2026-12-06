@@ -8,7 +8,8 @@
   "acceptance": [
     "The card lists the solution order with the bricks sortable list (bricks:F-015-T02); Save sends the new order and the base it loaded by the path coordinator:F-025-T02 chose, and shows the PR link or the stale-list message",
     "No write to git happens in NERV unless coordinator:F-025 chose the NERV-job option; then it opens a PR and never merges",
-    "Tests across the join: card to the reorder call, with a fake coordinator, for success, stale base and unknown reference"
+    "Tests across the join: card to the reorder call, with a fake coordinator, for success, stale base and unknown reference",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "F-147-T01"

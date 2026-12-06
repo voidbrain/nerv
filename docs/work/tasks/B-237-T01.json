@@ -10,7 +10,8 @@
     "No sideways scroll at any panel width: long words and paths wrap; the record's Markdown is rendered with the sanitised renderer of src/coding-job-view.ts (tables as tables, no raw pipes or <br />), moved here from F-164-T10 (assumption, cheap to undo)",
     "\"Open on GitHub\" and \"Record\" are separated from their paths; Depends on, Unlocks, Needs and Waits on it show refs as project icon + project name + ID (🦺 Harness:F-125-T01), never the repository slug",
     "The panel is resizable by dragging its leading edge (and by keyboard: a focusable handle with arrow keys and an accessible name), between a minimum and most of the window; closing and reopening it returns to the default width",
-    "A failing browser test committed first (scrollWidth equals clientWidth; drag widens; reopen restores the default); Italian and English; axe clean; phone keeps the full-screen panel"
+    "A failing browser test committed first (scrollWidth equals clientWidth; drag widens; reopen restores the default); Italian and English; axe clean; phone keeps the full-screen panel",
+    "2026-12-06, kept implemented (verify sweep): its acceptance still names work or a wait"
   ],
   "resources": [
     "web/src/**",
