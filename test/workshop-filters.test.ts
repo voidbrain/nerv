@@ -29,7 +29,8 @@ it('gives each filter its options with the description as the hint, "all" first'
   ]);
   assert.deepEqual(o.area, [
     { value: '', label: 'All' },
-    { value: 'core', label: 'core', hint: 'Core engine · Core rules' },
+    // B-234: an area by its names, its ID only when it has none.
+    { value: 'core', label: 'Core engine · Core rules' },
     { value: 'docs', label: 'docs' },
   ]);
   assert.deepEqual(o.goal, [
