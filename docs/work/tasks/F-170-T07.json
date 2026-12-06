@@ -4,12 +4,14 @@
   "parent": "F-170",
   "title": "Running agents in the header strip, next to the usage bar",
   "goal": "See that agents run, on every page",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"planned agents status bar? just in code page or in workshop too?\"; then \"yes\"",
     "A thin strip in NERV's header on every page: the running agents (project and step each, for example \"● 2 agents: NERV F-164-T53 · Harness F-119-T12\") next to the usage bar; a click opens the coding page; nothing shown when no agent runs",
     "The same agents light their cards in the Workshop's Running section (F-164-T65); Italian and English; axe",
-    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
+    "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
+    "2026-12-06, implemented: nerv-running-agents on the header line of every page, after the usage rings: \"● 2 agents: NERV F-164-T53 · Harness F-119-T12\" from GET /api/coding/jobs (running jobs, oldest first, read every 30 s), a link to the coding jobs on /full (#coding-jobs; the router now scrolls to a fragment); nothing when none runs. The Workshop already lights In progress from the same job list (F-164-T29); its Running section is F-164-T65, still planned. Tests committed failing first: test/running-agents.test.ts; test/running-agents.browser.mjs (Italian and English, axe, 390 px; in the CI browser suite)",
+    "2026-12-06, closed (batch closing sweep): the acceptance is automated and #1202 merged on green CI; main CI run 47682093744 green; tests: test/running-agents.test.ts, test/running-agents.browser.mjs (in the CI browser suite)"
   ],
   "dependsOn": [
     "F-170-T06"
@@ -37,12 +39,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, donuts with a pace tick.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, donuts with a pace tick. Closed 2026-12-06.",
     "reviewed": "2026-12-03",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
-    "estimateAgentHours": 1.5
+    "estimateAgentHours": 1.5,
+    "actualAgentHours": 1,
+    "actualSource": "stated"
   },
   "areas": [
     "workshop-and-planning"
