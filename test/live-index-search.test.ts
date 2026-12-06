@@ -97,6 +97,27 @@ describe('F-169-T01 search answers are read only in the contract shape', () => {
       assert.throws(() => readSearchAnswer(bad), Error);
   });
 
+  it('F-169-T11: reads idea hits (coordinator:F-036-T03) with the records they name; refuses a malformed one', () => {
+    const idea = {
+      ref: 'gamma:ideas/solar-glider.md',
+      kind: 'idea',
+      title: 'Invented solar glider',
+      snippet: 'A sailplane that rides on sunlight.',
+      records: ['F-027-T02', 'beta:F-020'],
+      area: null,
+      remainingHours: null,
+      state: null,
+    };
+    assert.deepEqual(readSearchAnswer({ version: 1, hits: [idea], truncated: false, skipped: [] }).hits, [idea]);
+    for (const bad of [
+      { ...idea, ref: 'gamma:ideas/../secrets.md' },
+      { ...idea, ref: 'gamma:F-001' },
+      { ...idea, records: ['not an id'] },
+      { ...idea, records: 'F-027-T02' },
+    ])
+      assert.throws(() => readSearchAnswer({ version: 1, hits: [bad], truncated: false, skipped: [] }), Error);
+  });
+
   it('F-169-T05: reads area hits, and an older index without area, hours or state as unknown', () => {
     const area = {
       ref: 'beta:garden-work',
@@ -217,7 +238,8 @@ describe('F-169-T01 the join: the search box reads every repository through sear
       // F-169-T05: scope chips narrow the search; all of a list is the same as none (an older index has no lists)
       CALLS.length = 0;
       assert.equal((await get('q=paint&kinds=records,areas&fields=title')).status, 200);
-      assert.equal((await get('q=paint&kinds=records,steps,areas&fields=id,title,description')).status, 200);
+      // F-169-T11 (deliberate): ideas are a kind too, so all four are the whole list
+      assert.equal((await get('q=paint&kinds=records,steps,areas,ideas&fields=id,title,description')).status, 200);
       assert.deepEqual(CALLS, [{ query: 'paint', kinds: ['records', 'areas'], fields: ['title'] }, { query: 'paint' }]);
       assert.equal((await get('q=paint&kinds=files')).status, 400);
       assert.equal((await get('q=paint&fields=title,title')).status, 400);
