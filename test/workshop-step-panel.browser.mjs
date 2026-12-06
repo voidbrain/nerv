@@ -14,11 +14,13 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { renderMarkdown } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 // The step in an open PR is a striped card; its text contrast on both stripes is measured in workshop-verify.
 const AXE_ROWS = axeRun('nerv-live-index-card', {
   '.wg-node-box.waiting': 'striped card, measured in workshop-verify.browser.mjs',
+  // over the page the fixed panel covers, axe cannot tell the title's background; textContrast measures it below
+  '#wg-panel-title': 'measured with textContrast in this test',
 });
 const NO_FINDINGS = { violations: [], undecided: [] };
 
@@ -100,10 +102,14 @@ for (const [language, handleName] of /** @type {const} */ ([
         // Refs as project icon, name and ID, never the repository slug.
         assert.equal(
           await evaluate(
-            `document.querySelector('[data-testid="wg-dep"]').textContent.replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ')`,
+            `document.querySelector('[data-testid="wg-dep"]').textContent.replace(/\\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ')`,
           ),
           '🚦 Alpha:F-001-T01',
         );
+
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE_ROWS), NO_FINDINGS, 'axe on the panel');
+        assert.deepEqual(await evaluate(textContrast('#wg-panel-title')), [], 'the panel title contrast');
 
         // Resizable by its leading edge: a named, focusable handle; arrows and a drag widen it; reopening restores it.
         const width = `Math.round(${panel}.getBoundingClientRect().width)`;
@@ -149,8 +155,6 @@ for (const [language, handleName] of /** @type {const} */ ([
           true,
           'no sideways scroll when wide',
         );
-        await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(AXE_ROWS), NO_FINDINGS, 'axe on the panel');
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         await until(`!${panel}`, 5000);
         await evaluate(open);

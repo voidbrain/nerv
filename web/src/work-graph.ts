@@ -705,8 +705,22 @@ function readLines(): { dependency: boolean; flow: boolean } {
           role="dialog"
           aria-labelledby="wg-panel-title"
           tabindex="-1"
+          [style.width.px]="panelWidth()"
           (keydown.escape)="closePanel()"
         >
+          <div
+            class="wg-panel-resize"
+            data-testid="wg-panel-resize"
+            role="separator"
+            tabindex="0"
+            aria-orientation="vertical"
+            [attr.aria-label]="t().wgPanelResize"
+            [attr.aria-valuenow]="panelWidth() ?? defaultPanelWidth"
+            [attr.aria-valuemin]="minPanelWidth"
+            [style.right]="'calc(' + (panelWidth() ? panelWidth() + 'px' : 'min(' + defaultPanelWidth + 'px, 100vw)') + ' - 4px)'"
+            (pointerdown)="startResize($event)"
+            (keydown)="resizeByKey($event)"
+          ></div>
           <div class="wg-detail-head">
             <div>
               <strong>{{ sel.id }}</strong> · <span class="wg-state-word">{{ stateWord(sel.state) }}</span>
@@ -770,7 +784,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
               <dd class="wg-chips">
                 @for (d of sel.dependsOn; track d) {
                   <button type="button" class="wg-chip" data-testid="wg-dep" (click)="selectNode(d)">
-                    {{ d }} <span class="wg-dep-status" [attr.data-s]="depOf(d)">{{ depWord(d) }}</span>
+                    {{ refLabel(d) }} <span class="wg-dep-status" [attr.data-s]="depOf(d)">{{ depWord(d) }}</span>
                   </button>
                 }
               </dd>
@@ -780,7 +794,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
               <dd class="wg-chips">
                 @for (u of sel.unlocks; track u) {
                   <button type="button" class="wg-chip" data-testid="wg-unlock" (click)="selectNode(u)">
-                    {{ u }} <span class="wg-dep-status" [attr.data-s]="depOf(u)">{{ depWord(u) }}</span>
+                    {{ refLabel(u) }} <span class="wg-dep-status" [attr.data-s]="depOf(u)">{{ depWord(u) }}</span>
                   </button>
                 }
               </dd>
@@ -805,7 +819,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                             [attr.title]="titleOf(r.id)"
                             (click)="goToCard(r.id)"
                           >
-                            <span class="wg-branch-id">{{ r.id }}</span> {{ titleOf(r.id) }}
+                            <span class="wg-branch-id">{{ refLabel(r.id) }}</span> {{ titleOf(r.id) }}
                           </button>
                         </li>
                       }
@@ -1661,6 +1675,45 @@ function readLines(): { dependency: boolean; flow: boolean } {
       align-content: start;
       box-shadow: 0 0 0 1px var(--border);
     }
+    /* The leading edge drags (or arrow keys move) to widen or narrow the panel; it reopens at its default width. */
+    .wg-panel-resize {
+      position: fixed;
+      z-index: 21;
+      top: 0;
+      bottom: 0;
+      width: 8px;
+      cursor: col-resize;
+      touch-action: none;
+    }
+    .wg-panel-resize:hover,
+    .wg-panel-resize:focus-visible {
+      background: var(--accent);
+      outline: none;
+    }
+    /* Text fits the panel: long words, paths and table cells wrap; code wraps too, so nothing scrolls sideways. */
+    .wg-panel {
+      overflow-x: hidden;
+    }
+    .wg-doc-body ::ng-deep table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 6px;
+    }
+    .wg-doc-body ::ng-deep :is(th, td) {
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+    .wg-doc-file {
+      display: block;
+    }
+    .wg-chip {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      text-align: left;
+    }
     .wg-panel:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: -3px;
@@ -1693,7 +1746,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
       color: var(--text);
     }
     .wg-doc-body ::ng-deep pre {
-      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
       background: var(--panel);
       padding: 6px;
       border-radius: 4px;
@@ -1711,8 +1765,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
     @media (max-width: 640px) {
       /* Full screen on the phone; the page underneath is hidden by the global wg-sheet-open rule (styles.css). */
       .wg-panel {
-        width: 100vw;
+        width: 100vw !important;
         border-radius: 0;
+      }
+      .wg-panel-resize {
+        display: none;
       }
     }
     .wg-branches {
@@ -2426,7 +2483,46 @@ export class WorkGraphView {
     return kind === 'decision' ? t.liDecision : kind === 'both' ? t.liBoth : t.liProcedure;
   }
 
+  /** B-237: the panel's width while open, null for its default; dragging or arrow keys on its leading edge set it. */
+  protected readonly panelWidth = signal<number | null>(null);
+  protected readonly defaultPanelWidth = 440;
+  protected readonly minPanelWidth = 320;
+  private setPanelWidth(width: number): void {
+    this.panelWidth.set(Math.round(Math.min(innerWidth * 0.9, Math.max(this.minPanelWidth, width))));
+  }
+  protected startResize(ev: PointerEvent): void {
+    const handle = ev.currentTarget as HTMLElement;
+    const panel = handle.parentElement!;
+    const start = panel.getBoundingClientRect().width;
+    const x0 = ev.clientX;
+    ev.preventDefault();
+    handle.setPointerCapture?.(ev.pointerId);
+    const move = (e: PointerEvent) => this.setPanelWidth(start + x0 - e.clientX);
+    const end = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+  protected resizeByKey(ev: KeyboardEvent): void {
+    const step = ev.key === 'ArrowLeft' ? 40 : ev.key === 'ArrowRight' ? -40 : 0;
+    if (!step) return;
+    ev.preventDefault();
+    const panel = (ev.currentTarget as HTMLElement).parentElement!;
+    this.setPanelWidth(panel.getBoundingClientRect().width + step);
+  }
+  /** B-237: a step named in the panel as its project's icon and name and its ID (🚦 Alpha:F-001-T01), never the slug. */
+  protected refLabel(id: string): string {
+    const at = id.indexOf(':');
+    if (at < 0) return id;
+    const repo = repoMark(this.graph().repos, id.slice(0, at));
+    return `${repo.mark === repo.name ? '' : repo.mark + ' '}${repo.name}:${id.slice(at + 1)}`;
+  }
   protected closePanel(): void {
+    this.panelWidth.set(null);
     this.selectedId.set('');
     this.opener?.focus();
     this.opener = null;
