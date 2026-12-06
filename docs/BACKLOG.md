@@ -2798,7 +2798,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-243-T01 — Summary cards load from the index instead of timing out (Planned).
+💻 **→** Next: B-243-T01 — Summary cards load from the index instead of timing out (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -2810,7 +2810,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas |
 |---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-243-t01"></a>B-243-T01 — Summary cards load from the index instead of timing out | 2 h | 0 h | 2 h | Planned | workshop-and-planning |
+| 🟡 Medium | <a id="b-243-t01"></a>B-243-T01 — Summary cards load from the index instead of timing out | 2 h | 0 h | 2 h | Implemented; verification pending | workshop-and-planning |
 | 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
 
 <details>
@@ -2820,7 +2820,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Pending; [#1182](https://github.com/voidbrain/nerv/pull/1182) |
+| PR / evidence | Pending; [#1182](https://github.com/voidbrain/nerv/pull/1182); [#1188](https://github.com/voidbrain/nerv/pull/1188) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
