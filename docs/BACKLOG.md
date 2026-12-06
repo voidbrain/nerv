@@ -55,7 +55,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 658.75 h agent + 25 h owner across 556 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
+**Remaining effort:** 658.25 h agent + 25 h owner across 555 open steps of 84 features and 92 other records. 166 h of actual effort recorded on 150 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5399,6 +5399,52 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-201"></a>[🐞 B-201](#top)
+
+**Workshop hover: the card border grows and the dimming flashes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-201-T01 — Constant border width on highlight; dimming eases out (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 on the Workshop graph: hovering a card changes its border width, and the other cards dim abruptly. `web/src/work-graph.ts`: `.wg-node` has a 1.5px border; `.lineage` and `.critical` set 2.5px and `.selected` 3px, so the card's content shifts on hover; `.dim` switches the border to dashed and the text to `--muted` with no transition (only border-color and opacity have one), so the change is instant. |
+| **Reproduce** | Open the Workshop matrix on the dashboard and move the pointer across cards: the hovered lineage's borders thicken and the content moves by about 1 px; the other cards turn dashed and muted at once. |
+| **Check** | Highlight without changing any border width (constant border, emphasis by colour and an inset shadow or outline), so nothing moves; dimming eases out (about 200 ms, colour included, no instant style switch) and respects prefers-reduced-motion; a committed test fails first on the changing width; the owner sees it on the Mac. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-201-t01"></a>B-201-T01 — Constant border width on highlight; dimming eases out | 1 h | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #981](https://github.com/voidbrain/nerv/pull/981) Implemented |
+| 🟢 Small | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-201-t02"></a>B-201-T02 — Agent check: hover on the Workshop moves nothing and dims smoothly | 0.5 h | 0 h | Completed | [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-201.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-201-T01: [PR #981](https://github.com/voidbrain/nerv/pull/981) Implemented · B-201-T02: [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#961](https://github.com/voidbrain/nerv/pull/961); fix: [#981](https://github.com/voidbrain/nerv/pull/981); [#1155](https://github.com/voidbrain/nerv/pull/1155) |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
 ### <a id="b-207"></a>[🐞 B-207](#top)
 
 **The phone-width browser test sometimes times out waiting for the signed-out start page**
@@ -6027,45 +6073,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-18 |
 | Verification | Pending: the next-five-CI-runs count restarts after #911 (2026-12-02); one green run so far. |
 | Reviewed | 2026-12-02 |
-
-</details>
-
----
-### <a id="b-201"></a>[🐞 B-201](#top)
-
-**Workshop hover: the card border grows and the dimming flashes**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-201-T01 — Constant border width on highlight; dimming eases out (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-03 on the Workshop graph: hovering a card changes its border width, and the other cards dim abruptly. `web/src/work-graph.ts`: `.wg-node` has a 1.5px border; `.lineage` and `.critical` set 2.5px and `.selected` 3px, so the card's content shifts on hover; `.dim` switches the border to dashed and the text to `--muted` with no transition (only border-color and opacity have one), so the change is instant. |
-| **Reproduce** | Open the Workshop matrix on the dashboard and move the pointer across cards: the hovered lineage's borders thicken and the content moves by about 1 px; the other cards turn dashed and muted at once. |
-| **Check** | Highlight without changing any border width (constant border, emphasis by colour and an inset shadow or outline), so nothing moves; dimming eases out (about 200 ms, colour included, no instant style switch) and respects prefers-reduced-motion; a committed test fails first on the changing width; the owner sees it on the Mac. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-201-t01"></a>B-201-T01 — Constant border width on highlight; dimming eases out | 1 h | 0 h | 1 h | Implemented; verification pending | — | [B-201-T02](#b-201-t02) | workshop-and-planning | [PR #981](https://github.com/voidbrain/nerv/pull/981) Implemented |
-| 🟢 Small | <a id="b-201-t02"></a>B-201-T02 — Agent check: hover on the Workshop moves nothing and dims smoothly | 0.5 h | 0 h | 0.5 h | Planned | [B-201-T01](#b-201-t01) | — | workshop-and-planning | [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
-| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-201.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-201-T01: [PR #981](https://github.com/voidbrain/nerv/pull/981) Implemented · B-201-T02: [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#961](https://github.com/voidbrain/nerv/pull/961); fix: [#981](https://github.com/voidbrain/nerv/pull/981) |
-| Opened | 2026-12-03 |
-| Verification | Pending |
-| Reviewed | 2026-12-03 |
 
 </details>
 
