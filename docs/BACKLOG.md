@@ -2655,7 +2655,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131) |
+| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
@@ -2684,7 +2684,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
 |---|---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-234-t01"></a>B-234-T01 — Filter menus: names and descriptions on their own lines, area names, no overlap | 1 h | 0 h | 1 h | Implemented; verification pending | — | [B-234-T02](#b-234-t02) | workshop-and-planning |
-| 🟢 Small | <a id="b-234-t02"></a>B-234-T02 — Filter menus: adopt the Bricks listbox fix, rows never overlap, description on its own line | 0.5 h | 0 h | 0.5 h | Planned | [B-234-T01](#b-234-t01), `bricks:B-006-T01` | — | workshop-and-planning |
+| 🟢 Small | <a id="b-234-t02"></a>B-234-T02 — Filter menus: adopt the Bricks listbox fix, rows never overlap, description on its own line | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [B-234-T01](#b-234-t01), `bricks:B-006-T01` | — | workshop-and-planning |
 | 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | | |
 
 <details>
@@ -2694,7 +2694,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122); [#1131](https://github.com/voidbrain/nerv/pull/1131) |
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
