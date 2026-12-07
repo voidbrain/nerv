@@ -105,8 +105,8 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
       ).json();
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       const todoTab = `document.querySelector('[data-testid="li-tab-todo"]')`;
-      await until(`!!${todoTab}`, 30000);
-      // The tab's count is Now's: two of the four open owner steps can be done now.
+      // Wait for the graph load so the tab shows its real Now count instead of the initial 0.
+      await until(`(${todoTab}?.textContent.replace(/\\s+/g, ' ').trim() ?? '') === 'Your turn (2)'`, 30000);
       assert.equal(await evaluate(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim()`), 'Your turn (2)');
       await evaluate(`${todoTab}.click()`);
       await until(`!!document.querySelector('[data-testid="wg-turn-now"]')`, 10000);
