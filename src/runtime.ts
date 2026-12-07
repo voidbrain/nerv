@@ -81,6 +81,8 @@ import {
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
+import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
+import { connect as connectMcp } from './mcp.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
@@ -292,6 +294,14 @@ export class Runtime implements StoreApi {
   async toggleListItem(itemId: string) {
     return (await this.nervous.call('lists.toggle', { itemId })) as ReturnType<
       import('./lists.ts').ListStore['toggleItemById']
+    >;
+  }
+  async listsShow(name: string) {
+    return this.showList(name);
+  }
+  async listsToggle(itemId: string, done?: boolean) {
+    return (await this.nervous.call('lists.setDone', done === undefined ? { itemId } : { itemId, done })) as ReturnType<
+      import('./store.ts').Store['listsToggle']
     >;
   }
   async pushPublicKey() {
@@ -713,6 +723,22 @@ export class Runtime implements StoreApi {
     if (!this.home) throw new Error('No NERV home: modules live in its config.json.');
     setModuleOn(this.home, id, on);
     return this.modules();
+  }
+  async regrantTools(): Promise<RegrantResult> {
+    if (!this.home) throw new Error('No NERV home: tool grants live in its config.json.');
+    const res = await regrantChangedTools({
+      home: this.home,
+      listTools: async (srv) => {
+        const c = connectMcp(srv);
+        try {
+          return await c.listTools();
+        } finally {
+          c.close();
+        }
+      },
+    });
+    this.externalCache = undefined;
+    return res;
   }
   liveIndex(): Promise<LiveIndexView> {
     return readLiveIndex({ home: this.home, toolsProcess: () => this.toolsProcess() });

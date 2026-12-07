@@ -1,6 +1,7 @@
 import { dispatchRpc, MAX_FRAME_BYTES, MAX_TOOL_REPLY_BYTES, READY } from './rpc.ts';
 import { readConfig } from './config.ts';
 import { connect, fingerprint, type McpConnection, type McpServer, type McpTool } from './mcp.ts';
+import { formatChangedGrantError } from './tools-regrant.ts';
 // Tools boundary (F-021): the only process that runs MCP servers (outside code). The coordinator asks it to list a
 // server's tools or call one already granted and gated; it never decides whether a call is allowed, and it holds no
 // ledger. When EVAs exist (F-049) this is the process that moves into a sandbox.
@@ -90,7 +91,14 @@ process.on('message', (value: unknown) => {
         // The call goes only to the tool as it was granted: a changed description means a new grant first.
         if (!now) return { error: `${id} has no tool ${name} any more.` };
         if (fingerprint(now) !== params.fingerprint)
-          return { error: `${id}.${name} changed since it was granted: grant it again (nerv tools grant).` };
+          return {
+            error: formatChangedGrantError(
+              id,
+              name,
+              typeof params.effect === 'string' ? params.effect : undefined,
+              typeof params.eva === 'string' ? params.eva : undefined,
+            ),
+          };
         const r = await c.callTool(name, params.args as Record<string, unknown>);
         if (r.isError) return { error: r.text || 'The tool reported an error.' };
         // The structured answer rides along only while the reply fits the tools reply bound beside its text, so a
