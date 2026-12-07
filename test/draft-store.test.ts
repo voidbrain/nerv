@@ -85,5 +85,12 @@ test('F-184-T07: WorkshopDraftStore migrates existing rows from legacy order and
   assert.deepEqual(shared.get<{ positions: { now: string[] } }>('positions')?.payload.positions.now, [
     'alpha:F-001-T01',
   ]);
+  // A draft the owner then commits or drops stays gone after a restart: the legacy rows are moved once, not copied
+  // back each time the store is built.
+  shared.drop('order');
+  shared.drop('positions');
+  const restarted = new WorkshopDraftStore(db);
+  assert.equal(restarted.get('order'), null, 'a dropped order draft does not come back');
+  assert.equal(restarted.get('positions'), null, 'a dropped positions draft does not come back');
   db.close();
 });
