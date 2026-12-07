@@ -4,7 +4,7 @@
   "parent": "F-184",
   "title": "Summary reads the harness category and the coordinator's macro-areas",
   "goal": "No page guesses what the index already says",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "Type of job counts the step category (code, docs, research, evaluation, owner-check, night-run, purchase, hardware, none); record kind (feature, bug) is its own breakdown if kept; jobCategoryOf goes",
@@ -47,5 +47,8 @@
   ],
   "areas": [
     "one-version"
+  ],
+  "externalMet": [
+    "coordinator:F-038-T01"
   ]
 }
