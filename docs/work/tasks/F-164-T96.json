@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "Finished areas (0 open steps) fold into a Finished areas group at the bottom of the Areas panel",
   "goal": "Keep active areas easy to scan while preserving finished areas in a folded group that reopens automatically when a new step arrives",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06: \"do we keep closed areas? maybe reopen, but when done..\"",
     "Areas with 0 open steps move to a folded \"Finished areas (N)\" / \"Aree completate (N)\" disclosure at the bottom of the Areas panel",
     "An area returns to the main list automatically when a new open step arrives (open > 0)",
-    "Unit test (test/workshop-areas.test.ts) and browser test (test/workshop-done-area.browser.mjs, EN + IT, axe clean)"
+    "Unit test (test/workshop-areas.test.ts) and browser test (test/workshop-done-area.browser.mjs, EN + IT, axe clean)",
+    "2026-12-07, closed (Second NERV batch closing sweep): #1237 merged on green main CI run 47895193209."
   ],
   "resources": [
     "src/workshop-areas.ts",
@@ -36,7 +37,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -50,6 +51,10 @@
     {
       "pr": 1237,
       "note": "implemented"
+    },
+    {
+      "pr": 1243,
+      "note": "closed"
     }
   ],
   "areas": [
