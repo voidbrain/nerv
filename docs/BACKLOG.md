@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 0 | 0 | 0 |
+| **This week** | 0 | 0 | 1 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 93 |
+| **Open** | 83 | 94 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 631 h agent + 25.75 h owner across 509 open steps of 83 features and 89 other records. 169.5 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 631 h agent + 25.75 h owner across 510 open steps of 83 features and 90 other records. 170 h of actual effort recorded on 153 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1839,6 +1839,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
+
+</details>
+
+---
+### <a id="b-245"></a>[🐞 B-245](#top)
+
+**Your turn's browser test fails in CI: it reads the count before the graph arrives**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-245-T01 — Your turn's browser test waits for the count instead of reading it once (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07: CI failed "Your turn: Now, Waiting and Blocked, Now by slack" on three unrelated PRs (#1213, #1215, #1217) with "Your turn (0)" where "Your turn (2)" was expected; it passed locally. The test read the tab's count once, as soon as the tab existed, before the graph arrived. The page meanwhile shows "Your turn (0)" while it loads, which reads as nothing to do: noted here, not changed. |
+| **Reproduce** | Make the graph answer late (the fixture now waits 1 s): the count is read as 0. |
+| **Check** | B-245-T01: a test committed failing first (late graph) and passing after the fix (the test waits for the count). |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-245-t01"></a>B-245-T01 — Your turn's browser test waits for the count instead of reading it once | 0.5 h | 0.5 h so far (stated) | 0 h | Implemented; verification pending | workshop-and-planning | [PR #1219](https://github.com/voidbrain/nerv/pull/1219) |
+| 🟢 Small | **Total** | 0.5 h | 0.5 h | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-245.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-245-T01: [PR #1219](https://github.com/voidbrain/nerv/pull/1219). [#1219](https://github.com/voidbrain/nerv/pull/1219) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
 
 </details>
 
