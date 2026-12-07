@@ -55,6 +55,53 @@ export function liveIndexAgeMinutes(snapshot: string | null, now: number): numbe
 
 export type WorkGraphNodeState = 'done' | 'available' | 'locked' | 'blocked';
 
+/** F-164-T03: the step categories of project-harness 12.1.0 (F-127). */
+export const STEP_CATEGORIES = [
+  'code',
+  'docs',
+  'research',
+  'evaluation',
+  'owner-check',
+  'night-run',
+  'purchase',
+  'hardware',
+] as const;
+export type StepCategory = (typeof STEP_CATEGORIES)[number];
+const OWNER_CATEGORIES: ReadonlySet<string> = new Set(['owner-check', 'purchase', 'hardware']);
+export interface StepClaim {
+  owner: string;
+  branch: string | null;
+  since: string | null;
+  expires: string | null;
+}
+
+/** F-164-T03: the owner's step: an owner kind, or an owner check, a purchase or hardware. */
+export function isOwnersStep(n: Pick<WorkGraphNode, 'ownerKind' | 'category'>): boolean {
+  return Boolean(n.ownerKind) || (n.category !== null && OWNER_CATEGORIES.has(n.category));
+}
+
+/** F-164-T03: an agent can start it now: as the coordinator says, else available and not the owner's. */
+export function agentCanStart(n: Pick<WorkGraphNode, 'agentReady' | 'state' | 'ownerKind' | 'category'>): boolean {
+  return n.agentReady ?? (n.state === 'available' && !isOwnersStep(n));
+}
+
+/** F-164-T03: someone is on it: a NERV coding job runs it ("repo:STEP" ids), it is claimed, or it has an open PR. */
+export function inProgress(n: Pick<WorkGraphNode, 'id' | 'claim' | 'prs'>, running: ReadonlySet<string>): boolean {
+  return running.has(n.id) || n.claim !== null || n.prs.some((p) => p.state === 'open');
+}
+
+function claimOf(raw: unknown): StepClaim | null {
+  const c = raw as Record<string, unknown> | null;
+  if (!c || typeof c !== 'object' || typeof c.owner !== 'string' || !c.owner) return null;
+  const opt = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null);
+  return {
+    owner: c.owner.slice(0, 80),
+    branch: opt(c.branch, 150),
+    since: opt(c.since, 40),
+    expires: opt(c.expires, 40),
+  };
+}
+
 export interface WorkGraphNode {
   id: string;
   repo: string;
@@ -92,6 +139,12 @@ export interface WorkGraphNode {
   closedOn: string | null;
   /** F-164-T29 (coordinator:F-033-T13): the PRs the step or record lists; none from an older index. */
   prs: { number: number; state: string | null; ci: string | null }[];
+  /** F-164-T03 (coordinator:F-033-T30): the step's kind of work (project-harness F-127); null when unset or unknown. */
+  category: StepCategory | null;
+  /** F-164-T03: an agent can start it now, as the coordinator says; null from an older index (see agentCanStart). */
+  agentReady: boolean | null;
+  /** F-164-T03: the active claim on the step, from the project's claims branch; null when none. */
+  claim: StepClaim | null;
   onCriticalPath: boolean;
   dependsOn: string[];
   unlocks: string[];
@@ -211,6 +264,9 @@ export function readWorkGraphAnswer(value: unknown): {
           title: text(n.title, 300),
           lane: text(n.lane, 40) || 'agent',
           runner: typeof n.runner === 'string' ? text(n.runner, 40) : null,
+          category: (STEP_CATEGORIES as readonly unknown[]).includes(n.category) ? (n.category as StepCategory) : null,
+          agentReady: typeof n.agentReady === 'boolean' ? n.agentReady : null,
+          claim: claimOf(n.claim),
           areas: strList(n.areas, 40),
           area: text(n.area, 40) || 'misc',
           areaRank: numOrNull(n.areaRank),
