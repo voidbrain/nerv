@@ -13,6 +13,7 @@ import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexGaps } from '../src/runtime-tools.ts';
 import { gapKey, readGapAnswer } from '../src/workshop-gaps.ts';
+import { gapProject, gapRecordParts, gapRecordRef } from '../src/workshop-gap-view.ts';
 
 const TOOL = {
   name: 'gap_review',
@@ -85,6 +86,32 @@ describe('F-166-T05 gap_review answers are read only in the contract shape', () 
       { version: 1, gaps: GAPS, notServed: [7] },
     ])
       assert.throws(() => readGapAnswer(bad), Error);
+  });
+
+  it('resolves project icon/label from where or owner and extracts clickable record IDs', () => {
+    const repos = [
+      { id: 'nerv', emoji: '𖣂', label: 'NERV' },
+      { id: 'bricks', emoji: '🧱', label: 'Bricks' },
+    ];
+    assert.deepEqual(gapProject({ where: 'F-021', owner: 'bricks' }, repos), {
+      id: 'bricks',
+      emoji: '🧱',
+      label: 'Bricks',
+    });
+    assert.deepEqual(gapProject({ where: 'Bricks:F-022', owner: 'bricks' }, repos), {
+      id: 'bricks',
+      emoji: '🧱',
+      label: 'Bricks',
+    });
+    assert.deepEqual(gapRecordParts('add the next step to F-021, or close it', 'bricks'), [
+      { text: 'add the next step to ', ref: null },
+      { text: 'F-021', ref: 'bricks:F-021' },
+      { text: ', or close it', ref: null },
+    ]);
+    assert.equal(
+      gapRecordRef({ where: 'F-021', proposal: 'bricks: add step to F-021', evidence: 'F-021 open' }, 'bricks'),
+      'bricks:F-021',
+    );
   });
 });
 

@@ -20,7 +20,11 @@ import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
 // with textContrast (F-149-T01).
 const CHART_SVG = 'measured by textContrast against the chart background';
-const AXE = axeRun('nerv-live-index-card', { 'bx-donut-chart svg': CHART_SVG, 'bx-stacked-bar-chart svg': CHART_SVG });
+const AXE = axeRun('nerv-live-index-card', {
+  'bx-donut-chart svg': CHART_SVG,
+  'bx-sunburst-chart svg': CHART_SVG,
+  'bx-stacked-bar-chart svg': CHART_SVG,
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -123,6 +127,8 @@ for (const [language, words] of /** @type {const} */ ([
         acted.push(action);
         return { outcome: 'approval', approvalId: 'a1', pattern: 'orange' };
       },
+      explainGap: () => ({ state: 'ready', text: 'F-001-T02 needs an estimate before planning.', cached: false }),
+      liveIndexRecord: (ref) => ({ state: 'ready', html: `<p>Rendered ${ref}</p>`, truncated: false, ownerLink: null }),
     });
     // the third proposal was accepted before: its row shows the PR
     const accepted = readGapAnswer({
@@ -167,7 +173,22 @@ for (const [language, words] of /** @type {const} */ ([
           ),
           '#7',
         );
-        assert.equal(await evaluate(`${rows}[2].querySelectorAll('button').length`), 0);
+        assert.equal(await evaluate(`${rows}[2].querySelectorAll('.decision button').length`), 0);
+
+        // Explain asks Misato on the local model and shows the answer inline.
+        await evaluate(`${rows}[0].querySelector('[data-testid="li-gap-explain"]').click()`);
+        await until(`!!${rows}[0].querySelector('[data-testid="li-gap-explain-text"]')`, 10000);
+        assert.match(
+          await evaluate(`${rows}[0].querySelector('[data-testid="li-gap-explain-text"]').textContent`),
+          /needs an estimate/,
+        );
+
+        // Clicking a record ID opens the record in the Workshop task panel.
+        await evaluate(`${rows}[0].querySelector('[data-testid="li-gap-record"]').click()`);
+        await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
+        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
+        await until(`${rows}.length === 3`, 10000);
 
         // The project filter: Beta alone, then every project again.
         const filter = `document.querySelector('[data-testid="li-gap-filter"] select')`;
