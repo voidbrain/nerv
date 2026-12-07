@@ -4,7 +4,7 @@
   "parent": "B-244",
   "title": "Keep record table label column readable in the step panel",
   "goal": "Record document tables in the Workshop step panel never squeeze their first label column into one letter per line",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat (First NERV batch, item 3b): record document Issue / Reproduce / Check tables in the details panel squeeze the label column to 1 letter per line",
     "A browser test committed failing first reproduces the squeezed label column at desktop (1440 px) and phone (390 px) widths",
@@ -37,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -52,6 +52,10 @@
     {
       "pr": 1214,
       "note": "implemented"
+    },
+    {
+      "pr": 1233,
+      "note": "closed"
     }
   ]
 }
