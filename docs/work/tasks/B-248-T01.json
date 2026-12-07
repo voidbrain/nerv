@@ -2,17 +2,23 @@
   "version": 1,
   "id": "B-248-T01",
   "parent": "B-248",
-  "title": "The combobox test waits for a settled layout before it measures",
-  "goal": "A late panel above the Models panel no longer fails the combobox browser test",
+  "title": "Give card move buttons dedicated space and keep them above hovered cards",
+  "goal": "Card move buttons never overlap the card time line and stay visible and reachable on hover and focus",
   "status": "implemented",
   "acceptance": [
-    "test/combobox-popover.browser.mjs reads the rows below the Misato picker until two reads 300 ms apart agree, then opens the popup and compares",
-    "A popup that pushes the rows down still fails the check (shown by a temporary in-flow popup during the change)",
-    "2026-12-07, implemented: the test reads the rows below until two reads 300 ms apart agree (up to 20 tries), then opens the popup; it passes locally, and with the popup made in-flow for the check it fails with \"opening the popup moves nothing below it\". A flake has no failing run to commit first; that in-flow check stands in for it"
+    "Owner 2026-12-06 in chat (First NERV batch, item 3e): move buttons do not overlap the 'can wait N h' line and do not vanish when hovering or focusing the card",
+    "Browser test committed failing first verifies zero overlap with .wg-slack and .wg-move z-index above focused/hovered cards",
+    "2026-12-07, implemented: NODE_H raised to 112 px with 30 px card bottom padding and .wg-move z-index: 4. Tests: test/workshop-search.browser.mjs, test/card-time.browser.mjs."
   ],
   "dependsOn": [],
   "resources": [
-    "test/combobox-popover.browser.mjs"
+    "web/src/work-graph.ts",
+    "web/src/work-graph-layout.ts",
+    "test/workshop-search.browser.mjs",
+    "test/card-time.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/B-248.md",
+    "generated:backlog-views"
   ],
   "capabilities": [
     "typescript",
@@ -31,14 +37,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "1 h agent",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 0
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
   },
+  "areas": [
+    "workshop-and-planning"
+  ],
   "prs": [
     {
-      "pr": 1230
+      "pr": 1224,
+      "note": "implemented"
     }
   ]
 }
