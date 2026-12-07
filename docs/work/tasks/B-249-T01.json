@@ -4,7 +4,7 @@
   "parent": "B-249",
   "title": "Keep hyphenated IDs whole in search highlighting",
   "goal": "Searching a hyphenated step ID like f-033-t30 highlights only the ID, never single letters like f",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat (First NERV batch, item 3e): searching f-033-t30 must not underline single 'f' characters in 'from' or 'floating'",
     "Unit test committed failing first in test/live-index-search.test.ts passes untouched after fix",
@@ -32,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0
@@ -47,6 +47,10 @@
     {
       "pr": 1224,
       "note": "implemented"
+    },
+    {
+      "pr": 1233,
+      "note": "closed"
     }
   ]
 }
