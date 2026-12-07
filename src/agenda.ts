@@ -5,7 +5,16 @@
  * Built from the live index's work_graph and work_stats and NERV's coding jobs; no framework.
  */
 import type { CodingJobSummary } from './coding-job-output.ts';
-import { agentCanStart, inProgress, isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import {
+  agentCanStart,
+  inProgress,
+  isOwnersStep,
+  pasteTexts,
+  runningStepIds,
+  type WorkGraphNode,
+} from './live-index.ts';
+import { toVerify } from './workshop-cards.ts';
+export { pasteTexts };
 
 export interface AgendaStep {
   id: string;
@@ -74,9 +83,8 @@ export function buildAgenda(input: {
       agent: j.agent,
       started: j.started,
     }));
-  const runningSteps = new Set(running.flatMap((j) => (j.step ? [j.step] : [])));
+  const runningSteps = runningStepIds(input.jobs);
   const open = steps.filter((n) => n.state !== 'done');
-  const toVerify = (n: WorkGraphNode) => n.status === 'implemented';
   const next = new Map<string, WorkGraphNode>();
   for (const n of open)
     if (agentCanStart(n) && !toVerify(n) && !inProgress(n, runningSteps) && !next.has(n.repo)) next.set(n.repo, n);
@@ -116,20 +124,4 @@ export function mergedOn(stats: unknown, day: string): { repo: string; count: nu
     if ((count as number) > 0) out.push({ repo, count: count as number });
   }
   return out.sort((a, b) => a.repo.localeCompare(b.repo));
-}
-
-/** F-171-T02: an owner step's text to paste: each code span of its task JSON's acceptance, once, in order. */
-export function pasteTexts(json: string): string[] {
-  let acceptance: unknown;
-  try {
-    acceptance = (JSON.parse(json) as { acceptance?: unknown }).acceptance;
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(acceptance)) return [];
-  const spans = acceptance
-    .filter((a): a is string => typeof a === 'string')
-    .flatMap((a) => [...a.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!.trim()))
-    .filter((t) => t && t.length <= 400);
-  return [...new Set(spans)].slice(0, 10);
 }

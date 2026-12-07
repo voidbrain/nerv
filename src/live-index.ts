@@ -90,6 +90,29 @@ export function inProgress(n: Pick<WorkGraphNode, 'id' | 'claim' | 'prs'>, runni
   return running.has(n.id) || n.claim !== null || n.prs.some((p) => p.state === 'open');
 }
 
+/** Step IDs ("repo:STEP") currently being run by an active coding job. */
+export function runningStepIds(
+  jobs: readonly { state: string; repoId: string; stepId?: string | null }[],
+): Set<string> {
+  return new Set(jobs.filter((j) => j.state === 'running' && j.stepId).map((j) => `${j.repoId}:${j.stepId}`));
+}
+
+/** An owner step's text to paste: each code span of its task JSON's acceptance, once, in order. */
+export function pasteTexts(json: string): string[] {
+  let acceptance: unknown;
+  try {
+    acceptance = (JSON.parse(json) as { acceptance?: unknown }).acceptance;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(acceptance)) return [];
+  const spans = acceptance
+    .filter((a): a is string => typeof a === 'string')
+    .flatMap((a) => [...a.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!.trim()))
+    .filter((t) => t && t.length <= 400);
+  return [...new Set(spans)].slice(0, 10);
+}
+
 function claimOf(raw: unknown): StepClaim | null {
   const c = raw as Record<string, unknown> | null;
   if (!c || typeof c !== 'object' || typeof c.owner !== 'string' || !c.owner) return null;

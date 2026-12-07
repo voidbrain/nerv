@@ -1,6 +1,6 @@
 // F-164-T28 (Workshop v2): the Workshop graph as the situation tree; F-164-T53: its rows packed in queue order (one
 // column on the phone), dependency lines and flow lines (queue order, next to next).
-import type { WorkGraphEdge, WorkGraphNode } from '../../src/live-index.ts';
+import { inProgress, type WorkGraphEdge, type WorkGraphNode } from '../../src/live-index.ts';
 import { toVerify } from '../../src/workshop-cards.ts';
 
 export interface PlacedNode {
@@ -247,9 +247,7 @@ export function kanbanColumn(
   running: ReadonlySet<string>,
 ): KanbanColumn {
   if (node.state === 'done') return 'done';
-  // F-164-T03: a claimed step is In progress too.
-  if (running.has(node.id) || node.claim) return 'progress';
-  if (node.prs.some((p) => p.state === 'open')) return 'pr';
+  if (inProgress(node, running)) return running.has(node.id) || node.claim ? 'progress' : 'pr';
   // F-164-T59: implemented, waiting for verification.
   if (toVerify(node)) return 'verify';
   return 'planned';
