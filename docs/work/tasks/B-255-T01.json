@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-254-T01",
-  "parent": "B-254",
+  "id": "B-255-T01",
+  "parent": "B-255",
   "title": "Gap review project column shows icon + name on one line without wrong badge",
   "goal": "Every Gap review row identifies its project accurately with icon and name on a single non-wrapping line",
   "status": "implemented",
@@ -17,7 +17,7 @@
     "test/live-index-gaps.test.ts",
     "test/workshop-gap-project.browser.mjs",
     "docs/STYLE-GUIDE.md",
-    "docs/work/records/B-254.md",
+    "docs/work/records/B-255.md",
     "generated:backlog-views"
   ],
   "capabilities": [
