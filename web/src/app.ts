@@ -75,10 +75,20 @@ export function appConfig(code: string | null): ApplicationConfig {
             inject(Session),
             (input, init) => fetch(input, init),
             { set: (run, ms) => setTimeout(run, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
-            // The debrief counts what happened since this page opened.
-            new Date().toISOString(),
+            // F-130-T05: "while you were away" counts from the last visit, as the old dashboard does.
+            lastVisit(),
           ),
       },
     ],
   };
+}
+
+/** The last visit on this device (12 hours ago on the first); the page saves the new one when it closes. */
+const LAST_VISIT = 'nerv.workspace.lastVisit';
+function lastVisit(): string {
+  const storage = browserStorage('localStorage');
+  const saved = Number(storage?.getItem(LAST_VISIT));
+  if (typeof window !== 'undefined')
+    window.addEventListener('pagehide', () => storage?.setItem(LAST_VISIT, String(Date.now())));
+  return new Date(Number.isFinite(saved) && saved > 0 ? saved : Date.now() - 12 * 3_600_000).toISOString();
 }

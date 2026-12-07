@@ -1,0 +1,256 @@
+/**
+ * F-130-T05: Misato's apartment (the cards that need the owner) and the at-a-glance strip of the workspace, ported from
+ * the old dashboard (dashboard.js renderNeeds and renderMemoryCard, live.js renderQuestions) so both show and decide the
+ * same cards the same way. Decisions go through POST /api/approvals/:id, where the service applies its Scrolls; nothing
+ * here decides on its own. Plain TypeScript, no framework; Italian and English.
+ */
+import type { ApprovalRow, HealthGlance, SortieRow } from './dashboard-view.ts';
+import type { DateLanguage } from './dates.ts';
+
+/** The Sync Ratio a card must reach to pass without the owner (dashboard.js SCROLLS.syncThreshold). */
+export const SYNC_THRESHOLD = 80;
+
+export interface Verdict {
+  seat: string;
+  vote: string;
+  reason: string;
+  confidence?: number;
+  shadow?: boolean;
+}
+
+export interface SingleCard {
+  kind: 'single';
+  id: string;
+  sortie: string;
+  sortieTitle: string;
+  tool: string;
+  args: string;
+  pattern: string;
+  effect: string;
+  sync: { value: number; ok: boolean; formula: string } | null;
+  verdicts: { label: string; mark: string; vote: string; reason: string }[];
+  reason: string;
+  expires: number;
+  fix: string | null;
+}
+
+export interface MemoryCard {
+  kind: 'memory';
+  id: string;
+  ids: string[];
+  sortie: string;
+  sortieTitle: string;
+  pattern: string;
+  facts: { id: string; text: string; fix: string | null }[];
+  reason: string;
+}
+
+export type NeedCard = SingleCard | MemoryCard;
+
+const WORDS = {
+  en: {
+    seats: { melchior: 'RULES', balthasar: 'PROTECT', casper: 'INTENT' } as Record<string, string>,
+    effect: 'effect',
+    stage: 'stage',
+    shadow: '(shadow)',
+    nothing: 'nothing waits for you',
+    calm: 'all checks pass',
+    down: 'a process is down',
+    modelDown: 'a model route is down · reminders still run',
+    seeHealth: 'see the health card',
+    scheduled: 'nothing scheduled',
+    done: 'done',
+    failed: 'failed',
+    stopped: 'stopped',
+    reminders: 'reminders',
+    ok: 'OK',
+    degraded: 'degraded',
+    issue: 'issue',
+  },
+  it: {
+    seats: { melchior: 'REGOLE', balthasar: 'PROTEZIONE', casper: 'INTENTO' } as Record<string, string>,
+    effect: 'effetto',
+    stage: 'fase',
+    shadow: '(ombra)',
+    nothing: 'niente ti aspetta',
+    calm: 'tutti i controlli passano',
+    down: 'un processo è fermo',
+    modelDown: 'una via dei modelli è giù · i promemoria funzionano',
+    seeHealth: 'vedi la scheda salute',
+    scheduled: 'niente in programma',
+    done: 'fatte',
+    failed: 'fallite',
+    stopped: 'fermate',
+    reminders: 'promemoria',
+    ok: 'OK',
+    degraded: 'degradata',
+    issue: 'problema',
+  },
+} satisfies Record<DateLanguage, unknown>;
+
+/** A seat's name: the three MAGI by their role, another base's seat by its id (dashboard.js seatName). */
+export function seatLabel(seat: string, language: DateLanguage): string {
+  if (seat.startsWith('extra:')) return seat.slice(6);
+  return WORDS[language].seats[seat] ?? seat;
+}
+
+/** How the Sync Ratio was reached: effect × stage, and × Casper when it voted (dashboard.js syncFormula). */
+export function syncFormula(inputs: Record<string, unknown>, language: DateLanguage): string {
+  const w = WORDS[language];
+  const casper = typeof inputs['casper'] === 'number' ? ` × Casper ${inputs['casper']}` : '';
+  return `${w.effect} ${inputs['effect']} × ${w.stage} ${inputs['stage']}${casper}`;
+}
+
+const fixOf = (args: Record<string, unknown>): string | null =>
+  typeof args['suggestedText'] === 'string' && args['suggestedText'] !== args['text'] ? args['suggestedText'] : null;
+
+/**
+ * The cards in the order the service gave them. Two or more memory.remember cards of one sortie make one card with a
+ * fact each (approve all, or edit or remove one); a lone fact stays a single card.
+ */
+export function needCards(
+  approvals: readonly ApprovalRow[],
+  sorties: readonly SortieRow[],
+  language: DateLanguage,
+): NeedCard[] {
+  const title = (realId: string) => sorties.find((s) => s.realId === realId)?.title ?? '';
+  const groups: ApprovalRow[][] = [];
+  const memory = new Map<string, ApprovalRow[]>();
+  for (const a of approvals) {
+    if (a.tool !== 'memory.remember') {
+      groups.push([a]);
+      continue;
+    }
+    const group = memory.get(a.sortieId);
+    if (group) group.push(a);
+    else {
+      const fresh = [a];
+      memory.set(a.sortieId, fresh);
+      groups.push(fresh);
+    }
+  }
+  return groups.map((group): NeedCard => {
+    const a = group[0]!;
+    if (group.length > 1)
+      return {
+        kind: 'memory',
+        id: a.id,
+        ids: group.map((g) => g.id),
+        sortie: a.sortie,
+        sortieTitle: title(a.sortieId),
+        pattern: a.pattern,
+        facts: group.map((g) => ({ id: g.id, text: String(g.args['text'] ?? ''), fix: fixOf(g.args) })),
+        reason: a.reason,
+      };
+    const w = WORDS[language];
+    return {
+      kind: 'single',
+      id: a.id,
+      sortie: a.sortie,
+      sortieTitle: title(a.sortieId),
+      tool: a.tool,
+      args: JSON.stringify(a.args, null, 1),
+      pattern: a.pattern,
+      effect: a.effect,
+      sync: a.sync
+        ? { value: a.sync.value, ok: a.sync.value >= SYNC_THRESHOLD, formula: syncFormula(a.sync.inputs, language) }
+        : null,
+      verdicts: a.verdicts.map((v) => ({
+        label:
+          seatLabel(v.seat, language) + (v.confidence ? ` ${v.confidence}` : '') + (v.shadow ? ` ${w.shadow}` : ''),
+        mark: v.vote === 'approve' ? '✓' : v.vote === 'reject' ? '✗' : '·',
+        vote: v.vote,
+        reason: v.reason,
+      })),
+      reason: a.reason,
+      expires: a.expires,
+      fix: a.tool === 'memory.remember' ? fixOf(a.args) : null,
+    };
+  });
+}
+
+/** Time left before a card expires, m:ss; an expired card never approves. */
+export function expiresIn(expires: number, now: number): { text: string; soon: boolean } {
+  const left = Math.max(0, expires - now);
+  const m = Math.floor(left / 60_000);
+  const s = Math.floor((left % 60_000) / 1000);
+  return { text: `${m}:${String(s).padStart(2, '0')}`, soon: left < 15 * 60_000 };
+}
+
+export interface GlanceTile {
+  key: 'needs' | 'away' | 'next' | 'health';
+  value: string;
+  detail: string;
+  tone: 'alert' | 'attn' | 'calm';
+  target: string;
+}
+
+export interface GlanceInput {
+  approvals: readonly ApprovalRow[];
+  sorties: readonly SortieRow[];
+  /** Reminders delivered since the last visit. */
+  delivered: number;
+  /** The coming reminders, earliest first. */
+  reminders: readonly { title: string; due: string }[];
+  health: HealthGlance;
+  degraded: readonly string[];
+  /** The last visit, in ms: what ended after it counts as "while you were away". */
+  since: number;
+  now: number;
+}
+
+const hhmm = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** The at-a-glance strip (live.js renderQuestions): needs you, while you were away, coming up, broken or stuck. */
+export function glanceTiles(input: GlanceInput, language: DateLanguage): GlanceTile[] {
+  const w = WORDS[language];
+  const n = input.approvals.length;
+  const ended = input.sorties.filter((s) => s.ended !== null && s.ended > input.since);
+  const count = (status: string) => ended.filter((s) => s.status === status).length;
+  const trouble = count('failed') + count('stood-down');
+  const next = input.reminders.map((r) => ({ ...r, at: Date.parse(r.due) })).find((r) => r.at > input.now);
+  const first = input.degraded[0] ?? '';
+  const degradedText = input.degraded.some((r) => / route down since |brain process not answering/.test(r))
+    ? w.modelDown
+    : (first.length > 60 ? first.slice(0, 59) + '…' : first) || w.seeHealth;
+  return [
+    {
+      key: 'needs',
+      value: String(n),
+      detail: n ? input.approvals.map((a) => a.tool).join(' · ') : w.nothing,
+      tone: n ? 'alert' : 'calm',
+      target: 'needs',
+    },
+    {
+      key: 'away',
+      value: `${count('done')} ${w.done}`,
+      detail: `${count('failed')} ${w.failed} · ${count('stood-down')} ${w.stopped} · ${input.delivered} ${w.reminders}`,
+      tone: trouble ? 'attn' : 'calm',
+      target: 'dash-sorties',
+    },
+    {
+      key: 'next',
+      value: next ? hhmm(next.at) : '—',
+      detail: next ? next.title : w.scheduled,
+      tone: 'calm',
+      target: 'agenda',
+    },
+    {
+      key: 'health',
+      value:
+        input.health === 'issue'
+          ? w.issue
+          : input.health === 'degraded'
+            ? w.degraded
+            : input.health === 'ok'
+              ? w.ok
+              : '—',
+      detail: input.health === 'issue' ? w.down : input.health === 'degraded' ? degradedText : w.calm,
+      tone: input.health === 'issue' ? 'alert' : input.health === 'degraded' ? 'attn' : 'calm',
+      target: 'health',
+    },
+  ];
+}
