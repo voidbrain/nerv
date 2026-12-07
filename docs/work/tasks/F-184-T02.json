@@ -2,14 +2,17 @@
   "version": 1,
   "id": "F-184-T02",
   "parent": "F-184",
-  "title": "check:conventions keeps one version of each listed thing",
-  "goal": "A new page reuses the shared module instead of a copy",
+  "title": "docs/entities.json names each thing's file and the names that define it; check:conventions holds them",
+  "goal": "A new page reuses the shared module instead of a copy, checked by the harness check instead of one of NERV's own",
   "status": "planned",
   "acceptance": [
-    "check:conventions reads docs/entities.json and fails when a web component or src module defines its own type or builder for a listed thing instead of importing its module, naming the file and the module to use",
-    "Test committed failing first with an invented copy"
+    "2026-12-07 (Claude): this step and project-harness:F-130-T02 were the same check in two repositories, found by the new overlap rule. The harness owns the check (project-harness#421: check:conventions reads docs/entities.json `file` and `names` and reports each other declaration of a listed name); this step fills NERV's registry instead of building a second check, after NERV adopts the release that carries it (F-184-T12)",
+    "Each entity with a module in docs/entities.json gets `file` (the owning source file) and `names` (its defining identifiers and the known copies, e.g. owner-step: isOwnersStep, isOwner); entities whose module comes later (step-card, step-state, draft, queue-batch) get them when F-184-T05, F-184-T07 and bricks:F-031 land",
+    "npm run check:conventions passes: each copy it reports is replaced by an import of the owning module, or recorded as a B- record with the copy named"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-184-T12"
+  ],
   "resources": [
     "tools/**",
     "test/**",
@@ -27,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed: filling the registry and replacing the copies it reports (the check itself is harness work). Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 2
+    "agentHours": 1.5
   },
   "prs": [
     {
@@ -38,6 +41,9 @@
     },
     {
       "pr": 1239
+    },
+    {
+      "pr": 1240
     }
   ],
   "areas": [
