@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "Gap review rows link record IDs to the task panel and add Misato local-model Explain",
   "goal": "Let the owner inspect any Gap review record in one click and ask Misato on the local model why it has no open step and what comes next",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06: \"missing links to add? an explain button?\"",
     "Record and step IDs in Gap review rows are clickable links that open the record in the Workshop task panel (or inline Summary dialog when no open step exists in the graph)",
     "An Explain button posts to POST /api/live-index/gap-explain (local-only model via explainGap in src/step-explain.ts) and shows the answer inline with the local-model disclaimer",
-    "Unit + HTTP join tests in test/live-index-gaps.test.ts and test/step-explain.test.ts; browser test in test/workshop-summary-gaps.browser.mjs (EN + IT, axe clean)"
+    "Unit + HTTP join tests in test/live-index-gaps.test.ts and test/step-explain.test.ts; browser test in test/workshop-summary-gaps.browser.mjs (EN + IT, axe clean)",
+    "2026-12-07, closed (Second NERV batch closing sweep): #1238 merged on green main CI run 47895193209."
   ],
   "resources": [
     "src/workshop-gap-view.ts",
@@ -40,7 +41,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
     "ownerHours": 0
@@ -54,6 +55,10 @@
     {
       "pr": 1238,
       "note": "implemented"
+    },
+    {
+      "pr": 1243,
+      "note": "closed"
     }
   ],
   "areas": [
