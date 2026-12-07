@@ -9,7 +9,8 @@
     "Owner 2026-12-04 in chat (F-164-T47): the Workshop's cards, lines and highlight come from the released bricks graph component (bricks:F-017-T05 with T08 to T10); web/src/work-graph.ts keeps only the Workshop's data and controls; the replaced code and its tests are removed",
     "The browser tests pass unchanged in behaviour; axe clean",
     "Owner 2026-12-04 (Bricks first, F-178): the layouts too: situation tree, matrix with Kanban columns, treemap, tree and list rows (bricks:F-017-T11)",
-    "Owner 2026-12-04 in chat: \"graph list tree bar stays always on when scroll; situation tree, matrix … zoom scrolls, then hides. should stay together?\": yes: both rows of the Workshop's controls stay together at the top while the view scrolls (the graph's controls in bricks:F-017-T11)"
+    "Owner 2026-12-04 in chat: \"graph list tree bar stays always on when scroll; situation tree, matrix … zoom scrolls, then hides. should stay together?\": yes: both rows of the Workshop's controls stay together at the top while the view scrolls (the graph's controls in bricks:F-017-T11)",
+    "2026-12-07 (owner \"approve all\" on docs/entities.json): the one step card for every view: the Graph, Kanban, Tree and Your turn use bricks bx-work-graph's card (owner: Your turn \"can be same as graph\"); the List, search, agenda, arranger and Now lane its row; the Timeline and calendar small blocks; the Gantt a small bar. The Prioritise checkbox of F-164-T04 moves to the card's own selection (selectedIds, selectionToggle) and NERV's overlay goes. It supersedes F-130-T21, which asked the same swap"
   ],
   "dependsOn": [
     "F-164-T46",

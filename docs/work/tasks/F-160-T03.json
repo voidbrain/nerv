@@ -8,13 +8,15 @@
   "acceptance": [
     "The graph's reorderRequest goes through the same call and approval card as the solution-order list (F-150-T01), which opens a reviewed PR for the owner to merge; no other write path exists in NERV, and nothing is merged by NERV",
     "A refusal from the component or from the path (\"X depends on Y\", stale base) is shown on the card and the graph reloads; the drag between dependent items is refused before any call is made",
-    "Tests across the join (graph to reorder call to fake coordinator): accepted move, move across a dependency, stale base"
+    "Tests across the join (graph to reorder call to fake coordinator): accepted move, move across a dependency, stale base",
+    "2026-12-07: built on F-184-T07 (one draft store, docs/entities.json, owner \"approve all\"); not a parallel copy"
   ],
   "dependsOn": [
     "F-160-T02",
     "F-150-T01",
     "bricks:F-017-T05",
-    "coordinator:F-026-T05"
+    "coordinator:F-026-T05",
+    "F-184-T07"
   ],
   "resources": [
     "src/**",
