@@ -67,6 +67,20 @@ function pageTextContrast(selector) {
     }
     return layers.reverse().reduce((c, layer) => over(layer, c), [255, 255, 255, 1]);
   };
+  /**
+   * B-221: axe leaves text over stripes (a repeating gradient) undecided. Besides its usual background, the text is
+   * also measured on each stripe colour of the nearest repeating gradient behind it; the worst decides.
+   * @param {Element} el
+   */
+  const stripeBoxes = (el) => {
+    for (let n = /** @type {Element | null} */ (el); n; n = n.parentElement) {
+      const image = getComputedStyle(n).backgroundImage;
+      if (image.includes('repeating-'))
+        return (image.match(/(rgba?|color|oklab|oklch)\([^)]*\)/g) ?? []).map((c) => over(parse(c), background(n)));
+      if (parse(getComputedStyle(n).backgroundColor)[3] === 1) return [];
+    }
+    return [];
+  };
   /** @param {Element} el */
   const opacity = (el) => {
     let o = 1;
@@ -85,15 +99,15 @@ function pageTextContrast(selector) {
     const fg = [text[0], text[1], text[2], text[3] * opacity(el)];
     const size = parseFloat(style.fontSize),
       need = size >= 24 || (+style.fontWeight >= 700 && size >= 18.66) ? 3 : 4.5;
-    const box = background(el);
     // The CRT layer is above the page: it tints the text and its box alike, row by row.
-    for (const stripe of [[0, 0, 0, 0], ...stripes]) {
-      const r = ratio(over(stripe, over(fg, box)), over(stripe, box));
-      if (r < need) {
-        failures.push({ text: (el.textContent ?? '').trim().slice(0, 40), class: el.className, ratio: +r.toFixed(2) });
-        break;
+    outer: for (const box of [background(el), ...stripeBoxes(el)])
+      for (const stripe of [[0, 0, 0, 0], ...stripes]) {
+        const r = ratio(over(stripe, over(fg, box)), over(stripe, box));
+        if (r < need) {
+          failures.push({ text: (el.textContent ?? '').trim().slice(0, 40), class: el.className, ratio: +r.toFixed(2) });
+          break outer;
+        }
       }
-    }
   }
   return failures;
 }

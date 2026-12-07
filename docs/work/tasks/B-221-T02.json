@@ -4,10 +4,13 @@
   "parent": "B-221",
   "title": "A Workshop UI change runs its browser tests in CI",
   "goal": "A broken Workshop browser test is seen on its own PR",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Find why full-suite was skipped on the Workshop UI PRs (#1052, #1050 and others) and make a change under web/src run the Workshop browser tests, or record why it does not",
-    "Test: a CI plan test shows a web/src change selects the browser tests"
+    "Test: a CI plan test shows a web/src change selects the browser tests",
+    "2026-12-07, implemented: the cause was not the CI plan: 14 of 89 browser test files were never listed in evals/suite.json, so no change ran them. Failing test first: test/browser-suite-coverage.test.ts (every test/*.browser.mjs is in a suite group or named with the record that fixes it). The four fixed files and two passing ones (card-time, workshop-list-layout) join the Workshop groups; the eight that fail on main wait in the test's list under B-256",
+    "2026-12-07: the guard caught test/workshop-areas-view.browser.mjs (B-254, NERV#1237), merged without a CI group; it passes and joins browser-workshop-b. work-graph.browser.mjs: on CI the card alpha:F-001-T01 is not drawn at the arrow-key check (waiting 5 s did not help; not reproduced on the Mac, even with wider text); the assertion now names the cards drawn, to find the cause on the next CI run",
+    "2026-12-07: workshop-page.browser.mjs timed out on CI waiting for 20 cards after Expand all; Expand all is now pressed again while waiting (it only expands). Locally 18 of 18 runs pass after the change; one unexplained local failure before it, its output not kept"
   ],
   "resources": [
     ".github/workflows/**",
@@ -31,7 +34,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0
@@ -43,7 +46,11 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1228
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
