@@ -6,6 +6,7 @@
  */
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { agentCanStart, inProgress, isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import { toVerify } from './step-state.ts';
 
 export interface AgendaStep {
   id: string;
@@ -76,7 +77,6 @@ export function buildAgenda(input: {
     }));
   const runningSteps = new Set(running.flatMap((j) => (j.step ? [j.step] : [])));
   const open = steps.filter((n) => n.state !== 'done');
-  const toVerify = (n: WorkGraphNode) => n.status === 'implemented';
   const next = new Map<string, WorkGraphNode>();
   for (const n of open)
     if (agentCanStart(n) && !toVerify(n) && !inProgress(n, runningSteps) && !next.has(n.repo)) next.set(n.repo, n);

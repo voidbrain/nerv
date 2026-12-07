@@ -10,6 +10,7 @@ import {
 } from '../../src/live-index.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
+import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { underDialog } from './summary-panel.ts';
@@ -574,13 +575,6 @@ export class LiveIndexSearchOutside {
   }
 
   protected stateWord(state: NonNullable<SearchHit['state']>): string {
-    const t = this.t();
-    return {
-      ready: t.liSearchReady,
-      'to verify': t.liSearchToVerify,
-      waiting: t.liSearchWaiting,
-      blocked: t.liSearchBlocked,
-      done: t.liSearchDone,
-    }[state];
+    return stepStateWord(state, stepStateWords(this.t()));
   }
 }

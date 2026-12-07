@@ -1,4 +1,6 @@
 import { isOwnersStep, type WorkGraphGaps } from './live-index.ts';
+import { toVerify } from './step-state.ts';
+export { toVerify };
 /**
  * F-164-T34: how a Workshop card names its repository: the manifest's icon (🚦), else its label, served by the live
  * index (coordinator:F-033-T11, `repos` on the work_graph answer); the label is the name read aloud. F-164-T35: when a
@@ -70,11 +72,6 @@ export function slackOf(node: {
   if (node.state === 'done') return null;
   if (node.onCriticalPath || node.slack === 0) return { critical: true };
   return node.slack === null ? null : { critical: false, hours: node.slack };
-}
-
-/** F-164-T59: implemented and not done: the work is finished and only waits for verification and closing. */
-export function toVerify(node: { state: string; status?: string }): boolean {
-  return node.state !== 'done' && node.status?.toLowerCase() === 'implemented';
 }
 
 /** F-164-T64: a kind of gap the longest chain does not count yet, with what it counts (records or steps). */

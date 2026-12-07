@@ -349,6 +349,23 @@ test(
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        // B-258: the first views read is sent at once but answered only after the Show done click, as on a slow CI runner.
+        await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `(() => {
+            const real = window.fetch;
+            let release, held = false;
+            const gate = new Promise((r) => (release = r));
+            window.__releaseViews = release;
+            window.fetch = (input, init) => {
+              if (!held && String(input).endsWith('/api/live-index/views') && (init?.method ?? 'GET') === 'GET') {
+                held = true;
+                const answer = real(input, init);
+                return gate.then(() => answer).then((r) => ((window.__viewsRead = true), r));
+              }
+              return real(input, init);
+            };
+          })()`,
+        });
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
@@ -363,6 +380,20 @@ test(
         );
         await evaluate(`document.querySelector('[data-testid="wg-show-done"] button').click()`);
         await until(`document.querySelectorAll('nerv-work-graph .wg-node').length === 4`, 30000);
+        // B-258: the read asked before the click answers now; it never undoes the click.
+        assert.equal(
+          await evaluate('typeof window.__releaseViews + " " + window.__viewsRead'),
+          'function undefined',
+          'the read is held',
+        );
+        await evaluate('window.__releaseViews()');
+        await until('window.__viewsRead === true', 30000);
+        await evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+        assert.equal(
+          await evaluate(`document.querySelectorAll('nerv-work-graph .wg-node').length`),
+          4,
+          'done still shown',
+        );
         // The switch changes the view at once; the service stores it when the PUT lands.
         for (let i = 0; i < 100 && !store.workshopViews().get().showDone; i++)
           await new Promise((r) => setTimeout(r, 50));

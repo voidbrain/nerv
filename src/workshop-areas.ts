@@ -4,7 +4,7 @@
  * (coordinator:F-035-T06); NERV reads them, lists the Now lane and numbers the picked area's nodes. No framework, no I/O.
  */
 import { isOwnersStep } from './live-index.ts';
-import { toVerify } from './workshop-cards.ts';
+import { toVerify } from './step-state.ts';
 
 export interface WorkshopArea {
   rank: number;
