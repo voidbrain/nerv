@@ -18,6 +18,7 @@ import { BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
+import { SettingsPanel } from '../settings-panel.ts';
 
 /**
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
@@ -25,7 +26,6 @@ import { UpdatePrompt } from '../update-prompt';
  */
 const MOVING = [
   'moveHealth',
-  'moveSettings',
   'movePush',
   'moveApartment',
   'moveSorties',
@@ -60,6 +60,7 @@ const ACCENT_KEY = {
     AgendaCard,
     CodingJobsCard,
     LanguageControl,
+    SettingsPanel,
     ModelsPanel,
     ModulesPanel,
     UpdatePrompt,
@@ -195,6 +196,7 @@ const ACCENT_KEY = {
           <nerv-live-index-card />
         }
         <nerv-coding-jobs-card id="coding-jobs" />
+        <nerv-settings-panel />
         <nerv-models-panel />
         <nerv-modules-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">

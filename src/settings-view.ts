@@ -1,0 +1,180 @@
+/**
+ * F-130-T03: the Settings section of the workspace, ported from the old dashboard's live.js (settingsModel, the
+ * update policy and brief save, the paired devices and the pairing code with its QR) so both read and write the same
+ * API data the same way. Plain TypeScript, no framework; Italian and English.
+ */
+import { formatDate, type DateLanguage } from './dates.ts';
+
+/** The update schedule a policy has before anyone sets one (live.js DEFAULT_SCHEDULE). */
+export const DEFAULT_SCHEDULE = { mode: 'apply', checkHour: 20, applyHour: 3, quietFrom: 8, quietUntil: 23 } as const;
+
+export interface SettingsDraft {
+  enabled: boolean;
+  mode: 'apply' | 'notify';
+  checkHour: number;
+  applyHour: number;
+  quietFrom: number;
+  quietUntil: number;
+  briefEnabled: boolean;
+  briefAt: string;
+  timeZone: string;
+}
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
+
+/** The form's values from GET /api/update/policy and GET /api/settings/schedule. */
+export function settingsModel(policyAnswer: unknown, schedule: unknown): SettingsDraft {
+  const up = obj(obj(policyAnswer)['policy']);
+  const s = { ...DEFAULT_SCHEDULE, ...obj(up['schedule']) } as Obj;
+  const ss = schedule ? obj(schedule) : { brief: '08:00', timeZone: 'Europe/Rome' };
+  const briefEnabled = ss['brief'] !== 'off';
+  return {
+    enabled: !!up['enabled'],
+    mode: s['mode'] === 'notify' ? 'notify' : 'apply',
+    checkHour: Number(s['checkHour']),
+    applyHour: Number(s['applyHour']),
+    quietFrom: Number(s['quietFrom']),
+    quietUntil: Number(s['quietUntil']),
+    briefEnabled,
+    briefAt: briefEnabled && typeof ss['brief'] === 'string' ? ss['brief'] : '08:00',
+    timeZone: typeof ss['timeZone'] === 'string' ? ss['timeZone'] : 'Europe/Rome',
+  };
+}
+
+/** The two writes Apply sends, keeping the policy's channels and targets as they are. */
+export function settingsWrites(draft: SettingsDraft, policyAnswer: unknown): { policy: Obj; schedule: Obj } {
+  const current = obj(obj(policyAnswer)['policy']);
+  return {
+    policy: {
+      enabled: draft.enabled,
+      channels: Array.isArray(current['channels']) ? current['channels'] : [],
+      targets: Array.isArray(current['targets']) ? current['targets'] : [],
+      schedule: {
+        mode: draft.mode,
+        checkHour: draft.checkHour,
+        applyHour: draft.applyHour,
+        quietFrom: draft.quietFrom,
+        quietUntil: draft.quietUntil,
+      },
+    },
+    schedule: { brief: draft.briefEnabled ? draft.briefAt : 'off' },
+  };
+}
+
+const WORDS = {
+  en: {
+    paired: 'paired',
+    lastUsed: 'last used',
+    lapses: 'lapses',
+    min: 'min ago',
+    hours: 'h ago',
+    days: 'days ago',
+    expired: 'The pairing code expired: press Pair a device for a new one.',
+    deviceCannot:
+      'A paired device cannot pair others: use nerv open --phone --qr, or Settings from nerv open dashboard.',
+    noQr: 'No QR:',
+    none: 'none returned',
+    phoneCannot: 'which a phone cannot open.',
+    opens: 'The QR opens',
+    thisMac: "this Mac's address for the phone.",
+    tailscale: 'Open the dashboard at its Tailscale address (https://…ts.net) to pair from here.',
+  },
+  it: {
+    paired: 'associato il',
+    lastUsed: 'ultimo uso',
+    lapses: 'scade il',
+    min: 'min fa',
+    hours: 'h fa',
+    days: 'giorni fa',
+    expired: 'Il codice di associazione è scaduto: premi Associa un dispositivo per averne uno nuovo.',
+    deviceCannot:
+      'Un dispositivo associato non può associarne altri: usa nerv open --phone --qr, o Impostazioni da nerv open dashboard.',
+    noQr: 'Nessun QR:',
+    none: 'non restituito',
+    phoneCannot: 'che un telefono non può aprire.',
+    opens: 'Il QR apre',
+    thisMac: 'l’indirizzo di questo Mac per il telefono.',
+    tailscale: 'Apri la dashboard al suo indirizzo Tailscale (https://…ts.net) per associare da qui.',
+  },
+} satisfies Record<DateLanguage, Record<string, string>>;
+
+/** One paired device's line under its name: paired day, last use, lapse day (live.js renderDevices). */
+export function deviceLine(device: unknown, language: DateLanguage, now = Date.now()): string {
+  const w = WORDS[language],
+    d = obj(device);
+  const day = (t: unknown) => formatDate(new Date(Number(t)).toISOString(), language).short;
+  const m = Math.max(0, Math.round((now - Number(d['lastUse'])) / 60000));
+  const ago =
+    m < 60 ? `${m} ${w.min}` : m < 2880 ? `${Math.round(m / 60)} ${w.hours}` : `${Math.round(m / 1440)} ${w.days}`;
+  return `${w.paired} ${day(d['created'])} · ${w.lastUsed} ${ago} · ${w.lapses} ${day(d['expires'])}`;
+}
+
+const loopbackHost = (h: string) => /^(127\.|localhost$|\[::1\]$)/.test(h);
+const linkHost = (link: unknown) => {
+  try {
+    return new URL(String(link)).host;
+  } catch {
+    return '';
+  }
+};
+
+/** The QR rows (1 dark, 0 light) as one SVG path with a 4-module quiet zone; null when the rows are malformed. */
+export function qrPath(rows: unknown): { size: number; d: string } | null {
+  if (
+    !Array.isArray(rows) ||
+    !rows.every((r) => typeof r === 'string' && /^[01]+$/.test(r) && r.length === rows.length)
+  )
+    return null;
+  let d = '';
+  (rows as string[]).forEach((r, y) => {
+    for (let x = 0; x < r.length; x++) if (r[x] === '1') d += `M${x + 4} ${y + 4}h1v1h-1z`;
+  });
+  return { size: rows.length + 8, d };
+}
+
+export type PairingView =
+  | { kind: 'error'; text: string }
+  | { kind: 'expired'; text: string }
+  | {
+      kind: 'code';
+      code: string;
+      until: string;
+      qr: { size: number; d: string } | null;
+      qrNote: string;
+      hint: { tone: 'warn' | 'muted'; text: string } | null;
+    };
+
+/**
+ * The pairing block from POST /api/device/codes, an error or expiry. `pageHost` is this page's host name: a link to a
+ * loopback address warns that a phone cannot open it (B-128).
+ */
+export function pairingView(answer: unknown, pageHost: string, language: DateLanguage): PairingView {
+  const w = WORDS[language],
+    p = obj(answer);
+  if (p['expired']) return { kind: 'expired', text: w.expired };
+  if (typeof p['error'] === 'string') return { kind: 'error', text: p['error'] };
+  const host = linkHost(p['link']);
+  const hint = loopbackHost(host.replace(/:\d+$/, ''))
+    ? {
+        tone: 'warn' as const,
+        text: `${w.opens} ${host}, ${w.phoneCannot} ${typeof p['phoneHint'] === 'string' ? p['phoneHint'] : w.tailscale}`,
+      }
+    : loopbackHost(pageHost)
+      ? { tone: 'muted' as const, text: `${w.opens} ${host}, ${w.thisMac}` }
+      : null;
+  const qr = qrPath(p['qr']);
+  return {
+    kind: 'code',
+    code: String(p['code'] ?? ''),
+    until: formatDate(new Date(Number(p['expiresAt'])).toISOString(), language).time,
+    qr,
+    qrNote: qr ? '' : `${w.noQr} ${typeof p['qrError'] === 'string' ? p['qrError'] : w.none}`,
+    hint,
+  };
+}
+
+/** The words for a refused pairing request: a paired device may not mint codes (403). */
+export function pairingRefusal(status: number, message: string, language: DateLanguage): string {
+  return status === 403 ? WORDS[language].deviceCannot : message;
+}
