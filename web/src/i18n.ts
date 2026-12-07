@@ -641,6 +641,8 @@ export const messages = {
     wgMoveLater: 'Sposta dopo',
     wgPinNow: 'Fissa in Ora',
     wgUnpin: 'Togli da Ora',
+    wgCopyId: 'Copia ID',
+    wgCopied: 'Copiato',
     wgPosDraftShort: 'Posizioni in bozza.',
     wgAreaEdit: 'Modifica aree',
     wgAreaTitle: 'Titolo',
@@ -1406,6 +1408,8 @@ export const messages = {
     wgDoneNotListed:
       'This area has {n} done steps, but the index lists a done step only while open work depends on it, so none show here.',
     wgCloseDetail: 'Close detail',
+    wgCopyId: 'Copy ID',
+    wgCopied: 'Copied',
     wgPanelResize: 'Resize the panel (Left and Right arrows)',
     wgHours: 'h',
     wgLoading: 'Reading the work graph…',
