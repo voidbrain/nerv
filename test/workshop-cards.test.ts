@@ -79,6 +79,7 @@ describe('F-164-T59 steps that only wait for verification', () => {
     status,
     state,
     prs,
+    claim: null,
     earliestStart: 0,
     earliestStartAtLeast: false,
   });
