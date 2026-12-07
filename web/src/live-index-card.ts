@@ -321,6 +321,7 @@ function readSideHidden(): boolean {
           [runway]="runwayView()"
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
+          [areas]="areaList()"
           [charts]="charts()"
           [merged]="mergedView()"
           [chain]="chainView()"
