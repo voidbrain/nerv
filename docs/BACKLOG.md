@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 1 | 1 | 13 | 8 |
+| **This week** | 1 | 1 | 15 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 98 |
+| **Open** | 83 | 100 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 668.5 h agent + 25.75 h owner across 537 open steps of 83 features and 94 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 670.5 h agent + 25.75 h owner across 539 open steps of 83 features and 96 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3173,6 +3173,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-258"></a>[🐞 B-258](#top)
+
+**A late Workshop views read undoes Show done clicked meanwhile**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-258-T01 — A late views read never undoes a Workshop view change made meanwhile (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, NERV#1234 CI (run 47887363130) and run 47854638687: `work-graph.browser.mjs` B-221 assertion, `alpha:F-001-T01` (done) not drawn. `web/src/work-graph.ts` reads `live-index/views` once in the constructor and sets the answer whenever it arrives; a Show done click before it returns is overwritten with `showDone: false` while the service keeps `true` (the test checks the service, not the screen). The owner's click is undone the same way. Diagnosis from the code and the drawn cards; not yet shown by a test. |
+| **Reproduce** | Delay the views GET, click Show done before it answers: done cards disappear when it does. |
+| **Check** | `B-258-T01`: a test with a delayed read keeps done cards drawn; the B-221 assertion stops failing on CI. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-258-t01"></a>B-258-T01 — A late views read never undoes a Workshop view change made meanwhile | — | 0 h | 1.5 h | Planned | ci-and-tests |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-258.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | CI runs 47887363130, 47854638687 |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
 ### <a id="f-117"></a>[✨ F-117](#top)
 
 **One command to update a base: `nerv update`**
@@ -6263,6 +6301,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
+
+</details>
+
+---
+### <a id="b-257"></a>[🐞 B-257](#top)
+
+**push-first reads the Telegram outcome before it is recorded**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-257-T01 — push-first: the no-device case waits for the recorded Telegram outcome (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, NERV#1232 CI: F-004-T09's no-device case failed with `push off: Telegram only` (delivery state `[]`): it waits for the Telegram message, then reads the delivery state before the outcome is written. The same race B-198 fixed for the push outcome. |
+| **Reproduce** | CI run 47885572593, `test/push-first.test.ts:218`; timing only, not on demand. |
+| **Check** | `B-257-T01`: the case waits for the recorded telegram entry, then asserts it is the only one. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-257-t01"></a>B-257-T01 — push-first: the no-device case waits for the recorded Telegram outcome | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #1241](https://github.com/voidbrain/nerv/pull/1241) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-257.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-257-T01: [PR #1241](https://github.com/voidbrain/nerv/pull/1241). #1241; failure: CI run 47885572593 (NERV#1232) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
 
 </details>
 
