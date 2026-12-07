@@ -12,7 +12,7 @@
     "The chosen window (week, month, 3 months …) fits the page width with no sideways scroll (🧱 Bricks:F-029-T01); scrolling or Previous and Next moves the window"
   ],
   "dependsOn": [
-    "F-170-T14"
+    "F-170-T11"
   ],
   "resources": [
     "web/src/timeline-view.ts",
