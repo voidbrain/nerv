@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-204-T02",
+  "parent": "B-204",
+  "title": "The root-migration interruption test fails on Linux too: the runtime port is in use",
+  "goal": "test/root-migration.test.ts passes on every runner without reruns",
+  "status": "planned",
+  "acceptance": [
+    "Evidence: 11 of the 30 failed NERV CI runs up to 2026-12-07 include \"real process interruption at accepted retains ownership…\" (for example run 47916994064, PR #1244 that touches neither, validate on Linux: \"The configured runtime port is in use; stop and inspect the selected runtime\", src/root-migration.ts:437)",
+    "A committed failing test or a measured reproduction first (two runs of the test sharing a port, or the port not released before the resume); the cause recorded",
+    "Each run takes a port of its own or waits for the earlier process to release it; ten CI runs without a rerun"
+  ],
+  "dependsOn": [
+    "B-204-T01"
+  ],
+  "resources": [
+    "test/root-migration.test.ts",
+    "src/root-migration.ts"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 2
+  },
+  "areas": [
+    "ci-and-tests"
+  ]
+}
