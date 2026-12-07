@@ -217,6 +217,15 @@ export const methodSchemas = {
     properties: { itemId: { type: 'string', minLength: 1, maxLength: 80 } },
     additionalProperties: false,
   },
+  'lists.setDone': {
+    type: 'object',
+    required: ['itemId'],
+    properties: {
+      itemId: { type: 'string', minLength: 1, maxLength: 80 },
+      done: { type: 'boolean' },
+    },
+    additionalProperties: false,
+  },
   'reminders.add': {
     type: 'object',
     required: ['title', 'due'],
