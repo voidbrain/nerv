@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-262-T01",
+  "parent": "B-262",
+  "title": "The Windows worker-link test still loses its connection",
+  "goal": "The Windows worker-link test still loses its connection",
+  "status": "planned",
+  "acceptance": [
+    "Evidence: 11 of the 30 most recent failed NERV CI runs on 2026-12-08 include it; #1248 Windows job 2026-12-07 23:16 UTC",
+    "A measured reproduction (the test in a loop on the Windows runner) or a committed failing test first; the cause recorded",
+    "Ten Windows CI runs without the failure, no reruns"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/worker-link-admission.test.ts"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 1251
+    }
+  ]
+}

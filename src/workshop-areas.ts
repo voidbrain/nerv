@@ -3,6 +3,7 @@
  * (`solution_areas`, coordinator:F-035-T02) and each work-graph node's `pinned` and `placement`
  * (coordinator:F-035-T06); NERV reads them, lists the Now lane and numbers the picked area's nodes. No framework, no I/O.
  */
+import { isOwnersStep } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
 export interface WorkshopArea {
@@ -127,7 +128,18 @@ export function pickAreas(current: readonly string[], ref: string, add: boolean)
 }
 
 /** Counts open steps in the current view per area ("repo:area"); null when the view is not subsetted. */
-export function areaHereCounts<T extends { repo: string; area: string; state: string; ownerKind?: string | null }>(
+export function areaHereCounts<
+  T extends {
+    repo: string;
+    area: string;
+    state: string;
+    ownerKind?: string | null;
+    category?: string | null;
+    lane?: string | null;
+    agentHours?: number | null;
+    ownerHours?: number | null;
+  },
+>(
   nodes: readonly T[],
   opts: { todo: boolean; found: ReadonlySet<string> | null; matches: (node: T, found: ReadonlySet<string>) => boolean },
 ): Map<string, number> | null {
@@ -135,7 +147,7 @@ export function areaHereCounts<T extends { repo: string; area: string; state: st
   const counts = new Map<string, number>();
   for (const n of nodes) {
     if (n.state === 'done') continue;
-    if (opts.todo && !n.ownerKind) continue;
+    if (opts.todo && !isOwnersStep(n)) continue;
     if (opts.found && !opts.matches(n, opts.found)) continue;
     const ref = `${n.repo}:${n.area}`;
     counts.set(ref, (counts.get(ref) ?? 0) + 1);

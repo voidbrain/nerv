@@ -1,4 +1,4 @@
-import type { WorkGraphGaps } from './live-index.ts';
+import { isOwnersStep, type WorkGraphGaps } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 export { toVerify };
 /**
@@ -94,11 +94,23 @@ export function chainGaps(gaps: WorkGraphGaps): ChainGap[] {
 /** F-164-T61: where a prerequisite or a dependent stands, for the task panel; unknown when the graph does not hold it. */
 export type DepStatus = 'done' | 'verify' | 'owner' | 'ready' | 'waiting' | 'blocked' | 'unknown';
 
-export function depStatus(node: { state: string; status?: string; ownerKind: string | null } | undefined): DepStatus {
+export function depStatus(
+  node:
+    | {
+        state: string;
+        status?: string;
+        ownerKind?: string | null;
+        category?: string | null;
+        lane?: string | null;
+        agentHours?: number | null;
+        ownerHours?: number | null;
+      }
+    | undefined,
+): DepStatus {
   if (!node) return 'unknown';
   if (node.state === 'done') return 'done';
   if (toVerify(node)) return 'verify';
-  if (node.ownerKind) return 'owner';
+  if (isOwnersStep(node)) return 'owner';
   return node.state === 'available' ? 'ready' : node.state === 'blocked' ? 'blocked' : 'waiting';
 }
 

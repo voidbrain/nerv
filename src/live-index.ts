@@ -75,9 +75,20 @@ export interface StepClaim {
   expires: string | null;
 }
 
-/** F-164-T03: the owner's step: an owner kind, or an owner check, a purchase or hardware. */
-export function isOwnersStep(n: Pick<WorkGraphNode, 'ownerKind' | 'category'>): boolean {
-  return Boolean(n.ownerKind) || (n.category !== null && OWNER_CATEGORIES.has(n.category));
+/** The owner's step: an owner kind, an owner category (owner-check, purchase, hardware), owner lane, or owner-only hours. */
+export function isOwnersStep(n: {
+  ownerKind?: string | null;
+  category?: string | null;
+  lane?: string | null;
+  agentHours?: number | null;
+  ownerHours?: number | null;
+}): boolean {
+  return (
+    Boolean(n.ownerKind) ||
+    (Boolean(n.category) && OWNER_CATEGORIES.has(n.category!)) ||
+    n.lane === 'owner' ||
+    ((n.agentHours ?? 0) === 0 && (n.ownerHours ?? 0) > 0)
+  );
 }
 
 /** F-164-T03: an agent can start it now: as the coordinator says, else available and not the owner's. */
