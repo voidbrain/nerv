@@ -35,7 +35,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     });
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
-      nodes: [node(1, 'core', 1), node(2, 'core', 2, ['alpha:F-001-T01']), node(3, 'docs', 3)],
+      nodes: [
+        node(1, 'core', 1),
+        node(2, 'core', 2, ['alpha:F-001-T01']),
+        node(3, 'docs', 3),
+        {
+          ...node(4, 'docs', 0.25),
+          title: 'Invented owner check',
+          ownerKind: 'check',
+          ownerHours: 0.25,
+          agentHours: 0,
+        },
+      ],
       edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', kind: 'dependency' }],
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });
@@ -80,9 +91,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`JSON.parse(localStorage.getItem('nerv.workshop.forecast')).queues`), 2);
         assert.ok((await evaluate(summary)).length > 0);
 
+        // F-170-T03: the owner's step waits under Not scheduled with its proposed session until kept.
+        const list = `document.querySelector('[data-testid="tl-unscheduled"]').innerText`;
+        await until(`${list}.includes('Invented owner check')`, 5000);
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-timeline bx-calendar').length`), 1);
+        await evaluate(`document.querySelector('[data-testid="tl-unscheduled"] button').click()`);
+        await until(`!${list}.includes('Invented owner check')`, 5000);
+        assert.equal(
+          Object.keys(await evaluate(`JSON.parse(localStorage.getItem('nerv.workshop.forecast')).confirmed`)).length,
+          1,
+        );
+        // Night runs on: the calendar shows a night with its model.
+        await evaluate(`document.querySelector('[data-testid="tl-night"]').click()`);
+        await until(`!!document.querySelector('[data-testid="tl-night-model"]')`, 5000);
+        await until(`document.querySelector('nerv-timeline bx-calendar').innerText.includes('local')`, 5000);
+
         await evaluate(AXE_SOURCE);
         // axe cannot decide the gantt's ticks (covered by the bars) nor the group arrow glyph; textContrast measures them.
-        assert.deepEqual(await evaluate(textContrast('nerv-timeline')), [], 'every timeline text reads at WCAG AA');
+        const low = await evaluate(textContrast('nerv-timeline'));
+        assert.deepEqual(low, [], 'every timeline text reads at WCAG AA');
         const MEASURED = 'textContrast(nerv-timeline)';
         const ax = await evaluate(
           axeRun('nerv-timeline', { '.bx-gantt-tick': MEASURED, 'button[data-gantt-group]': MEASURED }),

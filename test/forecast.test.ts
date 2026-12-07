@@ -121,3 +121,37 @@ test('F-170-T02: speed and ratios are measured from the graph, with a stated fal
   assert.equal(s.highRatio, 4);
   assert.equal(s.samples, 10);
 });
+
+test('F-170-T03: the night queue takes a step only when it lands sooner, never an owner step; nights list what they run', () => {
+  const nodes = [
+    node('A', { placement: 1, agentHours: 4 }),
+    node('B', { placement: 2, agentHours: 4 }),
+    node('O', { placement: 3, ownerKind: 'check', agentHours: 0, ownerHours: 0.5 }),
+  ];
+  // One slow day queue (2 h a day) against a 6-hour night from 23:00.
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 2, night: { hours: 6, model: 'local' } }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:A']!.queue, -1, 'A runs tonight: 23:00 to 03:00 beats two days');
+  assert.equal(by['alpha:A']!.start, new Date(2030, 0, 7, 23).getTime());
+  assert.equal(by['alpha:B']!.queue, -1, 'B too: 2 h left tonight and 2 h tomorrow night beat two days');
+  assert.equal(by['alpha:B']!.end, new Date(2030, 0, 9, 1).getTime());
+  assert.equal(by['alpha:O']!.queue, 0, 'an owner step never goes to the night');
+  assert.deepEqual(f.nights, [
+    { day: '2030-01-07', items: ['alpha:A', 'alpha:B'], hours: 6 },
+    { day: '2030-01-08', items: ['alpha:B'], hours: 2 },
+  ]);
+  // Off, nothing runs at night.
+  assert.deepEqual(forecast(nodes, { queues: 1, hoursPerDay: 2, night: null }, flat, now).nights, []);
+});
+
+test('F-170-T03: a session the owner confirmed keeps its day; the rest are proposed', () => {
+  const nodes = [
+    node('O1', { placement: 1, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
+    node('O2', { placement: 2, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
+  ];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8, confirmed: { 'alpha:O2': '2030-01-10' } }, flat, now);
+  assert.deepEqual(f.sessions, [
+    { day: '2030-01-07', items: ['alpha:O1'], minutes: 15, confirmed: false },
+    { day: '2030-01-10', items: ['alpha:O2'], minutes: 15, confirmed: true },
+  ]);
+});
