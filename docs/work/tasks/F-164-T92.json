@@ -35,7 +35,11 @@
   "dependsOn": [
     "F-164-T12"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1227
+    }
+  ],
   "resources": [
     "src/work-queues.ts",
     "test/work-queues.test.ts",

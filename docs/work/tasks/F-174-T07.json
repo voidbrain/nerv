@@ -33,7 +33,11 @@
   "dependsOn": [
     "F-164-T93"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1227
+    }
+  ],
   "resources": [
     "web/src/running-agents.ts",
     "web/src/i18n.ts",

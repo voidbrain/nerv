@@ -34,7 +34,11 @@
     "F-164-T12",
     "F-164-T92"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1227
+    }
+  ],
   "resources": [
     "web/src/timeline-view.ts",
     "web/src/work-graph.ts",
