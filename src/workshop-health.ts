@@ -2,6 +2,7 @@
 // maintenance, token, architecture, skills) against their interval, from the coordinator's `project_health`
 // (coordinator:F-033-T09). Plain TypeScript, no framework.
 
+import { isOwnersStep } from './live-index.ts';
 import type { RepoRunway } from './workshop-runway.ts';
 
 const REPO = /^[a-z][a-z0-9-]{0,39}$/;
@@ -199,7 +200,15 @@ export interface SummaryRow extends ProjectHealth {
 export function summaryRows(
   projects: readonly ProjectHealth[],
   runway: readonly RepoRunway[],
-  nodes: readonly { repo: string; state: string; ownerKind: string | null }[],
+  nodes: readonly {
+    repo: string;
+    state: string;
+    ownerKind?: string | null;
+    category?: string | null;
+    lane?: string | null;
+    agentHours?: number | null;
+    ownerHours?: number | null;
+  }[],
   repos: readonly { id: string; emoji: string | null; label: string }[],
 ): SummaryRow[] {
   return projects.map((p) => {
@@ -211,7 +220,7 @@ export function summaryRows(
       label: name?.label ?? p.repo.charAt(0).toUpperCase() + p.repo.slice(1),
       emoji: name?.emoji ?? null,
       openSteps: open.length,
-      ownerSteps: open.filter((n) => n.ownerKind).length,
+      ownerSteps: open.filter((n) => isOwnersStep(n)).length,
       agentHours: run ? run.agentHours : null,
       atLeast: run?.atLeast ?? false,
       overdue: p.reviews.filter((r) => r.overdue).length,

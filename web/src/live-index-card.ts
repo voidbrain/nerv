@@ -24,6 +24,7 @@ import {
   repoMark,
 } from '../../src/workshop-cards.ts';
 import {
+  isOwnersStep,
   liveIndexAgeMinutes,
   matchesFound,
   outsideHits,
@@ -803,7 +804,7 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T52, F-164-T75: the Your turn tab's count: the owner's steps that can be done now. */
   protected readonly todoTotal = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? v.graph.nodes.filter((n) => n.ownerKind && n.state === 'available').length : 0;
+    return v?.state === 'ready' ? v.graph.nodes.filter((n) => isOwnersStep(n) && n.state === 'available').length : 0;
   });
   protected readonly orderView = signal<SolutionOrderView | null>(null);
   protected readonly orderProblem = signal('');
@@ -878,7 +879,7 @@ export class LiveIndexCard implements OnInit {
     const nodes = g?.state === 'ready' ? g.graph.nodes : [];
     const held = new Set(
       nodes
-        .filter((n) => n.state !== 'done' && (!todo || Boolean(n.ownerKind)) && matchesFound(n, found))
+        .filter((n) => n.state !== 'done' && (!todo || isOwnersStep(n)) && matchesFound(n, found))
         .map((n) => `${n.repo}:${n.area}`),
     );
     return { ...v, areas: v.areas.filter((a) => found.has(a.ref) || held.has(a.ref)) };
