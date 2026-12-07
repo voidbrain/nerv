@@ -6980,7 +6980,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
 |---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="f-180-t01"></a>F-180-T01 — Design: two more periodic reviews: outside improvements and suitable models | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | 🤖 | — |
-| 🟡 Medium | <a id="f-180-t03"></a>F-180-T03 — Build Suitable models periodic review and publish permanent periodic procedures reference | 1.5 h | 0 h | 1.5 h | Planned | workshop-and-planning | 🤖 | — |
+| 🟡 Medium | <a id="f-180-t03"></a>F-180-T03 — Build Suitable models periodic review and publish permanent periodic procedures reference | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | 🤖 | [PR #1231](https://github.com/voidbrain/nerv/pull/1231) implemented |
 | 🟡 Medium | **Total** | 3 h | 0 h (0 of 3 steps recorded) | 3 h | 1 of 3 completed | | | |
 
 <details><summary>Done steps (1)</summary>
@@ -6998,7 +6998,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-180-T02: [PR #1212](https://github.com/voidbrain/nerv/pull/1212) owner decision recorded. Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1154](https://github.com/voidbrain/nerv/pull/1154); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
+| PR / evidence | Steps: F-180-T02: [PR #1212](https://github.com/voidbrain/nerv/pull/1212) owner decision recorded · F-180-T03: [PR #1231](https://github.com/voidbrain/nerv/pull/1231) implemented. Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1154](https://github.com/voidbrain/nerv/pull/1154); [#1212](https://github.com/voidbrain/nerv/pull/1212); [#1231](https://github.com/voidbrain/nerv/pull/1231) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
