@@ -4,7 +4,7 @@
   "parent": "F-183",
   "title": "Add nerv tools regrant, dot form in tools grant, exact error command, and dashboard Grant again button",
   "goal": "Regrant changed MCP tool descriptions in one CLI command or one dashboard click, and accept dot form in tools grant",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06: `nerv tools regrant` grants again only the tools whose description changed since their grant, keeping the same effect and EVA, and prints one line each",
     "Changed-description errors print the exact command to paste (`nerv tools grant coordinator/search --effect read --eva 00`) and `tools grant` / `tools revoke` accept the dot form (`coordinator.search`) as well as `coordinator/search`",
@@ -45,10 +45,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-06 at agent speed.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06 at agent speed. Closed 2026-12-07.",
     "reviewed": "2026-12-06",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
@@ -59,6 +59,10 @@
     {
       "pr": 1211,
       "note": "implemented"
+    },
+    {
+      "pr": 1233,
+      "note": "closed"
     }
   ]
 }
