@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 0 | 4 | 0 |
+| **This week** | 0 | 0 | 9 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 97 |
+| **Open** | 83 | 102 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 664.5 h agent + 25.75 h owner across 531 open steps of 83 features and 93 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 667.5 h agent + 25.75 h owner across 536 open steps of 83 features and 98 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2264,6 +2264,196 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-247-T01: [PR #1222](https://github.com/voidbrain/nerv/pull/1222) implemented. [#1222](https://github.com/voidbrain/nerv/pull/1222) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-248"></a>[🐞 B-248](#top)
+
+**Card move buttons overlap the time line and vanish on hover**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-248-T01 — Give card move buttons dedicated space and keep them above hovered cards (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3e): on Workshop cards, the Move earlier / Move later buttons sit on top of the "can wait 15.5 h" line, and hovering the card makes the buttons disappear because `.wg-node-box:hover` had `z-index: 3` above `.wg-move`'s `z-index: 2`. |
+| **Reproduce** | Open the Workshop graph on a card with a long wait/slack line: move buttons overlap `.wg-slack`, and hovering or focusing the card paints the card over `.wg-move`. |
+| **Check** | B-248-T01: a failing browser test committed first checks non-overlap with `.wg-slack` and `.wg-move` `z-index` above hovered/focused cards; raising `NODE_H` to 112 px with 30 px bottom card padding and `.wg-move` `z-index: 4` makes both `test/workshop-search.browser.mjs` and `test/card-time.browser.mjs` pass. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-248-t01"></a>B-248-T01 — Give card move buttons dedicated space and keep them above hovered cards | 1 h | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-248.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-248-T01: [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented. [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-249"></a>[🐞 B-249](#top)
+
+**Search highlight splits hyphenated IDs and underlines single letters like "f"**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-249-T01 — Keep hyphenated IDs whole in search highlighting (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3e): searching `f-033-t30` underlined single letters `f` in words like `from` and `floating` because `searchMarks` split the query on `-` into `['f', '033', 't30']`. |
+| **Reproduce** | Call `searchMarks('floating from F-033-T30', 'f-033-t30')`: it marks `f` in `floating` and `from`. |
+| **Check** | B-249-T01: failing unit test committed first in `test/live-index-search.test.ts`; keeping hyphenated tokens whole in `searchMarks` highlights only `F-033-T30`. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-249-t01"></a>B-249-T01 — Keep hyphenated IDs whole in search highlighting | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-249.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-249-T01: [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented. [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-250"></a>[🐞 B-250](#top)
+
+**Workshop search status says "5 found: the Workshop shows only these" while the graph shows 41 steps**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-250-T01 — State expanded step count in Workshop search status (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3e): searching `f-033-t30` read "5 found: the Workshop shows only these" while the graph pager showed "1–10 of 41" because a matched record or area expands to all of its steps without the status line saying so. |
+| **Reproduce** | Search for a term that matches a record with several open steps: the status line prints only the hit count without mentioning the expanded step count. |
+| **Check** | B-250-T01: browser test verifies that when matched records or areas expand to more steps than hits, the status line states both counts plainly (Italian and English). |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-250-t01"></a>B-250-T01 — State expanded step count in Workshop search status | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-250.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-250-T01: [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented. [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-251"></a>[🐞 B-251](#top)
+
+**"Found outside the loaded graph" search results overlap the left sidebar**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-251-T01 — Keep outside-graph search hits inside the main Workshop pane (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3e): `<nerv-live-index-search-outside>` sat outside `.wg-split`, so on the full-viewport Workshop page its cards overlapped the left sidebar (`.wg-side`). |
+| **Reproduce** | Search on the Workshop page at 1440×900 for a query with outside-graph hits: `[data-testid="li-search-outside"]` starts at the left edge over the sidebar. |
+| **Check** | B-251-T01: browser test verifies `[data-testid="li-search-outside"]` sits to the right of `.wg-side` (`outLeft >= sideRight - 1`) without overlapping it. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-251-t01"></a>B-251-T01 — Keep outside-graph search hits inside the main Workshop pane | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-251.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-251-T01: [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented. [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-252"></a>[🐞 B-252](#top)
+
+**Workshop zoom shows odd percentages like 51% and cannot step back to 100%**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-252-T01 — Use discrete round Workshop zoom steps that return cleanly to 100% (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-07 in chat: "zoom shows weid values, 51%, ... and cant go back 100 %". `zoomBy` multiplied by `0.8` / `1.25` and rounded to 2 decimals, producing `51%`, `63%`, `79%`, `99%` and never landing back on `100%` after clamping at `50%`. |
+| **Reproduce** | Click Zoom out 4 times (hits `51%`, then `50%`), then click Zoom in repeatedly (`63%`, `79%`, `99%`, `124%` — skips `100%`). |
+| **Check** | B-252-T01: browser test verifies discrete round zoom steps (`90%`, `75%`, `50%`) and clean return to `100%` via Zoom in. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-252-t01"></a>B-252-T01 — Use discrete round Workshop zoom steps that return cleanly to 100% | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-252.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-252-T01: [PR #1224](https://github.com/voidbrain/nerv/pull/1224) implemented. [#1224](https://github.com/voidbrain/nerv/pull/1224) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
