@@ -3,7 +3,7 @@
  * (`solution_areas`, coordinator:F-035-T02) and each work-graph node's `pinned` and `placement`
  * (coordinator:F-035-T06); NERV reads them, lists the Now lane and numbers the picked area's nodes. No framework, no I/O.
  */
-import { toVerify } from './workshop-cards.ts';
+import { toVerify } from './step-state.ts';
 
 export interface WorkshopArea {
   rank: number;
