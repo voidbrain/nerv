@@ -1,3 +1,4 @@
+import { TimelineView } from './timeline-view.ts';
 import {
   afterRenderEffect,
   Component,
@@ -163,7 +164,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet],
+  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet, TimelineView],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -419,6 +420,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
             </bx-disclosure>
           }
         </div>
+      } @else if (mode() === 'timeline') {
+        <nerv-timeline [nodes]="shown().visible" [allNodes]="graph().nodes" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           @if (goals().length > 1) {
@@ -2484,14 +2487,16 @@ export class WorkGraphView {
     { id: 'matrix', icon: 'kanban', testid: 'wg-layout-matrix', label: () => this.t().wgLayoutKanban },
     { id: 'treemap', icon: 'treemap', testid: 'wg-layout-treemap', label: () => this.t().wgLayoutTreemap },
     { id: 'list', icon: 'list', testid: 'wg-layout-list', label: () => this.t().wgLayoutList },
+    { id: 'timeline', icon: 'timeline', testid: 'wg-view-timeline', label: () => this.t().wgViewTimeline },
   ] as const;
   protected viewOn(id: (typeof this.viewPicks)[number]['id']): boolean {
     if (id === 'tree') return this.mode() === 'tree';
+    if (id === 'timeline') return this.mode() === 'timeline';
     return this.mode() === 'graph' && this.layoutChoice().kind === (id === 'graph' ? 'tree' : id);
   }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
-    this.graphMode.set(id === 'tree' ? 'tree' : 'graph');
-    if (id !== 'tree') this.setLayout({ kind: id === 'graph' ? 'tree' : id });
+    this.graphMode.set(id === 'tree' || id === 'timeline' ? id : 'graph');
+    if (id !== 'tree' && id !== 'timeline') this.setLayout({ kind: id === 'graph' ? 'tree' : id });
   }
   /** F-164-T70: lines and zoom belong to the card views; elsewhere their buttons stay, disabled. */
   protected readonly linesUsed = computed(() => this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap');
@@ -2572,7 +2577,7 @@ export class WorkGraphView {
   }
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
   /** F-164-T52: the Workshop's switch is Graph · Tree; the owner's to-do is the Your turn tab (`todo`). */
-  protected readonly graphMode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
+  protected readonly graphMode = signal<'graph' | 'tree' | 'timeline'>(this.narrow() ? 'tree' : 'graph');
   protected readonly mode = computed(() => (this.todo() ? 'list' : this.graphMode()));
   /**
    * F-164-T23: the List view (it replaced the Your turn tab): every open step marked for the owner, in queue order,
