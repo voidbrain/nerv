@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-184-T05",
+  "parent": "F-184",
+  "title": "One step state: one module and one set of words",
+  "goal": "A step's shown state and its words come from one place",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
+    "src/step-state.ts gives the state a page shows (available, locked, blocked, done, in progress, in a PR, to verify) from WorkGraphNode, using inProgress and one toVerify (the copy in src/agenda.ts goes)",
+    "One i18n set for the words; Kanban columns, the List, search hits, recap, Summary and the agenda read it; the coordinator's owner-view states stay the coordinator's",
+    "Same tests pass unchanged; a join test compares the words on the Graph, the List and search for one invented step"
+  ],
+  "dependsOn": [
+    "F-184-T02"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 3
+  },
+  "prs": [
+    {
+      "pr": 1236
+    }
+  ]
+}
