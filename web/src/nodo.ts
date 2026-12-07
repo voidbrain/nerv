@@ -1,3 +1,4 @@
+import { pushAvailable, pushSubscribed, setPush } from './push-subscription.ts';
 import {
   afterNextRender,
   Component,
@@ -326,9 +327,7 @@ export class Nodo {
         this.customSurface.set(s);
       (window as unknown as { __nervApp?: Nodo }).__nervApp = this;
       (window as unknown as { __nervTogglePush?: () => Promise<void> }).__nervTogglePush = () => this.togglePush();
-      if ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
-        this.pushSupported.set(true);
-      }
+      if (pushAvailable()) this.pushSupported.set(true);
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => this.reportRead());
     effect(() => {
@@ -347,67 +346,21 @@ export class Nodo {
     });
   }
   async checkPushSubscription() {
-    if (!this.pushSupported()) return;
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      this.pushSubscribed.set(!!sub);
-    } catch {
-      // service worker or pushManager unavailable
-    }
+    if (this.pushSupported()) this.pushSubscribed.set(await pushSubscribed());
   }
   async togglePush() {
     if (!this.pushSupported() || this.pushPending()) return;
     this.pushPending.set(true);
     this.error.set('');
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const existing = await reg.pushManager.getSubscription();
-      if (existing) {
-        await existing.unsubscribe();
-        await this.request('push/unsubscribe', {
-          method: 'POST',
-          body: JSON.stringify({ endpoint: existing.endpoint }),
-        });
-        this.pushSubscribed.set(false);
-      } else {
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          throw new Error('Permission denied');
-        }
-        const keyData = (await this.request('push/key')) as { publicKey?: string };
-        if (!keyData?.publicKey) throw new Error('No VAPID key');
-        const rawKey = this.urlBase64ToUint8Array(keyData.publicKey);
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: rawKey as unknown as BufferSource,
-        });
-        const subJson = sub.toJSON();
-        await this.request('push/subscribe', {
-          method: 'POST',
-          body: JSON.stringify({
-            endpoint: sub.endpoint,
-            keys: subJson.keys,
-            userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
-          }),
-        });
-        this.pushSubscribed.set(true);
-      }
+      const on = !this.pushSubscribed();
+      await setPush(on, (path, init) => this.request(path, init));
+      this.pushSubscribed.set(on);
     } catch {
       this.error.set(this.t().pushError);
     } finally {
       this.pushPending.set(false);
     }
-  }
-  private urlBase64ToUint8Array(base64String: string): Uint8Array {
-    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-    const rawData = window.atob(base64);
-    const outputArray = new Uint8Array(rawData.length);
-    for (let i = 0; i < rawData.length; ++i) {
-      outputArray[i] = rawData.charCodeAt(i);
-    }
-    return outputArray;
   }
   async refresh() {
     const revision = ++this.revision;
