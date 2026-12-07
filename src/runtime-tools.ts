@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
+import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, pasteTexts, type Agenda } from './agenda.ts';
 import { nextActionOf } from './step-recap.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -128,7 +129,7 @@ export async function loadExternalTools(options: {
       continue;
     }
     if (t.fingerprint !== g.fingerprint) {
-      value.suspended.push({ name, why: 'its description changed since it was granted: grant it again' });
+      value.suspended.push({ name, why: formatChangedGrantError(g.server, g.tool, g.effect, g.eva) });
       continue;
     }
     value.byName.set(name, { server: g.server, tool: g.tool, fingerprint: g.fingerprint, eva: g.eva });
@@ -281,7 +282,11 @@ export async function readLiveIndex(options: {
     const g = grants.find((x) => x.tool === tool)!;
     const out = (await options
       .toolsProcess()
-      .call('tools.call', { server: LIVE_INDEX_SERVER, tool, args, fingerprint: g.fingerprint }, 20_000)
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool, args, fingerprint: g.fingerprint, effect: g.effect, eva: g.eva },
+        20_000,
+      )
       .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
       error?: string;
       structured?: unknown;
@@ -332,7 +337,14 @@ export async function readLiveIndexGraph(
       .toolsProcess()
       .call(
         'tools.call',
-        { server: LIVE_INDEX_SERVER, tool: 'work_graph', args, fingerprint: grant.fingerprint },
+        {
+          server: LIVE_INDEX_SERVER,
+          tool: 'work_graph',
+          args,
+          fingerprint: grant.fingerprint,
+          effect: grant.effect,
+          eva: grant.eva,
+        },
         20_000,
       )
       .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
