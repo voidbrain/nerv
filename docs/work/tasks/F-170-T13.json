@@ -2,14 +2,15 @@
   "version": 1,
   "id": "F-170-T13",
   "parent": "F-170",
-  "title": "Timeline: dragging a step moves it in the order or to another batch",
-  "goal": "Dragging a bar earlier or later moves the step in the solution order, dragging it to another row moves it to that batch; the forecast redraws",
+  "title": "Timeline: drag steps, areas and batches into a draft order, then Confirm",
+  "goal": "Dragging a step, an area row or a batch row reorders the others as a draft; the forecast redraws on the draft; Confirm opens the reorder proposal, Discard restores",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-07 (Timeline screenshot): \"items should be draggable, correct?\"",
-    "Assumption (stated in the reply, cheap to undo): a drag never pins a date. Earlier or later is a place in the order, and NERV opens the same reorder proposal as the Workshop's reorder card; another Batches row is the step's queue",
-    "A drag across a dependency is refused with \"X depends on Y\" (the reorder tool's rule)",
-    "Keyboard path from Bricks; browser test by pointer and keyboard"
+    "Owner 2026-12-07: \"items should be draggable, correct?\"; \"drag (areas? batches? tasks?) will reorder others. a draft / confirm like in other pages?\"",
+    "All three can be dragged: a step (earlier or later in the order, or into another Batches row = its queue), an area row (the area's place in the solution order), a batch row (which queue goes first). The others shift to make room",
+    "Every drag is a draft, as on the Workshop's reorder: a Draft banner names how many moved, the forecast and the calendar redraw on the draft, Confirm sends the same reorder proposal the Workshop sends, Discard restores. A drag never pins a date",
+    "A move across a dependency is refused with \"X depends on Y\" (the reorder tool's rule)",
+    "Keyboard path from 🧱 Bricks:F-029-T05; browser test by pointer and keyboard, en and it"
   ],
   "dependsOn": [
     "F-170-T11",
@@ -42,16 +43,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "4 h agent",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 3,
-    "baselineAgentHours": 3,
-    "estimateAgentHours": 3,
+    "agentHours": 4,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 4,
     "ownerHours": 0
   },
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1225
+    }
+  ]
 }
