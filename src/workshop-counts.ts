@@ -3,7 +3,7 @@
  * filters and the area pick leave shown, and in the selection. Steps to verify (F-164-T59) are counted apart, never
  * as work to start; done steps are not counted. No framework.
  */
-import { toVerify } from './workshop-cards.ts';
+import { toVerify } from './step-state.ts';
 
 export interface Count {
   steps: number;
