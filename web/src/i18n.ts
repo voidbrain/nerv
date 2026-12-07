@@ -741,7 +741,7 @@ export const messages = {
     wgDoneNotListed:
       'Quest’area ha {n} passi fatti, ma l’indice elenca un passo fatto solo finché un lavoro aperto ne dipende, quindi qui non ne compare nessuno.',
     wgCloseDetail: 'Chiudi dettaglio',
-    wgPanelResize: 'Ridimensiona il pannello (frecce sinistra e destra)',
+    wgPanelResize: 'Ridimensiona il pannello (frecce su e giù)',
     wgHours: 'h',
     wgLoading: 'Lettura del grafo del lavoro…',
     mdlTitle: 'Modelli',
@@ -1528,7 +1528,7 @@ export const messages = {
     wgCloseDetail: 'Close detail',
     wgCopyId: 'Copy ID',
     wgCopied: 'Copied',
-    wgPanelResize: 'Resize the panel (Left and Right arrows)',
+    wgPanelResize: 'Resize the panel (Up and Down arrows)',
     wgHours: 'h',
     wgLoading: 'Reading the work graph…',
     mdlTitle: 'Models',
