@@ -101,6 +101,7 @@ import {
   type McpTool,
 } from './mcp.ts';
 import { listModules, setModuleOn, type ServerListing } from './modules.ts';
+import { formatRegrantLines, parseServerTool, regrantChangedTools } from './tools-regrant.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { effects, patternOf, defaultPolicy, type Effect } from './policy.ts';
 import { TelegramApi, diagnoseNoStart, startChats, telegramBase } from './telegram.ts';
@@ -854,7 +855,7 @@ export async function tryRunCliCommand(
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] | tools revoke SERVER/TOOL`;
+    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant`;
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);
       if (!s) throw new Error(`No MCP server ${id}: nerv tools add ${id} COMMAND …`);
@@ -939,9 +940,24 @@ export async function tryRunCliCommand(
         grants: tools.grants.filter((g) => g.server !== target),
       });
       console.log(`MCP server ${target} removed, with its grants.`);
+    } else if (sub === 'regrant') {
+      if (target) throw new Error(usage);
+      const res = await regrantChangedTools({
+        home,
+        listTools: async (srv) => {
+          const c = connectMcp(srv);
+          try {
+            return await c.listTools();
+          } finally {
+            c.close();
+          }
+        },
+      });
+      for (const line of formatRegrantLines(res)) console.log(line);
     } else if (sub === 'grant' || sub === 'revoke') {
-      const [server, tool] = (target ?? '').split('/');
-      if (!server || !tool) throw new Error(usage);
+      const parsed = parseServerTool(target);
+      if (!parsed) throw new Error(usage);
+      const { server, tool } = parsed;
       if (sub === 'revoke') {
         saveTools(home, { ...tools, grants: tools.grants.filter((g) => !(g.server === server && g.tool === tool)) });
         console.log(`${toolName(server, tool)} revoked: Misato no longer sees it.`);

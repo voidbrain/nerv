@@ -166,6 +166,8 @@ export interface StoreApi {
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
   /** F-159: turn one module on or off, keeping its grants and data; the modules as they are now. */
   setModule?(id: string, on: boolean): Promise<import('./modules.ts').ModuleRow[]>;
+  /** Regrant MCP tools whose description changed since their grant, keeping effect and EVA. */
+  regrantTools?(): Promise<import('./tools-regrant.ts').RegrantResult>;
   /** F-147: the coordinator's live index, read through its granted MCP read tools. */
   liveIndex?(): Promise<import('./live-index.ts').LiveIndexView>;
   /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */

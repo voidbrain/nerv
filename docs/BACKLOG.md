@@ -13,7 +13,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 82 | 93 |
+| **Open** | 83 | 93 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 629.5 h agent + 25.75 h owner across 508 open steps of 82 features and 89 other records. 169.5 h of actual effort recorded on 152 steps. Generated from the task files.
+**Remaining effort:** 631 h agent + 25.75 h owner across 509 open steps of 83 features and 89 other records. 169.5 h of actual effort recorded on 152 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2946,6 +2946,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | PR / evidence | Steps: F-182-T01: [PR #1209](https://github.com/voidbrain/nerv/pull/1209). [#1209](https://github.com/voidbrain/nerv/pull/1209) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+### <a id="f-183"></a>[✨ F-183](#top)
+
+**`nerv tools regrant`, dot form in `tools grant`, exact command in error, and dashboard "Grant again" button**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** `F-183-T01`: adds `nerv tools regrant`, accepts `server.tool` dot form in `tools grant`/`revoke`, prints the exact pasteable command in changed-description errors, and adds a "Grant again" button in the dashboard.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06: when MCP tool descriptions change, the error shows a wall of text naming `coordinator.search` (dot form) while `nerv tools grant` only accepted `coordinator/search` (slash form) and printed the usage text, and regranting several changed tools required re-typing each command by hand. |
+| **Reproduce** | Change an MCP tool's description after granting it: the error says `coordinator.search changed since it was granted: grant it again (nerv tools grant).`; typing `nerv tools grant coordinator.search` prints usage; the dashboard offers no shortcut to regrant. |
+| **Check** | `F-183-T01`: `nerv tools regrant` regrants only changed tools keeping their effect and EVA and prints one line each; `tools grant` and `tools revoke` accept both `server/tool` and `server.tool`; changed-description errors print the exact pasteable `nerv tools grant server/tool --effect … --eva …` command; `POST /api/tools/regrant` and a "Grant again" button on the dashboard regrant in one click. Unit and HTTP join tests pass. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-183-t01"></a>F-183-T01 — Add nerv tools regrant, dot form in tools grant, exact error command, and dashboard Grant again button | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | mcp-and-tools | [PR #1211](https://github.com/voidbrain/nerv/pull/1211) implemented |
+| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-183.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-183-T01: [PR #1211](https://github.com/voidbrain/nerv/pull/1211) implemented. [#1211](https://github.com/voidbrain/nerv/pull/1211); Owner request 2026-12-06 |
+| Opened | 2026-12-06 |
+| Verification | Pending · 2026-12-06 |
 | Reviewed | 2026-12-06 |
 
 </details>
