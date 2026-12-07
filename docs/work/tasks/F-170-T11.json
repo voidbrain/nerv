@@ -13,7 +13,8 @@
     "Owner 2026-12-07: \"(probably just needs to compact all areas)\": in Areas, every area starts folded to one summary bar; the Workshop's Expand all and Collapse all open and close all of them (bx-gantt groups as a model, 🧱 Bricks:F-029-T02); a single area opens with its arrow",
     "Dates on the page itself go through src/dates.ts; the Gantt's ticks follow the page language",
     "Browser test in en and it; axe and text contrast",
-    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
+    "Owner 2026-12-07 (\"list all project-category by priorities … list the closed ones too, orderd by closing order. show foreach … supposed starting date ending date (this is overall what timeline gantt should do. probably completetion % not included.). 2 queues.\"): area rows in the solution area order, the open ones with their forecast start and end (median and high) from the two queues and the owner's sessions, then the closed areas in the order they closed; no completion percentage on the bars"
   ],
   "dependsOn": [
     "bricks:F-029-T06",
