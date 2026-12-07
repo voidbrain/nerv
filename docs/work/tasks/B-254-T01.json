@@ -17,8 +17,8 @@
   "areas": [
     "ci-and-tests"
   ],
-  "id": "B-246-T01",
-  "parent": "B-246",
+  "id": "B-254-T01",
+  "parent": "B-254",
   "title": "Eight Workshop browser tests that fail on main join the CI suite",
   "goal": "Every browser test runs in CI: the eight left out pass and are listed",
   "status": "planned",
@@ -46,7 +46,7 @@
     "test/workshop-summary-result.browser.mjs",
     "evals/suite.json",
     "test/browser-suite-coverage.test.ts",
-    "docs/work/records/B-246.md",
+    "docs/work/records/B-254.md",
     "generated:backlog-views"
   ],
   "effort": {
