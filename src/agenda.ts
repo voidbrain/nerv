@@ -13,7 +13,7 @@ import {
   runningStepIds,
   type WorkGraphNode,
 } from './live-index.ts';
-import { toVerify } from './workshop-cards.ts';
+import { toVerify } from './step-state.ts';
 export { pasteTexts };
 
 export interface AgendaStep {

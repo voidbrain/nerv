@@ -50,6 +50,7 @@ import {
   type OrderDraft,
 } from '../../src/workshop-order.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
+import { stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
@@ -970,12 +971,7 @@ export class LiveIndexCard implements OnInit {
     const gr = this.graphReady();
     if (!gr) return null;
     const t = this.t();
-    const word = {
-      done: t.wgStateDone,
-      available: t.wgStateAvailable,
-      locked: t.wgStateLocked,
-      blocked: t.wgStateBlocked,
-    };
+    const word = stepStateWords(t);
     const c = liveIndexCharts(gr.graph.nodes);
     const tones = projectChartTones(gr.graph.repos);
     return {

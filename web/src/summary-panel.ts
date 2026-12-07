@@ -45,6 +45,7 @@ import {
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
+import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
 import { Session } from './session.ts';
@@ -928,12 +929,7 @@ export class SummaryPanel {
       locked: 'warn',
       done: 'ok',
     };
-    const stateWord: Record<WorkGraphNodeState, string> = {
-      done: t.wgStateDone,
-      available: t.wgStateAvailable,
-      locked: t.wgStateLocked,
-      blocked: t.wgStateBlocked,
-    };
+    const stateWords = stepStateWords(t);
     const catWord: Record<JobCategoryId, string> = {
       feature: t.liChartCatFeature,
       bug: t.liChartCatBug,
@@ -949,7 +945,7 @@ export class SummaryPanel {
     };
     const labelOf = (key: string): string =>
       breakdown === 'status'
-        ? (stateWord[key as WorkGraphNodeState] ?? key)
+        ? stepStateWord(key, stateWords)
         : breakdown === 'category'
           ? (catWord[key as JobCategoryId] ?? key)
           : (macroWord[key as MacroAreaId] ?? key);
