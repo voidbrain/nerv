@@ -27,6 +27,12 @@ const NO_FINDINGS = { violations: [], undecided: [] };
 const RECORD = [
   '### F-001',
   '',
+  '| | |',
+  '|---|---|',
+  '| **Issue** | A long invented description of the problem that fills several lines in the value column beside the short label column, so the browser lays out the table across the narrow details panel. |',
+  '| **Reproduce** | Open the Workshop step panel at 1440 px and on a 390 px phone and read the record table under the step fields. |',
+  '| **Check** | The label column stays readable on one line and never squeezes into one letter per line while the value column wraps cleanly without sideways scroll. |',
+  '',
   '| Field | Value |',
   '|---|---|',
   '| Path | docs/a/very/long/path/that/keeps/going/without/any/space/to/break/it/invented-file-name-for-the-test.md |',
@@ -99,6 +105,24 @@ for (const [language, handleName] of /** @type {const} */ ([
           await evaluate(`document.querySelector('[data-testid="wg-doc-body"]').textContent`),
           /\||<br/,
         );
+        // Record table label cells stay readable on one line (never squeezed to 1 letter per line).
+        const labelCheck = `(() => {
+          const cells = [...document.querySelectorAll('[data-testid="wg-doc-body"] table tbody tr > td:first-child')];
+          return cells.map((c) => {
+            const range = document.createRange();
+            range.selectNodeContents(c);
+            const r = range.getBoundingClientRect();
+            return { text: c.textContent.trim(), width: Math.round(r.width), height: Math.round(r.height) };
+          });
+        })()`;
+        const desktopLabels = await evaluate(labelCheck);
+        assert.ok(desktopLabels.length >= 4, 'label cells rendered');
+        for (const cell of desktopLabels) {
+          assert.ok(
+            cell.height <= 26,
+            `desktop label cell "${cell.text}" wrapped vertically (${cell.width}x${cell.height})`,
+          );
+        }
         // Refs as project icon, name and ID, never the repository slug.
         assert.equal(
           await evaluate(
@@ -174,6 +198,13 @@ for (const [language, handleName] of /** @type {const} */ ([
           true,
           'no sideways scroll on the phone',
         );
+        const phoneLabels = await evaluate(labelCheck);
+        for (const cell of phoneLabels) {
+          assert.ok(
+            cell.height <= 26,
+            `phone label cell "${cell.text}" wrapped vertically (${cell.width}x${cell.height})`,
+          );
+        }
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
