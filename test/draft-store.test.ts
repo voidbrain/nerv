@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { WORKSHOP_DRAFT_KINDS, WorkshopDraftStore, assertDraftKind } from '../src/draft-store.ts';
 import { OrderDraftStore, PositionsDraftStore } from '../src/order-draft.ts';
 
-test('F-184-T07: WorkshopDraftStore saves, reads, lists and drops every owner change kind in one table', () => {
+test('F-184-T07: WorkshopDraftStore saves, reads and drops each owner change kind in one table', () => {
   const db = new DatabaseSync(':memory:');
   const store = new WorkshopDraftStore(db);
   const now = new Date('2026-12-07T19:00:00Z');
@@ -20,10 +20,9 @@ test('F-184-T07: WorkshopDraftStore saves, reads, lists and drops every owner ch
     });
   }
 
-  assert.equal(store.list().length, WORKSHOP_DRAFT_KINDS.length);
-  store.drop('timeline-moves');
-  assert.equal(store.get('timeline-moves'), null);
-  assert.equal(store.list().length, WORKSHOP_DRAFT_KINDS.length - 1);
+  store.drop('order');
+  assert.equal(store.get('order'), null);
+  assert.notEqual(store.get('positions'), null, 'dropping one kind keeps the others');
 
   assert.throws(() => assertDraftKind('bogus-kind'), /Unknown draft kind/);
   db.close();
@@ -43,9 +42,10 @@ test('F-184-T07: OrderDraftStore and PositionsDraftStore both store into the sin
     areasBase: 'b'.repeat(64),
   });
 
-  assert.deepEqual(
-    shared.list().map((d) => d.kind),
-    ['order', 'positions'],
+  assert.equal(
+    (db.prepare('SELECT count(*) AS n FROM workshop_drafts').get() as { n: number }).n,
+    2,
+    'both drafts are rows of the one table',
   );
   assert.deepEqual(orders.get()?.refs, ['alpha:F-001', 'beta:F-002']);
   assert.deepEqual(positions.get()?.request.positions?.now, ['alpha:F-001-T01']);

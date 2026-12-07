@@ -1,19 +1,12 @@
 /**
- * F-184-T07: one draft table in NERV's SQLite for every owner change (positions, legacy order,
- * queue moves, parked items, area edits, gap decisions, Timeline moves). Operational state only,
+ * F-184-T07: one draft table in NERV's SQLite for every owner change that waits for a Commit. Operational state only,
  * never a source of truth: each kind commits through its existing PR path and drops on open PR.
  */
 import type { DatabaseSync } from 'node:sqlite';
 
-export const WORKSHOP_DRAFT_KINDS = [
-  'positions',
-  'order',
-  'queue-moves',
-  'parked',
-  'area-edits',
-  'gap-decisions',
-  'timeline-moves',
-] as const;
+// F-184-T07: one table, one kind per change. The steps that build the other owner changes (queue moves, parked items,
+// area edits, Timeline moves: F-160-T03, F-170-T13) add their kind here instead of a table of their own.
+export const WORKSHOP_DRAFT_KINDS = ['positions', 'order'] as const;
 
 export type WorkshopDraftKind = (typeof WORKSHOP_DRAFT_KINDS)[number];
 
@@ -51,6 +44,8 @@ export class WorkshopDraftStore {
     this.migrateLegacy();
   }
 
+  /** Moves a draft left in the tables used before F-184-T07 into this one, once: the old tables are dropped in the
+   * same transaction, so a draft committed or dropped later never comes back at the next start. */
   private migrateLegacy(): void {
     const tables = new Set(
       (
@@ -61,24 +56,32 @@ export class WorkshopDraftStore {
           .all() as { name: string }[]
       ).map((r) => r.name),
     );
-    if (tables.has('workshop_order_draft') && !this.get('order')) {
-      const row = this.db.prepare('SELECT refs, base, moved, updated FROM workshop_order_draft WHERE id = 1').get() as
-        { refs: string; base: string; moved: string; updated: string } | undefined;
-      if (row) {
-        const payload = { refs: JSON.parse(row.refs), base: row.base, moved: JSON.parse(row.moved) };
-        this.db
-          .prepare('INSERT OR IGNORE INTO workshop_drafts(kind, payload, updated) VALUES(?, ?, ?)')
-          .run('order', JSON.stringify(payload), row.updated);
+    if (!tables.size) return;
+    const insert = this.db.prepare('INSERT OR IGNORE INTO workshop_drafts(kind, payload, updated) VALUES(?, ?, ?)');
+    this.db.exec('BEGIN');
+    try {
+      if (tables.has('workshop_order_draft')) {
+        const row = this.db
+          .prepare('SELECT refs, base, moved, updated FROM workshop_order_draft WHERE id = 1')
+          .get() as { refs: string; base: string; moved: string; updated: string } | undefined;
+        if (row)
+          insert.run(
+            'order',
+            JSON.stringify({ refs: JSON.parse(row.refs), base: row.base, moved: JSON.parse(row.moved) }),
+            row.updated,
+          );
+        this.db.exec('DROP TABLE workshop_order_draft');
       }
-    }
-    if (tables.has('workshop_positions_draft') && !this.get('positions')) {
-      const row = this.db.prepare('SELECT request, updated FROM workshop_positions_draft WHERE id = 1').get() as
-        { request: string; updated: string } | undefined;
-      if (row) {
-        this.db
-          .prepare('INSERT OR IGNORE INTO workshop_drafts(kind, payload, updated) VALUES(?, ?, ?)')
-          .run('positions', row.request, row.updated);
+      if (tables.has('workshop_positions_draft')) {
+        const row = this.db.prepare('SELECT request, updated FROM workshop_positions_draft WHERE id = 1').get() as
+          { request: string; updated: string } | undefined;
+        if (row) insert.run('positions', row.request, row.updated);
+        this.db.exec('DROP TABLE workshop_positions_draft');
       }
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
     }
   }
 
@@ -104,16 +107,5 @@ export class WorkshopDraftStore {
   drop(kind: WorkshopDraftKind): void {
     const k = assertDraftKind(kind);
     this.db.prepare('DELETE FROM workshop_drafts WHERE kind = ?').run(k);
-  }
-
-  list(): StoredWorkshopDraft[] {
-    const rows = this.db.prepare('SELECT kind, payload, updated FROM workshop_drafts ORDER BY kind').all() as {
-      kind: string;
-      payload: string;
-      updated: string;
-    }[];
-    return rows
-      .filter((r) => KIND_SET.has(r.kind))
-      .map((r) => ({ kind: r.kind as WorkshopDraftKind, payload: JSON.parse(r.payload), updated: r.updated }));
   }
 }

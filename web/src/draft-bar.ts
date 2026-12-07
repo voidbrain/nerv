@@ -116,7 +116,7 @@ export type DraftBarState = 'idle' | 'saving' | 'waiting' | 'done' | 'error';
       align-items: center;
       gap: var(--bx-space-1, 4px);
       font-size: var(--bx-font-size-xs, 12px);
-      color: var(--bx-text-muted);
+      color: var(--muted);
     }
     .actions {
       display: flex;
@@ -135,8 +135,8 @@ export type DraftBarState = 'idle' | 'saving' | 'waiting' | 'done' | 'error';
       cursor: pointer;
     }
     .btn.primary {
-      border-color: var(--bx-accent);
-      color: var(--bx-accent);
+      border-color: var(--accent);
+      color: var(--accent);
     }
     .btn:disabled {
       opacity: 0.5;
@@ -145,16 +145,16 @@ export type DraftBarState = 'idle' | 'saving' | 'waiting' | 'done' | 'error';
     .meta {
       margin: var(--bx-space-1, 4px) 0 0;
       font-size: var(--bx-font-size-xs, 12px);
-      color: var(--bx-text-muted);
+      color: var(--muted);
     }
     .warn {
       margin: var(--bx-space-1, 4px) 0 0;
       font-size: var(--bx-font-size-xs, 12px);
-      color: var(--bx-danger);
+      color: var(--warn);
     }
     .note a,
     .draft-bar a {
-      color: var(--bx-accent);
+      color: var(--accent);
     }
   `,
 })

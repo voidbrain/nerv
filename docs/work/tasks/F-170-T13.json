@@ -11,7 +11,8 @@
     "Every drag is a draft, as on the Workshop's reorder: a Draft banner names how many moved, the forecast and the calendar redraw on the draft, Confirm sends the same reorder proposal the Workshop sends, Discard restores. A drag never pins a date",
     "A move across a dependency is refused with \"X depends on Y\" (the reorder tool's rule)",
     "Keyboard path from 🧱 Bricks:F-029-T05; browser test by pointer and keyboard, en and it",
-    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
+    "Its pending change is a kind of the one draft table (src/draft-store.ts, F-184-T07) and uses the one Commit bar, never a table or bar of its own"
   ],
   "dependsOn": [
     "F-170-T11",
