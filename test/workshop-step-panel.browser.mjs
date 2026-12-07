@@ -27,6 +27,12 @@ const NO_FINDINGS = { violations: [], undecided: [] };
 const RECORD = [
   '### F-001',
   '',
+  '| | |',
+  '|---|---|',
+  '| **Issue** | A long invented description of the problem that fills several lines in the value column beside the short label column, so the browser lays out the table across the narrow details panel. |',
+  '| **Reproduce** | Open the Workshop step panel at 1440 px and on a 390 px phone and read the record table under the step fields. |',
+  '| **Check** | The label column stays readable on one line and never squeezes into one letter per line while the value column wraps cleanly without sideways scroll. |',
+  '',
   '| Field | Value |',
   '|---|---|',
   '| Path | docs/a/very/long/path/that/keeps/going/without/any/space/to/break/it/invented-file-name-for-the-test.md |',
@@ -99,6 +105,24 @@ for (const [language, handleName] of /** @type {const} */ ([
           await evaluate(`document.querySelector('[data-testid="wg-doc-body"]').textContent`),
           /\||<br/,
         );
+        // Record table label cells stay readable on one line (never squeezed to 1 letter per line).
+        const labelCheck = `(() => {
+          const cells = [...document.querySelectorAll('[data-testid="wg-doc-body"] table tbody tr > td:first-child')];
+          return cells.map((c) => {
+            const range = document.createRange();
+            range.selectNodeContents(c);
+            const r = range.getBoundingClientRect();
+            return { text: c.textContent.trim(), width: Math.round(r.width), height: Math.round(r.height) };
+          });
+        })()`;
+        const desktopLabels = await evaluate(labelCheck);
+        assert.ok(desktopLabels.length >= 4, 'label cells rendered');
+        for (const cell of desktopLabels) {
+          assert.ok(
+            cell.height <= 26,
+            `desktop label cell "${cell.text}" wrapped vertically (${cell.width}x${cell.height})`,
+          );
+        }
         // Refs as project icon, name and ID, never the repository slug.
         assert.equal(
           await evaluate(
@@ -174,6 +198,13 @@ for (const [language, handleName] of /** @type {const} */ ([
           true,
           'no sideways scroll on the phone',
         );
+        const phoneLabels = await evaluate(labelCheck);
+        for (const cell of phoneLabels) {
+          assert.ok(
+            cell.height <= 26,
+            `phone label cell "${cell.text}" wrapped vertically (${cell.width}x${cell.height})`,
+          );
+        }
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
@@ -186,4 +217,128 @@ for (const [language, handleName] of /** @type {const} */ ([
       rmSync(home, { recursive: true, force: true });
     }
   });
+}
+
+const LONG_RECORD = [
+  RECORD,
+  '',
+  ...Array.from(
+    { length: 24 },
+    (_, i) =>
+      `Paragraph ${i + 1}: invented detail text so the step panel overflows vertically and scrolls to verify the sticky header.`,
+  ),
+].join('\n');
+
+for (const [language, copiedWord] of /** @type {const} */ ([
+  ['en', 'Copied'],
+  ['it', 'Copiato'],
+])) {
+  test(
+    `the step panel top bar shows the project icon, copies the ID and stays visible on scroll (${language})`,
+    {
+      timeout: 180000,
+    },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-step-panel-head-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-step-panel-head-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [
+          {
+            id: 'beta:F-010-T01',
+            repo: 'beta',
+            stepId: 'F-010-T01',
+            parent: 'F-010',
+            kind: 'step',
+            title: 'Invented step for header test',
+            state: 'locked',
+            areas: ['core'],
+            area: 'core',
+            remainingHours: 2,
+            dependsOn: [],
+          },
+        ],
+        edges: [],
+        repos: [{ id: 'beta', emoji: '🧱', label: 'Beta' }],
+      });
+      const store = new Store(':memory:', undefined, { home });
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+        liveIndexRecord: () => ({
+          state: 'ready',
+          html: renderMarkdown(LONG_RECORD),
+          truncated: false,
+          ownerLink: null,
+        }),
+      });
+      const token = 'k'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!document.querySelector('.wg-node[data-node-id="beta:F-010-T01"]')`, 30000);
+          await evaluate(`document.querySelector('.wg-node[data-node-id="beta:F-010-T01"]').click()`);
+          await until(`!!document.querySelector('[data-testid="wg-doc-body"] table')`, 10000);
+
+          // Project icon precedes the step ID inside the copy button.
+          const idText = await evaluate(
+            `document.querySelector('[data-testid="wg-copy-id"]').textContent.replace(/\\s+/g, ' ').trim()`,
+          );
+          assert.equal(idText, '🧱beta:F-010-T01');
+
+          // Clicking the ID copies the plain ID (without emoji) and announces Copied/Copiato.
+          await evaluate(`(() => {
+          window.__copied = [];
+          Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: (t) => { window.__copied.push(t); return Promise.resolve(); } },
+          });
+          document.querySelector('[data-testid="wg-copy-id"]').click();
+        })()`);
+          await until(
+            `document.querySelector('[data-testid="wg-copied"]').textContent.trim() === ${JSON.stringify(copiedWord)}`,
+            5000,
+          );
+          assert.deepEqual(await evaluate(`window.__copied`), ['beta:F-010-T01']);
+
+          // Scrolling the details panel keeps the top bar pinned at the top.
+          const sticky = await evaluate(`(() => {
+          const panel = document.querySelector('[data-testid="wg-detail"]');
+          panel.scrollTop = 400;
+          const pr = panel.getBoundingClientRect();
+          const hr = document.querySelector('[data-testid="wg-detail-head"]').getBoundingClientRect();
+          return { scrollTop: panel.scrollTop, panelTop: Math.round(pr.top), headTop: Math.round(hr.top), headHeight: Math.round(hr.height) };
+        })()`);
+          assert.ok(sticky.scrollTop > 100, `panel scrolled (${sticky.scrollTop})`);
+          assert.ok(
+            Math.abs(sticky.headTop - sticky.panelTop) <= 2,
+            `header stayed pinned at top (${JSON.stringify(sticky)})`,
+          );
+          assert.ok(sticky.headHeight >= 24, 'header visible');
+
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(AXE_ROWS), NO_FINDINGS, 'axe on scrolled panel');
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
 }
