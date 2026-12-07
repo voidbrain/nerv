@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-257-T01",
+  "parent": "B-257",
+  "title": "push-first: the no-device case waits for the recorded Telegram outcome",
+  "goal": "F-004-T09 stops failing when the Telegram send lands before its delivery state is written",
+  "status": "implemented",
+  "acceptance": [
+    "Failing evidence: CI run 47885572593 (NERV#1232, which touches no push code), test/push-first.test.ts:218 read the delivery state before the Telegram outcome was recorded; not reproducible on demand",
+    "The no-device case waits until the delivery state has its telegram entry before asserting it holds only that, as B-198 did for the push outcome"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/push-first.test.ts"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0.5
+  }
+}
