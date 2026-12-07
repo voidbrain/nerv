@@ -10,11 +10,11 @@
     "Every action passes the gate at the executor; Blue still reaches the owner; the morning report lists each PR with its checks",
     "The result is compared with the forecast and recorded; a kind that fails real work goes back to not eligible",
     "Same closing sweep at the end of the run as F-164-T12 (owner 2026-12-06: \"also in nerv queues flows?\")",
-    "2026-12-07: built on F-184-T08 (one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
   ],
   "dependsOn": [
     "F-126-T12",
-    "F-184-T08"
+    "F-164-T12"
   ],
   "resources": [
     "src/model-setup.ts",

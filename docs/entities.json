@@ -30,7 +30,7 @@
         "web/src/live-index-search.ts hit",
         "web/src/positions-arranger.ts lane row"
       ],
-      "proposal": "One step card in 🧱 Bricks with a few sizes, fed by one NERV mapping from WorkGraphNode: full (Graph, Kanban, Tree, and Your turn, owner 2026-12-07: \"can be same as graph\"), row (List, search, agenda, arranger, Now lane), block (Timeline and calendar: \"small blocks\"), bar (Gantt: \"just a small bar is ok\"), box (treemap). Pages keep only their layout."
+      "proposal": "Already planned: nerv F-164-T48 with bricks:F-017-T11 (bx-work-graph's card and layouts). Sizes: full (Graph, Kanban, Tree, Your turn), row (List, search, agenda, arranger, Now lane), block (Timeline, calendar), bar (Gantt), box (treemap). F-130-T21 was a duplicate."
     },
     {
       "id": "owner-step",
@@ -117,7 +117,7 @@
         "src/forecast.ts + web/src/timeline-view.ts: Queues in parallel (what-if)",
         "planned: F-164-T12, F-164-T63, F-164-T81, F-170-T11 (Batches rows), F-170-T13 (drag batches), F-170-T15 (night queues), F-126-T13 (local models from the queue), F-173-T06 (autorun), F-164-T92, F-164-T93, F-174-T07, F-181-T03"
       ],
-      "proposal": "One src/queues.ts owning N, batches, assignment and run state; the Timeline, river, side column, agents panel and nights read it."
+      "proposal": "Already planned: F-164-T12 is the one queue model; the other queue steps build on it."
     },
     {
       "id": "in-progress",
@@ -179,7 +179,7 @@
         "bricks:F-030-T01"
       ],
       "kind": "overlaps",
-      "proposal": "Calendar cards and card menus belong to the one step card (step-card above)."
+      "proposal": "Card menus and calendar cards belong to the one card (F-164-T48, bricks F-017-T06 menuRequest, bricks F-030 bx-menu)."
     },
     {
       "steps": [
@@ -196,6 +196,22 @@
       ],
       "kind": "overlaps",
       "proposal": "Every drag or move goes through the one draft store and write path."
+    },
+    {
+      "steps": [
+        "F-130-T21",
+        "F-164-T48"
+      ],
+      "kind": "duplicate",
+      "proposal": "F-130-T21 closed as superseded by F-164-T48."
+    },
+    {
+      "steps": [
+        "F-164-T04",
+        "bricks:F-017-T06"
+      ],
+      "kind": "duplicate",
+      "proposal": "The Prioritise checkbox overlay repeats the bricks card's own selection; F-164-T48 moves it there."
     }
   ]
 }
