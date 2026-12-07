@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 0 | 3 | 0 |
+| **This week** | 0 | 0 | 4 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 96 |
+| **Open** | 83 | 97 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 632 h agent + 25.75 h owner across 516 open steps of 83 features and 92 other records. 173.5 h of actual effort recorded on 155 steps. Generated from the task files.
+**Remaining effort:** 633 h agent + 25.75 h owner across 517 open steps of 83 features and 93 other records. 173.5 h of actual effort recorded on 155 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1912,6 +1912,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-245-T01: [PR #1219](https://github.com/voidbrain/nerv/pull/1219). [#1219](https://github.com/voidbrain/nerv/pull/1219) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-246"></a>[🐞 B-246](#top)
+
+**Clicking a shopping list checkbox fails with POST /api/lists/toggle: Lists unavailable.**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-246-T01 — Wire listsShow and listsToggle through Runtime and nervous RPC (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-07 in chat, after showing the shopping list in live chat and toggling an item: "Could not update list item: POST /api/lists/toggle: Lists unavailable." `src/server.ts` checks `store.listsShow` and `store.listsToggle`, which existed on `Store` (unit tests) but were never wired on `Runtime` (which only exposed `showList` and `toggleListItem` for Telegram), so every live `nerv serve` instance returned 404. |
+| **Reproduce** | Run `nerv serve` (which passes `Runtime` to `makeServer`), create a shopping list, and send `GET /api/lists/show?name=...` or `POST /api/lists/toggle`: both return `404 Lists unavailable.`. |
+| **Check** | B-246-T01: a join test committed failing first (`Runtime` + `makeServer`) reproduces the 404 on `/api/lists/show` and `/api/lists/toggle`; wiring `listsShow`, `listsToggle` and the validated `lists.setDone` RPC makes both return 200 and persist item state. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-246-t01"></a>B-246-T01 — Wire listsShow and listsToggle through Runtime and nervous RPC | 1 h | 0 h | 1 h | Implemented; verification pending | assistant-skills | [PR #1220](https://github.com/voidbrain/nerv/pull/1220) implemented |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-246.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-246-T01: [PR #1220](https://github.com/voidbrain/nerv/pull/1220) implemented. [#1220](https://github.com/voidbrain/nerv/pull/1220) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
