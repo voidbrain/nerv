@@ -4,12 +4,13 @@
   "parent": "F-170",
   "title": "Owner check sessions and night slots",
   "goal": "Owner steps are grouped into planned sessions; the owner plans human sessions and night runs from the calendar",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner steps (checks, decisions) are placed into sessions on the owner's calendar availability, each with its copy-paste steps; a session can be moved; agents' work that waits on an owner step shows the session date",
     "Owner 2026-12-03 (\"calendar will allow me plan human and nite slots\", \"1 yes\"): night slots on the same calendar: each night shows what the night queue will run (steps, estimated hours, model), from the queue order and the night speed; the owner can move a step into or out of a night slot, and a step that needs a human session is never placed in a night slot",
     "Bricks first (F-178): the calendar of owner sessions and night slots is a Bricks component (bricks:F-024)",
-    "Owner 2026-12-04 in chat (\"how do i see … human planned for a future date and not planned?\", then \"human checks to be done but i still not assigned to a future slot\"): owner steps not yet placed in a future session are listed as Not scheduled, beside the sessions on the calendar and as a filter in the Workshop's List view (owner steps), with their hours, so none is forgotten; placing one in a session moves it out of the list"
+    "Owner 2026-12-04 in chat (\"how do i see … human planned for a future date and not planned?\", then \"human checks to be done but i still not assigned to a future slot\"): owner steps not yet placed in a future session are listed as Not scheduled, beside the sessions on the calendar and as a filter in the Workshop's List view (owner steps), with their hours, so none is forgotten; placing one in a session moves it out of the list",
+    "2026-12-07, implemented (first version): the Timeline view also shows bx-calendar (week or month) with the owner's sessions and the night runs, and Not scheduled. src/forecast.ts: the owner's steps go into 30-minute evening sessions, proposed until the owner keeps one (Keep) or moves a session on the calendar (drag or arrow keys), which places its steps on that day for good (kept on this device); a night queue (off by default; hours a night from 23:00 and the model, as a what-if) takes an agent step only when it lands it sooner and never an owner step; each night lists its steps, hours and model; agents' work after an owner step starts after its session. Not scheduled lists the owner's steps with no session they chose, with minutes and the proposed day; keeping one moves it out. Tests: test/forecast.test.ts (nights, kept sessions), test/workshop-timeline.browser.mjs (Not scheduled, Keep, night on, it + en, axe). Moved to F-170-T10: each session's copy-paste steps, moving one step into or out of a night, the Not scheduled filter in the List view, and a shared store for kept sessions (they live on this device). bx-calendar's English weekdays and session names: bricks:B-010."
   ],
   "dependsOn": [
     "F-170-T02"
@@ -37,24 +38,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. 2026-12-03: +1 h for night slots.",
-    "reviewed": "2026-12-03",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. 2026-12-03: +1 h for night slots. First version implemented 2026-12-07 (owner: the calendar as soon as possible); the rest is F-170-T10.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 3
+    "estimateAgentHours": 3,
+    "actualAgentHours": 1.5,
+    "actualSource": "stated"
   },
   "prs": [
     {
-      "pr": 940,
-      "note": "plan"
-    },
-    {
-      "pr": 965
-    },
-    {
-      "pr": 1023,
-      "note": "Not scheduled list recorded"
+      "pr": 1221
     }
   ],
   "areas": [
