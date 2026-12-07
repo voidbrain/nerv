@@ -1,3 +1,4 @@
+import { TimelineView } from './timeline-view.ts';
 import {
   afterRenderEffect,
   Component,
@@ -163,7 +164,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet],
+  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet, TimelineView],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -419,6 +420,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
             </bx-disclosure>
           }
         </div>
+      } @else if (mode() === 'timeline') {
+        <nerv-timeline [nodes]="shown().visible" [allNodes]="graph().nodes" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           @if (goals().length > 1) {
@@ -851,9 +854,28 @@ function readLines(): { dependency: boolean; flow: boolean } {
             (pointerdown)="startResize($event)"
             (keydown)="resizeByKey($event)"
           ></div>
-          <div class="wg-detail-head">
-            <div>
-              <strong>{{ sel.id }}</strong> · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : stateWord(sel.state) }}</span>
+          <div class="wg-detail-head" data-testid="wg-detail-head">
+            <div class="wg-detail-meta">
+              @let r = repoMark(graph().repos, sel.repo);
+              <span class="wg-detail-id-wrap">
+                <button
+                  type="button"
+                  class="wg-detail-id"
+                  data-testid="wg-copy-id"
+                  [attr.title]="t().wgCopyId"
+                  [attr.aria-label]="t().wgCopyId + ' ' + sel.id"
+                  (click)="copyId(sel.id)"
+                >
+                  @if (r && r.mark !== r.name) {
+                    <span aria-hidden="true">{{ r.mark }}</span>
+                  }
+                  <strong>{{ sel.id }}</strong>
+                </button>
+                <span class="wg-copied" role="status" aria-live="polite" data-testid="wg-copied">{{
+                  copiedId() === sel.id ? t().wgCopied : ''
+                }}</span>
+              </span>
+              · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : stateWord(sel.state) }}</span>
               @if (sel.onCriticalPath) {
                 · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
               }
@@ -1161,6 +1183,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
       font-size: 12px;
       cursor: pointer;
     }
+    .wg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .wg-btn.active {
       background: var(--accent);
       color: var(--brand-fg);
@@ -1395,14 +1421,22 @@ function readLines(): { dependency: boolean; flow: boolean } {
       border: 1px solid var(--border);
     }
     .wg-drill {
-      display: block;
-      padding: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      padding: 4px;
       text-align: start;
       font: inherit;
       background: var(--panel);
       color: var(--text);
       pointer-events: auto;
       cursor: pointer;
+    }
+    .wg-drill .wg-head-text {
+      display: inline-block;
+      max-width: 100%;
+      padding: 2px 6px;
+      border-radius: 4px;
     }
     /* A treemap box is filled with its colour, mixed into the panel so its name keeps its contrast. */
     .wg-drill[style*='--wg-tm-colour'] {
@@ -2056,6 +2090,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
       vertical-align: top;
       overflow-wrap: anywhere;
     }
+    .wg-doc-body ::ng-deep tr > :is(th, td):first-child {
+      width: 1%;
+      white-space: nowrap;
+    }
     .wg-doc-file {
       display: block;
     }
@@ -2198,18 +2236,60 @@ function readLines(): { dependency: boolean; flow: boolean } {
       border: 1px solid var(--border);
       border-radius: 6px;
       background: var(--panel2);
-      padding: 10px 12px;
+      padding: 0 12px 10px;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
     }
     .wg-detail-head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      margin: 0 -12px;
+      padding: 10px 12px 8px;
+      background: var(--panel2);
+      border-bottom: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       font-size: 13px;
+    }
+    .wg-detail-meta {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .wg-detail-id-wrap {
+      display: inline-flex;
+      align-items: center;
+    }
+    .wg-detail-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 4px;
+      margin: -2px -4px;
+      border: 0;
+      border-radius: 4px;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .wg-detail-id:hover,
+    .wg-detail-id:focus-visible {
+      color: var(--accent);
+    }
+    .wg-copied {
+      font-size: 11px;
+      color: var(--ok);
+    }
+    .wg-copied:not(:empty) {
+      margin-inline-start: 6px;
     }
     .wg-detail-title {
       margin: 0;
@@ -2414,14 +2494,16 @@ export class WorkGraphView {
     { id: 'matrix', icon: 'kanban', testid: 'wg-layout-matrix', label: () => this.t().wgLayoutKanban },
     { id: 'treemap', icon: 'treemap', testid: 'wg-layout-treemap', label: () => this.t().wgLayoutTreemap },
     { id: 'list', icon: 'list', testid: 'wg-layout-list', label: () => this.t().wgLayoutList },
+    { id: 'timeline', icon: 'timeline', testid: 'wg-view-timeline', label: () => this.t().wgViewTimeline },
   ] as const;
   protected viewOn(id: (typeof this.viewPicks)[number]['id']): boolean {
     if (id === 'tree') return this.mode() === 'tree';
+    if (id === 'timeline') return this.mode() === 'timeline';
     return this.mode() === 'graph' && this.layoutChoice().kind === (id === 'graph' ? 'tree' : id);
   }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
-    this.graphMode.set(id === 'tree' ? 'tree' : 'graph');
-    if (id !== 'tree') this.setLayout({ kind: id === 'graph' ? 'tree' : id });
+    this.graphMode.set(id === 'tree' || id === 'timeline' ? id : 'graph');
+    if (id !== 'tree' && id !== 'timeline') this.setLayout({ kind: id === 'graph' ? 'tree' : id });
   }
   /** F-164-T70: lines and zoom belong to the card views; elsewhere their buttons stay, disabled. */
   protected readonly linesUsed = computed(() => this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap');
@@ -2502,7 +2584,7 @@ export class WorkGraphView {
   }
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
   /** F-164-T52: the Workshop's switch is Graph · Tree; the owner's to-do is the Your turn tab (`todo`). */
-  protected readonly graphMode = signal<'graph' | 'tree'>(this.narrow() ? 'tree' : 'graph');
+  protected readonly graphMode = signal<'graph' | 'tree' | 'timeline'>(this.narrow() ? 'tree' : 'graph');
   protected readonly mode = computed(() => (this.todo() ? 'list' : this.graphMode()));
   /**
    * F-164-T23: the List view (it replaced the Your turn tab): every open step marked for the owner, in queue order,
@@ -2747,7 +2829,10 @@ export class WorkGraphView {
     // F-164-T41: a positions draft saved earlier is read back, so the numbers follow it.
     void this.positionsDraft.restore();
     effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
-    destroy.onDestroy(() => document.documentElement.classList.remove('wg-sheet-open'));
+    destroy.onDestroy(() => {
+      document.documentElement.classList.remove('wg-sheet-open');
+      if (this.copyTimer) clearTimeout(this.copyTimer);
+    });
     effect((cleanup) => {
       const el = this.wrap()?.nativeElement;
       if (!el || typeof ResizeObserver !== 'function') return;
@@ -3085,8 +3170,26 @@ export class WorkGraphView {
     if (this.selectedId() && (on === ev.currentTarget || on?.classList.contains('wg-svg'))) this.closePanel();
   }
 
+  protected readonly copiedId = signal<string | null>(null);
+  private copyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected copyId(id: string): void {
+    void navigator.clipboard?.writeText(id)?.catch(() => undefined);
+    this.copiedId.set(id);
+    if (this.copyTimer) clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => {
+      this.copyTimer = null;
+      if (this.copiedId() === id) this.copiedId.set(null);
+    }, 1800);
+  }
+
   protected closePanel(): void {
     this.panelWidth.set(null);
+    this.copiedId.set(null);
+    if (this.copyTimer) {
+      clearTimeout(this.copyTimer);
+      this.copyTimer = null;
+    }
     this.selectedId.set('');
     this.opener?.focus();
     this.opener = null;

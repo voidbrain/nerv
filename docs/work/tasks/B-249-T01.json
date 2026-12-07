@@ -2,33 +2,29 @@
   "version": 1,
   "id": "B-249-T01",
   "parent": "B-249",
-  "title": "State expanded step count in Workshop search status",
-  "goal": "When search hits include records or areas that expand to more steps in the graph, the search status explains both counts plainly",
+  "title": "Keep hyphenated IDs whole in search highlighting",
+  "goal": "Searching a hyphenated step ID like f-033-t30 highlights only the ID, never single letters like f",
   "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-06 in chat (First NERV batch, item 3e): when search hits expand to more steps in the graph, the status line says plainly how many steps are shown",
-    "Browser test in test/workshop-search.browser.mjs verifies the status text when a record hit expands to 3 steps",
-    "2026-12-07, implemented: passed [shownCount] to nerv-live-index-search with EN/IT liSearchFoundExpanded wording. Test: test/workshop-search.browser.mjs."
+    "Owner 2026-12-06 in chat (First NERV batch, item 3e): searching f-033-t30 must not underline single 'f' characters in 'from' or 'floating'",
+    "Unit test committed failing first in test/live-index-search.test.ts passes untouched after fix",
+    "2026-12-07, implemented: searchMarks splits on non-alphanumeric-non-hyphen characters and trims edge hyphens. Test: test/live-index-search.test.ts."
   ],
   "dependsOn": [],
   "resources": [
-    "web/src/live-index-card.ts",
-    "web/src/live-index-search.ts",
-    "web/src/i18n.ts",
-    "test/workshop-search.browser.mjs",
+    "src/live-index.ts",
+    "test/live-index-search.test.ts",
     "docs/work/records/B-249.md",
     "generated:backlog-views"
   ],
   "capabilities": [
     "typescript",
-    "angular",
     "regression-design"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "validation": [
     "npm run check:fast",
     "npm test",
-    "npm run build",
     "CI"
   ],
   "escalation": [

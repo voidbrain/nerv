@@ -2,29 +2,34 @@
   "version": 1,
   "id": "B-248-T01",
   "parent": "B-248",
-  "title": "Keep hyphenated IDs whole in search highlighting",
-  "goal": "Searching a hyphenated step ID like f-033-t30 highlights only the ID, never single letters like f",
+  "title": "Give card move buttons dedicated space and keep them above hovered cards",
+  "goal": "Card move buttons never overlap the card time line and stay visible and reachable on hover and focus",
   "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-06 in chat (First NERV batch, item 3e): searching f-033-t30 must not underline single 'f' characters in 'from' or 'floating'",
-    "Unit test committed failing first in test/live-index-search.test.ts passes untouched after fix",
-    "2026-12-07, implemented: searchMarks splits on non-alphanumeric-non-hyphen characters and trims edge hyphens. Test: test/live-index-search.test.ts."
+    "Owner 2026-12-06 in chat (First NERV batch, item 3e): move buttons do not overlap the 'can wait N h' line and do not vanish when hovering or focusing the card",
+    "Browser test committed failing first verifies zero overlap with .wg-slack and .wg-move z-index above focused/hovered cards",
+    "2026-12-07, implemented: NODE_H raised to 112 px with 30 px card bottom padding and .wg-move z-index: 4. Tests: test/workshop-search.browser.mjs, test/card-time.browser.mjs."
   ],
   "dependsOn": [],
   "resources": [
-    "src/live-index.ts",
-    "test/live-index-search.test.ts",
+    "web/src/work-graph.ts",
+    "web/src/work-graph-layout.ts",
+    "test/workshop-search.browser.mjs",
+    "test/card-time.browser.mjs",
+    "docs/STYLE-GUIDE.md",
     "docs/work/records/B-248.md",
     "generated:backlog-views"
   ],
   "capabilities": [
     "typescript",
+    "angular",
     "regression-design"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "validation": [
     "npm run check:fast",
     "npm test",
+    "npm run build",
     "CI"
   ],
   "escalation": [
@@ -32,12 +37,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "1 h agent",
     "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5,
-    "baselineAgentHours": 0.5,
-    "estimateAgentHours": 0.5,
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
     "ownerHours": 0
   },
   "areas": [

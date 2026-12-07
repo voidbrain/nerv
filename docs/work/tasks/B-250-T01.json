@@ -2,17 +2,19 @@
   "version": 1,
   "id": "B-250-T01",
   "parent": "B-250",
-  "title": "Keep outside-graph search hits inside the main Workshop pane",
-  "goal": "Found outside the loaded graph cards stay inside the main pane and never overlap the left sidebar",
+  "title": "State expanded step count in Workshop search status",
+  "goal": "When search hits include records or areas that expand to more steps in the graph, the search status explains both counts plainly",
   "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-06 in chat (First NERV batch, item 3e): Found outside the loaded graph cards must not overlap the left sidebar",
-    "Browser test in test/workshop-search.browser.mjs verifies outsideRect.left >= sideRect.right - 1 at 1440x900",
-    "2026-12-07, implemented: wrapped nerv-work-graph and nerv-live-index-search-outside inside .wg-main in the second grid column of .wg-split. Test: test/workshop-search.browser.mjs."
+    "Owner 2026-12-06 in chat (First NERV batch, item 3e): when search hits expand to more steps in the graph, the status line says plainly how many steps are shown",
+    "Browser test in test/workshop-search.browser.mjs verifies the status text when a record hit expands to 3 steps",
+    "2026-12-07, implemented: passed [shownCount] to nerv-live-index-search with EN/IT liSearchFoundExpanded wording. Test: test/workshop-search.browser.mjs."
   ],
   "dependsOn": [],
   "resources": [
     "web/src/live-index-card.ts",
+    "web/src/live-index-search.ts",
+    "web/src/i18n.ts",
     "test/workshop-search.browser.mjs",
     "docs/work/records/B-250.md",
     "generated:backlog-views"

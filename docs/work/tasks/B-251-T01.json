@@ -2,17 +2,17 @@
   "version": 1,
   "id": "B-251-T01",
   "parent": "B-251",
-  "title": "Use discrete round Workshop zoom steps that return cleanly to 100%",
-  "goal": "Workshop zoom shows clean round percentages and always steps back to 100%",
+  "title": "Keep outside-graph search hits inside the main Workshop pane",
+  "goal": "Found outside the loaded graph cards stay inside the main pane and never overlap the left sidebar",
   "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-07 in chat: zoom must not show odd percentages like 51% and must step back cleanly to 100%",
-    "Browser test in test/workshop-search.browser.mjs verifies zoom out (90%, 75%, 50%) and zoom in back to 100%",
-    "2026-12-07, implemented: zoomBy uses discrete levels [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]. Test: test/workshop-search.browser.mjs."
+    "Owner 2026-12-06 in chat (First NERV batch, item 3e): Found outside the loaded graph cards must not overlap the left sidebar",
+    "Browser test in test/workshop-search.browser.mjs verifies outsideRect.left >= sideRect.right - 1 at 1440x900",
+    "2026-12-07, implemented: wrapped nerv-work-graph and nerv-live-index-search-outside inside .wg-main in the second grid column of .wg-split. Test: test/workshop-search.browser.mjs."
   ],
   "dependsOn": [],
   "resources": [
-    "web/src/work-graph.ts",
+    "web/src/live-index-card.ts",
     "test/workshop-search.browser.mjs",
     "docs/work/records/B-251.md",
     "generated:backlog-views"

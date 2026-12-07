@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-252-T01",
+  "parent": "B-252",
+  "title": "Use discrete round Workshop zoom steps that return cleanly to 100%",
+  "goal": "Workshop zoom shows clean round percentages and always steps back to 100%",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-07 in chat: zoom must not show odd percentages like 51% and must step back cleanly to 100%",
+    "Browser test in test/workshop-search.browser.mjs verifies zoom out (90%, 75%, 50%) and zoom in back to 100%",
+    "2026-12-07, implemented: zoomBy uses discrete levels [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]. Test: test/workshop-search.browser.mjs."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-search.browser.mjs",
+    "docs/work/records/B-252.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
