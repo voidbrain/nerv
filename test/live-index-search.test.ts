@@ -181,6 +181,10 @@ describe('F-169-T05 the query words are marked, and a list of IDs is a list', ()
       { text: 'c', mark: true },
       { text: ')', mark: false },
     ]);
+    assert.deepEqual(searchMarks('floating from F-033-T30', 'f-033-t30'), [
+      { text: 'floating from ', mark: false },
+      { text: 'F-033-T30', mark: true },
+    ]);
     assert.deepEqual(searchMarks('', 'x'), []);
   });
 
