@@ -30,7 +30,11 @@
   "dependsOn": [
     "B-221-T02"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1228
+    }
+  ],
   "resources": [
     "test/sortable-order.browser.mjs",
     "test/workshop-filters.browser.mjs",
