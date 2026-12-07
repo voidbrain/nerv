@@ -1,0 +1,386 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import {
+  BxCalendar,
+  BxGantt,
+  type CalendarNightSlot,
+  type CalendarSession,
+  type CalendarView,
+  type GanttItem,
+  type GanttZoom,
+} from '@voidbrain/bricks/components';
+import { ASSUMED_HOURS_PER_DAY, forecast, isoDay, measuredSpeed, type ForecastSettings } from '../../src/forecast.ts';
+import type { WorkGraphNode } from '../../src/live-index.ts';
+import { formatDate } from '../../src/dates.ts';
+import { Language } from './language.ts';
+
+const KEY = 'nerv.workshop.forecast';
+
+function saved(): Partial<ForecastSettings> {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ForecastSettings>;
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
+ * rows grouped by area in the solution order with the Now lane first, each landing as a range. Queues and agent hours
+ * per day are editable as a what-if: the new last landing shows beside the current one and nothing changes until
+ * Save. Settings are kept on this device.
+ */
+@Component({
+  selector: 'nerv-timeline',
+  imports: [BxGantt, BxCalendar],
+  template: `
+    <div class="tl" data-testid="wg-timeline">
+      <p class="tl-bar">
+        <label
+          >{{ t().tlQueues }}
+          <select data-testid="tl-queues" [value]="'' + draft().queues" (change)="set('queues', $event)">
+            @for (q of [1, 2, 3, 4]; track q) {
+              <option [value]="'' + q">{{ q }}</option>
+            }
+          </select></label
+        >
+        <label
+          >{{ t().tlHours }}
+          <input
+            data-testid="tl-hours"
+            type="number"
+            min="0.5"
+            max="24"
+            step="0.5"
+            [value]="draft().hoursPerDay"
+            (change)="set('hoursPerDay', $event)"
+        /></label>
+        <span class="meta" data-testid="tl-speed">{{ speedText() }}</span>
+      </p>
+      <p class="tl-sum" role="status" data-testid="tl-summary">
+        {{ t().tlLast }} <b>{{ day(current().last) }}</b>
+        @if (changed()) {
+          · {{ t().tlWhatIf }} <b data-testid="tl-whatif">{{ day(whatIf().last) }}</b>
+          <button type="button" class="btn" data-testid="tl-save" (click)="save()">{{ t().tlSave }}</button>
+          <button type="button" class="btn" (click)="reset()">{{ t().tlReset }}</button>
+        }
+      </p>
+      <details class="tl-sec" data-testid="tl-sec-forecast" open>
+        <summary class="tl-h">{{ t().tlLabel }}</summary>
+        <!-- the forecast scrolls inside its own box, so the sections below stay near -->
+        <div class="tl-box" data-testid="tl-gantt-box" tabindex="0" role="region" [attr.aria-label]="t().tlBox">
+          <bx-gantt [label]="t().tlLabel" [items]="items()" [emptyText]="t().tlEmpty" [(zoom)]="zoom" />
+        </div>
+      </details>
+      <details class="tl-sec" data-testid="tl-sec-calendar" open>
+      <summary class="tl-h">{{ t().tlCalendar }}</summary>
+      <p class="tl-bar">
+        <label
+          ><input type="checkbox" data-testid="tl-night" [checked]="!!draft().night" (change)="toggleNight($event)" />
+          {{ t().tlNight }}</label
+        >
+        @if (draft().night; as n) {
+          <label
+            >{{ t().tlNightHours }}
+            <input
+              data-testid="tl-night-hours"
+              type="number"
+              min="0.5"
+              max="10"
+              step="0.5"
+              [value]="n.hours"
+              (change)="setNight('hours', $event)"
+          /></label>
+          <label
+            >{{ t().tlNightModel }}
+            <input data-testid="tl-night-model" class="wide" [value]="n.model" (change)="setNight('model', $event)"
+          /></label>
+        }
+      </p>
+      <bx-calendar
+        [label]="t().tlCalendarLabel"
+        [anchorDate]="today"
+        [(view)]="calView"
+        [sessions]="calSessions()"
+        [nightSlots]="calNights()"
+        (sessionMove)="move($event)"
+      />
+      </details>
+      <details class="tl-sec" data-testid="tl-sec-unscheduled" open>
+      <summary class="tl-h">{{ t().tlUnscheduled }} ({{ unscheduled().length }})</summary>
+      <ul class="tl-list" data-testid="tl-unscheduled">
+        @for (u of unscheduled(); track u.id) {
+          <li>
+            <span>{{ u.id }} · {{ u.title }} · {{ u.minutes }} min · {{ t().tlProposed }} {{ dayText(u.day) }}</span>
+            <button type="button" class="btn" (click)="confirm([u.id], u.day)">{{ t().tlKeep }}</button>
+          </li>
+        } @empty {
+          <li class="meta">{{ t().tlAllScheduled }}</li>
+        }
+      </ul>
+      </details>
+      <p class="meta small">{{ t().tlLegend }}</p>
+    </div>
+  `,
+  styles: `
+    /* bx-gantt reads the Bricks tokens: map them to the workspace's (as the Summary's charts do). */
+    .tl {
+      padding: 8px;
+      font-size: 0.85rem;
+      color: var(--text);
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-surface-sunken: var(--bg);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      /* text on the ok, warn and danger bars: dark on the dark themes' bright status colours, light on the light theme's */
+      --bx-on-status: var(--brand-fg);
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+    }
+    .tl-bar,
+    .tl-sum {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+    .meta {
+      color: var(--muted);
+    }
+    .small {
+      font-size: 0.8rem;
+    }
+    select,
+    input {
+      margin-left: 6px;
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 4px;
+    }
+    input {
+      width: 4.5em;
+    }
+    input.wide {
+      width: 9em;
+    }
+    input[type='checkbox'] {
+      width: auto;
+    }
+    .tl-h {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin: 16px 0 8px;
+      cursor: pointer;
+    }
+    .tl-box {
+      max-block-size: 60vh;
+      overflow: auto;
+    }
+    .tl-box:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .tl-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .tl-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 2px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .btn {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    .btn:hover,
+    .btn:focus-visible {
+      border-color: var(--accent);
+    }
+  `,
+})
+export class TimelineView {
+  /** The steps the Workshop shows (its search and filters applied). */
+  readonly nodes = input.required<readonly WorkGraphNode[]>();
+  /** Every node of the graph: the speed is measured on all of them. */
+  readonly allNodes = input.required<readonly WorkGraphNode[]>();
+  private readonly lang = inject(Language);
+  protected readonly t = this.lang.t;
+  protected readonly zoom = signal<GanttZoom>('month');
+  private readonly now = Date.now();
+
+  protected readonly speed = computed(() => measuredSpeed(this.allNodes(), this.now));
+  /** The measured default: today's measured hours per day split over one queue, or the stated assumption. */
+  private readonly defaults = computed<ForecastSettings>(() => ({
+    queues: 1,
+    hoursPerDay: this.speed().hoursPerDay ?? ASSUMED_HOURS_PER_DAY,
+  }));
+  private readonly stored = signal(saved());
+  protected readonly settings = computed<ForecastSettings>(() => ({ ...this.defaults(), ...this.stored() }));
+  private readonly edits = signal<Partial<ForecastSettings>>({});
+  /** The settings with the unsaved what-if edits. */
+  protected readonly draft = computed<ForecastSettings>(() => ({ ...this.settings(), ...this.edits() }));
+  protected readonly changed = computed(() => Object.keys(this.edits()).length > 0);
+
+  protected readonly current = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
+  protected readonly whatIf = computed(() => forecast(this.nodes(), this.draft(), this.speed(), this.now));
+
+  protected readonly items = computed<GanttItem[]>(() => {
+    const t = this.t();
+    const f = this.changed() ? this.whatIf() : this.current();
+    const groupOf = (i: (typeof f.items)[number]) => (i.pinned ? t.tlNow : i.area);
+    const rank = (i: (typeof f.items)[number]) => (i.pinned ? -1 : (i.areaRank ?? 1e6));
+    return [...f.items]
+      .sort((a, b) => rank(a) - rank(b) || a.start - b.start)
+      .map((i) => {
+        const lo = this.day(i.end);
+        const hi = this.day(i.endHigh);
+        const lands = (i.atLeast ? t.tlAtLeast + ' ' : '') + (lo === hi ? lo : `${lo}–${hi}`);
+        const who = i.lane === 'owner' ? t.tlYou : i.queue === -1 ? t.tlNightQ : `Q${i.queue}`;
+        return {
+          id: i.id,
+          label: `${i.id} · ${i.title} · ${who} · ${lands}`,
+          group: groupOf(i),
+          start: isoDay(i.start),
+          end: isoDay(i.endHigh),
+          tone: i.lane === 'owner' ? 'warn' : i.critical ? 'danger' : i.atLeast ? 'neutral' : 'accent',
+        };
+      });
+  });
+
+  protected readonly speedText = computed(() => {
+    const s = this.speed();
+    const t = this.t();
+    const measured =
+      s.hoursPerDay === null ? `${t.tlAssumed} ${ASSUMED_HOURS_PER_DAY} h` : `${t.tlMeasured} ${s.hoursPerDay} h`;
+    const ratios =
+      s.samples >= 5
+        ? `${t.tlRatio} ×${s.medianRatio.toFixed(2)}–×${s.highRatio.toFixed(2)} (${s.samples})`
+        : `${t.tlRatio} ×1–×1.5 (${t.tlFewSamples})`;
+    return `${measured} · ${ratios}`;
+  });
+
+  protected day(t: number | null): string {
+    return t === null ? '—' : formatDate(isoDay(t), this.lang.lang() === 'it' ? 'it' : 'en').short;
+  }
+
+  protected readonly today = isoDay(Date.now());
+  protected readonly calView = signal<CalendarView>('week');
+  private readonly shownForecast = computed(() => (this.changed() ? this.whatIf() : this.current()));
+  private readonly titles = computed(() => new Map(this.nodes().map((n) => [n.id, n.title])));
+  private readonly line = (id: string) => `${id} · ${this.titles().get(id) ?? ''}`;
+  /** The owner's sessions: proposed by the forecast until the owner keeps or moves them. */
+  protected readonly calSessions = computed<CalendarSession[]>(() =>
+    this.shownForecast().sessions.map((s) => ({
+      id: 'session-' + s.day,
+      date: s.day,
+      // The steps ride in the label: bx-calendar names a session by its label only (bricks:B-010), so items shown
+      // apart would not be in its accessible name.
+      label: `${s.confirmed ? this.t().tlSession : this.t().tlProposedSession} · ${s.minutes} min · ${s.items.map(this.line).join(', ')}`,
+      items: [],
+    })),
+  );
+  protected readonly calNights = computed<CalendarNightSlot[]>(() =>
+    this.shownForecast().nights.map((n) => ({
+      id: 'night-' + n.day,
+      date: n.day,
+      items: n.items.map(this.line),
+      hours: n.hours,
+      model: this.draft().night?.model ?? '',
+    })),
+  );
+  /** The owner's steps with no session the owner chose: the forecast only proposes one. */
+  protected readonly unscheduled = computed(() => {
+    const confirmed = this.settings().confirmed ?? {};
+    const day = new Map(this.shownForecast().sessions.flatMap((s) => s.items.map((id) => [id, s.day] as const)));
+    return this.shownForecast()
+      .items.filter((i) => i.lane === 'owner' && !confirmed[i.id])
+      .map((i) => ({
+        id: i.id,
+        title: i.title,
+        day: day.get(i.id) ?? isoDay(i.start),
+        minutes: Math.max(1, Math.round((i.end - i.start) / 60_000)),
+      }));
+  });
+
+  protected dayText(day: string): string {
+    const [y, m, d] = day.split('-').map(Number);
+    return this.day(new Date(y!, m! - 1, d!).getTime());
+  }
+
+  /** A session moved on the calendar: each of its steps is placed on that day (kept at once, not a what-if). */
+  protected move(e: { id: string; date: string }): void {
+    const from = e.id.replace(/^session-/, '');
+    const session = this.shownForecast().sessions.find((s) => s.day === from);
+    if (session) this.confirm(session.items, e.date);
+  }
+
+  protected confirm(ids: readonly string[], day: string): void {
+    const confirmed = { ...(this.stored().confirmed ?? {}) };
+    for (const id of ids) confirmed[id] = day;
+    this.keep({ ...this.stored(), confirmed });
+  }
+
+  protected toggleNight(e: Event): void {
+    const on = (e.target as HTMLInputElement).checked;
+    this.edit({ night: on ? { hours: 6, model: 'local' } : null });
+  }
+
+  protected setNight(key: 'hours' | 'model', e: Event): void {
+    const night = this.draft().night;
+    if (!night) return;
+    const raw = (e.target as HTMLInputElement).value;
+    if (key === 'hours') {
+      const v = Number(raw);
+      if (!Number.isFinite(v) || v <= 0) return;
+      this.edit({ night: { ...night, hours: v } });
+    } else this.edit({ night: { ...night, model: raw.trim().slice(0, 60) || 'local' } });
+  }
+
+  private edit(part: Partial<ForecastSettings>): void {
+    const next = { ...this.edits(), ...part };
+    for (const k of Object.keys(part) as (keyof ForecastSettings)[])
+      if (JSON.stringify(next[k] ?? null) === JSON.stringify(this.settings()[k] ?? null)) delete next[k];
+    this.edits.set(next);
+  }
+
+  private keep(next: Partial<ForecastSettings>): void {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      /* a private window keeps it for this page only */
+    }
+    this.stored.set(next);
+  }
+
+  protected set(key: 'queues' | 'hoursPerDay', e: Event): void {
+    const v = Number((e.target as HTMLInputElement | HTMLSelectElement).value);
+    if (Number.isFinite(v) && v > 0) this.edit({ [key]: v });
+  }
+
+  protected save(): void {
+    this.keep({ ...this.stored(), ...this.edits() });
+    this.edits.set({});
+  }
+
+  protected reset(): void {
+    this.edits.set({});
+  }
+}

@@ -271,6 +271,24 @@ for (const [language, words] of /** @type {const} */ ([
           `${sun}.querySelector('.centre-label')?.textContent.trim() === ${JSON.stringify(words.solutionWord)}`,
           5000,
         );
+        // Metric (Steps/Hours) and Breakdown (Status/Type of job/Areas) switches update the charts cleanly.
+        await evaluate(`document.querySelector('[data-testid="li-metric-hours"]').click()`);
+        await until(
+          `document.querySelector('[data-testid="li-metric-hours"]').getAttribute('aria-pressed') === 'true'`,
+          5000,
+        );
+        await evaluate(`document.querySelector('[data-testid="li-breakdown-area"]').click()`);
+        await until(
+          `document.querySelector('[data-testid="li-breakdown-area"]').getAttribute('aria-pressed') === 'true'`,
+          5000,
+        );
+        await evaluate(`document.querySelector('[data-testid="li-breakdown-category"]').click()`);
+        await until(
+          `document.querySelector('[data-testid="li-breakdown-category"]').getAttribute('aria-pressed') === 'true'`,
+          5000,
+        );
+        await evaluate(`document.querySelector('[data-testid="li-metric-steps"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="li-breakdown-status"]').click()`);
         await evaluate(AXE_SOURCE);
         const pick = (index, value) =>
           evaluate(
