@@ -5,7 +5,7 @@
  * Built from the live index's work_graph and work_stats and NERV's coding jobs; no framework.
  */
 import type { CodingJobSummary } from './coding-job-output.ts';
-import type { WorkGraphNode } from './live-index.ts';
+import { agentCanStart, inProgress, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 
 export interface AgendaStep {
   id: string;
@@ -74,23 +74,15 @@ export function buildAgenda(input: {
       agent: j.agent,
       started: j.started,
     }));
-  const runningSteps = new Set(running.map((j) => j.step));
+  const runningSteps = new Set(running.flatMap((j) => (j.step ? [j.step] : [])));
   const open = steps.filter((n) => n.state !== 'done');
   const toVerify = (n: WorkGraphNode) => n.status === 'implemented';
   const next = new Map<string, WorkGraphNode>();
   for (const n of open)
-    if (
-      n.state === 'available' &&
-      !n.ownerKind &&
-      !toVerify(n) &&
-      !openPrs(n).length &&
-      !runningSteps.has(n.id) &&
-      !next.has(n.repo)
-    )
-      next.set(n.repo, n);
+    if (agentCanStart(n) && !toVerify(n) && !inProgress(n, runningSteps) && !next.has(n.repo)) next.set(n.repo, n);
   return {
     day: input.day,
-    todo: open.filter((n) => n.state === 'available' && n.ownerKind).map(item),
+    todo: open.filter((n) => n.state === 'available' && isOwnersStep(n)).map(item),
     done: steps.flatMap((n): AgendaDone[] =>
       n.closedOn === input.day
         ? [{ ...item(n), became: 'closed' }]
