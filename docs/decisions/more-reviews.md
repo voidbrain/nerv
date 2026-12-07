@@ -1,6 +1,6 @@
 # More periodic reviews: improvements from outside, suitable models
 
-**Proposed 2026-12-06, for the owner's yes or no per review (F-180-T02).** Owner 2026-12-05 in chat: "missing something? like the 'find interesting improvements, check others...', 'find suitable models'? any else?", then "other unique procedures to list?", "any other project specific?".
+**Decided 2026-12-07 (F-180-T02).** Owner approved both reviews (*Improvements from outside* and *Suitable models*) and asked that the full list of periodic procedures (shared and project-only) live in permanent documentation, not only inside a task.
 
 Today every project runs the same five periodic reviews (audit every 7 days; maintenance; token, architecture and skills every 30 days, `reviews.<name>.days` in `.harness.json`), and the coordinator's `project_health` adds activities (rule review, behaviour checks, coverage, estimate calibration, work usage, backlog freshness, CI health, flaky tests, security alerts, dependency currency, housekeeping, owner queue). None of them looks outside the projects for ideas, and none looks for better models for NERV's roles.
 
@@ -60,6 +60,8 @@ Read from each project's procedure index (`docs/agents/procedures.md`, identical
 | Live-index health (snapshot age, every 5 minutes) | Coordinator | Once per solution |
 | Bricks consumer checks (each consumer's adoption note per release) | Bricks | Per Bricks release, for each consumer |
 
-## Not decided here
+## Owner decision (2026-12-07, F-180-T02)
 
-The owner's yes or no per review and per candidate (F-180-T02); each yes becomes build steps in the owning repository (Harness for the improvements review, NERV for the models review and cost activity, Coordinator for their `project_health` fields).
+- **1. Improvements from outside:** **Yes.** Build in Harness (`docs/agents/improvements-review.md`) and Coordinator `project_health`.
+- **2. Suitable models:** **Yes.** Build in NERV (`docs/agents/models-review.md`, `F-180-T03`) and wire into Summary.
+- **Periodic procedures list:** Keep the full shared + project-only table above in permanent documentation (`docs/periodic-procedures.md`, linked from `docs/agents/procedures.md` / Summary), not only inside the task record.
