@@ -9,11 +9,13 @@
     "Split from F-164-T69 on 2026-12-05: queues and Parked come with F-164-T12",
     "Queues lists Queue 1, Queue 2, Parked and Not ranked with their step counts; a click filters the steps view to that queue",
     "A bx-disclosure fold like the other side column sections, with one line saying what it lists, kept on this device",
-    "Italian and English; tests committed failing first"
+    "Italian and English; tests committed failing first",
+    "2026-12-07: built on F-184-T08 (one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
   ],
   "dependsOn": [
     "F-164-T12",
-    "F-164-T69"
+    "F-164-T69",
+    "F-184-T08"
   ],
   "resources": [
     "web/src/live-index-card.ts",

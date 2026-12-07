@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-184-T10",
+  "parent": "F-184",
+  "title": "Every step is drawn by the 🧱 Bricks step card",
+  "goal": "One card in five sizes replaces 13 templates",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
+    "The Graph, Kanban, Tree and Your turn use the full size (owner: Your turn \"can be same as graph\"); the List, search, agenda, arranger and Now lane the row size; the Timeline and calendar the block size (\"small blocks\"); the Gantt the bar size (\"just a small bar is ok\"); the treemap the box size",
+    "One NERV mapping from WorkGraphNode to the card's inputs; the old templates, styles and their i18n keys go",
+    "Browser tests of every view pass, axe clean"
+  ],
+  "dependsOn": [
+    "bricks:F-031-T01",
+    "F-184-T05"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 6
+  },
+  "prs": [
+    {
+      "pr": 1236
+    }
+  ]
+}

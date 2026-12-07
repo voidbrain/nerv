@@ -10,11 +10,13 @@
     "All three can be dragged: a step (earlier or later in the order, or into another Batches row = its queue), an area row (the area's place in the solution order), a batch row (which queue goes first). The others shift to make room",
     "Every drag is a draft, as on the Workshop's reorder: a Draft banner names how many moved, the forecast and the calendar redraw on the draft, Confirm sends the same reorder proposal the Workshop sends, Discard restores. A drag never pins a date",
     "A move across a dependency is refused with \"X depends on Y\" (the reorder tool's rule)",
-    "Keyboard path from 🧱 Bricks:F-029-T05; browser test by pointer and keyboard, en and it"
+    "Keyboard path from 🧱 Bricks:F-029-T05; browser test by pointer and keyboard, en and it",
+    "2026-12-07: built on F-184-T08 (one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
   ],
   "dependsOn": [
     "F-170-T11",
-    "F-164-T12"
+    "F-164-T12",
+    "F-184-T08"
   ],
   "resources": [
     "web/src/timeline-view.ts",

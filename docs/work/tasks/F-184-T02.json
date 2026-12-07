@@ -9,9 +9,7 @@
     "check:conventions reads docs/entities.json and fails when a web component or src module defines its own type or builder for a listed thing instead of importing its module, naming the file and the module to use",
     "Test committed failing first with an invented copy"
   ],
-  "dependsOn": [
-    "F-184-T01"
-  ],
+  "dependsOn": [],
   "resources": [
     "tools/**",
     "test/**",

@@ -4,9 +4,10 @@
   "parent": "F-184",
   "title": "Owner: OK the merge plan of F-184-T01",
   "goal": "The merges and supersedings are decided before code",
-  "status": "planned",
+  "status": "verified",
   "acceptance": [
-    "The owner reads docs/entities.json's merge plan and says which merges and supersedings to make; each becomes a recorded step"
+    "The owner reads docs/entities.json's merge plan and says which merges and supersedings to make; each becomes a recorded step",
+    "2026-12-07, done: the owner said \"approve all\" in chat; the merges are F-184-T04 to F-184-T12, the queue model re-plans F-164-T12 (F-184-T08), the step card is 🧱 bricks:F-031, the macro-areas are 🚦 coordinator:F-038"
   ],
   "dependsOn": [
     "F-184-T01"
@@ -30,7 +31,7 @@
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "prs": [

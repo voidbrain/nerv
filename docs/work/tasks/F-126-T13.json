@@ -9,10 +9,12 @@
     "Only steps of the kinds confirmed in F-126-T12, from the queue in order; each opens a PR and never merges on its own: it lands only through the normal checks and the landing queue",
     "Every action passes the gate at the executor; Blue still reaches the owner; the morning report lists each PR with its checks",
     "The result is compared with the forecast and recorded; a kind that fails real work goes back to not eligible",
-    "Same closing sweep at the end of the run as F-164-T12 (owner 2026-12-06: \"also in nerv queues flows?\")"
+    "Same closing sweep at the end of the run as F-164-T12 (owner 2026-12-06: \"also in nerv queues flows?\")",
+    "2026-12-07: built on F-184-T08 (one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
   ],
   "dependsOn": [
-    "F-126-T12"
+    "F-126-T12",
+    "F-184-T08"
   ],
   "resources": [
     "src/model-setup.ts",

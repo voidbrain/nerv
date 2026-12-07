@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-184-T08",
+  "parent": "F-184",
+  "title": "The queue model: one module for queues, batches, assignment and run state, and F-164-T12 re-planned on it",
+  "goal": "Queues are built once and every page reads them",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
+    "src/queues.ts owns N queues, their closed batches of about 10 steps, the steps in each, what runs and what comes next; assignment writes the 🦺 Harness runner field (F-113), never a NERV-only copy",
+    "F-164-T12 is rewritten on it, and F-164-T63, F-164-T81, F-170-T11, F-170-T13, F-170-T15, F-126-T13 and F-173-T06 name it as a prerequisite or are merged into it, each with its reason; the river (F-181-T03) and the Timeline read it",
+    "The plan is shown to the owner before code (a material change of F-164's plan)"
+  ],
+  "dependsOn": [
+    "F-184-T02",
+    "F-184-T07"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 1236
+    }
+  ]
+}

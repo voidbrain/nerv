@@ -12,10 +12,12 @@
     "Rows (owner 2026-12-07: \"a button to view tasks (batches?) or areas\"): a three-way switch in the Timeline's bar, kept like the other view settings. Steps: one row per step. Batches: one row per queue (Q1, Q2 …, Night, You), its steps one after another. Areas: one row per area, using the area's display name and the Workshop's area colour and pattern (`areaOrder`), never the slug",
     "Owner 2026-12-07: \"(probably just needs to compact all areas)\": in Areas, every area starts folded to one summary bar; the Workshop's Expand all and Collapse all open and close all of them (bx-gantt groups as a model, 🧱 Bricks:F-029-T02); a single area opens with its arrow",
     "Dates on the page itself go through src/dates.ts; the Gantt's ticks follow the page language",
-    "Browser test in en and it; axe and text contrast"
+    "Browser test in en and it; axe and text contrast",
+    "2026-12-07: built on F-184-T08 (one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
   ],
   "dependsOn": [
-    "bricks:F-029-T06"
+    "bricks:F-029-T06",
+    "F-184-T08"
   ],
   "resources": [
     "web/src/timeline-view.ts",
