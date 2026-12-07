@@ -39,6 +39,7 @@ import {
   type WorkGraphNode,
   type WorkGraphNodeState,
 } from '../../src/live-index.ts';
+import { DraftBar } from './draft-bar.ts';
 import { Language } from './language.ts';
 import {
   layoutList,
@@ -165,7 +166,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet, TimelineView],
+  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet, TimelineView, DraftBar],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -244,35 +245,25 @@ function readLines(): { dependency: boolean; flow: boolean } {
             (pressed)="toggleLines('flow')"
           />
         </span>
-        @if (positionsDraft.draft() || positionsDraft.state() !== 'idle') {
-          <span class="wg-pos-bar" data-testid="wg-pos-bar" role="status">
-            @switch (positionsDraft.state()) {
-              @case ('saving') {
-                {{ t().liOrderSaving }}
-              }
-              @case ('waiting') {
-                {{ t().liOrderWaiting }}
-              }
-              @case ('done') {
-                @for (url of positionsDraft.prUrls(); track url) {
-                  <a [href]="url" target="_blank" rel="noopener">{{ t().wgPosPr }}</a>
-                }
-              }
-              @case ('error') {
-                <span class="wg-pos-warn">{{ positionsDraft.message() }}</span>
-              }
-            }
-            @if (positionsDraft.draft() && !positionsDraft.busy()) {
-              {{ t().wgPosDraftShort }}
-              <button type="button" class="wg-btn" data-testid="wg-pos-bar-commit" (click)="positionsDraft.commit()">
-                {{ t().wgPosCommit }}
-              </button>
-              <button type="button" class="wg-btn" data-testid="wg-pos-bar-drop" (click)="positionsDraft.drop()">
-                {{ t().liOrderDrop }}
-              </button>
-            }
-          </span>
-        }
+        <nerv-draft-bar
+          [compact]="true"
+          [hasDraft]="!!positionsDraft.draft()"
+          [busy]="positionsDraft.busy()"
+          [state]="positionsDraft.state()"
+          [draftText]="t().wgPosDraftShort"
+          [commitLabel]="t().wgPosCommit"
+          [dropLabel]="t().liOrderDrop"
+          [savingText]="t().liOrderSaving"
+          [waitingText]="t().liOrderWaiting"
+          [prUrls]="positionsDraft.prUrls()"
+          [prLabel]="t().wgPosPr"
+          [errorText]="positionsDraft.message()"
+          barTestId="wg-pos-bar"
+          commitTestId="wg-pos-bar-commit"
+          dropTestId="wg-pos-bar-drop"
+          (commit)="positionsDraft.commit()"
+          (drop)="positionsDraft.drop()"
+        />
         <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
           @let c = counts();
           <span>{{ countText(t().wgCountAll, c.total) }}</span>

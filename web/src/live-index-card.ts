@@ -49,6 +49,7 @@ import {
   type OrderDraft,
 } from '../../src/workshop-order.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
+import { DraftBar } from './draft-bar.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
@@ -108,6 +109,7 @@ function readSideHidden(): boolean {
     PositionsArranger,
     RunwayPanel,
     SummaryPanel,
+    DraftBar,
     LiveIndexSearch,
     LiveIndexSearchOutside,
     SortableList,
@@ -389,56 +391,37 @@ function readSideHidden(): boolean {
             [cancelledText]="t().soCancelled"
             (orderChange)="onOrderChange($event)"
           />
-          <div class="order-actions">
-            @if (draftConflict()) {
-              <button type="button" data-testid="li-order-reapply" (click)="reapply()">
-                {{ t().liOrderReapply }}
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="save"
-                data-testid="li-order-save"
-                [disabled]="saveDisabled()"
-                (click)="saveOrder()"
-              >
-                {{ t().liOrderSave }}
-              </button>
-            }
-            @if (hasDraft()) {
-              <button type="button" data-testid="li-order-drop" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
-            }
-          </div>
-          <!-- What Commit order did, or why it cannot, right beside it (the list can be long). -->
-          <div class="commit-note" role="status" aria-live="polite" data-testid="li-order-commit-note">
-            @if (saveState() === 'saving') {
-              <p class="meta">{{ t().liOrderSaving }}</p>
-            }
-            @if (saveState() === 'waiting') {
-              <p class="meta">{{ t().liOrderWaiting }}</p>
-            }
-            @if (saveState() === 'done') {
-              <p>
-                <a data-testid="li-order-pr" [href]="prUrl()" target="_blank" rel="noopener">{{ t().liOrderPr }}</a>
-              </p>
-            }
-            @if (saveState() === 'error') {
-              @if (saveFailure(); as f) {
-                <p class="warn" role="alert" data-testid="li-order-failed">
-                  {{ t().liOrderSendFailed }} {{ f[lang()].reason }} {{ f[lang()].next }}
-                </p>
-              } @else {
-                <p class="warn">
-                  {{
-                    saveStale() ? t().liOrderStale : saveMessage()
-                  }}
-                </p>
-              }
-            }
-            @if (saveState() === 'idle' && saveDisabled() && !draftConflict()) {
-              <p class="meta">{{ t().liOrderNothing }}</p>
-            }
-          </div>
+          <nerv-draft-bar
+            [hasDraft]="hasDraft()"
+            [conflict]="draftConflict()"
+            [commitDisabled]="saveDisabled()"
+            [state]="saveState()"
+            [commitLabel]="t().liOrderSave"
+            [reapplyLabel]="t().liOrderReapply"
+            [dropLabel]="t().liOrderDrop"
+            [savingText]="t().liOrderSaving"
+            [waitingText]="t().liOrderWaiting"
+            [prUrls]="prUrl() ? [prUrl()!] : []"
+            [prLabel]="t().liOrderPr"
+            [errorText]="
+              saveFailure()
+                ? t().liOrderSendFailed + ' ' + saveFailure()![lang()].reason + ' ' + saveFailure()![lang()].next
+                : saveStale()
+                  ? t().liOrderStale
+                  : saveMessage()
+            "
+            [errorAlert]="!!saveFailure()"
+            [idleNote]="saveDisabled() ? t().liOrderNothing : ''"
+            commitTestId="li-order-save"
+            reapplyTestId="li-order-reapply"
+            dropTestId="li-order-drop"
+            noteTestId="li-order-commit-note"
+            prTestId="li-order-pr"
+            [errorTestId]="saveFailure() ? 'li-order-failed' : null"
+            (commit)="saveOrder()"
+            (reapply)="reapply()"
+            (drop)="dropDraft()"
+          />
         }
       }
       } @else {
