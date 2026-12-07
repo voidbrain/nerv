@@ -11,7 +11,7 @@ import {
   type SunburstNode,
 } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
-import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import { projectChartTones, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import {
@@ -444,6 +444,10 @@ export const underDialog = (html: string): string =>
       --bx-blue: var(--blue);
       --bx-green: var(--green);
       --bx-orange: var(--orange);
+      --bx-series-blue: var(--blue);
+      --bx-series-green: var(--green);
+      --bx-series-orange: var(--orange);
+      --bx-series-violet: var(--eva01);
       --bx-chart-bg: var(--panel2);
       --bx-chart-fg: var(--text);
       --bx-chart-axis: var(--muted);
@@ -694,11 +698,18 @@ export class SummaryPanel {
     const v = this.merged();
     if (v?.state !== 'ready') return null;
     const t = this.t();
+    const known = this.repos();
+    const allRepos = [
+      ...known,
+      ...v.repos.filter((r) => !known.some((k) => k.id === r.repo)).map((r) => ({ id: r.repo })),
+    ];
+    const tones = projectChartTones(allRepos);
     return {
       weeks: v.weeks.map((w) => `${t.liChartWeek} ${this.day(w).short}`),
       series: v.repos.map((r) => ({
-        name: repoMark(this.repos(), r.repo).name,
+        name: repoMark(known, r.repo).name,
         values: r.values,
+        tone: tones.get(r.repo),
       })),
     };
   });

@@ -15,7 +15,14 @@ import {
 import { RouterLink } from '@angular/router';
 import { WorkshopStatus } from './workshop-status.ts';
 import { hoursLeftTree, liveIndexCharts } from '../../src/live-index-charts.ts';
-import { areaTokens, chainGaps, type ChainGap, refName, repoMark } from '../../src/workshop-cards.ts';
+import {
+  areaTokens,
+  chainGaps,
+  type ChainGap,
+  projectChartTones,
+  refName,
+  repoMark,
+} from '../../src/workshop-cards.ts';
 import {
   liveIndexAgeMinutes,
   matchesFound,
@@ -905,6 +912,7 @@ export class LiveIndexCard implements OnInit {
       blocked: t.wgStateBlocked,
     };
     const c = liveIndexCharts(gr.graph.nodes);
+    const tones = projectChartTones(gr.graph.repos);
     return {
       records: c.records.map((r) => ({ label: word[r.state], value: r.value, tone: STATE_TONE[r.state] })),
       // B-212: each project by the name the coordinator serves, not its repository ID.
@@ -918,6 +926,7 @@ export class LiveIndexCard implements OnInit {
         solution: t.liChartSolution,
         project: (id) => repoMark(gr.graph.repos, id).name,
         area: (repo, id) => this.areaList().find((a) => a.repo === repo && a.id === id)?.title ?? id,
+        tone: (id) => tones.get(id),
       }),
     };
   });
