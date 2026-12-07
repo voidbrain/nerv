@@ -177,7 +177,7 @@ function readSideHidden(): boolean {
       @if (page()) {
       <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. -->
       <div class="li-head" [class.li-head-off]="tab() !== 'graph' && tab() !== 'todo'">
-      <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)">
+      <nerv-live-index-search [repos]="graphRepos()" [shownCount]="searchShownCount()" (found)="onFound($event)">
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
           <div class="wg-filters">
             @let fo = filterOpts();
@@ -279,27 +279,29 @@ function readSideHidden(): boolean {
               />
               }
             </div>
-            <nerv-work-graph
-              [graph]="gr.graph"
-              [skin]="eva() ? 'eva-skill-tree' : 'plain'"
-              [order]="rankedIds()"
-              [areas]="pickedAreas()"
-              [hoverArea]="hoverArea()"
-              [found]="foundRefs()"
-              [query]="searchFound()?.query ?? ''"
-              [running]="runningSteps()"
-              [fill]="true"
-              [todo]="tab() === 'todo'"
-              [areaList]="areaList()"
-              (areaOff)="pickArea($event, true)"
-            />
+            <div class="wg-main">
+              <nerv-work-graph
+                [graph]="gr.graph"
+                [skin]="eva() ? 'eva-skill-tree' : 'plain'"
+                [order]="rankedIds()"
+                [areas]="pickedAreas()"
+                [hoverArea]="hoverArea()"
+                [found]="foundRefs()"
+                [query]="searchFound()?.query ?? ''"
+                [running]="runningSteps()"
+                [fill]="true"
+                [todo]="tab() === 'todo'"
+                [areaList]="areaList()"
+                (areaOff)="pickArea($event, true)"
+              />
+              <nerv-live-index-search-outside
+                [hits]="outside()"
+                [query]="searchFound()?.query ?? ''"
+                [repos]="gr.graph.repos"
+                [areas]="areaList()"
+              />
+            </div>
           </div>
-          <nerv-live-index-search-outside
-            [hits]="outside()"
-            [query]="searchFound()?.query ?? ''"
-            [repos]="gr.graph.repos"
-            [areas]="areaList()"
-          />
         }
       } @else if (tab() === 'summary') {
         <nerv-summary-panel
@@ -483,9 +485,24 @@ function readSideHidden(): boolean {
         max-height: none;
         min-height: 0;
       }
-      :host(.page) nerv-work-graph {
+      :host(.page) .wg-main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
         min-height: 0;
       }
+      :host(.page) nerv-work-graph {
+        flex: 1 1 0;
+        min-height: 0;
+      }
+      :host(.page) nerv-live-index-search-outside {
+        flex: 0 0 auto;
+        max-height: 35%;
+        overflow-y: auto;
+      }
+    }
+    .wg-main {
+      min-width: 0;
     }
     /* The areas panel beside the Workshop; above it, as a strip, on the phone. */
     .wg-split {
@@ -805,6 +822,13 @@ export class LiveIndexCard implements OnInit {
     if (!f) return null;
     const placed = f.hits.filter((h) => h.kind !== 'idea');
     return placed.length || !f.hits.length ? placed.map((h) => h.ref) : null;
+  });
+  protected readonly searchShownCount = computed(() => {
+    const refs = this.foundRefs();
+    const g = this.graphView();
+    if (!refs || g?.state !== 'ready') return null;
+    const found = new Set(refs);
+    return g.graph.nodes.filter((n) => n.state !== 'done' && matchesFound(n, found)).length;
   });
   /** The areas panel while searching: the areas found, and those holding a found step or record. */
   protected readonly shownAreasView = computed(() => {

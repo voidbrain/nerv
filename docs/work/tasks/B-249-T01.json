@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-249-T01",
+  "parent": "B-249",
+  "title": "State expanded step count in Workshop search status",
+  "goal": "When search hits include records or areas that expand to more steps in the graph, the search status explains both counts plainly",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-06 in chat (First NERV batch, item 3e): when search hits expand to more steps in the graph, the status line says plainly how many steps are shown",
+    "Browser test in test/workshop-search.browser.mjs verifies the status text when a record hit expands to 3 steps",
+    "2026-12-07, implemented: passed [shownCount] to nerv-live-index-search with EN/IT liSearchFoundExpanded wording. Test: test/workshop-search.browser.mjs."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/live-index-search.ts",
+    "web/src/i18n.ts",
+    "test/workshop-search.browser.mjs",
+    "docs/work/records/B-249.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}

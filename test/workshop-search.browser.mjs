@@ -358,7 +358,7 @@ test(
 
         // B-249 & B-250: search status explains expanded steps and outside hits never overlap left sidebar.
         await evaluate(`(() => {
-        const i = document.querySelector('[data-testid="li-search-input"]');
+        const i = document.querySelector('#li-search-input');
         i.value = 'alpha';
         i.dispatchEvent(new Event('input', { bubbles: true }));
       })()`);
