@@ -4,9 +4,10 @@
   "parent": "F-180",
   "title": "Owner decision: yes or no on each proposed review",
   "goal": "Only the reviews the owner wants get built",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner reads docs/decisions/more-reviews.md and says yes or no per review in chat; each yes becomes build steps, each no is recorded with its reason"
+    "The owner reads docs/decisions/more-reviews.md and says yes or no per review in chat; each yes becomes build steps, each no is recorded with its reason",
+    "2026-12-07, closed: owner approved both reviews (Improvements from outside + Suitable models) and asked to keep the full periodic procedures list in permanent docs. Recorded in docs/decisions/more-reviews.md and opened F-180-T03."
   ],
   "resources": [
     "src/**",
@@ -25,13 +26,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-07: owner approved both reviews.",
+    "reviewed": "2026-12-07",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "dependsOn": [

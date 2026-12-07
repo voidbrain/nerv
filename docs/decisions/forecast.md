@@ -1,6 +1,6 @@
 # Forecast: model, speed, owner sessions, baseline (F-170-T01)
 
-Status: **proposed, the owner decides** (2026-12-06). Builds F-170-T02 (forecast and timeline), F-170-T03 (owner sessions and night slots) and F-170-T04 (baseline and plan versus actual). Nothing here is built yet.
+Status: **decided** (owner 2026-12-07, F-170-T08). Builds F-170-T02 (forecast and timeline), F-170-T03 (owner sessions and night slots) and F-170-T04 (baseline and plan versus actual).
 
 ## Question
 
@@ -45,8 +45,8 @@ Agents in parallel (default 1–2); speed multiplier per agent or queue (measure
 
 Every date is a range; a step with no estimate makes everything after it "at least"; a provider with no usage snapshot is shown "allowance unknown", never as unlimited; the forecast states its inputs' age.
 
-## Open questions for the owner
+## Owner decisions (2026-12-07, F-170-T08)
 
-1. Approve model B with ranges (or ask for A, simpler, or C, Monte Carlo)?
-2. Default owner session: one 30-minute session each evening, every day including weekends?
-3. Baseline taken automatically on each committed reorder, or only when you press Save baseline?
+1. **Model B** — Queues × providers list scheduling with date ranges (calibration spread).
+2. **Default owner session** — 30-minute evening session, with **weekly batching enabled** for steps with slack beyond a week.
+3. **Automatic baseline** — Saved automatically on each committed reorder (plus manual Save baseline).
