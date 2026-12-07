@@ -9,7 +9,7 @@
     "Owner 2026-12-07 (Timeline screenshot): \"full titles on left takes space, items on right has id. use same as other pages, icon for project\"; \"rows can be batches\"; \"timeline per areas is fine\"; \"uses ids and not using colors / stripes defined yet\"",
     "Owner 2026-12-07: \"\\\"now\\\" items still ids … and should focus to item in page when clicked\": the Now group's rows use icon and short id like the rest; clicking or pressing Enter on a bar (bx-gantt `itemSelect`) selects that step on the page and opens its details, as a click on a card does",
     "Adopt 🧱 Bricks 0.15.0 (F-029): each item gets the project icon (as the Workshop shows it), the step id as `short`, the title, queue, dates and hours as `detail`; the bar shows a placeholder when the text does not fit",
-    "Rows: a switch Areas | Batches. Areas use the area's display name and the Workshop's area colour and pattern (`areaOrder`), never the area slug. Batches are one row per queue (Q1, Q2 …, Night, You)",
+    "Rows (owner 2026-12-07: \"a button to view tasks (batches?) or areas\"): a three-way switch in the Timeline's bar, kept like the other view settings. Steps: one row per step. Batches: one row per queue (Q1, Q2 …, Night, You), its steps one after another. Areas: one row per area, using the area's display name and the Workshop's area colour and pattern (`areaOrder`), never the slug",
     "Dates on the page itself go through src/dates.ts; the Gantt's ticks follow the page language",
     "Browser test in en and it; axe and text contrast"
   ],
