@@ -39,6 +39,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         node(1, 'core', 1),
         node(2, 'core', 2, ['alpha:F-001-T01']),
         node(3, 'docs', 3),
+        // F-170-T14: more steps than the Workshop's 10-step window.
+        ...[5, 6, 7, 8, 9, 10, 11, 12].map((n) => node(n, 'core', 0.5)),
         {
           ...node(4, 'docs', 0.25),
           title: 'Invented owner check',
@@ -78,6 +80,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         for (const n of [1, 2, 3]) assert.match(all, new RegExp(`F-001-T0${n} · Invented step ${n} · Q1`), `step ${n}`);
         assert.match(all, /core/);
         assert.match(all, /docs/);
+        // F-170-T14: every step the filters leave, without Expand all (it pages the list views, not the Timeline).
+        assert.match(all, /Invented step 12/, 'the Timeline is not cut to the 10-step window');
+        // The forecast scrolls inside its own box, so the sections below stay near.
+        const box = await evaluate(
+          `(() => { const s = getComputedStyle(document.querySelector('[data-testid="tl-gantt-box"]')); return s.overflowY + ' ' + s.maxHeight; })()`,
+        );
+        assert.match(box, /^auto \d/, `the forecast box scrolls by itself: ${box}`);
+        // Each section collapses.
+        for (const id of ['tl-sec-forecast', 'tl-sec-calendar', 'tl-sec-unscheduled'])
+          assert.equal(await evaluate(`document.querySelector('[data-testid="${id}"]')?.open`), true, id);
+        await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
+        await until(`!document.querySelector('nerv-timeline bx-calendar').checkVisibility()`, 5000);
+        await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
         const summary = `document.querySelector('[data-testid="tl-summary"]').innerText`;
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="tl-whatif"]')`), false);
         // What if two queues: the new last landing shows beside the current one until Save.
