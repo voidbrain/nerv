@@ -45,7 +45,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1238,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
