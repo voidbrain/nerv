@@ -12,11 +12,14 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 // The step in an open PR is a striped card; its text contrast on both stripes is measured in workshop-verify.
 const AXE_ROWS = axeRun('nerv-live-index-card', {
   '.wg-node-box.waiting': 'striped card, measured in workshop-verify.browser.mjs',
+  // B-221: on Linux at phone width axe cannot read the background behind a row's state word (the row's own
+  // highlight overlaps it); textContrast measures the rows below.
+  '.wg-row-state': 'measured with textContrast below',
 });
 const NO_FINDINGS = { violations: [], undecided: [] };
 
@@ -153,6 +156,11 @@ for (const [language, words] of /** @type {const} */ ([
           });
           await until(`document.documentElement.scrollWidth <= 391`, 10000);
           assert.deepEqual(await evaluate(AXE_ROWS), NO_FINDINGS, 'axe on the phone');
+          assert.deepEqual(
+            await evaluate(textContrast('nerv-live-index-card .wg-row-state')),
+            [],
+            'row state contrast on the phone',
+          );
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

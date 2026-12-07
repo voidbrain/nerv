@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 1 | 1 | 12 | 8 |
+| **This week** | 1 | 1 | 13 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 97 |
+| **Open** | 83 | 98 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 673.5 h agent + 25.75 h owner across 536 open steps of 83 features and 93 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 675 h agent + 25.75 h owner across 537 open steps of 83 features and 94 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1394,6 +1394,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-23 |
 | Verification | 2026-11-23: `node --test test/health-sampler-runtime.test.ts` and the health suites 6/6; live `health_samples` count 0 before the fix. |
 | Reviewed | 2026-11-23 |
+
+</details>
+
+---
+### <a id="b-221"></a>[🐞 B-221](#top)
+
+**Three Workshop browser tests fail on main: CI's full suite did not run on the PRs that broke them**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | [B-256-T01](#b-256-t01) | 🤖 | — | — |
+
+💻 **→** Next: B-221-T01 — Fix the three failing Workshop browser tests on main (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-05 while running the Workshop browser tests for F-169-T05, then confirmed on an unchanged checkout of main `7358c3a` on the owner's Mac: `test/workshop-page.browser.mjs` expects the tabs Steps, Order, Charts and now also finds Summary (F-166-T02); `test/workshop-layouts.browser.mjs` times out waiting for 4 `wg-head-col` matrix columns; `test/work-graph.browser.mjs` (F-160, B-189) gets axe "undecided" contrast on `.wg-doc-note` and a card title that partially overlap other elements. CI's `full-suite` job was skipped on those PRs, so the browser tests did not run there. |
+| **Reproduce** | On main: `npm run build && node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs`. |
+| **Check** | B-221-T01: each failure's cause found and fixed (a stale expectation updated only where the requirement changed, naming it); the three tests pass on the owner's Mac and in CI; B-221-T02: a Workshop UI PR runs these browser tests in CI, or the reason it does not is recorded. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-221-t01"></a>B-221-T01 — Fix the three failing Workshop browser tests on main | 2 h | 0 h | 0 h | Implemented; verification pending | — | [B-221-T02](#b-221-t02) | ci-and-tests | [PR #1228](https://github.com/voidbrain/nerv/pull/1228) |
+| 🟢 Small | <a id="b-221-t02"></a>B-221-T02 — A Workshop UI change runs its browser tests in CI | 0.5 h | 0 h | 0 h | Implemented; verification pending | [B-221-T01](#b-221-t01) | [B-256-T01](#b-256-t01) | ci-and-tests | [PR #1228](https://github.com/voidbrain/nerv/pull/1228) |
+| 🟢 Small | **Total** | 2.5 h | 0 h (0 of 2 steps recorded) | 0 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-221.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-221-T01: [PR #1228](https://github.com/voidbrain/nerv/pull/1228) · B-221-T02: [PR #1228](https://github.com/voidbrain/nerv/pull/1228). Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164); [#1185](https://github.com/voidbrain/nerv/pull/1185); [#1178](https://github.com/voidbrain/nerv/pull/1178) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
 
 </details>
 
@@ -2905,45 +2944,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="b-221"></a>[🐞 B-221](#top)
-
-**Three Workshop browser tests fail on main: CI's full suite did not run on the PRs that broke them**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-221-T01 — Fix the three failing Workshop browser tests on main (Planned).
-
-| | |
-|---|---|
-| **Issue** | Found 2026-12-05 while running the Workshop browser tests for F-169-T05, then confirmed on an unchanged checkout of main `7358c3a` on the owner's Mac: `test/workshop-page.browser.mjs` expects the tabs Steps, Order, Charts and now also finds Summary (F-166-T02); `test/workshop-layouts.browser.mjs` times out waiting for 4 `wg-head-col` matrix columns; `test/work-graph.browser.mjs` (F-160, B-189) gets axe "undecided" contrast on `.wg-doc-note` and a card title that partially overlap other elements. CI's `full-suite` job was skipped on those PRs, so the browser tests did not run there. |
-| **Reproduce** | On main: `npm run build && node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs`. |
-| **Check** | B-221-T01: each failure's cause found and fixed (a stale expectation updated only where the requirement changed, naming it); the three tests pass on the owner's Mac and in CI; B-221-T02: a Workshop UI PR runs these browser tests in CI, or the reason it does not is recorded. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
-|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-221-t01"></a>B-221-T01 — Fix the three failing Workshop browser tests on main | 2 h | 0 h | 2 h | Planned | — | [B-221-T02](#b-221-t02) | ci-and-tests |
-| 🟢 Small | <a id="b-221-t02"></a>B-221-T02 — A Workshop UI change runs its browser tests in CI | 0.5 h | 0 h | 0.5 h | Planned | [B-221-T01](#b-221-t01) | — | ci-and-tests |
-| 🟡 Medium | **Total** | 2.5 h | 0 h (0 of 2 steps recorded) | 2.5 h | 0 of 2 completed | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-221.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164); [#1185](https://github.com/voidbrain/nerv/pull/1185); [#1178](https://github.com/voidbrain/nerv/pull/1178) |
-| Opened | 2026-12-05 |
-| Verification | Pending |
-| Reviewed | 2026-12-05 |
-
-</details>
-
----
 ### <a id="b-234"></a>[🐞 B-234](#top)
 
 **Workshop filter menus: option names and descriptions overlap, names show the area ID**
@@ -3131,6 +3131,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
+
+</details>
+
+---
+### <a id="b-256"></a>[🐞 B-256](#top)
+
+**Eight Workshop browser tests never ran in CI and fail on main**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | [B-221-T02](#b-221-t02) | — | ⏳ | — | — |
+
+💻 **→** Next: B-256-T01 — Eight Workshop browser tests that fail on main join the CI suite (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-07 doing B-221-T02: 14 of 89 browser test files were never listed in `evals/suite.json`, so CI never ran them. B-221 fixed four and listed six; these eight fail on main: sortable-order, workshop-filters, workshop-list, workshop-notes, workshop-top, workshop-summary-gaps, workshop-summary-launch, workshop-summary-result. |
+| **Reproduce** | `npm run build`, then `node --test test/<name>.browser.mjs` on main. |
+| **Check** | `B-256-T01`: each passes, joins a Workshop browser group, and leaves `AWAITING_FIX` in `test/browser-suite-coverage.test.ts`, which ends empty. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-256-t01"></a>B-256-T01 — Eight Workshop browser tests that fail on main join the CI suite | 4 h | 0 h | 4 h | Planned | [B-221-T02](#b-221-t02) | — | ci-and-tests | [PR #1228](https://github.com/voidbrain/nerv/pull/1228) |
+| 🟡 Medium | **Total** | 4 h | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-256.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-256-T01: [PR #1228](https://github.com/voidbrain/nerv/pull/1228). NERV#1228 (B-221-T02, test/browser-suite-coverage.test.ts) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
 
 </details>
 
