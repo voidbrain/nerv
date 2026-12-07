@@ -20,6 +20,7 @@ export interface ExplainSources {
 export type ExplainAnswer = { state: 'ready'; text: string; cached: boolean } | { state: 'failed'; reason: string };
 
 const STEP_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}-T\d{2}$/;
+const RECORD_OR_STEP_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
 const PART_MAX = 6000;
 const ANSWER_MAX = 2000;
 const TIMEOUT_MS = 90_000;
@@ -87,6 +88,87 @@ export async function explainStep(
   const parts = explainPrompt({ language, ref, step, record, procedure });
   const key = createHash('sha256')
     .update(JSON.stringify([ref, language, parts]))
+    .digest('hex');
+  const kept = cache.get(key);
+  if (kept !== undefined) return { state: 'ready', text: kept, cached: true };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const reply = await Promise.race([
+      sources.ask({ ...parts, privacy: 'local-only' }),
+      new Promise<null>((done) => (timer = setTimeout(() => done(null), timeoutMs))),
+    ]);
+    if (reply === null) return { state: 'failed', reason: 'The local model did not answer in time.' };
+    const text = reply.text.trim().slice(0, ANSWER_MAX);
+    if (!text) return { state: 'failed', reason: 'The local model answered nothing.' };
+    cache.set(key, text);
+    return { state: 'ready', text, cached: false };
+  } catch (e) {
+    return { state: 'failed', reason: `The local model did not answer: ${e instanceof Error ? e.message : String(e)}` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The question to the local model for a Gap review row: why the record has no open step / this gap, and what comes next. */
+export function explainGapPrompt(input: {
+  language: keyof typeof LANGUAGES;
+  ref: string;
+  kind: string;
+  evidence: string;
+  record: string;
+}): { system: string; prompt: string } {
+  const cut = (text: string) => (text.length > PART_MAX ? text.slice(0, PART_MAX) + '\n[…]' : text);
+  const system = [
+    `You explain a backlog gap to its owner, in ${LANGUAGES[input.language]}, in three to five plain sentences.`,
+    'Say why the record has no open step (or has this gap), and what the next step or closing evidence would be.',
+    'Use only the text you are given; when it does not say, say that it does not say.',
+    'You never decide, recommend an action as done, write or start anything: the owner decides.',
+  ].join(' ');
+  const prompt = [
+    `Record ${input.ref}:\n${cut(input.record)}`,
+    `Gap kind: ${input.kind}`,
+    `Evidence: ${input.evidence}`,
+  ].join('\n\n');
+  return { system, prompt };
+}
+
+function parseGapInput(value: unknown): {
+  ref: string;
+  kind: string;
+  evidence: string;
+  language: keyof typeof LANGUAGES;
+} {
+  const v = value as Record<string, unknown> | null;
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Object.keys(v).some((k) => k !== 'ref' && k !== 'kind' && k !== 'evidence' && k !== 'language')
+  )
+    throw new Error('Gap explain takes ref, kind, evidence and language.');
+  if (typeof v.ref !== 'string' || !RECORD_OR_STEP_REF.test(v.ref))
+    throw new Error('ref must name a record or step: repo:ID.');
+  if (typeof v.kind !== 'string' || !v.kind.trim() || v.kind.length > 120)
+    throw new Error('kind must be a short non-empty string.');
+  if (typeof v.evidence !== 'string' || !v.evidence.trim() || v.evidence.length > 500)
+    throw new Error('evidence must be a short non-empty string.');
+  if (v.language !== 'it' && v.language !== 'en') throw new Error('language must be it or en.');
+  return { ref: v.ref, kind: v.kind.trim(), evidence: v.evidence.trim(), language: v.language };
+}
+
+/** Explains a Gap review row from its record via the local model, or says in words why it cannot. */
+export async function explainGap(
+  sources: ExplainSources,
+  input: unknown,
+  cache: ExplainCache,
+  timeoutMs = TIMEOUT_MS,
+): Promise<ExplainAnswer> {
+  const { ref, kind, evidence, language } = parseGapInput(input);
+  const recordRef = ref.replace(/-T\d{2}$/, '');
+  const record = await sources.record(recordRef);
+  if (record === null) return { state: 'failed', reason: `${recordRef} could not be read.` };
+  const parts = explainGapPrompt({ language, ref: recordRef, kind, evidence, record });
+  const key = createHash('sha256')
+    .update(JSON.stringify(['gap', recordRef, kind, evidence, language, parts]))
     .digest('hex');
   const kept = cache.get(key);
   if (kept !== undefined) return { state: 'ready', text: kept, cached: true };

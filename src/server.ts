@@ -803,6 +803,12 @@ export function makeServer(
           return;
         }
         reply(200, await store.explainStep(await body(req, 2000)));
+      } else if (req.method === 'POST' && path === '/api/live-index/gap-explain') {
+        if (!store.explainGap) {
+          reply(404, { error: 'Explain unavailable.' });
+          return;
+        }
+        reply(200, await store.explainGap(await body(req, 2000)));
       } else if (req.method === 'POST' && path === '/api/live-index/notes/propose') {
         // F-169-T04: checks the notes against each repository's origin; the gated PRs write them.
         if (!store.proposeNotes) {

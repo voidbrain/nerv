@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-254-T01",
+  "parent": "B-254",
+  "title": "Gap review project column shows icon + name on one line without wrong badge",
+  "goal": "Every Gap review row identifies its project accurately with icon and name on a single non-wrapping line",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-06: \"Pro ject please avoid\" and first row icon cell showing wrong badge on a Bricks record",
+    "gapProject resolves the project case-insensitively from where with fallback to owner",
+    "Project header and cells never wrap (white-space: nowrap, icon + name on one line, name ellipsizes when narrow)",
+    "Failing browser test committed first (test/workshop-gap-project.browser.mjs, EN + IT, axe clean) and unit test in test/live-index-gaps.test.ts"
+  ],
+  "resources": [
+    "src/workshop-gap-view.ts",
+    "web/src/summary-panel.ts",
+    "test/live-index-gaps.test.ts",
+    "test/workshop-gap-project.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/B-254.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
