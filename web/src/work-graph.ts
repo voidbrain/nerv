@@ -1,4 +1,5 @@
 import { TimelineView } from './timeline-view.ts';
+import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import {
   afterRenderEffect,
   Component,
@@ -353,14 +354,20 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   }
                 </button>
           </ng-template>
-          <h3 class="wg-turn-head" data-testid="wg-turn-now">{{ t().wgTurnNow }} ({{ turn().now.length }})</h3>
-          <ul class="wg-list wg-turn-cards" data-testid="wg-turn-now-list" [attr.aria-label]="t().wgTurnNow">
-            @for (n of turn().now; track n.id) {
-              <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: slackShort(n) }" /></li>
-            } @empty {
-              <li class="wg-empty">{{ t().liNothing }}</li>
-            }
-          </ul>
+          <bx-disclosure
+            data-testid="wg-turn-now"
+            [summary]="t().wgTurnNow + ' (' + turn().now.length + ')'"
+            [open]="turnNowOpen()"
+            (openChange)="setTurnNowOpen($event)"
+          >
+            <ul class="wg-list wg-turn-cards" data-testid="wg-turn-now-list" [attr.aria-label]="t().wgTurnNow">
+              @for (n of turn().now; track n.id) {
+                <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: n, why: slackShort(n) }" /></li>
+              } @empty {
+                <li class="wg-empty">{{ t().liNothing }}</li>
+              }
+            </ul>
+          </bx-disclosure>
           <ng-template #turnCard let-c>
             @let n = turnCards().get(c.id)!;
             @let r = repoMark(graph().repos, n.repo);
@@ -1246,11 +1253,6 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-list-row .wg-node-title {
       min-width: 0;
-    }
-    .wg-turn-head {
-      margin: 10px 0 0;
-      font-size: 13px;
-      color: var(--title);
     }
     /* Why a step is in its group (its slack, what it waits on, its block), on its own line under the row. */
     .wg-turn-why {
@@ -2592,6 +2594,11 @@ export class WorkGraphView {
    * within the picked area and the kind filter.
    */
   protected readonly listKind = signal('');
+  protected readonly turnNowOpen = signal(sectionOpen('turnNow'));
+  protected setTurnNowOpen(open: boolean): void {
+    this.turnNowOpen.set(open);
+    setSectionOpen('turnNow', open);
+  }
   private readonly openOwnerSteps = computed(() => {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     return this.graph()

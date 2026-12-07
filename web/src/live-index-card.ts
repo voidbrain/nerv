@@ -66,7 +66,7 @@ import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './liv
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
-import { doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { areaHereCounts, doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
@@ -264,6 +264,7 @@ function readSideHidden(): boolean {
               @if (!sideHidden()) {
               <nerv-areas-panel
                 [view]="shownAreasView()"
+                [here]="areaHereCounts()"
                 [repos]="gr.graph.repos"
                 [now]="now()"
                 [selected]="pickedAreas()"
@@ -853,15 +854,31 @@ export class LiveIndexCard implements OnInit {
     const found = new Set(refs);
     return g.graph.nodes.filter((n) => n.state !== 'done' && matchesFound(n, found)).length;
   });
-  /** The areas panel while searching: the areas found, and those holding a found step or record. */
+  /** Open step counts per area in the current view when subsetted by Your turn or active search. */
+  protected readonly areaHereCounts = computed(() => {
+    const g = this.graphView();
+    if (g?.state !== 'ready') return null;
+    const refs = this.foundRefs();
+    return areaHereCounts(g.graph.nodes, {
+      todo: this.tab() === 'todo',
+      found: refs ? new Set(refs) : null,
+      matches: matchesFound,
+    });
+  });
+  /** The areas panel while searching: the areas found, and those holding a found open step or record. */
   protected readonly shownAreasView = computed(() => {
     const v = this.areasView();
     const refs = this.foundRefs();
     const g = this.graphView();
     if (!refs || v?.state !== 'ready') return v;
     const found = new Set(refs);
+    const todo = this.tab() === 'todo';
     const nodes = g?.state === 'ready' ? g.graph.nodes : [];
-    const held = new Set(nodes.filter((n) => matchesFound(n, found)).map((n) => `${n.repo}:${n.area}`));
+    const held = new Set(
+      nodes
+        .filter((n) => n.state !== 'done' && (!todo || Boolean(n.ownerKind)) && matchesFound(n, found))
+        .map((n) => `${n.repo}:${n.area}`),
+    );
     return { ...v, areas: v.areas.filter((a) => found.has(a.ref) || held.has(a.ref)) };
   });
   /** Found items the loaded graph has no card or area for, listed under the views. */
