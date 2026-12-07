@@ -205,6 +205,7 @@
         "test/workshop-lines.browser.mjs",
         "test/workshop-list-lines.browser.mjs",
         "test/workshop-move.browser.mjs",
+        "test/workshop-prioritise.browser.mjs",
         "test/workshop-new-record.browser.mjs",
         "test/workshop-placement.browser.mjs",
         "test/workshop-recap.browser.mjs",

@@ -55,7 +55,12 @@ import {
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { areaPositions, type WorkshopArea } from '../../src/workshop-areas.ts';
 import { turnLines, yourTurn } from '../../src/workshop-turn.ts';
-import { orderAfterPositions, positionsAfterMove, positionsAfterPin } from '../../src/workshop-positions.ts';
+import {
+  orderAfterPositions,
+  positionsAfterMove,
+  positionsAfterPin,
+  positionsAfterPrioritise,
+} from '../../src/workshop-positions.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import {
   areaTokens,
@@ -243,6 +248,30 @@ function readLines(): { dependency: boolean; flow: boolean } {
             (pressed)="toggleLines('flow')"
           />
         </span>
+        @if (picking() || pickAdded().length) {
+          <span class="wg-pos-bar" data-testid="wg-pick-bar">
+            @if (picking()) {
+              <span aria-live="polite">{{ t().wgPicked.replace('{n}', '' + picked().length) }}</span>
+              <button
+                type="button"
+                class="wg-btn"
+                data-testid="wg-prioritise"
+                [disabled]="!picked().length"
+                (click)="prioritise()"
+              >
+                {{ t().wgPrioritise }}
+              </button>
+              <button type="button" class="wg-btn" data-testid="wg-pick-clear" [disabled]="!picked().length" (click)="picked.set([])">
+                {{ t().wgPickClear }}
+              </button>
+            }
+            @if (pickAdded().length) {
+              <span data-testid="wg-pick-added" role="status">{{
+                t().wgPickAdded.replace('{ids}', pickAdded().map(stepIdOf).join(', '))
+              }}</span>
+            }
+          </span>
+        }
         @if (positionsDraft.draft() || positionsDraft.state() !== 'idle') {
           <span class="wg-pos-bar" data-testid="wg-pos-bar" role="status">
             @switch (positionsDraft.state()) {
@@ -296,6 +325,17 @@ function readLines(): { dependency: boolean; flow: boolean } {
               </button>
             }
           </span>
+        }
+        @if (moveUsed()) {
+          <button
+            type="button"
+            class="wg-btn"
+            data-testid="wg-pick-mode"
+            [attr.aria-pressed]="picking()"
+            (click)="togglePicking()"
+          >
+            {{ t().wgPickMode }}
+          </button>
         }
         <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
           <bx-icon-button size="sm" data-testid="wg-zoom-out" icon="minus" [label]="t().wgZoomOut" [disabled]="!zoomUsed()" (pressed)="zoomBy(-1)" />
@@ -689,6 +729,20 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 }
               }
               @for (p of layout().nodes; track p.node.id) {
+                @if (picking() && moveUsed() && p.node.state !== 'done') {
+                  @let n = pickNumber(p.node.id);
+                  <label class="wg-pick" data-testid="wg-pick" [style.left.px]="p.x + 4" [style.top.px]="p.y + p.height - 28">
+                    <input
+                      type="checkbox"
+                      [checked]="n > 0"
+                      [attr.aria-label]="t().wgPick + ' ' + p.node.stepId"
+                      (change)="togglePick(p.node.id)"
+                    />
+                    @if (n > 0) {
+                      <span class="wg-pick-n" data-testid="wg-pick-n">{{ n }}</span>
+                    }
+                  </label>
+                }
                 @if (moveUsed() && p.node.state !== 'done') {
                   @let side = layoutChoice().kind === 'matrix';
                   <span
@@ -1525,6 +1579,34 @@ function readLines(): { dependency: boolean; flow: boolean } {
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
       --bx-surface-raised: var(--panel2);
+    }
+    /* Select mode's checkbox on a card's bottom-left corner, with the pick's number. */
+    .wg-pick {
+      position: absolute;
+      z-index: 4;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 24px;
+      min-height: 24px;
+      padding: 2px 6px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel2);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .wg-pick input {
+      margin: 0;
+      accent-color: var(--accent);
+    }
+    .wg-pick:focus-within {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .wg-pick-n {
+      font-weight: 600;
     }
     .wg-move-row {
       position: static;
@@ -2373,6 +2455,33 @@ export class WorkGraphView {
   protected async pin(id: string, on: boolean): Promise<void> {
     if (!(await this.positionsDraft.ready())) return;
     await this.positionsDraft.save({ positions: positionsAfterPin(this.positionsDraft.positions(), id, on) });
+  }
+  /** F-164-T04: Select mode: a checkbox on each open card; the steps picked, in the order picked (numbered 1..n). */
+  protected readonly picking = signal(false);
+  protected readonly picked = signal<readonly string[]>([]);
+  /** F-164-T04: after Prioritise these, the prerequisites it pulled in that were not picked. */
+  protected readonly pickAdded = signal<readonly string[]>([]);
+  protected togglePicking(): void {
+    this.picking.update((on) => !on);
+    this.picked.set([]);
+    this.pickAdded.set([]);
+  }
+  protected togglePick(id: string): void {
+    this.picked.update((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
+  protected pickNumber(id: string): number {
+    return this.picked().indexOf(id) + 1;
+  }
+  /** F-164-T04: the picked steps first in Now, each after its unfinished prerequisites, as a positions draft. */
+  protected async prioritise(): Promise<void> {
+    if (!this.picked().length || !(await this.positionsDraft.ready())) return;
+    const r = positionsAfterPrioritise(this.positionsDraft.positions(), this.graph().nodes, this.picked());
+    await this.positionsDraft.save({ positions: r.positions });
+    this.pickAdded.set(r.added);
+    this.picked.set([]);
+  }
+  protected stepIdOf(id: string): string {
+    return id.split(':')[1] ?? id;
   }
   /** F-164-T41: the views with move buttons on their cards: Graph, Kanban (Matrix), List and Tree; not the Treemap. */
   protected readonly moveUsed = computed(
