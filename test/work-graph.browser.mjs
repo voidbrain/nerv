@@ -395,12 +395,22 @@ test(
         ).then(JSON.parse);
         assert.equal(new Set(tops.map((r) => r[1])).size, 1, 'top line height: ' + JSON.stringify(tops));
         await evaluate(`${firstTitle}.textContent = ${JSON.stringify(shortTitle)}`);
-        // F-164-T28: the situation tree. Rows by dependency depth (a prerequisite above its dependent), dependency and
-        // flow lines each with a switch and a legend; arrow keys move along the lines; zoom changes the stage scale.
-        const top = (id) => `document.querySelector('.wg-node[data-node-id="${id}"]').getBoundingClientRect().top`;
-        assert.ok((await evaluate(top('alpha:F-001-T01'))) < (await evaluate(top('alpha:F-001-T02'))));
+        // F-164-T28, F-164-T53: the situation tree. B-221: since F-164-T53 ("Pack rows", owner) cards fill each row in
+        // the queue order instead of rows by dependency depth, so the pinned Now step reads first and the row has no
+        // holes; dependency and flow lines each with a switch and a legend; arrow keys move along the lines; zoom
+        // changes the stage scale.
+        const reading = await evaluate(
+          `[...document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]')].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left), n.dataset.nodeId]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((c) => c[2])`,
+        );
+        assert.equal(reading[0], 'beta:F-003-T01', 'the pinned Now step reads first: ' + reading.join(' '));
+        const firstRow = await evaluate(
+          `(() => { const cards = [...document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]')].map((n) => n.getBoundingClientRect()); const top = Math.min(...cards.map((r) => r.top)); return cards.filter((r) => Math.abs(r.top - top) < 1).length; })()`,
+        );
+        assert.equal(firstRow, Math.min(4, reading.length), 'the first row is packed, no holes');
         const lines = `document.querySelector('[data-testid="wg-stage"]').dataset.lines`;
-        assert.match(await evaluate(lines), /^[1-9]\d* dependency · 3 flow$/);
+        // B-221: how many flow lines join the queue depends on how many cards fit a row (the window width): at least one.
+        const flows = (await evaluate(lines)).split(' · ')[1];
+        assert.match(await evaluate(lines), /^[1-9]\d* dependency · [1-9]\d* flow$/);
         assert.match(
           await evaluate(
             `['wg-lines-deps', 'wg-lines-flow'].map((id) => document.querySelector('[data-testid="' + id + '"] button').getAttribute('aria-label')).join(' ')`,
@@ -417,7 +427,13 @@ test(
         await until(`${lines} === '0 dependency · 0 flow'`, 5000);
         await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
         await evaluate(`document.querySelector('[data-testid="wg-lines-flow"] button').click()`);
-        await until(`/· 3 flow$/.test(${lines})`, 5000);
+        // Switched back on, the same flow lines return.
+        await until(`${lines}.endsWith(' · ${flows}')`, 5000);
+        // B-221: on CI (Linux) this card was missing here while the Mac draws it; the message names what is drawn.
+        const drawn = await evaluate(
+          `JSON.stringify([...document.querySelectorAll('nerv-work-graph [data-node-id]')].map((n) => n.dataset.nodeId + ' ' + n.className))`,
+        );
+        assert.ok(drawn.includes('alpha:F-001-T01 wg-node'), 'cards drawn: ' + drawn);
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').focus()`);
         await evaluate(
           `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`,
@@ -554,22 +570,34 @@ test(
 
         // Goal filter ("time to reach goal"). F-164-T62 (deliberate): the filter is a type-to-search combobox.
         const goalBox = `document.querySelector('[data-testid="wg-filter-goal"] input[role="combobox"]')`;
-        const goalPick = (/** @type {string} */ v) =>
-          `(() => { const i = ${goalBox}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${JSON.stringify(v)})).click(); })()`;
-        await evaluate(goalPick('beta:F-002-T01'));
+        // B-221: the options render a moment after the input event; wait for the one to pick, then click it.
+        const option = (/** @type {string} */ v) =>
+          `[...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${JSON.stringify(v)}))`;
+        const goalPick = async (/** @type {string} */ v) => {
+          await evaluate(
+            `(() => { const i = ${goalBox}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+          );
+          await until(`!!${option(v)}`, 5000);
+          await evaluate(`${option(v)}.click()`);
+        };
+        await goalPick('beta:F-002-T01');
         await until(`!!document.querySelector('[data-testid="wg-goal-summary"]')`, 10000);
         assert.match(await evaluate(`document.querySelector('[data-testid="wg-goal-summary"]').innerText`), /2\.5/);
         // B-191: with a goal chosen, the Goal select still lists every step — options come from the unfiltered graph.
+        await evaluate(
+          `(() => { const i = ${goalBox}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+        );
+        await until(`!!${option('beta:F-003-T01')}`, 5000).catch(() => {});
         assert.match(
           await evaluate(
-            `(() => { const i = ${goalBox}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); const v = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent.trim()).join(','); i.blur(); return v; })()`,
+            `(() => { const v = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent.trim()).join(','); ${goalBox}.blur(); return v; })()`,
           ),
           /beta:F-003-T01/,
           'another goal stays selectable without clearing first',
         );
 
         // Clear goal filter back to full graph.
-        await evaluate(goalPick('None'));
+        await goalPick('None');
         await until(`!document.querySelector('[data-testid="wg-goal-summary"]')`, 10000);
 
         // Axe check in Simple dark.
@@ -685,7 +713,14 @@ test(
           320,
         );
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'phone axe with the task panel open');
+        // B-221: the record's text runs past the bottom of the phone screen; axe reads the cut-off part as covered.
+        // textContrast measures it instead.
+        assert.deepEqual(
+          await evaluate(axeRun('nerv-live-index-card', { '.wg-doc-body': 'measured with textContrast below' })),
+          NO_FINDINGS,
+          'phone axe with the task panel open',
+        );
+        assert.deepEqual(await evaluate(textContrast('.wg-doc-body')), [], 'the record text contrast on the phone');
         await closePanel();
 
         // F-149-T01: the charts draw the same work_graph answer as bricks charts with their data tables.

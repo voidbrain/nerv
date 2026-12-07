@@ -173,6 +173,7 @@
         "test/project-names.browser.mjs",
         "test/runway-panel.browser.mjs",
         "test/tree-highlight.browser.mjs",
+        "test/work-graph.browser.mjs",
         "test/workshop-area-chip.browser.mjs",
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
@@ -183,6 +184,7 @@
         "test/workshop-dep-status.browser.mjs",
         "test/workshop-dim.browser.mjs",
         "test/workshop-done-area.browser.mjs",
+        "test/workshop-done-column.browser.mjs",
         "test/workshop-done.browser.mjs",
         "test/workshop-eva-area.browser.mjs",
         "test/workshop-explain.browser.mjs",
@@ -190,7 +192,9 @@
         "test/workshop-highlight-switch.browser.mjs",
         "test/workshop-highlight.browser.mjs",
         "test/workshop-kanban-fit.browser.mjs",
-        "test/workshop-kept-focus.browser.mjs"
+        "test/workshop-kept-focus.browser.mjs",
+        "test/workshop-layouts.browser.mjs",
+        "test/workshop-gap-project.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -202,11 +206,15 @@
     {
       "id": "browser-workshop-b",
       "files": [
+        "test/card-time.browser.mjs",
+        "test/workshop-areas-view.browser.mjs",
         "test/workshop-lines.browser.mjs",
+        "test/workshop-list-layout.browser.mjs",
         "test/workshop-list-lines.browser.mjs",
         "test/workshop-move.browser.mjs",
         "test/workshop-prioritise.browser.mjs",
         "test/workshop-new-record.browser.mjs",
+        "test/workshop-page.browser.mjs",
         "test/workshop-placement.browser.mjs",
         "test/workshop-recap.browser.mjs",
         "test/workshop-search-chips.browser.mjs",
@@ -218,8 +226,8 @@
         "test/workshop-side-toggle.browser.mjs",
         "test/workshop-step-panel.browser.mjs",
         "test/workshop-summary.browser.mjs",
-        "test/workshop-toolbar.browser.mjs",
         "test/workshop-timeline.browser.mjs",
+        "test/workshop-toolbar.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
         "test/workshop-treemap.browser.mjs",
