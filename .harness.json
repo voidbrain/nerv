@@ -1029,6 +1029,10 @@
     },
     "skills": {
       "days": 30
+    },
+    "models": {
+      "days": 30,
+      "doc": "docs/agents/models-review.md"
     }
   },
   "behaviour": {

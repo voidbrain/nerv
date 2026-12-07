@@ -7,8 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
-    "NERV runs harness 10.27.0; the template is 12.1.0, and the rule to search the backlogs before proposing a record came after 10.27.0. Reconcile to the release that carries project-harness F-129 and F-130 (planned-work review, code structure review, check:overlap, check:duplication)",
-    "check:freshness clean; the AGENTS procedure table names both reviews"
+    "NERV runs harness 12.2.0, the release that carries project-harness F-129 (check:overlap, the overlapping-plans review in docs/backlog/review.md) and F-130 (code written twice in audit.md and architecture-review.md, the docs/entities.json registry in check:conventions). The planned project-harness F-130-T03 (a check:duplication) was never created: F-130-T02's registry replaced it, so this step depends on F-130-T02",
+    "check-harness reports nothing to reconcile; check:freshness names no undeclared periodic procedure (reviews.models declared); the reviews live in procedures the AGENTS table already names (audit, architecture review, backlog review)"
   ],
   "dependsOn": [
     "project-harness:F-130-T02",
