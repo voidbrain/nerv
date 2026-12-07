@@ -14,7 +14,8 @@
     "Dates on the page itself go through src/dates.ts; the Gantt's ticks follow the page language",
     "Browser test in en and it; axe and text contrast",
     "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
-    "Owner 2026-12-07 (\"list all project-category by priorities … list the closed ones too, orderd by closing order. show foreach … supposed starting date ending date (this is overall what timeline gantt should do. probably completetion % not included.). 2 queues.\"): area rows in the solution area order, the open ones with their forecast start and end (median and high) from the two queues and the owner's sessions, then the closed areas in the order they closed; no completion percentage on the bars"
+    "Owner 2026-12-07 (\"list all project-category by priorities … list the closed ones too, orderd by closing order. show foreach … supposed starting date ending date (this is overall what timeline gantt should do. probably completetion % not included.). 2 queues.\"): area rows in the solution area order, the open ones with their forecast start and end (median and high) from the two queues and the owner's sessions, then the closed areas in the order they closed; no completion percentage on the bars",
+    "Owner 2026-12-08 (\"why n 5 starts at 7 when numbr 2 at 9??\"): an area row's start is its first step in the forecast, which runs the Workshop Now pins before area rank, and a step with 0 hours left (implemented, waiting for verification) counts as started. The row shows both: the work start (first step with hours left) and a mark for waiting verification, so a pin or a finished step does not read as the area starting early"
   ],
   "dependsOn": [
     "bricks:F-029-T06",
