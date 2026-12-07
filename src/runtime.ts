@@ -141,7 +141,7 @@ import { GapDecisionStore } from './gap-decisions.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
-import { ExplainCache, explainStep, type ExplainAnswer } from './step-explain.ts';
+import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
@@ -1449,24 +1449,27 @@ export class Runtime implements StoreApi {
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
   private readonly explainCache = new ExplainCache();
+  private explainSources() {
+    const options = { home: this.home, toolsProcess: () => this.toolsProcess() };
+    return {
+      record: async (ref: string) => {
+        const doc = await liveIndexRecordDocument(options, ref);
+        return 'reason' in doc ? null : doc.text;
+      },
+      procedure: (repo: string, file: string) => {
+        const text = workshopDocText(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
+        return typeof text === 'string' ? text : null;
+      },
+      ask: (ask: Parameters<Runtime['ask']>[0]) => this.ask(ask),
+    };
+  }
   /** F-169-T06: Explain reads the step, its record and its procedure, and asks the local model only. */
   explainStep(input: unknown): Promise<ExplainAnswer> {
-    const options = { home: this.home, toolsProcess: () => this.toolsProcess() };
-    return explainStep(
-      {
-        record: async (ref) => {
-          const doc = await liveIndexRecordDocument(options, ref);
-          return 'reason' in doc ? null : doc.text;
-        },
-        procedure: (repo, file) => {
-          const text = workshopDocText(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
-          return typeof text === 'string' ? text : null;
-        },
-        ask: (ask) => this.ask(ask),
-      },
-      input,
-      this.explainCache,
-    );
+    return explainStep(this.explainSources(), input, this.explainCache);
+  }
+  /** Explains a Gap review record from its Markdown, asking the local model only. */
+  explainGap(input: unknown): Promise<ExplainAnswer> {
+    return explainGap(this.explainSources(), input, this.explainCache);
   }
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
     return readWorkshopDoc(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
