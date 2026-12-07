@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-170-T14",
+  "parent": "F-170",
+  "title": "Timeline: every filtered step, collapsible sections, the forecast in its own scroll box",
+  "goal": "The Timeline shows every step the filters leave, its sections collapse, and the forecast scrolls inside a box so Sessions and nights stay near",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-07 (screenshot): \"internal scroll. if expand all is selected, Sessions and nights are km away. expandable sections. what is expand all doing? expanding time range instead of areas?\"; and \"Not scheduled (0) … how to use?\"",
+    "Cause: the Timeline drew the Workshop's 10-step window (`shown().visible`): Expand all turned the window off and drew all 552 steps; with the window on, the owner's steps were outside the 10, so Not scheduled read 0 and no session showed",
+    "Fix: the Timeline gets `filtered()` (every step the filters leave); Forecast, Sessions and nights and Not scheduled are <details> sections, open by default; the Gantt sits in a box at most 60vh tall that scrolls by itself (a named, focusable region)",
+    "Expand all and Collapse all opening the Gantt's area groups needs 🧱 Bricks:F-029-T02 (groups as a model): F-170-T11",
+    "Test first: test/workshop-timeline.browser.mjs with 12 steps failed (step 12 missing, no box, no sections) before the fix; passes in en and it with axe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/timeline-view.ts",
+    "src/forecast.ts",
+    "web/src/i18n.ts",
+    "test/forecast.test.ts",
+    "test/workshop-timeline.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-170.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
