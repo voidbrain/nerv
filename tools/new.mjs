@@ -9,8 +9,8 @@ import { load, neighbours, NEIGHBOURS } from './overlap.mjs';
 
 const PRIORITY = { P1: '🔺 P1', P2: '🔶 P2', P3: '🔹 P3' };
 const HUMAN = ['No', 'Procedure', 'Decision', 'Both'];
-// A table cell: a literal pipe is escaped and a line break becomes <br /> (a raw one would break the table).
-const cell = (s) => s.trim().replace(/\|/g, '\\|').replace(/\r?\n/g, '<br />');
+// A table cell: a backslash and a literal pipe are escaped and a line break becomes <br /> (a raw one would break the table).
+const cell = (s) => s.trim().replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br />');
 const today = () => new Date().toISOString().slice(0, 10);
 const size = (h) => (h <= 1 ? 'small' : h <= 4 ? 'medium' : 'large');
 function hoursOf(o) {
@@ -683,7 +683,8 @@ export function checkHandoff(text) {
     .filter((k) => !new RegExp(`^${k}: \\S`, 'm').test(text))
     .map((k) => `no ${k} line`);
   for (const [, label] of HANDOFF)
-    if (!new RegExp(`^${label.replace(/[()]/g, '\\$&')}:\\n- \\S`, 'm').test(text)) problems.push(`no ${label} list`);
+    if (!new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\n- \\S`, 'm').test(text))
+      problems.push(`no ${label} list`);
   return problems;
 }
 export function handoff(args, date = today()) {
