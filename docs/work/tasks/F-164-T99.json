@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "id": "F-164-T99",
+  "parent": "F-164",
+  "title": "A card menu: ⋯ button, right-click, long press and the Menu key",
+  "goal": "Select, Prioritise this and Pin to Now from a card without Select mode",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-02 (Workshop v2 decision, the card) via F-164-T04: a context menu from a visible ⋯ button, right-click, long press on the phone, the Menu key and Shift+F10",
+    "Uses the 🧱 Bricks menu popup (bricks:F-030-T01) in the Bricks release that ships it; items Select / Deselect, Prioritise this, Pin to Now / Unpin",
+    "Browser test committed failing first: each way opens the menu, keyboard focus moves into it and back, Escape closes it; en and it, axe clean, 390 px"
+  ],
+  "dependsOn": [
+    "F-164-T04",
+    "bricks:F-030-T01"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/STYLE-GUIDE.md"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 1234
+    }
+  ]
+}
