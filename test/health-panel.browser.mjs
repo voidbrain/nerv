@@ -64,10 +64,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/full#code=' + login.code });
           await until(`!!${panel}?.querySelector('[data-row="database"]')`, 30000);
           const row = (key) => `${panel}.querySelector('[data-row="${key}"]').textContent.replace(/\\s+/g, ' ').trim()`;
-          assert.match(
-            await evaluate(row('database')),
-            new RegExp(`^${w.db.replace(/[()]/g, '\\$&')} ?✓ schema \\d+ · ok$`),
-          );
+          const text = await evaluate(row('database'));
+          assert.ok(text.startsWith(w.db), text);
+          assert.match(text.slice(w.db.length), /^ ?✓ schema \d+ · ok$/);
           assert.match(await evaluate(row('pending')), / ?✓ 0$/);
           await until(`${panel}.querySelectorAll('.diag-card').length === 2`, 10000);
           assert.deepEqual(
