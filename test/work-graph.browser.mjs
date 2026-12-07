@@ -429,8 +429,11 @@ test(
         await evaluate(`document.querySelector('[data-testid="wg-lines-flow"] button').click()`);
         // Switched back on, the same flow lines return.
         await until(`${lines}.endsWith(' · ${flows}')`, 5000);
-        // B-221: switching the lines back on redraws the cards; on CI the focus ran before the card was back.
-        await until(`!!document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]')`, 5000);
+        // B-221: on CI (Linux) this card was missing here while the Mac draws it; the message names what is drawn.
+        const drawn = await evaluate(
+          `JSON.stringify([...document.querySelectorAll('nerv-work-graph [data-node-id]')].map((n) => n.dataset.nodeId + ' ' + n.className))`,
+        );
+        assert.ok(drawn.includes('alpha:F-001-T01 wg-node'), 'cards drawn: ' + drawn);
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').focus()`);
         await evaluate(
           `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`,
