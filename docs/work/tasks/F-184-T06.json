@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-184-T06",
+  "parent": "F-184",
+  "title": "Summary reads the harness category and the coordinator's macro-areas",
+  "goal": "No page guesses what the index already says",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
+    "Type of job counts the step category (code, docs, research, evaluation, owner-check, night-run, purchase, hardware, none); record kind (feature, bug) is its own breakdown if kept; jobCategoryOf goes",
+    "Macro-areas come from the area data of coordinator:F-038-T01; macroAreaOf and its keyword patterns go",
+    "F-164-T95's guessed breakdowns are superseded here, named in its record"
+  ],
+  "dependsOn": [
+    "coordinator:F-038-T01"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 1236
+    }
+  ]
+}
