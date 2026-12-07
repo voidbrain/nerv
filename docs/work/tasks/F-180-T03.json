@@ -44,7 +44,12 @@
     "estimateAgentHours": 1.5,
     "ownerHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1231,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
