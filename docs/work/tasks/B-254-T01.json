@@ -4,12 +4,13 @@
   "parent": "B-254",
   "title": "Areas panel shows view-aware counts on Your turn and during search",
   "goal": "Each area in the Areas panel shows how many steps are in the current view whenever Your turn or search subsets it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06: \"open 52 but if i filter just one\"; 2026-12-07: \"areas not filtered?\"",
     "When Your turn or an active search subsets the view, each area shows \"N here\" (EN) / \"N qui\" (IT) alongside its total open count; unfiltered Steps keeps the compact total line",
     "Active search filters the Areas panel using open matching steps (and owner steps on Your turn)",
-    "Failing browser test committed first (test/workshop-areas-view.browser.mjs, EN + IT, axe clean) and unit test in test/workshop-areas.test.ts"
+    "Failing browser test committed first (test/workshop-areas-view.browser.mjs, EN + IT, axe clean) and unit test in test/workshop-areas.test.ts",
+    "2026-12-07, closed (Second NERV batch closing sweep): #1237 merged on green main CI run 47895193209."
   ],
   "resources": [
     "src/workshop-areas.ts",
@@ -36,7 +37,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -50,6 +51,10 @@
     {
       "pr": 1237,
       "note": "implemented"
+    },
+    {
+      "pr": 1243,
+      "note": "closed"
     }
   ],
   "areas": [
