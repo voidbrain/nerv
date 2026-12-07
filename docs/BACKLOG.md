@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 1 | 1 | 18 | 10 |
+| **This week** | 1 | 1 | 20 | 10 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 101 |
+| **Open** | 83 | 103 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 664.5 h agent + 25.75 h owner across 537 open steps of 83 features and 97 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 667 h agent + 25.75 h owner across 539 open steps of 83 features and 99 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3129,6 +3129,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-258-T01: [PR #1242](https://github.com/voidbrain/nerv/pull/1242). #1242; failures: CI runs 47887363130, 47854638687 |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-262"></a>[🐞 B-262](#top)
+
+**The Windows worker-link test still loses its connection**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-262-T01 — The Windows worker-link test still loses its connection (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-08: `test/worker-link-admission.test.ts:182` (F-014 cancellation during planning) fails on the Windows CI job with "Worker connection lost; result may be unknown" in 11 of the 30 most recent failed CI runs, e.g. #1248 on 2026-12-07, which touches no worker code. B-076-T05 and B-118-T02 addressed this file and are closed. |
+| **Reproduce** | Windows CI only; not reproduced locally yet. |
+| **Check** | `B-262-T01`: a measured reproduction or a failing test first; the cause recorded; ten Windows CI runs without it. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-262-t01"></a>B-262-T01 — The Windows worker-link test still loses its connection | — | 0 h | 2 h | Planned | ci-and-tests | [PR #1251](https://github.com/voidbrain/nerv/pull/1251) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-262.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-262-T01: [PR #1251](https://github.com/voidbrain/nerv/pull/1251). #1251 (records) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
@@ -6337,6 +6375,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-261-T01: [PR #1249](https://github.com/voidbrain/nerv/pull/1249). #1249; failures: NERV#1250 and #1249 CI 2026-12-07 |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-263"></a>[🐞 B-263](#top)
+
+**The B-150 midnight test takes its midnight from the real clock**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-263-T01 — The B-150 midnight test takes its midnight from the real clock (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-08 00:30 CET: `test/instrumentality.test.ts:201` (B-150, a daily run crossing local midnight) failed once in a local `npm test` that ran across real midnight; it passes alone. It builds its fake midnight from `Date.now()`, so the code under test and the fixture can disagree when the real day turns during the run. |
+| **Reproduce** | Timing only: a run that crosses local midnight. |
+| **Check** | `B-263-T01`: the test takes a fixed time, not Date.now(); it passes when run at 23:59:59. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-263-t01"></a>B-263-T01 — The B-150 midnight test takes its midnight from the real clock | — | 0 h | 0.5 h | Planned | ci-and-tests | [PR #1251](https://github.com/voidbrain/nerv/pull/1251) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-263.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-263-T01: [PR #1251](https://github.com/voidbrain/nerv/pull/1251). #1251 (records) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
