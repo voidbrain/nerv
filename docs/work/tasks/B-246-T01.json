@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-246-T01",
+  "parent": "B-246",
+  "title": "Wire listsShow and listsToggle through Runtime and nervous RPC",
+  "goal": "Live nerv serve handles GET /api/lists/show and POST /api/lists/toggle instead of returning 404 Lists unavailable",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-07 in chat: toggling an item on the shopping list failed with 'Could not update list item: POST /api/lists/toggle: Lists unavailable.'",
+    "A join test committed failing first exercises Runtime + makeServer for GET /api/lists/show and POST /api/lists/toggle (including invalid input)",
+    "Wiring listsShow and listsToggle on Runtime through a validated lists.setDone RPC makes the join test pass untouched",
+    "2026-12-07, implemented: added lists.setDone RPC schema in src/rpc-schemas.ts, handled it in src/nervous-process.ts, and exposed listsShow / listsToggle on Runtime in src/runtime.ts. Join test in test/lists.test.ts committed failing first and passes untouched."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/runtime.ts",
+    "src/nervous-process.ts",
+    "src/rpc.ts",
+    "src/rpc-schemas.ts",
+    "test/lists.test.ts",
+    "docs/work/records/B-246.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 1220,
+      "note": "implemented"
+    }
+  ]
+}

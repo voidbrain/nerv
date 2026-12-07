@@ -182,6 +182,8 @@ process.on('message', (value: unknown) => {
         return store.showList(params.list as string);
       case 'lists.toggle':
         return store.toggleListItem(params.itemId as string);
+      case 'lists.setDone':
+        return store.listsToggle(params.itemId as string, params.done as boolean | undefined);
       case 'reminders.add':
         try {
           return store.add(params.title as string, params.due as string, new Date(), {
