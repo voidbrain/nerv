@@ -68,7 +68,11 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
   });
   const store = new Store(':memory:', undefined, { home });
   Object.assign(store, {
-    liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+    // B-245: the graph answers late, as it can in CI; the page must wait for the counts, not read them once.
+    liveIndexGraph: async () => {
+      await new Promise((done) => setTimeout(done, 1000));
+      return { state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph };
+    },
     liveIndexAreas: () => ({
       state: 'ready',
       problems: [],
@@ -105,9 +109,9 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
       ).json();
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       const todoTab = `document.querySelector('[data-testid="li-tab-todo"]')`;
-      // Wait for the graph load so the tab shows its real Now count instead of the initial 0.
-      await until(`(${todoTab}?.textContent.replace(/\\s+/g, ' ').trim() ?? '') === 'Your turn (2)'`, 30000);
-      assert.equal(await evaluate(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim()`), 'Your turn (2)');
+      await until(`!!${todoTab}`, 30000);
+      // The tab's count is Now's: two of the four open owner steps can be done now.
+      await until(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim() === 'Your turn (2)'`, 10000);
       await evaluate(`${todoTab}.click()`);
       await until(`!!document.querySelector('[data-testid="wg-turn-now"]')`, 10000);
       const head = (id) => `document.querySelector('[data-testid="${id}"]').textContent.replace(/\\s+/g, ' ').trim()`;
