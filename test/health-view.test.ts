@@ -1,0 +1,164 @@
+// F-130-T02: the workspace Health section reads the same API data as the old dashboard's live.js. The join test serves
+// /api/doctor and /api/health/metrics from a real server over an in-memory store and feeds the answers to the view.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { defaultPolicy } from '../src/policy.ts';
+import { HealthSampleStore } from '../src/health-samples.ts';
+import {
+  degradedBanner,
+  diagnostics,
+  doctorChatLine,
+  doctorProblems,
+  doctorRunView,
+  healthRows,
+  lastAttempt,
+  updaterView,
+} from '../src/health-view.ts';
+
+// live.js's own function, read from the file, so the two pages are compared on the same input.
+function liveFunction(name: string): (...args: unknown[]) => unknown {
+  const src = readFileSync('web/public/dashboard/live.js', 'utf8');
+  const start = src.indexOf(`function ${name}(`);
+  const body = src.slice(start, src.indexOf('\n  }\n', start) + 4);
+  return new Function(`return (${body});`)() as (...args: unknown[]) => unknown;
+}
+
+const doctor = {
+  processes: { nervous: 4242, brain: 4343, brainAlive: true },
+  models: { roles: { misato: 'local (aurora:12b)', casper: 'local (aurora:3b)' } },
+  routes: { local: { state: 'ok' }, cloud: { state: 'down', since: '2030-01-01T10:15:00Z', error: 'timeout' } },
+  database: { quick_check: 'ok' },
+  schema: { user_version: 41 },
+  pending: { count: 3 },
+  push: { devices: 1, unpaired: 0, last: { ok: true, status: 201, at: '2030-01-01T09:00:00Z' } },
+  degraded: ['disk nearly full'],
+  build: { version: '1.900', shortCommit: 'abcdef1' },
+  revisionSkew: { skewed: false, checkoutCommit: 'abcdef1234' },
+  update: { status: 'update-available', availableRevision: '1234567890', channel: 'main' },
+};
+
+test('F-130-T02: doctor problems and the chat line match live.js for the same doctor answer', () => {
+  const liveProblems = liveFunction('doctorProblems');
+  for (const d of [
+    doctor,
+    {},
+    {
+      processes: { nervous: 0, brainAlive: false },
+      models: 'brain unavailable',
+      database: { quick_check: 'bad page' },
+    },
+    { revisionSkew: { skewed: true }, fleet: { error: 'peer gone' }, database: { quick_check: 'ok' } },
+  ])
+    assert.deepEqual(doctorProblems(d, 'en'), liveProblems(d), JSON.stringify(d));
+  // The chat line calls doctorProblems inside live.js; the same words come out here.
+  const run = { at: '2030-01-01T10:00:00Z', result: doctor };
+  assert.equal(doctorChatLine(run, 'en'), 'Doctor: 1 problem · details in Health.');
+  assert.equal(
+    doctorChatLine({ at: run.at, error: { status: 401, message: 'x' } }, 'en'),
+    'Doctor: refused (401) · details in Health.',
+  );
+  assert.equal(
+    doctorChatLine({ at: run.at, error: { message: 'x' } }, 'it'),
+    'Doctor: servizio irraggiungibile · dettagli in Salute.',
+  );
+});
+
+test('F-130-T02: rows, banner, run block, updater and last attempt read as live.js does, in English and Italian', () => {
+  const rows = healthRows(doctor, null, 'en');
+  assert.deepEqual(
+    rows.map((r) => [r.label, r.tone]),
+    [
+      ['Scheduler (nervous)', 'ok'],
+      ['Brain process', 'ok'],
+      ['S² local route', 'ok'],
+      ['Umbilical cloud', 'danger'],
+      ['Misato', 'ok'],
+      ['Casper', 'ok'],
+      ['Central Dogma (SQLite)', 'ok'],
+      ['Pending reminders', 'ok'],
+      ['Phone push', 'ok'],
+      ['Update availability', 'warn'],
+    ],
+  );
+  assert.equal(rows[0]!.text, 'pid 4242');
+  assert.match(rows[3]!.text, /^down since \d\d:\d\d · timeout$/);
+  assert.equal(rows[6]!.text, 'schema 41 · ok');
+  assert.match(rows[8]!.text, /^1 device · last ok \(201\) · 1 Jan 2030$/);
+  assert.equal(rows[9]!.text, 'update available · 1234567 (main)');
+  assert.equal(healthRows(doctor, null, 'it')[1]!.label, 'Processo Brain');
+  // The update read on its own wins over the doctor's copy; none at all leaves the row out.
+  assert.equal(
+    healthRows(doctor, { status: 'up-to-date', runningRevision: 'fedcba9876' }, 'en').at(-1)!.text,
+    'up to date · fedcba9 (main)',
+  );
+  assert.equal(healthRows({ ...doctor, update: undefined }, null, 'en').at(-1)!.label, 'Phone push');
+  assert.deepEqual(degradedBanner(doctor, 'en'), { title: 'DEGRADED', reasons: ['disk nearly full'] });
+  assert.match(degradedBanner({ degraded: ['local route down since 9:00'] }, 'en')!.title, /Dummy Plug/);
+  assert.equal(degradedBanner({ degraded: [] }, 'en'), null);
+  const view = doctorRunView({ at: '2030-01-01T10:00:00Z', result: doctor }, 'en');
+  assert.equal(view.title, 'Doctor · 1 problem');
+  assert.deepEqual(view.lines, [
+    'Revision 1.900 · abcdef1 · matches the checkout',
+    'Database: integrity ok · schema 41 · 3 pending reminders',
+    'Update: update available · 1234567 (main)',
+  ]);
+  assert.equal(doctorRunView({ at: 'x', error: { status: 401, message: 'no' } }, 'en').title, 'Doctor refused (401)');
+  const up = updaterView(
+    { state: 'refused', revision: '1234567890', at: '2030-01-01T10:00:00Z', reasons: ['dirty'] },
+    'en',
+  )!;
+  assert.deepEqual(
+    [up.tone, up.title, up.reasons, up.dismissible],
+    ['warn', 'Update refused · 1234567', ['dirty'], true],
+  );
+  assert.equal(updaterView({ state: 'running', step: 'tests' }, 'it')!.title, 'Aggiornamento in corso · tests');
+  assert.equal(updaterView(null, 'en'), null);
+  assert.deepEqual(lastAttempt({ lastAttempt: { outcome: 'refused', reasons: ['busy'] } }, 'en'), {
+    tone: 'warn',
+    text: 'Last automatic attempt: refused · busy',
+  });
+});
+
+test('F-130-T02 join: /api/doctor and /api/health/metrics from a real server give the Health rows and diagnostics', async () => {
+  const store = new Store(':memory:', { policy: defaultPolicy, source: 'test' });
+  new HealthSampleStore(store.db, { minIntervalMs: 100 }).record({
+    sampledAtMs: Date.now(),
+    rssBytes: 600 * 1024 * 1024,
+    heapUsedBytes: 120 * 1024 * 1024,
+    cpuUserUs: 100,
+    cpuSystemUs: 50,
+    eventLoopDelayMs: 12,
+    pollCount: 9,
+  });
+  store.linkLoad.recordBytes('NERV-02', 512, 2048);
+  const token = 'f'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/`;
+    const get = async (path: string) =>
+      (await fetch(base + path, { headers: { authorization: 'Bearer ' + token } })).json();
+    const rows = healthRows(await get('doctor'), null, 'en');
+    const db = rows.find((r) => r.label === 'Central Dogma (SQLite)')!;
+    assert.equal(db.tone, 'ok');
+    assert.match(db.text, /^schema \d+ · ok$/);
+    assert.equal(rows.find((r) => r.label === 'Pending reminders')!.text, '0');
+    const d = diagnostics(await get('health/metrics'), 'en');
+    assert.deepEqual(
+      d.cards.map((c) => c.title),
+      ['Service sample', 'Link · NERV-02'],
+    );
+    assert.equal(d.cards[0]!.pairs[0]!.text, '✗ warning · 9 polls');
+    assert.equal(d.cards[1]!.pairs[2]!.text, '2.0 KB');
+    assert.deepEqual(
+      d.warnings.map((w) => w.key),
+      ['sample:rssMb'],
+    );
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    store.db.close();
+  }
+});
