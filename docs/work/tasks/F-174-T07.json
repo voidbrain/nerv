@@ -1,28 +1,5 @@
 {
   "version": 1,
-  "id": "F-174-T07",
-  "parent": "F-174",
-  "title": "Coding page: folder tree and code viewer for each project and worktree",
-  "goal": "Read a project's files with code styles in NERV",
-  "status": "planned",
-  "acceptance": [
-    "Owner 2026-12-04 in chat: \"future coding page: can have code styles, suggestions, etc? can work on folders? can have tree view?\"; chose the full editor (\"2 but we can start with 1\": tree + viewer first); \"tree view -> i mean git graph view\" (a VS Code-style commit graph), \"but if you understand the folder tree, that is fine too\"",
-    "Stage 1 of the editor. The Coding page (F-174-T01) lists the projects and their worktrees on the base; bricks:F-006-T10 shows the folder tree and bricks:F-006-T11 the file, highlighted; a file's open diff against main shows beside it; a click can also drop the path into a terminal (F-174-T04)",
-    "An admin-only read API confined to the project folders (no path outside them, symlinks resolved, secrets files such as .env refused, size cap); small edits save through it only on an explicit Save, never to the primary checkout of a project that relies on it (AGENTS.md), with a test for each refused path",
-    "Tests across the page and the API committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
-  ],
-  "dependsOn": [
-    "F-174-T01",
-    "bricks:F-006-T10",
-    "bricks:F-006-T11"
-  ],
-  "resources": [
-    "web/src/**",
-    "src/**",
-    "test/**",
-    "docs/work/records/F-174.md",
-    "generated:backlog-views"
-  ],
   "capabilities": [
     "typescript",
     "distributed-contracts",
@@ -38,23 +15,44 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "effort": {
-    "size": "small",
-    "estimate": "3.5 h agent",
-    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 3.5,
-    "baselineAgentHours": 3.5,
-    "estimateAgentHours": 3.5,
-    "ownerHours": 0
-  },
   "areas": [
-    "coding-agents"
+    "workshop-and-planning"
+  ],
+  "id": "F-174-T07",
+  "parent": "F-174",
+  "title": "Agents panel from the header: every queue and agent, its state, usage and controls",
+  "goal": "One panel, opened from the header's agents strip on every page, shows every queue and agent and lets you act on them",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 in chat: \"also as dedicated (header?) panel with agents situation (it is a step of herdr functions adoptions) buttons?\"",
+    "Clicking the header's agents strip (F-170-T07) opens a panel: one row per queue (and night run) with its runner and model, the step it is on, its state from F-164-T92 (Running, Waiting, Paused, Stuck with the reason, Idle), time on the step, the last report line (as herdr shows it, F-174-T05), and its usage against the provider's limit",
+    "Each row has Pause, Stop and Resume (F-164-T93); a Stuck row shows its fix",
+    "The strip itself shows a warning mark when any queue is Stuck",
+    "Browser test with a fake runner in each state; en and it; axe"
+  ],
+  "dependsOn": [
+    "F-164-T93"
   ],
   "prs": [
     {
-      "pr": 1040,
-      "note": "recorded"
+      "pr": 1227
     }
-  ]
+  ],
+  "resources": [
+    "web/src/running-agents.ts",
+    "web/src/i18n.ts",
+    "test/running-agents.browser.mjs",
+    "docs/work/records/F-174.md",
+    "generated:backlog-views"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  }
 }
