@@ -50,7 +50,7 @@ function item(n: WorkGraphNode): AgendaStep {
     id: n.id,
     repo: n.repo,
     title: n.title,
-    hours: n.ownerKind ? n.ownerHours : n.remainingHours,
+    hours: isOwnersStep(n) ? n.ownerHours : n.remainingHours,
     ownerKind: n.ownerKind,
     prs: openPrs(n),
     paste: [],
