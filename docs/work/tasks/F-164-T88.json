@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-164-T88",
+  "parent": "F-164",
+  "title": "Step panel sticky top bar with project icon and click-to-copy ID",
+  "goal": "The Workshop step panel's top bar stays visible while scrolling, shows the project icon before the ID, and copies the ID to the clipboard when clicked",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-07 in chat: keep the details panel top bar (project icon, ID, state, Pin to Now, Close detail) always visible on scroll",
+    "Show the project icon before the step ID in the top bar",
+    "Clicking the ID copies the plain step ID (e.g. nerv:F-160-T03) to the clipboard with brief accessible feedback in Italian and English",
+    "Browser test covers sticky top bar on scroll, project icon before ID, click-to-copy feedback, EN + IT, and axe clean",
+    "2026-12-07, implemented: .wg-detail-head is position: sticky; top: 0 with an opaque --panel2 background and bottom border; the ID button renders the project mark (aria-hidden) before the bold ID, copies the plain ID via navigator.clipboard.writeText and announces Copied / Copiato in a polite status region. Test: test/workshop-step-panel.browser.mjs (EN + IT, axe clean)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "test/workshop-step-panel.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1214,
+      "note": "implemented"
+    }
+  ]
+}
