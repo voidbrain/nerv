@@ -40,7 +40,12 @@
     "baselineAgentHours": 0,
     "estimateAgentHours": 0
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1212,
+      "note": "owner decision recorded"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],
