@@ -11,8 +11,18 @@ import {
   type SunburstNode,
 } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
-import { projectChartTones, repoMark, type RepoName } from '../../src/workshop-cards.ts';
-import type { WorkGraphNode } from '../../src/live-index.ts';
+import { projectChartTones, repoMark, type ProjectChartTone, type RepoName } from '../../src/workshop-cards.ts';
+import type { WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
+import {
+  hoursLeftTree,
+  JOB_CATEGORY_TONE,
+  MACRO_AREA_TONE,
+  summaryCharts,
+  type ChartBreakdown,
+  type ChartMetric,
+  type JobCategoryId,
+  type MacroAreaId,
+} from '../../src/live-index-charts.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import {
   bricksBehind,
@@ -123,22 +133,73 @@ export const underDialog = (html: string): string =>
           [rows]="solutionRows()"
         />
       }
-      @if (charts(); as c) {
+      @if (activeCharts(); as c) {
+        <div class="charts-controls" data-testid="li-charts-controls">
+          <div class="switch-group" role="group" [attr.aria-label]="t().liChartMetricLabel">
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-metric-steps"
+              [attr.aria-pressed]="chartMetric() === 'steps'"
+              (click)="chartMetric.set('steps')"
+            >
+              {{ t().liChartMetricSteps }}
+            </button>
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-metric-hours"
+              [attr.aria-pressed]="chartMetric() === 'hours'"
+              (click)="chartMetric.set('hours')"
+            >
+              {{ t().liChartMetricHours }}
+            </button>
+          </div>
+          <div class="switch-group" role="group" [attr.aria-label]="t().liChartBreakdownLabel">
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-breakdown-status"
+              [attr.aria-pressed]="chartBreakdown() === 'status'"
+              (click)="chartBreakdown.set('status')"
+            >
+              {{ t().liChartByStatus }}
+            </button>
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-breakdown-category"
+              [attr.aria-pressed]="chartBreakdown() === 'category'"
+              (click)="chartBreakdown.set('category')"
+            >
+              {{ t().liChartByCategory }}
+            </button>
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-breakdown-area"
+              [attr.aria-pressed]="chartBreakdown() === 'area'"
+              (click)="chartBreakdown.set('area')"
+            >
+              {{ t().liChartByArea }}
+            </button>
+          </div>
+        </div>
         <div class="charts" data-testid="li-charts">
           <bx-donut-chart
-            [label]="t().liChartRecords"
+            [label]="c.donutLabel"
             [slices]="c.records"
             [emptyText]="t().liChartEmpty"
             [tableLabel]="t().liChartTable"
             [legendLabel]="t().liChartLegend"
-            [sliceHeader]="t().liChartState"
-            [valueHeader]="t().liChartCount"
+            [sliceHeader]="c.sliceHeader"
+            [valueHeader]="c.valueHeader"
             [shareHeader]="t().liChartShare"
             [totalLabel]="t().liChartTotal"
             [otherLabel]="t().liChartOther"
           />
           <bx-stacked-bar-chart
-            [label]="t().liChartSteps"
+            [label]="c.barLabel"
             [categories]="c.repos"
             [categoryIcons]="c.icons"
             [series]="c.steps"
@@ -149,14 +210,14 @@ export const underDialog = (html: string): string =>
             [totalHeader]="t().liChartTotal"
           />
           <bx-sunburst-chart
-            [label]="t().liChartHours"
+            [label]="c.treeLabel"
             [data]="c.hours"
-            unit="h"
+            [unit]="c.treeUnit"
             [emptyText]="t().liChartEmpty"
             [tableLabel]="t().liChartTable"
             [legendLabel]="t().liChartLegend"
             [itemHeader]="t().liChartBranch"
-            [valueHeader]="t().liChartHoursHeader"
+            [valueHeader]="c.treeValueHeader"
             [shareHeader]="t().liChartShare"
             [totalLabel]="t().liChartTotal"
             [zoomOutLabel]="t().liChartBack"
@@ -423,6 +484,39 @@ export const underDialog = (html: string): string =>
   styles: `
     /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
     /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
+    .charts-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      margin-top: 8px;
+    }
+    .switch-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .switch-btn {
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 3px 10px;
+      min-height: 28px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--panel2);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .switch-btn[aria-pressed='true'] {
+      background: var(--accent);
+      color: var(--brand-fg);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .switch-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
     .charts {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -672,6 +766,9 @@ export class SummaryPanel {
   readonly runway = input<LiveIndexRunwayView | null>(null);
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   readonly repos = input<readonly RepoName[]>([]);
+  readonly areas = input<readonly { repo: string; id: string; title: string }[]>([]);
+  protected readonly chartMetric = signal<ChartMetric>('steps');
+  protected readonly chartBreakdown = signal<ChartBreakdown>('status');
   /** F-166-T13: records by state and steps per project by state, drawn after the two tables. */
   /** F-169-T10: the longest chain's hours and the kinds of gap it does not count yet, each in words. */
   readonly chain = input<{
@@ -691,6 +788,96 @@ export class SummaryPanel {
     steps: StackedBarSeries[];
     hours: SunburstNode | null;
   } | null>(null);
+
+  protected readonly activeCharts = computed(() => {
+    const base = this.charts();
+    if (!base) return null;
+    const t = this.t();
+    const metric = this.chartMetric();
+    const breakdown = this.chartBreakdown();
+    if (metric === 'steps' && breakdown === 'status') {
+      return {
+        ...base,
+        donutLabel: t.liChartRecords,
+        barLabel: t.liChartSteps,
+        sliceHeader: t.liChartState,
+        valueHeader: t.liChartCount,
+        treeLabel: t.liChartHours,
+        treeUnit: 'h',
+        treeValueHeader: t.liChartHoursHeader,
+      };
+    }
+    const nodes = this.nodes();
+    const repos = this.repos();
+    const areaList = this.areas();
+    const data = summaryCharts(nodes, { metric, breakdown });
+    const stateTone: Record<WorkGraphNodeState, ProjectChartTone> = {
+      available: 'info',
+      blocked: 'danger',
+      locked: 'warn',
+      done: 'ok',
+    };
+    const stateWord: Record<WorkGraphNodeState, string> = {
+      done: t.wgStateDone,
+      available: t.wgStateAvailable,
+      locked: t.wgStateLocked,
+      blocked: t.wgStateBlocked,
+    };
+    const catWord: Record<JobCategoryId, string> = {
+      feature: t.liChartCatFeature,
+      bug: t.liChartCatBug,
+      owner: t.liChartCatOwner,
+      other: t.liChartCatOther,
+    };
+    const macroWord: Record<MacroAreaId, string> = {
+      'ui-bricks': t.liChartMacroUi,
+      'ops-security': t.liChartMacroOps,
+      'domain-hardware': t.liChartMacroDomain,
+      'index-planning': t.liChartMacroIndex,
+      'agents-models': t.liChartMacroAgents,
+    };
+    const labelOf = (key: string): string =>
+      breakdown === 'status'
+        ? (stateWord[key as WorkGraphNodeState] ?? key)
+        : breakdown === 'category'
+          ? (catWord[key as JobCategoryId] ?? key)
+          : (macroWord[key as MacroAreaId] ?? key);
+    const toneOf = (key: string): ProjectChartTone | undefined =>
+      breakdown === 'status'
+        ? stateTone[key as WorkGraphNodeState]
+        : breakdown === 'category'
+          ? JOB_CATEGORY_TONE[key as JobCategoryId]
+          : MACRO_AREA_TONE[key as MacroAreaId];
+    const repoTones = projectChartTones(repos);
+    const tree = hoursLeftTree(
+      nodes,
+      {
+        solution: t.liChartSolution,
+        project: (id) => repoMark(repos, id).name,
+        area: (repo, id) => areaList.find((a) => a.repo === repo && a.id === id)?.title ?? id,
+        tone: (id) => repoTones.get(id),
+        macroArea: (id) => macroWord[id],
+      },
+      { metric, breakdown },
+    );
+    const breakdownWord =
+      breakdown === 'status' ? t.liChartByStatus : breakdown === 'category' ? t.liChartByCategory : t.liChartByArea;
+    const metricWord = metric === 'hours' ? t.liChartMetricHours : t.liChartMetricSteps;
+    return {
+      records: data.donut.map((d) => ({ label: labelOf(d.key), value: d.value, tone: toneOf(d.key) })),
+      repos: data.repos.map((id) => repoMark(repos, id).name),
+      icons: base.icons,
+      steps: data.bars.map((b) => ({ name: labelOf(b.key), values: b.values, tone: toneOf(b.key) })),
+      hours: tree,
+      donutLabel: `${metricWord} · ${breakdownWord}`,
+      barLabel: `${metricWord} · ${t.liChartRepo} · ${breakdownWord}`,
+      sliceHeader: breakdownWord,
+      valueHeader: metric === 'hours' ? t.liChartHoursHeader : t.liChartCount,
+      treeLabel: breakdown === 'area' ? t.liChartAreasTree : metric === 'hours' ? t.liChartHours : t.liChartStepsTree,
+      treeUnit: metric === 'hours' ? 'h' : '',
+      treeValueHeader: metric === 'hours' ? t.liChartHoursHeader : t.liChartCount,
+    };
+  });
 
   /** F-149-T06: merged PRs per week and project, from the coordinator's work_stats. */
   readonly merged = input<LiveIndexMergedView | null>(null);
