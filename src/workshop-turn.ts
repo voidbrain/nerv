@@ -3,7 +3,7 @@
  * named) or Blocked. Now is most urgent first: on the critical path, then the least slack (the hours a step can wait
  * before it delays the longest chain, work_graph's node.slack), then the steps without a slack, each tie in queue order.
  */
-import type { WorkGraphNode } from './live-index.ts';
+import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 
 export interface YourTurn {
   now: WorkGraphNode[];
@@ -17,7 +17,7 @@ export function yourTurn(nodes: readonly WorkGraphNode[], order: readonly string
   const urgency = (n: WorkGraphNode) => (n.onCriticalPath ? -1 : (n.slack ?? Infinity));
   const queue = (a: WorkGraphNode, b: WorkGraphNode) =>
     (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id);
-  const open = nodes.filter((n) => n.ownerKind && n.state !== 'done').sort(queue);
+  const open = nodes.filter((n) => isOwnersStep(n) && n.state !== 'done').sort(queue);
   return {
     now: open.filter((n) => n.state === 'available').sort((a, b) => urgency(a) - urgency(b) || queue(a, b)),
     waiting: open
