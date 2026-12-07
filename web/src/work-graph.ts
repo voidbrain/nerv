@@ -15,6 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { stepStateWord, stepStateWords, toVerify } from '../../src/step-state.ts';
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
 import {
@@ -71,7 +72,6 @@ import {
   repoMark,
   slackOf,
   startsAfter,
-  toVerify,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
 import {
@@ -3702,23 +3702,7 @@ export class WorkGraphView {
     return toVerify(n);
   }
   protected stateWord(state: WorkGraphNodeState): string {
-    const tr = this.t();
-    if (this.skin() === 'eva-skill-tree') {
-      return state === 'done'
-        ? tr.wgStateDoneEva
-        : state === 'available'
-          ? tr.wgStateAvailableEva
-          : state === 'blocked'
-            ? tr.wgStateBlockedEva
-            : tr.wgStateLockedEva;
-    }
-    return state === 'done'
-      ? tr.wgStateDone
-      : state === 'available'
-        ? tr.wgStateAvailable
-        : state === 'blocked'
-          ? tr.wgStateBlocked
-          : tr.wgStateLocked;
+    return stepStateWord(state, stepStateWords(this.t(), this.skin() === 'eva-skill-tree'));
   }
 
   /** The hours a card shows: actual when done, else what remains ("?" without an estimate). */
