@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 675 h agent + 25.75 h owner across 537 open steps of 83 features and 94 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 674.5 h agent + 25.75 h owner across 537 open steps of 83 features and 94 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -156,7 +156,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 16 h | `coordinator:F-038-T01`, `project-harness:F-130-T03`, `project-harness:F-129-T02` | [F-160-T03](#f-160-t03), [F-164-T12](#f-164-t12) | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 15.5 h | `coordinator:F-038-T01`, `project-harness:F-130-T03`, `project-harness:F-129-T02` | [F-160-T03](#f-160-t03), [F-164-T12](#f-164-t12) | 🤖 | — | — |
 
 💻 **→** Next: F-184-T01 — Inventory: every thing pages share, its one source and module, and every repeat (Implemented; verification pending).
 
@@ -171,14 +171,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-184-t01"></a>F-184-T01 — Inventory: every thing pages share, its one source and module, and every repeat | — | 0 h | 0 h | Implemented; verification pending | — | — | one-version | 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
-| 🟡 Medium | <a id="f-184-t02"></a>F-184-T02 — check:conventions keeps one version of each listed thing | — | 0 h | 2 h | Planned | — | [F-184-T04](#f-184-t04), [F-184-T05](#f-184-t05), [F-184-T07](#f-184-t07), [F-184-T09](#f-184-t09) | one-version | 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
+| 🟡 Medium | <a id="f-184-t06"></a>F-184-T06 — Summary reads the harness category and the coordinator's macro-areas | — | 0 h | 1.5 h | Planned | `coordinator:F-038-T01` | — | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
+| 🟡 Medium | <a id="f-184-t12"></a>F-184-T12 — Adopt 🦺 Harness 12.2.0: the search-before-proposing rule, the overlap and duplication reviews | — | 0 h | 3 h | Planned | `project-harness:F-130-T03`, `project-harness:F-129-T02` | [F-184-T02](#f-184-t02) | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
+| 🟡 Medium | <a id="f-184-t02"></a>F-184-T02 — docs/entities.json names each thing's file and the names that define it; check:conventions holds them | — | 0 h | 1.5 h | Planned | [F-184-T12](#f-184-t12) | [F-184-T04](#f-184-t04), [F-184-T05](#f-184-t05), [F-184-T07](#f-184-t07), [F-184-T09](#f-184-t09) | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239); [PR #1240](https://github.com/voidbrain/nerv/pull/1240) |
 | 🟢 Small | <a id="f-184-t04"></a>F-184-T04 — One owner-step test: every page calls isOwnersStep | — | 0 h | 1 h | Planned | [F-184-T02](#f-184-t02) | — | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
 | 🟡 Medium | <a id="f-184-t05"></a>F-184-T05 — One step state: one module and one set of words | — | 0 h | 3 h | Planned | [F-184-T02](#f-184-t02) | — | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
-| 🟡 Medium | <a id="f-184-t06"></a>F-184-T06 — Summary reads the harness category and the coordinator's macro-areas | — | 0 h | 1.5 h | Planned | `coordinator:F-038-T01` | — | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
 | 🟡 Medium | <a id="f-184-t07"></a>F-184-T07 — One draft store and one Commit bar for every owner change | — | 0 h | 4 h | Planned | [F-184-T02](#f-184-t02) | [F-160-T03](#f-160-t03), [F-164-T12](#f-164-t12) | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
 | 🟡 Medium | <a id="f-184-t09"></a>F-184-T09 — In progress, owner paste texts and running agents from one reader each | — | 0 h | 1.5 h | Planned | [F-184-T02](#f-184-t02) | — | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
-| 🟡 Medium | <a id="f-184-t12"></a>F-184-T12 — Adopt 🦺 Harness 12.2.0: the search-before-proposing rule, the overlap and duplication reviews | — | 0 h | 3 h | Planned | `project-harness:F-130-T03`, `project-harness:F-129-T02` | — | one-version | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) |
-| 🟣 Very large | **Total** | — | 0 h (0 of 9 steps recorded) | 16 h | 1 of 9 completed | | | | | |
+| 🟣 Very large | **Total** | — | 0 h (0 of 9 steps recorded) | 15.5 h | 1 of 9 completed | | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -195,7 +195,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-184-T01: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T02: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T03: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T04: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T05: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T06: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T07: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T09: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T12: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239). [#1236](https://github.com/voidbrain/nerv/pull/1236) |
+| PR / evidence | Steps: F-184-T01: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T02: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239); [PR #1240](https://github.com/voidbrain/nerv/pull/1240) · F-184-T03: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T04: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T05: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T06: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T07: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T09: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239) · F-184-T12: [PR #1236](https://github.com/voidbrain/nerv/pull/1236); [PR #1239](https://github.com/voidbrain/nerv/pull/1239). [#1236](https://github.com/voidbrain/nerv/pull/1236) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
