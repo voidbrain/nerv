@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 1 | 9 | 8 |
+| **This week** | 0 | 1 | 10 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 82 | 94 |
+| **Open** | 82 | 95 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 654 h agent + 25.75 h owner across 522 open steps of 82 features and 90 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 654 h agent + 25.75 h owner across 523 open steps of 82 features and 91 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2150,6 +2150,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-245-T01: [PR #1219](https://github.com/voidbrain/nerv/pull/1219). [#1219](https://github.com/voidbrain/nerv/pull/1219) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-253"></a>[🐞 B-253](#top)
+
+**CI flake: the combobox test measures the page before the content above it has loaded**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-253-T01 — The combobox test waits for a settled layout before it measures (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | test/combobox-popover.browser.mjs failed on NERV#1217's CI (2026-12-07): every element below the Misato picker read 257 px lower after the popup opened. The rects are document-relative, so content above the Models panel finished loading between the two reads; the popup itself moved nothing. Main was green on the same code. |
+| **Reproduce** | Run the combobox browser test under CI load, so that a panel above the Models panel renders after the first read. |
+| **Check** | B-253-T01: the test reads the rows below until two reads 300 ms apart agree before it opens the popup; a late panel no longer fails it, and a popup that pushes content down still does. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-253-t01"></a>B-253-T01 — The combobox test waits for a settled layout before it measures | — | 0 h | 0 h | Implemented; verification pending | [PR #1230](https://github.com/voidbrain/nerv/pull/1230) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-253.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-253-T01: [PR #1230](https://github.com/voidbrain/nerv/pull/1230). [#1230](https://github.com/voidbrain/nerv/pull/1230) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
