@@ -20,7 +20,14 @@ export interface ForecastSettings {
   queues: number;
   /** Agent hours one queue delivers per calendar day. */
   hoursPerDay: number;
+  /** F-170-T03: the night queue: agent hours it runs each night from 23:00, and on which model; null when off. */
+  night?: { hours: number; model: string } | null;
+  /** F-170-T03: the owner's own session days (YYYY-MM-DD) by step id: confirmed, never moved by the forecast. */
+  confirmed?: Readonly<Record<string, string>>;
 }
+
+/** F-170-T03: night runs start at 23:00 local time. */
+export const NIGHT_HOUR = 23;
 
 export interface Speed {
   /** Agent hours per day measured over the last 14 days (all queues together); null when nothing landed. */
@@ -38,7 +45,7 @@ export interface ForecastItem {
   areaRank: number | null;
   pinned: boolean;
   lane: 'agent' | 'owner';
-  /** 1-based queue for agent steps; 0 for the owner's sessions. */
+  /** 1-based queue for agent steps; 0 for the owner's sessions; -1 for the night queue. */
   queue: number;
   start: number;
   /** Landing with the median ratio, and with the 80th percentile. */
@@ -48,8 +55,24 @@ export interface ForecastItem {
   critical: boolean;
 }
 
+export interface ForecastSession {
+  day: string;
+  items: string[];
+  minutes: number;
+  /** Every step in it was placed by the owner. */
+  confirmed: boolean;
+}
+
+export interface ForecastNight {
+  day: string;
+  items: string[];
+  hours: number;
+}
+
 export interface Forecast {
   items: ForecastItem[];
+  sessions: ForecastSession[];
+  nights: ForecastNight[];
   /** The last landing (high end); null with nothing open. */
   last: number | null;
 }
@@ -89,16 +112,67 @@ function sessionAt(t: number): number {
   return d.getTime() >= t ? d.getTime() : d.getTime() + DAY;
 }
 
+/** 19:00 on a YYYY-MM-DD day, local time. */
+function sessionOn(day: string): number {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y!, m! - 1, d!, SESSION_HOUR).getTime();
+}
+
+/** When the night queue, free from `from`, finishes `hours` of work in nights of `perNight` hours from 23:00. */
+function nightRun(from: number, hours: number, perNight: number, used: Map<number, number>) {
+  let night = new Date(from);
+  night.setHours(NIGHT_HOUR, 0, 0, 0);
+  // Before 23:00, the night that began yesterday may still be running (03:00 is inside it).
+  if (night.getTime() > from && from < night.getTime() - DAY + perNight * 3_600_000)
+    night = new Date(night.getTime() - DAY);
+  else if (night.getTime() + perNight * 3_600_000 <= from) night = new Date(night.getTime() + DAY);
+  let left = hours;
+  let start = -1;
+  let end = night.getTime();
+  const nights: { at: number; hours: number }[] = [];
+  for (let guard = 0; guard < 400; guard++) {
+    const at = night.getTime();
+    const done = used.get(at) ?? 0;
+    const room = perNight - done;
+    if (room > 0) {
+      const begin = Math.max(at + done * 3_600_000, from);
+      const take = Math.min(room, left, (at + perNight * 3_600_000 - begin) / 3_600_000);
+      if (take > 0) {
+        if (start < 0) start = begin;
+        used.set(at, done + take);
+        nights.push({ at, hours: take });
+        left -= take;
+        end = begin + take * 3_600_000;
+      }
+    }
+    if (left <= 1e-9) break;
+    night = new Date(at + DAY);
+  }
+  return { start: start < 0 ? end : start, end, nights };
+}
+
+type Slot = {
+  start: number;
+  end: number;
+  queue: number;
+  atLeast: boolean;
+  session?: number;
+  nights?: { at: number; hours: number }[];
+};
+
 function schedule(
   open: readonly WorkGraphNode[],
   settings: ForecastSettings,
   ratio: number,
   now: number,
-): Map<string, { start: number; end: number; queue: number; atLeast: boolean }> {
-  const out = new Map<string, { start: number; end: number; queue: number; atLeast: boolean }>();
+): Map<string, Slot> {
+  const out = new Map<string, Slot>();
   const free = Array.from({ length: Math.max(1, settings.queues) }, () => ({ at: now, atLeast: false }));
   const sessionUsed = new Map<number, number>();
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
+  const nightUsed = new Map<number, number>();
+  let nightFree = now;
+  let nightAtLeast = false;
   for (const n of open) {
     let ready = now;
     let atLeast = false;
@@ -113,17 +187,39 @@ function schedule(
     const unknown = hours === null || n.estimateMissing;
     if (isOwner(n)) {
       const minutes = Math.max(1, Math.round((hours ?? 0) * 60));
-      let session = sessionAt(ready);
-      while ((sessionUsed.get(session) ?? 0) > 0 && (sessionUsed.get(session) ?? 0) + minutes > SESSION_MINUTES)
-        session += DAY;
+      const fixed = settings.confirmed?.[n.id];
+      let session = fixed ? sessionOn(fixed) : sessionAt(ready);
+      if (!fixed)
+        while ((sessionUsed.get(session) ?? 0) > 0 && (sessionUsed.get(session) ?? 0) + minutes > SESSION_MINUTES)
+          session += DAY;
       sessionUsed.set(session, (sessionUsed.get(session) ?? 0) + minutes);
-      out.set(n.id, { start: session, end: session + minutes * 60_000, queue: 0, atLeast: atLeast || unknown });
+      out.set(n.id, {
+        start: session,
+        end: session + minutes * 60_000,
+        queue: 0,
+        atLeast: atLeast || unknown,
+        session,
+      });
       continue;
     }
     let q = 0;
     for (let i = 1; i < free.length; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
     const start = Math.max(free[q]!.at, ready);
     const end = start + (hours ?? 0) * ratio * msPerHour;
+    const night = settings.night;
+    if (night && night.hours > 0) {
+      // The night queue takes the step only when it lands it sooner; it never takes the owner's steps.
+      const trial = new Map(nightUsed);
+      const run = nightRun(Math.max(nightFree, ready), (hours ?? 0) * ratio, night.hours, trial);
+      if (run.end < end) {
+        for (const [k, v] of trial) nightUsed.set(k, v);
+        const less: boolean = atLeast || unknown || nightAtLeast;
+        nightFree = run.end;
+        nightAtLeast = less;
+        out.set(n.id, { start: run.start, end: run.end, queue: -1, atLeast: less, nights: run.nights });
+        continue;
+      }
+    }
     const less = atLeast || unknown || free[q]!.atLeast;
     free[q] = { at: end, atLeast: less };
     out.set(n.id, { start, end, queue: q + 1, atLeast: less });
@@ -160,7 +256,30 @@ export function forecast(
       critical: n.onCriticalPath,
     };
   });
-  return { items, last: items.length ? Math.max(...items.map((i) => i.endHigh)) : null };
+  const sessions = new Map<number, ForecastSession>();
+  const nights = new Map<number, ForecastNight>();
+  for (const n of open) {
+    const l = low.get(n.id)!;
+    if (l.session !== undefined) {
+      const s = sessions.get(l.session) ?? { day: isoDay(l.session), items: [], minutes: 0, confirmed: true };
+      s.items.push(n.id);
+      s.minutes += Math.max(1, Math.round((hoursOf(n) ?? 0) * 60));
+      s.confirmed &&= !!settings.confirmed?.[n.id];
+      sessions.set(l.session, s);
+    }
+    for (const part of l.nights ?? []) {
+      const night = nights.get(part.at) ?? { day: isoDay(part.at), items: [], hours: 0 };
+      night.items.push(n.id);
+      night.hours = Math.round((night.hours + part.hours) * 10) / 10;
+      nights.set(part.at, night);
+    }
+  }
+  return {
+    items,
+    sessions: [...sessions.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s),
+    nights: [...nights.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n),
+    last: items.length ? Math.max(...items.map((i) => i.endHigh)) : null,
+  };
 }
 
 /** A local calendar day as YYYY-MM-DD (the Gantt's day cells). */
