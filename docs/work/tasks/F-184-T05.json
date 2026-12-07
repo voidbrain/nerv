@@ -11,9 +11,7 @@
     "One i18n set for the words; Kanban columns, the List, search hits, recap, Summary and the agenda read it; the coordinator's owner-view states stay the coordinator's",
     "Same tests pass unchanged; a join test compares the words on the Graph, the List and search for one invented step"
   ],
-  "dependsOn": [
-    "F-184-T02"
-  ],
+  "dependsOn": [],
   "resources": [
     "src/**",
     "web/src/**",
