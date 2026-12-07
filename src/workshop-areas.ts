@@ -125,3 +125,31 @@ export function pickAreas(current: readonly string[], ref: string, add: boolean)
   if (add) return current.includes(ref) ? current.filter((r) => r !== ref) : [...current, ref];
   return current.length === 1 && current[0] === ref ? [] : [ref];
 }
+
+/** Counts open steps in the current view per area ("repo:area"); null when the view is not subsetted. */
+export function areaHereCounts<T extends { repo: string; area: string; state: string; ownerKind?: string | null }>(
+  nodes: readonly T[],
+  opts: { todo: boolean; found: ReadonlySet<string> | null; matches: (node: T, found: ReadonlySet<string>) => boolean },
+): Map<string, number> | null {
+  if (!opts.todo && !opts.found) return null;
+  const counts = new Map<string, number>();
+  for (const n of nodes) {
+    if (n.state === 'done') continue;
+    if (opts.todo && !n.ownerKind) continue;
+    if (opts.found && !opts.matches(n, opts.found)) continue;
+    const ref = `${n.repo}:${n.area}`;
+    counts.set(ref, (counts.get(ref) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Splits areas into active (open > 0) and finished (open === 0), keeping rank order in both groups. */
+export function splitFinishedAreas(areas: readonly WorkshopArea[]): {
+  active: WorkshopArea[];
+  finished: WorkshopArea[];
+} {
+  const active: WorkshopArea[] = [];
+  const finished: WorkshopArea[] = [];
+  for (const a of areas) (a.open > 0 ? active : finished).push(a);
+  return { active, finished };
+}

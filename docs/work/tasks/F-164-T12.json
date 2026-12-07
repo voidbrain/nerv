@@ -14,10 +14,13 @@
     "Owner 2026-12-05: \"(clear instructions at batch end?)\", read both ways: at batch end the queue writes a short report (what landed with PRs, what failed, what waits on the owner, the next batch's list), and the next batch starts in a fresh agent context with only a short brief (its 10 steps and the rules), never the previous batch's conversation",
     "Owner 2026-12-06 in chat, after asking that every agent batch end with a closing sweep: \"also in nerv queues flows?\": every NERV queue (and night run) ends its batch with a closing sweep step that NERV adds on its own: each step the batch implemented closes when its acceptance is automated and its PR merged on green CI (the PR and the CI run as evidence, its test not flaky in CI history); a step that needs a live, visual or owner check stays To verify with the reason; the batch report lists both",
     "Owner 2026-12-07 on the Timeline: \"when i change queues numbers and save, what happens? will agents consider this, start new agent on queues adding, stops when finished?\": the Timeline's Queues in parallel and this step's N queues are one setting. Until this step it is a what-if on one device only. With it, saving a higher number adds a queue, which starts an agent when it has a ready batch; a queue stops its agent when its batch ends and nothing is ready, and a lower number drains the extra queue after its current step. Starting agents spends usage, so the owner confirms this behaviour before it is built (decision in this step)",
-    "Owner 2026-12-07 in chat, decision (\"Do you want queues … yes.\"): queues start and stop agents on their own, as above. Errors, quotas and agents that cannot start are F-164-T92; Stop and Pause are F-164-T93; the agents panel in the header is F-174-T07"
+    "Owner 2026-12-07 in chat, decision (\"Do you want queues … yes.\"): queues start and stop agents on their own, as above. Errors, quotas and agents that cannot start are F-164-T92; Stop and Pause are F-164-T93; the agents panel in the header is F-174-T07",
+    "2026-12-07 (owner \"approve all\" on docs/entities.json): this step is the one queue model: one src module owns the queues, their closed batches, assignment and run state, and the Timeline, river, side column, agents panel and nights read it; assignment writes the 🦺 Harness runner field (F-113), never a NERV-only copy. F-164-T63, F-164-T81, F-170-T11, F-170-T13, F-170-T15, F-126-T13 and F-173-T06 build on it. Its re-plan is shown to the owner before code (a material change of F-164's plan)",
+    "Owner 2026-12-07 (\"ok\"): agents read their batch from NERV (CLI or MCP) and write progress and owner questions back, as the 2026-12-02 decision says (queue contents in git through the coordinator's order files, progress in NERV's SQLite, holders in the 🦺 Harness claims branch); rules stay in each repository's AGENTS.md, not in the queue; the hand-edited ~/nerv-nights queue files (antigravity-queue.md today) are retired"
   ],
   "dependsOn": [
-    "F-164-T04"
+    "F-164-T04",
+    "F-184-T07"
   ],
   "resources": [
     "src/**",
