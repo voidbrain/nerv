@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-248-T01",
+  "parent": "B-248",
+  "title": "The combobox test waits for a settled layout before it measures",
+  "goal": "A late panel above the Models panel no longer fails the combobox browser test",
+  "status": "implemented",
+  "acceptance": [
+    "test/combobox-popover.browser.mjs reads the rows below the Misato picker until two reads 300 ms apart agree, then opens the popup and compares",
+    "A popup that pushes the rows down still fails the check (shown by a temporary in-flow popup during the change)",
+    "2026-12-07, implemented: the test reads the rows below until two reads 300 ms apart agree (up to 20 tries), then opens the popup; it passes locally, and with the popup made in-flow for the check it fails with \"opening the popup moves nothing below it\". A flake has no failing run to commit first; that in-flow check stands in for it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/combobox-popover.browser.mjs"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0
+  },
+  "prs": []
+}
