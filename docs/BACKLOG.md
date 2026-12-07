@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 1 | 11 | 8 |
+| **This week** | 1 | 1 | 11 | 8 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 82 | 96 |
+| **Open** | 83 | 96 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 656.5 h agent + 25.75 h owner across 526 open steps of 82 features and 92 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 670.5 h agent + 25.75 h owner across 534 open steps of 83 features and 92 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -150,6 +150,59 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-184"></a>[✨ F-184](#top)
+
+**One version of each thing: an inventory of what pages share, a merge plan and a check that keeps it so**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 16 h | `coordinator:F-038-T01`, `project-harness:F-130-T03`, `project-harness:F-129-T02` | [F-160-T03](#f-160-t03), [F-164-T12](#f-164-t12) | 🤖 | — | — |
+
+💻 **→** Next: F-184-T01 — Inventory: every thing pages share, its one source and module, and every repeat (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-07 in chat: "just dont repeat what already done. for instance i see many versions of tasks … solid and dry are in the code from beginning. are we shifting? do the inventory if this help avoiding in future". A step is drawn as a card in several places (graph card, Your turn, Timeline, Gantt, calendar, river to come), drafts are built three times (positions, order, Gap review), and a proposed split of F-164-T12 repeated F-164-T63, F-164-T81 and F-173-T06. Owner on the cards: "gannt just a small bar is ok, you turn was manually improved but can be same as graph. timeline probably deserves its small blocks". |
+| **Reproduce** | Compare the step cards of the Workshop graph, Your turn, the Timeline and the calendar; compare the positions draft, the order draft and Gap review's drafts. |
+| **Check** | `F-184-T01` lists every shared thing (steps and records, cards, drafts, queues, batches, areas, macro-areas, job type, status, procedures, search, runner, category) with its one source, its one module and every page using it, and marks each repeat, and records it in `docs/entities.json` (data; prose only in Markdown, owner 2026-12-07: "registry page or json? should md just for prose?"); `F-184-T02` makes `check:conventions` fail when a page defines its own version of a listed thing; `F-184-T03` is your OK on the merge plan, whose steps are then recorded. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Who | PRs |
+|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-184-t01"></a>F-184-T01 — Inventory: every thing pages share, its one source and module, and every repeat | — | 0 h | 0 h | Implemented; verification pending | — | — | 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+| 🟡 Medium | <a id="f-184-t02"></a>F-184-T02 — check:conventions keeps one version of each listed thing | — | 0 h | 2 h | Planned | — | [F-184-T04](#f-184-t04), [F-184-T05](#f-184-t05), [F-184-T07](#f-184-t07), [F-184-T09](#f-184-t09) | 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+| 🟢 Small | <a id="f-184-t04"></a>F-184-T04 — One owner-step test: every page calls isOwnersStep | — | 0 h | 1 h | Planned | [F-184-T02](#f-184-t02) | — | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+| 🟡 Medium | <a id="f-184-t05"></a>F-184-T05 — One step state: one module and one set of words | — | 0 h | 3 h | Planned | [F-184-T02](#f-184-t02) | — | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+| 🟡 Medium | <a id="f-184-t06"></a>F-184-T06 — Summary reads the harness category and the coordinator's macro-areas | — | 0 h | 1.5 h | Planned | `coordinator:F-038-T01` | — | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+| 🟡 Medium | <a id="f-184-t07"></a>F-184-T07 — One draft store and one Commit bar for every owner change | — | 0 h | 4 h | Planned | [F-184-T02](#f-184-t02) | [F-160-T03](#f-160-t03), [F-164-T12](#f-164-t12) | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+| 🟡 Medium | <a id="f-184-t09"></a>F-184-T09 — In progress, owner paste texts and running agents from one reader each | — | 0 h | 1.5 h | Planned | [F-184-T02](#f-184-t02) | — | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+| 🟡 Medium | <a id="f-184-t12"></a>F-184-T12 — Adopt 🦺 Harness 12.2.0: the search-before-proposing rule, the overlap and duplication reviews | — | 0 h | 3 h | Planned | `project-harness:F-130-T03`, `project-harness:F-129-T02` | — | ⏳ 🤖 | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+| 🟣 Very large | **Total** | — | 0 h (0 of 9 steps recorded) | 16 h | 1 of 9 completed | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-184-t03"></a>F-184-T03 — Owner: OK the merge plan of F-184-T01 | — | 0 h | Verified | [PR #1236](https://github.com/voidbrain/nerv/pull/1236) |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-184.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-184-T01: [PR #1236](https://github.com/voidbrain/nerv/pull/1236) · F-184-T02: [PR #1236](https://github.com/voidbrain/nerv/pull/1236) · F-184-T03: [PR #1236](https://github.com/voidbrain/nerv/pull/1236) · F-184-T04: [PR #1236](https://github.com/voidbrain/nerv/pull/1236) · F-184-T05: [PR #1236](https://github.com/voidbrain/nerv/pull/1236) · F-184-T06: [PR #1236](https://github.com/voidbrain/nerv/pull/1236) · F-184-T07: [PR #1236](https://github.com/voidbrain/nerv/pull/1236) · F-184-T09: [PR #1236](https://github.com/voidbrain/nerv/pull/1236) · F-184-T12: [PR #1236](https://github.com/voidbrain/nerv/pull/1236). [#1236](https://github.com/voidbrain/nerv/pull/1236) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
 ### <a id="f-137"></a>[✨ F-137](#top)
 
 **Retention per table and a "forget" that says when the backups lose the data**
@@ -1020,10 +1073,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-170-t05"></a>F-170-T05 — Owner: use the forecast for a week | — | 0 h | 0.5 h owner | Planned | [F-170-T03](#f-170-t03), [F-170-T04](#f-170-t04) | — | workshop-and-planning | ⏳ 🤖 | [PR #940](https://github.com/voidbrain/nerv/pull/940) plan |
 | 🟡 Medium | <a id="f-170-t09"></a>F-170-T09 — Timeline: provider what-if, goal markers, project scope, side column | 2.5 h | 0 h | 2.5 h | Planned | [F-170-T02](#f-170-t02) | — | workshop-and-planning | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-170-t10"></a>F-170-T10 — Calendar: copy-paste steps per session, steps in and out of nights, Not scheduled filter, shared store | 3 h | 0 h | 3 h | Planned | [F-170-T03](#f-170-t03) | — | workshop-and-planning | ⏳ 🤖 | — |
-| 🟡 Medium | <a id="f-170-t11"></a>F-170-T11 — Timeline: the Gantt v2 rows, labels, area colours and Batches rows | 3 h | 0 h | 3 h | Planned | `bricks:F-029-T06` | [F-170-T12](#f-170-t12), [F-170-T13](#f-170-t13), [F-170-T18](#f-170-t18) | workshop-and-planning | ⏳ 🤖 | [PR #1225](https://github.com/voidbrain/nerv/pull/1225) |
+| 🟡 Medium | <a id="f-170-t11"></a>F-170-T11 — Timeline: the Gantt v2 rows, labels, area colours and Batches rows | 3 h | 0 h | 3 h | Planned | `bricks:F-029-T06`, [F-164-T12](#f-164-t12) | [F-170-T12](#f-170-t12), [F-170-T13](#f-170-t13), [F-170-T18](#f-170-t18) | workshop-and-planning | ⏳ 🤖 | [PR #1225](https://github.com/voidbrain/nerv/pull/1225) |
 | 🟡 Medium | <a id="f-170-t12"></a>F-170-T12 — Timeline: start times within the day and the Day view | 2 h | 0 h | 2 h | Planned | [F-170-T11](#f-170-t11) | — | workshop-and-planning | ⏳ 🤖 | [PR #1225](https://github.com/voidbrain/nerv/pull/1225) |
 | 🟡 Medium | <a id="f-170-t13"></a>F-170-T13 — Timeline: drag steps, areas and batches into a draft order, then Confirm | 4 h | 0 h | 4 h | Planned | [F-170-T11](#f-170-t11), [F-164-T12](#f-164-t12) | — | workshop-and-planning | ⏳ 🤖 | [PR #1225](https://github.com/voidbrain/nerv/pull/1225) |
-| 🟡 Medium | <a id="f-170-t15"></a>F-170-T15 — Night runs v2: a model from the list, start and end, several night queues, visible slots, picking steps | 4 h | 0 h | 4 h | Planned | [F-170-T14](#f-170-t14) | — | workshop-and-planning | ⏳ 🤖 | [PR #1226](https://github.com/voidbrain/nerv/pull/1226) |
+| 🟡 Medium | <a id="f-170-t15"></a>F-170-T15 — Night runs v2: a model from the list, start and end, several night queues, visible slots, picking steps | 4 h | 0 h | 4 h | Planned | [F-170-T14](#f-170-t14), [F-164-T12](#f-164-t12) | — | workshop-and-planning | ⏳ 🤖 | [PR #1226](https://github.com/voidbrain/nerv/pull/1226) |
 | 🟡 Medium | <a id="f-170-t16"></a>F-170-T16 — Calendar cards: project, title, duration, description, more on click | 2 h | 0 h | 2 h | Planned | [F-170-T14](#f-170-t14), `bricks:F-029-T08` | — | workshop-and-planning | ⏳ 🤖 | [PR #1226](https://github.com/voidbrain/nerv/pull/1226); [PR #1229](https://github.com/voidbrain/nerv/pull/1229) |
 | 🟡 Medium | <a id="f-170-t17"></a>F-170-T17 — Your turn and the calendar: one list of your steps, each with its session | 2.5 h | 0 h | 2.5 h | Planned | [F-170-T14](#f-170-t14) | — | workshop-and-planning | ⏳ 🤖 | [PR #1226](https://github.com/voidbrain/nerv/pull/1226) |
 | 🟡 Medium | <a id="f-170-t18"></a>F-170-T18 — Timeline: say what sets the last landing, and fit the chosen window to the page | 2 h | 0 h | 2 h | Planned | [F-170-T11](#f-170-t11) | — | workshop-and-planning | ⏳ 🤖 | [PR #1225](https://github.com/voidbrain/nerv/pull/1225) |
@@ -1060,7 +1113,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 151.75 h agent + 0.75 h owner | [B-203-T01](#b-203-t01), [F-170-T02](#f-170-t02), [B-210-T01](#b-210-t01), `coordinator:F-033-T30`, `coordinator:F-032-T01`, `coordinator:F-032-T04`, `coordinator:F-035-T06`, `coordinator:F-035-T08`, `coordinator:F-035-T07`, `coordinator:F-033-T13`, `coordinator:F-033-T08`, `coordinator:F-033-T11`, `coordinator:F-033-T12`, `bricks:F-006-T09`, `bricks:F-018-T03`, `coordinator:F-033-T28`, `coordinator:F-033-T15` | [F-170-T13](#f-170-t13), [F-174-T07](#f-174-t07), [F-181-T01](#f-181-t01) | 🤖 | — | 🤔 |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 151.75 h agent + 0.75 h owner | [F-184-T07](#f-184-t07), [B-203-T01](#b-203-t01), [F-170-T02](#f-170-t02), [B-210-T01](#b-210-t01), `coordinator:F-033-T30`, `coordinator:F-032-T01`, `coordinator:F-032-T04`, `coordinator:F-035-T06`, `coordinator:F-035-T08`, `coordinator:F-035-T07`, `coordinator:F-033-T13`, `coordinator:F-033-T08`, `coordinator:F-033-T11`, `coordinator:F-033-T12`, `bricks:F-006-T09`, `bricks:F-018-T03`, `coordinator:F-033-T28`, `coordinator:F-033-T15` | [F-126-T13](#f-126-t13), [F-170-T11](#f-170-t11), [F-170-T13](#f-170-t13), [F-170-T15](#f-170-t15), [F-173-T06](#f-173-t06), [F-174-T07](#f-174-t07), [F-181-T01](#f-181-t01) | 🤖 | — | 🤔 |
 
 💻 **→** Next: F-164-T03 (data from the coordinator and the harness).
 
@@ -1137,7 +1190,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-164-t10"></a>F-164-T10 — Step panel with the linked Markdown rendered inside NERV | 2.5 h | 0 h | 2.5 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09), [F-164-T11](#f-164-t11), [F-164-T14](#f-164-t14) | workshop-and-planning | ⏳ 🤖 | [PR #998](https://github.com/voidbrain/nerv/pull/998) recorded |
 | 🟢 Small | <a id="f-164-t14"></a>F-164-T14 — Task panel reads the record of any repository through the live index's record&#95;document | 1 h | 0 h | 1 h | Implemented; verification pending | [F-164-T10](#f-164-t10) | — | workshop-and-planning | 🤖 | — |
 | 🟡 Medium | <a id="f-164-t11"></a>F-164-T11 — Proposals in the panel: Accept, Decline, Inspect more | 4 h | 0 h | 4 h | Planned | [F-164-T10](#f-164-t10) | [F-164-T09](#f-164-t09) | workshop-and-planning | ⏳ 🤖 | [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03 |
-| 🟡 Medium | <a id="f-164-t12"></a>F-164-T12 — Assignment, parallel queues, Parked and "I'm on it" | 4 h | 0 h | 4 h | Planned | [F-164-T04](#f-164-t04) | [F-164-T09](#f-164-t09), [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92), [F-164-T93](#f-164-t93), [F-170-T13](#f-170-t13), [F-181-T01](#f-181-t01) | workshop-and-planning | ⏳ 🤖 | [PR #1065](https://github.com/voidbrain/nerv/pull/1065) closed batches (owner) |
+| 🟡 Medium | <a id="f-164-t12"></a>F-164-T12 — Assignment, parallel queues, Parked and "I'm on it" | 4 h | 0 h | 4 h | Planned | [F-164-T04](#f-164-t04), [F-184-T07](#f-184-t07) | [F-126-T13](#f-126-t13), [F-164-T09](#f-164-t09), [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92), [F-164-T93](#f-164-t93), [F-170-T11](#f-170-t11), [F-170-T13](#f-170-t13), [F-170-T15](#f-170-t15), [F-173-T06](#f-173-t06), [F-181-T01](#f-181-t01) | workshop-and-planning | ⏳ 🤖 | [PR #1065](https://github.com/voidbrain/nerv/pull/1065) closed batches (owner) |
 | 🔴 Large | <a id="f-164-t13"></a>F-164-T13 — Bulk edit a selection, lasso selection and Shift-click ranges on the graph | 4.5 h | 0 h | 4.5 h | Planned | [F-164-T04](#f-164-t04) | — | workshop-and-planning | ⏳ 🤖 | [PR #996](https://github.com/voidbrain/nerv/pull/996) recorded; [PR #1024](https://github.com/voidbrain/nerv/pull/1024) area multi-pick recorded |
 | 🟢 Small | <a id="f-164-t22"></a>F-164-T22 — An icon per category on every card and list row | 1 h | 0 h | 1 h | Planned | [F-164-T03](#f-164-t03) | [F-164-T09](#f-164-t09), [F-164-T60](#f-164-t60), [F-164-T80](#f-164-t80) | workshop-and-planning | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-164-t09"></a>F-164-T09 — Owner: Workshop v2 check on the Mac and the phone | — | 0 h | 0.5 h owner | Planned | [F-164-T04](#f-164-t04), [F-164-T05](#f-164-t05), [F-164-T06](#f-164-t06), [F-164-T07](#f-164-t07), [F-164-T10](#f-164-t10), [F-164-T11](#f-164-t11), [F-164-T12](#f-164-t12), [F-164-T17](#f-164-t17), [F-164-T18](#f-164-t18), [F-164-T19](#f-164-t19), [F-164-T20](#f-164-t20), [F-164-T21](#f-164-t21), [F-164-T22](#f-164-t22) | — | workshop-and-planning | ⏳ 🤖 | [PR #925](https://github.com/voidbrain/nerv/pull/925) plan |
@@ -1246,7 +1299,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 56 h agent + 1.25 h owner | [F-174-T07](#f-174-t07), `bricks:F-022-T02` | [B-147-T01](#b-147-t01), [F-131-T02](#f-131-t02) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 54 h agent + 1.25 h owner | [F-174-T07](#f-174-t07), `bricks:F-022-T02` | [B-147-T01](#b-147-t01), [F-131-T02](#f-131-t02) | 🤖 | — | — |
 
 💻 **→** Next: F-130-T02 — Health section in Angular (Implemented; verification pending).
 
@@ -1271,7 +1324,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-130-t11"></a>F-130-T11 — Bases map, chronicle and Lilith | 4 h | 0 h | 4 h | Planned | — | [F-130-T13](#f-130-t13) | old-dashboard-migration | 🤖 | — |
 | 🟡 Medium | <a id="f-130-t12"></a>F-130-T12 — Header chrome and demo mode | 3.5 h | 0 h | 3.5 h | Planned | — | [F-130-T13](#f-130-t13), [F-130-T16](#f-130-t16) | old-dashboard-migration | 🤖 | — |
 | 🟡 Medium | <a id="f-130-t17"></a>F-130-T17 — Reminders and inbox as workspace components | 2 h | 0 h | 2 h | Planned | — | [F-130-T13](#f-130-t13) | old-dashboard-migration | 🤖 | [PR #776](https://github.com/voidbrain/nerv/pull/776) |
-| 🟡 Medium | <a id="f-130-t21"></a>F-130-T21 — Swap NERV's work graph for bricks' bx-work-graph | 2 h | 0 h | 2 h | Planned | — | — | old-dashboard-migration | 🤖 | [PR #955](https://github.com/voidbrain/nerv/pull/955) planned in |
 | 🟡 Medium | <a id="f-130-t07"></a>F-130-T07 — Sephirot sortie flow, MAGI and timeline | 4 h | 0 h | 4 h | Planned | [F-130-T06](#f-130-t06) | [B-147-T01](#b-147-t01), [F-130-T13](#f-130-t13) | old-dashboard-migration | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-130-t16"></a>F-130-T16 — Simple view: chat, essentials and a link to the full dashboard | 3 h | 0 h | 3 h | Planned | [F-130-T02](#f-130-t02), [F-130-T04](#f-130-t04), [F-130-T05](#f-130-t05), [F-130-T08](#f-130-t08), [F-130-T12](#f-130-t12) | [F-130-T13](#f-130-t13), [F-131-T02](#f-131-t02) | old-dashboard-migration | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-130-t19"></a>F-130-T19 — Chat surface cards from bricks' bx-surface; retire NERV's surface catalogue and renderer | 3 h | 0 h | 3 h | Planned | [F-130-T08](#f-130-t08) | [F-130-T13](#f-130-t13) | old-dashboard-migration | ⏳ 🤖 | [PR #802](https://github.com/voidbrain/nerv/pull/802) planning |
@@ -1279,15 +1331,16 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-130-t14"></a>F-130-T14 — Owner: check the full dashboard and the simple view on the Mac and the installed phone app | 0 h | 0 h | 0 h agent + 1.25 h owner | Planned | [F-130-T13](#f-130-t13) | — | old-dashboard-migration | ⏳ 🧑‍🔧 | — |
 | 🟡 Medium | <a id="f-130-t20"></a>F-130-T20 — Swap the workspace panel, combobox and sortable list for their bricks components | 3 h | 0 h | 3 h | Planned | `bricks:F-022-T02` | — | old-dashboard-migration | ⏳ 🤖 | [PR #919](https://github.com/voidbrain/nerv/pull/919) recorded in; [PR #1005](https://github.com/voidbrain/nerv/pull/1005) waits on bricks:F-022 |
 | 🟡 Medium | <a id="f-130-t22"></a>F-130-T22 — Home, Dashboard, Workshop and Coding fit the window: the page never scrolls, panels scroll inside | 3 h | 0 h | 3 h | Planned | [F-174-T07](#f-174-t07) | — | old-dashboard-migration | ⏳ 🤖 | [PR #1045](https://github.com/voidbrain/nerv/pull/1045) recorded |
-| 🟣 Very large | **Total** | 65.5 h | 6 h (3 of 22 steps recorded) | 56 h agent + 1.25 h owner | 3 of 22 completed | | | | | |
+| 🟣 Very large | **Total** | 65.5 h | 6 h (3 of 22 steps recorded) | 54 h agent + 1.25 h owner | 4 of 22 completed | | | | | |
 
-<details><summary>Done steps (3)</summary>
+<details><summary>Done steps (4)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
 | — | <a id="f-130-t01"></a>F-130-T01 — Workspace dashboard shell and live data service | 4 h | 4 h (stated) | Completed | [PR #777](https://github.com/voidbrain/nerv/pull/777) |
 | — | <a id="f-130-t15"></a>F-130-T15 — Inventory the simple workspace page (Nodo) in web/src | 0.5 h | 0.5 h (stated) | Completed | [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #776](https://github.com/voidbrain/nerv/pull/776) |
 | — | <a id="f-130-t18"></a>F-130-T18 — Upgrade NERV's Angular 22.2.6 → 22.3+ and consume @voidbrain/bricks | 2 h | 0 h | Completed | [PR #779](https://github.com/voidbrain/nerv/pull/779) planned in the reconciliation; [PR #919](https://github.com/voidbrain/nerv/pull/919) Angular 22.3.2, bricks 0.6.0, bx-stat |
+| — | <a id="f-130-t21"></a>F-130-T21 — Swap NERV's work graph for bricks' bx-work-graph | 2 h | 0 h | Completed | [PR #955](https://github.com/voidbrain/nerv/pull/955) planned in |
 
 </details>
 
@@ -6540,7 +6593,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.5 h | [F-147-T01](#f-147-t01), [F-150-T01](#f-150-t01), `coordinator:F-026-T03`, `bricks:F-017-T05`, `coordinator:F-026-T05` | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.5 h | [F-147-T01](#f-147-t01), [F-150-T01](#f-150-t01), [F-184-T07](#f-184-t07), `coordinator:F-026-T03`, `bricks:F-017-T05`, `coordinator:F-026-T05` | — | 🤖 | — | — |
 
 💻 **→** Next: F-160-T01 — Read the work graph from the coordinator's index, across the API and the service (Implemented; verification pending).
 
@@ -6557,7 +6610,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-160-t01"></a>F-160-T01 — Read the work graph from the coordinator's index, across the API and the service | 2 h | 0 h | 0 h | Implemented; verification pending | `coordinator:F-026-T03`, [F-147-T01](#f-147-t01) | [F-160-T02](#f-160-t02) | backlog-integration | [PR #886](https://github.com/voidbrain/nerv/pull/886) plan; [PR #901](https://github.com/voidbrain/nerv/pull/901) |
 | 🟢 Small | <a id="f-160-t02"></a>F-160-T02 — The plain graph on the Work across projects card | 2.5 h | 0 h | 0 h | Implemented; verification pending | [F-160-T01](#f-160-t01), `bricks:F-017-T05` | [F-160-T03](#f-160-t03), [F-160-T04](#f-160-t04) | backlog-integration | [PR #886](https://github.com/voidbrain/nerv/pull/886) plan; [PR #901](https://github.com/voidbrain/nerv/pull/901) |
 | 🟢 Small | <a id="f-160-t04"></a>F-160-T04 — Eva skill tree skin: finishing a step unlocks what depends on it | 3 h | 0 h | 0 h | Implemented; verification pending | [F-160-T02](#f-160-t02) | [F-160-T05](#f-160-t05) | backlog-integration | [PR #886](https://github.com/voidbrain/nerv/pull/886) plan; [PR #901](https://github.com/voidbrain/nerv/pull/901) |
-| 🟡 Medium | <a id="f-160-t03"></a>F-160-T03 — In-lane drag sends the reorder by the one write path, refusals shown | 2 h | 0 h | 2 h | Planned | [F-160-T02](#f-160-t02), [F-150-T01](#f-150-t01), `bricks:F-017-T05`, `coordinator:F-026-T05` | [F-160-T05](#f-160-t05) | backlog-integration | [PR #886](https://github.com/voidbrain/nerv/pull/886) plan |
+| 🟡 Medium | <a id="f-160-t03"></a>F-160-T03 — In-lane drag sends the reorder by the one write path, refusals shown | 2 h | 0 h | 2 h | Planned | [F-160-T02](#f-160-t02), [F-150-T01](#f-150-t01), `bricks:F-017-T05`, `coordinator:F-026-T05`, [F-184-T07](#f-184-t07) | [F-160-T05](#f-160-t05) | backlog-integration | [PR #886](https://github.com/voidbrain/nerv/pull/886) plan |
 | 🟢 Small | <a id="f-160-t05"></a>F-160-T05 — Agent check: look at the graph and try one drag | 0.5 h | 0 h | 0.5 h | Planned | [F-160-T03](#f-160-t03), [F-160-T04](#f-160-t04) | — | backlog-integration | [PR #886](https://github.com/voidbrain/nerv/pull/886) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
 | 🟡 Medium | **Total** | 10 h | 0 h (0 of 5 steps recorded) | 2.5 h | 0 of 5 completed | | | | |
 
@@ -6998,7 +7051,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 10.75 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 10.75 h agent + 0.25 h owner | [F-164-T12](#f-164-t12) | — | 🤖 | — | — |
 
 💻 **→** Next: F-126-T04 (switch to inkling-2-mini and qwen3-coder:30b), then the real-work packs and one test night (F-126-T10 to T13). Owner decided 2026-12-03: "inkling + qwen3-coder".
 
@@ -7023,7 +7076,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-126-t10"></a>F-126-T10 — Real-work packs for local models: docs and records, review, small coding fixes, planning, tool use | 3 h | 0 h | 3 h | Planned | [F-126-T04](#f-126-t04) | [F-126-T11](#f-126-t11) | models-and-pilots | ⏳ 🤖 | [PR #984](https://github.com/voidbrain/nerv/pull/984) Owner decision and plan |
 | 🟢 Small | <a id="f-126-t11"></a>F-126-T11 — Night: inkling-2-mini and qwen3-coder:30b on the four real-work packs | 0.5 h | 0 h | 0.5 h | Planned | [F-126-T10](#f-126-t10) | [F-126-T12](#f-126-t12) | models-and-pilots | ⏳ 🤖 | [PR #984](https://github.com/voidbrain/nerv/pull/984) Owner decision and plan |
 | 🟢 Small | <a id="f-126-t12"></a>F-126-T12 — From 2026-12-08: recheck for a Qwen 4 build that fits Neo Tokyo-3, then a night run | 1 h | 0 h | 1 h | Planned | [F-126-T11](#f-126-t11) | [F-126-T13](#f-126-t13) | models-and-pilots | ⏳ 🤖 | [PR #1032](https://github.com/voidbrain/nerv/pull/1032) recorded; [PR #1033](https://github.com/voidbrain/nerv/pull/1033) sizes (closed, folded into #1034); [PR #1034](https://github.com/voidbrain/nerv/pull/1034) sizes corrected; wait until 2026-12-08 |
-| 🟢 Small | <a id="f-126-t13"></a>F-126-T13 — First real-work night: local models take queued steps of the kinds they passed | 1 h | 0 h | 1 h | Planned | [F-126-T12](#f-126-t12) | — | models-and-pilots | ⏳ 🤖 | [PR #984](https://github.com/voidbrain/nerv/pull/984) Owner decision and plan |
+| 🟢 Small | <a id="f-126-t13"></a>F-126-T13 — First real-work night: local models take queued steps of the kinds they passed | 1 h | 0 h | 1 h | Planned | [F-126-T12](#f-126-t12), [F-164-T12](#f-164-t12) | — | models-and-pilots | ⏳ 🤖 | [PR #984](https://github.com/voidbrain/nerv/pull/984) Owner decision and plan |
 | 🟣 Very large | **Total** | 13.75 h (12 of 13 steps) | 0 h (0 of 13 steps recorded) | 10.75 h agent + 0.25 h owner | 1 of 13 completed | | | | | |
 
 <details><summary>Done steps (1)</summary>
@@ -7270,7 +7323,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 14.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 14.5 h | [F-164-T12](#f-164-t12) | — | 🤖 | — | — |
 
 💻 **→** Next: F-173-T01 — Design: threads, waits, PR events and agent identity, local only (Planned).
 
@@ -7289,7 +7342,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-173-t03"></a>F-173-T03 — PR threads: checks and reviews arrive as events with state labels | 2.5 h | 0 h | 2.5 h | Planned | [F-173-T01](#f-173-t01) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
 | 🟡 Medium | <a id="f-173-t04"></a>F-173-T04 — Agent identity everywhere: agent, model and on whose behalf | 1.5 h | 0 h | 1.5 h | Planned | [F-173-T01](#f-173-t01) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
 | 🟡 Medium | <a id="f-173-t05"></a>F-173-T05 — Discussion thread on each record and step in the Workshop side panel | 2 h | 0 h | 2 h | Planned | [F-173-T01](#f-173-t01), [F-173-T02](#f-173-t02) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
-| 🟡 Medium | <a id="f-173-t06"></a>F-173-T06 — Later: autorun, agents start queued work on their own, with pre-approved tool grants | 3 h | 0 h | 3 h | Planned | [F-173-T02](#f-173-t02) | — | coding-agents | [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions |
+| 🟡 Medium | <a id="f-173-t06"></a>F-173-T06 — Later: autorun, agents start queued work on their own, with pre-approved tool grants | 3 h | 0 h | 3 h | Planned | [F-173-T02](#f-173-t02), [F-164-T12](#f-164-t12) | — | coding-agents | [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions |
 | 🟣 Very large | **Total** | 14.5 h | 0 h (0 of 6 steps recorded) | 14.5 h | 0 of 6 completed | | | | |
 
 <details>

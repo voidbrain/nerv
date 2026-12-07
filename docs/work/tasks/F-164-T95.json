@@ -10,7 +10,8 @@
     "Pure calculation in src/live-index-charts.ts is unit-tested for all metric and breakdown combinations and all 5 macro-areas",
     "Controls are accessible (aria-pressed, token-only styling, EN + IT) and pass axe",
     "2026-12-07, implemented: added summaryCharts, macroAreaOf, jobCategoryOf and area-breakdown sunburst mode in src/live-index-charts.ts, plus Steps/Hours and Status/Type of job/Areas switches above the Summary charts in web/src/summary-panel.ts (EN + IT). Tests: test/live-index-charts.test.ts, test/workshop-summary.browser.mjs.",
-    "2026-12-07, closed (First NERV batch closing sweep): #1223 merged on green main CI run 47831908088; Summary charts Steps/Hours and Status/Category/5 macro-areas switches (test/live-index-charts.test.ts, test/workshop-summary.browser.mjs EN+IT, axe)."
+    "2026-12-07, closed (First NERV batch closing sweep): #1223 merged on green main CI run 47831908088; Summary charts Steps/Hours and Status/Category/5 macro-areas switches (test/live-index-charts.test.ts, test/workshop-summary.browser.mjs EN+IT, axe).",
+    "2026-12-07: its guessed Type of job and macro-area breakdowns are superseded by F-184-T06 (harness category, coordinator macro-areas), owner \"approve all\" on docs/entities.json"
   ],
   "dependsOn": [
     "F-164-T85"
