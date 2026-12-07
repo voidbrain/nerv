@@ -193,7 +193,8 @@
         "test/workshop-highlight.browser.mjs",
         "test/workshop-kanban-fit.browser.mjs",
         "test/workshop-kept-focus.browser.mjs",
-        "test/workshop-layouts.browser.mjs"
+        "test/workshop-layouts.browser.mjs",
+        "test/workshop-gap-project.browser.mjs"
       ],
       "families": [
         "workshop-graph",
