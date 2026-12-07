@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-246-T01",
+  "parent": "B-246",
+  "title": "Style disabled pager boundary buttons clearly in the Workshop",
+  "goal": "Previous 10 on the first page and Next 10 on the last page (including after Collapse all) clearly look disabled",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-06 in chat (First NERV batch, item 3d): Previous 10 on page 1 and Next 10 on the last page (including after Collapse all) are cleanly disabled",
+    "A browser test committed failing first verifies disabled styling at both boundaries (initial page 1 and last page after Collapse all)",
+    "2026-12-07, implemented: added .wg-btn:disabled { opacity: 0.45; cursor: not-allowed; } in web/src/work-graph.ts. Test: test/workshop-window.browser.mjs (committed failing first, passes untouched, EN + IT, axe clean)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-window.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/B-246.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
