@@ -3018,9 +3018,12 @@ export class WorkGraphView {
     this.openBlocks.update((o) => (which === 'before' ? { ...o, openBefore: true } : { ...o, openAfter: true }));
   }
 
+  /** B-258: changes made while the first read is on its way; they stay on top of what it answers. */
+  private viewChanges: Partial<WorkshopViews> = {};
   private async readViews(): Promise<void> {
     try {
-      this.views.set((await this.session.request('live-index/views')) as WorkshopViews);
+      const read = (await this.session.request('live-index/views')) as WorkshopViews;
+      this.views.set({ ...read, ...this.viewChanges });
     } catch {
       /* Defaults stay: done hidden, tail folded. */
     }
@@ -3121,6 +3124,7 @@ export class WorkGraphView {
     void this.setViews({ expanded: false });
   }
   protected async setViews(change: Partial<WorkshopViews>): Promise<void> {
+    this.viewChanges = { ...this.viewChanges, ...change };
     this.views.update((v) => ({ ...v, ...change }));
     try {
       await this.session.request('live-index/views', { method: 'PUT', body: JSON.stringify(change) });

@@ -3181,20 +3181,20 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-258-T01 — A late views read never undoes a Workshop view change made meanwhile (Planned).
+💻 **→** Next: B-258-T01 — A late views read never undoes a Workshop view change made meanwhile (Implemented; verification pending).
 
 | | |
 |---|---|
-| **Issue** | 2026-12-07, NERV#1234 CI (run 47887363130) and run 47854638687: `work-graph.browser.mjs` B-221 assertion, `alpha:F-001-T01` (done) not drawn. `web/src/work-graph.ts` reads `live-index/views` once in the constructor and sets the answer whenever it arrives; a Show done click before it returns is overwritten with `showDone: false` while the service keeps `true` (the test checks the service, not the screen). The owner's click is undone the same way. Diagnosis from the code and the drawn cards; not yet shown by a test. |
+| **Issue** | 2026-12-07, NERV#1234 CI (run 47887363130) and run 47854638687: `work-graph.browser.mjs` B-221 assertion, `alpha:F-001-T01` (done) not drawn. `web/src/work-graph.ts` reads `live-index/views` once in the constructor and sets the answer whenever it arrives; a Show done click before it returns is overwritten with `showDone: false` while the service keeps `true` (the test checks the service, not the screen). The owner's click is undone the same way. Shown by a test that answers the read late (B-258-T01). #1234 adds a file to the same CI browser group, which slows the read; #1232 passed the same job three times. |
 | **Reproduce** | Delay the views GET, click Show done before it answers: done cards disappear when it does. |
 | **Check** | `B-258-T01`: a test with a delayed read keeps done cards drawn; the B-221 assertion stops failing on CI. |
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-258-t01"></a>B-258-T01 — A late views read never undoes a Workshop view change made meanwhile | — | 0 h | 1.5 h | Planned | ci-and-tests |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-258-t01"></a>B-258-T01 — A late views read never undoes a Workshop view change made meanwhile | — | 0 h | 1.5 h | Implemented; verification pending | ci-and-tests | [PR #1242](https://github.com/voidbrain/nerv/pull/1242) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3203,7 +3203,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | CI runs 47887363130, 47854638687 |
+| PR / evidence | Steps: B-258-T01: [PR #1242](https://github.com/voidbrain/nerv/pull/1242). #1242; failures: CI runs 47887363130, 47854638687 |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
