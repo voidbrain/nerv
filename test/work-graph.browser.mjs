@@ -408,7 +408,9 @@ test(
         );
         assert.equal(firstRow, Math.min(4, reading.length), 'the first row is packed, no holes');
         const lines = `document.querySelector('[data-testid="wg-stage"]').dataset.lines`;
-        assert.match(await evaluate(lines), /^[1-9]\d* dependency · 3 flow$/);
+        // B-221: how many flow lines join the queue depends on how many cards fit a row (the window width): at least one.
+        const flows = (await evaluate(lines)).split(' · ')[1];
+        assert.match(await evaluate(lines), /^[1-9]\d* dependency · [1-9]\d* flow$/);
         assert.match(
           await evaluate(
             `['wg-lines-deps', 'wg-lines-flow'].map((id) => document.querySelector('[data-testid="' + id + '"] button').getAttribute('aria-label')).join(' ')`,
@@ -425,7 +427,8 @@ test(
         await until(`${lines} === '0 dependency · 0 flow'`, 5000);
         await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
         await evaluate(`document.querySelector('[data-testid="wg-lines-flow"] button').click()`);
-        await until(`/· 3 flow$/.test(${lines})`, 5000);
+        // Switched back on, the same flow lines return.
+        await until(`${lines}.endsWith(' · ${flows}')`, 5000);
         await evaluate(`document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"]').focus()`);
         await evaluate(
           `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`,
