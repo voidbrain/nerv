@@ -88,6 +88,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${text('wg-window-pos')} === ${JSON.stringify(w.pos1)}`, 30000);
           assert.equal((await evaluate(cards)).length, 10);
           assert.equal(await evaluate(`${q('wg-window-prev')}.disabled`), true, 'Previous disabled at the start');
+          const prevStyle = await evaluate(
+            `(() => { const s = getComputedStyle(${q('wg-window-prev')}); return { opacity: Number(s.opacity), cursor: s.cursor }; })()`,
+          );
+          assert.ok(prevStyle.opacity < 0.7, `Previous looks disabled at the start (opacity ${prevStyle.opacity})`);
+          assert.equal(prevStyle.cursor, 'not-allowed', 'Previous cursor is not-allowed at the start');
           assert.equal(await evaluate(text('wg-stack')), w.after);
           assert.equal(await evaluate(`!!${q('wg-stack-before')}`), false);
 
@@ -121,6 +126,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`!!${q('wg-window-pos')}`), false);
           await evaluate(`${q('wg-collapse-all')}.querySelector('button').click()`);
           await until(`${text('wg-window-pos')} === ${JSON.stringify(w.pos3)}`, 5000);
+          const nextStyle = await evaluate(
+            `(() => { const s = getComputedStyle(${q('wg-window-next')}); return { disabled: ${q('wg-window-next')}.disabled, opacity: Number(s.opacity), cursor: s.cursor }; })()`,
+          );
+          assert.equal(nextStyle.disabled, true, 'Next stays disabled at the end after Collapse all');
+          assert.ok(nextStyle.opacity < 0.7, `Next looks disabled at the end (opacity ${nextStyle.opacity})`);
+          assert.equal(nextStyle.cursor, 'not-allowed', 'Next cursor is not-allowed at the end');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

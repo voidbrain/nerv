@@ -1183,6 +1183,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
       font-size: 12px;
       cursor: pointer;
     }
+    .wg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .wg-btn.active {
       background: var(--accent);
       color: var(--brand-fg);
@@ -1417,14 +1421,22 @@ function readLines(): { dependency: boolean; flow: boolean } {
       border: 1px solid var(--border);
     }
     .wg-drill {
-      display: block;
-      padding: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      padding: 4px;
       text-align: start;
       font: inherit;
       background: var(--panel);
       color: var(--text);
       pointer-events: auto;
       cursor: pointer;
+    }
+    .wg-drill .wg-head-text {
+      display: inline-block;
+      max-width: 100%;
+      padding: 2px 6px;
+      border-radius: 4px;
     }
     /* A treemap box is filled with its colour, mixed into the panel so its name keeps its contrast. */
     .wg-drill[style*='--wg-tm-colour'] {
