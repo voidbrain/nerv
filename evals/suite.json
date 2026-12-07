@@ -206,6 +206,7 @@
       "id": "browser-workshop-b",
       "files": [
         "test/card-time.browser.mjs",
+        "test/workshop-areas-view.browser.mjs",
         "test/workshop-lines.browser.mjs",
         "test/workshop-list-layout.browser.mjs",
         "test/workshop-list-lines.browser.mjs",
