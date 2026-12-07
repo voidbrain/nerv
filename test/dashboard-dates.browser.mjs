@@ -39,12 +39,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'function',
           'dates.js is served and loaded',
         );
+        // The title carries the minute: format the time just before and just after reading it, so a read across a
+        // minute boundary matches one of them (the test once computed 21:18 for a page showing 21:17).
+        const zoneNow = await evaluate(`Intl.DateTimeFormat().resolvedOptions().timeZone`);
+        const before = formatDate(new Date().toISOString(), 'en', { timeZone: zoneNow });
         const [text, title, zone] = await evaluate(
           `[document.getElementById('clock-date').textContent, document.getElementById('clock-date').title, Intl.DateTimeFormat().resolvedOptions().timeZone]`,
         );
         const today = formatDate(new Date().toISOString(), 'en', { timeZone: zone });
-        assert.equal(text, today.short + ' · ' + zone);
-        assert.equal(title, today.full);
+        assert.ok([before.short, today.short].map((d) => d + ' · ' + zone).includes(text), text);
+        assert.ok([before.full, today.full].includes(title), title);
         assert.match(text, /^\d{1,2} [A-Z][a-z]{2} · /, 'no ISO day');
         // the same formatter in the page: a day of another year carries its year
         assert.equal(
