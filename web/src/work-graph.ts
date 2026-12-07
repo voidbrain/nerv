@@ -421,7 +421,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
           }
         </div>
       } @else if (mode() === 'timeline') {
-        <nerv-timeline [nodes]="shown().visible" [allNodes]="graph().nodes" />
+        <!-- every step the filters leave: the 10-step window pages the list views only -->
+        <nerv-timeline [nodes]="filtered()" [allNodes]="graph().nodes" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           @if (goals().length > 1) {
@@ -1516,7 +1517,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
     /* A card's Move earlier and Move later (Bricks icon buttons), on its bottom-right corner above it. */
     .wg-move {
       position: absolute;
-      z-index: 2;
+      z-index: 4;
       display: inline-flex;
       gap: 4px;
       --bx-text: var(--text);
@@ -1705,6 +1706,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
       line-clamp: 3;
       white-space: normal;
       line-height: 1.25;
+    }
+    .wg-node-box {
+      padding-bottom: 30px;
+    }
+    .wg-node-box.wg-tm,
+    .wg-node-box.wg-row {
+      padding-bottom: 4px;
     }
     .wg-node-box:hover,
     .wg-node-box:focus {
@@ -3277,7 +3285,15 @@ export class WorkGraphView {
   }
 
   protected zoomBy(step: 1 | -1): void {
-    this.zoom.update((z) => Math.min(2, Math.max(0.5, Math.round(z * (step > 0 ? 1.25 : 0.8) * 100) / 100)));
+    const levels = [0.5, 0.65, 0.8, 1, 1.25, 1.5, 1.75, 2] as const;
+    this.zoom.update((z) => {
+      let best = 0;
+      for (let i = 1; i < levels.length; i++) {
+        if (Math.abs(levels[i]! - z) < Math.abs(levels[best]! - z)) best = i;
+      }
+      const next = Math.min(levels.length - 1, Math.max(0, best + step));
+      return levels[next]!;
+    });
   }
 
   protected areaColour(n: WorkGraphNode): string {
