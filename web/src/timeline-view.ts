@@ -65,8 +65,15 @@ function saved(): Partial<ForecastSettings> {
           <button type="button" class="btn" (click)="reset()">{{ t().tlReset }}</button>
         }
       </p>
-      <bx-gantt [label]="t().tlLabel" [items]="items()" [emptyText]="t().tlEmpty" [(zoom)]="zoom" />
-      <h3 class="tl-h">{{ t().tlCalendar }}</h3>
+      <details class="tl-sec" data-testid="tl-sec-forecast" open>
+        <summary class="tl-h">{{ t().tlLabel }}</summary>
+        <!-- the forecast scrolls inside its own box, so the sections below stay near -->
+        <div class="tl-box" data-testid="tl-gantt-box" tabindex="0" role="region" [attr.aria-label]="t().tlBox">
+          <bx-gantt [label]="t().tlLabel" [items]="items()" [emptyText]="t().tlEmpty" [(zoom)]="zoom" />
+        </div>
+      </details>
+      <details class="tl-sec" data-testid="tl-sec-calendar" open>
+      <summary class="tl-h">{{ t().tlCalendar }}</summary>
       <p class="tl-bar">
         <label
           ><input type="checkbox" data-testid="tl-night" [checked]="!!draft().night" (change)="toggleNight($event)" />
@@ -98,7 +105,9 @@ function saved(): Partial<ForecastSettings> {
         [nightSlots]="calNights()"
         (sessionMove)="move($event)"
       />
-      <h3 class="tl-h">{{ t().tlUnscheduled }} ({{ unscheduled().length }})</h3>
+      </details>
+      <details class="tl-sec" data-testid="tl-sec-unscheduled" open>
+      <summary class="tl-h">{{ t().tlUnscheduled }} ({{ unscheduled().length }})</summary>
       <ul class="tl-list" data-testid="tl-unscheduled">
         @for (u of unscheduled(); track u.id) {
           <li>
@@ -109,6 +118,7 @@ function saved(): Partial<ForecastSettings> {
           <li class="meta">{{ t().tlAllScheduled }}</li>
         }
       </ul>
+      </details>
       <p class="meta small">{{ t().tlLegend }}</p>
     </div>
   `,
@@ -167,7 +177,17 @@ function saved(): Partial<ForecastSettings> {
     }
     .tl-h {
       font-size: 0.9rem;
+      font-weight: 600;
       margin: 16px 0 8px;
+      cursor: pointer;
+    }
+    .tl-box {
+      max-block-size: 60vh;
+      overflow: auto;
+    }
+    .tl-box:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .tl-list {
       list-style: none;
