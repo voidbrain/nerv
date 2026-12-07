@@ -111,7 +111,7 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
       const todoTab = `document.querySelector('[data-testid="li-tab-todo"]')`;
       await until(`!!${todoTab}`, 30000);
       // The tab's count is Now's: two of the four open owner steps can be done now.
-      assert.equal(await evaluate(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim()`), 'Your turn (2)');
+      await until(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim() === 'Your turn (2)'`, 10000);
       await evaluate(`${todoTab}.click()`);
       await until(`!!document.querySelector('[data-testid="wg-turn-now"]')`, 10000);
       const head = (id) => `document.querySelector('[data-testid="${id}"]').textContent.replace(/\\s+/g, ' ').trim()`;

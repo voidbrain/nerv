@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-245-T01",
+  "parent": "B-245",
+  "title": "Your turn's browser test waits for the count instead of reading it once",
+  "goal": "The Your turn test passes whenever the page is right, however late the graph answers",
+  "status": "implemented",
+  "acceptance": [
+    "Found 2026-12-07: CI failed 'Your turn: Now, Waiting and Blocked, Now by slack' on #1213, #1215 and #1217 (three unrelated branches) with 'Your turn (0)' for 'Your turn (2)'; it passes locally: the test read the tab's count once, as soon as the tab existed, before the graph arrived",
+    "A test committed failing first: the fixture's graph answers 1 s late and the test fails as in CI; the fix waits for the count (until, 10 s). The defect is the test's race, so the fix is in the test: the red commit adds the reproduction, which stays",
+    "2026-12-07, implemented: test/workshop-turn.browser.mjs waits for 'Your turn (2)'; with the late graph it passes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/**",
+    "docs/work/records/B-245.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0,
+    "actualAgentHours": 0.5,
+    "actualSource": "stated"
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": []
+}
