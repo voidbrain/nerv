@@ -105,7 +105,7 @@ test('F-149-T04: hours left as a tree, solution → project → area → record;
   );
 });
 
-test('F-164-T92: summaryCharts switches metric (steps/hours) and breakdown (status/category/area) with 5 shared macro-areas', () => {
+test('F-164-T95: summaryCharts switches metric (steps/hours) and breakdown (status/category/area) with 5 shared macro-areas', () => {
   const step = (
     id: string,
     area: string,

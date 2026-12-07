@@ -1,34 +1,11 @@
 {
   "version": 1,
-  "id": "F-164-T92",
-  "parent": "F-164",
-  "title": "Summary charts switch between Steps/Hours and Status/Type of job/5 shared macro-areas",
-  "goal": "On the Workshop Summary tab, the owner can switch the charts between step count and remaining hours, and break them down by status, type of job, or the five shared macro-areas with drill-down into repo areas",
-  "status": "implemented",
-  "acceptance": [
-    "Owner 2026-12-06 in chat (First NERV batch, item 2c): Summary charts offer a Metric switch (Steps vs Hours) and a Breakdown switch (Status, Type of job, Areas using the 5 owner-approved shared macro-areas: UI & Bricks, Ops, Security & Maintenance, Domain & Hardware, Index, Planning & Harness, Agents, Models & Evals, with drill-down to each repo's areas)",
-    "Pure calculation in src/live-index-charts.ts is unit-tested for all metric and breakdown combinations and all 5 macro-areas",
-    "Controls are accessible (aria-pressed, token-only styling, EN + IT) and pass axe",
-    "2026-12-07, implemented: added summaryCharts, macroAreaOf, jobCategoryOf and area-breakdown sunburst mode in src/live-index-charts.ts, plus Steps/Hours and Status/Type of job/Areas switches above the Summary charts in web/src/summary-panel.ts (EN + IT). Tests: test/live-index-charts.test.ts, test/workshop-summary.browser.mjs."
-  ],
-  "dependsOn": [
-    "F-164-T85"
-  ],
-  "resources": [
-    "src/live-index-charts.ts",
-    "web/src/summary-panel.ts",
-    "web/src/live-index-card.ts",
-    "web/src/i18n.ts",
-    "test/live-index-charts.test.ts",
-    "docs/STYLE-GUIDE.md",
-    "docs/work/records/F-164.md",
-    "generated:backlog-views"
-  ],
   "capabilities": [
     "typescript",
-    "angular"
+    "distributed-contracts",
+    "regression-design"
   ],
-  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -38,23 +15,45 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "effort": {
-    "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-07",
-    "agentHours": 2,
-    "baselineAgentHours": 2,
-    "estimateAgentHours": 2,
-    "ownerHours": 0
-  },
   "areas": [
     "workshop-and-planning"
   ],
+  "id": "F-164-T92",
+  "parent": "F-164",
+  "title": "A queue that cannot run: start errors, quotas and limits, said plainly and handled",
+  "goal": "When an agent cannot start or must stop (missing tool, sign-in, quota, rate limit, crash), its queue says why, waits or retries sensibly, and tells you only when you are needed",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 in chat: \"handle eventual errors / cant start for agents problems /quotas, etc\"",
+    "Each queue has a state: Running, Waiting (for a prerequisite or its start time), Paused, Stuck (with the reason in plain words) or Idle",
+    "Cannot start (runner missing, signed out, bad config): the queue is Stuck, its step goes back to Ready untouched, and your inbox gets one message with the fix to paste",
+    "Quota or rate limit: the queue waits until the provider's reset (read from the usage data behind the header's usage bar, F-170-T06) and then resumes on its own; if another runner with room is allowed for that queue, it offers the switch instead of switching silently",
+    "Crash or timeout mid-step: the work so far stays on its branch, the step is retried once in a fresh session, and a second failure makes the queue Stuck with the log's last lines",
+    "Night runs follow the same rules; nothing retries in a loop",
+    "Tests: unit tests for each case (fake runner); a join test from runner error to queue state to inbox message"
+  ],
+  "dependsOn": [
+    "F-164-T12"
+  ],
   "prs": [
     {
-      "pr": 1223,
-      "note": "implemented"
+      "pr": 1227
     }
-  ]
+  ],
+  "resources": [
+    "src/work-queues.ts",
+    "test/work-queues.test.ts",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  }
 }
