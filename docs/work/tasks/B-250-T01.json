@@ -4,7 +4,7 @@
   "parent": "B-250",
   "title": "State expanded step count in Workshop search status",
   "goal": "When search hits include records or areas that expand to more steps in the graph, the search status explains both counts plainly",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat (First NERV batch, item 3e): when search hits expand to more steps in the graph, the status line says plainly how many steps are shown",
     "Browser test in test/workshop-search.browser.mjs verifies the status text when a record hit expands to 3 steps",
@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0
@@ -51,6 +51,10 @@
     {
       "pr": 1224,
       "note": "implemented"
+    },
+    {
+      "pr": 1233,
+      "note": "closed"
     }
   ]
 }
