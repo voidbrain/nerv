@@ -454,7 +454,8 @@ export function searchMarks(text: string, query: string): { text: string; mark: 
   const split = (q: string) =>
     q
       .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
+      .split(/[^\p{L}\p{N}-]+/u)
+      .map((w) => w.replace(/^-+|-+$/g, ''))
       .filter(Boolean);
   const phrases = [...query.matchAll(/"([^"]*)"/g)].map((m) => split(m[1]!)).filter((p) => p.length);
   const loose = split(query.replace(/"[^"]*"/g, ' ')).map((w) => [w]);
