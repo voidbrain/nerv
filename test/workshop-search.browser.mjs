@@ -348,7 +348,7 @@ test(
           await evaluate(zoomOut);
           seenOut.push(await evaluate(zoomText));
         }
-        assert.deepEqual(seenOut, ['90%', '75%', '50%', '50%'], `clean zoom out steps (${seenOut.join(', ')})`);
+        assert.deepEqual(seenOut, ['80%', '65%', '50%', '50%'], `clean zoom out steps (${seenOut.join(', ')})`);
         const seenIn = [];
         for (let i = 0; i < 3; i++) {
           await evaluate(zoomIn);

@@ -3284,7 +3284,7 @@ export class WorkGraphView {
   }
 
   protected zoomBy(step: 1 | -1): void {
-    const levels = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
+    const levels = [0.5, 0.65, 0.8, 1, 1.25, 1.5, 1.75, 2] as const;
     this.zoom.update((z) => {
       let best = 0;
       for (let i = 1; i < levels.length; i++) {
