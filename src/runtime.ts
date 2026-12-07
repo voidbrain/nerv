@@ -296,6 +296,14 @@ export class Runtime implements StoreApi {
       import('./lists.ts').ListStore['toggleItemById']
     >;
   }
+  async listsShow(name: string) {
+    return this.showList(name);
+  }
+  async listsToggle(itemId: string, done?: boolean) {
+    return (await this.nervous.call('lists.setDone', done === undefined ? { itemId } : { itemId, done })) as ReturnType<
+      import('./store.ts').Store['listsToggle']
+    >;
+  }
   async pushPublicKey() {
     return (await this.nervous.call('push.key')) as string;
   }

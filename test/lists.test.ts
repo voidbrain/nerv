@@ -6,6 +6,8 @@ import { describe, it } from 'node:test';
 import { readScrolls } from '../src/config.ts';
 import { builtinTools } from '../src/executors.ts';
 import { toChecklistSurface } from '../src/lists.ts';
+import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
 describe('F-082-T01: list store and list tools', () => {
@@ -142,6 +144,67 @@ describe('F-082-T01: list store and list tools', () => {
       assert.equal(doneRes.result?.surface?.props.items[0]?.done, true);
       store.close();
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('B-245: Runtime + HTTP server expose GET /api/lists/show and POST /api/lists/toggle', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-lists-rt-'));
+    const db = join(dir, 'nerv.sqlite');
+    const seed = new Store(db, readScrolls(dir), { home: dir });
+    const added = seed.lists.addItems('shopping list', ['milk', 'pasta', 'cheese']);
+    const milkId = added.items[0]!.id;
+    seed.close();
+
+    const rt = new Runtime(db, undefined, dir);
+    const token = 't'.repeat(32);
+    const server = makeServer(rt, token);
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const port = (server.address() as import('node:net').AddressInfo).port;
+    const base = `http://127.0.0.1:${port}`;
+    const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    try {
+      const shown = await fetch(`${base}/api/lists/show?name=${encodeURIComponent('shopping list')}`, { headers });
+      assert.equal(shown.status, 200, 'GET /api/lists/show should return 200 through Runtime');
+      const showBody = (await shown.json()) as { items: { id: string; text: string; done: boolean }[] };
+      assert.equal(showBody.items.length, 3);
+      assert.equal(showBody.items[0]?.done, false);
+
+      const toggled = await fetch(`${base}/api/lists/toggle`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ itemId: milkId, done: true }),
+      });
+      assert.equal(toggled.status, 200, 'POST /api/lists/toggle should return 200 through Runtime');
+      const toggleBody = (await toggled.json()) as {
+        item: { id: string; done: boolean };
+        surface: { component: string; props: { items: { id: string; done: boolean }[] } };
+      };
+      assert.equal(toggleBody.item.done, true);
+      assert.equal(toggleBody.surface.component, 'nerv-checklist-card');
+      assert.equal(toggleBody.surface.props.items[0]?.done, true);
+
+      const toggledBack = await fetch(`${base}/api/lists/toggle`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ itemId: milkId, done: false }),
+      });
+      assert.equal(toggledBack.status, 200);
+      const backBody = (await toggledBack.json()) as { item: { done: boolean } };
+      assert.equal(backBody.item.done, false);
+
+      const badDone = await fetch(`${base}/api/lists/toggle`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ itemId: milkId, done: 'yes' }),
+      });
+      assert.equal(badDone.status, 400);
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      await rt.close();
       rmSync(dir, { recursive: true, force: true });
     }
   });
