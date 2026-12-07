@@ -161,7 +161,7 @@ describe('F-164-T39 picking areas', () => {
   });
 });
 
-describe('B-253 view-aware area counts and F-164-T96 finished areas split', () => {
+describe('B-254 view-aware area counts and F-164-T96 finished areas split', () => {
   it('returns null when unfiltered, and counts open steps in Your turn or search', () => {
     const nodes = [
       { id: 'alpha:F-001-T01', repo: 'alpha', area: 'core', state: 'available', ownerKind: 'decision' },
