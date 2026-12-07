@@ -47,5 +47,10 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1220,
+      "note": "implemented"
+    }
+  ]
 }
