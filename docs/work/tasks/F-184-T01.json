@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "F-184-T01",
+  "parent": "F-184",
+  "title": "Inventory: every thing pages share, its one source and module, and every repeat",
+  "goal": "Know what exists before building more",
+  "status": "planned",
+  "acceptance": [
+    "docs/entities.json (data the check reads; prose only in a short docs/entities.md beside it, as project-harness F-125 keeps data in JSON) lists each shared thing (step and record, step card, draft, queue, batch, area, macro-area, job type, status, procedure, search, runner, category, PR, claim): where its truth lives (🦺 Harness field, 🚦 Coordinator file, NERV database), the one module that reads it, and the pages and components that use it",
+    "Each repeat is named with its places (for example the step cards of the graph, Your turn, the Timeline, the Gantt and the calendar; the positions, order and Gap review drafts), with a merge proposal following the owner's card guidance: the Gantt a small bar, Your turn the graph's card, the Timeline small blocks",
+    "Open planned steps that overlap, supersede or contradict each other are listed with a proposal (merge, supersede, keep apart), F-164-T12 with F-164-T63, F-164-T81, F-170-T11, F-170-T13 and F-173-T06 among them"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/entities.json",
+    "docs/work/records/F-184.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 3
+  },
+  "prs": []
+}
