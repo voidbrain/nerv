@@ -109,6 +109,17 @@ export const underDialog = (html: string): string =>
           <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('health')">
             {{ t().smTryAgain }}
           </button>
+          @if (canRegrant(reason())) {
+            <button
+              type="button"
+              class="open"
+              data-testid="li-grant-again"
+              [disabled]="regranting()"
+              (click)="grantAgain('health')"
+            >
+              {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+            </button>
+          }
         }
       }
       @if (view()?.state === 'ready') {
@@ -249,6 +260,17 @@ export const underDialog = (html: string): string =>
           <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('merged')">
             {{ t().smTryAgain }}
           </button>
+          @if (canRegrant(mergedReason())) {
+            <button
+              type="button"
+              class="open"
+              data-testid="li-grant-again"
+              [disabled]="regranting()"
+              (click)="grantAgain('merged')"
+            >
+              {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+            </button>
+          }
                 }
               }
             }
@@ -908,6 +930,20 @@ export class SummaryPanel {
     const v = this.merged();
     return v?.state === 'failed' ? v.reason : '';
   });
+  protected readonly regranting = signal(false);
+  protected canRegrant(reason: string): boolean {
+    return /changed since it was granted/i.test(reason);
+  }
+  protected async grantAgain(which: 'health' | 'merged' | 'gaps'): Promise<void> {
+    if (this.regranting()) return;
+    this.regranting.set(true);
+    try {
+      await this.session.request('tools/regrant', { method: 'POST' });
+      this.retry.emit(which);
+    } finally {
+      this.regranting.set(false);
+    }
+  }
 
   private readonly language = inject(Language);
   protected readonly t = this.language.t;

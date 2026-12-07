@@ -201,6 +201,17 @@ function readSideHidden(): boolean {
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ graphReason() }}</p>
+              @if (canRegrant(graphReason())) {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="li-grant-again"
+                  [disabled]="regranting()"
+                  (click)="grantAgain()"
+                >
+                  {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+                </button>
+              }
             }
             @case ('not-set-up') {
               <p>{{ t().liNotSetUp }}</p>
@@ -437,6 +448,17 @@ function readSideHidden(): boolean {
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ viewReason() }}</p>
+              @if (canRegrant(viewReason())) {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="li-grant-again"
+                  [disabled]="regranting()"
+                  (click)="grantAgain()"
+                >
+                  {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+                </button>
+              }
             }
             @case ('not-set-up') {
               <p>{{ t().liNotSetUp }}</p>
@@ -944,6 +966,20 @@ export class LiveIndexCard implements OnInit {
     const v = this.graphView();
     return v && 'reason' in v ? v.reason : '';
   });
+  protected readonly regranting = signal(false);
+  protected canRegrant(reason: string): boolean {
+    return /changed since it was granted/i.test(reason);
+  }
+  protected async grantAgain(): Promise<void> {
+    if (this.regranting()) return;
+    this.regranting.set(true);
+    try {
+      await this.session.request('tools/regrant', { method: 'POST' });
+      void this.refresh();
+    } finally {
+      this.regranting.set(false);
+    }
+  }
   protected readonly graphCommands = computed(() => {
     const v = this.graphView();
     return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
