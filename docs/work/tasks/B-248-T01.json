@@ -4,7 +4,7 @@
   "parent": "B-248",
   "title": "Give card move buttons dedicated space and keep them above hovered cards",
   "goal": "Card move buttons never overlap the card time line and stay visible and reachable on hover and focus",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat (First NERV batch, item 3e): move buttons do not overlap the 'can wait N h' line and do not vanish when hovering or focusing the card",
     "Browser test committed failing first verifies zero overlap with .wg-slack and .wg-move z-index above focused/hovered cards",
@@ -37,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0

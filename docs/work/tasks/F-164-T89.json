@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Treemap box labels sit at the bottom-left as a compact pill",
   "goal": "Treemap boxes show their label as a compact contrast pill at the bottom-left instead of a full-width dark band",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat (First NERV batch, item 3c): remove the full-width black band across each treemap box and move labels to the bottom-left with a compact contrast backdrop just behind the text",
     "Browser test checks bottom-left placement, compact width (not full-width), and axe contrast in both dark and light modes",
-    "2026-12-07, implemented: .wg-drill uses flex bottom-left alignment (align-items: flex-end; justify-content: flex-start; padding: 4px) and .wg-drill .wg-head-text is an inline-block compact pill on --panel2. Test: test/workshop-treemap-fill.browser.mjs (dark + light, axe clean)."
+    "2026-12-07, implemented: .wg-drill uses flex bottom-left alignment (align-items: flex-end; justify-content: flex-start; padding: 4px) and .wg-drill .wg-head-text is an inline-block compact pill on --panel2. Test: test/workshop-treemap-fill.browser.mjs (dark + light, axe clean).",
+    "2026-12-07, closed (First NERV batch closing sweep): #1222 merged on green main CI run 47831908088; treemap bottom-left compact label pills (test/workshop-treemap-fill.browser.mjs dark+light, axe)."
   ],
   "dependsOn": [
     "F-164-T84"
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0
@@ -50,7 +51,7 @@
   "prs": [
     {
       "pr": 1222,
-      "note": "implemented"
+      "note": "merged"
     }
   ]
 }

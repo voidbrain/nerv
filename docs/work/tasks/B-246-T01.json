@@ -4,7 +4,7 @@
   "parent": "B-246",
   "title": "Wire listsShow and listsToggle through Runtime and nervous RPC",
   "goal": "Live nerv serve handles GET /api/lists/show and POST /api/lists/toggle instead of returning 404 Lists unavailable",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 in chat: toggling an item on the shopping list failed with 'Could not update list item: POST /api/lists/toggle: Lists unavailable.'",
     "A join test committed failing first exercises Runtime + makeServer for GET /api/lists/show and POST /api/lists/toggle (including invalid input)",
@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0

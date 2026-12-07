@@ -4,7 +4,7 @@
   "parent": "B-247",
   "title": "Style disabled pager boundary buttons clearly in the Workshop",
   "goal": "Previous 10 on the first page and Next 10 on the last page (including after Collapse all) clearly look disabled",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat (First NERV batch, item 3d): Previous 10 on page 1 and Next 10 on the last page (including after Collapse all) are cleanly disabled",
     "A browser test committed failing first verifies disabled styling at both boundaries (initial page 1 and last page after Collapse all)",
@@ -35,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0

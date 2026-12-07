@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "Summary charts switch between Steps/Hours and Status/Type of job/5 shared macro-areas",
   "goal": "On the Workshop Summary tab, the owner can switch the charts between step count and remaining hours, and break them down by status, type of job, or the five shared macro-areas with drill-down into repo areas",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat (First NERV batch, item 2c): Summary charts offer a Metric switch (Steps vs Hours) and a Breakdown switch (Status, Type of job, Areas using the 5 owner-approved shared macro-areas: UI & Bricks, Ops, Security & Maintenance, Domain & Hardware, Index, Planning & Harness, Agents, Models & Evals, with drill-down to each repo's areas)",
     "Pure calculation in src/live-index-charts.ts is unit-tested for all metric and breakdown combinations and all 5 macro-areas",
     "Controls are accessible (aria-pressed, token-only styling, EN + IT) and pass axe",
-    "2026-12-07, implemented: added summaryCharts, macroAreaOf, jobCategoryOf and area-breakdown sunburst mode in src/live-index-charts.ts, plus Steps/Hours and Status/Type of job/Areas switches above the Summary charts in web/src/summary-panel.ts (EN + IT). Tests: test/live-index-charts.test.ts, test/workshop-summary.browser.mjs."
+    "2026-12-07, implemented: added summaryCharts, macroAreaOf, jobCategoryOf and area-breakdown sunburst mode in src/live-index-charts.ts, plus Steps/Hours and Status/Type of job/Areas switches above the Summary charts in web/src/summary-panel.ts (EN + IT). Tests: test/live-index-charts.test.ts, test/workshop-summary.browser.mjs.",
+    "2026-12-07, closed (First NERV batch closing sweep): #1223 merged on green main CI run 47831908088; Summary charts Steps/Hours and Status/Category/5 macro-areas switches (test/live-index-charts.test.ts, test/workshop-summary.browser.mjs EN+IT, axe)."
   ],
   "dependsOn": [
     "F-164-T85"
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
     "ownerHours": 0
@@ -54,7 +55,7 @@
   "prs": [
     {
       "pr": 1223,
-      "note": "implemented"
+      "note": "merged"
     }
   ]
 }

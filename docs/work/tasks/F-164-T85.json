@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "One colour per project in every chart, from one place",
   "goal": "A project has the same colour in the sunburst, the treemap and every other chart",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat: \"nerv is green in sunburst. purple in treemap. i feel nerv is purple or orange\"",
     "Each project gets one colour, kept in one place (the style guide's tokens or the solution profile), used by the Summary sunburst, the treemap, the merged PRs chart and any other per-project chart",
     "Owner 2026-12-06 in chat, after a purple first try: \"not purple, orange\": NERV is orange in every chart. Where orange is also the interface accent (selected buttons), a chart keeps its NERV areas readable apart from the selection state (selection is shown by outline or weight, not by colour alone)",
     "docs/STYLE-GUIDE.md lists the project colours; a test checks the sunburst and the treemap take the same colour for the same project",
-    "2026-12-06, implemented: adopted @voidbrain/bricks 0.13.0; `projectTokens` and `projectChartTones` in src/workshop-cards.ts map NERV to `--orange` / `orange` and the other projects to `--blue`, `--eva01` (`violet`), `--danger`, `--info`, `--ok`, `--warn` in turn (never reusing orange); Summary sunburst (`hoursLeftTree` + `live-index-card.ts`), merged PRs chart (`summary-panel.ts`, mapping `--bx-violet: var(--eva01)`), and treemap all read from that one place; updated `docs/STYLE-GUIDE.md`, `test/workshop-area-colours.test.ts` (verifying sunburst and treemap agree), and `test/workshop-treemap-fill.browser.mjs` (expectation updated deliberately from purple to orange per owner's 2026-12-06 decision)"
+    "2026-12-06, implemented: adopted @voidbrain/bricks 0.13.0; `projectTokens` and `projectChartTones` in src/workshop-cards.ts map NERV to `--orange` / `orange` and the other projects to `--blue`, `--eva01` (`violet`), `--danger`, `--info`, `--ok`, `--warn` in turn (never reusing orange); Summary sunburst (`hoursLeftTree` + `live-index-card.ts`), merged PRs chart (`summary-panel.ts`, mapping `--bx-violet: var(--eva01)`), and treemap all read from that one place; updated `docs/STYLE-GUIDE.md`, `test/workshop-area-colours.test.ts` (verifying sunburst and treemap agree), and `test/workshop-treemap-fill.browser.mjs` (expectation updated deliberately from purple to orange per owner's 2026-12-06 decision)",
+    "2026-12-07, closed (First NERV batch closing sweep): #1210 merged on green main CI run 47831908088; @voidbrain/bricks 0.13.0 adopted and NERV orange across treemap, sunburst, and merged PRs charts."
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-06",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5,
     "ownerHours": 0
@@ -50,7 +51,7 @@
   "prs": [
     {
       "pr": 1210,
-      "note": "implemented"
+      "note": "merged"
     }
   ]
 }

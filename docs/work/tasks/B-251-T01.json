@@ -4,7 +4,7 @@
   "parent": "B-251",
   "title": "Keep outside-graph search hits inside the main Workshop pane",
   "goal": "Found outside the loaded graph cards stay inside the main pane and never overlap the left sidebar",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat (First NERV batch, item 3e): Found outside the loaded graph cards must not overlap the left sidebar",
     "Browser test in test/workshop-search.browser.mjs verifies outsideRect.left >= sideRect.right - 1 at 1440x900",
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0

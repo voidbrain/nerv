@@ -4,12 +4,13 @@
   "parent": "F-182",
   "title": "Run all 45 passing unrun browser tests in CI via parallel browser-extended job",
   "goal": "Every currently passing test/*.browser.mjs file runs in CI across balanced browser groups without growing CI wall-clock time",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "All 45 passing previously unrun test/*.browser.mjs files are added to evals/suite.json under balanced browser-workshop-a and browser-workshop-b groups",
     "tools/evaluate.mjs hashes dist/web/browser for every browser* group",
     ".github/workflows/ci.yml runs browser-extended in parallel with validate when frontend changes and full-suite requires it",
-    "The 13 failing legacy browser tests are explicitly tracked in F-182-T02"
+    "The 13 failing legacy browser tests are explicitly tracked in F-182-T02",
+    "2026-12-07, closed (First NERV batch closing sweep): #1209 merged on green main CI run 47831908088; browser-extended job running 48 Workshop browser tests in CI."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,16 +36,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-12-06: run 58 tests locally, shard passing tests into balanced CI groups, add parallel CI job.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06: run 58 tests locally, shard passing tests into balanced CI groups, add parallel CI job. Closed 2026-12-07.",
     "reviewed": "2026-12-06",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
-    "estimateAgentHours": 1.5
+    "estimateAgentHours": 1.5,
+    "ownerHours": 0
   },
   "prs": [
     {
-      "pr": 1209
+      "pr": 1209,
+      "note": "merged"
     }
   ],
   "areas": [
