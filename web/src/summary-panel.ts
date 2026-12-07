@@ -44,6 +44,7 @@ import {
 } from '../../src/review-marks.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
+import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
 import { Language } from './language.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
 import { Session } from './session.ts';
@@ -422,7 +423,7 @@ export const underDialog = (html: string): string =>
                   <caption class="bx-sr-only">{{ t().smGaps }}</caption>
                   <thead>
                     <tr>
-                      <th scope="col">{{ t().smGapProject }}</th>
+                      <th scope="col" class="project">{{ t().smGapProject }}</th>
                       <th scope="col">{{ t().smGapMissing }}</th>
                       <th scope="col">{{ t().smGapEvidence }}</th>
                       <th scope="col">{{ t().smGapFix }}</th>
@@ -432,19 +433,49 @@ export const underDialog = (html: string): string =>
                   <tbody>
                     @for (g of shownGaps(); track g.key) {
                       <tr data-testid="li-summary-gap">
-                        <td class="icon" [title]="g.projectName">
-                          <span aria-hidden="true">{{ g.projectMark }}</span>
-                          <span class="bx-sr-only">{{ g.projectName }}</span>
+                        <td class="project" [title]="g.projectName">
+                          <span class="project-cell">
+                            @if (g.projectEmoji) {
+                              <span class="project-emoji" aria-hidden="true">{{ g.projectEmoji }}</span>{{ ' ' }}
+                            }
+                            <span class="project-name">{{ g.projectName }}</span>
+                          </span>
                         </td>
                         <td>
                           <span class="kind">{{ g.kind }}</span>
-                          <span class="proposal">{{ g.missing }}</span>
+                          <span class="proposal"
+                            >@for (part of g.missingParts; track $index) {@if (part.ref; as ref) {<button
+                                type="button"
+                                class="id-link"
+                                data-testid="li-gap-record"
+                                [attr.data-ref]="ref"
+                                (click)="openGapRecord(ref)"
+                              >{{ part.text }}</button>} @else {{{ part.text }}}}</span>
+                          @if (gapExplains().get(g.key); as ex) {
+                            <div class="gap-explain">
+                              @if (ex.state) {
+                                <p class="meta" role="status" aria-live="polite" data-testid="li-gap-explain-state">
+                                  {{ ex.state }}
+                                </p>
+                              }
+                              @if (ex.text) {
+                                <p class="gap-explain-label">{{ t().wgExplainModel }}</p>
+                                <p class="gap-explain-text" data-testid="li-gap-explain-text">{{ ex.text }}</p>
+                              }
+                            </div>
+                          }
                         </td>
                         <td>
                           @if (g.url) {
                             <a [href]="g.url" target="_blank" rel="noopener">{{ g.evidence }}</a>
                           } @else {
-                            {{ g.evidence }}
+                            @for (part of g.evidenceParts; track $index) {@if (part.ref; as ref) {<button
+                              type="button"
+                              class="id-link"
+                              data-testid="li-gap-record"
+                              [attr.data-ref]="ref"
+                              (click)="openGapRecord(ref)"
+                            >{{ part.text }}</button>} @else {{{ part.text }}}}
                           }
                         </td>
                         <td>{{ g.ownerName ?? '–' }}</td>
@@ -466,6 +497,17 @@ export const underDialog = (html: string): string =>
                             </button>
                             <button type="button" class="open" (click)="declining.set('')">{{ t().smGapCancel }}</button>
                           } @else {
+                            @if (g.recordRef) {
+                              <button
+                                type="button"
+                                class="open"
+                                data-testid="li-gap-explain"
+                                [attr.aria-label]="t().wgExplain + ' · ' + g.missing"
+                                (click)="explainGap(g)"
+                              >
+                                {{ t().wgExplain }}
+                              </button>
+                            }
                             <button
                               type="button"
                               class="open"
@@ -750,8 +792,55 @@ export const underDialog = (html: string): string =>
       vertical-align: top;
       overflow-wrap: anywhere;
     }
-    .gap-table td.icon {
-      font-size: 1.1rem;
+    .gap-table th.project,
+    .gap-table td.project {
+      white-space: nowrap;
+    }
+    .gap-table .project-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 11rem;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .gap-table .project-emoji {
+      flex-shrink: 0;
+    }
+    .gap-table .project-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .gap-table .id-link {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .gap-explain {
+      display: grid;
+      gap: 4px;
+      margin-top: 6px;
+      padding: 6px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--accent);
+      border-radius: 4px;
+    }
+    .gap-explain p {
+      margin: 0;
+    }
+    .gap-explain-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .gap-explain-text {
+      color: var(--text);
+      white-space: pre-wrap;
     }
     .gap-table td .kind {
       display: block;
@@ -1238,19 +1327,21 @@ export class SummaryPanel {
     return v.gaps
       .filter((g) => !this.declined().has(g.key))
       .map((g) => {
-        // The project the proposal is about: the repository its place names first ("beta:F-002", "beta .harness.json").
-        const project = /^[a-z][a-z0-9-]{0,39}/.exec(g.where)?.[0] ?? '';
-        const repo = this.repos().find((r) => r.id === project);
+        const proj = gapProject(g, this.repos());
+        const missing = g.proposal
+          .replace(/^[a-z][a-z0-9-]{0,39}:\s*/, '')
+          .replaceAll('|', '/')
+          .slice(0, 120);
+        const recordRef = gapRecordRef(g, proj.id);
         return {
           ...g,
-          project,
-          projectMark: repo?.emoji || project,
-          projectName: repo?.label ?? project,
-          // What is missing, in words: the proposal without the owning project it names first.
-          missing: g.proposal
-            .replace(/^[a-z][a-z0-9-]{0,39}:\s*/, '')
-            .replaceAll('|', '/')
-            .slice(0, 120),
+          project: proj.id,
+          projectEmoji: proj.emoji,
+          projectName: proj.label,
+          missing,
+          missingParts: gapRecordParts(missing, proj.id),
+          evidenceParts: gapRecordParts(g.evidence, proj.id),
+          recordRef,
           url: this.nodes().find((n) => n.id === g.where)?.source.url ?? null,
           ownerName: named(g.owner),
         };
@@ -1270,9 +1361,68 @@ export class SummaryPanel {
   );
   /** F-166-T17: what Accept said per proposal, and the proposals declined on this page. */
   protected readonly gapSaid = signal(new Map<string, string>());
+  protected readonly gapExplains = signal(new Map<string, { state: string; text: string }>());
   private readonly declined = signal(new Set<string>());
   protected readonly declining = signal('');
   protected readonly declineReason = signal('');
+  /** Opens a Gap row's record in the Workshop task panel when the graph has a step for it, else in the Summary dialog. */
+  protected async openGapRecord(ref: string): Promise<void> {
+    const node = this.nodes().find((n) => n.id === ref || `${n.repo}:${n.parent}` === ref);
+    if (node) {
+      this.openStep.emit(node.id);
+      return;
+    }
+    const repo = ref.slice(0, ref.indexOf(':'));
+    this.shown.set({ repo, file: ref, last: null, html: '', note: this.t().wgLoading });
+    try {
+      const r = (await this.session.request(`live-index/record?${new URLSearchParams({ ref }).toString()}`)) as
+        { state: 'ready'; html: string } | { state: 'missing'; reason: string };
+      if (this.shown()?.file !== ref) return;
+      this.shown.set(
+        r.state === 'ready'
+          ? { repo, file: ref, last: null, html: r.html, note: '' }
+          : { repo, file: ref, last: null, html: '', note: r.reason },
+      );
+    } catch (e) {
+      if (this.shown()?.file === ref)
+        this.shown.set({
+          repo,
+          file: ref,
+          last: null,
+          html: '',
+          note: e instanceof Error ? e.message : this.t().liFailed,
+        });
+    }
+  }
+  /** Asks the local model why a Gap review record has no open step / this gap and what comes next. */
+  protected async explainGap(g: {
+    key: string;
+    recordRef: string | null;
+    kind: string;
+    evidence: string;
+  }): Promise<void> {
+    if (!g.recordRef) return;
+    const t = this.t();
+    this.gapExplains.update((m) => new Map(m).set(g.key, { state: t.wgExplaining, text: '' }));
+    try {
+      const r = (await this.session.request('live-index/gap-explain', {
+        method: 'POST',
+        body: JSON.stringify({
+          ref: g.recordRef,
+          kind: g.kind,
+          evidence: g.evidence,
+          language: this.language.lang(),
+        }),
+      })) as { state: 'ready'; text: string } | { state: 'failed'; reason: string };
+      this.gapExplains.update((m) =>
+        new Map(m).set(g.key, r.state === 'ready' ? { state: '', text: r.text } : { state: r.reason, text: '' }),
+      );
+    } catch (e) {
+      this.gapExplains.update((m) =>
+        new Map(m).set(g.key, { state: e instanceof Error ? e.message : t.wgExplainFailed, text: '' }),
+      );
+    }
+  }
   protected startDecline(key: string): void {
     this.declineReason.set('');
     this.declining.set(key);

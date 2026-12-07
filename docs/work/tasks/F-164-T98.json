@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-164-T98",
+  "parent": "F-164",
+  "title": "Gap review rows link record IDs to the task panel and add Misato local-model Explain",
+  "goal": "Let the owner inspect any Gap review record in one click and ask Misato on the local model why it has no open step and what comes next",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-06: \"missing links to add? an explain button?\"",
+    "Record and step IDs in Gap review rows are clickable links that open the record in the Workshop task panel (or inline Summary dialog when no open step exists in the graph)",
+    "An Explain button posts to POST /api/live-index/gap-explain (local-only model via explainGap in src/step-explain.ts) and shows the answer inline with the local-model disclaimer",
+    "Unit + HTTP join tests in test/live-index-gaps.test.ts and test/step-explain.test.ts; browser test in test/workshop-summary-gaps.browser.mjs (EN + IT, axe clean)"
+  ],
+  "resources": [
+    "src/workshop-gap-view.ts",
+    "src/step-explain.ts",
+    "src/runtime-api.ts",
+    "src/runtime.ts",
+    "src/server.ts",
+    "web/src/summary-panel.ts",
+    "test/live-index-gaps.test.ts",
+    "test/step-explain.test.ts",
+    "test/workshop-summary-gaps.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1238,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

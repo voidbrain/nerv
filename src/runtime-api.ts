@@ -206,6 +206,8 @@ export interface StoreApi {
   gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
+  /** Plain words on a Gap review record, from the local model. */
+  explainGap?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
   proposeNotes?(input: unknown): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }>;
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
