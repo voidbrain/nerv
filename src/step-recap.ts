@@ -16,7 +16,12 @@ export interface StepRecap {
   block: StepBlock | null;
 }
 
-type RecapNode = Pick<WorkGraphNode, 'state' | 'status' | 'ownerKind' | 'dependsOn' | 'block'>;
+type RecapNode = Pick<WorkGraphNode, 'state' | 'status' | 'ownerKind' | 'dependsOn' | 'block'> & {
+  category?: string | null;
+  lane?: string | null;
+  agentHours?: number | null;
+  ownerHours?: number | null;
+};
 
 export function stepRecap(node: RecapNode, nodeOf: (id: string) => RecapNode | undefined): StepRecap {
   const state: RecapState =

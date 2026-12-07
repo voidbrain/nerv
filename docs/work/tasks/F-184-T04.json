@@ -4,7 +4,7 @@
   "parent": "F-184",
   "title": "One owner-step test: every page calls isOwnersStep",
   "goal": "The owner-step test lives in one function",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "src/forecast.ts, src/live-index-charts.ts, src/workshop-turn.ts, src/workshop-health.ts, src/workshop-cards.ts and web/src/live-index-card.ts call isOwnersStep from src/live-index.ts; no other ownerKind test on WorkGraphNode is left (check:conventions, F-184-T02)",

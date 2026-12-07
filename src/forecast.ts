@@ -5,7 +5,7 @@
  * landing is a range: once with the median ratio of actual to estimated hours, once with the 80th percentile. A step
  * with no estimate makes itself and everything after it on its queue "at least". Plain TypeScript, no I/O.
  */
-import type { WorkGraphNode } from './live-index.ts';
+import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -77,9 +77,8 @@ export interface Forecast {
   last: number | null;
 }
 
-const isOwner = (n: WorkGraphNode) => n.ownerKind !== null || ((n.agentHours ?? 0) === 0 && (n.ownerHours ?? 0) > 0);
 const hoursOf = (n: WorkGraphNode): number | null =>
-  isOwner(n) ? (n.ownerHours ?? n.remainingHours) : (n.remainingHours ?? n.agentHours);
+  isOwnersStep(n) ? (n.ownerHours ?? n.remainingHours) : (n.remainingHours ?? n.agentHours);
 const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 
 /** Speed and estimate ratios from the graph's own closed steps. */
@@ -88,7 +87,7 @@ export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number): Spe
   let recent = 0;
   const ratios: number[] = [];
   for (const n of nodes) {
-    if (n.kind !== 'step' || isOwner(n)) continue;
+    if (n.kind !== 'step' || isOwnersStep(n)) continue;
     const landed = Date.parse(n.closedOn ?? n.implementedOn ?? '');
     const actual = n.actualHours;
     if (Number.isFinite(landed) && landed >= since && landed <= now) recent += actual ?? n.agentHours ?? 0;
@@ -185,7 +184,7 @@ function schedule(
     }
     const hours = hoursOf(n);
     const unknown = hours === null || n.estimateMissing;
-    if (isOwner(n)) {
+    if (isOwnersStep(n)) {
       const minutes = Math.max(1, Math.round((hours ?? 0) * 60));
       const fixed = settings.confirmed?.[n.id];
       let session = fixed ? sessionOn(fixed) : sessionAt(ready);
@@ -247,7 +246,7 @@ export function forecast(
       area: n.area,
       areaRank: n.areaRank,
       pinned: n.pinned,
-      lane: isOwner(n) ? 'owner' : 'agent',
+      lane: isOwnersStep(n) ? 'owner' : 'agent',
       queue: l.queue,
       start: l.start,
       end: l.end,

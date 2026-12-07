@@ -1,4 +1,4 @@
-import type { WorkGraphNode, WorkGraphNodeState } from './live-index.ts';
+import { isOwnersStep, type WorkGraphNode, type WorkGraphNodeState } from './live-index.ts';
 import type { ProjectChartTone } from './workshop-cards.ts';
 
 /** The order states take in every chart, so colours and table rows stay stable between reads. */
@@ -77,7 +77,7 @@ export const MACRO_AREA_TONE: Record<MacroAreaId, ProjectChartTone> = {
 
 /** Classify a work graph step into a job category (owner check, bug fix, feature, or other). */
 export function jobCategoryOf(node: WorkGraphNode): JobCategoryId {
-  if (node.ownerKind !== null || node.lane === 'owner' || ((node.ownerHours ?? 0) > 0 && !(node.agentHours ?? 0))) {
+  if (isOwnersStep(node)) {
     return 'owner';
   }
   const ref = node.parent ?? node.stepId;
