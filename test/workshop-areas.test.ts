@@ -2,7 +2,14 @@
 // F-164-T36: the place inside the picked area.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { areaPositions, nowLane, pickAreas, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
+import {
+  areaHereCounts,
+  areaPositions,
+  nowLane,
+  pickAreas,
+  readSolutionAreasAnswer,
+  splitFinishedAreas,
+} from '../src/workshop-areas.ts';
 
 describe('F-164-T25 solution_areas answer', () => {
   it('reads areas in rank order and the problems; an unknown area shows its id as the title', () => {
@@ -151,5 +158,55 @@ describe('F-164-T39 picking areas', () => {
     assert.deepEqual(pickAreas(['alpha:api'], 'beta:ui', true), ['alpha:api', 'beta:ui']);
     assert.deepEqual(pickAreas(['alpha:api', 'beta:ui'], 'alpha:api', true), ['beta:ui']);
     assert.deepEqual(pickAreas([], 'beta:ui', true), ['beta:ui']);
+  });
+});
+
+describe('B-254 view-aware area counts and F-164-T96 finished areas split', () => {
+  it('returns null when unfiltered, and counts open steps in Your turn or search', () => {
+    const nodes = [
+      { id: 'alpha:F-001-T01', repo: 'alpha', area: 'core', state: 'available', ownerKind: 'decision' },
+      { id: 'alpha:F-001-T02', repo: 'alpha', area: 'core', state: 'available', ownerKind: null },
+      { id: 'alpha:F-001-T03', repo: 'alpha', area: 'core', state: 'done', ownerKind: 'decision' },
+      { id: 'alpha:F-002-T01', repo: 'alpha', area: 'other', state: 'locked', ownerKind: null },
+    ];
+    const matches = (n: { id: string }, found: ReadonlySet<string>) => found.has(n.id);
+    assert.equal(areaHereCounts(nodes, { todo: false, found: null, matches }), null);
+    assert.deepEqual([...(areaHereCounts(nodes, { todo: true, found: null, matches }) ?? [])], [['alpha:core', 1]]);
+    assert.deepEqual(
+      [
+        ...(areaHereCounts(nodes, { todo: false, found: new Set(['alpha:F-001-T02', 'alpha:F-001-T03']), matches }) ??
+          []),
+      ],
+      [['alpha:core', 1]],
+    );
+  });
+
+  it('moves areas with 0 open steps to finished and brings them back when open > 0', () => {
+    const mk = (id: string, open: number) => ({
+      rank: 1,
+      ref: `alpha:${id}`,
+      repo: 'alpha',
+      id,
+      title: id,
+      known: true,
+      done: 5,
+      open,
+      hoursLeft: open * 2,
+    });
+    const first = splitFinishedAreas([mk('core', 3), mk('speed', 0), mk('docs', 1)]);
+    assert.deepEqual(
+      first.active.map((a) => a.id),
+      ['core', 'docs'],
+    );
+    assert.deepEqual(
+      first.finished.map((a) => a.id),
+      ['speed'],
+    );
+    const reopened = splitFinishedAreas([mk('core', 3), mk('speed', 1), mk('docs', 1)]);
+    assert.deepEqual(
+      reopened.active.map((a) => a.id),
+      ['core', 'speed', 'docs'],
+    );
+    assert.deepEqual(reopened.finished, []);
   });
 });
