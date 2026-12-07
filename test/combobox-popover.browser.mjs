@@ -109,9 +109,20 @@ test(
         await until(`!!document.querySelector('${MISATO} input[role="combobox"]')`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
 
-        // Everything below the Misato select, before the popup opens.
-        const before = [];
-        for (const sel of BELOW) before.push(await evaluate(rect(sel)));
+        // Everything below the Misato select, before the popup opens, once the page has settled: B-253, a panel above
+        // the Models panel that renders late moved every row between the reads on a loaded CI runner.
+        const read = async () => {
+          const out = [];
+          for (const sel of BELOW) out.push(await evaluate(rect(sel)));
+          return out;
+        };
+        let before = await read();
+        for (let tries = 0; tries < 20; tries++) {
+          await new Promise((done) => setTimeout(done, 300));
+          const again = await read();
+          if (JSON.stringify(again) === JSON.stringify(before)) break;
+          before = again;
+        }
         assert.ok(
           before.every((r) => r !== null),
           'the elements below exist',
