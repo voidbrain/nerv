@@ -15,13 +15,13 @@ import { projectChartTones, repoMark, type ProjectChartTone, type RepoName } fro
 import type { WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import {
   hoursLeftTree,
-  JOB_CATEGORY_TONE,
   MACRO_AREA_TONE,
+  STEP_CATEGORY_TONE,
   summaryCharts,
   type ChartBreakdown,
   type ChartMetric,
-  type JobCategoryId,
-  type MacroAreaId,
+  type MacroAreaKey,
+  type StepCategoryKey,
 } from '../../src/live-index-charts.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import {
@@ -934,31 +934,37 @@ export class SummaryPanel {
       locked: t.wgStateLocked,
       blocked: t.wgStateBlocked,
     };
-    const catWord: Record<JobCategoryId, string> = {
-      feature: t.liChartCatFeature,
-      bug: t.liChartCatBug,
-      owner: t.liChartCatOwner,
-      other: t.liChartCatOther,
+    const catWord: Record<StepCategoryKey, string> = {
+      code: t.liChartCatCode,
+      docs: t.liChartCatDocs,
+      research: t.liChartCatResearch,
+      evaluation: t.liChartCatEvaluation,
+      'owner-check': t.liChartCatOwnerCheck,
+      'night-run': t.liChartCatNightRun,
+      purchase: t.liChartCatPurchase,
+      hardware: t.liChartCatHardware,
+      none: t.liChartCatNone,
     };
-    const macroWord: Record<MacroAreaId, string> = {
+    const macroWord: Record<MacroAreaKey, string> = {
       'ui-bricks': t.liChartMacroUi,
       'ops-security': t.liChartMacroOps,
       'domain-hardware': t.liChartMacroDomain,
       'index-planning': t.liChartMacroIndex,
       'agents-models': t.liChartMacroAgents,
+      unmapped: t.liChartMacroUnmapped,
     };
     const labelOf = (key: string): string =>
       breakdown === 'status'
         ? (stateWord[key as WorkGraphNodeState] ?? key)
         : breakdown === 'category'
-          ? (catWord[key as JobCategoryId] ?? key)
-          : (macroWord[key as MacroAreaId] ?? key);
+          ? (catWord[key as StepCategoryKey] ?? key)
+          : (macroWord[key as MacroAreaKey] ?? key);
     const toneOf = (key: string): ProjectChartTone | undefined =>
       breakdown === 'status'
         ? stateTone[key as WorkGraphNodeState]
         : breakdown === 'category'
-          ? JOB_CATEGORY_TONE[key as JobCategoryId]
-          : MACRO_AREA_TONE[key as MacroAreaId];
+          ? STEP_CATEGORY_TONE[key as StepCategoryKey]
+          : MACRO_AREA_TONE[key as MacroAreaKey];
     const repoTones = projectChartTones(repos);
     const tree = hoursLeftTree(
       nodes,
@@ -967,7 +973,7 @@ export class SummaryPanel {
         project: (id) => repoMark(repos, id).name,
         area: (repo, id) => areaList.find((a) => a.repo === repo && a.id === id)?.title ?? id,
         tone: (id) => repoTones.get(id),
-        macroArea: (id) => macroWord[id],
+        macroArea: (id) => macroWord[id as MacroAreaKey] ?? id,
       },
       { metric, breakdown },
     );
