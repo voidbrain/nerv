@@ -5,16 +5,16 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { it } from 'node:test';
 
-/** Failing on main and not yet in CI: B-254 fixes each and moves it into a group. */
+/** Failing on main and not yet in CI: B-256 fixes each and moves it into a group. */
 const AWAITING_FIX: Readonly<Record<string, string>> = {
-  'sortable-order.browser.mjs': 'B-254',
-  'workshop-filters.browser.mjs': 'B-254',
-  'workshop-list.browser.mjs': 'B-254',
-  'workshop-notes.browser.mjs': 'B-254',
-  'workshop-top.browser.mjs': 'B-254',
-  'workshop-summary-gaps.browser.mjs': 'B-254',
-  'workshop-summary-launch.browser.mjs': 'B-254',
-  'workshop-summary-result.browser.mjs': 'B-254',
+  'sortable-order.browser.mjs': 'B-256',
+  'workshop-filters.browser.mjs': 'B-256',
+  'workshop-list.browser.mjs': 'B-256',
+  'workshop-notes.browser.mjs': 'B-256',
+  'workshop-top.browser.mjs': 'B-256',
+  'workshop-summary-gaps.browser.mjs': 'B-256',
+  'workshop-summary-launch.browser.mjs': 'B-256',
+  'workshop-summary-result.browser.mjs': 'B-256',
 };
 
 it('every browser test runs in CI: evals/suite.json lists it, or it awaits a named fix', () => {
