@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 1 | 1 | 15 | 10 |
+| **This week** | 1 | 1 | 18 | 10 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 98 |
+| **Open** | 83 | 101 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 661 h agent + 25.75 h owner across 532 open steps of 83 features and 94 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 665.5 h agent + 25.75 h owner across 536 open steps of 83 features and 97 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6267,6 +6267,82 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-260"></a>[🐞 B-260](#top)
+
+**dashboard-dates fails when the clock turns a minute during the read**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-260-T01 — dashboard-dates reads the clock title across a minute boundary (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, NERV#1248 CI (validate): `test/dashboard-dates.browser.mjs` expected "at 21:18", the page showed "at 21:17": the test formatted the time after reading the page. |
+| **Reproduce** | Timing only: a read that crosses a minute. |
+| **Check** | `B-260-T01`: the test accepts the minute before or after its read. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-260-t01"></a>B-260-T01 — dashboard-dates reads the clock title across a minute boundary | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #1249](https://github.com/voidbrain/nerv/pull/1249) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-260.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-260-T01: [PR #1249](https://github.com/voidbrain/nerv/pull/1249). #1249; failure: NERV#1248 CI 2026-12-07 |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-261"></a>[🐞 B-261](#top)
+
+**workshop-page clicks the graph view button before it renders**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-261-T01 — workshop-page clicks the graph view button before it renders (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, CI browser-extended (group B) on NERV#1250 and #1249: `test/workshop-page.browser.mjs` "Cannot read properties of null (reading 'click')": it pressed `wg-view-graph` before the view switch rendered. |
+| **Reproduce** | Timing only: the view switch renders after the tabs. |
+| **Check** | `B-261-T01`: the test waits for the button before each click. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-261-t01"></a>B-261-T01 — workshop-page clicks the graph view button before it renders | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #1249](https://github.com/voidbrain/nerv/pull/1249) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-261.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-261-T01: [PR #1249](https://github.com/voidbrain/nerv/pull/1249). #1249; failures: NERV#1250 and #1249 CI 2026-12-07 |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
 ### <a id="f-121"></a>[✨ F-121](#top)
 
 **Printed parts per drone: "print Smoke's feet"**
@@ -6415,7 +6491,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them (Implemented; verification pending).
 
@@ -6427,10 +6503,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-204-t01"></a>B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | ci-and-tests | [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned; [PR #989](https://github.com/voidbrain/nerv/pull/989) Implemented |
-| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-204-t01"></a>B-204-T01 — Find why root-migration fails and resume times out on Windows CI, and fix them | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [B-204-T02](#b-204-t02) | ci-and-tests | [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned; [PR #989](https://github.com/voidbrain/nerv/pull/989) Implemented |
+| 🟡 Medium | <a id="b-204-t02"></a>B-204-T02 — The root-migration interruption test fails on Linux too: the runtime port is in use | — | 0 h | 2 h | Planned | [B-204-T01](#b-204-t01) | — | ci-and-tests | [PR #1249](https://github.com/voidbrain/nerv/pull/1249) |
+| 🟡 Medium | **Total** | 1.5 h (1 of 2 steps) | 0 h (0 of 2 steps recorded) | 3.5 h | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6439,7 +6516,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-204-T01: [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned; [PR #989](https://github.com/voidbrain/nerv/pull/989) Implemented. Plan: [#986](https://github.com/voidbrain/nerv/pull/986); fix: [#989](https://github.com/voidbrain/nerv/pull/989) |
+| PR / evidence | Steps: B-204-T01: [PR #986](https://github.com/voidbrain/nerv/pull/986) Planned; [PR #989](https://github.com/voidbrain/nerv/pull/989) Implemented · B-204-T02: [PR #1249](https://github.com/voidbrain/nerv/pull/1249). Plan: [#986](https://github.com/voidbrain/nerv/pull/986); fix: [#989](https://github.com/voidbrain/nerv/pull/989) |
 | Opened | 2026-12-03 |
 | Verification | Unit/integration · Pending · root-migration 25/25 locally; ten Windows CI runs without reruns pending |
 | Reviewed | 2026-12-03 |
@@ -6565,6 +6642,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
+
+</details>
+
+---
+### <a id="b-259"></a>[🐞 B-259](#top)
+
+**Under load, a Gauntlet test reads a half-written JSON file**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-259-T01 — Under load, one Gauntlet test reads a JSON file another test is still writing (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, twice in local `npm test` runs while other jobs ran (F-184-T05, F-184-T12 worktrees): B-165's slow-host test runs `test/gauntlet.test.mjs` at `--test-timeout=10000` and one test failed with `SyntaxError: Unexpected end of JSON input` (dot reporter `....X....`). B-153 promised no other Gauntlet test fails when one overruns. The tracked ledger stayed unchanged. Passes alone. |
+| **Reproduce** | `npm test` with other test runs on the machine; then `node --test test/gauntlet-ledger.test.mjs` alone passes. |
+| **Check** | `B-259-T01`: no Gauntlet test reads a file another may be writing; B-165 passes under load. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-259-t01"></a>B-259-T01 — Under load, one Gauntlet test reads a JSON file another test is still writing | — | 0 h | 1.5 h | Planned | ci-and-tests |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-259.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | #1249; local runs 2026-12-07 (F-184-T05, F-184-T12) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
 
 </details>
 
