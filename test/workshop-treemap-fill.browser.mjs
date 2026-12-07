@@ -116,6 +116,30 @@ for (const mode of /** @type {const} */ (['dark', 'light'])) {
           );
           assert.ok(top[0][1] && top[0][1] !== 'var(--orange)', 'Beta has a colour of its own');
           for (const [key, , bg] of top) assert.notEqual(bg, behind, `${key} is filled`);
+          // Labels sit at the bottom-left as a compact pill, never a full-width band across the top.
+          const labels = await evaluate(
+            `${heads('project')}.map((h) => {
+              const box = h.getBoundingClientRect();
+              const label = h.querySelector('.wg-head-text').getBoundingClientRect();
+              return {
+                key: h.dataset.key,
+                boxWidth: Math.round(box.width),
+                labelWidth: Math.round(label.width),
+                topGap: Math.round(label.top - box.top),
+                bottomGap: Math.round(box.bottom - label.bottom),
+                leftGap: Math.round(label.left - box.left),
+              };
+            })`,
+          );
+          for (const l of labels) {
+            assert.ok(l.bottomGap <= 10, `${l.key} label sits near bottom edge (${JSON.stringify(l)})`);
+            assert.ok(l.topGap > l.bottomGap, `${l.key} label is at bottom, not top (${JSON.stringify(l)})`);
+            assert.ok(l.leftGap <= 10, `${l.key} label sits at left edge (${JSON.stringify(l)})`);
+            assert.ok(
+              l.labelWidth < l.boxWidth * 0.6,
+              `${l.key} label is compact, not full-width (${JSON.stringify(l)})`,
+            );
+          }
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the filled projects');
 
