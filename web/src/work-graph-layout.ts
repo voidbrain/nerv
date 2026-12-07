@@ -45,7 +45,7 @@ export interface WorkGraphLayout {
 /** Cards: a line of state, repository icon, step ID and hours, then the title on up to three lines (F-164-T67), then
  * the wait before it and the slack (B-236). */
 const NODE_W = 220;
-const NODE_H = 90;
+const NODE_H = 112;
 const COL_GAP = 28;
 const ROW_GAP = 26;
 const PAD = 12;

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-248-T01",
+  "parent": "B-248",
+  "title": "Give card move buttons dedicated space and keep them above hovered cards",
+  "goal": "Card move buttons never overlap the card time line and stay visible and reachable on hover and focus",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-06 in chat (First NERV batch, item 3e): move buttons do not overlap the 'can wait N h' line and do not vanish when hovering or focusing the card",
+    "Browser test committed failing first verifies zero overlap with .wg-slack and .wg-move z-index above focused/hovered cards",
+    "2026-12-07, implemented: NODE_H raised to 112 px with 30 px card bottom padding and .wg-move z-index: 4. Tests: test/workshop-search.browser.mjs, test/card-time.browser.mjs."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/work-graph-layout.ts",
+    "test/workshop-search.browser.mjs",
+    "test/card-time.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/B-248.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1224,
+      "note": "implemented"
+    }
+  ]
+}
