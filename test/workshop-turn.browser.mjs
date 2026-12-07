@@ -68,7 +68,11 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
   });
   const store = new Store(':memory:', undefined, { home });
   Object.assign(store, {
-    liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+    // B-245: the graph answers late, as it can in CI; the page must wait for the counts, not read them once.
+    liveIndexGraph: async () => {
+      await new Promise((done) => setTimeout(done, 1000));
+      return { state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph };
+    },
     liveIndexAreas: () => ({
       state: 'ready',
       problems: [],
