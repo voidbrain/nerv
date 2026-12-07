@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 1 | 8 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 1 | 10 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -9252,6 +9252,74 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Field | Value |
 |---|---|
 | PR / evidence | [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-254
+
+**Areas panel counts every open step instead of what the current view shows**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: 2026-12-07: closed — B-254-T01 closed (#1237, main CI run 47895193209).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (screenshot of Areas panel beside Your turn): "open 52 but if i filter just one"; 2026-12-07 during search: "areas not filtered?". The Areas panel shows every area's total open count ("open 52") even when Your turn or an active search subsets the view to far fewer steps. |
+| **Reproduce** | Open Workshop Your turn (or search on Steps) and read an area's progress line in the Areas panel: it says "open 52" without showing how many steps are actually in the current view. |
+| **Check** | B-254-T01: when Your turn or an active search subsets the view, each area shows its view-aware count ("1 here" / "1 qui") alongside its total open count, and search filters areas using open steps; failing browser test committed first (EN + IT, axe clean). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: 2026-12-07: closed — B-254-T01 closed (#1237, main CI run 47895193209). 2026-12-07: B-254-T01 implemented: `areaHereCounts` in `src/workshop-areas.ts` counts open steps per area in the current view when Your turn or search subsets it, shown as `· N here` / `· N qui` in `nerv-areas-panel`, and `shownAreasView` filters areas by open matching steps; failing browser test committed first (`test/workshop-areas-view.browser.mjs`).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1237](https://github.com/voidbrain/nerv/pull/1237) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-255
+
+**Gap review project column shows wrong/missing project badge and wraps "Pro ject"**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: 2026-12-07: closed — B-255-T01 closed (#1238, main CI run 47895193209).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (Gap review on Summary): the first row's icon cell showed a "NERV" text badge on a 🧱 Bricks record, and the narrow icon-only column wrapped the header to "Pro ject" ("Pro ject please avoid"). `gapRows` parsed `where` with a lowercase-only regex and never fell back to `owner`, and the column lacked `white-space: nowrap`. |
+| **Reproduce** | Open Workshop Summary -> Gap review with a proposal whose `where` omits or capitalises the repo prefix (e.g. `F-021`, `Bricks:F-022`): the project cell is blank/mismatched and the `Project` header wraps. |
+| **Check** | B-255-T01: `gapProject` resolves the project from `where` (case-insensitively) with fallback to `owner`, and the Project column renders icon + name on one `white-space: nowrap` line (ellipsizing when narrow); failing browser test committed first (`test/workshop-gap-project.browser.mjs`, EN + IT, axe clean). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: 2026-12-07: closed — B-255-T01 closed (#1238, main CI run 47895193209). 2026-12-07: B-255-T01 implemented: `gapProject` in `src/workshop-gap-view.ts` resolves project icon and label from `where` (case-insensitively) with fallback to `owner`; `.gap-table` Project header and cell keep `white-space: nowrap` with icon + ellipsizing name on one line; failing browser test committed first (`test/workshop-gap-project.browser.mjs`).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1238](https://github.com/voidbrain/nerv/pull/1238) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
