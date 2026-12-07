@@ -16,7 +16,12 @@ import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 // B-221: text on a striped card (waiting, to verify) sits on a gradient axe cannot measure; textContrast measures it.
 const MEASURED = 'measured with textContrast on the striped cards in this test';
-const AXE = axeRun('nerv-live-index-card', { '.wg-node.waiting': MEASURED, '.wg-node.verify': MEASURED });
+// The hours line's ⏱ (an image node to axe on Linux, a covering span on macOS): measured the same way.
+const AXE = axeRun('nerv-live-index-card', {
+  '.wg-node.waiting': MEASURED,
+  '.wg-node.verify': MEASURED,
+  '.wg-node-meta': MEASURED,
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 test(
