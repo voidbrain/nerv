@@ -1,4 +1,4 @@
-import { isOwnersStep, type WorkGraphNode, type WorkGraphNodeState } from './live-index.ts';
+import { STEP_CATEGORIES, type StepCategory, type WorkGraphNode, type WorkGraphNodeState } from './live-index.ts';
 import type { ProjectChartTone } from './workshop-cards.ts';
 
 /** The order states take in every chart, so colours and table rows stay stable between reads. */
@@ -48,86 +48,41 @@ export function liveIndexCharts(nodes: readonly WorkGraphNode[]): LiveIndexChart
 
 export type ChartMetric = 'steps' | 'hours';
 export type ChartBreakdown = 'status' | 'category' | 'area';
-export type JobCategoryId = 'bug' | 'feature' | 'owner' | 'other';
+export type StepCategoryKey = StepCategory | 'none';
 export type MacroAreaId = 'ui-bricks' | 'ops-security' | 'domain-hardware' | 'index-planning' | 'agents-models';
+export type MacroAreaKey = MacroAreaId | 'unmapped';
 
-export const JOB_CATEGORIES: readonly JobCategoryId[] = ['feature', 'bug', 'owner', 'other'];
-export const MACRO_AREAS: readonly MacroAreaId[] = [
+/** F-184-T06: step categories directly from the harness/coordinator (`none` when unset). */
+export const STEP_CATEGORY_KEYS: readonly StepCategoryKey[] = [...STEP_CATEGORIES, 'none'];
+export const MACRO_AREAS: readonly MacroAreaKey[] = [
   'ui-bricks',
   'ops-security',
   'domain-hardware',
   'index-planning',
   'agents-models',
+  'unmapped',
 ];
 
-export const JOB_CATEGORY_TONE: Record<JobCategoryId, ProjectChartTone> = {
-  feature: 'blue',
-  bug: 'danger',
-  owner: 'warn',
-  other: 'info',
+export const STEP_CATEGORY_TONE: Record<StepCategoryKey, ProjectChartTone> = {
+  code: 'blue',
+  docs: 'info',
+  research: 'violet',
+  evaluation: 'orange',
+  'owner-check': 'warn',
+  'night-run': 'ok',
+  purchase: 'danger',
+  hardware: 'ok',
+  none: 'info',
 };
 
-export const MACRO_AREA_TONE: Record<MacroAreaId, ProjectChartTone> = {
+export const MACRO_AREA_TONE: Record<MacroAreaKey, ProjectChartTone> = {
   'ui-bricks': 'violet',
   'ops-security': 'danger',
   'domain-hardware': 'ok',
   'index-planning': 'orange',
   'agents-models': 'blue',
+  unmapped: 'info',
 };
-
-/** Classify a work graph step into a job category (owner check, bug fix, feature, or other). */
-export function jobCategoryOf(node: WorkGraphNode): JobCategoryId {
-  if (isOwnersStep(node)) {
-    return 'owner';
-  }
-  const ref = node.parent ?? node.stepId;
-  if (ref.startsWith('B-')) return 'bug';
-  if (ref.startsWith('F-')) return 'feature';
-  return 'other';
-}
-
-const MACRO_RULES: readonly [MacroAreaId, RegExp][] = [
-  [
-    'ui-bricks',
-    /\b(ui|bricks|dashboard|migration|frontend|theme|design|component|catalog|catalogue|web|pwa|companion|phone|voice|chart|layout|token)\b/i,
-  ],
-  [
-    'ops-security',
-    /\b(security|ops|update|reliability|backup|ci|test|health|multi-node|deploy|infra|auth|maint|privacy|release|packag|docker|service|telemetry)\b/i,
-  ],
-  [
-    'domain-hardware',
-    /\b(fpv|drone|battery|batteries|grover|plant|probe|sensor|hardware|iot|hobo|map|travel|bando|openbando|cooking|pantry|assistant-skills|life|cad|print|build)\b/i,
-  ],
-  [
-    'agents-models',
-    /\b(agent|model|pilot|eval|gauntlet|llm|prompt|coding|skill|bench|scout|placement|misato|magi|memory|chat)\b/i,
-  ],
-  [
-    'index-planning',
-    /\b(workshop|planning|backlog|index|coordinator|harness|roadmap|queue|forecast|agenda|rules|doc|docs|audit|workflow|batch|graph|search|order|summary|gap)\b/i,
-  ],
-];
-
-const REPO_MACRO_FALLBACK: Record<string, MacroAreaId> = {
-  bricks: 'ui-bricks',
-  grover: 'domain-hardware',
-  fpvbuddy: 'domain-hardware',
-  hobo: 'domain-hardware',
-  openbando: 'domain-hardware',
-  'gauntlet-protocol': 'agents-models',
-  coordinator: 'index-planning',
-  'project-harness': 'index-planning',
-};
-
-/** Map any repository's area ID into one of the five shared solution macro-areas. */
-export function macroAreaOf(repo: string, area: string): MacroAreaId {
-  const text = area.replace(/[-_/]+/g, ' ');
-  for (const [id, pattern] of MACRO_RULES) {
-    if (pattern.test(text)) return id;
-  }
-  return REPO_MACRO_FALLBACK[repo.toLowerCase()] ?? 'ops-security';
-}
 
 export interface SummaryChartsData {
   donut: { key: string; value: number }[];
@@ -137,7 +92,7 @@ export interface SummaryChartsData {
 
 /**
  * Summary chart figures switched by metric (`steps` count or `hours` remaining) and breakdown
- * (`status`, `category` = type of job, or `area` = 5 shared macro-areas).
+ * (`status`, `category` = harness step category, or `area` = coordinator's solution macro-areas).
  */
 export function summaryCharts(
   nodes: readonly WorkGraphNode[],
@@ -152,14 +107,10 @@ export function summaryCharts(
       bars: base.steps.map((s) => ({ key: s.state, values: s.values })),
     };
   }
-  const order: readonly string[] =
-    breakdown === 'status' ? STATES : breakdown === 'category' ? JOB_CATEGORIES : MACRO_AREAS;
+  const knownOrder: readonly string[] =
+    breakdown === 'status' ? STATES : breakdown === 'category' ? STEP_CATEGORY_KEYS : MACRO_AREAS;
   const keyOf = (n: WorkGraphNode): string =>
-    breakdown === 'status'
-      ? n.state
-      : breakdown === 'category'
-        ? jobCategoryOf(n)
-        : macroAreaOf(n.repo, n.area || 'misc');
+    breakdown === 'status' ? n.state : breakdown === 'category' ? (n.category ?? 'none') : (n.macroArea ?? 'unmapped');
 
   const totals = new Map<string, number>();
   const perRepo = new Map<string, Map<string, number>>();
@@ -173,6 +124,8 @@ export function summaryCharts(
     repoMap.set(k, (repoMap.get(k) ?? 0) + weight);
     perRepo.set(n.repo, repoMap);
   }
+  const extraKeys = [...totals.keys()].filter((k) => !knownOrder.includes(k)).sort();
+  const order = [...knownOrder, ...extraKeys];
   const round = (v: number) => (metric === 'hours' ? hundredths(v) : v);
   const repos = [...perRepo.keys()].sort();
   return {
@@ -211,19 +164,19 @@ export function hoursLeftTree(
     project: (repo: string) => string;
     area: (repo: string, area: string) => string;
     tone?: (repo: string) => ProjectChartTone | undefined;
-    macroArea?: (id: MacroAreaId) => string;
+    macroArea?: (id: string) => string;
   },
   options: { metric?: ChartMetric; breakdown?: ChartBreakdown } = {},
 ): HoursNode | null {
   const metric = options.metric ?? 'hours';
   const breakdown = options.breakdown ?? 'status';
   if (breakdown === 'area') {
-    const byMacro = new Map<MacroAreaId, Map<string, Map<string, number>>>();
+    const byMacro = new Map<string, Map<string, Map<string, number>>>();
     for (const n of nodes) {
       if (n.state === 'done') continue;
       const weight = metric === 'hours' ? (n.remainingHours ?? 0) : 1;
       if (weight <= 0) continue;
-      const macro = macroAreaOf(n.repo, n.area || 'misc');
+      const macro = n.macroArea ?? 'unmapped';
       const areaKey = `${names.project(n.repo)} · ${names.area(n.repo, n.area)}`;
       const record = n.kind === 'record' ? n.id.slice(n.repo.length + 1) : (n.parent ?? n.id);
       const areas = byMacro.get(macro) ?? new Map<string, Map<string, number>>();
@@ -233,19 +186,23 @@ export function hoursLeftTree(
       byMacro.set(macro, areas);
     }
     if (!byMacro.size) return null;
+    const extraMacros = [...byMacro.keys()].filter((m) => !(MACRO_AREAS as readonly string[]).includes(m)).sort();
+    const macroOrder = [...MACRO_AREAS, ...extraMacros];
     const round = (v: number) => (metric === 'hours' ? hundredths(v) : v);
     return {
       label: names.solution,
-      children: MACRO_AREAS.filter((m) => byMacro.has(m)).map((macro) => ({
-        label: names.macroArea ? names.macroArea(macro) : macro,
-        tone: MACRO_AREA_TONE[macro],
-        children: [...byMacro.get(macro)!]
-          .map(([areaLabel, records]) => ({
-            label: areaLabel,
-            children: [...records].map(([label, v]) => ({ label, value: round(v) })).sort(byLabel),
-          }))
-          .sort(byLabel),
-      })),
+      children: macroOrder
+        .filter((m) => byMacro.has(m))
+        .map((macro) => ({
+          label: names.macroArea ? names.macroArea(macro) : macro,
+          tone: MACRO_AREA_TONE[macro as MacroAreaKey],
+          children: [...byMacro.get(macro)!]
+            .map(([areaLabel, records]) => ({
+              label: areaLabel,
+              children: [...records].map(([label, v]) => ({ label, value: round(v) })).sort(byLabel),
+            }))
+            .sort(byLabel),
+        })),
     };
   }
 

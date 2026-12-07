@@ -1,9 +1,8 @@
-// F-184-T04: one owner-step test (isOwnersStep) across Summary, Your turn, forecast, depStatus and areaHereCounts.
+// F-184-T04: one owner-step test (isOwnersStep) across the Summary owner count, Your turn, forecast, depStatus and areaHereCounts.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { isOwnersStep, readWorkGraphAnswer } from '../src/live-index.ts';
 import { forecast, measuredSpeed } from '../src/forecast.ts';
-import { jobCategoryOf } from '../src/live-index-charts.ts';
 import { yourTurn } from '../src/workshop-turn.ts';
 import { summaryRows } from '../src/workshop-health.ts';
 import { depStatus } from '../src/workshop-cards.ts';
@@ -58,9 +57,8 @@ describe('F-184-T04 isOwnersStep join across Summary, Your turn and forecast', (
     assert.equal(isOwnersStep(ownerStep), true);
     assert.equal(isOwnersStep(agentStep), false);
 
-    // Summary: jobCategoryOf and summaryRows.ownerSteps
-    assert.equal(jobCategoryOf(ownerStep), 'owner');
-    assert.equal(jobCategoryOf(agentStep), 'feature');
+    // Summary: summaryRows.ownerSteps (F-184-T06 replaced the job-category chart, and jobCategoryOf with it, by the
+    // harness step category, so the chart no longer classifies owner steps itself).
     const rows = summaryRows([{ repo: 'alpha', harnessVersion: '12.2.0', lastAudit: null, reviews: [] }], [], nodes, [
       { id: 'alpha', emoji: '🚦', label: 'Alpha' },
     ]);
