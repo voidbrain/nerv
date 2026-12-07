@@ -114,8 +114,12 @@ test(
 
         // The graph, every step shown, fills the window and scrolls inside; the page does not.
         await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
-        await evaluate(`document.querySelector('[data-testid="wg-expand-all"] button').click()`);
-        await until(`document.querySelectorAll('.wg-node-box').length >= 20`, 10000);
+        // B-221: on CI the view switch could land after the click and fold the steps again; Expand all only ever
+        // expands, so it is pressed again while waiting.
+        await until(
+          `(document.querySelector('[data-testid="wg-expand-all"] button')?.click(), document.querySelectorAll('.wg-node-box').length >= 20)`,
+          10000,
+        );
         assert.deepEqual(await evaluate(view), { wide: true, fits: true, scrolls: true, pageStill: true });
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Workshop page');
