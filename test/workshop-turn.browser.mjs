@@ -115,7 +115,9 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
       await evaluate(`${todoTab}.click()`);
       await until(`!!document.querySelector('[data-testid="wg-turn-now"]')`, 10000);
       const head = (id) => `document.querySelector('[data-testid="${id}"]').textContent.replace(/\\s+/g, ' ').trim()`;
-      assert.equal(await evaluate(head('wg-turn-now')), 'Now (2)');
+      // F-164-T97: Now is a disclosure open by default, foldable and remembered on the device.
+      assert.match(await evaluate(head('wg-turn-now')), /^Now \(2\)/);
+      assert.equal(await evaluate(`document.querySelector('[data-testid="wg-turn-now"] details').open`), true);
       // Most urgent first: the critical path, then the least slack.
       const now = await evaluate(
         `[...document.querySelectorAll('[data-testid="wg-turn-now-list"] [data-testid="wg-list-row"]')].map((r) => r.textContent.replace(/\\s+/g, ' ').trim())`,
@@ -170,6 +172,14 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
         await evaluate(`document.querySelector('[data-testid="wg-turn-blocked"] .wg-list-area').textContent.trim()`),
         'core',
       );
+      // F-164-T97: folding Now is remembered across reload.
+      await evaluate(`document.querySelector('[data-testid="wg-turn-now"] summary').click()`);
+      await until(`document.querySelector('[data-testid="wg-turn-now"] details').open === false`, 5000);
+      await page('Page.reload', {});
+      await until(`!!document.querySelector('[data-testid="li-tab-todo"]')`, 30000);
+      await evaluate(`document.querySelector('[data-testid="li-tab-todo"]').click()`);
+      await until(`!!document.querySelector('[data-testid="wg-turn-now"] details')`, 10000);
+      assert.equal(await evaluate(`document.querySelector('[data-testid="wg-turn-now"] details').open`), false);
       assert.deepEqual(errors, [], 'no page errors');
     });
   } finally {

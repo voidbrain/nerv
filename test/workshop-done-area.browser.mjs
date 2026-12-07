@@ -65,7 +65,12 @@ for (const [language, says] of /** @type {const} */ ([
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-        await until(`!!document.querySelector('button.area[data-area="alpha:speed"]')`, 30000);
+        await until(`!!document.querySelector('[data-testid="wg-finished-areas"] details')`, 30000);
+        // F-164-T96: finished areas (0 open) live in a folded group at the bottom of the Areas panel.
+        assert.equal(await evaluate(`document.querySelector('[data-testid="wg-finished-areas"] details').open`), false);
+        await evaluate(`document.querySelector('[data-testid="wg-finished-areas"] summary').click()`);
+        await until(`document.querySelector('[data-testid="wg-finished-areas"] details').open === true`, 5000);
+        await until(`!!document.querySelector('button.area[data-area="alpha:speed"]')`, 10000);
         await until(`!!document.querySelector('[data-testid="wg-show-done"]')`, 10000);
         // Show done is a plain button, or an icon button's inner button since the compact toolbar.
         await evaluate(
