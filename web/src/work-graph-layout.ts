@@ -243,11 +243,12 @@ const CELL_GAP = 8;
  * else Planned.
  */
 export function kanbanColumn(
-  node: Pick<WorkGraphNode, 'id' | 'state' | 'prs' | 'status'>,
+  node: Pick<WorkGraphNode, 'id' | 'state' | 'prs' | 'status' | 'claim'>,
   running: ReadonlySet<string>,
 ): KanbanColumn {
   if (node.state === 'done') return 'done';
-  if (running.has(node.id)) return 'progress';
+  // F-164-T03: a claimed step is In progress too.
+  if (running.has(node.id) || node.claim) return 'progress';
   if (node.prs.some((p) => p.state === 'open')) return 'pr';
   // F-164-T59: implemented, waiting for verification.
   if (toVerify(node)) return 'verify';
