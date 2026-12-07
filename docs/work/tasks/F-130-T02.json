@@ -4,10 +4,11 @@
   "parent": "F-130",
   "title": "Health section in Angular",
   "goal": "Health (doctor run, problems, health metrics, model-down and degraded banners, updater status) renders in the workspace with the same behaviour as live.js",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Doctor run, its result and chat line, /api/health/metrics rows, the degraded banner and updater status (/api/update/status, dismiss, apply) match live.js for the same API data",
-    "A test across the API handler and the component checks the rows; the old Health panel links to the new one"
+    "A test across the API handler and the component checks the rows; the old Health panel links to the new one",
+    "2026-12-07, implemented: src/health-view.ts ports live.js's doctorProblems, doctorRunHtml, doctorChatLine, the Health rows, the degraded banner, the diagnostics cards, the updater status and the last automatic attempt as plain TypeScript (Italian and English); web/src/health-panel.ts draws them on /full with Run doctor, Update now (POST /api/update/apply, waiting for the restart as live.js does) and Dismiss; the old Health panel links to it ('Now in the new dashboard') and Health leaves the 'moving here' list. Tests: test/health-view.test.ts compares doctorProblems with live.js's own function on the same answers and joins /api/doctor and /api/health/metrics from a real server to the view; test/health-panel.browser.mjs (in the CI browser suite) reads the rows, the diagnostics and Run doctor's chat line on /full in Italian and English, axe clean, no sideways scroll at 390 px. Assumption, cheap to change: the workspace has no Comms yet (F-130-T08), so the chat line shows under the run result."
   ],
   "dependsOn": [
     "F-130-T01",
@@ -39,14 +40,21 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h",
-    "basis": "Estimated 2026-11-25: reuses doctor-view; ports healthRowHtml, healthMetricRows, doctorRunHtml and the updater rows. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: reuses doctor-view; ports healthRowHtml, healthMetricRows, doctorRunHtml and the updater rows. Not a measurement. Implemented 2026-12-07.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 3
+    "estimateAgentHours": 3,
+    "actualAgentHours": 1.5,
+    "actualSource": "stated"
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1213
+    }
   ]
 }

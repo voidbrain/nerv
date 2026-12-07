@@ -143,8 +143,11 @@ test(
         );
 
         // It paints above the following content it overlaps.
+        // elementFromPoint sees only the viewport: bring the open popup on screen first (the sections above the
+        // models panel grow as the old dashboard moves to /full, F-130).
         const paints = await evaluate(`(() => {
           const popup = document.querySelector('${MISATO} .popup');
+          popup.scrollIntoView({ block: 'center' });
           const p = popup.getBoundingClientRect();
           const b = document.querySelector('nerv-models-panel [data-role="casper"] input').getBoundingClientRect();
           const y = b.top + b.height / 2;
