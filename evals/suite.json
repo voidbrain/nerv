@@ -218,6 +218,7 @@
         "test/workshop-step-panel.browser.mjs",
         "test/workshop-summary.browser.mjs",
         "test/workshop-toolbar.browser.mjs",
+        "test/workshop-timeline.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
         "test/workshop-treemap.browser.mjs",
