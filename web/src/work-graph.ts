@@ -630,7 +630,6 @@ function readLines(): { dependency: boolean; flow: boolean } {
               [style.width.px]="layout().width"
               [style.height.px]="layout().height"
               [style.transform]="'scale(' + zoom() + ')'"
-              (click)="onStageClick($event)"
             >
               <canvas
                 #edges
@@ -846,7 +845,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           role="dialog"
           aria-labelledby="wg-panel-title"
           tabindex="-1"
-          [style.width.px]="panelWidth()"
+          [style.height.px]="panelHeight()"
           (keydown.escape)="closePanel()"
         >
           <div
@@ -854,11 +853,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
             data-testid="wg-panel-resize"
             role="separator"
             tabindex="0"
-            aria-orientation="vertical"
+            aria-orientation="horizontal"
             [attr.aria-label]="t().wgPanelResize"
-            [attr.aria-valuenow]="panelWidth() ?? defaultPanelWidth"
-            [attr.aria-valuemin]="minPanelWidth"
-            [style.right]="'calc(' + (panelWidth() ? panelWidth() + 'px' : 'min(' + defaultPanelWidth + 'px, 100vw)') + ' - 4px)'"
+            [attr.aria-valuenow]="panelHeight() ?? defaultPanelHeight()"
+            [attr.aria-valuemin]="minPanelHeight"
+            [style.bottom]="'calc(' + (panelHeight() ? panelHeight() + 'px' : 'max(200px, 40vh)') + ' - 4px)'"
             (pointerdown)="startResize($event)"
             (keydown)="resizeByKey($event)"
           ></div>
@@ -900,8 +899,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   {{ pinned(sel.id) ? t().wgUnpin : t().wgPinNow }}
                 </button>
               }
-              <button type="button" class="wg-btn" data-testid="wg-panel-close" (click)="closePanel()">
-                {{ t().wgCloseDetail }}
+              <button
+                type="button"
+                class="wg-btn wg-panel-close"
+                data-testid="wg-panel-close"
+                [attr.aria-label]="t().wgCloseDetail"
+                [attr.title]="t().wgCloseDetail"
+                (click)="closePanel()"
+              >
+                <span aria-hidden="true">×</span>
               </button>
             </span>
           </div>
@@ -1022,10 +1028,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
                             type="button"
                             class="wg-branch"
                             [attr.data-branch]="r.id"
-                            [attr.title]="titleOf(r.id)"
+                            [attr.title]="fullTitleOf(r.id)"
                             (click)="goToCard(r.id)"
                           >
-                            <span class="wg-branch-id">{{ refLabel(r.id) }}</span> {{ titleOf(r.id) }}
+                            <span class="wg-branch-id">{{ refLabel(r.id) }}</span> {{ fullTitleOf(r.id) }}
                           </button>
                         </li>
                       }
@@ -1535,8 +1541,21 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-detail-actions {
       display: inline-flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      align-items: center;
+      flex-shrink: 0;
       gap: 6px;
+    }
+    .wg-panel-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      min-width: 28px;
+      min-height: 28px;
+      padding: 0 6px;
+      font-size: 16px;
+      line-height: 1;
     }
     .wg-pos-bar {
       display: inline-flex;
@@ -2053,23 +2072,29 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-panel {
       position: fixed;
-      top: 0;
+      left: 0;
       right: 0;
       bottom: 0;
+      top: auto;
       z-index: 20;
-      width: min(440px, 100vw);
+      box-sizing: border-box;
+      width: 100%;
+      height: 40vh;
+      min-height: 200px;
+      max-height: 90vh;
       overflow-y: auto;
       align-content: start;
-      box-shadow: 0 0 0 1px var(--border);
+      border-radius: 8px 8px 0 0;
+      box-shadow: 0 -1px 0 0 var(--border);
     }
-    /* The leading edge drags (or arrow keys move) to widen or narrow the panel; it reopens at its default width. */
+    /* The top edge drags (or arrow keys move) to grow or shrink the sheet; it reopens at its default height. */
     .wg-panel-resize {
       position: fixed;
       z-index: 21;
-      top: 0;
-      bottom: 0;
-      width: 8px;
-      cursor: col-resize;
+      left: 0;
+      right: 0;
+      height: 8px;
+      cursor: row-resize;
       touch-action: none;
     }
     .wg-panel-resize:hover,
@@ -2192,7 +2217,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
     @media (max-width: 640px) {
       /* Full screen on the phone; the page underneath is hidden by the global wg-sheet-open rule (styles.css). */
       .wg-panel {
+        top: 0;
         width: 100vw !important;
+        height: 100% !important;
+        max-height: none;
         border-radius: 0;
       }
       .wg-panel-resize {
@@ -2201,6 +2229,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-branches {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      min-width: 0;
       gap: 2px;
       font-size: 12px;
     }
@@ -2212,6 +2242,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
       list-style: none;
       margin: 0;
       padding: 0;
+      min-width: 0;
+    }
+    .wg-branch-list li {
+      min-width: 0;
     }
     .wg-branch {
       display: block;
@@ -2253,7 +2287,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       background: var(--panel2);
       border-bottom: 1px solid var(--border);
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
@@ -2261,6 +2295,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-detail-meta {
       display: inline-flex;
+      flex: 1 1 auto;
       flex-wrap: wrap;
       align-items: center;
       gap: 4px;
@@ -2836,8 +2871,24 @@ export class WorkGraphView {
     // F-164-T30: while the task panel is open the page knows it, so on the phone everything under it is hidden.
     // F-164-T41: a positions draft saved earlier is read back, so the numbers follow it.
     void this.positionsDraft.restore();
+    const onDocClick = (ev: MouseEvent) => {
+      if (!this.selectedId() || this.ignoreOutsideClick) return;
+      const panel = this.panel()?.nativeElement;
+      if (panel && ev.composedPath().includes(panel)) return;
+      this.closePanel();
+    };
+    const onDocKeydown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && this.selectedId()) {
+        ev.preventDefault();
+        this.closePanel();
+      }
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onDocKeydown);
     effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
     destroy.onDestroy(() => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onDocKeydown);
       document.documentElement.classList.remove('wg-sheet-open');
       if (this.copyTimer) clearTimeout(this.copyTimer);
     });
@@ -2933,7 +2984,11 @@ export class WorkGraphView {
   }
 
   protected titleOf(id: string): string {
-    return this.shortTitle(this.graph().nodes.find((n) => n.id === id)?.title ?? '');
+    return this.shortTitle(this.fullTitleOf(id));
+  }
+
+  protected fullTitleOf(id: string): string {
+    return this.graph().nodes.find((n) => n.id === id)?.title ?? '';
   }
 
   protected blockText(template: string, b: WindowBlock): string {
@@ -3088,6 +3143,8 @@ export class WorkGraphView {
   selectNode(id: string): boolean {
     const node = this.graph().nodes.find((n) => n.id === id);
     if (!node) return false;
+    this.ignoreOutsideClick = true;
+    setTimeout(() => (this.ignoreOutsideClick = false), 0);
     this.selectedId.set(id);
     this.ownerLink.set('');
     this.explainText.set('');
@@ -3134,21 +3191,24 @@ export class WorkGraphView {
     return kind === 'decision' ? t.liDecision : kind === 'both' ? t.liBoth : t.liProcedure;
   }
 
-  /** B-237: the panel's width while open, null for its default; dragging or arrow keys on its leading edge set it. */
-  protected readonly panelWidth = signal<number | null>(null);
-  protected readonly defaultPanelWidth = 440;
-  protected readonly minPanelWidth = 320;
-  private setPanelWidth(width: number): void {
-    this.panelWidth.set(Math.round(Math.min(innerWidth * 0.9, Math.max(this.minPanelWidth, width))));
+  /** The sheet height while open, null for its 40vh default; dragging or arrow keys on its top edge set it. */
+  protected readonly panelHeight = signal<number | null>(null);
+  protected readonly minPanelHeight = 200;
+  private ignoreOutsideClick = false;
+  protected defaultPanelHeight(): number {
+    return Math.max(this.minPanelHeight, Math.round(innerHeight * 0.4));
+  }
+  private setPanelHeight(height: number): void {
+    this.panelHeight.set(Math.round(Math.min(innerHeight * 0.9, Math.max(this.minPanelHeight, height))));
   }
   protected startResize(ev: PointerEvent): void {
     const handle = ev.currentTarget as HTMLElement;
     const panel = handle.parentElement!;
-    const start = panel.getBoundingClientRect().width;
-    const x0 = ev.clientX;
+    const start = panel.getBoundingClientRect().height;
+    const y0 = ev.clientY;
     ev.preventDefault();
     handle.setPointerCapture?.(ev.pointerId);
-    const move = (e: PointerEvent) => this.setPanelWidth(start + x0 - e.clientX);
+    const move = (e: PointerEvent) => this.setPanelHeight(start + y0 - e.clientY);
     const end = () => {
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', end);
@@ -3159,23 +3219,18 @@ export class WorkGraphView {
     handle.addEventListener('pointercancel', end);
   }
   protected resizeByKey(ev: KeyboardEvent): void {
-    const step = ev.key === 'ArrowLeft' ? 40 : ev.key === 'ArrowRight' ? -40 : 0;
+    const step = ev.key === 'ArrowUp' ? 40 : ev.key === 'ArrowDown' ? -40 : 0;
     if (!step) return;
     ev.preventDefault();
     const panel = (ev.currentTarget as HTMLElement).parentElement!;
-    this.setPanelWidth(panel.getBoundingClientRect().width + step);
+    this.setPanelHeight(panel.getBoundingClientRect().height + step);
   }
-  /** B-237: a step named in the panel as its project's icon and name and its ID (🚦 Alpha:F-001-T01), never the slug. */
+  /** A step named in the panel as its project's icon and name and its ID (🚦 Alpha:F-001-T01), never the slug. */
   protected refLabel(id: string): string {
     const at = id.indexOf(':');
     if (at < 0) return id;
     const repo = repoMark(this.graph().repos, id.slice(0, at));
     return `${repo.mark === repo.name ? '' : repo.mark + ' '}${repo.name}:${id.slice(at + 1)}`;
-  }
-  /** F-164-T46: a click on empty stage space lets the kept card go (Escape and Close do too). */
-  protected onStageClick(ev: MouseEvent): void {
-    const on = ev.target as Element | null;
-    if (this.selectedId() && (on === ev.currentTarget || on?.classList.contains('wg-svg'))) this.closePanel();
   }
 
   protected readonly copiedId = signal<string | null>(null);
@@ -3192,7 +3247,7 @@ export class WorkGraphView {
   }
 
   protected closePanel(): void {
-    this.panelWidth.set(null);
+    this.panelHeight.set(null);
     this.copiedId.set(null);
     if (this.copyTimer) {
       clearTimeout(this.copyTimer);
