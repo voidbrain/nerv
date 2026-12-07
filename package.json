@@ -84,7 +84,10 @@
     "friction": "node tools/friction.mjs",
     "impact-map": "node tools/impact-map.mjs",
     "rule-load": "node tools/rule-load.mjs",
-    "check:rule-load": "node tools/rule-load.mjs --check"
+    "check:rule-load": "node tools/rule-load.mjs --check",
+    "new": "node tools/new.mjs",
+    "check:overlap": "node tools/overlap.mjs",
+    "deps:audit": "node tools/dependency-audit.mjs"
   },
   "dependencies": {
     "@angular/common": "22.3.2",

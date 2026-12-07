@@ -217,7 +217,7 @@ export function queue(sources, roadmap = '') {
 const builtViews = (dir) => {
   try {
     const items = JSON.parse(readFileSync(join(dir, '.harness.json'), 'utf8')).workItems;
-    return Boolean(items?.enabled && items.views === 'built');
+    return Boolean(items?.enabled && ['built', 'live'].includes(items.views)); // F-123-T02: live views too
   } catch {
     return false;
   }

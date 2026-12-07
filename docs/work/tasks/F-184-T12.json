@@ -4,14 +4,14 @@
   "parent": "F-184",
   "title": "Adopt 🦺 Harness 12.2.0: the search-before-proposing rule, the overlap and duplication reviews",
   "goal": "NERV runs the rules that would have caught the drift",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "NERV runs harness 10.27.0; the template is 12.1.0, and the rule to search the backlogs before proposing a record came after 10.27.0. Reconcile to the release that carries project-harness F-129 and F-130 (planned-work review, code structure review, check:overlap, check:duplication)",
     "check:freshness clean; the AGENTS procedure table names both reviews"
   ],
   "dependsOn": [
-    "project-harness:F-130-T03",
+    "project-harness:F-130-T02",
     "project-harness:F-129-T02"
   ],
   "resources": [
@@ -49,5 +49,9 @@
   ],
   "areas": [
     "one-version"
+  ],
+  "externalMet": [
+    "project-harness:F-130-T02",
+    "project-harness:F-129-T02"
   ]
 }

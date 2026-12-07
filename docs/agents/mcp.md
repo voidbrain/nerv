@@ -22,6 +22,8 @@ For new candidates, use vendor documentation and maintained source repositories 
 
 The general harness owns the process and reusable catalogue. A solution owns cross-component capability choices and integration access; each project owns its useful selections. Installation, credentials and connection state belong to the local client/host. A master release never waits for downstream adoption.
 
+An audit finding may cite public security requirements (audit findings, "Reference" column): for optional public security-requirement context, the [OpenCRE MCP server](../../tools/mcp-catalog.json) exposes public read tools by default over local stdio. Keep its authenticated tools disabled; they include a write operation. Use the documented public REST API directly as a fallback. Neither a reference nor a lookup is a compliance claim. Moved here from audit findings in 10.27.1 (F-115).
+
 ## Guided setup and repair
 
 1. Check the host, runtime location, existing tool access, compatible versions, project paths and network needs.
