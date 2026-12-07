@@ -11,9 +11,7 @@
     "Same tests pass unchanged",
     "F-164-T05 (show the steps being worked on) reads inProgress from here"
   ],
-  "dependsOn": [
-    "F-184-T02"
-  ],
+  "dependsOn": [],
   "resources": [
     "src/**",
     "web/src/**",
