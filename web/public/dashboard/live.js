@@ -411,7 +411,12 @@
     const tools = data.tools || [];
     const granted = tools.filter(t => t.grant === "granted"), own = tools.filter(t => t.grant !== "granted");
     const card = t => "<div class='card'><div class='row'><span class='b'>" + esc(t.name) + "</span><span class='tiny muted'>" + esc("granted · " + t.source + (t.eva ? " · EVA-" + t.eva : "")) + "</span></div><div class='row tiny muted'><span>" + esc(t.effect) + "</span><span>version " + esc(String(t.version).slice(0, 12)) + "</span></div></div>";
-    const suspended = (data.suspended || []).map(s => "<div class='card'><div class='row'><span class='b'>" + esc(s.name) + "</span><span class='tiny warn'>suspended</span></div><div class='tiny muted'>" + esc(s.why) + "</div></div>");
+    const suspended = (data.suspended || []).map(s => {
+      const btn = /changed since it was granted/i.test(s.why || "")
+        ? "<div class='row' style='margin-top:4px'><button type='button' class='btn' data-regrant>Grant again</button></div>"
+        : "";
+      return "<div class='card'><div class='row'><span class='b'>" + esc(s.name) + "</span><span class='tiny warn'>suspended</span></div><div class='tiny muted'>" + esc(s.why) + "</div>" + btn + "</div>";
+    });
     const ownList = own.length
       ? "<details><summary class='small'>NERV's own tools (" + own.length + ")</summary><ul class='tiny' style='margin:4px 0 0 16px;padding:0'>" + own.map(t => "<li><span class='b'>" + esc(t.name) + "</span> <span class='muted'>· " + esc(t.effect) + " · version " + esc(String(t.version).slice(0, 12)) + "</span></li>").join("") + "</ul></details>"
       : "";
@@ -420,7 +425,21 @@
   }
   // end F-021-T05 toolsHtml
   let toolsData, toolsAt = 0;
-  const loadTools = async (force) => { if (!force && Date.now() - toolsAt < 60000) return; toolsAt = Date.now(); try { toolsData = await api("tools"); } catch (e) { toolsData = { error:e.message }; } const box = document.getElementById("tools-list"); if (box) box.innerHTML = toolsHtml(toolsData); };
+  const loadTools = async (force) => {
+    if (!force && Date.now() - toolsAt < 60000) return;
+    toolsAt = Date.now();
+    try { toolsData = await api("tools"); } catch (e) { toolsData = { error: e.message }; }
+    const box = document.getElementById("tools-list");
+    if (box) {
+      box.innerHTML = toolsHtml(toolsData);
+      for (const b of box.querySelectorAll("button[data-regrant]")) {
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          try { await api("tools/regrant", { method: "POST" }); } finally { await loadTools(true); }
+        });
+      }
+    }
+  };
   // F-145: the skills store, read-only; redrawn only when it changed.
   let skillsAt = 0, skillsSeen = "";
   const loadSkills = async () => { if (Date.now() - skillsAt < 60000) return; skillsAt = Date.now(); let next; try { next = (await api("skills")).skills; } catch (e) { next = { error:e.message }; } const seen = JSON.stringify(next); if (seen === skillsSeen) return; skillsSeen = seen; state.skills = next; renderSkills(); };

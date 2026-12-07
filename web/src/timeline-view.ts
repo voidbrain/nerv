@@ -10,6 +10,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { ASSUMED_HOURS_PER_DAY, forecast, isoDay, measuredSpeed, type ForecastSettings } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import { formatDate } from '../../src/dates.ts';
 import { Language } from './language.ts';
 
 const KEY = 'nerv.workshop.forecast';
@@ -257,11 +258,7 @@ export class TimelineView {
   });
 
   protected day(t: number | null): string {
-    if (t === null) return '—';
-    return new Date(t).toLocaleDateString(this.lang.lang() === 'it' ? 'it-IT' : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-    });
+    return t === null ? '—' : formatDate(isoDay(t), this.lang.lang() === 'it' ? 'it' : 'en').short;
   }
 
   protected readonly today = isoDay(Date.now());
