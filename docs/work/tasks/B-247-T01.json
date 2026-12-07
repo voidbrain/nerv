@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-246-T01",
-  "parent": "B-246",
+  "id": "B-247-T01",
+  "parent": "B-247",
   "title": "Style disabled pager boundary buttons clearly in the Workshop",
   "goal": "Previous 10 on the first page and Next 10 on the last page (including after Collapse all) clearly look disabled",
   "status": "implemented",
@@ -15,7 +15,7 @@
     "web/src/work-graph.ts",
     "test/workshop-window.browser.mjs",
     "docs/STYLE-GUIDE.md",
-    "docs/work/records/B-246.md",
+    "docs/work/records/B-247.md",
     "generated:backlog-views"
   ],
   "capabilities": [

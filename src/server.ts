@@ -587,6 +587,16 @@ export function makeServer(
             Number(url.searchParams.get('limit') ?? 50),
           ),
         );
+      } else if (req.method === 'POST' && path === '/api/tools/regrant') {
+        if (!store.regrantTools) {
+          reply(404, { error: 'Tool regrant unavailable.' });
+          return;
+        }
+        try {
+          reply(200, await store.regrantTools());
+        } catch (e) {
+          reply(400, { error: e instanceof Error ? e.message : 'Could not regrant tools.' });
+        }
       } else if (req.method === 'GET' && path === '/api/modules') {
         // F-159: one switch per MCP server and built-in pack; off keeps grants and data.
         if (url.search) throw new Error('Unknown modules query.');
