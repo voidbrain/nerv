@@ -137,6 +137,8 @@ export interface WorkGraphNode {
   areas: string[];
   /** F-035 (coordinator): the first area tag, misc when untagged, and its place in the solution area order. */
   area: string;
+  /** F-184-T06 (coordinator:F-038-T01): the solution macro-area its first area maps to; null when unmapped or from an older index. */
+  macroArea?: string | null;
   areaRank: number | null;
   /** F-035-T06 (coordinator): pinned in the Now lane, and the node's place: Now, then area by area, then the rest. */
   pinned: boolean;
@@ -292,6 +294,7 @@ export function readWorkGraphAnswer(value: unknown): {
           claim: claimOf(n.claim),
           areas: strList(n.areas, 40),
           area: text(n.area, 40) || 'misc',
+          macroArea: typeof n.macroArea === 'string' && n.macroArea ? text(n.macroArea, 40) : null,
           areaRank: numOrNull(n.areaRank),
           pinned: n.pinned === true,
           block: readStepBlock(n.block),
