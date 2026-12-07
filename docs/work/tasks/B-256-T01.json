@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-256-T01",
+  "parent": "B-256",
+  "title": "Eight Workshop browser tests that fail on main join the CI suite",
+  "goal": "Every browser test runs in CI: the eight left out pass and are listed",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-07 doing B-221-T02: never listed in evals/suite.json, so never run in CI, and failing on main: sortable-order, workshop-filters, workshop-list, workshop-notes, workshop-top, workshop-summary-gaps, workshop-summary-launch, workshop-summary-result (first errors: timeouts, a deep-equal and axe findings)",
+    "For each: find the cause; fix the code, or update an expectation only where a requirement deliberately changed, naming the step (as B-221-T01 did)",
+    "Each passing file moves into a Workshop browser group and leaves AWAITING_FIX in test/browser-suite-coverage.test.ts; the list ends empty"
+  ],
+  "dependsOn": [
+    "B-221-T02"
+  ],
+  "prs": [
+    {
+      "pr": 1228
+    }
+  ],
+  "resources": [
+    "test/sortable-order.browser.mjs",
+    "test/workshop-filters.browser.mjs",
+    "test/workshop-list.browser.mjs",
+    "test/workshop-notes.browser.mjs",
+    "test/workshop-top.browser.mjs",
+    "test/workshop-summary-gaps.browser.mjs",
+    "test/workshop-summary-launch.browser.mjs",
+    "test/workshop-summary-result.browser.mjs",
+    "evals/suite.json",
+    "test/browser-suite-coverage.test.ts",
+    "docs/work/records/B-256.md",
+    "generated:backlog-views"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed from B-221-T01 (four files, about 2 h). Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 4,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 4,
+    "ownerHours": 0
+  }
+}
