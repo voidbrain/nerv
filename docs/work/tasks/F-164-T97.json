@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-164-T97",
+  "parent": "F-164",
+  "title": "Your turn Now section folds like Waiting and Blocked, open by default and remembered on device",
+  "goal": "Let the owner fold Now on Your turn just like Waiting and Blocked, keeping it open by default and remembering the choice",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-06: \"now not expandable. waiting and blocked yes\" (assumption: make Now foldable too, cheap to undo)",
+    "Now renders inside bx-disclosure with its count in the heading, open by default",
+    "Folded state is remembered on the device (nerv.workshop.sections turnNow)",
+    "Browser test (test/workshop-turn.browser.mjs) verifies open by default, folding, and persistence across reload; axe clean"
+  ],
+  "resources": [
+    "web/src/work-graph.ts",
+    "web/src/side-sections.ts",
+    "test/workshop-turn.browser.mjs",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1237,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
