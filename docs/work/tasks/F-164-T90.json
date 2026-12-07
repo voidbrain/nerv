@@ -22,13 +22,14 @@
   "parent": "F-164",
   "title": "Step details as a bottom sheet: full width, 40% high, X at the top right, click outside closes, no needless ellipsis",
   "goal": "The step details open as a sheet along the bottom that leaves the graph in view, closes with one obvious X or a click outside, and shows lineage titles in full when there is room",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 (screenshot of the details panel): \"why ellips if there is space? close detail goes br, just use a X and keep it top right. details probably better (always) default width 100% height 40% from bottom. clicking outside closes too\"",
     "The details open as a bottom sheet: full width, 40% of the window high by default, its own scroll; the graph stays usable above it",
     "Close is an X icon button at the top right of the sheet's top bar, which stays in sight while the sheet scrolls (with the top bar item already queued: project icon before the ID, sticky, click the ID to copy it); Escape closes; a click outside the sheet closes it; focus returns to the step that opened it",
     "Lineage rows show the whole title when the sheet has room; an ellipsis only where the text really does not fit, with the full title on hover",
-    "Browser test: sheet size and place, X top right while scrolled, outside click and Escape close, focus return, lineage not cut at full width; axe; en and it"
+    "Browser test: sheet size and place, X top right while scrolled, outside click and Escape close, focus return, lineage not cut at full width; axe; en and it",
+    "2026-12-07, closed (Second NERV batch closing sweep): #1235 merged on green main CI run 47895193209."
   ],
   "dependsOn": [],
   "prs": [
@@ -53,7 +54,7 @@
     "estimate": "2.5 h agent",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 2.5,
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5,
     "ownerHours": 0

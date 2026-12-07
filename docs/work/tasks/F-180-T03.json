@@ -4,12 +4,13 @@
   "parent": "F-180",
   "title": "Build Suitable models periodic review and publish permanent periodic procedures reference",
   "goal": "NERV runs the 30-day Suitable models review (proposals only, measured first) and publishes the full shared + project-only periodic procedures table in permanent docs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 (F-180-T02): approved both Improvements from outside (Harness) and Suitable models (NERV), and requested that the full list of periodic procedures (shared + project-only) live in permanent docs, not only inside a task",
     "Add docs/agents/models-review.md defining the 30-day Suitable models review (reads Ollama + configured cloud providers, measures via pilot tests before proposing, writes proposals to docs/reviews/models/<YYYY-MM-DD>.md, wired into Summary under Solution-wide checks)",
     "Publish docs/periodic-procedures.md with the full shared + project-only periodic procedures table and link it from README.md (docs/agents/procedures.md is a copied harness template file)",
-    "2026-12-07, implemented: added docs/agents/models-review.md and docs/periodic-procedures.md and linked both from README.md; npm run check:fast (including check:rules) passed."
+    "2026-12-07, implemented: added docs/agents/models-review.md and docs/periodic-procedures.md and linked both from README.md; npm run check:fast (including check:rules) passed.",
+    "2026-12-07, closed (Second NERV batch closing sweep): #1231 merged on green main CI run 47895193209."
   ],
   "dependsOn": [
     "F-180-T02"
@@ -39,7 +40,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-07 at agent speed.",
     "reviewed": "2026-12-07",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5,
     "ownerHours": 0

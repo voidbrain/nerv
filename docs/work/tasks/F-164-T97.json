@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "Your turn Now section folds like Waiting and Blocked, open by default and remembered on device",
   "goal": "Let the owner fold Now on Your turn just like Waiting and Blocked, keeping it open by default and remembering the choice",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06: \"now not expandable. waiting and blocked yes\" (assumption: make Now foldable too, cheap to undo)",
     "Now renders inside bx-disclosure with its count in the heading, open by default",
     "Folded state is remembered on the device (nerv.workshop.sections turnNow)",
-    "Browser test (test/workshop-turn.browser.mjs) verifies open by default, folding, and persistence across reload; axe clean"
+    "Browser test (test/workshop-turn.browser.mjs) verifies open by default, folding, and persistence across reload; axe clean",
+    "2026-12-07, closed (Second NERV batch closing sweep): #1237 merged on green main CI run 47895193209."
   ],
   "resources": [
     "web/src/work-graph.ts",
@@ -33,7 +34,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0
