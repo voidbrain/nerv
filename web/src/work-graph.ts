@@ -854,9 +854,28 @@ function readLines(): { dependency: boolean; flow: boolean } {
             (pointerdown)="startResize($event)"
             (keydown)="resizeByKey($event)"
           ></div>
-          <div class="wg-detail-head">
-            <div>
-              <strong>{{ sel.id }}</strong> · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : stateWord(sel.state) }}</span>
+          <div class="wg-detail-head" data-testid="wg-detail-head">
+            <div class="wg-detail-meta">
+              @let r = repoMark(graph().repos, sel.repo);
+              <span class="wg-detail-id-wrap">
+                <button
+                  type="button"
+                  class="wg-detail-id"
+                  data-testid="wg-copy-id"
+                  [attr.title]="t().wgCopyId"
+                  [attr.aria-label]="t().wgCopyId + ' ' + sel.id"
+                  (click)="copyId(sel.id)"
+                >
+                  @if (r && r.mark !== r.name) {
+                    <span aria-hidden="true">{{ r.mark }}</span>
+                  }
+                  <strong>{{ sel.id }}</strong>
+                </button>
+                <span class="wg-copied" role="status" aria-live="polite" data-testid="wg-copied">{{
+                  copiedId() === sel.id ? t().wgCopied : ''
+                }}</span>
+              </span>
+              · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : stateWord(sel.state) }}</span>
               @if (sel.onCriticalPath) {
                 · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
               }
@@ -2052,6 +2071,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
       vertical-align: top;
       overflow-wrap: anywhere;
     }
+    .wg-doc-body ::ng-deep tr > :is(th, td):first-child {
+      width: 1%;
+      white-space: nowrap;
+    }
     .wg-doc-file {
       display: block;
     }
@@ -2194,18 +2217,60 @@ function readLines(): { dependency: boolean; flow: boolean } {
       border: 1px solid var(--border);
       border-radius: 6px;
       background: var(--panel2);
-      padding: 10px 12px;
+      padding: 0 12px 10px;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
     }
     .wg-detail-head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      margin: 0 -12px;
+      padding: 10px 12px 8px;
+      background: var(--panel2);
+      border-bottom: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       font-size: 13px;
+    }
+    .wg-detail-meta {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .wg-detail-id-wrap {
+      display: inline-flex;
+      align-items: center;
+    }
+    .wg-detail-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 4px;
+      margin: -2px -4px;
+      border: 0;
+      border-radius: 4px;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .wg-detail-id:hover,
+    .wg-detail-id:focus-visible {
+      color: var(--accent);
+    }
+    .wg-copied {
+      font-size: 11px;
+      color: var(--ok);
+    }
+    .wg-copied:not(:empty) {
+      margin-inline-start: 6px;
     }
     .wg-detail-title {
       margin: 0;
@@ -2745,7 +2810,10 @@ export class WorkGraphView {
     // F-164-T41: a positions draft saved earlier is read back, so the numbers follow it.
     void this.positionsDraft.restore();
     effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
-    destroy.onDestroy(() => document.documentElement.classList.remove('wg-sheet-open'));
+    destroy.onDestroy(() => {
+      document.documentElement.classList.remove('wg-sheet-open');
+      if (this.copyTimer) clearTimeout(this.copyTimer);
+    });
     effect((cleanup) => {
       const el = this.wrap()?.nativeElement;
       if (!el || typeof ResizeObserver !== 'function') return;
@@ -3083,8 +3151,26 @@ export class WorkGraphView {
     if (this.selectedId() && (on === ev.currentTarget || on?.classList.contains('wg-svg'))) this.closePanel();
   }
 
+  protected readonly copiedId = signal<string | null>(null);
+  private copyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected copyId(id: string): void {
+    void navigator.clipboard?.writeText(id)?.catch(() => undefined);
+    this.copiedId.set(id);
+    if (this.copyTimer) clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => {
+      this.copyTimer = null;
+      if (this.copiedId() === id) this.copiedId.set(null);
+    }, 1800);
+  }
+
   protected closePanel(): void {
     this.panelWidth.set(null);
+    this.copiedId.set(null);
+    if (this.copyTimer) {
+      clearTimeout(this.copyTimer);
+      this.copyTimer = null;
+    }
     this.selectedId.set('');
     this.opener?.focus();
     this.opener = null;

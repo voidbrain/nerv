@@ -205,9 +205,10 @@ export function renderMarkdown(source: string): string {
             .join('')}</tr>`,
         );
       i--;
-      out.push(
-        `<table><thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table>`,
-      );
+      const thead = head.some((c) => c.trim())
+        ? `<thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead>`
+        : '';
+      out.push(`<table>${thead}<tbody>${body.join('')}</tbody></table>`);
       continue;
     }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
