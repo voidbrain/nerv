@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 662 h agent + 25.75 h owner across 536 open steps of 83 features and 97 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 662 h agent + 25.5 h owner across 535 open steps of 83 features and 97 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3349,7 +3349,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h agent + 0.25 h owner | [F-164-T12](#f-164-t12) | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | [F-164-T12](#f-164-t12), `bricks:F-033-T02` | — | 🤖 | — | — |
 
 💻 **→** Next: F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose (Implemented; verification pending).
 
@@ -3363,10 +3363,17 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-181-t01"></a>F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose | 2 h | 0 h | 0 h | Implemented; verification pending | [F-164-T12](#f-164-t12) | [F-181-T04](#f-181-t04) | workshop-and-planning | 🤖 | [PR #1260](https://github.com/voidbrain/nerv/pull/1260) |
-| 🟢 Small | <a id="f-181-t04"></a>F-181-T04 — Choose the batch river layout (A, B or C) | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-181-T01](#f-181-t01) | [F-181-T03](#f-181-t03) | workshop-and-planning | ⏳ 🤔 | [PR #1260](https://github.com/voidbrain/nerv/pull/1260) |
-| 🟡 Medium | <a id="f-181-t03"></a>F-181-T03 — The batch river page in the Workshop | 4 h | 0 h | 4 h | Planned | [F-181-T04](#f-181-t04) | — | workshop-and-planning | ⏳ 🤖 | [PR #1229](https://github.com/voidbrain/nerv/pull/1229) |
-| 🟡 Medium | **Total** | 6 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 4 h agent + 0.25 h owner | 0 of 3 completed | | | | | |
+| 🟢 Small | <a id="f-181-t01"></a>F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose | 2 h | 0 h | 0 h | Implemented; verification pending | [F-164-T12](#f-164-t12) | — | workshop-and-planning | 🤖 | [PR #1260](https://github.com/voidbrain/nerv/pull/1260) |
+| 🟡 Medium | <a id="f-181-t03"></a>F-181-T03 — The batch river page in the Workshop | 4 h | 0 h | 4 h | Planned | `bricks:F-033-T02` | — | workshop-and-planning | ⏳ 🤖 | [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) |
+| 🟡 Medium | **Total** | 6 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 4 h | 1 of 3 completed | | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-181-t04"></a>F-181-T04 — Choose the batch river layout (A, B or C) | — | 0 h | Completed | [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3375,7 +3382,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229) · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260). Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
+| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267). Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
