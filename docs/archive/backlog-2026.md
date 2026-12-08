@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 12 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 13 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -9427,6 +9427,40 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-221
+
+**Three Workshop browser tests fail on main: CI's full suite did not run on the PRs that broke them**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-08: B-221-T01 and T02 verified 2026-12-08: the three Workshop browser tests pass on the owner's Mac and in CI (run 48077285058); every browser test file is in a CI group.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-05 while running the Workshop browser tests for F-169-T05, then confirmed on an unchanged checkout of main `7358c3a` on the owner's Mac: `test/workshop-page.browser.mjs` expects the tabs Steps, Order, Charts and now also finds Summary (F-166-T02); `test/workshop-layouts.browser.mjs` times out waiting for 4 `wg-head-col` matrix columns; `test/work-graph.browser.mjs` (F-160, B-189) gets axe "undecided" contrast on `.wg-doc-note` and a card title that partially overlap other elements. CI's `full-suite` job was skipped on those PRs, so the browser tests did not run there. |
+| **Reproduce** | On main: `npm run build && node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs`. |
+| **Check** | B-221-T01: each failure's cause found and fixed (a stale expectation updated only where the requirement changed, naming it); the three tests pass on the owner's Mac and in CI; B-221-T02: a Workshop UI PR runs these browser tests in CI, or the reason it does not is recorded. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-08: B-221-T01 and T02 verified 2026-12-08: the three Workshop browser tests pass on the owner's Mac and in CI (run 48077285058); every browser test file is in a CI group. 2026-12-07: B-221-T01 and T02 implemented: four Workshop browser tests fixed (stale expectations after deliberate changes, and contrast axe could not decide), and the real gap found: 14 browser test files were never in evals/suite.json. Six join CI; the eight that fail on main are B-256. A guard test keeps every browser test in CI. 2026-12-06 (F-164-T70, confirmed on an unchanged build of main `21696e10` on the Mac): `test/work-graph.browser.mjs` now stops earlier, at line 401 (card F-001-T01 above F-001-T02 in the F-160 test), before the B-189 part; `test/workshop-page.browser.mjs`, `test/workshop-layouts.browser.mjs` and `test/workshop-done-column.browser.mjs` fail as recorded; none is caused by Bricks 0.12.0 or the toolbar. Only 15 browser files are in the CI suite (`evals/suite.json`, group `browser`); the Workshop ones run only in `full-suite`. 2026-12-06 (verify sweep, [#1185](https://github.com/voidbrain/nerv/pull/1185) and the next two): 79 implemented steps stay implemented only because their browser test is outside the CI browser suite; B-221-T02 adding the Workshop tests to CI would let them close. 2026-12-06 (found adopting Bricks 0.11.0 in B-234-T02, confirmed on an unchanged build of main `f18030bd`): two more Workshop browser tests fail on main on the owner's Mac: `test/sortable-order.browser.mjs` times out waiting for `li-order-conflict`, and `test/workshop-done-column.browser.mjs` gets axe "undecided" contrast on `.wg-node-meta` (partially obscured). Not caused by the Bricks bump. 2026-12-06: `test/workshop-filters.browser.mjs` (Italian run) also fails on the Mac on main: "axe on the phone" is undecided on the Areas fold's `.what` line, "partially obscured by another element"; the English run passes. Seen by queue 1 batch 7 on B-234. 2026-12-05: `test/workshop-notes.browser.mjs` also fails on the Mac on main (axe undecided on the note panel's `.state` line: "partially overlaps other elements"), seen by queue 1 batch 6. 2026-12-05: B-189 in work-graph.browser.mjs also fails on plain main on the Mac (axe, a card title after the scroll to the end); added to B-221-T01. 2026-12-05: recorded from a local browser run (F-169-T05's PR).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164); [#1185](https://github.com/voidbrain/nerv/pull/1185); [#1178](https://github.com/voidbrain/nerv/pull/1178) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
 
 </details>
 
