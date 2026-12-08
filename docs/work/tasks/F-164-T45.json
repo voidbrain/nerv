@@ -58,5 +58,12 @@
     {
       "pr": 1269
     }
+  ],
+  "relates": [
+    {
+      "step": "F-164-T44",
+      "kind": "distinct",
+      "why": "T44 is the drag gesture on each view; this step retires the Order tab and the Arrange switch once drag and the move buttons replace them"
+    }
   ]
 }
