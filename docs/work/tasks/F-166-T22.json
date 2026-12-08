@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Found 2026-12-06 building F-166-T21: this Mac's work-usage store holds 0 usage events, so the tokens measure reads \"cannot be measured\" on the live Summary",
-    "When review jobs of a repository record token counts (tools/work-usage.mjs import, for example --format=claude-message) on both sides of an accepted run, the agent reads that review's Adoption line on development NERV (throwaway NERV_HOME and port, the real store read-only) and pastes it with the job counts (no prompt or message text) into F-166"
+    "When review jobs of a repository record token counts (tools/work-usage.mjs import, for example --format=claude-message) on both sides of an accepted run, the agent reads that review's Adoption line on development NERV (throwaway NERV_HOME and port, the real store read-only) and pastes it with the job counts (no prompt or message text) into F-166",
+    "2026-12-08 (Queue 3), skipped: the precondition has not come. The work-usage store (~/.local/state/project-harness/work-usage, read only, by count) holds 403 job files, 27 of them review jobs, and 0 usage events, so no review job has a token count and the live Summary still reads \"cannot be measured\". No open step in 𖣂 NERV, 🚦 Coordinator or 🦺 Harness makes review jobs import their counts (searched docs/work in all three). Owner question: which runner should record review jobs' token counts (NERV's EVA runner jobs, or the harness launch with tools/work-usage.mjs import)? This step runs once one does"
   ],
   "resources": [
     "docs/work/records/F-166.md"
@@ -37,5 +38,10 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "prs": [
+    {
+      "pr": 1286
+    }
   ]
 }

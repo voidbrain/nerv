@@ -1,7 +1,16 @@
 // F-170-T02: the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B). Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forecast, isoDay, measuredSpeed, SESSION_HOUR, startDays } from '../src/forecast.ts';
+import {
+  ASSUMED_HOURS_PER_DAY,
+  forecast,
+  forecastSettings,
+  isoDay,
+  measuredSpeed,
+  ownerSessions,
+  SESSION_HOUR,
+  startDays,
+} from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const HOUR = 3_600_000;
@@ -171,4 +180,36 @@ test('F-164-T37: the forecast day each open step can start, weekends counted, fr
   assert.equal(days.get('alpha:A'), '2030-01-11');
   assert.equal(days.get('alpha:B'), '2030-01-12');
   assert.equal(days.has('alpha:D'), false, 'a done step has no start');
+});
+
+test("F-170-T17: one list of the owner's steps, each with its session: proposed, or kept by the owner", () => {
+  const nodes = [
+    node('O1', { placement: 1, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
+    node('O2', { placement: 2, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
+    node('A', { placement: 3 }),
+  ];
+  const confirmed = { 'alpha:O2': '2030-01-10' };
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8, confirmed }, flat, now);
+  assert.deepEqual(
+    [...ownerSessions(f, confirmed)],
+    [
+      ['alpha:O1', { day: '2030-01-07', kept: false }],
+      ['alpha:O2', { day: '2030-01-10', kept: true }],
+    ],
+  );
+  assert.deepEqual(
+    [...ownerSessions(f)].map(([, s]) => s.kept),
+    [false, false],
+    'nothing kept without confirmed days',
+  );
+});
+
+test('F-170-T17: the forecast settings: the measured speed, one queue, then what the owner saved', () => {
+  assert.deepEqual(forecastSettings(flat, {}), { queues: 1, hoursPerDay: flat.hoursPerDay ?? ASSUMED_HOURS_PER_DAY });
+  assert.deepEqual(forecastSettings({ ...flat, hoursPerDay: null }, { queues: 2 }), {
+    queues: 2,
+    hoursPerDay: ASSUMED_HOURS_PER_DAY,
+  });
+  const confirmed = { 'alpha:O1': '2030-01-08' };
+  assert.deepEqual(forecastSettings(flat, { confirmed }).confirmed, confirmed);
 });
