@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-185-T04",
+  "parent": "F-185",
+  "title": "The number of queues starts and stops agents",
+  "goal": "The number of queues starts and stops agents",
+  "status": "planned",
+  "acceptance": [
+    "One setting with the Timeline's Queues in parallel; a higher number adds a queue that starts an agent when it has a ready batch; a queue stops its agent when its batch ends and nothing is ready; a lower number drains the extra queue after its current step (owner decision 2026-12-07); errors and quotas stay F-164-T92, Stop and Pause F-164-T93"
+  ],
+  "dependsOn": [
+    "F-185-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1258
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "F-164-T12",
   "parent": "F-164",
-  "title": "Assignment, parallel queues, Parked and \"I'm on it\"",
-  "goal": "Work runs in parallel without the owner splitting it by project",
+  "title": "The one queue model: src/queues.ts",
+  "goal": "One module owns the queues, their closed batches and the rules that decide what starts next",
   "status": "planned",
   "acceptance": [
     "Assign to claude, codex, gemini or opencode-local; otherwise a runner proposed from evidence that waits for the owner's OK",
@@ -16,7 +16,8 @@
     "Owner 2026-12-07 on the Timeline: \"when i change queues numbers and save, what happens? will agents consider this, start new agent on queues adding, stops when finished?\": the Timeline's Queues in parallel and this step's N queues are one setting. Until this step it is a what-if on one device only. With it, saving a higher number adds a queue, which starts an agent when it has a ready batch; a queue stops its agent when its batch ends and nothing is ready, and a lower number drains the extra queue after its current step. Starting agents spends usage, so the owner confirms this behaviour before it is built (decision in this step)",
     "Owner 2026-12-07 in chat, decision (\"Do you want queues … yes.\"): queues start and stop agents on their own, as above. Errors, quotas and agents that cannot start are F-164-T92; Stop and Pause are F-164-T93; the agents panel in the header is F-174-T07",
     "2026-12-07 (owner \"approve all\" on docs/entities.json): this step is the one queue model: one src module owns the queues, their closed batches, assignment and run state, and the Timeline, river, side column, agents panel and nights read it; assignment writes the 🦺 Harness runner field (F-113), never a NERV-only copy. F-164-T63, F-164-T81, F-170-T11, F-170-T13, F-170-T15, F-126-T13 and F-173-T06 build on it. Its re-plan is shown to the owner before code (a material change of F-164's plan)",
-    "Owner 2026-12-07 (\"ok\"): agents read their batch from NERV (CLI or MCP) and write progress and owner questions back, as the 2026-12-02 decision says (queue contents in git through the coordinator's order files, progress in NERV's SQLite, holders in the 🦺 Harness claims branch); rules stay in each repository's AGENTS.md, not in the queue; the hand-edited ~/nerv-nights queue files (antigravity-queue.md today) are retired"
+    "Owner 2026-12-07 (\"ok\"): agents read their batch from NERV (CLI or MCP) and write progress and owner questions back, as the 2026-12-02 decision says (queue contents in git through the coordinator's order files, progress in NERV's SQLite, holders in the 🦺 Harness claims branch); rules stay in each repository's AGENTS.md, not in the queue; the hand-edited ~/nerv-nights queue files (antigravity-queue.md today) are retired",
+    "2026-12-08, re-planned (owner adopted the split in chat: about 24 h, not 4 h): this step is the model only: src/queues.ts, plain TypeScript with tests, N queues, a closed batch per queue (its next 10 ready, agent-ready steps in Workshop order, frozen when it starts), never two jobs in one repository except docs-only steps, a step waiting on another queue's open prerequisite shows that queue and its queue takes the next ready step, Parked excluded. The rest moved to F-185: state and agent I/O (T01), order file and Parked (T02), assignment (T03), agents started and stopped by the queue count (T04), closing sweep and batch report (T05), views (T06), retiring the queue files (T07)"
   ],
   "dependsOn": [
     "F-164-T04",
@@ -45,12 +46,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 4,
+    "estimate": "3 h agent",
+    "basis": "Re-planned 2026-12-08 at agent speed (split into F-164-T12 and F-185). Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 3,
     "baselineAgentHours": 4,
-    "estimateAgentHours": 4
+    "estimateAgentHours": 3
   },
   "areas": [
     "workshop-and-planning"
@@ -59,6 +60,9 @@
     {
       "pr": 1065,
       "note": "closed batches (owner)"
+    },
+    {
+      "pr": 1258
     }
   ]
 }
