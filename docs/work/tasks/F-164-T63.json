@@ -10,10 +10,12 @@
     "A Generate queue N action fills a new queue from the order: in order, the next ready steps that keep the queue rules (F-164-T12: never two jobs in one repository except docs-only steps; a step whose prerequisite is in another queue is skipped, not waited on), until each queue has about the same agent hours ahead; owner steps and Parked steps stay out",
     "The result is a draft shown \"not yet committed\", edited with the same Move to queue N as a manual queue, and committed as one reorder PR; nothing runs until the owner commits it",
     "Each choice says why in words (\"different repository\", \"waits on queue 1's F-…\"); tests committed failing first; Italian and English; phone width",
-    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
+    "2026-12-08 (queue 2): the generated queue is a draft edited with Move to queue N and committed with the reorder PR, which F-185-T02 builds (split from F-164-T12 on 2026-12-08); this step waits on it"
   ],
   "dependsOn": [
-    "F-164-T12"
+    "F-164-T12",
+    "F-185-T02"
   ],
   "resources": [
     "src/**",
@@ -40,7 +42,7 @@
     "size": "small",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-05 at agent speed, on top of F-164-T12's queues and drafts. Not a measurement.",
-    "reviewed": "2026-12-05",
+    "reviewed": "2026-12-08",
     "agentHours": 3,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3

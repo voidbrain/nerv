@@ -11,7 +11,8 @@
     "The Accept and Decline of a whole result (F-166-T10) are removed with their code and tests; the \"to check\" count stays and counts undecided findings; the mark turns ✓ when every finding is decided",
     "If review results are not served with findings as separate items (id, text, evidence), record the 🚦 Coordinator or 🦺 Harness step that serves them (search first) and build on what is served",
     "Italian and English; axe; tests committed failing first",
-    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")"
+    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")",
+    "2026-12-08 (queue 2): review results are not served with findings as separate items: project_health gives each run only openFindings (a count) and the audit manifests hold no findings list; recorded 🚦 Coordinator F-033-T33 (coordinator#295: findings as items with id, text and evidence, after a 🦺 Harness findings list), which this step waits on"
   ],
   "resources": [
     "src/**",
@@ -33,14 +34,15 @@
     "size": "small",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
+    "reviewed": "2026-12-08",
     "agentHours": 3,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3,
     "ownerHours": 0
   },
   "dependsOn": [
-    "F-166-T14"
+    "F-166-T14",
+    "coordinator:F-033-T33"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [

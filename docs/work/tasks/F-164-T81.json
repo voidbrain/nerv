@@ -10,11 +10,14 @@
     "Queues lists Queue 1, Queue 2, Parked and Not ranked with their step counts; a click filters the steps view to that queue",
     "A bx-disclosure fold like the other side column sections, with one line saying what it lists, kept on this device",
     "Italian and English; tests committed failing first",
-    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
+    "2026-12-08 (queue 2): since the F-164-T12 split, Parked membership in NERV is F-185-T02 and the queue filter in every view is F-185-T06; this step waits on both so it does not build a second queue filter"
   ],
   "dependsOn": [
     "F-164-T12",
-    "F-164-T69"
+    "F-164-T69",
+    "F-185-T02",
+    "F-185-T06"
   ],
   "resources": [
     "web/src/live-index-card.ts",
@@ -44,7 +47,7 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
+    "reviewed": "2026-12-08",
     "agentHours": 1,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1

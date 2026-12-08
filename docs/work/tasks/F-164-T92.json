@@ -30,10 +30,12 @@
     "Quota or rate limit: the queue waits until the provider's reset (read from the usage data behind the header's usage bar, F-170-T06) and then resumes on its own; if another runner with room is allowed for that queue, it offers the switch instead of switching silently",
     "Crash or timeout mid-step: the work so far stays on its branch, the step is retried once in a fresh session, and a second failure makes the queue Stuck with the log's last lines",
     "Night runs follow the same rules; nothing retries in a loop",
-    "Tests: unit tests for each case (fake runner); a join test from runner error to queue state to inbox message"
+    "Tests: unit tests for each case (fake runner); a join test from runner error to queue state to inbox message",
+    "2026-12-08 (queue 2): queues do not start agents yet (F-185-T04, after F-185-T01's queue state), so a queue has no run to fail; this step waits on F-185-T04"
   ],
   "dependsOn": [
-    "F-164-T12"
+    "F-164-T12",
+    "F-185-T04"
   ],
   "prs": [
     {
@@ -50,7 +52,7 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-07",
+    "reviewed": "2026-12-08",
     "agentHours": 3,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3,
