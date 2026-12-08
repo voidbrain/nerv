@@ -196,6 +196,14 @@ test(
     await runtime.ready();
 
     const token = 'm'.repeat(32);
+    // B-267: in CI the language save took longer than choose()'s fixed 100 ms; a slower save here does the same every time.
+    const setLanguage = runtime.setLanguage.bind(runtime);
+    Object.assign(runtime, {
+      setLanguage: async (/** @type {Parameters<typeof setLanguage>} */ ...args) => {
+        await new Promise((done) => setTimeout(done, 400));
+        return setLanguage(...args);
+      },
+    });
     const server = makeServer(runtime, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
