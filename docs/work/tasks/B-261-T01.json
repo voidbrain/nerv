@@ -21,7 +21,7 @@
   "parent": "B-261",
   "title": "workshop-page clicks the graph view button before it renders",
   "goal": "test/workshop-page.browser.mjs passes on CI without reruns",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing evidence: CI browser-extended (group B) failed on NERV#1250 and #1249 on 2026-12-07, neither touching it: \"TypeError: Cannot read properties of null (reading 'click')\" at the wg-view-graph button; passes locally three times; timing only, not reproducible on demand",
     "The test waits for the wg-view-graph button before each of its two clicks"
@@ -32,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-08.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "prs": [
     {

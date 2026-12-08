@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 1 | 10 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 12 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -9320,6 +9320,110 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Field | Value |
 |---|---|
 | PR / evidence | [#1238](https://github.com/voidbrain/nerv/pull/1238) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+## Closed 2026-12-08
+
+### F-184
+
+**One version of each thing: an inventory of what pages share, a merge plan and a check that keeps it so**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🔴 Large |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-08: One version batch merged: #1244 (T04), #1245 (T05), #1246 (T09), #1247 (T06), #1248 (T12, harness 12.2.1), #1250 (T07), #1252 (T02, harness 12.2.2); T01 #1236 #1239, T03 verified; green main CI run 47962773602 (187d208b).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-07 in chat: "just dont repeat what already done. for instance i see many versions of tasks … solid and dry are in the code from beginning. are we shifting? do the inventory if this help avoiding in future". A step is drawn as a card in several places (graph card, Your turn, Timeline, Gantt, calendar, river to come), drafts are built three times (positions, order, Gap review), and a proposed split of F-164-T12 repeated F-164-T63, F-164-T81 and F-173-T06. Owner on the cards: "gannt just a small bar is ok, you turn was manually improved but can be same as graph. timeline probably deserves its small blocks". |
+| **Reproduce** | Compare the step cards of the Workshop graph, Your turn, the Timeline and the calendar; compare the positions draft, the order draft and Gap review's drafts. |
+| **Check** | `F-184-T01` lists every shared thing (steps and records, cards, drafts, queues, batches, areas, macro-areas, job type, status, procedures, search, runner, category) with its one source, its one module and every page using it, and marks each repeat, and records it in `docs/entities.json` (data; prose only in Markdown, owner 2026-12-07: "registry page or json? should md just for prose?"); `F-184-T02` makes `check:conventions` fail when a page defines its own version of a listed thing; `F-184-T03` is your OK on the merge plan, whose steps are then recorded. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-08: One version batch merged: #1244 (T04), #1245 (T05), #1246 (T09), #1247 (T06), #1248 (T12, harness 12.2.1), #1250 (T07), #1252 (T02, harness 12.2.2); T01 #1236 #1239, T03 verified; green main CI run 47962773602 (187d208b). 2026-12-08: F-184-T02 implemented: docs/entities.json names the file and names of nine entities (step, owner-step, step-state, category, area, in-progress, owner-procedure, search, draft); check:conventions (harness 12.2.2, B-143 fixed the type-import false copies) passes on 286 files; assumption, cheap to undo: runner is two fields of step with no identifier of its own, so its entry says it has no module yet and gets file and names with F-164-T12; step-card and queue-batch have no NERV module yet. F-184-T07 2026-12-07 (Claude, taking over from Antigravity): checked first: the order draft commits docs/solution-order.json (record rank, read by the coordinator), the positions draft commits Now pins and area positions, so positions does not cover order and both stay kinds of the one table. Only the kinds that exist are declared; F-160-T03 and F-170-T13 add theirs when built (gap decisions are saved at once, not drafted). The legacy tables are moved once and dropped, so a dropped draft never comes back at restart (test first). The bar moves into bricks later (Bricks first). 2026-12-07: F-184-T05 implemented: src/step-state.ts provides the canonical stepState, toVerify, stepStateWords and stepStateWord used across Kanban, List, Graph, search, recap, Summary and agenda (removing duplicate toVerify in src/agenda.ts and duplicate liSearch* state words), verified by test/step-state.test.ts. 2026-12-07: F-184-T04 implemented: src/forecast.ts, src/live-index-charts.ts, src/workshop-turn.ts, src/workshop-health.ts, src/workshop-cards.ts, src/workshop-areas.ts, src/agenda.ts and web/src/live-index-card.ts all call isOwnersStep from src/live-index.ts, with join test test/owner-step.test.ts. 2026-12-07: F-184-T09 implemented: kanbanColumn, agenda and live-index-card share inProgress and runningStepIds from src/live-index.ts, and pasteTexts lives in src/live-index.ts (re-exported by src/agenda.ts, used by src/runtime-tools.ts), verified by test/in-progress-readers.test.ts. 2026-12-07: F-184-T01 implemented (docs/entities.json); owner "approve all": F-184-T03 verified, merges F-184-T04, T05, T06, T07 and T09, harness adoption F-184-T12; the queue model is F-164-T12 and the one card F-164-T48 (bricks:F-017-T11), already planned: no new steps for them; F-130-T21 closed as a duplicate of F-164-T48. Owner: "prioritize backlogs and code reordering". F-184-T02 next.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1236](https://github.com/voidbrain/nerv/pull/1236); [#1244](https://github.com/voidbrain/nerv/pull/1244) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-260
+
+**dashboard-dates fails when the clock turns a minute during the read**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-08: #1249 merged; dashboard-dates has not failed in the CI runs since; green main CI run 47962773602 (187d208b).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, NERV#1248 CI (validate): `test/dashboard-dates.browser.mjs` expected "at 21:18", the page showed "at 21:17": the test formatted the time after reading the page. |
+| **Reproduce** | Timing only: a read that crosses a minute. |
+| **Check** | `B-260-T01`: the test accepts the minute before or after its read. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-08: #1249 merged; dashboard-dates has not failed in the CI runs since; green main CI run 47962773602 (187d208b). 2026-12-07: B-260-T01 implemented in #1249. Closes on merge with green CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | #1249; failure: NERV#1248 CI 2026-12-07 |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-261
+
+**workshop-page clicks the graph view button before it renders**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-08: #1249 merged; workshop-page has not failed in the CI runs since; green main CI run 47962773602 (187d208b).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, CI browser-extended (group B) on NERV#1250 and #1249: `test/workshop-page.browser.mjs` "Cannot read properties of null (reading 'click')": it pressed `wg-view-graph` before the view switch rendered. |
+| **Reproduce** | Timing only: the view switch renders after the tabs. |
+| **Check** | `B-261-T01`: the test waits for the button before each click. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-08: #1249 merged; workshop-page has not failed in the CI runs since; green main CI run 47962773602 (187d208b). 2026-12-07: B-261-T01 implemented in #1249. Closes on merge with green CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | #1249; failures: NERV#1250 and #1249 CI 2026-12-07 |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
