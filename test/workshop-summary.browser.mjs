@@ -437,7 +437,11 @@ for (const [language, words] of /** @type {const} */ ([
           'the panel opens in place under its row',
         );
         const said = await evaluate(`${check}.textContent.replace(/\\s+/g, ' ')`);
-        assert.ok(said.includes(words.gapHelp) && words.dec5.test(said) && said.includes('2'), said);
+        assert.ok(said.includes(words.gapHelp) && said.includes('2'), said);
+        assert.match(
+          await evaluate(`${check}.querySelector('time [aria-hidden="true"]')?.textContent ?? ''`),
+          words.dec5,
+        );
         assert.match(await evaluate(`${check}.querySelector('time')?.getAttribute('title') ?? ''`), words.december);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the solution panel open');
         await evaluate(`${check}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
