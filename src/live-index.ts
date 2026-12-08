@@ -173,6 +173,8 @@ export interface WorkGraphNode {
   /** F-164-T66 (coordinator:F-033-T28): the day the step first read implemented and closed; null when unknown. */
   implementedOn: string | null;
   closedOn: string | null;
+  /** F-164-T71 (coordinator:F-033-T15): the day a calendar wait ends; null when the step has none. */
+  notBefore: string | null;
   /** F-164-T29 (coordinator:F-033-T13): the PRs the step or record lists; none from an older index. */
   prs: { number: number; state: string | null; ci: string | null }[];
   /** F-164-T03 (coordinator:F-033-T30): the step's kind of work (project-harness F-127); null when unset or unknown. */
@@ -330,6 +332,7 @@ export function readWorkGraphAnswer(value: unknown): {
           earliestStartAtLeast: n.earliestStartAtLeast === true,
           implementedOn: dayOrNull(n.implementedOn),
           closedOn: dayOrNull(n.closedOn),
+          notBefore: dayOrNull(n.notBefore),
           prs: (Array.isArray(n.prs) ? (n.prs as Record<string, unknown>[]) : [])
             .filter((p) => p && typeof p.number === 'number' && Number.isInteger(p.number) && p.number > 0)
             .slice(0, 20)
