@@ -146,12 +146,17 @@
       "id": "queue-batch",
       "what": "Parallel queues, their closed batches of about 10 steps, agents that run them",
       "truth": "NERV SQLite (operational); runner in 🦺 Harness",
-      "module": null,
+      "module": "src/queues.ts (freezeBatch, nextInQueue)",
       "repeats": [
         "src/forecast.ts + web/src/timeline-view.ts: Queues in parallel (what-if)",
-        "planned: F-164-T12, F-164-T63, F-164-T81, F-170-T11 (Batches rows), F-170-T13 (drag batches), F-170-T15 (night queues), F-126-T13 (local models from the queue), F-173-T06 (autorun), F-164-T92, F-164-T93, F-174-T07, F-181-T03"
+        "planned: F-164-T63, F-164-T81, F-170-T11 (Batches rows), F-170-T13 (drag batches), F-170-T15 (night queues), F-126-T13 (local models from the queue), F-173-T06 (autorun), F-164-T92, F-164-T93, F-174-T07, F-181-T03"
       ],
-      "proposal": "Already planned: F-164-T12 is the one queue model; the other queue steps build on it."
+      "proposal": "F-164-T12 built the model (src/queues.ts); F-185 and the other queue steps build on it.",
+      "file": "src/queues.ts",
+      "names": [
+        "freezeBatch",
+        "nextInQueue"
+      ]
     },
     {
       "id": "in-progress",
