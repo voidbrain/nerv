@@ -761,7 +761,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
               @for (r of layout().recaps; track r.row + ' ' + r.col) {
                 <button
                   type="button"
-                  class="wg-recap"
+                  class="wg-fold-recap"
                   data-testid="wg-recap"
                   [attr.data-row]="r.row"
                   [attr.data-col]="r.col"
@@ -1604,7 +1604,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       display: none;
     }
     /* A folded matrix column or lane: its cells as recaps, its heading short. */
-    .wg-recap {
+    .wg-fold-recap {
       position: absolute;
       display: flex;
       flex-direction: column;
@@ -1621,14 +1621,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
       overflow: hidden;
       cursor: pointer;
     }
-    .wg-recap:focus-visible {
+    .wg-fold-recap:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
     .wg-head.folded .wg-done-hidden {
       display: none;
     }
-    .wg-recap > span {
+    .wg-fold-recap > span {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;

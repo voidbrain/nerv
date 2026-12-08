@@ -93,7 +93,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           { violations: [], undecided: [] },
           'axe',
         );
-        assert.deepEqual(await evaluate(textContrast('nerv-live-index-card .wg-recap')), [], 'recap contrast');
+        assert.deepEqual(await evaluate(textContrast('nerv-live-index-card .wg-fold-recap')), [], 'recap contrast');
         await page('Page.reload', {});
         await until(`!!${recap}`, 30000);
         assert.equal(await evaluate(`${card(2)}`), null, 'remembered after a reload');
