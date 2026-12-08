@@ -35,6 +35,7 @@ import { treeGoals, treeRows } from './work-graph-tree.ts';
 import {
   isIdQuery,
   matchesFound,
+  pullUrl,
   searchMarks,
   type WorkGraphData,
   type WorkGraphNode,
@@ -1064,7 +1065,35 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 }
               </dd>
             }
+            @if (sel.prs.length) {
+              <dt>{{ t().wgPrs }}</dt>
+              <dd data-testid="wg-prs">
+                @for (p of sel.prs; track p.number) {
+                  @if (prUrl(sel, p.number); as url) {
+                    <a class="wg-pr" data-testid="wg-pr" [href]="url" target="_blank" rel="noopener"
+                      >#{{ p.number }} · {{ prStateWord(p.state) }}</a
+                    >
+                  } @else {
+                    <span class="wg-pr" data-testid="wg-pr">#{{ p.number }} · {{ prStateWord(p.state) }}</span>
+                  }
+                }
+              </dd>
+            }
           </dl>
+          @if (acceptance().length) {
+            <section class="wg-acceptance" data-testid="wg-acceptance" [attr.aria-label]="t().wgAcceptance">
+              <h4>{{ t().wgAcceptance }}</h4>
+              <ul>
+                @for (a of acceptance(); track $index) {
+                  <li>
+                    <span class="wg-check" [class.on]="sel.state === 'done'" aria-hidden="true"></span>
+                    <span class="wg-sr">{{ sel.state === 'done' ? t().wgAcceptanceMet : t().wgAcceptanceOpen }}</span>
+                    {{ a }}
+                  </li>
+                }
+              </ul>
+            </section>
+          }
           @if (branches(); as br) {
             @if (br.needs.length || br.waits.length) {
               <section class="wg-branches" data-testid="wg-branches" [attr.aria-label]="t().wgBranches">
@@ -1550,6 +1579,38 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-node-box.wg-tm .wg-starts,
     .wg-node-box.wg-tm .wg-area-pos {
       display: none;
+    }
+    /* The step's PRs and its acceptance checklist in the task panel. */
+    .wg-pr {
+      margin-right: 8px;
+    }
+    .wg-acceptance h4 {
+      margin: 12px 0 4px;
+      font-size: 12px;
+    }
+    .wg-acceptance ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .wg-check {
+      flex: none;
+      width: 10px;
+      height: 10px;
+      margin-top: 3px;
+      border: 1px solid var(--muted);
+      border-radius: 2px;
+    }
+    .wg-check.on {
+      border-color: var(--ok);
+      background: var(--ok);
+    }
+    .wg-acceptance li {
+      display: flex;
+      gap: 6px;
+      margin: 4px 0;
+      font-size: 12px;
+      overflow-wrap: anywhere;
     }
     .wg-legend {
       display: flex;
@@ -3273,7 +3334,8 @@ export class WorkGraphView {
     this.explainText.set('');
     this.explainState.set('');
     this.recapNext.set(null);
-    if (node.ownerKind) void this.readOwnerLink(id);
+    this.acceptance.set([]);
+    void this.readStepFields(id);
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
     void this.loadDoc(repo, file, `${repo}:${file.slice(file.lastIndexOf('/') + 1, -3)}`);
@@ -3281,16 +3343,30 @@ export class WorkGraphView {
     return true;
   }
 
-  private async readOwnerLink(id: string): Promise<void> {
+  /** F-164-T10: the selected step's own fields from its JSON: an owner step's procedure link, its acceptance list. */
+  private async readStepFields(id: string): Promise<void> {
     try {
       const r = (await this.session.request(`live-index/record?${new URLSearchParams({ ref: id }).toString()}`)) as {
         state: string;
         ownerLink?: string | null;
+        acceptance?: string[];
       };
-      if (this.selectedId() === id && r.state === 'ready' && r.ownerLink) this.ownerLink.set(r.ownerLink);
+      if (this.selectedId() !== id || r.state !== 'ready') return;
+      if (r.ownerLink) this.ownerLink.set(r.ownerLink);
+      this.acceptance.set(Array.isArray(r.acceptance) ? r.acceptance : []);
     } catch {
-      /* No procedure link: the panel shows the record alone. */
+      /* No step fields: the panel shows the record alone. */
     }
+  }
+  /** F-164-T10: the selected step's acceptance list, a checklist ticked once the step is done. */
+  protected readonly acceptance = signal<string[]>([]);
+  /** F-164-T10: a PR's page, from the step's GitHub source. */
+  protected prUrl(node: WorkGraphNode, pr: number): string | null {
+    return pullUrl(node.source.url, pr);
+  }
+  protected prStateWord(state: string | null): string {
+    const t = this.t();
+    return state === 'open' ? t.wgPrOpen : state === 'merged' ? t.wgPrMerged : state === 'closed' ? t.wgPrClosed : '';
   }
 
   /** A file of the selected step's repository on GitHub, at the commit its source was read from. */

@@ -22,6 +22,7 @@ import {
   readSearchAnswer,
   SEARCH_FIELDS,
   SEARCH_KINDS,
+  acceptanceOf,
   ownerLinkOf,
   readWorkGraphAnswer,
   type LiveIndexRecordView,
@@ -510,6 +511,7 @@ export async function readLiveIndexRecord(
     truncated: doc.truncated,
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
     nextAction: doc.format === 'markdown' ? nextActionOf(doc.text) : null,
+    acceptance: doc.format === 'json' ? acceptanceOf(doc.text) : [],
   };
 }
 
