@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Select several steps on the graph and prioritise them",
   "goal": "The owner picks steps across rows and columns and asks to prioritise them in one go",
-  "status": "implemented",
+  "status": "verified",
   "acceptance": [
     "The card title opens the step; selection by checkbox or Select mode (long press on the phone), across rows; a context menu (right-click, long press, Menu key, visible ⋯ button)",
     "\"Prioritise these\" numbers the selection 1..n and pulls unfinished prerequisites ahead (numbered, shown as added); the fused list and the graph edit the same order as an instant draft in NERV, committed in batches through the reorder PR and Orange card; the order never contradicts a dependency",
-    "2026-12-07, implemented: Select (toolbar, aria-pressed) puts a checkbox on each open card's bottom-left corner in Graph, Kanban, List and Tree, named \"Select <step>\"; picks are numbered 1..n in the order picked; a bar reads \"N selected\" with Prioritise these and Clear selection. Prioritise these (src/workshop-positions.ts positionsAfterPrioritise) saves a positions draft with the picks first in Now, each after its unfinished prerequisites (depth first, so a step never precedes one it depends on), names the added prerequisites, and the card numbers follow at once; Commit positions and the reorder PR are as before. The context menu (⋯ button, right-click, long press, Menu key) is split out: Bricks has no menu popup yet, so it is bricks:F-030-T01 then F-164-T99. Tests: test/workshop-prioritise.test.ts committed failing first; test/workshop-prioritise.browser.mjs (en and it, axe clean, 390 px), listed in evals/suite.json"
+    "2026-12-07, implemented: Select (toolbar, aria-pressed) puts a checkbox on each open card's bottom-left corner in Graph, Kanban, List and Tree, named \"Select <step>\"; picks are numbered 1..n in the order picked; a bar reads \"N selected\" with Prioritise these and Clear selection. Prioritise these (src/workshop-positions.ts positionsAfterPrioritise) saves a positions draft with the picks first in Now, each after its unfinished prerequisites (depth first, so a step never precedes one it depends on), names the added prerequisites, and the card numbers follow at once; Commit positions and the reorder PR are as before. The context menu (⋯ button, right-click, long press, Menu key) is split out: Bricks has no menu popup yet, so it is bricks:F-030-T01 then F-164-T99. Tests: test/workshop-prioritise.test.ts committed failing first; test/workshop-prioritise.browser.mjs (en and it, axe clean, 390 px), listed in evals/suite.json",
+    "2026-12-08, verified: test/workshop-prioritise.browser.mjs (en and it, axe, 390 px) 2/2 on the owner's Mac (main 25333d25) and in CI; the context menu is split out to bricks:F-030-T01 then F-164-T99"
   ],
   "dependsOn": [
     "F-164-T03"
