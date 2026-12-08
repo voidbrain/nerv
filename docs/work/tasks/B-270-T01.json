@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-270-T01",
+  "parent": "B-270",
+  "title": "The stop waits for the planned descendants, and a failed stop says how to recover",
+  "goal": "The stop waits for the planned descendants, and a failed stop says how to recover",
+  "status": "planned",
+  "acceptance": [
+    "B-270-T01: a test with a descendant that exits shortly after the service fails first; the stop waits a bounded time for the planned descendants (sending them SIGTERM, then SIGKILL, as the plan allows) before calling it failed; a stop that still fails says the exact recovery command, and nerv update itself offers to release an uncertain stop once nothing it planned is alive"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1276
+    }
+  ]
+}
