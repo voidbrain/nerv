@@ -76,7 +76,9 @@ import {
   readLiveIndexSearch,
   readModules,
   readAgenda,
+  readQueuePreview,
   type AgendaView,
+  type QueuePreviewView,
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
@@ -765,6 +767,10 @@ export class Runtime implements StoreApi {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
+  /** F-164-T12: the batches `count` queues would freeze now. */
+  queuePreview(count: number): Promise<QueuePreviewView> {
+    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
+  }
   async agenda(): Promise<AgendaView> {
     const jobs = await this.codingJobList().catch(() => []);
     const day = localClock(new Date(), this.scheduleSettings().timeZone).date;
