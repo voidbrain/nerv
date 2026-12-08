@@ -8,7 +8,8 @@
   "acceptance": [
     "Push key, subscribe and unsubscribe (/api/push/*) work from the workspace, asking permission only on a tap; a Safari tab without PushManager says so",
     "The workspace worker (ngsw plus a small push script, or an equivalent) posts /api/push/opened with the receipt on notificationclick and opens the workspace; a test covers the receipt",
-    "An existing /dashboard/ subscription keeps working until F-130-T13 retires it; the plan for moving the installed Home Screen app is written in the record"
+    "An existing /dashboard/ subscription keeps working until F-130-T13 retires it; the plan for moving the installed Home Screen app is written in the record",
+    "Owner 2026-12-08 in chat (\"4a\"): PR #1216 (opened 2026-12-07, failing CI since, built on #1215) is finished, not redone: a batch fixes its failing checks and lands it"
   ],
   "dependsOn": [
     "F-130-T01",
@@ -52,5 +53,10 @@
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1216
+    }
   ]
 }

@@ -8,7 +8,8 @@
   "acceptance": [
     "Settings draft, /api/settings/schedule, /api/update/policy and /api/models/reload behave as live.js, including the restart wait",
     "Devices list, revoke and pairing codes (/api/devices, /api/device/codes) match live.js; a test across the handlers and the component",
-    "The old Settings panel links to the new one"
+    "The old Settings panel links to the new one",
+    "Owner 2026-12-08 in chat (\"4a\"): PR #1215 (opened 2026-12-07, failing CI since) is finished, not redone: a batch fixes its failing checks and lands it"
   ],
   "dependsOn": [
     "F-130-T01",
@@ -49,5 +50,10 @@
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1215
+    }
   ]
 }
