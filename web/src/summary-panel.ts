@@ -10,7 +10,13 @@ import {
   type StackedBarSeries,
   type SunburstNode,
 } from '@voidbrain/bricks/components';
-import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import {
+  BxDataTable,
+  type TableCell,
+  type TableColumn,
+  type TableMarkState,
+  type TableRow,
+} from '@voidbrain/bricks/patterns';
 import { projectChartTones, repoMark, type ProjectChartTone, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import {
@@ -31,6 +37,7 @@ import {
   reviewJob,
   summaryRows,
   type ActivityState,
+  type SummaryRow,
   type LiveIndexHealthView,
   type Review,
 } from '../../src/workshop-health.ts';
@@ -127,14 +134,16 @@ export const underDialog = (html: string): string =>
       @if (view()?.state === 'ready') {
         <p class="meta" data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + toCheck()) }}</p>
         <h3 class="name">{{ t().smProjects }}</h3>
+        <!-- A mark opens the project's reviews in place under its row (one at a time; Escape closes). -->
         <bx-data-table
           data-testid="li-summary-projects"
           [label]="t().smProjects"
           [columns]="projectColumns()"
           [rows]="projectRows()"
-          [selectable]="true"
-          (rowSelect)="chosen.set($event)"
+          [rowPanel]="projectPanel"
+          [(panelOpen)]="panel"
         />
+        <p class="meta" data-testid="li-summary-legend">{{ t().smLegend }}</p>
         @if (onlySome()) {
           <p class="meta">{{ t().smOnlySome }}</p>
         }
@@ -279,13 +288,19 @@ export const underDialog = (html: string): string =>
           </section>
         </div>
       }
-      @if (chosenRow(); as r) {
+      <ng-template #projectPanel let-row let-columnId="columnId">
+        @if (rowOf(row.id); as r) {
         <article class="project" data-testid="li-summary-project" [attr.data-repo]="r.repo">
           <h3 class="name">{{ r.emoji ? r.emoji + ' ' : '' }}{{ r.label }}</h3>
           @if (r.reviews.length) {
             <ul class="reviews" [attr.aria-label]="t().smReviews">
               @for (v of r.reviews; track v.kind) {
-                <li [class.overdue]="v.overdue" data-testid="li-summary-review">
+                <li
+                  [class.overdue]="v.overdue"
+                  [class.current]="columnId === 'p:' + v.kind"
+                  [attr.aria-current]="columnId === 'p:' + v.kind ? 'true' : null"
+                  data-testid="li-summary-review"
+                >
                   <span class="kind">{{ kindName(v.kind) }}</span>
                   @if (kindHelp(v.kind); as help) {
                     <span class="help">{{ help }}</span>
@@ -338,9 +353,8 @@ export const underDialog = (html: string): string =>
             <p class="meta">{{ t().smNoReviews }}</p>
           }
         </article>
-      } @else if (rows().length) {
-        <p class="meta">{{ t().smChoose }}</p>
-      }
+        }
+      </ng-template>
       <bx-dialog [open]="!!shown()" [heading]="shown()?.file ?? ''" (closed)="shown.set(null)">
         @if (shown(); as d) {
           <section class="doc" data-testid="li-summary-doc" [attr.aria-label]="d.file">
@@ -636,6 +650,11 @@ export const underDialog = (html: string): string =>
       overflow-wrap: anywhere;
     }
     /* The bricks table draws on the workspace tokens and scrolls sideways inside itself on the phone. */
+    /* The header hints are screen-reader text placed absolutely; the scroll box holds them, so the
+       page never grows wider than the phone (until the bricks table holds them itself). */
+    bx-data-table ::ng-deep .scroll {
+      position: relative;
+    }
     bx-data-table {
       position: relative;
       font-size: 0.85rem;
@@ -644,6 +663,13 @@ export const underDialog = (html: string): string =>
       --bx-data-table-border: var(--border);
       --bx-data-table-header-fg: var(--muted);
       --bx-data-table-sort: var(--accent);
+      /* The marks and the open-panel ring use the workspace tokens, as the charts do. */
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+      --bx-text-muted: var(--muted);
+      --bx-accent: var(--accent);
+      --bx-surface-sunken: var(--bg);
       --bx-data-table-padding: 4px 8px;
     }
     .summary > p {
@@ -1200,9 +1226,11 @@ export class SummaryPanel {
         });
     }
   }
-  /** F-166-T07: the project whose reviews show below the tables, chosen in the project table. */
-  protected readonly chosen = signal<string | null>(null);
-  protected readonly chosenRow = computed(() => this.rows().find((r) => r.repo === this.chosen()) ?? null);
+  /** F-166-T14: the project row whose panel is open, and the column it was opened from. */
+  protected readonly panel = signal<{ rowId: string; columnId: string | null } | null>(null);
+  protected rowOf(repo: string): SummaryRow | null {
+    return this.rows().find((r) => r.repo === repo) ?? null;
+  }
   private readonly procedures = computed(() => procedureColumns(this.rows()));
   protected readonly onlySome = computed(() => this.procedures().some((c) => !c.shared));
 
@@ -1225,28 +1253,45 @@ export class SummaryPanel {
     return day ? `${word} · ${day}` : word;
   }
 
+  /** F-166-T14: what a procedure column checks and how often, for its header hint. */
+  private procedureHint(kind: string): string {
+    const days = this.rows()
+      .flatMap((r) => r.reviews)
+      .find((v) => v.kind === kind && v.days)?.days;
+    const help = this.kindHelp(kind) || this.kindName(kind);
+    return days ? `${help} · ${this.t().smEvery.replace('{n}', String(days))}` : help;
+  }
+
+  /** F-166-T14: a procedure's state as a table mark; one that never ran is due. */
+  private static mark(state: ActivityState): TableMarkState {
+    return state === 'never run' ? 'due' : state;
+  }
+
   protected readonly projectColumns = computed((): TableColumn[] => {
     const t = this.t();
+    // F-166-T14: the Health check review is the audit, so Last audit is a column only when no project runs it.
+    const audited = this.procedures().some((c) => c.kind === 'audit');
     return [
-      { id: 'project', label: t.smProject, sortable: true },
-      { id: 'open', label: t.smOpenSteps, sortable: true, align: 'end' },
-      { id: 'yours', label: t.smYours, sortable: true, align: 'end' },
-      { id: 'runway', label: t.smRunway, sortable: true, align: 'end' },
-      { id: 'harness', label: t.smHarness, sortable: true },
-      { id: 'bricks', label: 'Bricks', sortable: true },
-      { id: 'audit', label: t.smLastAudit, sortable: true },
+      { id: 'project', label: t.smProject, sortable: true, hint: t.smProjectHint },
+      { id: 'open', label: t.smOpenSteps, sortable: true, align: 'end', hint: t.smOpenHint },
+      { id: 'yours', label: t.smYours, sortable: true, align: 'end', hint: t.smYoursHint },
+      { id: 'runway', label: t.smRunway, sortable: true, align: 'end', hint: t.smRunwayHint },
+      { id: 'harness', label: t.smHarness, sortable: true, hint: t.smHarnessHint },
+      { id: 'bricks', label: 'Bricks', sortable: true, hint: t.smBricksHint },
+      ...(audited ? [] : [{ id: 'audit', label: t.smLastAudit, sortable: true, hint: t.smAuditHint }]),
       ...this.procedures().map((c) => ({
         id: `p:${c.kind}`,
         label: this.kindName(c.kind) + (c.shared ? '' : ' *'),
         sortable: true,
+        hint: this.procedureHint(c.kind),
       })),
     ];
   });
 
   protected readonly projectRows = computed((): TableRow[] =>
     this.rows().map((r) => {
-      const cells: Record<string, string> = {
-        project: `${r.emoji ? r.emoji + ' ' : ''}${r.label}`,
+      const cells: Record<string, TableCell> = {
+        project: { kind: 'icon', icon: r.emoji ?? r.label.charAt(0), name: r.label },
         open: String(r.openSteps),
         yours: String(r.ownerSteps),
         runway: r.agentHours === null ? '–' : `${r.atLeast ? this.t().wgAtLeast + ' ' : ''}${r.agentHours} h`,
@@ -1256,9 +1301,11 @@ export class SummaryPanel {
       };
       for (const c of this.procedures()) {
         const cell = procedureCell(r, c.kind);
-        cells[`p:${c.kind}`] = cell ? this.stateText(cell.state, cell.last) : '–';
+        cells[`p:${c.kind}`] = cell
+          ? { kind: 'mark', state: SummaryPanel.mark(cell.state), label: this.stateText(cell.state, cell.last) }
+          : '–';
       }
-      return { id: r.repo, cells };
+      return { id: r.repo, cells, expandable: true };
     }),
   );
 
