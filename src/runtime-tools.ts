@@ -5,6 +5,7 @@ import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import { pasteTexts } from './live-index.ts';
+import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
 import { nextActionOf } from './step-recap.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import type { RepoName } from './workshop-cards.ts';
@@ -361,6 +362,49 @@ export async function readLiveIndexGraph(
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
     return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
   }
+}
+
+/** F-164-T12: one queue's closed batch and the step it starts next. */
+export interface QueuePreview {
+  queue: number;
+  batch: { id: string; title: string }[];
+  next: string | null;
+  waiting: QueueWait[];
+}
+/** F-164-T12: the batches `count` queues would freeze now, or why the work graph cannot be read. */
+export type QueuePreviewView =
+  { state: 'ready'; snapshot: string | null; queues: QueuePreview[] } | Exclude<LiveIndexGraphView, { state: 'ready' }>;
+
+/**
+ * F-164-T12: each of `count` queues freezes its batch from `work_graph` in turn (the next ten ready agent steps no
+ * earlier queue holds) and names the step it starts next. A preview: nothing is stored or started (F-185-T01, T04).
+ */
+export async function readQueuePreview(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  count: number,
+): Promise<QueuePreviewView> {
+  if (!Number.isInteger(count) || count < 1 || count > 8) throw new Error('Queues: a whole number from 1 to 8.');
+  const view = await readLiveIndexGraph(options);
+  if (view.state !== 'ready') return view;
+  const nodes = view.graph.nodes;
+  const batches = new Map<number, string[]>();
+  const taken = new Set<string>();
+  for (let q = 1; q <= count; q++) {
+    const batch = freezeBatch(nodes, { taken });
+    batch.forEach((id) => taken.add(id));
+    batches.set(q, batch);
+  }
+  const title = new Map(nodes.map((n) => [n.id, n.title]));
+  const queues = [...batches].map(([queue, batch]) => {
+    const next = nextInQueue(queue, nodes, { batches, running: new Map() });
+    return {
+      queue,
+      batch: batch.map((id) => ({ id, title: title.get(id) ?? id })),
+      next: next.step,
+      waiting: next.waiting,
+    };
+  });
+  return { state: 'ready', snapshot: view.snapshot, queues };
 }
 
 /** F-171-T01: the agenda of the day, or why the work graph it is built from cannot be read. */
