@@ -4,9 +4,10 @@
   "parent": "B-266",
   "title": "Serve the built dashboard in push-opened.browser.mjs",
   "goal": "Serve the built dashboard in push-opened.browser.mjs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-266-T01: the wait committed first and failing; the test serves the built dashboard (dist/web/browser, after npm run build) like the other browser tests; it passes"
+    "B-266-T01: the wait committed first and failing; the test serves the built dashboard (dist/web/browser, after npm run build) like the other browser tests; it passes",
+    "2026-12-08, implemented: Test: test/push-opened.browser.mjs waits 1.5 s before its page-errors check (committed first, failing every time with the formatDate TypeError); the fix serves dist/web/browser, where dates.js is built; it passes"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
     "reviewed": "2026-12-08",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "prs": []
 }

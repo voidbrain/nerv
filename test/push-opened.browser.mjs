@@ -1,6 +1,6 @@
 // @ts-check
 // B-170: on the owner's iPhone no tap on a push ever reached the service. End to end in Chrome against the real service
-// (makeServer) serving web/public: the dashboard's real worker receives a push (CDP delivers it), shows it and keeps its
+// (makeServer) serving the built web root (run `npm run build` first): the dashboard's real worker receives a push (CDP delivers it), shows it and keeps its
 // receipt; the page reports a receipt from ?opened= and a kept one once its notification is gone, never one still
 // shown; Coming up lists the delivered reminder with Done, and Done marks it.
 import { test } from 'node:test';
@@ -25,7 +25,8 @@ test(
     adapters.lilith = { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() };
     const token = 'o'.repeat(32);
     const server = makeServer(store, token, {
-      webRoot: resolve('web/public'),
+      // B-266: the built dashboard, as the service serves it (dates.js exists only there; run `npm run build` first).
+      webRoot: resolve('dist/web/browser'),
       language: 'en',
       timeZone: 'Europe/Rome',
     });
