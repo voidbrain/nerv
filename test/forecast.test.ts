@@ -1,7 +1,7 @@
 // F-170-T02: the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B). Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forecast, isoDay, measuredSpeed, SESSION_HOUR } from '../src/forecast.ts';
+import { forecast, isoDay, measuredSpeed, SESSION_HOUR, startDays } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const HOUR = 3_600_000;
@@ -157,4 +157,18 @@ test('F-170-T03: a session the owner confirmed keeps its day; the rest are propo
     { day: '2030-01-07', items: ['alpha:O1'], minutes: 15, confirmed: false },
     { day: '2030-01-10', items: ['alpha:O2'], minutes: 15, confirmed: true },
   ]);
+});
+
+test('F-164-T37: the forecast day each open step can start, weekends counted, from the Timeline forecast', () => {
+  const friday = new Date(2030, 0, 11, 9, 0).getTime();
+  const nodes = [
+    node('A', { placement: 1 }),
+    node('B', { placement: 2, state: 'locked', agentHours: 2, dependsOn: ['alpha:A'] }),
+    node('D', { state: 'done', placement: 0 }),
+  ];
+  const days = startDays(nodes, { queues: 1, hoursPerDay: 4 }, flat, friday);
+  // A takes the whole Friday (4 h at 4 h a day); B starts on Saturday: weekends are working days.
+  assert.equal(days.get('alpha:A'), '2030-01-11');
+  assert.equal(days.get('alpha:B'), '2030-01-12');
+  assert.equal(days.has('alpha:D'), false, 'a done step has no start');
 });
