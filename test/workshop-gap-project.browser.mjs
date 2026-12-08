@@ -95,14 +95,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('[data-testid="li-tab-summary"]')`, 30000);
           await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-          await until(`document.querySelectorAll('[data-testid="li-summary-gap"]').length === 2`, 10000);
+          await until(
+            `document.querySelectorAll('[data-testid="li-gap-table"] tbody tr:not(.panel-row)').length === 2`,
+            10000,
+          );
 
           const cells = await evaluate(`(() => {
-          const table = document.querySelector('[data-testid="li-summary-gaps"] table');
+          const table = document.querySelector('[data-testid="li-gap-table"] table');
           const th = table.querySelector('thead th:first-child');
           const thRange = document.createRange();
           thRange.selectNodeContents(th);
-          const rows = [...table.querySelectorAll('tbody tr[data-testid="li-summary-gap"]')].map((tr) => {
+          const rows = [...table.querySelectorAll('tbody tr:not(.panel-row)')].map((tr) => {
             const td = tr.querySelector('td:first-child');
             return {
               text: td.textContent.replace(/\\s+/g, ' ').trim(),
