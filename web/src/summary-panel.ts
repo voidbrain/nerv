@@ -37,6 +37,7 @@ import {
   procedureColumns,
   reviewJob,
   summaryRows,
+  type Activity,
   type ActivityState,
   type SummaryRow,
   type LiveIndexHealthView,
@@ -154,6 +155,8 @@ export const underDialog = (html: string): string =>
           [label]="t().smSolution"
           [columns]="solutionColumns()"
           [rows]="solutionRows()"
+          [rowPanel]="checkPanel"
+          [(panelOpen)]="checkOpen"
         />
       }
       @if (activeCharts(); as c) {
@@ -353,6 +356,33 @@ export const underDialog = (html: string): string =>
           } @else {
             <p class="meta">{{ t().smNoReviews }}</p>
           }
+        </article>
+        }
+      </ng-template>
+      <!-- A solution-wide check's mark opens the same panel in place under its row. -->
+      <ng-template #checkPanel let-row>
+        @if (checkOf(row.id); as a) {
+        <article class="project" data-testid="li-summary-check" [attr.data-kind]="a.kind">
+          <h3 class="name">{{ kindName(a.kind) }}</h3>
+          <ul class="reviews" [attr.aria-label]="kindName(a.kind)">
+            <li [class.overdue]="a.state === 'overdue'">
+              @if (kindHelp(a.kind); as help) {
+                <span class="help">{{ help }}</span>
+              }
+              @if (!a.served) {
+                <span>{{ t().smNotServed }}</span>
+              } @else {
+                <span>{{ t().smLast }} @if (a.last) {<time [attr.datetime]="a.last" [title]="day(a.last).full"><span class="bx-sr-only">{{ day(a.last).full }}</span><span aria-hidden="true">{{ day(a.last).short }}</span></time>} @else {{{ t().smNever }}}</span>
+                @if (a.next) {
+                  <span>{{ t().smNext }} <time [attr.datetime]="a.next" [title]="day(a.next).full"><span class="bx-sr-only">{{ day(a.next).full }}</span><span aria-hidden="true">{{ day(a.next).short }}</span></time> · {{ day(a.next, true).relative }}</span>
+                }
+                @if (a.state === 'overdue') {
+                  <span class="flag">{{ t().smOverdue }}</span>
+                }
+                <span>{{ t().smResult }}: {{ resultText(a) }}</span>
+              }
+            </li>
+          </ul>
         </article>
         }
       </ng-template>
@@ -1220,47 +1250,49 @@ export class SummaryPanel {
     }),
   );
 
+  /** F-166-T16: the solution-wide check whose panel is open. */
+  protected readonly checkOpen = signal<{ rowId: string; columnId: string | null } | null>(null);
+
+  /** The index's solution-wide checks, and suitable models as not served until the index serves them. */
+  private readonly checks = computed((): (Activity & { served: boolean })[] => {
+    const v = this.view();
+    const served = (v?.state === 'ready' ? (v.solution ?? []) : []).map((a) => ({ ...a, served: true }));
+    if (served.some((a) => a.kind === 'suitable-models')) return served;
+    const missing = { kind: 'suitable-models', last: null, next: null, evidence: null, served: false };
+    return [...served, { ...missing, state: 'unknown' as const }];
+  });
+  protected checkOf(kind: string) {
+    return this.checks().find((a) => a.kind === kind) ?? null;
+  }
+  protected resultText(a: Activity): string {
+    return a.evidence ?? (a.gaps === undefined ? '–' : `${a.gaps} ${this.t().smProposals}`);
+  }
+
   protected readonly solutionColumns = computed((): TableColumn[] => {
     const t = this.t();
     return [
-      { id: 'kind', label: t.smProcedure },
-      { id: 'help', label: t.smLooksFor },
-      { id: 'last', label: t.smLastRun },
-      { id: 'result', label: t.smResult },
-      { id: 'next', label: t.smNextDue },
+      { id: 'kind', label: t.smProcedure, hint: t.smCheckHint },
+      { id: 'state', label: t.smLastRun, hint: t.smStateHint },
+      { id: 'result', label: t.smResult, hint: t.smResultHint },
     ];
   });
 
-  /** The index's solution row, and suitable models as not served until the index serves them. */
-  protected readonly solutionRows = computed((): TableRow[] => {
-    const t = this.t();
-    const v = this.view();
-    const served = v?.state === 'ready' ? (v.solution ?? []) : [];
-    const rows = served.map((a) => ({
+  /** F-166-T16: one row per check with the Projects table's mark; a check not served yet reads ? and says so. */
+  protected readonly solutionRows = computed((): TableRow[] =>
+    this.checks().map((a) => ({
       id: a.kind,
       cells: {
         kind: this.kindName(a.kind),
-        help: this.kindHelp(a.kind),
-        last: this.stateText(a.state, a.last),
-        result: a.evidence ?? (a.gaps === undefined ? '–' : `${a.gaps} ${t.smProposals}`),
-        next: a.next ?? '–',
-      },
-    }));
-    if (served.some((a) => a.kind === 'suitable-models')) return rows;
-    return [
-      ...rows,
-      {
-        id: 'suitable-models',
-        cells: {
-          kind: this.kindName('suitable-models'),
-          help: this.kindHelp('suitable-models'),
-          last: t.smNotServed,
-          result: '–',
-          next: '–',
+        state: {
+          kind: 'mark',
+          state: a.served ? SummaryPanel.mark(a.state) : 'unknown',
+          label: a.served ? this.stateText(a.state, a.last) : this.t().smNotServed,
         },
+        result: a.served ? this.resultText(a) : '–',
       },
-    ];
-  });
+      expandable: true,
+    })),
+  );
 
   protected readonly rows = computed(() => {
     const v = this.view();
