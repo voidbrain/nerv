@@ -31,6 +31,12 @@ async function choose(evaluate, index, value) {
   await evaluate(
     `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
   );
+  // B-267: a language change applies only once it is saved; wait until the control is no longer busy, then a frame.
+  for (let i = 0; i < 100; i++) {
+    await new Promise((done) => setTimeout(done, 50));
+    const busy = await evaluate(`!!document.querySelector('nerv-language-control select')?.disabled`);
+    if (!busy) break;
+  }
   await new Promise((done) => setTimeout(done, 100));
 }
 
