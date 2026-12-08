@@ -8,10 +8,12 @@
   "acceptance": [
     "Each step shows a small icon for its category (code, docs, research, evaluation, owner-check, night-run, purchase, hardware; docs/decisions/workshop-v2.md) on the matrix and tree cards and in the order list, with the category name as its accessible label and tooltip; a legend",
     "Icons from one set in the style guide (a new shared icon set updates STYLE-GUIDE in the same change)",
-    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
+    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
+    "2026-12-08 (Claude batch): the eight category icons are built in 🧱 Bricks F-006-T17 (bricks#171, merged); NERV shows them once a Bricks minor release with them is published (owner approves the release) and NERV moves to it"
   ],
   "dependsOn": [
-    "F-164-T03"
+    "F-164-T03",
+    "bricks:F-006-T17"
   ],
   "resources": [
     "web/src/work-graph.ts",
