@@ -241,7 +241,7 @@ import { Language } from './language.ts';
     .btn:focus-visible {
       border-color: var(--accent);
     }
-    /* F-170-T04: plan versus actual on the workspace tokens, as the Summary's tables. */
+    /* Plan versus actual on the workspace tokens, as the Summary's tables. */
     bx-data-table {
       display: block;
       position: relative;
