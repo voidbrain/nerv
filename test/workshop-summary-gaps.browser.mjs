@@ -28,7 +28,18 @@ const AXE = axeRun('nerv-live-index-card', {
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { tab: 'Summary', title: 'Gap review', all: 'All projects', waiting: /Waiting on your approval/ }],
+  [
+    'en',
+    {
+      tab: 'Summary',
+      title: 'Gap review',
+      all: 'All projects',
+      waiting: /Waiting on your approval/,
+      explain: 'Explain',
+      accept: 'Accept',
+      decline: 'Decline',
+    },
+  ],
   [
     'it',
     {
@@ -36,6 +47,9 @@ for (const [language, words] of /** @type {const} */ ([
       title: 'Revisione delle lacune',
       all: 'Tutti i progetti',
       waiting: /In attesa della tua approvazione/,
+      explain: 'Spiega',
+      accept: 'Accetta',
+      decline: 'Rifiuta',
     },
   ],
 ])) {
@@ -154,7 +168,11 @@ for (const [language, words] of /** @type {const} */ ([
           10000,
         );
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-        const rows = `[...${gaps}.querySelectorAll('table [data-testid="li-summary-gap"]')]`;
+        // F-166-T20: the review is Bricks' bx-data-table; its row panel holds the IDs, Explain's answer and the reason.
+        const rows = `[...${gaps}.querySelectorAll('[data-testid="li-gap-table"] tbody tr:not(.panel-row)')]`;
+        const gapPanel = `${gaps}.querySelector('[data-testid="li-gap-panel"]')`;
+        const action = (/** @type {number} */ i, /** @type {string} */ label) =>
+          `[...${rows}[${i}].querySelectorAll('button.action')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
         await until(`${rows}.length === 3`, 10000);
         assert.equal(await evaluate(`${gaps}.querySelector('h3').textContent.trim()`), words.title);
         const first = await evaluate(`${rows}[0].textContent.replace(/\\s+/g, ' ')`);
@@ -173,18 +191,20 @@ for (const [language, words] of /** @type {const} */ ([
           ),
           '#7',
         );
-        assert.equal(await evaluate(`${rows}[2].querySelectorAll('.decision button').length`), 0);
+        assert.equal(await evaluate(`${rows}[2].querySelectorAll('button.action').length`), 0);
 
-        // Explain asks Misato on the local model and shows the answer inline.
-        await evaluate(`${rows}[0].querySelector('[data-testid="li-gap-explain"]').click()`);
-        await until(`!!${rows}[0].querySelector('[data-testid="li-gap-explain-text"]')`, 10000);
+        // Explain asks Misato on the local model and shows the answer in the row's panel.
+        await evaluate(`${action(0, words.explain)}.click()`);
+        await until(`!!${gapPanel}?.querySelector('[data-testid="li-gap-explain-text"]')`, 10000);
         assert.match(
-          await evaluate(`${rows}[0].querySelector('[data-testid="li-gap-explain-text"]').textContent`),
+          await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-explain-text"]').textContent`),
           /needs an estimate/,
         );
 
         // Clicking a record ID opens the record in the Workshop task panel.
-        await evaluate(`${rows}[0].querySelector('[data-testid="li-gap-record"]').click()`);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the explain panel open');
+        await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-record"]').click()`);
         await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
@@ -199,7 +219,7 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${rows}.length === 3`, 5000);
 
         // Accept: the record proposed in the owning project, behind the approval card, with the gap's key and evidence.
-        await evaluate(`${rows}[0].querySelector('[data-testid="li-gap-accept"]').click()`);
+        await evaluate(`${action(0, words.accept)}.click()`);
         await until(`${words.waiting}.test(${rows}[0].textContent)`, 10000);
         assert.deepEqual(proposed, [{ repo: 'alpha', title: 'estimate F-001-T02' }]);
         assert.equal(acted[0].tool, 'solution.new_record_pr');
@@ -207,14 +227,13 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(acted[0].args.gap.evidence, 'F-001-T02 has no estimate');
 
         // Decline: an optional reason, then the proposal is gone and stays declined.
-        await evaluate(`${rows}[1].querySelector('[data-testid="li-gap-decline"]').click()`);
-        await until(`!!${rows}[1].querySelector('[data-testid="li-gap-reason"] input')`, 5000);
+        await evaluate(`${action(1, words.decline)}.click()`);
+        await until(`!!${gapPanel}?.querySelector('[data-testid="li-gap-reason"] input')`, 5000);
         await evaluate(
-          `(() => { const i = ${rows}[1].querySelector('[data-testid="li-gap-reason"] input'); i.value = 'not ours'; i.dispatchEvent(new Event('input')); })()`,
+          `(() => { const i = ${gapPanel}.querySelector('[data-testid="li-gap-reason"] input'); i.value = 'not ours'; i.dispatchEvent(new Event('input')); })()`,
         );
-        await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the reason open');
-        await evaluate(`${rows}[1].querySelector('[data-testid="li-gap-decline-send"]').click()`);
+        await evaluate(`${gapPanel}.querySelector('[data-testid="li-gap-decline-send"]').click()`);
         await until(`${rows}.length === 2`, 10000);
         assert.deepEqual(
           store
