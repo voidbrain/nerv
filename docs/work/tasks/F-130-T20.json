@@ -60,5 +60,8 @@
   ],
   "areas": [
     "old-dashboard-migration"
+  ],
+  "externalMet": [
+    "bricks:F-022-T02"
   ]
 }

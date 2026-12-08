@@ -19,7 +19,7 @@ A backlog item may have several independently reviewable tasks; the handoff foll
 
 ## Preserve the handoff before a transition
 
-Update the owning backlog/task and evidence first. Reuse authoritative records instead of copying the whole transcript. A short handoff identifies:
+Update the owning backlog/task and evidence first. Reuse authoritative records instead of copying the whole transcript. A short handoff (`npm run new -- handoff …`) identifies:
 
 - Repository, task ID, current base/revision, branch/worktree and relevant changed-file state; preserve uncommitted work deliberately rather than silently discarding/stashing it.
 - Goal, acceptance, accepted decisions and task-specific constraints, with links to their sources.

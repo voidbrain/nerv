@@ -34,6 +34,13 @@ const stamp = JSON.parse(read('.harness.json') || '{}');
 const branch =
   stamp.defaultBranch ?? git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD')?.replace(/^origin\//, '') ?? 'main';
 const tip = git('rev-parse', '--verify', '--quiet', `origin/${branch}`) ? `origin/${branch}` : branch;
+// F-123-T02: with workItems.views "live" there is no header and so no range to draft from.
+if (stamp.workItems?.enabled && stamp.workItems.views === 'live') {
+  console.log(
+    'workItems.views is "live": there is no header to reconcile. npm run check:freshness matches each recently merged PR to its step and flags failed CI and commits without a PR; record a reviewed exception in docs/archive/reconciliation-<year>.md.',
+  );
+  process.exit(0);
+}
 // F-096-T04: with workItems.views "built" the header comes from a fresh build, in memory (this tool never writes).
 const ledger =
   stamp.workItems?.enabled && stamp.workItems.views === 'built'
