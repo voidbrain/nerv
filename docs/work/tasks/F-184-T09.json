@@ -4,7 +4,7 @@
   "parent": "F-184",
   "title": "In progress, owner paste texts and running agents from one reader each",
   "goal": "No page computes them itself",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "kanbanColumn, the agents line and the agenda use inProgress; the agenda, the calendar sessions (F-170-T10) and workshop-doc read a step's paste texts from one function",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-08.",
     "reviewed": "2026-12-07",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "prs": [
     {

@@ -4,7 +4,7 @@
   "parent": "F-184",
   "title": "One step state: one module and one set of words",
   "goal": "A step's shown state and its words come from one place",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "src/step-state.ts gives the state a page shows (available, locked, blocked, done, in progress, in a PR, to verify) from WorkGraphNode, using inProgress and one toVerify (the copy in src/agenda.ts goes)",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-08.",
     "reviewed": "2026-12-07",
-    "agentHours": 3
+    "agentHours": 0
   },
   "prs": [
     {

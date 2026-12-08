@@ -4,7 +4,7 @@
   "parent": "F-184",
   "title": "Adopt 🦺 Harness 12.2.0: the search-before-proposing rule, the overlap and duplication reviews",
   "goal": "NERV runs the rules that would have caught the drift",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "NERV runs harness 12.2.0, the release that carries project-harness F-129 (check:overlap, the overlapping-plans review in docs/backlog/review.md) and F-130 (code written twice in audit.md and architecture-review.md, the docs/entities.json registry in check:conventions). The planned project-harness F-130-T03 (a check:duplication) was never created: F-130-T02's registry replaced it, so this step depends on F-130-T02",
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-08.",
     "reviewed": "2026-12-07",
-    "agentHours": 3
+    "agentHours": 0
   },
   "prs": [
     {
