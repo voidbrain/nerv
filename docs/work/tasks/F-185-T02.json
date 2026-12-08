@@ -6,12 +6,14 @@
   "goal": "Queue membership and Parked in the coordinator's order file, through the reorder draft and PR",
   "status": "planned",
   "acceptance": [
-    "Add to new queue, Move to queue N, Park and Unpark save instantly as the draft and commit with the batched reorder PR behind the Orange card; parked steps leave every queue and prioritising, dependents show 'waits on X, parked', unpark returns as not ranked; the order-file format is coordinator:F-040-T01 (coordinator#292)"
+    "Add to new queue, Move to queue N, Park and Unpark save instantly as the draft and commit with the batched reorder PR behind the Orange card; parked steps leave every queue and prioritising, dependents show 'waits on X, parked', unpark returns as not ranked; the order-file format is coordinator:F-040-T01 (coordinator#292)",
+    "Owner 2026-12-08 in chat, choice A (\"a\"): queues and parked live in the Coordinator's docs/solution-positions.json beside now and areas, written by the same batched reorder PR behind the Orange card; the old docs/solution-order.json retires and NERV stops writing it (coordinator:F-040-T03 moves them; coordinator:F-040-T02 superseded)"
   ],
   "dependsOn": [
     "F-164-T12",
     "F-185-T01",
-    "coordinator:F-040-T01"
+    "coordinator:F-040-T01",
+    "coordinator:F-040-T03"
   ],
   "resources": [
     "AGENTS.md"
