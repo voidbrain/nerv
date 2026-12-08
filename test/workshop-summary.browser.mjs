@@ -4,6 +4,7 @@
 // project runs first, those only some run after, marked), a solution-wide table, and a chosen project's reviews with
 // last and next run, an overdue one said in words; Italian and English; axe clean; phone width. Neutral invented data.
 // F-166-T07 (deliberate, owner 2026-12-05): one comparative table replaces the card per project.
+// F-166-T16: the solution-wide table takes the same marks and in-place panel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -21,6 +22,7 @@ const CHART_SVG = 'measured by textContrast against the chart background';
 const AXE = axeRun('nerv-live-index-card', {
   // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
   '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  '[data-testid="li-summary-solution"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
 
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
@@ -44,6 +46,8 @@ for (const [language, words] of /** @type {const} */ ([
       behind: 'behind',
       noBricks: 'none',
       gapHelp: 'What one project lacks that the others have',
+      models: 'Suitable models',
+      notServed: 'not served yet',
       dec2: /\b2 Dec\b/,
       dec5: /\b5 Dec\b/,
       december: /December/,
@@ -67,6 +71,8 @@ for (const [language, words] of /** @type {const} */ ([
       behind: 'indietro',
       noBricks: 'nessuna',
       gapHelp: 'Cosa manca a un progetto che gli altri hanno',
+      models: 'Modelli adatti',
+      notServed: 'non ancora fornito',
       dec2: /\b2 dic\b/,
       dec5: /\b5 dic\b/,
       december: /dicembre/,
@@ -229,9 +235,25 @@ for (const [language, words] of /** @type {const} */ ([
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
-        assert.ok(solution.includes(words.gap) && words.dec5.test(solution), solution);
+        assert.ok(solution.includes(words.gap), solution);
         assert.doesNotMatch(solution, /\d{4}-\d{2}-\d{2}/, `no ISO date: ${solution}`);
-        assert.ok(solution.includes(words.gapHelp), `the solution table says what each check looks for: ${solution}`);
+        // F-166-T16 (deliberate, owner 2026-12-05 summary-v2): the solution-wide checks take the Projects table's marks
+        // and panel; what each looks for moves into its panel, and a check not served yet reads ? with its words.
+        const sol = `document.querySelector('[data-testid="li-summary-solution"]')`;
+        const solMark = (kind) =>
+          `[...${sol}.querySelectorAll('tbody tr')].find((r) => r.textContent.includes(${JSON.stringify(kind)}))?.querySelector('button[data-state]')`;
+        assert.equal(await evaluate(`${solMark(words.gap)}?.dataset.state`), 'due', 'the gap review is due');
+        assert.match(await evaluate(`${solMark(words.gap)}.title`), words.dec5, 'its last run on hover');
+        assert.deepEqual(
+          await evaluate(`[${solMark(words.models)}?.dataset.state, ${solMark(words.models)}?.title]`),
+          ['unknown', words.notServed],
+          'a check not served yet reads ? with "not served yet" on hover',
+        );
+        assert.equal(
+          await evaluate(`[...${sol}.querySelectorAll('th')].filter((h) => !h.querySelector('[title]')).length`),
+          0,
+          'every solution header has a hint',
+        );
         // F-166-T13: no Charts tab; the Summary shows the charts after the two tables
         assert.equal(
           await evaluate(`!!document.querySelector('[data-testid="li-tab-charts"]')`),
@@ -351,6 +373,11 @@ for (const [language, words] of /** @type {const} */ ([
               [],
               `project table contrast, marks included · ${theme} ${mode}`,
             );
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="li-summary-solution"]')),
+              [],
+              `solution table contrast, marks included · ${theme} ${mode}`,
+            );
           }
         }
         // F-166-T14: a mark opens the project's reviews in a panel in place under its row; Escape closes it and focus
@@ -394,6 +421,29 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`!${card('alpha')}`, 5000);
         assert.equal(
           await evaluate(`document.activeElement?.hasAttribute('data-state')`),
+          true,
+          'focus back on the mark',
+        );
+        // F-166-T16: a solution-wide mark opens the same panel in place: what the check looks for, its last run and
+        // result; Escape closes it and focus returns to the mark.
+        const check = `document.querySelector('[data-testid="li-summary-check"][data-kind="gap-review"]')`;
+        await evaluate(`${solMark(words.gap)}.click()`);
+        await until(`!!${check}`, 10000);
+        assert.equal(
+          await evaluate(
+            `${check}.closest('tr')?.previousElementSibling?.textContent.includes(${JSON.stringify(words.gap)})`,
+          ),
+          true,
+          'the panel opens in place under its row',
+        );
+        const said = await evaluate(`${check}.textContent.replace(/\\s+/g, ' ')`);
+        assert.ok(said.includes(words.gapHelp) && words.dec5.test(said) && said.includes('2'), said);
+        assert.match(await evaluate(`${check}.querySelector('time')?.getAttribute('title') ?? ''`), words.december);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the solution panel open');
+        await evaluate(`${check}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+        await until(`!${check}`, 5000);
+        assert.equal(
+          await evaluate(`document.activeElement === ${solMark(words.gap)}`),
           true,
           'focus back on the mark',
         );
