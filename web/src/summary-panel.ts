@@ -13,6 +13,7 @@ import {
 import {
   BxDataTable,
   type TableCell,
+  type TableCellActionEvent,
   type TableColumn,
   type TableMarkState,
   type TableRow,
@@ -433,122 +434,67 @@ export const underDialog = (html: string): string =>
                 [value]="gapFilter()"
                 (valueChange)="gapFilter.set($event)"
               />
-              <div class="gap-scroll">
-                <table class="gap-table">
-                  <caption class="bx-sr-only">{{ t().smGaps }}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" class="project">{{ t().smGapProject }}</th>
-                      <th scope="col">{{ t().smGapMissing }}</th>
-                      <th scope="col">{{ t().smGapEvidence }}</th>
-                      <th scope="col">{{ t().smGapFix }}</th>
-                      <th scope="col">{{ t().smGapDecision }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (g of shownGaps(); track g.key) {
-                      <tr data-testid="li-summary-gap">
-                        <td class="project" [title]="g.projectName">
-                          <span class="project-cell">
-                            @if (g.projectEmoji) {
-                              <span class="project-emoji" aria-hidden="true">{{ g.projectEmoji }}</span>{{ ' ' }}
-                            }
-                            <span class="project-name">{{ g.projectName }}</span>
-                          </span>
-                        </td>
-                        <td>
-                          <span class="kind">{{ g.kind }}</span>
-                          <span class="proposal"
-                            >@for (part of g.missingParts; track $index) {@if (part.ref; as ref) {<button
-                                type="button"
-                                class="id-link"
-                                data-testid="li-gap-record"
-                                [attr.data-ref]="ref"
-                                (click)="openGapRecord(ref)"
-                              >{{ part.text }}</button>} @else {{{ part.text }}}}</span>
-                          @if (gapExplains().get(g.key); as ex) {
-                            <div class="gap-explain">
-                              @if (ex.state) {
-                                <p class="meta" role="status" aria-live="polite" data-testid="li-gap-explain-state">
-                                  {{ ex.state }}
-                                </p>
-                              }
-                              @if (ex.text) {
-                                <p class="gap-explain-label">{{ t().wgExplainModel }}</p>
-                                <p class="gap-explain-text" data-testid="li-gap-explain-text">{{ ex.text }}</p>
-                              }
-                            </div>
-                          }
-                        </td>
-                        <td>
-                          @if (g.url) {
-                            <a [href]="g.url" target="_blank" rel="noopener">{{ g.evidence }}</a>
-                          } @else {
-                            @for (part of g.evidenceParts; track $index) {@if (part.ref; as ref) {<button
-                              type="button"
-                              class="id-link"
-                              data-testid="li-gap-record"
-                              [attr.data-ref]="ref"
-                              (click)="openGapRecord(ref)"
-                            >{{ part.text }}</button>} @else {{{ part.text }}}}
-                          }
-                        </td>
-                        <td>{{ g.ownerName ?? '–' }}</td>
-                        <td class="decision">
-                          @if (g.pr) {
-                            <a [href]="g.pr" target="_blank" rel="noopener">{{ prLabel(g.pr) }}</a>
-                          } @else if (gapSaid().get(g.key); as said) {
-                            <span role="status">{{ said }}</span>
-                          } @else if (declining() === g.key) {
-                            <bx-input
-                              data-testid="li-gap-reason"
-                              [ariaLabel]="t().smGapReason"
-                              [placeholder]="t().smGapReason"
-                              [value]="declineReason()"
-                              (valueChange)="declineReason.set($event)"
-                            />
-                            <button type="button" class="open" data-testid="li-gap-decline-send" (click)="decline(g.key)">
-                              {{ t().smDecline }}
-                            </button>
-                            <button type="button" class="open" (click)="declining.set('')">{{ t().smGapCancel }}</button>
-                          } @else {
-                            @if (g.recordRef) {
-                              <button
-                                type="button"
-                                class="open"
-                                data-testid="li-gap-explain"
-                                [attr.aria-label]="t().wgExplain + ' · ' + g.missing"
-                                (click)="explainGap(g)"
-                              >
-                                {{ t().wgExplain }}
-                              </button>
-                            }
-                            <button
-                              type="button"
-                              class="open"
-                              data-testid="li-gap-accept"
-                              [disabled]="!g.owner || !g.missing"
-                              [attr.aria-label]="t().smAccept + ' · ' + g.missing"
-                              (click)="accept(g)"
-                            >
-                              {{ t().smAccept }}
-                            </button>
-                            <button
-                              type="button"
-                              class="open"
-                              data-testid="li-gap-decline"
-                              [attr.aria-label]="t().smDecline + ' · ' + g.missing"
-                              (click)="startDecline(g.key)"
-                            >
-                              {{ t().smDecline }}
-                            </button>
-                          }
-                        </td>
-                      </tr>
+              <bx-data-table
+                data-testid="li-gap-table"
+                [label]="t().smGapTable"
+                [columns]="gapColumns()"
+                [rows]="gapTableRows()"
+                [rowPanel]="gapPanelTpl"
+                [(panelOpen)]="gapPanel"
+                (cellAction)="onGapAction($event)"
+              />
+              <ng-template #gapPanelTpl let-row>
+                @if (gapOf(row.id); as g) {
+                  <div class="gap-panel" data-testid="li-gap-panel">
+                    <p class="proposal">
+                      @for (part of g.missingParts; track $index) {@if (part.ref; as ref) {<button
+                          type="button"
+                          class="id-link"
+                          data-testid="li-gap-record"
+                          [attr.data-ref]="ref"
+                          (click)="openGapRecord(ref)"
+                        >{{ part.text }}</button>} @else {{{ part.text }}}}
+                    </p>
+                    <p>
+                      @for (part of g.evidenceParts; track $index) {@if (part.ref; as ref) {<button
+                          type="button"
+                          class="id-link"
+                          data-testid="li-gap-record"
+                          [attr.data-ref]="ref"
+                          (click)="openGapRecord(ref)"
+                        >{{ part.text }}</button>} @else {{{ part.text }}}}
+                    </p>
+                    @if (gapExplains().get(g.key); as ex) {
+                      <div class="gap-explain">
+                        @if (ex.state) {
+                          <p class="meta" role="status" aria-live="polite" data-testid="li-gap-explain-state">
+                            {{ ex.state }}
+                          </p>
+                        }
+                        @if (ex.text) {
+                          <p class="gap-explain-label">{{ t().wgExplainModel }}</p>
+                          <p class="gap-explain-text" data-testid="li-gap-explain-text">{{ ex.text }}</p>
+                        }
+                      </div>
                     }
-                  </tbody>
-                </table>
-              </div>
+                    @if (declining() === g.key) {
+                      <div class="gap-decline">
+                        <bx-input
+                          data-testid="li-gap-reason"
+                          [ariaLabel]="t().smGapReason"
+                          [placeholder]="t().smGapReason"
+                          [value]="declineReason()"
+                          (valueChange)="declineReason.set($event)"
+                        />
+                        <button type="button" class="open" data-testid="li-gap-decline-send" (click)="decline(g.key)">
+                          {{ t().smDecline }}
+                        </button>
+                        <button type="button" class="open" (click)="declining.set('')">{{ t().smGapCancel }}</button>
+                      </div>
+                    }
+                  </div>
+                }
+              </ng-template>
             } @else {
               <p class="meta">{{ t().smGapsNone }}</p>
             }
@@ -793,53 +739,7 @@ export const underDialog = (html: string): string =>
       --bx-control-fg: var(--text);
       --bx-control-bg: var(--panel2);
     }
-    /* On the phone the table scrolls sideways inside itself, never the page. */
-    .gap-scroll {
-      position: relative;
-      overflow-x: auto;
-      min-width: 0;
-    }
-    .gap-table {
-      border-collapse: collapse;
-      width: 100%;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    .gap-table th {
-      text-align: start;
-      font-weight: 400;
-      color: var(--muted);
-      padding: var(--bx-space-1) var(--bx-space-2);
-      border-bottom: 1px solid var(--border);
-    }
-    .gap-table td {
-      padding: var(--bx-space-1) var(--bx-space-2);
-      border-bottom: 1px solid var(--border);
-      background: var(--panel2);
-      vertical-align: top;
-      overflow-wrap: anywhere;
-    }
-    .gap-table th.project,
-    .gap-table td.project {
-      white-space: nowrap;
-    }
-    .gap-table .project-cell {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      max-width: 11rem;
-      white-space: nowrap;
-      color: var(--text);
-    }
-    .gap-table .project-emoji {
-      flex-shrink: 0;
-    }
-    .gap-table .project-name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .gap-table .id-link {
+    .gap-panel .id-link {
       padding: 0;
       border: 0;
       background: none;
@@ -869,16 +769,27 @@ export const underDialog = (html: string): string =>
       color: var(--text);
       white-space: pre-wrap;
     }
-    .gap-table td .kind {
-      display: block;
-    }
-    .gap-table a {
-      color: var(--accent);
-    }
-    .gap-table .decision {
+    /* The project column stays on one line; the other columns wrap. */
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:first-child {
       white-space: nowrap;
     }
-    .gap-table .decision bx-input {
+    .gap-panel {
+      display: grid;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .gap-panel p {
+      margin: 0;
+    }
+    .gap-decline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .gap-decline bx-input {
       display: inline-block;
       width: 12rem;
       vertical-align: middle;
@@ -1408,6 +1319,56 @@ export class SummaryPanel {
   protected readonly shownGaps = computed(() =>
     this.gapRows().filter((g) => !this.gapFilter() || g.project === this.gapFilter()),
   );
+  /** F-166-T20: the Gap review on Bricks' bx-data-table; IDs, Explain's answer and Decline's reason in the row panel. */
+  protected readonly gapColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'project', label: t.smGapProject, sortable: true },
+      { id: 'missing', label: t.smGapMissing },
+      { id: 'evidence', label: t.smGapEvidence },
+      { id: 'fix', label: t.smGapFix },
+      { id: 'decision', label: t.smGapDecision },
+    ];
+  });
+  protected readonly gapTableRows = computed((): TableRow[] => {
+    const t = this.t();
+    return this.shownGaps().map((g) => {
+      const said = this.gapSaid().get(g.key);
+      const actions = [
+        ...(g.recordRef ? [{ id: 'explain', label: t.wgExplain }] : []),
+        ...(g.owner && g.missing ? [{ id: 'accept', label: t.smAccept }] : []),
+        { id: 'decline', label: t.smDecline },
+      ];
+      return {
+        id: g.key,
+        expandable: true,
+        cells: {
+          project: `${g.projectEmoji ? g.projectEmoji + ' ' : ''}${g.projectName}`,
+          missing: `${g.kind} · ${g.missing}`,
+          evidence: g.url ? { kind: 'link', label: g.evidence, href: g.url, external: true } : g.evidence,
+          fix: g.ownerName ?? '–',
+          decision: g.pr
+            ? { kind: 'link', label: this.prLabel(g.pr), href: g.pr, external: true }
+            : (said ?? { kind: 'actions', actions }),
+        },
+      };
+    });
+  });
+  protected readonly gapPanel = signal<{ rowId: string; columnId: string | null } | null>(null);
+  protected gapOf(key: string) {
+    return this.shownGaps().find((g) => g.key === key) ?? null;
+  }
+  protected onGapAction(e: TableCellActionEvent): void {
+    const g = this.gapOf(e.rowId);
+    if (!g) return;
+    if (e.actionId === 'accept') {
+      void this.accept(g);
+      return;
+    }
+    this.gapPanel.set({ rowId: g.key, columnId: null });
+    if (e.actionId === 'explain') void this.explainGap(g);
+    else if (e.actionId === 'decline') this.startDecline(g.key);
+  }
   /** F-166-T17: what Accept said per proposal, and the proposals declined on this page. */
   protected readonly gapSaid = signal(new Map<string, string>());
   protected readonly gapExplains = signal(new Map<string, { state: string; text: string }>());
