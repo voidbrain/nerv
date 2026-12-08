@@ -705,6 +705,14 @@ export function makeServer(
           return;
         }
         reply(200, usageView(snapshots, Date.now()));
+      } else if (req.method === 'GET' && path === '/api/queues') {
+        // F-164-T12: each queue's closed batch and its next step, a preview.
+        if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');
+        if (!store.queuePreview) {
+          reply(404, { error: 'Queues unavailable.' });
+          return;
+        }
+        reply(200, await store.queuePreview(Number(url.searchParams.get('count') ?? 1)));
       } else if (req.method === 'GET' && path === '/api/agenda') {
         // F-171-T01: the agenda of the day.
         if (url.search) throw new Error('Unknown agenda query.');

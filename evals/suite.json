@@ -185,6 +185,7 @@
         "test/workshop-dim.browser.mjs",
         "test/workshop-done-area.browser.mjs",
         "test/workshop-done-column.browser.mjs",
+        "test/workshop-verify-column.browser.mjs",
         "test/workshop-done.browser.mjs",
         "test/workshop-eva-area.browser.mjs",
         "test/workshop-explain.browser.mjs",
