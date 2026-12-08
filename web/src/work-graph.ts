@@ -691,6 +691,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       }
                       {{ headText(h) }}</span
                     >
+                    @if (h.kind === 'col' && h.key === 'verify' && hiddenVerify(); as n) {
+                      <span class="wg-done-hidden"
+                        >{{ t().wgDoneHidden.replace('{n}', '' + n) }}
+                        <button type="button" class="wg-btn" data-testid="wg-verify-show" (click)="toggleHideVerify()">
+                          {{ t().wgShowVerify }}
+                        </button></span
+                      >
+                    }
                     @if (h.kind === 'col' && h.key === 'done' && hiddenDone(); as n) {
                       <span class="wg-done-hidden"
                         >{{ t().wgDoneHidden.replace('{n}', '' + n) }}
@@ -2589,6 +2597,15 @@ export class WorkGraphView {
   protected readonly hiddenDone = computed(() =>
     this.views().showDone ? 0 : this.filtered().filter((n) => n.state === 'done').length,
   );
+  /** F-164-T94: the steps to verify Hide to verify takes out of what the area pick and the search leave. */
+  protected readonly hiddenVerify = computed(() =>
+    this.hideVerify()
+      ? (this.areas().length || this.found()
+          ? this.graph().nodes.filter((n) => !this.hidden(n))
+          : this.graph().nodes
+        ).filter(toVerify).length
+      : 0,
+  );
   protected readonly shown = computed(() => {
     const ordered = this.filtered();
     return windowSteps(ordered, {
@@ -2605,7 +2622,9 @@ export class WorkGraphView {
   protected countText(template: string, c: Count): string {
     const n = (x: number) => x.toLocaleString(this.language.lang() === 'it' ? 'it-IT' : 'en-US');
     const main = template.replace('{n}', n(c.steps)).replace('{h}', n(c.hours));
-    return c.verify ? `${main} · ${this.t().wgCountVerify.replace('{n}', n(c.verify))}` : main;
+    // F-164-T94: with Hide to verify on, the steps to verify are counted and said to be hidden.
+    const verify = this.hideVerify() ? this.t().wgCountVerifyHidden : this.t().wgCountVerify;
+    return c.verify ? `${main} · ${verify.replace('{n}', n(c.verify))}` : main;
   }
   /** F-164: the focused or hovered step whose lineage is highlighted (the rest dims). */
   protected readonly focusedId = signal('');
