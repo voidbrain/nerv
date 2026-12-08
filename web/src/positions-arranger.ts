@@ -5,6 +5,7 @@ import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { laneOf, NOW_DIVIDER, positionsAfterLane } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
 import { BxDialog } from '@voidbrain/bricks/components';
+import { DraftBar } from './draft-bar.ts';
 import { Language } from './language.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import { PositionsDraft } from './positions-draft.ts';
@@ -18,7 +19,7 @@ import { SortableList, type SortableItem } from './sortable-list.ts';
  */
 @Component({
   selector: 'nerv-positions-arranger',
-  imports: [SortableList, BxDialog],
+  imports: [SortableList, BxDialog, DraftBar],
   template: `
     <section class="arrange" data-testid="wg-arrange" [attr.aria-label]="t().wgArrange">
       <button type="button" class="toggle" [attr.aria-expanded]="open()" (click)="toggle()">
@@ -163,35 +164,25 @@ import { SortableList, type SortableItem } from './sortable-list.ts';
                 </button>
               </div>
             </div>
-            @if (draft()) {
-              <p class="meta" data-testid="wg-arrange-draft">{{ t().wgPosDraft }}</p>
-              <div class="actions">
-                <button type="button" data-testid="wg-pos-commit" [disabled]="busy()" (click)="commit()">
-                  {{ t().wgPosCommit }}
-                </button>
-                <button type="button" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
-              </div>
-            }
-            <div role="status" aria-live="polite" data-testid="wg-arrange-note">
-              @switch (state()) {
-                @case ('saving') {
-                  <p class="meta">{{ t().liOrderSaving }}</p>
-                }
-                @case ('waiting') {
-                  <p class="meta">{{ t().liOrderWaiting }}</p>
-                }
-                @case ('done') {
-                  @for (url of prUrls(); track url) {
-                    <p>
-                      <a [href]="url" target="_blank" rel="noopener">{{ t().wgPosPr }}</a>
-                    </p>
-                  }
-                }
-                @case ('error') {
-                  <p class="warn">{{ message() }}</p>
-                }
-              }
-            </div>
+            <nerv-draft-bar
+              [hasDraft]="!!draft()"
+              [showActions]="!!draft()"
+              [commitDisabled]="busy()"
+              [state]="state()"
+              [draftText]="t().wgPosDraft"
+              [commitLabel]="t().wgPosCommit"
+              [dropLabel]="t().liOrderDrop"
+              [savingText]="t().liOrderSaving"
+              [waitingText]="t().liOrderWaiting"
+              [prUrls]="prUrls()"
+              [prLabel]="t().wgPosPr"
+              [errorText]="message()"
+              draftTestId="wg-arrange-draft"
+              commitTestId="wg-pos-commit"
+              noteTestId="wg-arrange-note"
+              (commit)="commit()"
+              (drop)="dropDraft()"
+            />
           }
         }
       }

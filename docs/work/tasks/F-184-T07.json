@@ -4,16 +4,14 @@
   "parent": "F-184",
   "title": "One draft store and one Commit bar for every owner change",
   "goal": "Moves, positions, queues, gaps and Timeline edits share one draft",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "One draft table with a kind per change (positions, queue moves, parked, area edits, gap decisions, Timeline moves) and one Commit, Drop and conflict bar component; each kind commits through its existing PR path",
     "The order draft is retired if the positions draft covers it (checked first: the Commit order and Commit positions paths are compared), its state, helpers and tests removed",
     "F-160-T03, F-170-T13 and F-164-T41 use it instead of their own"
   ],
-  "dependsOn": [
-    "F-184-T02"
-  ],
+  "dependsOn": [],
   "resources": [
     "src/**",
     "web/src/**",
@@ -42,6 +40,9 @@
     },
     {
       "pr": 1239
+    },
+    {
+      "pr": 1250
     }
   ],
   "areas": [
