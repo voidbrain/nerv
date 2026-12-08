@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "read": "2026-12-07 at nerv b9426b05 by grep; a first pass, not exhaustive",
+  "read": "2026-12-07 at nerv b9426b05 by grep; a first pass, not exhaustive; file and names filled 2026-12-08 (F-184-T02), held by check:conventions (harness 12.2.2); step-card (bricks:F-031) and queue-batch (F-164-T12) have no NERV module yet",
   "entities": [
     {
       "id": "step",
@@ -8,7 +8,12 @@
       "truth": "🦺 Harness task and record files, served by 🚦 Coordinator work_graph",
       "module": "src/live-index.ts (WorkGraphNode, readWorkGraphAnswer)",
       "repeats": [],
-      "proposal": "Keep: the one reader. Every page takes WorkGraphNode from here."
+      "proposal": "Keep: the one reader. Every page takes WorkGraphNode from here.",
+      "file": "src/live-index.ts",
+      "names": [
+        "WorkGraphNode",
+        "readWorkGraphAnswer"
+      ]
     },
     {
       "id": "step-card",
@@ -48,13 +53,18 @@
         "🚦 coordinator src/work-graph.mjs isOwnerStep",
         "🚦 coordinator src/owner-view.mjs isOwner"
       ],
-      "proposal": "NERV pages call isOwnersStep only; the coordinator keeps its own (it serves the lane)."
+      "proposal": "NERV pages call isOwnersStep only; the coordinator keeps its own (it serves the lane).",
+      "file": "src/live-index.ts",
+      "names": [
+        "isOwnersStep",
+        "isOwner"
+      ]
     },
     {
       "id": "step-state",
       "what": "A step's state and the words for it",
       "truth": "🦺 Harness status; 🚦 Coordinator graph state and owner-view state",
-      "module": null,
+      "module": "src/step-state.ts (F-184-T05)",
       "repeats": [
         "task status: planned, ready, implemented, verified, closed",
         "graph state: available, locked, blocked, done (web/src/work-graph.ts stateWord, web/src/summary-panel.ts)",
@@ -64,7 +74,14 @@
         "to verify: src/workshop-cards.ts toVerify and a copy in src/agenda.ts",
         "search states (web/src/live-index-search.ts stateWord)"
       ],
-      "proposal": "One src/step-state.ts: the state a page shows (with to verify and in progress), its words in one i18n set; Kanban, recap, search and Summary read it."
+      "proposal": "One src/step-state.ts: the state a page shows (with to verify and in progress), its words in one i18n set; Kanban, recap, search and Summary read it.",
+      "file": "src/step-state.ts",
+      "names": [
+        "stepState",
+        "toVerify",
+        "stepStateWords",
+        "stepStateWord"
+      ]
     },
     {
       "id": "category",
@@ -74,7 +91,13 @@
       "repeats": [
         "src/live-index-charts.ts jobCategoryOf: feature, bug, owner, other (Summary \"Type of job\", F-164-T95), guessed from the record ID and owner hours"
       ],
-      "proposal": "Summary's Type of job reads category; feature or bug is the record kind, a separate breakdown if wanted."
+      "proposal": "Summary's Type of job reads category; feature or bug is the record kind, a separate breakdown if wanted.",
+      "file": "src/live-index.ts",
+      "names": [
+        "STEP_CATEGORIES",
+        "StepCategory",
+        "jobCategoryOf"
+      ]
     },
     {
       "id": "area",
@@ -84,7 +107,13 @@
       "repeats": [
         "src/live-index-charts.ts macroAreaOf: the five macro-areas guessed from area names with keyword patterns and a per-repo fallback (F-164-T95)"
       ],
-      "proposal": "Each area names its macro-area in the coordinator's area file; macroAreaOf reads it instead of guessing."
+      "proposal": "Each area names its macro-area in the coordinator's area file; macroAreaOf reads it instead of guessing.",
+      "file": "src/workshop-areas.ts",
+      "names": [
+        "WorkshopArea",
+        "readSolutionAreasAnswer",
+        "macroAreaOf"
+      ]
     },
     {
       "id": "runner",
@@ -98,7 +127,7 @@
       "id": "draft",
       "what": "An owner change kept in NERV until committed as one PR",
       "truth": "NERV SQLite (operational, never a source of truth)",
-      "module": null,
+      "module": "src/draft-store.ts WorkshopDraftStore (F-184-T07); src/order-draft.ts OrderDraftStore and PositionsDraftStore write through it",
       "repeats": [
         "src/order-draft.ts order draft (/api/live-index/order/draft, Commit order)",
         "src/order-draft.ts + web/src/positions-draft.ts positions draft (/api/live-index/positions/draft, Commit positions)",
@@ -106,7 +135,12 @@
         "web/src/timeline-view.ts queues and hours what-if (this device only)",
         "planned: queue moves and Parked (F-164-T12), Timeline drag (F-170-T13), area edits"
       ],
-      "proposal": "One draft store with a kind per change and one bar (not yet committed, Commit, Drop, conflicting); check whether the order draft is superseded by the positions draft and retire it if so."
+      "proposal": "One draft store with a kind per change and one bar (not yet committed, Commit, Drop, conflicting); check whether the order draft is superseded by the positions draft and retire it if so.",
+      "file": "src/draft-store.ts",
+      "names": [
+        "WorkshopDraftStore",
+        "WORKSHOP_DRAFT_KINDS"
+      ]
     },
     {
       "id": "queue-batch",
@@ -129,19 +163,28 @@
         "src/agenda.ts running jobs and open PRs",
         "web/src/running-agents.ts"
       ],
-      "proposal": "kanbanColumn and the agents line use inProgress."
+      "proposal": "kanbanColumn and the agents line use inProgress.",
+      "file": "src/live-index.ts",
+      "names": [
+        "inProgress",
+        "runningStepIds"
+      ]
     },
     {
       "id": "owner-procedure",
       "what": "What the owner pastes or does for a step",
       "truth": "🦺 Harness acceptance (code spans) and owner checks",
-      "module": "src/agenda.ts pasteTexts",
+      "module": "src/live-index.ts pasteTexts (moved from src/agenda.ts in F-184-T09)",
       "repeats": [
         "src/workshop-doc.ts",
         "src/step-explain.ts",
         "planned: calendar copy-paste per session (F-170-T10)"
       ],
-      "proposal": "One reader of a step's paste texts; the calendar and agenda use it."
+      "proposal": "One reader of a step's paste texts; the calendar and agenda use it.",
+      "file": "src/live-index.ts",
+      "names": [
+        "pasteTexts"
+      ]
     },
     {
       "id": "search",
@@ -149,7 +192,12 @@
       "truth": "🚦 Coordinator search",
       "module": "web/src/live-index-search.ts",
       "repeats": [],
-      "proposal": "Keep; the popover (F-169-T14) replaces the in-place box, not a second search."
+      "proposal": "Keep; the popover (F-169-T14) replaces the in-place box, not a second search.",
+      "file": "web/src/live-index-search.ts",
+      "names": [
+        "LiveIndexSearch",
+        "LiveIndexSearchOutside"
+      ]
     }
   ],
   "overlaps": [
