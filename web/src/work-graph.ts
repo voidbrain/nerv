@@ -483,7 +483,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         </div>
       } @else if (mode() === 'timeline') {
         <!-- every step the filters leave: the 10-step window pages the list views only -->
-        <nerv-timeline [nodes]="filtered()" [allNodes]="graph().nodes" />
+        <nerv-timeline [nodes]="filtered()" [allNodes]="graph().nodes" [goal]="graph().goal" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           @if (goals().length > 1) {

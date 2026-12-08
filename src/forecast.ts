@@ -77,7 +77,8 @@ export interface Forecast {
   last: number | null;
 }
 
-const hoursOf = (n: WorkGraphNode): number | null =>
+/** A step's hours left: the owner's for an owner step, else the agent's. */
+export const stepHours = (n: WorkGraphNode): number | null =>
   isOwnersStep(n) ? (n.ownerHours ?? n.remainingHours) : (n.remainingHours ?? n.agentHours);
 const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 
@@ -182,7 +183,7 @@ function schedule(
         atLeast ||= d.atLeast;
       }
     }
-    const hours = hoursOf(n);
+    const hours = stepHours(n);
     const unknown = hours === null || n.estimateMissing;
     if (isOwnersStep(n)) {
       const minutes = Math.max(1, Math.round((hours ?? 0) * 60));
@@ -262,7 +263,7 @@ export function forecast(
     if (l.session !== undefined) {
       const s = sessions.get(l.session) ?? { day: isoDay(l.session), items: [], minutes: 0, confirmed: true };
       s.items.push(n.id);
-      s.minutes += Math.max(1, Math.round((hoursOf(n) ?? 0) * 60));
+      s.minutes += Math.max(1, Math.round((stepHours(n) ?? 0) * 60));
       s.confirmed &&= !!settings.confirmed?.[n.id];
       sessions.set(l.session, s);
     }

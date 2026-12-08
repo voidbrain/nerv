@@ -177,6 +177,7 @@
         "test/workshop-area-chip.browser.mjs",
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
+        "test/workshop-baseline.browser.mjs",
         "test/workshop-branches.browser.mjs",
         "test/workshop-chain.browser.mjs",
         "test/workshop-columns.browser.mjs",
