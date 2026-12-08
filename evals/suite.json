@@ -186,6 +186,7 @@
         "test/workshop-done-area.browser.mjs",
         "test/workshop-done-column.browser.mjs",
         "test/workshop-done.browser.mjs",
+        "test/workshop-fold.browser.mjs",
         "test/workshop-eva-area.browser.mjs",
         "test/workshop-explain.browser.mjs",
         "test/workshop-header.browser.mjs",

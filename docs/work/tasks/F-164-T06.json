@@ -4,9 +4,10 @@
   "parent": "F-164",
   "title": "Collapsible columns and lanes with a recap",
   "goal": "A large graph stays readable",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Collapse a column or lane into one block with counts and hours (agent, owner) and owner checks; expand on click or key; state remembered per viewer"
+    "Collapse a column or lane into one block with counts and hours (agent, owner) and owner checks; expand on click or key; state remembered per viewer",
+    "2026-12-08, implemented in the matrix view (State and Kanban columns, area or project lanes): each column and lane heading has a fold button (🧱 Bricks bx-icon-button, chevrons, named \"Collapse <name>\" / \"Expand <name>\"); a folded column is 120 px wide and a folded lane one card high, and each of their cells becomes one recap block: steps, agent hours left, owner hours left, owner checks (src: web/src/work-graph-layout.ts layoutMatrix, recaps); a click or Enter on a recap opens what it folds; flow lines join only the cards still shown; the fold is remembered on this device (localStorage nerv.workshop.folded). Italian and English. Tests: test/workshop-layouts.test.ts (two, failing first), test/workshop-fold.browser.mjs (en and it, axe, recap contrast, reload; in evals/suite.json); workshop-layouts.browser.mjs now reads a heading's label (.wg-head-text), since the heading deliberately gained the fold button; screenshots in Simple dark checked by eye. Not here: the other views (graph, tree, list) have no columns or lanes to fold; \"per viewer\" is per device, as the other Workshop switches"
   ],
   "dependsOn": [
     "F-164-T03"
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
