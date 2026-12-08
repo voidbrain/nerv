@@ -114,6 +114,19 @@ export function depStatus(
   return node.state === 'available' ? 'ready' : node.state === 'blocked' ? 'blocked' : 'waiting';
 }
 
+/**
+ * F-164-T71: the day the task panel writes beside a step: the day its calendar wait ends while that is after `today`
+ * and the step is open, or the day a finished step closed; null when there is neither.
+ */
+export function depDay(
+  node: { state: string; notBefore?: string | null; closedOn?: string | null } | undefined,
+  today: string,
+): { kind: 'until' | 'closed'; day: string } | null {
+  if (!node) return null;
+  if (node.state === 'done') return node.closedOn ? { kind: 'closed', day: node.closedOn } : null;
+  return node.notBefore && node.notBefore > today ? { kind: 'until', day: node.notBefore } : null;
+}
+
 /** F-164-T40: the theme tokens the areas take in turn (the cards' leading edge and the areas panel's legend). */
 export const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'] as const;
 
