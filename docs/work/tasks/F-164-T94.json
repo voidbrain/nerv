@@ -22,12 +22,13 @@
   "parent": "F-164",
   "title": "With Hide to verify on, the To verify column says how many it hides, with Show",
   "goal": "The Kanban never shows an empty To verify column while the counter says hundreds are to verify",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"why bricks a lot of to verify but nothing in to verify of kanban?\"",
     "Cause: Hide to verify (the toolbar's crossed eye, remembered on this device) removes every step to verify from every view, so the Kanban's To verify column is empty while the toolbar still counts \"204 to verify\"",
     "As the Done column does (B-231-T01): with Hide to verify on, the To verify column says \"204 to verify hidden\" with a Show button in place, and the toolbar counter says \"204 to verify (hidden)\"",
-    "Browser test with Hide to verify on and off; en and it; axe"
+    "Browser test with Hide to verify on and off; en and it; axe",
+    "2026-12-08, implemented: with Hide to verify on, the To verify column of the state view says \"{n} hidden\" with Show to verify in place (it turns Hide to verify off), and the toolbar counter says \"{n} to verify (hidden)\"; Italian and English. Test: test/workshop-verify-column.browser.mjs (on and off, en and it, axe); workshop-done-column, -counts, -verify and -toolbar still pass"
   ],
   "dependsOn": [],
   "prs": [
@@ -44,10 +45,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-07",
-    "agentHours": 1,
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
