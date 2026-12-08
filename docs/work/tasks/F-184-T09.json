@@ -4,16 +4,14 @@
   "parent": "F-184",
   "title": "In progress, owner paste texts and running agents from one reader each",
   "goal": "No page computes them itself",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "kanbanColumn, the agents line and the agenda use inProgress; the agenda, the calendar sessions (F-170-T10) and workshop-doc read a step's paste texts from one function",
     "Same tests pass unchanged",
     "F-164-T05 (show the steps being worked on) reads inProgress from here"
   ],
-  "dependsOn": [
-    "F-184-T02"
-  ],
+  "dependsOn": [],
   "resources": [
     "src/**",
     "web/src/**",
@@ -42,6 +40,9 @@
     },
     {
       "pr": 1239
+    },
+    {
+      "pr": 1246
     }
   ],
   "areas": [
