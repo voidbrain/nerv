@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-185-T07",
+  "parent": "F-185",
+  "title": "Retire the hand-edited queue files",
+  "goal": "Retire the hand-edited queue files",
+  "status": "planned",
+  "acceptance": [
+    "Agents read their batch from NERV (CLI or MCP) and write progress back; ~/nerv-nights queue files (antigravity-queue.md) are no longer written; rules stay in each repository's AGENTS.md; docs updated"
+  ],
+  "dependsOn": [
+    "F-185-T01",
+    "F-185-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1258
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

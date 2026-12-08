@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-185-T02",
+  "parent": "F-185",
+  "title": "Queue membership and Parked in the coordinator's order file, through the reorder draft and PR",
+  "goal": "Queue membership and Parked in the coordinator's order file, through the reorder draft and PR",
+  "status": "planned",
+  "acceptance": [
+    "Add to new queue, Move to queue N, Park and Unpark save instantly as the draft and commit with the batched reorder PR behind the Orange card; parked steps leave every queue and prioritising, dependents show 'waits on X, parked', unpark returns as not ranked; the order-file format is coordinator:F-040-T01 (coordinator#292)"
+  ],
+  "dependsOn": [
+    "F-164-T12",
+    "F-185-T01",
+    "coordinator:F-040-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1258
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
