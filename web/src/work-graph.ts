@@ -16,6 +16,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { stepStateWord, stepStateWords, toVerify } from '../../src/step-state.ts';
+import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
 import {
@@ -562,6 +564,12 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       }}</span>
                     }
                     <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
+                    @if (working().get(r.node.id); as w) {
+                      <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)" aria-hidden="true"
+                        ><span>▶</span> {{ workingShort(w) }}</span
+                      >
+                      <span class="wg-sr">{{ workingFull(w) }}</span>
+                    }
                     <span class="wg-sr">{{ stateWord(r.node.state) }}</span>
                   </button>
                   @if (!r.repeat && r.node.state !== 'done') {
@@ -624,6 +632,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
         }
           @if (layoutChoice().kind === 'treemap' || layoutChoice().kind === 'matrix') {
           <div class="wg-legend" data-testid="wg-legend">
+            @if (working().size) {
+              <span class="wg-working-legend" data-testid="wg-working-legend"><span aria-hidden="true">▶</span> {{ t().wgWorkingLegend }}</span>
+            }
             @if (layoutChoice().kind === 'treemap') {
               <nav class="wg-group wg-crumbs" [attr.aria-label]="t().wgTreemapPath">
                 <button
@@ -936,8 +947,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
-                  @if (startsShort(p.node) || slackShort(p.node)) {
+                  @if (startsShort(p.node) || slackShort(p.node) || cardWorking(p.node.id)) {
                     <span class="wg-node-time" aria-hidden="true">
+                      @if (cardWorking(p.node.id); as w) {
+                        <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
+                          ><span aria-hidden="true">▶</span> {{ workingShort(w) }}</span
+                        >
+                      }
                       @if (startsShort(p.node); as s) {
                         <span class="wg-starts">{{ s }}</span>
                       }
@@ -949,7 +965,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   @if (layoutChoice().kind === 'list') {
                     <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
                   }
-                  <span class="wg-sr">{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}</span>
+                  <span class="wg-sr"
+                    >{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}@if (
+                      working().get(p.node.id);
+                      as w
+                    ) {
+                      · {{ workingFull(w) }}
+                    }</span
+                  >
                 </button>
               }
             </div>
@@ -1015,6 +1038,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 }}</span>
               </span>
               · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
+              @if (working().get(sel.id); as w) {
+                · <span class="wg-working" data-testid="wg-working-full">{{ workingFull(w) }}</span>
+              }
               @if (sel.onCriticalPath) {
                 · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
               }
@@ -1637,6 +1663,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-node-box.wg-tm .wg-starts,
     .wg-node-box.wg-tm .wg-area-pos {
       display: none;
+    }
+    /* The marker of a step being worked on. */
+    .wg-working {
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .wg-working-legend {
+      color: var(--muted);
+      font-size: 12px;
     }
     /* A folded matrix column or lane: its cells as recaps, its heading short. */
     .wg-fold-recap {
@@ -2661,6 +2696,45 @@ export class WorkGraphView {
   readonly query = input('');
   /** F-164-T29: the steps a NERV coding job is running on ("repo:STEP"), In progress in the Kanban preset. */
   readonly running = input<readonly string[]>([]);
+  /** F-164-T05: the coding jobs, so a step a job runs on says which job and since when. */
+  readonly jobs = input<readonly CodingJobSummary[]>([]);
+  /** F-164-T05: the minute the markers are measured against, so an expired claim drops without a reload. */
+  private readonly clock = signal(new Date());
+  /** F-164-T05: what each step being worked on shows, from evidence only (src/working-marker.ts). */
+  protected readonly working = computed(() => {
+    const now = this.clock();
+    const jobs = this.jobs();
+    const out = new Map<string, WorkingMarker>();
+    for (const n of this.graph().nodes) {
+      const w = workingMarker(n, jobs, now);
+      if (w) out.set(n.id, w);
+    }
+    return out;
+  });
+  /** F-164-T05: a card's marker; an open PR is left out there, as the card's top line already says "In PR #n". */
+  protected cardWorking(id: string): WorkingMarker | null {
+    const w = this.working().get(id);
+    return w && w.source !== 'pr' ? w : null;
+  }
+  /** F-164-T05: a short marker: the agent and its start, a claim and its start, or the PR. */
+  protected workingShort(w: WorkingMarker): string {
+    const t = this.t();
+    if (w.source === 'pr') return t.wgWorkingPrShort.replace('{n}', '' + w.pr);
+    const time = w.since ? formatDate(w.since, this.language.lang()).time : '';
+    const short = w.source === 'job' ? t.wgWorkingJobShort.replace('{agent}', w.agent) : t.wgWorkingClaimShort;
+    return time ? `${short} · ${time}` : short;
+  }
+  /** F-164-T05: the marker in words, naming its source and age, for hover, screen readers and the step panel. */
+  protected workingFull(w: WorkingMarker): string {
+    const t = this.t();
+    if (w.source === 'pr') return t.wgWorkingPr.replace('{n}', '' + w.pr);
+    const since = w.since ? formatDate(w.since, this.language.lang()).full : '';
+    const text =
+      w.source === 'job'
+        ? t.wgWorkingJob.replace('{job}', w.job).replace('{agent}', w.agent)
+        : t.wgWorkingClaim.replace('{who}', w.owner);
+    return since ? `${text}, ${t.wgWorkingSince.replace('{t}', since)}` : text;
+  }
   /** F-164-T30: on the Workshop page the view fills the window below the page bar and scrolls inside. */
   readonly fill = input(false);
   /** F-164-T52: the Your turn tab: only the owner's steps, their kind filter and count; none of the graph's controls. */
@@ -3147,6 +3221,8 @@ export class WorkGraphView {
       ctx.globalAlpha = 1;
     });
     const destroy = inject(DestroyRef);
+    const tick = setInterval(() => this.clock.set(new Date()), 60_000);
+    destroy.onDestroy(() => clearInterval(tick));
     // B-217: the canvas follows what can be seen: after a render (layout, zoom) and, once a frame, on any scroll.
     const measureSeen = (fresh = false) => {
       const stage = this.stage()?.nativeElement;
