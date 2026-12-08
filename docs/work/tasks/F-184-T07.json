@@ -4,7 +4,7 @@
   "parent": "F-184",
   "title": "One draft store and one Commit bar for every owner change",
   "goal": "Moves, positions, queues, gaps and Timeline edits share one draft",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
     "One draft table with a kind per change (positions, queue moves, parked, area edits, gap decisions, Timeline moves) and one Commit, Drop and conflict bar component; each kind commits through its existing PR path",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-08.",
     "reviewed": "2026-12-07",
-    "agentHours": 4
+    "agentHours": 0
   },
   "prs": [
     {
