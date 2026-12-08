@@ -206,6 +206,8 @@ export interface StoreApi {
   stepNotes?(): import('./step-notes.ts').StepNoteStore;
   reviewMarks?(): import('./review-marks.ts').ReviewMarkStore;
   gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
+  /** F-170-T04: the forecast's saved baselines. */
+  baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** Plain words on a Gap review record, from the local model. */
