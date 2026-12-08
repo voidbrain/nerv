@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "F-185-T08",
+  "id": "F-185-T09",
   "parent": "F-185",
   "title": "Each batch starts with an instructions step: one brief the agent reads before its first step",
   "goal": "Every agent starts a batch from the same written brief",
