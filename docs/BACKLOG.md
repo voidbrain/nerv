@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 2 | 23 | 13 |
+| **This week** | 2 | 2 | 24 | 13 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 103 |
+| **Open** | 83 | 104 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 662 h agent + 25.5 h owner across 537 open steps of 83 features and 99 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 663 h agent + 25.5 h owner across 538 open steps of 83 features and 100 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -960,7 +960,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 20 h | [F-164-T12](#f-164-t12), `coordinator:F-040-T01` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | ⏳ | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 20 h | [F-164-T12](#f-164-t12), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | ⏳ | — | — |
 
 💻 **→** Next: F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) (Planned).
 
@@ -975,7 +975,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-185-t01"></a>F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12) | [F-185-T02](#f-185-t02), [F-185-T04](#f-185-t04), [F-185-T05](#f-185-t05), [F-185-T07](#f-185-t07) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
-| 🟡 Medium | <a id="f-185-t02"></a>F-185-T02 — Queue membership and Parked in the coordinator's order file, through the reorder draft and PR | — | 0 h | 2 h | Planned | [F-164-T12](#f-164-t12), [F-185-T01](#f-185-t01), `coordinator:F-040-T01` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
+| 🟡 Medium | <a id="f-185-t02"></a>F-185-T02 — Queue membership and Parked in the coordinator's order file, through the reorder draft and PR | — | 0 h | 2 h | Planned | [F-164-T12](#f-164-t12), [F-185-T01](#f-185-t01), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t03"></a>F-185-T03 — Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12) | — | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t04"></a>F-185-T04 — The number of queues starts and stops agents | — | 0 h | 4 h | Planned | [F-185-T01](#f-185-t01) | [F-164-T92](#f-164-t92) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t05"></a>F-185-T05 — Each batch ends with a closing sweep and a short report; the next batch is generated at once | — | 0 h | 3 h | Planned | [F-185-T01](#f-185-t01) | [F-185-T07](#f-185-t07) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
@@ -2312,6 +2312,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-267-T01: [PR #1273](https://github.com/voidbrain/nerv/pull/1273); [PR #1274](https://github.com/voidbrain/nerv/pull/1274). — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+### <a id="b-268"></a>[🐞 B-268](#top)
+
+**kaji-link two-base test times out at 6 s under CI load**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-268-T01 — Make kaji-link's two-base test wait on the event, not 6 s of wall time (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-08 on NERV#1264's validate (CI run 48126179506): test/kaji-link.test.ts 'two bases over the link: heartbeats mark each other online…' failed with 'timed out' at line 286 (its until() allows 6 s outside Windows). #1264 changes only the Workshop's matrix folding, so the failure is not its own; no earlier record of this test failing. |
+| **Reproduce** | Run test/kaji-link.test.ts while the machine runs other test files in parallel (npm test in CI): the step at line 286 can take over 6 s |
+| **Check** | B-268-T01: find which wait at line 286 is slow under load (heartbeat interval, registry catch-up); a committed test that reproduces it with a slowed clock or interval fails first; the fix bounds the wait on the event, not on wall time; it passes in CI |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-268-t01"></a>B-268-T01 — Make kaji-link's two-base test wait on the event, not 6 s of wall time | — | 0 h | 1 h | Planned | [PR #1275](https://github.com/voidbrain/nerv/pull/1275) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-268.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-268-T01: [PR #1275](https://github.com/voidbrain/nerv/pull/1275). — |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
