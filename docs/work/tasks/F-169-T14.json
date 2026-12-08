@@ -30,9 +30,12 @@
     "Inside the popover, ID, Title and Description are toggles for which fields the search reads (the field chips move into the popover)",
     "Projects: a row of project icon toggle buttons (aria-pressed, the name on hover) includes or excludes each project; it is the same filter the Workshop's views use, so the results and the views always agree",
     "The in-place filtering of the views (F-169-T05) stays; the popover is how you jump to one thing",
-    "Browser test: type, see the four rows, toggle a project off and see its results go from the popover and the view, open each kind's result on its page; en and it; axe"
+    "Browser test: type, see the four rows, toggle a project off and see its results go from the popover and the view, open each kind's result on its page; en and it; axe",
+    "2026-12-08 (queue 2 batch 2): skipped, Bricks first: the popover is a new component, recorded as 🧱 bricks:F-035-T01 (bx-search-popover: results by kind, field and project toggles; bricks#177); NERV wires its data once it is released"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "bricks:F-035-T01"
+  ],
   "prs": [
     {
       "pr": 1227

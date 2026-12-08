@@ -11,7 +11,8 @@
     "The answer returns as validated data on the owner's route (option ids, an order, a decision, pass or fail, typed values); any action it leads to goes through the existing approval cards, never straight from the surface",
     "Agent questions in the inbox use Choice; an owner check in Your turn uses Owner check",
     "Italian and English; axe clean; tests committed failing first, including invalid answers",
-    "2026-12-06, not started (queue batch, carried to the next batch): its Bricks prerequisites are released (bricks 0.12.0, pinned here, ships the five input cards, their schemas in SURFACE_SCHEMAS, validateSurfaceResult, the answer builders and the SurfaceAnswer type), while NERV's shared/surface.ts is still a local copy with four display components. The step is three joins (catalogue and renderer, the validated answer route through the approval cards, inbox Choice and Your turn Owner check), larger than this batch could hold after its first seven items; no Bricks step is missing"
+    "2026-12-06, not started (queue batch, carried to the next batch): its Bricks prerequisites are released (bricks 0.12.0, pinned here, ships the five input cards, their schemas in SURFACE_SCHEMAS, validateSurfaceResult, the answer builders and the SurfaceAnswer type), while NERV's shared/surface.ts is still a local copy with four display components. The step is three joins (catalogue and renderer, the validated answer route through the approval cards, inbox Choice and Your turn Owner check), larger than this batch could hold after its first seven items; no Bricks step is missing",
+    "2026-12-08 (queue 2 batch 2): not started again: still three joins (catalogue and renderer on bricks' SURFACE_SCHEMAS; the validated answer route through the approval cards; inbox Choice and Your turn Owner check), more than the batch had left after its Timeline steps. Its prerequisites are released; no new wait"
   ],
   "dependsOn": [
     "bricks:F-021-T02",
