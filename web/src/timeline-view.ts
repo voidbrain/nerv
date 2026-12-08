@@ -8,21 +8,19 @@ import {
   type GanttItem,
   type GanttZoom,
 } from '@voidbrain/bricks/components';
-import { ASSUMED_HOURS_PER_DAY, forecast, isoDay, measuredSpeed, type ForecastSettings } from '../../src/forecast.ts';
+import {
+  ASSUMED_HOURS_PER_DAY,
+  forecast,
+  forecastSettings,
+  isoDay,
+  measuredSpeed,
+  ownerSessions,
+  type ForecastSettings,
+} from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { formatDate } from '../../src/dates.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
-
-const KEY = 'nerv.workshop.forecast';
-
-function saved(): Partial<ForecastSettings> {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ForecastSettings>;
-    return v && typeof v === 'object' ? v : {};
-  } catch {
-    return {};
-  }
-}
 
 /**
  * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
@@ -227,13 +225,9 @@ export class TimelineView {
   private readonly now = Date.now();
 
   protected readonly speed = computed(() => measuredSpeed(this.allNodes(), this.now));
-  /** The measured default: today's measured hours per day split over one queue, or the stated assumption. */
-  private readonly defaults = computed<ForecastSettings>(() => ({
-    queues: 1,
-    hoursPerDay: this.speed().hoursPerDay ?? ASSUMED_HOURS_PER_DAY,
-  }));
-  private readonly stored = signal(saved());
-  protected readonly settings = computed<ForecastSettings>(() => ({ ...this.defaults(), ...this.stored() }));
+  /** F-170-T17: the saved settings, shared with Your turn. */
+  private readonly store = inject(ForecastStore);
+  protected readonly settings = computed(() => forecastSettings(this.speed(), this.store.saved()));
   private readonly edits = signal<Partial<ForecastSettings>>({});
   /** The settings with the unsaved what-if edits. */
   protected readonly draft = computed<ForecastSettings>(() => ({ ...this.settings(), ...this.edits() }));
@@ -306,16 +300,15 @@ export class TimelineView {
       model: this.draft().night?.model ?? '',
     })),
   );
-  /** The owner's steps with no session the owner chose: the forecast only proposes one. */
+  /** The owner's steps with no session the owner kept: the forecast only proposes one (F-170-T17: Your turn's list). */
   protected readonly unscheduled = computed(() => {
-    const confirmed = this.settings().confirmed ?? {};
-    const day = new Map(this.shownForecast().sessions.flatMap((s) => s.items.map((id) => [id, s.day] as const)));
+    const sessions = ownerSessions(this.shownForecast(), this.settings().confirmed);
     return this.shownForecast()
-      .items.filter((i) => i.lane === 'owner' && !confirmed[i.id])
+      .items.filter((i) => i.lane === 'owner' && !sessions.get(i.id)?.kept)
       .map((i) => ({
         id: i.id,
         title: i.title,
-        day: day.get(i.id) ?? isoDay(i.start),
+        day: sessions.get(i.id)?.day ?? isoDay(i.start),
         minutes: Math.max(1, Math.round((i.end - i.start) / 60_000)),
       }));
   });
@@ -333,9 +326,7 @@ export class TimelineView {
   }
 
   protected confirm(ids: readonly string[], day: string): void {
-    const confirmed = { ...(this.stored().confirmed ?? {}) };
-    for (const id of ids) confirmed[id] = day;
-    this.keep({ ...this.stored(), confirmed });
+    this.store.confirm(ids, day);
   }
 
   protected toggleNight(e: Event): void {
@@ -361,22 +352,13 @@ export class TimelineView {
     this.edits.set(next);
   }
 
-  private keep(next: Partial<ForecastSettings>): void {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* a private window keeps it for this page only */
-    }
-    this.stored.set(next);
-  }
-
   protected set(key: 'queues' | 'hoursPerDay', e: Event): void {
     const v = Number((e.target as HTMLInputElement | HTMLSelectElement).value);
     if (Number.isFinite(v) && v > 0) this.edit({ [key]: v });
   }
 
   protected save(): void {
-    this.keep({ ...this.stored(), ...this.edits() });
+    this.store.keep({ ...this.store.saved(), ...this.edits() });
     this.edits.set({});
   }
 
