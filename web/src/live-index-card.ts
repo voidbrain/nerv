@@ -28,6 +28,7 @@ import {
   liveIndexAgeMinutes,
   matchesFound,
   outsideHits,
+  runningStepIds,
   type LiveIndexGraphView,
   type LiveIndexView,
 } from '../../src/live-index.ts';
@@ -1221,9 +1222,7 @@ export class LiveIndexCard implements OnInit {
   protected async readRunning(): Promise<void> {
     try {
       const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
-      this.runningSteps.set(
-        r.jobs.filter((j) => j.state === 'running' && j.stepId).map((j) => `${j.repoId}:${j.stepId}`),
-      );
+      this.runningSteps.set([...runningStepIds(r.jobs)]);
     } catch {
       /* No job list: nothing shows In progress. */
     }
