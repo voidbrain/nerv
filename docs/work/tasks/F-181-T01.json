@@ -4,13 +4,14 @@
   "parent": "F-181",
   "title": "Design: the batch river page, two or three layouts for the owner to choose",
   "goal": "The owner picks how past, running and queued batches look before anything is built",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-06 in chat: \"initial idea of graph - situation tree was a more dynamic tree with branches, loops etc. but i can understand there is not so much variety. maybe we can keep what already done but add a page, using batches in this way: upper zone, the past, just the closer one, scrolling show history; middle, actual batches, clicking maybe show (aside?) the about 10 tasks, duration, situation in a table, link for more; zoom out shows like small dna genes (areas / job types) maybe batch status too (waiting), so can show more, dependencies and followers too (of the whole batch / of the clicked one); after running batches, the queued ones (depending if some or all) so can also estimate when coming; closing queue of batches reunite lines. how to handle incoming planned / not planned night runs / humans sessions? bottom zone (future) but separate lines / areas (different line type too?)\"",
     "A design doc in docs/design/ with two or three layouts (mockups as images or a Pencil file): zones past / running / queued / future; the side panel of a batch (its ~10 steps, duration, status, links); the zoomed-out gene strip (area or task type colours, waiting state); dependency and follower lines for a batch or a step; lines that merge when a batch closes",
     "How incoming work is shown: planned night runs and owner sessions as separate lanes in the future zone, with a distinct line style (for example dashed for planned, dotted for unplanned); what the data source is for each (F-164-T12 queues, F-170 forecast, night queue files today)",
     "Owner 2026-12-07 in chat: search for a task in Batch River to see how much work/time remains before it arrives, try 2+ queues (what-if queue count), and highlight blockers on the road with a visually distinct band (e.g. red alert / --danger, slightly larger or distinct border/pattern + explicit word label so it never relies on colour alone)",
-    "A recommendation, and the Bricks component it needs named; the owner chooses (🧑)"
+    "A recommendation, and the Bricks component it needs named; the owner chooses (🧑)",
+    "2026-12-08, implemented: docs/design/batch-river.md, three layouts as text mock-ups (A vertical river, recommended; B horizontal; C stack of cards). Each shows the zones, the side panel, genes, lines, night and owner lanes, the blocker band, search and what-if queues, and says where each part comes from. It names the Bricks components needed: new bx-batch-band and bx-river; reused bx-tabs, bx-badge, bx-step-card and bx-alert. The owner's choice is split out as F-181-T04 (decision, 🧑), so this step has one actor"
   ],
   "dependsOn": [
     "F-164-T12"
@@ -39,13 +40,13 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-06",
-    "agentHours": 2,
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
-    "ownerHours": 0.25
+    "ownerHours": 0
   },
   "areas": [
     "workshop-and-planning"
