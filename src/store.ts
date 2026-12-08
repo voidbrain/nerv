@@ -1,3 +1,4 @@
+import { QueueStore } from './queue-store.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -1074,6 +1075,12 @@ export class Store {
   workshopViews(): WorkshopViewStore {
     this.workshopViewStore ??= new WorkshopViewStore(this.db);
     return this.workshopViewStore;
+  }
+  private queueStore?: QueueStore;
+  /** F-185-T01: each queue's closed batch, in this database. */
+  queues(): QueueStore {
+    this.queueStore ??= new QueueStore(this.db);
+    return this.queueStore;
   }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */

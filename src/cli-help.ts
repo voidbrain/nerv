@@ -140,6 +140,15 @@ export const HELP_GROUPS: HelpGroup[] = [
         about: 'Turn a module (an MCP server or a built-in pack) off and on, keeping its grants',
         usage: ['modules | modules on NAME | modules off NAME'],
       },
+      {
+        name: 'queue',
+        args: 'N [freeze STEP… | done STEP | skip STEP | open STEP] [--json]',
+        about: "A queue's closed batch: agents read it and write their progress back",
+        usage: [
+          'queue N [--json] | queue N freeze STEP…',
+          'queue N done STEP [--pr N] [--note TEXT] | queue N skip STEP --note TEXT | queue N open STEP',
+        ],
+      },
       { name: 'seats', args: '[check | key SEAT-ID]', about: 'MAGI seats and their keys' },
       {
         name: 'placement',
