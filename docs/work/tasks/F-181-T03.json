@@ -12,7 +12,7 @@
     "Owner 2026-12-07 in chat: \"when on, say we are in that situation, i can see the 2 queues for claude and antigravity, whats inside and what active, what will come, based on planned queues\": one lane per queue, named by its runner (for example Claude and Antigravity); each lane shows its current batch as step cards with the running step marked active, then the batches still to come, generated from the Workshop order as F-164-T12's refill would make them, each with its forecast start"
   ],
   "dependsOn": [
-    "F-181-T01"
+    "F-181-T04"
   ],
   "resources": [
     "web/src/**",

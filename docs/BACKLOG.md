@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 670 h agent + 25.75 h owner across 534 open steps of 83 features and 97 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 668 h agent + 25.75 h owner across 535 open steps of 83 features and 97 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3343,6 +3343,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-181"></a>[✨ F-181](#top)
+
+**Batch river: past, running and queued batches on one page, with night runs and owner sessions**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h agent + 0.25 h owner | [F-164-T12](#f-164-t12) | — | 🤖 | — | — |
+
+💻 **→** Next: F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat: "initial idea of graph - situation tree was a more dynamic tree with branches, loops etc. but i can understand there is not so much variety. maybe we can keep what already done but add a page, using batches in this way: upper zone, the past, just the closer one, scrolling show history; middle, actual batches, clicking maybe show (aside?) the about 10 tasks, duration, situation in a table, link for more; zoom out shows like small dna genes (areas / job types) maybe batch status too (waiting), so can show more, dependencies and followers too (of the whole batch / of the clicked one); after running batches, the queued ones (depending if some or all) so can also estimate when coming; closing queue of batches reunite lines. how to handle incoming planned / not planned night runs / humans sessions? bottom zone (future) but separate lines / areas (different line type too?)". The Workshop views (graph, situation tree, Kanban, treemap) show steps, not the batches the agents actually work in, so the owner cannot see what ran, what runs now, what is queued and when it arrives. |
+| **Reproduce** | Open the Workshop: no view shows batches (past, running, queued) or when the next ones start; it shows steps only. Wanted:  A new Workshop page, kept beside the existing views: top, the latest finished batch, scrolling up for history; middle, the running batches as bands, a click opens a side panel with their ~10 steps (duration, status, table, link to each step); below them the queued batches with an estimated start; batches that close merge their lines back. Zoomed out, each batch reads as a strip of small coloured genes (area or task type, waiting state), with dependencies and followers of the batch or of the clicked step. Planned and unplanned night runs and owner sessions sit in their own lanes in the future zone, with a different line style. |
+| **Check** | T01 design chosen by the owner; T02 the Bricks component; T03 NERV's page wired to the batches NERV runs (F-164-T12) and the forecast (F-170). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-181-t01"></a>F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose | 2 h | 0 h | 0 h | Implemented; verification pending | [F-164-T12](#f-164-t12) | [F-181-T04](#f-181-t04) | workshop-and-planning | 🤖 | [PR #1260](https://github.com/voidbrain/nerv/pull/1260) |
+| 🟢 Small | <a id="f-181-t04"></a>F-181-T04 — Choose the batch river layout (A, B or C) | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-181-T01](#f-181-t01) | [F-181-T03](#f-181-t03) | workshop-and-planning | ⏳ 🤔 | [PR #1260](https://github.com/voidbrain/nerv/pull/1260) |
+| 🟡 Medium | <a id="f-181-t03"></a>F-181-T03 — The batch river page in the Workshop | 4 h | 0 h | 4 h | Planned | [F-181-T04](#f-181-t04) | — | workshop-and-planning | ⏳ 🤖 | [PR #1229](https://github.com/voidbrain/nerv/pull/1229) |
+| 🟡 Medium | **Total** | 6 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 4 h agent + 0.25 h owner | 0 of 3 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-181.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229) · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260). Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
+| Opened | 2026-12-06 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
 ### <a id="f-182"></a>[✨ F-182](#top)
 
 **Run all browser acceptance tests in CI through parallel browser groups**
@@ -3713,45 +3753,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
-
-</details>
-
----
-### <a id="f-181"></a>[✨ F-181](#top)
-
-**Batch river: past, running and queued batches on one page, with night runs and owner sessions**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h agent + 0.25 h owner | [F-164-T12](#f-164-t12) | — | ⏳ | — | — |
-
-💻 **→** Next: F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-06 in chat: "initial idea of graph - situation tree was a more dynamic tree with branches, loops etc. but i can understand there is not so much variety. maybe we can keep what already done but add a page, using batches in this way: upper zone, the past, just the closer one, scrolling show history; middle, actual batches, clicking maybe show (aside?) the about 10 tasks, duration, situation in a table, link for more; zoom out shows like small dna genes (areas / job types) maybe batch status too (waiting), so can show more, dependencies and followers too (of the whole batch / of the clicked one); after running batches, the queued ones (depending if some or all) so can also estimate when coming; closing queue of batches reunite lines. how to handle incoming planned / not planned night runs / humans sessions? bottom zone (future) but separate lines / areas (different line type too?)". The Workshop views (graph, situation tree, Kanban, treemap) show steps, not the batches the agents actually work in, so the owner cannot see what ran, what runs now, what is queued and when it arrives. |
-| **Reproduce** | Open the Workshop: no view shows batches (past, running, queued) or when the next ones start; it shows steps only. Wanted:  A new Workshop page, kept beside the existing views: top, the latest finished batch, scrolling up for history; middle, the running batches as bands, a click opens a side panel with their ~10 steps (duration, status, table, link to each step); below them the queued batches with an estimated start; batches that close merge their lines back. Zoomed out, each batch reads as a strip of small coloured genes (area or task type, waiting state), with dependencies and followers of the batch or of the clicked step. Planned and unplanned night runs and owner sessions sit in their own lanes in the future zone, with a different line style. |
-| **Check** | T01 design chosen by the owner; T02 the Bricks component; T03 NERV's page wired to the batches NERV runs (F-164-T12) and the forecast (F-170). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-181-t01"></a>F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose | 2 h | 0 h | 2 h agent + 0.25 h owner | Planned | [F-164-T12](#f-164-t12) | [F-181-T03](#f-181-t03) | workshop-and-planning | — |
-| 🟡 Medium | <a id="f-181-t03"></a>F-181-T03 — The batch river page in the Workshop | 4 h | 0 h | 4 h | Planned | [F-181-T01](#f-181-t01) | — | workshop-and-planning | [PR #1229](https://github.com/voidbrain/nerv/pull/1229) |
-| 🔴 Large | **Total** | 6 h | 0 h (0 of 2 steps recorded) | 6 h agent + 0.25 h owner | 0 of 2 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-181.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229). Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
-| Opened | 2026-12-06 |
-| Verification | Pending |
-| Reviewed | 2026-12-06 |
 
 </details>
 
