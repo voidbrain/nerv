@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-276-T01",
+  "parent": "B-276",
+  "title": "The orchestration endpoint test waits on an injected clock, not real time",
+  "goal": "The orchestration endpoint test waits on an injected clock, not real time",
+  "status": "planned",
+  "acceptance": [
+    "B-276-T01: a failing test first that shows the dependence on wall-clock time (a slowed fixture clock or a delayed endpoint); the test waits on an injected clock or an event instead of real milliseconds, so a slow host cannot fail it; the budget logic keeps its own test"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1288
+    }
+  ]
+}
