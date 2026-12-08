@@ -1,4 +1,5 @@
-import { TimelineView } from './timeline-view.ts';
+import { forecastSettings, TimelineView } from './timeline-view.ts';
+import { measuredSpeed, startDays } from '../../src/forecast.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import {
   afterRenderEffect,
@@ -790,7 +791,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   [style.width.px]="p.width"
                   [style.--wg-card-h.px]="p.height"
                   [attr.aria-haspopup]="'dialog'"
-                  [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node)"
+                  [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node) + startTip(p.node)"
                   (click)="openNode(p.node.id, $event)"
                   (keydown)="onNodeKey($event, p.node.id)"
                   (focus)="focusedId.set(p.node.id)"
@@ -1005,7 +1006,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
             }
             @if (startsLong(sel); as s) {
               <dt>{{ t().wgStartsLabel }}</dt>
-              <dd data-testid="wg-starts">{{ s }}</dd>
+              <dd data-testid="wg-starts">{{ s }}@if (forecastStart(sel); as d) {
+                  · {{ t().wgStartsForecast }}
+                  <time [attr.datetime]="d" [title]="day(d).full"
+                    ><span class="bx-sr-only">{{ day(d).full }}</span
+                    ><span aria-hidden="true">{{ day(d).short }}</span></time
+                  >
+                }</dd>
             }
             @if (slackLong(sel); as k) {
               <dt>{{ t().wgSlack }}</dt>
@@ -3495,6 +3502,26 @@ export class WorkGraphView {
     const s = slackOf(n);
     const t = this.t();
     return !s ? '' : s.critical ? t.wgSlackCriticalLong : t.wgSlackWaitLong.replace('{h}', String(s.hours));
+  }
+
+  /** F-164-T37: the day each open step can start, from the Timeline's forecast (weekends counted). */
+  private readonly startDayOf = computed(() => {
+    const nodes = this.graph().nodes;
+    const now = Date.now();
+    const speed = measuredSpeed(nodes, now);
+    return startDays(nodes, forecastSettings(speed), speed, now);
+  });
+  /** F-164-T37: the forecast start day of a step that is not Ready yet; null when Ready, done or not forecast. */
+  protected forecastStart(n: WorkGraphNode): string | null {
+    const s = startsAfter(n);
+    return s && !s.now ? (this.startDayOf().get(n.id) ?? null) : null;
+  }
+  /** F-164-T37: the card's tooltip ends with "can start now" or the forecast start day. */
+  protected startTip(n: WorkGraphNode): string {
+    const s = startsAfter(n);
+    const d = this.forecastStart(n);
+    if (s?.now) return ' · ' + this.t().wgStartsNowLong;
+    return d ? ` · ${this.t().wgStartsForecast} ${this.day(d).short}` : '';
   }
 
   /** F-164-T35: the same in a sentence, for the step panel and screen readers. */

@@ -4,10 +4,11 @@
   "parent": "F-164",
   "title": "The forecast date a step can start, beside \"Starts after XX h\"",
   "goal": "Each card and step panel show the date a step can start, from the F-170 forecast",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-164-T35 on 2026-12-04: that step shipped the hours; the date needs F-170's forecast (capacity, weekends counted), which is not built",
-    "The step panel and the card's tooltip show the forecast start date from F-170 (weekends counted); a Ready step reads \"can start now\"; Italian and English; axe clean; tests committed failing first"
+    "The step panel and the card's tooltip show the forecast start date from F-170 (weekends counted); a Ready step reads \"can start now\"; Italian and English; axe clean; tests committed failing first",
+    "2026-12-08, implemented: the task panel's Starts line adds \"Forecast start\" / \"Inizio previsto\" and the day as a <time> (full date on hover and for screen readers), and the card's tooltip ends with it; the day comes from the Timeline's own forecast (startDays in src/forecast.ts, the settings saved on this device through forecastSettings in web/src/timeline-view.ts, one version), weekends counted; a Ready step reads \"Can start now\" / \"Può partire ora\". Tests: test/forecast.test.ts (a chain over a weekend) and test/card-ids.browser.mjs (panel, time element, tooltips, axe with the panel open), committed failing first"
   ],
   "dependsOn": [
     "F-164-T35",
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 1,
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

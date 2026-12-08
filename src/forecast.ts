@@ -281,6 +281,16 @@ export function forecast(
   };
 }
 
+/** F-164-T37: the forecast day (YYYY-MM-DD) each open step can start, from the same forecast as the Timeline. */
+export function startDays(
+  nodes: readonly WorkGraphNode[],
+  settings: ForecastSettings,
+  speed: Speed,
+  now: number,
+): Map<string, string> {
+  return new Map(forecast(nodes, settings, speed, now).items.map((i) => [i.id, isoDay(i.start)]));
+}
+
 /** A local calendar day as YYYY-MM-DD (the Gantt's day cells). */
 export function isoDay(t: number): string {
   const d = new Date(t);

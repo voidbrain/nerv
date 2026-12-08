@@ -8,12 +8,24 @@ import {
   type GanttItem,
   type GanttZoom,
 } from '@voidbrain/bricks/components';
-import { ASSUMED_HOURS_PER_DAY, forecast, isoDay, measuredSpeed, type ForecastSettings } from '../../src/forecast.ts';
+import {
+  ASSUMED_HOURS_PER_DAY,
+  forecast,
+  isoDay,
+  measuredSpeed,
+  type ForecastSettings,
+  type Speed,
+} from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { formatDate } from '../../src/dates.ts';
 import { Language } from './language.ts';
 
 const KEY = 'nerv.workshop.forecast';
+
+/** F-164-T37: the forecast settings: the measured default, then what this device saved (one version, also the cards'). */
+export function forecastSettings(speed: Speed, stored: Partial<ForecastSettings> = saved()): ForecastSettings {
+  return { queues: 1, hoursPerDay: speed.hoursPerDay ?? ASSUMED_HOURS_PER_DAY, ...stored };
+}
 
 function saved(): Partial<ForecastSettings> {
   try {
@@ -227,13 +239,9 @@ export class TimelineView {
   private readonly now = Date.now();
 
   protected readonly speed = computed(() => measuredSpeed(this.allNodes(), this.now));
-  /** The measured default: today's measured hours per day split over one queue, or the stated assumption. */
-  private readonly defaults = computed<ForecastSettings>(() => ({
-    queues: 1,
-    hoursPerDay: this.speed().hoursPerDay ?? ASSUMED_HOURS_PER_DAY,
-  }));
   private readonly stored = signal(saved());
-  protected readonly settings = computed<ForecastSettings>(() => ({ ...this.defaults(), ...this.stored() }));
+  /** The measured default (today's measured hours per day over one queue, or the stated assumption), then the saved. */
+  protected readonly settings = computed<ForecastSettings>(() => forecastSettings(this.speed(), this.stored()));
   private readonly edits = signal<Partial<ForecastSettings>>({});
   /** The settings with the unsaved what-if edits. */
   protected readonly draft = computed<ForecastSettings>(() => ({ ...this.settings(), ...this.edits() }));
