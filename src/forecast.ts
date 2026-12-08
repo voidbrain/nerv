@@ -281,6 +281,16 @@ export function forecast(
   };
 }
 
+/** F-164-T37: the forecast day (YYYY-MM-DD) each open step can start, from the same forecast as the Timeline. */
+export function startDays(
+  nodes: readonly WorkGraphNode[],
+  settings: ForecastSettings,
+  speed: Speed,
+  now: number,
+): Map<string, string> {
+  return new Map(forecast(nodes, settings, speed, now).items.map((i) => [i.id, isoDay(i.start)]));
+}
+
 /** F-170-T17: the forecast's settings: one queue at the measured speed (or the stated assumption), then what is saved. */
 export function forecastSettings(speed: Speed, saved: Partial<ForecastSettings>): ForecastSettings {
   return { queues: 1, hoursPerDay: speed.hoursPerDay ?? ASSUMED_HOURS_PER_DAY, ...saved };
