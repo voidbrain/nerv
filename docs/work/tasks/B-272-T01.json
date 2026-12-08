@@ -34,5 +34,12 @@
     {
       "pr": 1283
     }
+  ],
+  "relates": [
+    {
+      "step": "project-harness:B-134-T01",
+      "kind": "distinct",
+      "why": "B-134 makes merge-when-green rerun such a job once; this finds why the cancellations recur and stops a second one blocking a ready PR"
+    }
   ]
 }
