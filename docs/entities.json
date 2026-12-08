@@ -119,7 +119,7 @@
       "id": "runner",
       "what": "Who runs a step (owner, agent, night, claude, gemini …): the assignment to a queue",
       "truth": "🦺 Harness runner (F-113, 10.26.0), served as lane",
-      "module": "src/live-index.ts runner, lane",
+      "module": "None of its own yet: the runner and lane fields of step (WorkGraphNode in src/live-index.ts, read by readWorkGraphAnswer); no identifier defines it, so the registry holds no names. Its module comes with the queue assignment (F-164-T12), which gets file and names then",
       "repeats": [],
       "proposal": "Queue assignment (F-164-T12) writes runner; no NERV-only assignment."
     },
