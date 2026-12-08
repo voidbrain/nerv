@@ -1387,7 +1387,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       gap: 4px;
       min-width: 0;
     }
-    /* F-170-T17: the step's session under its card: the words, the day and time, Keep and a day pick. */
+    /* The step's session under its card: the words, the day and time, Keep and a day pick. */
     .wg-turn-sess {
       font-size: 12px;
       color: var(--muted);
