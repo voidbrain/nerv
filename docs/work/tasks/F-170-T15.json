@@ -14,11 +14,14 @@
     "Picking: from the Gantt, the List or a night's slot, \"Run at night\" puts a step into the next night with room (or a chosen night); \"Not at night\" takes it out; both are drafts until Confirm, like the reorder (F-170-T13)",
     "Layout, owner decision 2026-12-07 (\"one calendar with two lanes\"): one calendar, each day with two lanes: You (sessions at 19:00) and Night (from the night's start time)",
     "Supersedes the night part of F-170-T10 (steps in and out of nights)",
-    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
+    "2026-12-08 (queue 2 batch 2): skipped, Bricks first: one calendar with two lanes a day is 🧱 bricks:F-029-T08 and a night's free hours as a slot to fill is bricks:F-029-T10 (recorded in bricks#177); neither is built or released"
   ],
   "dependsOn": [
     "F-170-T14",
-    "F-164-T12"
+    "F-164-T12",
+    "bricks:F-029-T08",
+    "bricks:F-029-T10"
   ],
   "resources": [
     "web/src/timeline-view.ts",
