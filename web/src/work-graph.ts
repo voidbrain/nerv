@@ -389,10 +389,12 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 @if (turnSessions().get(n.id); as s) {
                   <span class="wg-turn-sess bx-cluster bx-gap-2" data-testid="wg-turn-session">
                     <span>{{ s.kept ? t().wgTurnSession : t().wgTurnUnscheduled + ' · ' + t().wgTurnProposed }}</span>
-                    <time [attr.datetime]="s.day + 'T' + sessionTime" [title]="day(s.day).full + ' ' + sessionTime"
-                      ><span class="bx-sr-only">{{ day(s.day).full }} {{ sessionTime }}</span
-                      ><span aria-hidden="true">{{ day(s.day).short }} {{ sessionTime }}</span></time
-                    >
+                    <time
+                      aria-hidden="true"
+                      [attr.datetime]="s.day + 'T' + sessionTime"
+                      [title]="day(s.day).full + ' ' + sessionTime"
+                      >{{ day(s.day).short }} {{ sessionTime }}</time
+                    ><span class="bx-sr-only">{{ day(s.day).full }} {{ sessionTime }}</span>
                     @if (!s.kept) {
                       <button type="button" class="wg-btn" data-testid="wg-turn-keep" (click)="keepSession(n.id, s.day)">
                         {{ t().tlKeep }}<span class="bx-sr-only"> {{ n.stepId }}</span>
