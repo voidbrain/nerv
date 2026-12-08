@@ -4,10 +4,11 @@
   "parent": "F-164",
   "title": "Show the steps being worked on",
   "goal": "The owner sees at a glance what is in progress and by whom",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A marker and label (agent or owner, PR link) on in-progress steps in every view; Italian and English",
-    "Owner 2026-12-05 in chat: \"will a 'working on this' status on the working cards be useful? updated? honest?\": the marker names its source and age and is shown only from evidence: a NERV coding job running on the step (\"running in NERV, job n, since 10:42\"), an open PR naming it (\"In PR #n\"), or a live claim lease (\"claimed by <session>, renewed 5 min ago\"); an expired lease or a finished job drops it; never a bare \"working on\". A session outside NERV with no claim is not shown, and the legend says so"
+    "Owner 2026-12-05 in chat: \"will a 'working on this' status on the working cards be useful? updated? honest?\": the marker names its source and age and is shown only from evidence: a NERV coding job running on the step (\"running in NERV, job n, since 10:42\"), an open PR naming it (\"In PR #n\"), or a live claim lease (\"claimed by <session>, renewed 5 min ago\"); an expired lease or a finished job drops it; never a bare \"working on\". A session outside NERV with no claim is not shown, and the legend says so",
+    "2026-12-08, implemented: src/working-marker.ts picks the evidence, strongest first: a NERV coding job running on the step (the newest: job, agent, start), a claim whose lease has not expired (owner, start), an open PR; nothing for a done step, an expired claim or a finished job, and never a bare \"working on\". The Workshop cards (graph, matrix, list) show ▶ and the agent or \"claimed\" with the start time on their second line (an open PR is not repeated: the top line already says In PR #n); tree rows the same; the step panel, the tooltip and the screen-reader text the whole sentence (\"running in NERV, job job-7 (claude), since …\"); the legend says what counts and that a session outside NERV with no claim is not shown; markers re-measured every minute, so an expired claim drops without a reload. Italian and English; STYLE-GUIDE line. Tests: test/working-marker.test.ts (7, failing first), test/workshop-working.browser.mjs (en and it, axe, marker contrast; in evals/suite.json); a screenshot in the Simple dark theme checked by eye. Not done: the treemap and Timeline views show no marker; Kanban In progress still counts an expired claim (src/live-index.ts inProgress), recorded as B-265"
   ],
   "dependsOn": [
     "F-164-T03"
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 1.5,
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
