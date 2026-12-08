@@ -15,9 +15,22 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 export const TASK = /^[BF]-\d{3}-T\d{2}$/;
+/** F-127-T01: the kinds of work a step can be (nerv docs/decisions/workshop-v2.md §1). */
+export const TASK_CATEGORIES = Object.freeze([
+  'code',
+  'docs',
+  'research',
+  'evaluation',
+  'owner-check',
+  'night-run',
+  'purchase',
+  'hardware',
+]);
 // F-095-T01: a step of another repository, `<repo>:<STEP-ID>`, where <repo> is a solution manifest ID. This repository
 // never resolves it: it is an external prerequisite that waits until the step records it in `externalMet`.
 export const EXTERNAL_STEP = /^([a-z][a-z0-9-]*):([BF]-\d{3}-T\d{2})$/;
+// F-129-T01: how a step relates to one that looks alike (check:overlap).
+export const RELATES_KINDS = Object.freeze(['overlaps', 'supersedes', 'contradicts', 'distinct']);
 // The prerequisites a step still waits on: every dependsOn entry except external ones the step records as met.
 export const waitsOn = (t) => (t.dependsOn ?? []).filter((d) => !(t.externalMet ?? []).includes(d));
 // An external step reference, linked to the other repository's ledger row when workItems.externalRepositories names
@@ -90,16 +103,21 @@ const repositorySetting = (config) => {
 // F-096-T02: with workItems.views "built" the ledger is a build output, ignored by git and never committed, so parallel
 // PRs that change different sources never conflict on it.
 const builtViews = (config) => config.views === 'built';
+// F-123-T02: with workItems.views "live" the live index is the status: no header and no published views. The checks
+// still read a fresh build of the sources, git-ignored and never committed, as with built views.
+const localViews = (config) => ['built', 'live'].includes(config.views);
 export function settings(root = process.cwd()) {
   const harness = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8'));
   const config = harness.workItems;
   if (!config?.enabled) return null;
   if (config.order !== undefined && !['id', 'queue'].includes(config.order)) throw Error('Invalid workItems.order');
   if (config.estimation !== undefined) estimationSettings(config.estimation);
+  if (config.categoryRequired !== undefined && typeof config.categoryRequired !== 'boolean')
+    throw Error('Invalid workItems.categoryRequired: true once every step names its category');
   if (config.featurePlans !== undefined && typeof config.featurePlans !== 'boolean')
     throw Error('Invalid featurePlans setting');
-  if (config.views !== undefined && !['committed', 'built'].includes(config.views))
-    throw Error('Invalid workItems.views: use "committed" (the default) or "built"');
+  if (config.views !== undefined && !['committed', 'built', 'live'].includes(config.views))
+    throw Error('Invalid workItems.views: use "committed" (the default), "built" or "live"');
   if (config.publishHooks !== undefined) {
     if (!Array.isArray(config.publishHooks) || !config.publishHooks.length || config.publishHooks.length > 10)
       throw Error('Invalid workItems.publishHooks: a list of 1 to 10 entries');
@@ -955,14 +973,139 @@ function queueRank(root, config, plannedTasks = null) {
   sorted.forEach(place);
   return new Map(out.map((r, i) => [r.id + '.md', i]));
 }
+// F-125-T03: a record kept as `<ID>.json` (the fields a person decides) and `<ID>.md` (prose under ## Issue, ## Reproduce,
+// ## Check and ## Notes). Status, size, human action, next, depends on and unlocks are computed from the steps and
+// never authored; the record is rendered in the Markdown form, so every reader of that form reads both during migration.
+const RECORD_FIELDS = new Set([
+  'version',
+  'id',
+  'kind',
+  'title',
+  'priority',
+  'opened',
+  'hold',
+  'components',
+  'decisions',
+  'verification',
+  'reviewed',
+]);
+const DERIVED_FIELDS = [
+  'status',
+  'signal',
+  'size',
+  'effort',
+  'remaining',
+  'agentHours',
+  'ownerHours',
+  'dependsOn',
+  'unlocks',
+  'human',
+  'humanAction',
+  'next',
+  'estimates',
+];
+const isDay = (d) =>
+  typeof d === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+  Number.isFinite(Date.parse(d)) &&
+  new Date(d).toISOString().startsWith(d);
+function jsonRecord(root, config, id, steps) {
+  const read = readJSON(local(root, `${config.records}/${id}.json`));
+  const data = read && typeof read === 'object' && !Array.isArray(read) ? read : {};
+  const bad = (why) => {
+    throw Error(`${id}: ${why} (docs/work/records/${id}.json)`);
+  };
+  for (const key of Object.keys(data)) {
+    if (DERIVED_FIELDS.includes(key)) bad(`${key} is derived from the steps; remove it`);
+    if (!RECORD_FIELDS.has(key)) bad(`unknown field ${key}`);
+  }
+  if (data.version !== 1) bad('version must be 1');
+  if (data.id !== id) bad(`id must be ${id}`);
+  if (data.kind !== (id.startsWith('B-') ? 'bug' : 'feature'))
+    bad(`kind must be ${id.startsWith('B-') ? 'bug' : 'feature'}`);
+  if (typeof data.title !== 'string' || !data.title.trim() || data.title.includes('\n')) bad('title must be one line');
+  if (!/^P[123]$/.test(data.priority)) bad('priority must be P1, P2 or P3');
+  for (const key of ['opened', 'reviewed']) if (!isDay(data[key])) bad(`${key} must be a YYYY-MM-DD date`);
+  const hold = data.hold ?? null;
+  if (hold !== null && (!['Blocked', 'Investigate'].includes(hold.state) || typeof hold.why !== 'string' || !hold.why))
+    bad('hold must be {state: "Blocked" or "Investigate", why}');
+  for (const key of ['components', 'decisions'])
+    if (data[key] !== undefined && (!Array.isArray(data[key]) || data[key].some((v) => typeof v !== 'string' || !v)))
+      bad(`${key} must be a list of paths or links`);
+  const v = data.verification ?? null;
+  if (v !== null && (!isDay(v.date) || ['method', 'result', 'evidence'].some((k) => typeof v[k] !== 'string' || !v[k])))
+    bad('verification must be {date, method, result, evidence}');
+  const proseFile = `${config.records}/${id}.md`;
+  const prose = readFileSync(local(root, proseFile), 'utf8').replace(/\r\n/g, '\n');
+  if (!prose.startsWith(`# ${id}\n`)) throw Error(`${id}.md: prose starts with "# ${id}"`);
+  if (/^\s*\|/m.test(prose)) throw Error(`${id}.md: prose holds a table; its fields belong in ${id}.json`);
+  if (/<details>|Human action required/.test(prose)) throw Error(`${id}.md: prose holds a status line or <details>`);
+  const sections = new Map(
+    [...prose.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].map((m) => [m[1].trim(), m[2].trim()]),
+  );
+  const cellText = (name) => {
+    const text = sections.get(name);
+    if (!text) throw Error(`${id}.md: missing ## ${name}`);
+    return text
+      .replace(/\\/g, '\\\\')
+      .replace(/\|/g, '\\|')
+      .replace(/\s*\n\s*/g, ' ');
+  };
+  const status =
+    hold?.state ??
+    (v
+      ? 'Verified'
+      : steps.length && steps.every((t) => t.status !== 'planned' && t.status !== 'ready')
+        ? 'Implemented'
+        : 'Open');
+  const cues = { Open: '🔴', Investigate: '🟠', Implemented: '🟡', Verified: '🟢', Blocked: '🟣' };
+  const marker = status === 'Blocked' ? '◻️' : { P1: '🔺', P2: '🔶', P3: '🔹' }[data.priority];
+  const open = steps.filter((t) => t.status !== 'closed');
+  const size = recordSize(steps) ?? (open.length ? stepSize(open.at(-1)) : '🟢 Small');
+  const notes = [hold && `${hold.state}: ${hold.why}`, sections.get('Notes')?.replace(/\s*\n\s*/g, ' ')].filter(
+    Boolean,
+  );
+  const list = (key) => (data[key]?.length ? data[key].join(', ') : '—');
+  return (
+    `### ${id}\n\n**${data.title}**\n\n| Signal | Priority | Status | Effort |\n|:---:|---|---|---|\n` +
+    `| ${cues[status]} | ${marker} ${data.priority} | ${status} | ${size} |\n\n` +
+    `💻 **→ Human action required: No**<br />Next: from tasks.\n\n| | |\n|---|---|\n` +
+    `| **Issue** | ${cellText('Issue')} |\n| **Reproduce** | ${cellText('Reproduce')} |\n| **Check** | ${cellText('Check')} |\n\n` +
+    `<details>\n<summary>Next action, estimates and evidence</summary>\n\n` +
+    `**Next action / closure evidence:** ${notes.join(' ') || '—'}\n\n**Estimates:** from the steps.\n\n` +
+    `| Field | Value |\n|---|---|\n| PR / evidence | — |\n| Components | ${list('components')} |\n` +
+    `| Decisions | ${list('decisions')} |\n| Opened | ${data.opened} |\n` +
+    `| Verification | ${v ? [v.date, v.method, v.result, v.evidence].join(' · ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|') : 'Pending'} |\n` +
+    `| Reviewed | ${data.reviewed} |\n\n</details>\n\n---\n\n`
+  );
+}
+// The Markdown form of an active record: its source file, or the rendering of its JSON form (F-125-T03).
+export function recordText(root, config, file, tasks) {
+  const id = file.slice(0, -3);
+  if (!existsSync(local(root, `${config.records}/${id}.json`)))
+    return readFileSync(local(root, config.records + '/' + file), 'utf8');
+  // Without plans (taskCatalog reading the record IDs) the steps are not loaded yet. With plans but without
+  // featurePlans, renderLedger refuses the "Next: from tasks." line this form renders.
+  return jsonRecord(
+    root,
+    config,
+    id,
+    (tasks ?? []).filter((t) => t.parent === id),
+  );
+}
 export function renderLedger(root, config, withPlans = true) {
   repositorySetting(config);
   const layout = readJSON(local(root, config.layout));
   if (layout.version !== 1 || !Array.isArray(layout.segments)) throw Error('Invalid ledger layout');
   const dir = local(root, config.records),
-    files = existsSync(dir) ? readdirSync(dir).sort() : [],
+    sources = existsSync(dir) ? readdirSync(dir).sort() : [],
+    files = sources.filter((f) => f.endsWith('.md')),
     seen = new Set();
-  for (const file of files) if (!/^[BF]-\d{3}\.md$/.test(file)) throw Error('Unknown record source: ' + file);
+  for (const file of sources)
+    if (!/^[BF]-\d{3}\.(?:md|json)$/.test(file)) throw Error('Unknown record source: ' + file);
+  for (const file of sources)
+    if (file.endsWith('.json') && !files.includes(file.slice(0, -5) + '.md'))
+      throw Error(`${file} needs its prose file ${file.slice(0, -5)}.md`);
   const referenceText =
     layout.segments
       .filter((s) => typeof s.text === 'string')
@@ -975,7 +1118,7 @@ export function renderLedger(root, config, withPlans = true) {
   );
   // F-096-T04: a built view is never an input, so its recap block is not carried into the next build either.
   const current =
-    !builtViews(config) && existsSync(join(root, 'docs/BACKLOG.md'))
+    !localViews(config) && existsSync(join(root, 'docs/BACKLOG.md'))
       ? readFileSync(join(root, 'docs/BACKLOG.md'), 'utf8')
       : '';
   const derived = current.match(recap)?.[0];
@@ -1005,14 +1148,14 @@ export function renderLedger(root, config, withPlans = true) {
       const text = derived ? segment.text.replace(recap, derived) : segment.text;
       output += totals ? text.replace(totalsBlock, totals) : text;
     } else if (typeof segment.header === 'string') {
-      output += headerSegment(root, segment.header, builtViews(config));
+      output += config.views === 'live' ? '' : headerSegment(root, segment.header, builtViews(config));
     } else if (['B', 'F', 'all'].includes(segment.records)) {
       // "all" lists bugs and features as one list in the ledger order (F-059); B and F keep separate groups.
       const groups = segment.records === 'all' ? ['B', 'F'] : [segment.records];
       if (groups.some((g) => seen.has(g))) throw Error('Duplicate record group');
       for (const g of groups) seen.add(g);
       for (const file of ordered.filter((f) => groups.includes(f[0]))) {
-        const text = readFileSync(local(root, config.records + '/' + file), 'utf8');
+        const text = recordText(root, config, file, stepsOf?.all ?? plannedTasks);
         if (
           !text.startsWith('### ' + file.slice(0, -3) + '\n') ||
           /^### [BF]-\d{3}$/m.test(text.slice(text.indexOf('\n') + 1))
@@ -1190,6 +1333,8 @@ export function taskCatalog(root, config) {
       'externalMet',
       'runner',
       'areas',
+      'category',
+      'relates',
     ];
     if (
       Object.keys(t).some((k) => !allowed.includes(k)) ||
@@ -1245,6 +1390,36 @@ export function taskCatalog(root, config) {
       throw Error(
         'Invalid areas (non-empty list of up to 16 unique lowercase kebab labels of up to 40 characters): ' + file,
       );
+    // F-127-T01: what kind of work the step is (nerv docs/decisions/workshop-v2.md §1, owner decision 2026-12-02);
+    // optional until the project records with workItems.categoryRequired that its open steps carry one; verified and
+    // closed steps are history and keep what they had.
+    if (t.category !== undefined && !TASK_CATEGORIES.includes(t.category))
+      throw Error(`Invalid category (one of ${TASK_CATEGORIES.join(', ')}): ${file}`);
+    if (config.categoryRequired && t.category === undefined && !['verified', 'closed'].includes(t.status))
+      throw Error(`${t.id}: a step names its category (workItems.categoryRequired): ${file}`);
+    // F-129-T01: how this step relates to another that looks alike (check:overlap): overlaps, supersedes, contradicts or
+    // distinct, with why; the other step is one of this repository or <repo>:<STEP-ID>.
+    if (
+      t.relates !== undefined &&
+      (!Array.isArray(t.relates) ||
+        !t.relates.length ||
+        t.relates.length > 32 ||
+        t.relates.some(
+          (r) =>
+            !r ||
+            typeof r !== 'object' ||
+            Object.keys(r).some((k) => !['step', 'kind', 'why'].includes(k)) ||
+            typeof r.step !== 'string' ||
+            (!TASK.test(r.step) && !EXTERNAL_STEP.test(r.step)) ||
+            r.step === t.id ||
+            !RELATES_KINDS.includes(r.kind) ||
+            typeof r.why !== 'string' ||
+            !r.why.trim() ||
+            r.why.length > 500,
+        ) ||
+        new Set(t.relates.map((r) => r.step)).size !== t.relates.length)
+    )
+      throw Error(`Invalid relates (a list of { step, kind: ${RELATES_KINDS.join(' | ')}, why }): ${file}`);
     // F-066: the step's PRs (number and a short note) and its review, so a step PR never edits the record source.
     if (
       t.prs !== undefined &&
@@ -1333,25 +1508,25 @@ export function nextSteps(root, config, limit = 10) {
 }
 
 // F-096-T02: with workItems.views "built" a view git tracks, or would track, is refused.
-function assertViewUncommitted(root) {
+function assertViewUncommitted(root, views = 'built') {
   const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
   if (git('rev-parse', '--is-inside-work-tree').status !== 0) return; // not in git: nothing to commit it to
   if (git('ls-files', '--error-unmatch', '--', 'docs/BACKLOG.md').status === 0)
-    throw Error('workItems.views is "built" but docs/BACKLOG.md is tracked by git: git rm --cached docs/BACKLOG.md');
+    throw Error(`workItems.views is "${views}" but docs/BACKLOG.md is tracked by git: git rm --cached docs/BACKLOG.md`);
   if (git('check-ignore', '-q', '--', 'docs/BACKLOG.md').status !== 0)
-    throw Error('workItems.views is "built" but docs/BACKLOG.md is not ignored by git: add it to .gitignore');
+    throw Error(`workItems.views is "${views}" but docs/BACKLOG.md is not ignored by git: add it to .gitignore`);
 }
 // F-096-T04: the readers of docs/BACKLOG.md (check-backlog, check-freshness, the dependency, queue and maintenance
 // checks, reconcile-draft) call these first. With built views the ledger is a build output: they read a fresh build,
 // never what an earlier build left on disk. Committed views: nothing changes (null, false).
 export function builtLedger(root = process.cwd()) {
   const config = settings(root);
-  return config && builtViews(config) ? renderLedger(root, config) : null;
+  return config && localViews(config) ? renderLedger(root, config) : null;
 }
 export function buildView(root = process.cwd()) {
   const ledger = builtLedger(root);
   if (ledger === null) return false;
-  assertViewUncommitted(root);
+  assertViewUncommitted(root, settings(root).views);
   writeFileSync(join(root, 'docs/BACKLOG.md'), ledger);
   return true;
 }
@@ -1360,9 +1535,9 @@ export function checkWorkItems(root = process.cwd()) {
   if (!config) return { enabled: false };
   const expected = renderLedger(root, config);
   let actual = expected;
-  if (builtViews(config)) {
+  if (localViews(config)) {
     // Checks run on the sources and a fresh build: what is on disk is replaced, never read.
-    assertViewUncommitted(root);
+    assertViewUncommitted(root, config.views);
     writeFileSync(join(root, 'docs/BACKLOG.md'), expected);
   } else if (
     normalizeLedger(expected) !== normalizeLedger((actual = readFileSync(join(root, 'docs/BACKLOG.md'), 'utf8')))
@@ -1458,7 +1633,13 @@ export function checkWorkItems(root = process.cwd()) {
     )
     .map((t) => t.id);
   const recordsDir = local(root, config.records);
-  const active = new Set(existsSync(recordsDir) ? readdirSync(recordsDir).map((f) => f.slice(0, -3)) : []);
+  const active = new Set(
+    existsSync(recordsDir)
+      ? readdirSync(recordsDir)
+          .filter((f) => f.endsWith('.md'))
+          .map((f) => f.slice(0, -3))
+      : [],
+  );
   const recordLevelDependencies = [...active].sort().flatMap((id) => {
     const row = /^\| *Depends on *\| *(.*?) *\|$/m.exec(readFileSync(join(recordsDir, id + '.md'), 'utf8'));
     return row
@@ -1474,7 +1655,7 @@ export function checkWorkItems(root = process.cwd()) {
   const stepsOf = new Map();
   for (const t of catalog.tasks) stepsOf.set(t.parent, [...(stepsOf.get(t.parent) ?? []), t]);
   const proseBlockers = [...active].sort().flatMap((id) => {
-    const text = readFileSync(join(recordsDir, id + '.md'), 'utf8');
+    const text = recordText(root, config, id + '.md', catalog.tasks);
     const next = /^\*\*Next action \/ closure evidence:\*\* *(.*)$/m.exec(text)?.[1] ?? '';
     // The newest entry, so history is not read as current: entries start with a date ("YYYY-MM-DD:", "**YYYY-MM-DD:**"
     // or "YYYY-MM-DD —"); the entry with the latest date counts, wherever it stands. Undated text counts whole.
@@ -1822,7 +2003,7 @@ export async function openPr(
   const commit = (paths, message) => {
     writeFileSync(join(root, 'docs/BACKLOG.md'), renderLedger(root, config));
     if (!git(['status', '--porcelain'])) return false;
-    git(['add', '--', ...paths, ...(builtViews(config) ? [] : ['docs/BACKLOG.md'])]);
+    git(['add', '--', ...paths, ...(localViews(config) ? [] : ['docs/BACKLOG.md'])]);
     git(['commit', '-m', trailers.length ? `${message}\n\n${trailers.join('\n')}` : message]);
     return true;
   };

@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { couplingsTouched, describe, plan } from './impact-map.mjs';
 
 const github = process.argv.includes('--github');
@@ -44,8 +45,20 @@ const branch =
 const tip = git('rev-parse', '--verify', '--quiet', `origin/${branch}`) ? `origin/${branch}` : branch;
 if (tip === branch) warn(`No origin/${branch}: comparing with the local ${branch}, which may be behind GitHub.`);
 
+const gh = (...args) => {
+  try {
+    return (
+      execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000 }).trim() ||
+      null
+    );
+  } catch {
+    return null;
+  }
+};
 // 1. the backlog header names the default-branch commit it was last reconciled against
 const backlog = new URL('../docs/BACKLOG.md', import.meta.url);
+// F-123-T02: with workItems.views "live" there is no header: a merged PR is matched to the step that names it
+const live = stamp.workItems?.enabled && stamp.workItems.views === 'live';
 // F-096-T04: with workItems.views "built" the header is read from a fresh build, never from an earlier one on disk.
 // Session start never stops on it: a source or git-ignore problem is reported and the other findings still follow.
 if (stamp.workItems?.enabled && stamp.workItems.views === 'built')
@@ -56,13 +69,119 @@ if (stamp.workItems?.enabled && stamp.workItems.views === 'built')
       `Could not build the backlog view (workItems.views "built"): ${e.message}. The header below is read from what is on disk.`,
     );
   }
-const header = existsSync(backlog)
-  ? readFileSync(backlog, 'utf8')
-      .split('\n')
-      .find((l) => l.startsWith('Current work ledger'))
-  : undefined;
+const header = live
+  ? undefined
+  : existsSync(backlog)
+    ? readFileSync(backlog, 'utf8')
+        .split('\n')
+        .find((l) => l.startsWith('Current work ledger'))
+    : undefined;
 const sha = header?.match(/against [^\s`]+ `([0-9a-f]{7,40})`/)?.[1];
-if (!sha)
+if (live && git('rev-parse', '--is-shallow-repository') === 'true')
+  warn(
+    `Shallow clone: the PRs merged in the last ${limit(stamp.freshness?.days, 14)} day(s) cannot be read; fetch the full history (git fetch --unshallow).`,
+  );
+else if (live) {
+  // Merged PRs of the last freshness.days days (default 14) on the default branch's first-parent line. A PR that
+  // only records evidence (records, steps, archive, audits) is exempt. The reconciliation log records a failed check
+  // or a commit without a PR once reviewed, as the built path's reconciliation does.
+  const days = limit(stamp.freshness?.days, 14);
+  infos.push(
+    `Live views read the last ${days} day(s) of history (freshness.days): a finding older than that is not reported.`,
+  );
+  const now = process.env.FRESHNESS_TODAY ? Date.parse(process.env.FRESHNESS_TODAY) : Date.now();
+  const since = Math.floor((now - days * 86_400_000) / 1000);
+  const dir = (k, fallback) => fileURLToPath(new URL(`../${stamp.workItems[k] ?? fallback}/`, import.meta.url));
+  const files = (d) => (existsSync(d) ? readdirSync(d).map((f) => join(d, f)) : []);
+  const steps = files(dir('tasks', 'docs/work/tasks'))
+    .filter((f) => f.endsWith('.json'))
+    .flatMap((f) => {
+      try {
+        return [JSON.parse(readFileSync(f, 'utf8'))];
+      } catch {
+        return [];
+      }
+    });
+  const archive = files(fileURLToPath(new URL('../docs/archive/', import.meta.url))).filter((f) => f.endsWith('.md'));
+  const log = archive
+    .filter((f) => /reconciliation-\d{4}\.md$/.test(f))
+    .map((f) => readFileSync(f, 'utf8'))
+    .join('\n');
+  const recordText = [...files(dir('records', 'docs/work/records')), ...archive]
+    .map((f) => readFileSync(f, 'utf8'))
+    .join('\n');
+  const names = (text, pr) => new RegExp(`(?<![\\w/])#${pr}\\b|/pull/${pr}\\b`).test(text);
+  // a merged PR that only changes records or steps is exempt; a commit with no PR is exempt only when it records
+  // evidence (backlog, archive, audits), as under built views: a step closed by a direct push is due
+  const touched = (merge) => git('diff', '--name-only', `${merge}^1`, merge)?.split('\n').filter(Boolean) ?? ['?'];
+  const evidenceOnly = (merge, folders) =>
+    touched(merge).every((f) => new RegExp(`^docs/(BACKLOG\\.md|archive/|audits/${folders})`).test(f));
+  const merged = [],
+    commits = [];
+  for (const line of git('log', '--first-parent', '--format=%H %ct %s', tip)?.split('\n').filter(Boolean) ?? []) {
+    const [hash, time] = line.split(' ');
+    if (Number(time) < since) break;
+    // the root commit creates the repository: no PR could have reviewed it
+    if (git('rev-parse', '--verify', '--quiet', `${hash}^1`) === null) continue;
+    const pr =
+      line.match(/^\S+ \d+ Merge pull request #(\d+)/)?.[1] ??
+      line.match(/\(#(\d+)\)$/)?.[1] ??
+      gh('api', `repos/{owner}/{repo}/commits/${hash}/pulls`, '--jq', '.[0].number // empty');
+    if (!pr) {
+      if (!evidenceOnly(hash, '') && !log.includes(hash.slice(0, 7))) commits.push(hash.slice(0, 7));
+      continue;
+    }
+    if (evidenceOnly(hash, '|work/')) continue;
+    merged.push(pr);
+    const naming = steps.filter((t) => (t.prs ?? []).some((p) => String(p.pr) === pr));
+    const open = naming.filter((t) => ['planned', 'ready'].includes(t.status)).map((t) => t.id);
+    if (open.length)
+      warn(
+        `Merged #${pr} names open step ${open.join(', ')}: mark ${open.length > 1 ? 'each' : 'it'} implemented, or record why it stays open.`,
+      );
+    else if (!naming.length && !names(recordText, pr))
+      warn(`Merged #${pr} is named by no step or record: name it in the step it implements.`);
+  }
+  // each merged PR's CI, in one gh call; a failed one is due until the reconciliation log names it
+  const date = new Date(since * 1000).toISOString().slice(0, 10);
+  const listed = gh(
+    'pr',
+    'list',
+    '--state',
+    'merged',
+    '--base',
+    branch,
+    '--search',
+    `merged:>=${date}`,
+    '--limit',
+    '500',
+    '--json',
+    'number,statusCheckRollup',
+  );
+  const failed = new Set(
+    (listed ? JSON.parse(listed) : [])
+      .filter((p) =>
+        (p.statusCheckRollup ?? []).some((c) =>
+          ['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'ERROR', 'STARTUP_FAILURE'].includes(
+            String(c.conclusion || c.state || '').toUpperCase(),
+          ),
+        ),
+      )
+      .map((p) => String(p.number)),
+  );
+  for (const pr of merged.filter((p) => failed.has(p) && !names(log, p)))
+    warn(
+      `Merged #${pr} failed CI: read it (npm run ci:status -- ${pr}), then record the outcome in docs/archive/reconciliation-<year>.md.`,
+    );
+  if (!listed && merged.length)
+    infos.push(
+      'The CI of the merged PRs could not be read (gh unavailable): read it with npm run ci:status -- <number>.',
+    );
+  if (commits.length)
+    warn(
+      `${commits.length} commit(s) with no PR found (${commits.join(', ')}): review them (git show <hash>), then record the review in docs/archive/reconciliation-<year>.md.`,
+    );
+} else if (!sha)
   warn(`The backlog header names no ${branch} commit ("against ${branch} \`<sha>\`"): reconcile it against ${branch}.`);
 else if (git('cat-file', '-e', `${sha}^{commit}`) === null)
   warn(
@@ -78,16 +197,6 @@ else {
   // every commit on the branch's first-parent line changed the default branch, whatever its message says: a merge
   // commit ("Merge pull request #N"), a squash merge ("Title (#N)"), or a rebase merge or direct push with no number,
   // which gh looks up when it can; a commit no PR is found for is listed by its hash
-  const gh = (...args) => {
-    try {
-      return (
-        execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000 }).trim() ||
-        null
-      );
-    } catch {
-      return null;
-    }
-  };
   const landed =
     git('log', '--first-parent', '--format=%H %ct %s', `${sha}..${tip}`)?.split('\n').filter(Boolean) ?? [];
   const prs = new Set(),
@@ -157,7 +266,7 @@ const kind = (f) =>
 const touched = isTemplate ? [] : changed.filter((f) => kind(f));
 if (touched.length)
   warn(
-    `This branch changes harness files: ${touched.map((f) => `${f} (${kind(f)})`).join(', ')}. Decide for each change: this project only (its content, a setting, a line marked <!-- project -->, an override) or every project (the template first). If unsure, ask before going on (AGENTS, "Changing a harness file"). Before it merges, the change gets a review in a fresh context (backlog rules, "Independent review").`,
+    `This branch changes harness files: ${touched.map((f) => `${f} (${kind(f)})`).join(', ')}. Decide for each change: this project only (its content, a setting, a line marked <!-- project -->, an override) or every project (the template first). If unsure, ask before going on (AGENTS, "Changing a harness file"). Before it merges, the change gets a review in a fresh context (pull requests, "Independent review").`,
   );
 
 // 3b. the impact map (tools/impact-map.mjs): the rows this branch sets off, directly or because a row they follow runs
@@ -241,7 +350,7 @@ if (
   }
 }
 
-// 3d. empty backlog and roadmap (F-082)
+// 3d. empty backlog and no area (F-082, F-107-T05)
 function hasOpenBacklogRecord(markdown) {
   const sections = markdown.split(/^### /m).slice(1);
   for (const section of sections) {
@@ -289,17 +398,42 @@ function hasOpenRoadmapMilestone(markdown) {
 }
 
 {
-  const backlogText = existsSync(backlog) ? readFileSync(backlog, 'utf8') : '';
+  // F-107-T05: projects plan by area (docs/areas.json); a roadmap is read only under the legacy workQueue.roadmap setting.
+  // F-123-T02: with live views the record sources are the backlog
+  const recordsDir = fileURLToPath(new URL(`../${stamp.workItems?.records ?? 'docs/work/records'}/`, import.meta.url));
+  const backlogText = live
+    ? existsSync(recordsDir)
+      ? readdirSync(recordsDir)
+          // F-125-T03: a record kept as JSON is active until work:close archives it, so it counts as open.
+          .map((f) => (f.endsWith('.json') ? `### ${f.slice(0, -5)}\n` : readFileSync(join(recordsDir, f), 'utf8')))
+          .join('\n')
+      : ''
+    : existsSync(backlog)
+      ? readFileSync(backlog, 'utf8')
+      : '';
   const roadmapRel =
-    typeof stamp.workQueue?.roadmap === 'string' && stamp.workQueue.roadmap
-      ? stamp.workQueue.roadmap
-      : 'docs/ROADMAP.md';
-  const roadmapUrl = new URL(`../${roadmapRel}`, import.meta.url);
-  const roadmapText = existsSync(roadmapUrl) ? readFileSync(roadmapUrl, 'utf8') : '';
-  if (!hasOpenBacklogRecord(backlogText) && !hasOpenRoadmapMilestone(roadmapText))
-    warn(
-      `🤔 Owner decision: no backlog record and no roadmap milestone is open (or ${roadmapRel} is missing); agree on the next milestone with the owner before creating planned records (docs/backlog/feature-plans.md).`,
-    );
+    typeof stamp.workQueue?.roadmap === 'string' && stamp.workQueue.roadmap ? stamp.workQueue.roadmap : '';
+  if (!hasOpenBacklogRecord(backlogText))
+    if (roadmapRel) {
+      const roadmapUrl = new URL(`../${roadmapRel}`, import.meta.url);
+      const roadmapText = existsSync(roadmapUrl) ? readFileSync(roadmapUrl, 'utf8') : '';
+      if (!hasOpenRoadmapMilestone(roadmapText))
+        warn(
+          `🤔 Owner decision: no backlog record and no roadmap milestone is open (or ${roadmapRel} is missing); agree on the next milestone with the owner before creating planned records (docs/backlog/feature-plans.md).`,
+        );
+    } else {
+      const areasUrl = new URL('../docs/areas.json', import.meta.url);
+      let areas;
+      try {
+        areas = existsSync(areasUrl) ? (JSON.parse(readFileSync(areasUrl, 'utf8')).areas ?? []) : [];
+      } catch {
+        areas = [];
+      }
+      if (!Array.isArray(areas) || !areas.length)
+        warn(
+          '🤔 Owner decision: no backlog record is open and docs/areas.json lists no area (or is missing or unreadable); agree on the next area with the owner before creating planned records (docs/backlog/feature-plans.md).',
+        );
+    }
 }
 
 // 4. audit coverage per declared area (legacy date-only fallback)
@@ -409,9 +543,45 @@ if (stamp.reviews !== undefined) {
   }
 }
 
+// 4c. F-131-T01: a project's own procedure page that names a run interval is declared in reviews.<name>.doc, so it
+// comes due like the other reviews. Pages copied from the template are skipped (their reviews are opt-in settings);
+// a page that only mentions an interval says so with `<!-- harness: not a periodic procedure -->`.
+{
+  const agentsDir = new URL('../docs/agents/', import.meta.url);
+  if (existsSync(agentsDir)) {
+    const fromTemplate = new Set(
+      ['copied', 'forked', 'adapted'].flatMap((k) => {
+        const v = stamp[k];
+        return Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v) : [];
+      }),
+    );
+    const declared = new Set(
+      stamp.reviews && typeof stamp.reviews === 'object' && !Array.isArray(stamp.reviews)
+        ? Object.values(stamp.reviews).flatMap((c) => (c && typeof c.doc === 'string' ? [c.doc] : []))
+        : [],
+    );
+    const interval =
+      /\bevery \d+ days?\b|\b\d+[- ]day (?:review|run|check|audit|cadence)\b|\bevery (?:day|week|month)\b|\b(?:runs?|run it|once a) (?:daily|weekly|monthly|day|week|month)\b/i;
+    for (const entry of readdirSync(agentsDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+      const path = `docs/agents/${entry.name}`;
+      if (fromTemplate.has(path) || declared.has(path)) continue;
+      const text = readFileSync(new URL(entry.name, agentsDir), 'utf8');
+      if (text.includes('<!-- harness: not a periodic procedure -->') || !interval.test(text)) continue;
+      warn(
+        `${path} names a run interval but no reviews.<name> in .harness.json has "doc": "${path}": declare it ({ "days": N, "doc": "${path}" }) so it comes due (docs/agents/maintenance.md, periodic reviews), or mark the page <!-- harness: not a periodic procedure -->.`,
+      );
+    }
+  }
+}
+
 for (const i of infos) console.log(i);
 if (!notes.length && !infos.length)
-  console.log(`Fresh: backlog reconciled against current ${branch}; last audit ${last} (${days} day(s) ago).`);
+  console.log(
+    live
+      ? `Fresh: every PR merged lately names its step; last audit ${last} (${days} day(s) ago).`
+      : `Fresh: backlog reconciled against current ${branch}; last audit ${last} (${days} day(s) ago).`,
+  );
 for (const n of notes) console.log(github ? `::warning title=Backlog freshness::${n}` : `! ${n}`);
 if (notes.length && !verbose)
   console.log(`Freshness: ${notes.length} finding(s) above; act on each (--verbose also prints the maintenance JSON).`);

@@ -86,6 +86,10 @@ jobs:
         run: npm run check:dependencies
       - name: Backlog work-queue validation
         run: npm run check:queue
+      - name: Steps added or reworded are not near-copies of open steps (F-129)
+        run: npm run check:overlap
+      # Known vulnerabilities in production dependencies: warn by default, `audit.dependencies` in .harness.json (F-106).
+      - run: npm run deps:audit
 
       - name: Locked dependency SBOM
         run: npm sbom --package-lock-only --sbom-format cyclonedx > dependencies.cdx.json
