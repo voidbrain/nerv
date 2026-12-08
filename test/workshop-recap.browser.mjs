@@ -25,6 +25,8 @@ for (const [language, words] of /** @type {const} */ ([
       waitingOn: 'Waiting on',
       owner: 'Your turn',
       available: 'Available',
+      // F-164-T37: a ready card's tooltip adds that it can start now
+      tooltip: 'Available · Can start now',
       next: 'Next action',
       day: '5 Dec',
     },
@@ -36,6 +38,7 @@ for (const [language, words] of /** @type {const} */ ([
       waitingOn: 'In attesa di',
       owner: 'Tocca a te',
       available: 'Disponibile',
+      tooltip: 'Disponibile · Può partire ora',
       next: 'Prossima azione',
       day: '5 dic',
     },
@@ -107,7 +110,7 @@ for (const [language, words] of /** @type {const} */ ([
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('${card('beta:F-010-T01')}')`, 30000);
         assert.equal(await evaluate(`document.querySelector('${card('beta:F-010-T01')}').title`), line, 'hover title');
-        assert.equal(await evaluate(`document.querySelector('${card('alpha:F-001-T01')}').title`), words.available);
+        assert.equal(await evaluate(`document.querySelector('${card('alpha:F-001-T01')}').title`), words.tooltip);
 
         await evaluate(`document.querySelector('${card('beta:F-010-T01')}').click()`);
         await until(`!!document.querySelector('[data-testid="wg-recap-next"]')`, 10000);
