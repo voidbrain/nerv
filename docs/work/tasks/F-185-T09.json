@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-185-T09",
+  "parent": "F-185",
+  "title": "Each batch starts with an instructions step: one brief the agent reads before its first step",
+  "goal": "Every agent starts a batch from the same written brief",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-08 in chat: \"we defined a sweep step at every batch end. should add a instructions step at beginning? already planned? (for the agent)\"",
+    "NERV puts an opening step first in each generated batch: the brief comes from one template and names the batch's steps in order, the repositories and their worktree rules, the procedures to read (session start, pull requests, the stack rules), the checks before a PR, record IDs after fetch, landing through the landing queue, the rules for owner decisions, stopping its processes, and the report the closing sweep expects",
+    "The brief is the one the hand-edited queue files and the coordinator's agent prompts give today, moved into the template, so nothing an agent is told today is lost; a test shows a generated batch starts with it and ends with the closing sweep (F-185-T05)"
+  ],
+  "dependsOn": [
+    "F-185-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1283
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-185-T05",
+      "kind": "distinct",
+      "why": "T05 is the closing sweep at the end of a batch; this is the opening brief at its start"
+    }
+  ]
+}
