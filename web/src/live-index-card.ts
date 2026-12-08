@@ -306,6 +306,7 @@ function readSideHidden(): boolean {
                 [found]="foundRefs()"
                 [query]="searchFound()?.query ?? ''"
                 [running]="runningSteps()"
+                [jobs]="codingJobs()"
                 [fill]="true"
                 [todo]="tab() === 'todo'"
                 [areaList]="areaList()"
@@ -816,6 +817,8 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
   protected readonly runningSteps = signal<string[]>([]);
+  /** F-164-T05: the coding jobs, for the Workshop's "being worked on" markers. */
+  protected readonly codingJobs = signal<CodingJobSummary[]>([]);
   /** F-164-T31: the agent runway per project, read when the Workshop opens. */
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
@@ -1223,6 +1226,7 @@ export class LiveIndexCard implements OnInit {
     try {
       const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
       this.runningSteps.set([...runningStepIds(r.jobs)]);
+      this.codingJobs.set(r.jobs);
     } catch {
       /* No job list: nothing shows In progress. */
     }
