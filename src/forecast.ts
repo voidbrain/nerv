@@ -281,6 +281,27 @@ export function forecast(
   };
 }
 
+/** F-170-T17: the forecast's settings: one queue at the measured speed (or the stated assumption), then what is saved. */
+export function forecastSettings(speed: Speed, saved: Partial<ForecastSettings>): ForecastSettings {
+  return { queues: 1, hoursPerDay: speed.hoursPerDay ?? ASSUMED_HOURS_PER_DAY, ...saved };
+}
+
+/** F-170-T17: an owner's step's session: its day, and whether the owner kept it (otherwise the forecast proposes it). */
+export interface OwnerSession {
+  day: string;
+  kept: boolean;
+}
+
+/** F-170-T17: the one list Your turn and the calendar read: each owner's step with its session, by step id. */
+export function ownerSessions(
+  f: Forecast,
+  confirmed: Readonly<Record<string, string>> = {},
+): Map<string, OwnerSession> {
+  const out = new Map<string, OwnerSession>();
+  for (const s of f.sessions) for (const id of s.items) out.set(id, { day: s.day, kept: !!confirmed[id] });
+  return out;
+}
+
 /** A local calendar day as YYYY-MM-DD (the Gantt's day cells). */
 export function isoDay(t: number): string {
   const d = new Date(t);

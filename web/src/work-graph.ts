@@ -65,6 +65,7 @@ import {
   positionsAfterPrioritise,
 } from '../../src/workshop-positions.ts';
 import { PositionsDraft } from './positions-draft.ts';
+import { ForecastStore } from './forecast-store.ts';
 import {
   areaTokens,
   depStatus,
@@ -89,6 +90,7 @@ import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
+import { forecast, forecastSettings, measuredSpeed, ownerSessions, SESSION_HOUR } from '../../src/forecast.ts';
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -384,6 +386,27 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     <span class="wg-turn-why">{{ why }}</span>
                   }
                 </button>
+                @if (turnSessions().get(n.id); as s) {
+                  <span class="wg-turn-sess bx-cluster bx-gap-2" data-testid="wg-turn-session">
+                    <span>{{ s.kept ? t().wgTurnSession : t().wgTurnUnscheduled + ' · ' + t().wgTurnProposed }}</span>
+                    <time [attr.datetime]="s.day + 'T' + sessionTime" [title]="day(s.day).full + ' ' + sessionTime"
+                      ><span class="bx-sr-only">{{ day(s.day).full }} {{ sessionTime }}</span
+                      ><span aria-hidden="true">{{ day(s.day).short }} {{ sessionTime }}</span></time
+                    >
+                    @if (!s.kept) {
+                      <button type="button" class="wg-btn" data-testid="wg-turn-keep" (click)="keepSession(n.id, s.day)">
+                        {{ t().tlKeep }}<span class="bx-sr-only"> {{ n.stepId }}</span>
+                      </button>
+                    }
+                    <input
+                      type="date"
+                      class="wg-btn"
+                      [value]="s.day"
+                      [attr.aria-label]="t().wgTurnDayFor + ' ' + n.stepId"
+                      (change)="pickSession(n.id, $event)"
+                    />
+                  </span>
+                }
           </ng-template>
           <bx-disclosure
             data-testid="wg-turn-now"
@@ -1360,9 +1383,17 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-turn-cards > li {
       display: flex;
+      flex-direction: column;
+      gap: 4px;
       min-width: 0;
     }
+    /* F-170-T17: the step's session under its card: the words, the day and time, Keep and a day pick. */
+    .wg-turn-sess {
+      font-size: 12px;
+      color: var(--muted);
+    }
     .wg-turn-cards .wg-list-row {
+      flex: 1;
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
@@ -2795,6 +2826,25 @@ export class WorkGraphView {
     };
     return { waiting: draw(t.waiting.map((w) => w.node)), blocked: draw(t.blocked) };
   });
+  /**
+   * F-170-T17: each owner's step's session, from the same forecast and saved settings as the Timeline's calendar:
+   * keeping or moving one in either place shows in the other at once.
+   */
+  private readonly forecastStore = inject(ForecastStore);
+  private readonly forecastNow = Date.now();
+  protected readonly turnSessions = computed(() => {
+    const speed = measuredSpeed(this.graph().nodes, this.forecastNow);
+    const settings = forecastSettings(speed, this.forecastStore.saved());
+    return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
+  });
+  protected readonly sessionTime = `${String(SESSION_HOUR).padStart(2, '0')}:00`;
+  protected keepSession(id: string, day: string): void {
+    this.forecastStore.confirm([id], day);
+  }
+  protected pickSession(id: string, e: Event): void {
+    const day = (e.target as HTMLInputElement).value;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) this.forecastStore.confirm([id], day);
+  }
   /** The steps the Your turn graphs draw, by id. */
   protected readonly turnCards = computed(() => new Map(this.graph().nodes.map((n) => [n.id, n])));
   /** A Your turn card's last line: its kind and area, then why it waits (or that it is waited on). */
