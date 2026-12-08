@@ -51,5 +51,9 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1260
+    }
+  ]
 }

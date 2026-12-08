@@ -34,7 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1260
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],
