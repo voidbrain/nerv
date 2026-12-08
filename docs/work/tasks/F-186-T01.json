@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "F-186-T01",
+  "parent": "F-186",
+  "title": "Design: availability (days and evenings off, holidays, weekends), an emptied session, week and month view, for the owner to choose",
+  "goal": "Design: availability (days and evenings off, holidays, weekends), an emptied session, week and month view, for the owner to choose",
+  "status": "planned",
+  "acceptance": [
+    "F-186-T01 design (owner picks); then Bricks bx-calendar marks days off and shows weekday names and formatted dates (week) and small day squares (month); NERV stores availability, the forecast skips days off and keeps an emptied evening empty; Italian and English; axe; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": []
+}

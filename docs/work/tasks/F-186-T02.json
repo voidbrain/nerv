@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-186-T02",
+  "parent": "F-186",
+  "title": "NERV: days and evenings off stored and used by the forecast; an emptied evening stays empty",
+  "goal": "NERV: days and evenings off stored and used by the forecast; an emptied evening stays empty",
+  "status": "planned",
+  "acceptance": [
+    "Availability (days off, evenings off, holidays, the weekend rule the owner chose in F-186-T01) lives in NERV's SQLite with the kept sessions; the forecast places no owner session on an unavailable day; moving the only step out of an evening keeps it empty instead of refilling it; tests committed failing first",
+    "The calendar shows days off and holidays through 🧱 Bricks' bx-calendar marks (bricks:F-034-T01), with weekday names and formatted dates in the week view and small day squares in the month view; Italian and English; axe; phone width"
+  ],
+  "dependsOn": [
+    "F-186-T01",
+    "bricks:F-034-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": []
+}
