@@ -120,6 +120,10 @@ These start in 🧱 Bricks, and NERV wires the data:
 - **New: `bx-river`**. The zones, the now line, the queue columns, the future lanes (dashed for planned, dotted for unplanned) and the blocker band. It also draws the dependency lines for the selection, with the line routing of bx-work-graph-layout.
 - **Reused:** bx-tabs (queue tabs on a phone), bx-badge (status), bx-step-card (rows in the side panel), bx-alert (the blocker band's text).
 
+## The owner's choice
+
+2026-12-08, in chat: **layout A**, the vertical river (𖣂 NERV F-181-T04). Genes colour by area: the owner did not say, so the default stands; switching to category is cheap. The two components are 🧱 Bricks F-033-T01 (`bx-batch-band`) and F-033-T02 (`bx-river`), bricks#172; 𖣂 NERV F-181-T03 builds the page once they are released.
+
 ## After the choice
 
 - The owner chooses in 𖣂 NERV F-181-T04; F-181-T03 builds the chosen layout.
