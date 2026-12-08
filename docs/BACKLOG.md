@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 2 | 29 | 13 |
+| **This week** | 4 | 2 | 30 | 13 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 109 |
+| **Open** | 85 | 110 |
 | **Require Human 🧑** | 27 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 677.5 h agent + 25.5 h owner across 549 open steps of 85 features and 105 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 679 h agent + 25.5 h owner across 550 open steps of 85 features and 106 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1510,6 +1510,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
+
+</details>
+
+---
+### <a id="b-274"></a>[🐞 B-274](#top)
+
+**The pilot-table owner check cannot run: it names nerv models pilots, and the real command needs a pilot-to-pack map nobody gave**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | [F-155-T05](#f-155-t05) | 🤖 | — | — |
+
+💻 **→** Next: B-274-T01 — The pilot proposal runs with no arguments and the owner check names it (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: "Pilot table what?". F-155-T05 tells the owner to run `nerv models pilots`; that command does not exist. The proposal F-155-T02 built is `nerv models pilot-choice`, and it refuses to run without --map=pilot:pack pairs ("The mapping needs at least one pilot:pack pair"), which no step defines. So the owner step that F-185-T03 waits on cannot be done |
+| **Reproduce** | nerv models pilots: usage error; nerv models pilot-choice: "The mapping needs at least one pilot:pack pair (models pilot-choice --map=...)" |
+| **Check** | B-274-T01: a failing test first: nerv models pilot-choice with no arguments prints the proposal for every pilot, each from its own Gauntlet pack (the map lives in NERV with the pilots, not on the command line); F-155-T05's copy-paste names that command with its expected output; the table reads in plain words (pilot, what it does, the chosen model, pass rate, date) |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-274-t01"></a>B-274-T01 — The pilot proposal runs with no arguments and the owner check names it | — | 0 h | 1.5 h | Planned | — | [F-155-T05](#f-155-t05) | [PR #1285](https://github.com/voidbrain/nerv/pull/1285) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-274.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-274-T01: [PR #1285](https://github.com/voidbrain/nerv/pull/1285). — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
 
 </details>
 
@@ -5729,7 +5767,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h agent + 0.25 h owner | [F-154-T03](#f-154-t03) | [F-158-T01](#f-158-t01) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h agent + 0.25 h owner | [F-154-T03](#f-154-t03), [B-274-T01](#b-274-t01) | [F-158-T01](#f-158-t01) | 🤖 | — | — |
 
 💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
 
@@ -5745,7 +5783,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-155-t02"></a>F-155-T02 — Apply the table: pilots read their model from the chosen result | 1 h | 0 h | 1 h | Implemented; verification pending | [F-154-T03](#f-154-t03) | [F-155-T05](#f-155-t05), [F-158-T01](#f-158-t01) | models-and-pilots | 🤖 | — |
 | 🟢 Small | <a id="f-155-t04"></a>F-155-T04 — Italian cases per pilot and a re-run rule | 1 h | 0 h | 1 h | Implemented; verification pending | — | — | models-and-pilots | 🤖 | — |
-| 🟢 Small | <a id="f-155-t05"></a>F-155-T05 — Owner confirms the pilot table | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-155-T02](#f-155-t02) | — | models-and-pilots | ⏳ 🤔 | — |
+| 🟢 Small | <a id="f-155-t05"></a>F-155-T05 — Owner confirms the pilot table | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-274-T01](#b-274-t01), [F-155-T02](#f-155-t02) | — | models-and-pilots | ⏳ 🤔 | — |
 | 🟡 Medium | **Total** | 5 h | 0 h (0 of 5 steps recorded) | 2 h agent + 0.25 h owner | 2 of 5 completed | | | | | |
 
 <details><summary>Done steps (2)</summary>
