@@ -278,6 +278,16 @@ test(
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-pr"]').target`), '_blank');
         await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.equal(store.orderDrafts().get(), null);
+        // F-170-T04 (owner decision 3, 2026-12-07): the committed reorder saved the forecast as a baseline.
+        for (let i = 0; i < 100 && !store.baselines().list().length; i++)
+          await new Promise((done) => setTimeout(done, 100));
+        assert.deepEqual(
+          store
+            .baselines()
+            .list()
+            .map((b) => b.reason),
+          ['reorder'],
+        );
 
         // A move ahead of a prerequisite moves the prerequisite ahead too, and says why.
         const handle = 'nerv-sortable-list li[data-item-id="alpha:F-003"] .handle';
