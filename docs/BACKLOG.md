@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 2 | 30 | 13 |
+| **This week** | 4 | 2 | 31 | 13 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 110 |
+| **Open** | 85 | 111 |
 | **Require Human 🧑** | 27 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 679 h agent + 25.75 h owner across 551 open steps of 85 features and 106 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 681.5 h agent + 25.75 h owner across 553 open steps of 85 features and 107 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1505,7 +1505,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 54 h agent + 1.25 h owner | [F-174-T07](#f-174-t07) | [B-147-T01](#b-147-t01), [F-131-T02](#f-131-t02) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 55 h agent + 1.25 h owner | [F-174-T07](#f-174-t07) | [B-147-T01](#b-147-t01), [F-131-T02](#f-131-t02) | 🤖 | — | — |
 
 💻 **→** Next: F-130-T02 — Health section in Angular (Implemented; verification pending).
 
@@ -1531,13 +1531,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-130-t12"></a>F-130-T12 — Header chrome and demo mode | 3.5 h | 0 h | 3.5 h | Planned | — | [F-130-T13](#f-130-t13), [F-130-T16](#f-130-t16) | old-dashboard-migration | 🤖 | — |
 | 🟡 Medium | <a id="f-130-t17"></a>F-130-T17 — Reminders and inbox as workspace components | 2 h | 0 h | 2 h | Planned | — | [F-130-T13](#f-130-t13) | old-dashboard-migration | 🤖 | [PR #776](https://github.com/voidbrain/nerv/pull/776) |
 | 🟡 Medium | <a id="f-130-t20"></a>F-130-T20 — Swap the workspace panel, combobox and sortable list for their bricks components | 3 h | 0 h | 3 h | Planned | — | — | old-dashboard-migration | 🤖 | [PR #919](https://github.com/voidbrain/nerv/pull/919) recorded in; [PR #1005](https://github.com/voidbrain/nerv/pull/1005) waits on bricks:F-022 |
+| 🟢 Small | <a id="f-130-t23"></a>F-130-T23 — Swap nerv-draft-bar for bricks' bx-draft-bar | — | 0 h | 1 h | Planned | — | — | old-dashboard-migration | 🤖 | [PR #1284](https://github.com/voidbrain/nerv/pull/1284) recorded in |
 | 🟡 Medium | <a id="f-130-t07"></a>F-130-T07 — Sephirot sortie flow, MAGI and timeline | 4 h | 0 h | 4 h | Planned | [F-130-T06](#f-130-t06) | [B-147-T01](#b-147-t01), [F-130-T13](#f-130-t13) | old-dashboard-migration | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-130-t16"></a>F-130-T16 — Simple view: chat, essentials and a link to the full dashboard | 3 h | 0 h | 3 h | Planned | [F-130-T02](#f-130-t02), [F-130-T04](#f-130-t04), [F-130-T05](#f-130-t05), [F-130-T08](#f-130-t08), [F-130-T12](#f-130-t12) | [F-130-T13](#f-130-t13), [F-131-T02](#f-131-t02) | old-dashboard-migration | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-130-t19"></a>F-130-T19 — Chat surface cards from bricks' bx-surface; retire NERV's surface catalogue and renderer | 3 h | 0 h | 3 h | Planned | [F-130-T08](#f-130-t08) | [F-130-T13](#f-130-t13) | old-dashboard-migration | ⏳ 🤖 | [PR #802](https://github.com/voidbrain/nerv/pull/802) planning |
 | 🟡 Medium | <a id="f-130-t13"></a>F-130-T13 — Retire the old dashboard | 4 h | 0 h | 4 h | Planned | [F-130-T02](#f-130-t02), [F-130-T03](#f-130-t03), [F-130-T04](#f-130-t04), [F-130-T05](#f-130-t05), [F-130-T06](#f-130-t06), [F-130-T07](#f-130-t07), [F-130-T08](#f-130-t08), [F-130-T09](#f-130-t09), [F-130-T10](#f-130-t10), [F-130-T11](#f-130-t11), [F-130-T12](#f-130-t12), [F-130-T16](#f-130-t16), [F-130-T17](#f-130-t17), [F-130-T19](#f-130-t19) | [F-130-T14](#f-130-t14) | old-dashboard-migration | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-130-t14"></a>F-130-T14 — Owner: check the full dashboard and the simple view on the Mac and the installed phone app | 0 h | 0 h | 0 h agent + 1.25 h owner | Planned | [F-130-T13](#f-130-t13) | — | old-dashboard-migration | ⏳ 🧑‍🔧 | — |
 | 🟡 Medium | <a id="f-130-t22"></a>F-130-T22 — Home, Dashboard, Workshop and Coding fit the window: the page never scrolls, panels scroll inside | 3 h | 0 h | 3 h | Planned | [F-174-T07](#f-174-t07) | — | old-dashboard-migration | ⏳ 🤖 | [PR #1045](https://github.com/voidbrain/nerv/pull/1045) recorded |
-| 🟣 Very large | **Total** | 65.5 h | 6 h (3 of 22 steps recorded) | 54 h agent + 1.25 h owner | 4 of 22 completed | | | | | |
+| 🟣 Very large | **Total** | 65.5 h (22 of 23 steps) | 6 h (3 of 23 steps recorded) | 55 h agent + 1.25 h owner | 4 of 23 completed | | | | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -1557,7 +1558,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-130-T01: [PR #777](https://github.com/voidbrain/nerv/pull/777) · F-130-T02: [PR #1213](https://github.com/voidbrain/nerv/pull/1213) · F-130-T09: [PR #773](https://github.com/voidbrain/nerv/pull/773) · F-130-T15: [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #776](https://github.com/voidbrain/nerv/pull/776) · F-130-T17: [PR #776](https://github.com/voidbrain/nerv/pull/776) · F-130-T18: [PR #779](https://github.com/voidbrain/nerv/pull/779) planned in the reconciliation; [PR #919](https://github.com/voidbrain/nerv/pull/919) Angular 22.3.2, bricks 0.6.0, bx-stat · F-130-T19: [PR #802](https://github.com/voidbrain/nerv/pull/802) planning · F-130-T20: [PR #919](https://github.com/voidbrain/nerv/pull/919) recorded in; [PR #1005](https://github.com/voidbrain/nerv/pull/1005) waits on bricks:F-022 · F-130-T21: [PR #955](https://github.com/voidbrain/nerv/pull/955) planned in · F-130-T22: [PR #1045](https://github.com/voidbrain/nerv/pull/1045) recorded. [#919](https://github.com/voidbrain/nerv/pull/919) (F-130-T18, Angular 22.3 and bricks 0.6.0); [#802](https://github.com/voidbrain/nerv/pull/802) (F-130-T19, bricks surface cards); Owner request 2026-11-25; simple view kept by owner decision 2026-11-25 ([#772](https://github.com/voidbrain/nerv/pull/772)); FPV screens from FPVBuddy through MCP ([#773](https://github.com/voidbrain/nerv/pull/773)); prompted by [B-144](work/records/F-130.md#b-144); opened in [#770](https://github.com/voidbrain/nerv/pull/770); [#776](https://github.com/voidbrain/nerv/pull/776); [#777](https://github.com/voidbrain/nerv/pull/777); F-130-T18 in [#779](https://github.com/voidbrain/nerv/pull/779); [#783](https://github.com/voidbrain/nerv/pull/783); [#932](https://github.com/voidbrain/nerv/pull/932); [#1161](https://github.com/voidbrain/nerv/pull/1161) |
+| PR / evidence | Steps: F-130-T01: [PR #777](https://github.com/voidbrain/nerv/pull/777) · F-130-T02: [PR #1213](https://github.com/voidbrain/nerv/pull/1213) · F-130-T09: [PR #773](https://github.com/voidbrain/nerv/pull/773) · F-130-T15: [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #776](https://github.com/voidbrain/nerv/pull/776) · F-130-T17: [PR #776](https://github.com/voidbrain/nerv/pull/776) · F-130-T18: [PR #779](https://github.com/voidbrain/nerv/pull/779) planned in the reconciliation; [PR #919](https://github.com/voidbrain/nerv/pull/919) Angular 22.3.2, bricks 0.6.0, bx-stat · F-130-T19: [PR #802](https://github.com/voidbrain/nerv/pull/802) planning · F-130-T20: [PR #919](https://github.com/voidbrain/nerv/pull/919) recorded in; [PR #1005](https://github.com/voidbrain/nerv/pull/1005) waits on bricks:F-022 · F-130-T21: [PR #955](https://github.com/voidbrain/nerv/pull/955) planned in · F-130-T22: [PR #1045](https://github.com/voidbrain/nerv/pull/1045) recorded · F-130-T23: [PR #1284](https://github.com/voidbrain/nerv/pull/1284) recorded in. [#919](https://github.com/voidbrain/nerv/pull/919) (F-130-T18, Angular 22.3 and bricks 0.6.0); [#802](https://github.com/voidbrain/nerv/pull/802) (F-130-T19, bricks surface cards); Owner request 2026-11-25; simple view kept by owner decision 2026-11-25 ([#772](https://github.com/voidbrain/nerv/pull/772)); FPV screens from FPVBuddy through MCP ([#773](https://github.com/voidbrain/nerv/pull/773)); prompted by [B-144](work/records/F-130.md#b-144); opened in [#770](https://github.com/voidbrain/nerv/pull/770); [#776](https://github.com/voidbrain/nerv/pull/776); [#777](https://github.com/voidbrain/nerv/pull/777); F-130-T18 in [#779](https://github.com/voidbrain/nerv/pull/779); [#783](https://github.com/voidbrain/nerv/pull/783); [#932](https://github.com/voidbrain/nerv/pull/932); [#1161](https://github.com/voidbrain/nerv/pull/1161) |
 | Opened | 2026-11-25 |
 | Verification | — |
 | Reviewed | 2026-11-26 |
@@ -7106,6 +7107,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
+
+</details>
+
+---
+### <a id="b-275"></a>[🐞 B-275](#top)
+
+**NERV's harness manifest misses six template tools it keeps diverged copies of**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-275-T01 — List the six template tools in .harness.json and take the template's copies or record forks (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found by coordinator:F-013-T02 (domain map review, 2026-12-08). The harness ported six tools from NERV into its core (check-conflict-markers, check-pr-record, check-source-sizes, install-deps, lcov-summary, test-timing-reporter; core/.harness.json lists them as copied since v12.2.2). NERV is at 12.2.2 but its .harness.json does not list them, and its copies differ from the template's, so check:freshness never reports their drift and template fixes do not reach NERV. |
+| **Reproduce** | On main: grep for check-source-sizes in .harness.json finds nothing; diff tools/check-source-sizes.mjs against project-harness core/tools/check-source-sizes.mjs at v12.2.2 shows differences (the same for the other five). |
+| **Check** | Each of the six tools is listed in .harness.json as copied (the template's copy) or forked (with the reason NERV keeps its own); check:freshness reports their drift; npm test and CI pass. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-275-t01"></a>B-275-T01 — List the six template tools in .harness.json and take the template's copies or record forks | — | 0 h | 1.5 h | Planned | [PR #1284](https://github.com/voidbrain/nerv/pull/1284) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-275.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-275-T01: [PR #1284](https://github.com/voidbrain/nerv/pull/1284). — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
 
 </details>
 
