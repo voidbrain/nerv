@@ -53,6 +53,7 @@ import {
   type TreemapColour,
   type TreemapSize,
   type LayoutHead,
+  type LayoutRecap,
   type MatrixCols,
   type MatrixRows,
 } from './work-graph-layout.ts';
@@ -154,6 +155,18 @@ function readHideVerify(): boolean {
     return localStorage.getItem(VERIFY_KEY) === 'true';
   } catch {
     return false;
+  }
+}
+
+/** F-164-T06: the matrix columns and lanes folded into recaps, remembered on this device. */
+const FOLD_KEY = 'nerv.workshop.folded';
+function readFolded(): { cols: string[]; rows: string[] } {
+  try {
+    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? 'null') as { cols?: unknown; rows?: unknown } | null;
+    const list = (x: unknown) => (Array.isArray(x) ? x.filter((k): k is string => typeof k === 'string') : []);
+    return { cols: list(v?.cols), rows: list(v?.rows) };
+  } catch {
+    return { cols: [], rows: [] };
   }
 }
 
@@ -679,12 +692,24 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 @if (h.kind === 'row' || h.kind === 'col') {
                   <div
                     [class]="'wg-head wg-head-' + h.kind"
+                    [class.folded]="isFolded(h)"
                     [attr.data-testid]="'wg-head-' + h.kind"
+                    [attr.data-key]="h.key"
                     [style.left.px]="h.x"
                     [style.top.px]="h.y"
                     [style.width.px]="h.width"
                     [style.height.px]="h.height"
                   >
+                    @if (layoutChoice().kind === 'matrix') {
+                      <bx-icon-button
+                        size="sm"
+                        class="wg-fold"
+                        data-testid="wg-fold"
+                        [icon]="foldIcon(h)"
+                        [label]="(isFolded(h) ? t().wgUnfold : t().wgFold).replace('{name}', headText(h))"
+                        (pressed)="toggleFold(h)"
+                      />
+                    }
                     <span class="wg-head-text">
                       @if (headMark(h); as m) {
                         <span aria-hidden="true">{{ m }}</span>
@@ -733,6 +758,33 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     }
                   </button>
                 }
+              }
+              @for (r of layout().recaps; track r.row + ' ' + r.col) {
+                <button
+                  type="button"
+                  class="wg-fold-recap"
+                  data-testid="wg-recap"
+                  [attr.data-row]="r.row"
+                  [attr.data-col]="r.col"
+                  [style.left.px]="r.x"
+                  [style.top.px]="r.y"
+                  [style.width.px]="r.width"
+                  [style.height.px]="r.height"
+                  [attr.title]="foldRecapText(r)"
+                  (click)="unfold(r)"
+                >
+                  <span class="wg-sr">{{ t().wgRecapOpen }}</span>
+                  <span>{{ t().wgRecapSteps.replace('{n}', '' + r.steps) }}</span>
+                  @if (r.agentHours) {
+                    <span>{{ r.agentHours }} {{ t().wgHours }}</span>
+                  }
+                  @if (r.ownerHours) {
+                    <span>{{ t().wgRecapOwner.replace('{h}', '' + r.ownerHours) }}</span>
+                  }
+                  @if (r.ownerChecks) {
+                    <span>{{ t().wgRecapChecks.replace('{n}', '' + r.ownerChecks) }}</span>
+                  }
+                </button>
               }
               @for (p of layout().nodes; track p.node.id) {
                 @if (picking() && moveUsed() && p.node.state !== 'done') {
@@ -1557,6 +1609,45 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-node-box.wg-tm .wg-starts,
     .wg-node-box.wg-tm .wg-area-pos {
       display: none;
+    }
+    /* A folded matrix column or lane: its cells as recaps, its heading short. */
+    .wg-fold-recap {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      background: var(--panel2);
+      color: var(--text);
+      font: inherit;
+      font-size: 11px;
+      text-align: left;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .wg-fold-recap:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .wg-head.folded .wg-done-hidden {
+      display: none;
+    }
+    .wg-fold-recap > span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wg-head .wg-fold {
+      float: right;
+      pointer-events: auto;
+      --bx-text: var(--text);
+      --bx-border: var(--border);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-surface-raised: var(--panel2);
     }
     .wg-legend {
       display: flex;
@@ -2688,6 +2779,7 @@ export class WorkGraphView {
         new Set(this.running()),
         // the wrap's padding and border, and room for a vertical scroll bar that may appear once the cards are in
         (this.wrapWidth() - 28) / this.zoom(),
+        { cols: new Set(this.folded().cols), rows: new Set(this.folded().rows) },
       );
     if (c.kind === 'treemap')
       return layoutTreemap(
@@ -2703,6 +2795,43 @@ export class WorkGraphView {
   protected readonly lines = signal(readLines());
   /** F-164-T59: hide the steps that only wait for verification; shown by default, remembered on this device. */
   protected readonly hideVerify = signal(readHideVerify());
+  /** F-164-T06: the matrix columns and lanes folded into recaps. */
+  protected readonly folded = signal(readFolded());
+  protected isFolded(h: { kind: string; key: string }): boolean {
+    const f = this.folded();
+    return h.kind === 'col' ? f.cols.includes(h.key) : h.kind === 'row' && f.rows.includes(h.key);
+  }
+  protected foldIcon(h: {
+    kind: string;
+    key: string;
+  }): 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevron-down' {
+    if (h.kind === 'col') return this.isFolded(h) ? 'chevron-right' : 'chevron-left';
+    return this.isFolded(h) ? 'chevron-down' : 'chevron-up';
+  }
+  protected toggleFold(h: { kind: string; key: string }): void {
+    const side = h.kind === 'col' ? 'cols' : 'rows';
+    this.folded.update((f) => ({
+      ...f,
+      [side]: f[side].includes(h.key) ? f[side].filter((k) => k !== h.key) : [...f[side], h.key],
+    }));
+    try {
+      localStorage.setItem(FOLD_KEY, JSON.stringify(this.folded()));
+    } catch {
+      // storage unavailable: the fold still works for this visit
+    }
+  }
+  /** A recap opens what it folds: its lane when the lane is folded, else its column. */
+  protected unfold(r: LayoutRecap): void {
+    this.toggleFold(this.folded().rows.includes(r.row) ? { kind: 'row', key: r.row } : { kind: 'col', key: r.col });
+  }
+  protected foldRecapText(r: LayoutRecap): string {
+    const t = this.t();
+    const parts = [t.wgRecapSteps.replace('{n}', '' + r.steps)];
+    if (r.agentHours) parts.push(`${r.agentHours} ${t.wgHours}`);
+    if (r.ownerHours) parts.push(t.wgRecapOwner.replace('{h}', '' + r.ownerHours));
+    if (r.ownerChecks) parts.push(t.wgRecapChecks.replace('{n}', '' + r.ownerChecks));
+    return parts.join(' · ');
+  }
   protected toggleHideVerify(): void {
     this.hideVerify.update((v) => !v);
     try {
