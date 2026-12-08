@@ -104,6 +104,9 @@ test(
             .join(),
           'Bere latte',
         );
+        // B-266: the dashboard's clock ticks once a second and writes its date through dates.js; a test that ends
+        // before the first tick never ran it. Wait past it, so a page without dates.js fails every time.
+        await new Promise((d) => setTimeout(d, 1500));
         assert.deepEqual(errors, []);
       });
     } finally {

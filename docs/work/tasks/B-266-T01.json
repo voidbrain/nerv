@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "B-266-T01",
+  "parent": "B-266",
+  "title": "Serve the built dashboard in push-opened.browser.mjs",
+  "goal": "Serve the built dashboard in push-opened.browser.mjs",
+  "status": "planned",
+  "acceptance": [
+    "B-266-T01: the wait committed first and failing; the test serves the built dashboard (dist/web/browser, after npm run build) like the other browser tests; it passes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 0.5
+  },
+  "prs": []
+}
