@@ -4,7 +4,7 @@
   "parent": "F-184",
   "title": "docs/entities.json names each thing's file and the names that define it; check:conventions holds them",
   "goal": "A new page reuses the shared module instead of a copy, checked by the harness check instead of one of NERV's own",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-07 (Claude): this step and project-harness:F-130-T02 were the same check in two repositories, found by the new overlap rule. The harness owns the check (project-harness#421: check:conventions reads docs/entities.json `file` and `names` and reports each other declaration of a listed name); this step fills NERV's registry instead of building a second check, after NERV adopts the release that carries it (F-184-T12)",
     "Each entity with a module in docs/entities.json gets `file` (the owning source file) and `names` (its defining identifiers and the known copies, e.g. owner-step: isOwnersStep, isOwner); entities whose module comes later (step-card, step-state, draft, queue-batch) get them when F-184-T05, F-184-T07 and bricks:F-031 land",
@@ -44,6 +44,9 @@
     },
     {
       "pr": 1240
+    },
+    {
+      "pr": 1252
     }
   ],
   "areas": [

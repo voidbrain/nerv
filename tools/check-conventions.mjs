@@ -180,6 +180,13 @@ if (existsSync(registry)) {
     problems.push('docs/entities.json must hold an entities list of objects');
   else {
     const IDENT = /^[A-Za-z_$][\w$]*$/;
+    // B-143: `import { type X }` and `export { type X } from` name X, they do not define it; their lists are blanked
+    // (line breaks kept, so reported lines stay right).
+    const specifiersBlanked = (code) =>
+      code.replace(
+        /\b(?:import|export)\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{[^}]*\}\s*from\s*['"][^'"]*['"]/g,
+        (m) => m.replace(/[^\n]/g, ' '),
+      );
     for (const e of entities) {
       if (e.file === undefined && e.names === undefined) continue;
       const own = typeof e.file === 'string' ? join(root, e.file) : null;
@@ -201,7 +208,7 @@ if (existsSync(registry)) {
         'g',
       );
       for (const file of app.filter((f) => f !== own && /\.(ts|mjs)$/.test(f)))
-        for (const m of text[file].matchAll(defines))
+        for (const m of specifiersBlanked(text[file]).matchAll(defines))
           report(
             file,
             m.index,
