@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "B-277-T01",
+  "parent": "B-277",
+  "title": "The Workshop page test waits for the dashboard status line",
+  "goal": "The Workshop page test waits for the dashboard status line",
+  "status": "planned",
+  "acceptance": [
+    "B-277-T01: a failing test first that delays the dashboard's status read (or makes the fixture snapshot older than the test's clock assumes) and shows the miss; the test waits for the status line instead of reading the card once, and its expected age does not depend on how long the run took"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": []
+}
