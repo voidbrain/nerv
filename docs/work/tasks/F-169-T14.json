@@ -39,6 +39,10 @@
   "prs": [
     {
       "pr": 1227
+    },
+    {
+      "pr": 1282,
+      "note": "wait recorded"
     }
   ],
   "resources": [
