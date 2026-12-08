@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-166-T27",
+  "parent": "F-166",
+  "title": "NERV's coding jobs record their token counts in the work-usage store",
+  "goal": "Tokens per session has numbers for jobs NERV runs",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-08 in chat (\"2a\"): NERV records the token counts of the agent jobs it runs itself (the EVA runner sees the usage when a job ends), not the Harness launch import",
+    "A failing test first: a finished coding job run by NERV writes its input and output token counts to the work-usage store in the shape F-166-T21 reads (privately: never in git, never sent); a job whose agent reports no usage records nothing rather than a zero",
+    "Projects compared then shows Tokens per session for those jobs (checked by F-166-T22)"
+  ],
+  "dependsOn": [
+    "F-166-T21"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": []
+}
