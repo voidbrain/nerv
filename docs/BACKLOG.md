@@ -7050,7 +7050,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
 | — | <a id="f-180-t02"></a>F-180-T02 — Owner decision: yes or no on each proposed review | 0 h | 0 h | Completed | [PR #1212](https://github.com/voidbrain/nerv/pull/1212) owner decision recorded |
-| — | <a id="f-180-t03"></a>F-180-T03 — Build Suitable models periodic review and publish permanent periodic procedures reference | 1.5 h | 0 h | Completed | [PR #1231](https://github.com/voidbrain/nerv/pull/1231) implemented; [PR #1243](https://github.com/voidbrain/nerv/pull/1243) closed; [PR #1256](https://github.com/voidbrain/nerv/pull/1256) |
+| — | <a id="f-180-t03"></a>F-180-T03 — Build Suitable models periodic review and publish permanent periodic procedures reference | 1.5 h | 0 h | Completed | [PR #1231](https://github.com/voidbrain/nerv/pull/1231) implemented; [PR #1243](https://github.com/voidbrain/nerv/pull/1243) closed; [PR #1256](https://github.com/voidbrain/nerv/pull/1256); [PR #1270](https://github.com/voidbrain/nerv/pull/1270) |
 
 </details>
 
@@ -7061,7 +7061,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-180-T02: [PR #1212](https://github.com/voidbrain/nerv/pull/1212) owner decision recorded · F-180-T03: [PR #1231](https://github.com/voidbrain/nerv/pull/1231) implemented; [PR #1243](https://github.com/voidbrain/nerv/pull/1243) closed; [PR #1256](https://github.com/voidbrain/nerv/pull/1256). Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1154](https://github.com/voidbrain/nerv/pull/1154); [#1212](https://github.com/voidbrain/nerv/pull/1212); [#1231](https://github.com/voidbrain/nerv/pull/1231) |
+| PR / evidence | Steps: F-180-T02: [PR #1212](https://github.com/voidbrain/nerv/pull/1212) owner decision recorded · F-180-T03: [PR #1231](https://github.com/voidbrain/nerv/pull/1231) implemented; [PR #1243](https://github.com/voidbrain/nerv/pull/1243) closed; [PR #1256](https://github.com/voidbrain/nerv/pull/1256); [PR #1270](https://github.com/voidbrain/nerv/pull/1270). Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1154](https://github.com/voidbrain/nerv/pull/1154); [#1212](https://github.com/voidbrain/nerv/pull/1212); [#1231](https://github.com/voidbrain/nerv/pull/1231) |
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
