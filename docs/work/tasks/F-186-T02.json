@@ -8,7 +8,8 @@
   "acceptance": [
     "Availability (days off, evenings off, holidays, the weekend rule the owner chose in F-186-T01) lives in NERV's SQLite with the kept sessions; the forecast places no owner session on an unavailable day; moving the only step out of an evening keeps it empty instead of refilling it; tests committed failing first",
     "The calendar shows days off and holidays through 🧱 Bricks' bx-calendar marks (bricks:F-034-T01) and small day squares in the month view; Italian and English; axe; phone width",
-    "Not this step: weekday names and dates in the week view are F-170-T10 (via bricks:B-010); kept sessions in the service's store are F-170-T10 and F-170-T17"
+    "Not this step: weekday names and dates in the week view are F-170-T10 (via bricks:B-010); kept sessions in the service's store are F-170-T10 and F-170-T17",
+    "Builds the owner's choice in F-186-T01: (1) time off both ways: tap a day or evening on the calendar, and a weekly pattern; (2) holidays are not off by default: only the days the owner marks are off, but Italian public holidays are shown on the calendar; (3) weekends have sessions like weekdays; (4) a step moved out of tonight leaves tonight empty, filled only when the owner adds something back; Owner added in chat: \"(and let edit so i can mark days as holydays)\": the owner can mark any day as a holiday on the calendar, and unmark one"
   ],
   "dependsOn": [
     "F-186-T01",

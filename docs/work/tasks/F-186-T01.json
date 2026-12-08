@@ -4,10 +4,11 @@
   "parent": "F-186",
   "title": "Design: availability (days and evenings off, holidays, weekends), an emptied session, week and month view, for the owner to choose",
   "goal": "Design: availability (days and evenings off, holidays, weekends), an emptied session, week and month view, for the owner to choose",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "F-186-T01 design (owner picks); then Bricks bx-calendar marks days off and shows weekday names and formatted dates (week) and small day squares (month); NERV stores availability, the forecast skips days off and keeps an emptied evening empty; Italian and English; axe; phone width",
-    "Already planned elsewhere, so not designed here: weekday names in the week view (F-170-T10, bricks:B-010), copy-paste per session and night moves (F-170-T10), Your turn sessions (F-170-T17)"
+    "Already planned elsewhere, so not designed here: weekday names in the week view (F-170-T10, bricks:B-010), copy-paste per session and night moves (F-170-T10), Your turn sessions (F-170-T17)",
+    "Owner 2026-12-08 in chat (\"1 a / 2 b but visualizze Italian public holidays / 3 a / 4 a\"): (1) time off both ways: tap a day or evening on the calendar, and a weekly pattern; (2) holidays are not off by default: only the days the owner marks are off, but Italian public holidays are shown on the calendar; (3) weekends have sessions like weekdays; (4) a step moved out of tonight leaves tonight empty, filled only when the owner adds something back. Closed 2026-12-08: the owner chose; no design document needed beyond this; Owner added in chat: \"(and let edit so i can mark days as holydays)\": the owner can mark any day as a holiday on the calendar, and unmark one"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
     "reviewed": "2026-12-08",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
