@@ -685,7 +685,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-004-t11"></a>F-004-T11 — Register bricks' input surfaces: choice, order, proposal, owner check, form | 3 h | 0 h | 3 h | Planned | — | [F-175-T01](#f-175-t01), [F-175-T02](#f-175-t02) | workshop-and-planning | 🤖 | [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded |
+| 🟡 Medium | <a id="f-004-t11"></a>F-004-T11 — Register bricks' input surfaces: choice, order, proposal, owner check, form | 3 h | 0 h | 3 h | Planned | — | [F-175-T01](#f-175-t01), [F-175-T02](#f-175-t02) | workshop-and-planning | 🤖 | [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded; [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded |
 | 🟢 Small | <a id="f-004-t10"></a>F-004-T10 — Owner check: push first, Telegram as fallback on the phone | — | 0 h | 0 h agent + 0.75 h owner | Planned | [B-170-T06](#b-170-t06) | [F-122-T02](#f-122-t02) | old-dashboard-migration | ⏳ 🧑‍🔧 | — |
 | 🟡 Medium | **Total** | 19 h (9 of 11 steps) | 4.5 h (6 of 11 steps recorded) | 3 h agent + 0.75 h owner | 9 of 11 completed | | | | | |
 
@@ -712,7 +712,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-004-T08: [PR #729](https://github.com/voidbrain/nerv/pull/729) · F-004-T09: [PR #760](https://github.com/voidbrain/nerv/pull/760) · F-004-T11: [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded. F-004-T09 [PR #760](https://github.com/voidbrain/nerv/pull/760) push first, Telegram as fallback (test/push-first.test.ts); F-004-T08 [PR #729](https://github.com/voidbrain/nerv/pull/729) dashboard push (test/evaluation.browser.mjs); Reconcile: [PR #304](https://github.com/voidbrain/nerv/pull/304). [PR #303](https://github.com/voidbrain/nerv/pull/303) F-004-T05 web push (test/push.test.ts, test/angular.browser.mjs); [PR #300](https://github.com/voidbrain/nerv/pull/300) F-004-T04 GenUI renderer (test/protocol.test.ts, test/surface-dom.test.mjs, test/angular.browser.mjs); [PR #299](https://github.com/voidbrain/nerv/pull/299) F-004-T03 doctor view (test/angular.browser.mjs); [PR #298](https://github.com/voidbrain/nerv/pull/298) F-004-T02 reminder CRUD (test/angular.browser.mjs); Reconcile: [PR #288](https://github.com/voidbrain/nerv/pull/288). [PR #286](https://github.com/voidbrain/nerv/pull/286) F-004-T01 PWA shell, CI [43168006619](https://github.com/voidbrain/nerv/actions/runs/43168006619) (attempt 1 validate failed on B-050, attempt 2 green) (test/pwa.browser.mjs, test/pwa.test.mjs); [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #157](https://github.com/voidbrain/nerv/pull/157) scoped browser acceptance and fixes; Foundation CI #1 green; PR #1 merged; CI run 41254646946 green; scoped audit and local checks; [#736](https://github.com/voidbrain/nerv/pull/736); [#783](https://github.com/voidbrain/nerv/pull/783); [#1174](https://github.com/voidbrain/nerv/pull/1174); [#1203](https://github.com/voidbrain/nerv/pull/1203) |
+| PR / evidence | Steps: F-004-T08: [PR #729](https://github.com/voidbrain/nerv/pull/729) · F-004-T09: [PR #760](https://github.com/voidbrain/nerv/pull/760) · F-004-T11: [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded; [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded. F-004-T09 [PR #760](https://github.com/voidbrain/nerv/pull/760) push first, Telegram as fallback (test/push-first.test.ts); F-004-T08 [PR #729](https://github.com/voidbrain/nerv/pull/729) dashboard push (test/evaluation.browser.mjs); Reconcile: [PR #304](https://github.com/voidbrain/nerv/pull/304). [PR #303](https://github.com/voidbrain/nerv/pull/303) F-004-T05 web push (test/push.test.ts, test/angular.browser.mjs); [PR #300](https://github.com/voidbrain/nerv/pull/300) F-004-T04 GenUI renderer (test/protocol.test.ts, test/surface-dom.test.mjs, test/angular.browser.mjs); [PR #299](https://github.com/voidbrain/nerv/pull/299) F-004-T03 doctor view (test/angular.browser.mjs); [PR #298](https://github.com/voidbrain/nerv/pull/298) F-004-T02 reminder CRUD (test/angular.browser.mjs); Reconcile: [PR #288](https://github.com/voidbrain/nerv/pull/288). [PR #286](https://github.com/voidbrain/nerv/pull/286) F-004-T01 PWA shell, CI [43168006619](https://github.com/voidbrain/nerv/actions/runs/43168006619) (attempt 1 validate failed on B-050, attempt 2 green) (test/pwa.browser.mjs, test/pwa.test.mjs); [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #157](https://github.com/voidbrain/nerv/pull/157) scoped browser acceptance and fixes; Foundation CI #1 green; PR #1 merged; CI run 41254646946 green; scoped audit and local checks; [#736](https://github.com/voidbrain/nerv/pull/736); [#783](https://github.com/voidbrain/nerv/pull/783); [#1174](https://github.com/voidbrain/nerv/pull/1174); [#1203](https://github.com/voidbrain/nerv/pull/1203); [#1282](https://github.com/voidbrain/nerv/pull/1282) |
 | Opened | 2026-11-01 |
 | Verification | Browser/accessibility 2026-11-12 (F-004-T01, F-004-T02, F-004-T03, F-004-T04, F-004-T05): test/pwa.browser.mjs, test/pwa.test.mjs, test/push.test.ts, and test/angular.browser.mjs passed with AXE checks; GenUI registered component renderer and Web Push subscription/delivery verified in PR #303 CI (run 43226982598). Browser/accessibility 2026-11-24 (F-004-T08): `test/evaluation.browser.mjs` dashboard push join on the production build, CI [run 45502275722](https://github.com/voidbrain/nerv/actions/runs/45502275722) (PR #729). Phone install and a received push: Real-device 2026-11-25, the owner's iPhone showed a push once Apple returned 201 ([B-134](work/records/F-004.md#b-134)); completing a reminder from the app pending (F-004-T10). Unit/integration pending: test/push-first.test.ts on CI for [PR #760](https://github.com/voidbrain/nerv/pull/760) (F-004-T09); phone check pending (F-004-T10). |
 | Reviewed | 2026-11-26 |
@@ -992,13 +992,149 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-274"></a>[🐞 B-274](#top)
+
+**The pilot-table owner check cannot run: it names nerv models pilots, and the real command needs a pilot-to-pack map nobody gave**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | [F-155-T05](#f-155-t05) | 🤖 | — | — |
+
+💻 **→** Next: B-274-T01 — The pilot proposal runs with no arguments and the owner check names it (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: "Pilot table what?". F-155-T05 tells the owner to run `nerv models pilots`; that command does not exist. The proposal F-155-T02 built is `nerv models pilot-choice`, and it refuses to run without --map=pilot:pack pairs ("The mapping needs at least one pilot:pack pair"), which no step defines. So the owner step that F-185-T03 waits on cannot be done |
+| **Reproduce** | nerv models pilots: usage error; nerv models pilot-choice: "The mapping needs at least one pilot:pack pair (models pilot-choice --map=...)" |
+| **Check** | B-274-T01: a failing test first: nerv models pilot-choice with no arguments prints the proposal for every pilot, each from its own Gauntlet pack (the map lives in NERV with the pilots, not on the command line); F-155-T05's copy-paste names that command with its expected output; the table reads in plain words (pilot, what it does, the chosen model, pass rate, date) |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-274-t01"></a>B-274-T01 — The pilot proposal runs with no arguments and the owner check names it | — | 0 h | 1.5 h | Planned | — | [F-155-T05](#f-155-t05) | [PR #1285](https://github.com/voidbrain/nerv/pull/1285) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-274.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-274-T01: [PR #1285](https://github.com/voidbrain/nerv/pull/1285). — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+### <a id="f-154"></a>[✨ F-154](#top)
+
+**Per-role routes and models: Misato and the Consultant on local or cloud, each with its own model**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01) | 🤖 | — | — |
+
+💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-11-27 ("yep"), to be built after the 12b/26b night evaluations ([F-126-T06](work/records/F-126.md), [F-126-T07](work/records/F-126.md)). Today only Misato may use cloud (`roles.misato.route`), the Consultant is local-only by design (`roles.consultant` has a model, no route), one `models.cloud.model` (default claude-opus-5-5) serves all, and there is no automatic fallback. Wanted: each role (Misato, Consultant) local or cloud with its own model: a local Ollama model, or a cloud Claude model chosen among Haiku 5.5, Sonnet 5.5 and Opus 5.5. Casper stays local always (it sees the action arguments); that rule is kept and tested. Owner addition 2026-11-27: each route also carries its model parameters ([F-154-T05](work/records/F-154.md)): for cloud Claude models the effort level (low, medium, high, xhigh, max; defaults Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high), no temperature or top_p because current Claude models no longer accept them; for local Ollama models thinking on or off, reply cap (num_predict), context size and temperature where the model honours it; defaults from the Gauntlet nights (F-126-T06, F-126-T07), each parameter with its reason. |
+| **Reproduce** | `nerv models` shows one cloud model for every role; `nerv models set consultant MODEL` accepts only a local model; a role cannot be cloud with its own model. |
+| **Check** | Roles accept route and model per role for Misato and Consultant; the three cloud models are selectable by name; Casper refuses a cloud route with a clear error; the Consultant on cloud sends only what its stated rule allows (F-154-T02 names it, F-156 enforces it); no silent fallback between routes; Italian consultant cases pass on the chosen routes; each parameter has a recorded reason and an evidence-based default, and a cloud route refuses temperature and top_p; tests came first. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-154-t03"></a>F-154-T03 — Choose roles and cloud models from the CLI and the dashboard picker | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01) | models-and-pilots | — |
+| 🟢 Small | <a id="f-154-t04"></a>F-154-T04 — Italian cases for the Consultant and cloud-routed chat | 1 h | 0 h | 1 h | Implemented; verification pending | — | — | models-and-pilots | — |
+| 🟢 Small | **Total** | 6 h | 0 h (0 of 5 steps recorded) | 1 h | 3 of 5 completed | | | | |
+
+<details><summary>Done steps (3)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-154-t01"></a>F-154-T01 — Test first: roles take a route and a model each; Casper stays local | 1.25 h | 0 h | Completed | [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green |
+| — | <a id="f-154-t02"></a>F-154-T02 — Resolve each role to its own route at run time; state what the Consultant may send | 1.5 h | 0 h | Completed | — |
+| — | <a id="f-154-t05"></a>F-154-T05 — Per-route model parameters, each with its reason and an evidence-based default | 1.25 h | 0 h | Completed | — |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-154.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-154-T01: [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green. Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) ; T01/T02/T03/T05: [#916](https://github.com/voidbrain/nerv/pull/916); [#922](https://github.com/voidbrain/nerv/pull/922); [#1184](https://github.com/voidbrain/nerv/pull/1184) |
+| Opened | 2026-11-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="f-155"></a>[✨ F-155](#top)
+
+**Per-pilot model choice from evidence: the cheapest model that passes the pilot's own tests**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h agent + 0.25 h owner | [F-154-T03](#f-154-t03), [B-274-T01](#b-274-t01) | [F-158-T01](#f-158-t01), [F-185-T03](#f-185-t03) | 🤖 | — | — |
+
+💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-11-27 ("yep"). Each pilot (domain specialist) should use the cheapest model whose Gauntlet results pass for its domain, from the ledger and night runs: for example reminders on local gemma4:12b, coding on local qwen3-coder:30b, hard planning on cloud Sonnet 5.5 only if the local models fail their tests. Optional: Misato falls back to cloud only when the local answer fails; "fails" must be measurable, not a feeling. Depends on [F-154](work/records/F-154.md) for per-role routes, and on the 12b and 26b night evidence ([F-126-T07](work/records/F-126.md)). |
+| **Reproduce** | One main model serves every pilot; the Gauntlet ledger has per-pack results but nothing turns them into a per-pilot choice. |
+| **Check** | A pure function in src/ picks, per pilot, the cheapest route and model (local before cloud, smaller before larger, then price) whose ledger result passes that pilot's pack at the owner's threshold, and says why; the owner confirms the table; a fallback to cloud happens only on a measurable failure and only for Misato; tests came first; Italian cases included. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-155-t02"></a>F-155-T02 — Apply the table: pilots read their model from the chosen result | 1 h | 0 h | 1 h | Implemented; verification pending | [F-154-T03](#f-154-t03) | [F-155-T05](#f-155-t05), [F-158-T01](#f-158-t01) | models-and-pilots | 🤖 | — |
+| 🟢 Small | <a id="f-155-t04"></a>F-155-T04 — Italian cases per pilot and a re-run rule | 1 h | 0 h | 1 h | Implemented; verification pending | — | — | models-and-pilots | 🤖 | — |
+| 🟢 Small | <a id="f-155-t05"></a>F-155-T05 — Owner confirms the pilot table | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-274-T01](#b-274-t01), [F-155-T02](#f-155-t02) | [F-185-T03](#f-185-t03) | models-and-pilots | ⏳ 🤔 | — |
+| 🟡 Medium | **Total** | 5 h | 0 h (0 of 5 steps recorded) | 2 h agent + 0.25 h owner | 2 of 5 completed | | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-155-t01"></a>F-155-T01 — Test first: pick the cheapest passing model per pilot from the ledger | 1.5 h | 0 h | Completed | [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green |
+| — | <a id="f-155-t03"></a>F-155-T03 — Define "fails" and add the optional Misato fallback to cloud | 1.5 h | 0 h | Completed | — |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-155.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-155-T01: [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green. Plan: [#882](https://github.com/voidbrain/nerv/pull/882); [#923](https://github.com/voidbrain/nerv/pull/923); [#926](https://github.com/voidbrain/nerv/pull/926); [#927](https://github.com/voidbrain/nerv/pull/927); [#1184](https://github.com/voidbrain/nerv/pull/1184) |
+| Opened | 2026-11-27 |
+| Verification | Pending |
+| Reviewed | 2026-11-27 |
+
+</details>
+
+---
 ### <a id="f-185"></a>[✨ F-185](#top)
 
 **Queues run themselves: state, order file, assignment, agents, batch sweeps and views**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 21.5 h | [F-164-T12](#f-164-t12), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | ⏳ | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 21.5 h | [F-164-T12](#f-164-t12), [F-155-T05](#f-155-t05), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | ⏳ | — | — |
 
 💻 **→** Next: F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) (Planned).
 
@@ -1014,7 +1150,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-185-t01"></a>F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12) | [F-185-T02](#f-185-t02), [F-185-T04](#f-185-t04), [F-185-T05](#f-185-t05), [F-185-T07](#f-185-t07), [F-185-T09](#f-185-t09) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t02"></a>F-185-T02 — Queue membership and Parked in the coordinator's order file, through the reorder draft and PR | — | 0 h | 2 h | Planned | [F-164-T12](#f-164-t12), [F-185-T01](#f-185-t01), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
-| 🟡 Medium | <a id="f-185-t03"></a>F-185-T03 — Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12) | — | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
+| 🟡 Medium | <a id="f-185-t03"></a>F-185-T03 — Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12), [F-155-T05](#f-155-t05) | — | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded |
 | 🟡 Medium | <a id="f-185-t04"></a>F-185-T04 — The number of queues starts and stops agents | — | 0 h | 4 h | Planned | [F-185-T01](#f-185-t01) | [F-164-T92](#f-164-t92) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t05"></a>F-185-T05 — Each batch ends with a closing sweep and a short report; the next batch is generated at once | — | 0 h | 3 h | Planned | [F-185-T01](#f-185-t01) | [F-185-T07](#f-185-t07) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t06"></a>F-185-T06 — Every view shows and filters by queue | — | 0 h | 4 h | Planned | [F-164-T12](#f-164-t12) | [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
@@ -1029,7 +1165,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-185-T01: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T02: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T03: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T04: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T05: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T06: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T07: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T09: [PR #1283](https://github.com/voidbrain/nerv/pull/1283). — |
+| PR / evidence | Steps: F-185-T01: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T02: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T03: [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded · F-185-T04: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T05: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T06: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T07: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T09: [PR #1283](https://github.com/voidbrain/nerv/pull/1283). [#1282](https://github.com/voidbrain/nerv/pull/1282) |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
@@ -1510,44 +1646,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
-
-</details>
-
----
-### <a id="b-274"></a>[🐞 B-274](#top)
-
-**The pilot-table owner check cannot run: it names nerv models pilots, and the real command needs a pilot-to-pack map nobody gave**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | [F-155-T05](#f-155-t05) | 🤖 | — | — |
-
-💻 **→** Next: B-274-T01 — The pilot proposal runs with no arguments and the owner check names it (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-08 in chat: "Pilot table what?". F-155-T05 tells the owner to run `nerv models pilots`; that command does not exist. The proposal F-155-T02 built is `nerv models pilot-choice`, and it refuses to run without --map=pilot:pack pairs ("The mapping needs at least one pilot:pack pair"), which no step defines. So the owner step that F-185-T03 waits on cannot be done |
-| **Reproduce** | nerv models pilots: usage error; nerv models pilot-choice: "The mapping needs at least one pilot:pack pair (models pilot-choice --map=...)" |
-| **Check** | B-274-T01: a failing test first: nerv models pilot-choice with no arguments prints the proposal for every pilot, each from its own Gauntlet pack (the map lives in NERV with the pilots, not on the command line); F-155-T05's copy-paste names that command with its expected output; the table reads in plain words (pilot, what it does, the chosen model, pass rate, date) |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
-|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-274-t01"></a>B-274-T01 — The pilot proposal runs with no arguments and the owner check names it | — | 0 h | 1.5 h | Planned | — | [F-155-T05](#f-155-t05) | [PR #1285](https://github.com/voidbrain/nerv/pull/1285) |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-274.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-274-T01: [PR #1285](https://github.com/voidbrain/nerv/pull/1285). — |
-| Opened | 2026-12-08 |
-| Verification | Pending |
-| Reviewed | 2026-12-08 |
 
 </details>
 
@@ -5587,55 +5685,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-154"></a>[✨ F-154](#top)
-
-**Per-role routes and models: Misato and the Consultant on local or cloud, each with its own model**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01) | 🤖 | — | — |
-
-💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
-
-| | |
-|---|---|
-| **Issue** | Owner decision 2026-11-27 ("yep"), to be built after the 12b/26b night evaluations ([F-126-T06](work/records/F-126.md), [F-126-T07](work/records/F-126.md)). Today only Misato may use cloud (`roles.misato.route`), the Consultant is local-only by design (`roles.consultant` has a model, no route), one `models.cloud.model` (default claude-opus-5-5) serves all, and there is no automatic fallback. Wanted: each role (Misato, Consultant) local or cloud with its own model: a local Ollama model, or a cloud Claude model chosen among Haiku 5.5, Sonnet 5.5 and Opus 5.5. Casper stays local always (it sees the action arguments); that rule is kept and tested. Owner addition 2026-11-27: each route also carries its model parameters ([F-154-T05](work/records/F-154.md)): for cloud Claude models the effort level (low, medium, high, xhigh, max; defaults Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high), no temperature or top_p because current Claude models no longer accept them; for local Ollama models thinking on or off, reply cap (num_predict), context size and temperature where the model honours it; defaults from the Gauntlet nights (F-126-T06, F-126-T07), each parameter with its reason. |
-| **Reproduce** | `nerv models` shows one cloud model for every role; `nerv models set consultant MODEL` accepts only a local model; a role cannot be cloud with its own model. |
-| **Check** | Roles accept route and model per role for Misato and Consultant; the three cloud models are selectable by name; Casper refuses a cloud route with a clear error; the Consultant on cloud sends only what its stated rule allows (F-154-T02 names it, F-156 enforces it); no silent fallback between routes; Italian consultant cases pass on the chosen routes; each parameter has a recorded reason and an evidence-based default, and a cloud route refuses temperature and top_p; tests came first. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-154-t03"></a>F-154-T03 — Choose roles and cloud models from the CLI and the dashboard picker | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-155-T02](#f-155-t02), [F-157-T01](#f-157-t01) | models-and-pilots | — |
-| 🟢 Small | <a id="f-154-t04"></a>F-154-T04 — Italian cases for the Consultant and cloud-routed chat | 1 h | 0 h | 1 h | Implemented; verification pending | — | — | models-and-pilots | — |
-| 🟢 Small | **Total** | 6 h | 0 h (0 of 5 steps recorded) | 1 h | 3 of 5 completed | | | | |
-
-<details><summary>Done steps (3)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-154-t01"></a>F-154-T01 — Test first: roles take a route and a model each; Casper stays local | 1.25 h | 0 h | Completed | [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green |
-| — | <a id="f-154-t02"></a>F-154-T02 — Resolve each role to its own route at run time; state what the Consultant may send | 1.5 h | 0 h | Completed | — |
-| — | <a id="f-154-t05"></a>F-154-T05 — Per-route model parameters, each with its reason and an evidence-based default | 1.25 h | 0 h | Completed | — |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-154.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-154-T01: [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green. Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887) ; T01/T02/T03/T05: [#916](https://github.com/voidbrain/nerv/pull/916); [#922](https://github.com/voidbrain/nerv/pull/922); [#1184](https://github.com/voidbrain/nerv/pull/1184) |
-| Opened | 2026-11-27 |
-| Verification | Pending |
-| Reviewed | 2026-12-02 |
-
-</details>
-
----
 ### <a id="b-212"></a>[🐞 B-212](#top)
 
 **The steps chart names projects by their repository IDs, not their names**
@@ -5754,55 +5803,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-156-T01: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T02: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T03: [PR #909](https://github.com/voidbrain/nerv/pull/909); [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T04: [PR #914](https://github.com/voidbrain/nerv/pull/914) plan · F-156-T05: [PR #914](https://github.com/voidbrain/nerv/pull/914) plan. [#914](https://github.com/voidbrain/nerv/pull/914) (plan); Plan: [#882](https://github.com/voidbrain/nerv/pull/882); notes: [#887](https://github.com/voidbrain/nerv/pull/887); [#1184](https://github.com/voidbrain/nerv/pull/1184) |
-| Opened | 2026-11-27 |
-| Verification | Pending |
-| Reviewed | 2026-11-27 |
-
-</details>
-
----
-### <a id="f-155"></a>[✨ F-155](#top)
-
-**Per-pilot model choice from evidence: the cheapest model that passes the pilot's own tests**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h agent + 0.25 h owner | [F-154-T03](#f-154-t03), [B-274-T01](#b-274-t01) | [F-158-T01](#f-158-t01) | 🤖 | — | — |
-
-💻 **→** Blocked until the night evaluations F-126-T06 and F-126-T07 are in; then from tasks.
-
-| | |
-|---|---|
-| **Issue** | Owner decision 2026-11-27 ("yep"). Each pilot (domain specialist) should use the cheapest model whose Gauntlet results pass for its domain, from the ledger and night runs: for example reminders on local gemma4:12b, coding on local qwen3-coder:30b, hard planning on cloud Sonnet 5.5 only if the local models fail their tests. Optional: Misato falls back to cloud only when the local answer fails; "fails" must be measurable, not a feeling. Depends on [F-154](work/records/F-154.md) for per-role routes, and on the 12b and 26b night evidence ([F-126-T07](work/records/F-126.md)). |
-| **Reproduce** | One main model serves every pilot; the Gauntlet ledger has per-pack results but nothing turns them into a per-pilot choice. |
-| **Check** | A pure function in src/ picks, per pilot, the cheapest route and model (local before cloud, smaller before larger, then price) whose ledger result passes that pilot's pack at the owner's threshold, and says why; the owner confirms the table; a fallback to cloud happens only on a measurable failure and only for Misato; tests came first; Italian cases included. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-155-t02"></a>F-155-T02 — Apply the table: pilots read their model from the chosen result | 1 h | 0 h | 1 h | Implemented; verification pending | [F-154-T03](#f-154-t03) | [F-155-T05](#f-155-t05), [F-158-T01](#f-158-t01) | models-and-pilots | 🤖 | — |
-| 🟢 Small | <a id="f-155-t04"></a>F-155-T04 — Italian cases per pilot and a re-run rule | 1 h | 0 h | 1 h | Implemented; verification pending | — | — | models-and-pilots | 🤖 | — |
-| 🟢 Small | <a id="f-155-t05"></a>F-155-T05 — Owner confirms the pilot table | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-274-T01](#b-274-t01), [F-155-T02](#f-155-t02) | — | models-and-pilots | ⏳ 🤔 | — |
-| 🟡 Medium | **Total** | 5 h | 0 h (0 of 5 steps recorded) | 2 h agent + 0.25 h owner | 2 of 5 completed | | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-155-t01"></a>F-155-T01 — Test first: pick the cheapest passing model per pilot from the ledger | 1.5 h | 0 h | Completed | [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green |
-| — | <a id="f-155-t03"></a>F-155-T03 — Define "fails" and add the optional Misato fallback to cloud | 1.5 h | 0 h | Completed | — |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-155.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-155-T01: [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green. Plan: [#882](https://github.com/voidbrain/nerv/pull/882); [#923](https://github.com/voidbrain/nerv/pull/923); [#926](https://github.com/voidbrain/nerv/pull/926); [#927](https://github.com/voidbrain/nerv/pull/927); [#1184](https://github.com/voidbrain/nerv/pull/1184) |
 | Opened | 2026-11-27 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
@@ -7887,7 +7887,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 27 h | `coordinator:F-036-T02`, `coordinator:F-036-T03` | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 27 h | `coordinator:F-036-T02`, `coordinator:F-036-T03`, `bricks:F-035-T01` | — | 🤖 | — | — |
 
 💻 **→** Next: F-169-T01 — Search across records and steps (Implemented; verification pending).
 
@@ -7911,7 +7911,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-169-t09"></a>F-169-T09 — A compact Workshop header: search and chips on one line, less empty space | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-169-T10](#f-169-t10) | workshop-and-planning | — |
 | 🟡 Medium | <a id="f-169-t10"></a>F-169-T10 — Workshop top: one header line, filters beside the search, the longest-chain line moves to Summary | 2 h | 0 h | 2 h | Implemented; verification pending | [F-169-T09](#f-169-t09) | — | workshop-and-planning | — |
 | 🟢 Small | <a id="f-169-t11"></a>F-169-T11 — Search: an Ideas chip, and idea hits that open the idea | 1 h | 0 h | 1 h | Implemented; verification pending | `coordinator:F-036-T03` | — | workshop-and-planning | — |
-| 🟡 Medium | <a id="f-169-t14"></a>F-169-T14 — Search as a popover: results by kind, each opening the right page; projects as icon toggles | 4 h | 0 h | 4 h | Planned | — | — | workshop-and-planning | [PR #1227](https://github.com/voidbrain/nerv/pull/1227) |
+| 🟡 Medium | <a id="f-169-t14"></a>F-169-T14 — Search as a popover: results by kind, each opening the right page; projects as icon toggles | 4 h | 0 h | 4 h | Planned | `bricks:F-035-T01` | — | workshop-and-planning | [PR #1227](https://github.com/voidbrain/nerv/pull/1227); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded |
 | 🟣 Very large | **Total** | 30 h | 0.5 h (1 of 14 steps recorded) | 27 h | 3 of 14 completed | | | | |
 
 <details><summary>Done steps (3)</summary>
@@ -7931,7 +7931,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-169-T05: [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan; [PR #1064](https://github.com/voidbrain/nerv/pull/1064) search filters in place (owner) · F-169-T06: [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan · F-169-T14: [PR #1227](https://github.com/voidbrain/nerv/pull/1227). Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1068](https://github.com/voidbrain/nerv/pull/1068); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1069](https://github.com/voidbrain/nerv/pull/1069); [#1079](https://github.com/voidbrain/nerv/pull/1079); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1116](https://github.com/voidbrain/nerv/pull/1116); [#1119](https://github.com/voidbrain/nerv/pull/1119); [#1123](https://github.com/voidbrain/nerv/pull/1123); [#1124](https://github.com/voidbrain/nerv/pull/1124); [#1135](https://github.com/voidbrain/nerv/pull/1135); [#1137](https://github.com/voidbrain/nerv/pull/1137); [#1145](https://github.com/voidbrain/nerv/pull/1145); [#1151](https://github.com/voidbrain/nerv/pull/1151); [#1166](https://github.com/voidbrain/nerv/pull/1166); [#1167](https://github.com/voidbrain/nerv/pull/1167); [#1184](https://github.com/voidbrain/nerv/pull/1184) |
+| PR / evidence | Steps: F-169-T01: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1000](https://github.com/voidbrain/nerv/pull/1000) search on Work across projects; [PR #1048](https://github.com/voidbrain/nerv/pull/1048) implemented · F-169-T02: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1057](https://github.com/voidbrain/nerv/pull/1057) implemented · F-169-T03: [PR #940](https://github.com/voidbrain/nerv/pull/940) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-169-T05: [PR #1058](https://github.com/voidbrain/nerv/pull/1058) plan; [PR #1064](https://github.com/voidbrain/nerv/pull/1064) search filters in place (owner) · F-169-T06: [PR #1063](https://github.com/voidbrain/nerv/pull/1063) plan · F-169-T14: [PR #1227](https://github.com/voidbrain/nerv/pull/1227); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded. Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1068](https://github.com/voidbrain/nerv/pull/1068); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1069](https://github.com/voidbrain/nerv/pull/1069); [#1079](https://github.com/voidbrain/nerv/pull/1079); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1116](https://github.com/voidbrain/nerv/pull/1116); [#1119](https://github.com/voidbrain/nerv/pull/1119); [#1123](https://github.com/voidbrain/nerv/pull/1123); [#1124](https://github.com/voidbrain/nerv/pull/1124); [#1135](https://github.com/voidbrain/nerv/pull/1135); [#1137](https://github.com/voidbrain/nerv/pull/1137); [#1145](https://github.com/voidbrain/nerv/pull/1145); [#1151](https://github.com/voidbrain/nerv/pull/1151); [#1166](https://github.com/voidbrain/nerv/pull/1166); [#1167](https://github.com/voidbrain/nerv/pull/1167); [#1184](https://github.com/voidbrain/nerv/pull/1184); [#1282](https://github.com/voidbrain/nerv/pull/1282) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
