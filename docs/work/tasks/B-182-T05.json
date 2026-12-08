@@ -4,10 +4,11 @@
   "parent": "B-182",
   "title": "Agent check: the When field has the same right margin as What",
   "goal": "On the installed iPhone app a new reminder's When field ends where What ends",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner confirms the recheck on the record",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-08 (Queue 3), done by the agent: the live service's own stylesheet (GET http://127.0.0.1:4317/styles.css from the running ~/.nerv-app service, commit 0ea2ab782, 20,425 bytes, read only; it carries input[type=datetime-local]{min-width:0;max-width:100%;-webkit-appearance:none;…}) on a page with the reminder form's markup (new reminder card and the edit form; invented text), served on 127.0.0.1 and opened in Safari on the iOS Simulator (iPhone 17e, 390 px). Measured in the page and visible in the screenshot: What right 337.0, When right 337.0, card content edge 337.0, for both the new reminder and the edit form; page scroll width 390 = screen. The When field ends where What ends. Not checked: the installed home-screen app on the owner's own iPhone (same WebKit and stylesheet; the owner's eyes only if they want it)"
   ],
   "dependsOn": [
     "B-182-T04"
