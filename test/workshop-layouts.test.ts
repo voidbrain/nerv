@@ -178,3 +178,51 @@ describe('F-164-T84 treemap size', () => {
     assert.equal(Math.round(area(bySteps, 'alpha') / area(bySteps, 'beta')), 3);
   });
 });
+
+// F-164-T06: a column or lane folds into one block per cell with its counts and hours (agent, owner) and owner checks.
+describe('F-164-T06 collapsed columns and lanes', () => {
+  const O1 = node('alpha:F-003-T01', { state: 'available', agentHours: 0, ownerHours: 1, ownerKind: 'decision' });
+  const W = [
+    node('alpha:F-001-T01', { agentHours: 2, ownerHours: 0 }),
+    node('alpha:F-001-T02', { state: 'locked', agentHours: 3, ownerHours: 0.5 }),
+    O1,
+    node('beta:F-010-T01', { state: 'locked', agentHours: 4, ownerHours: 0 }),
+  ];
+  const order = W.map((n) => n.id);
+
+  it('a collapsed column places no card and a recap per lane, narrower than the others', () => {
+    const open = layoutMatrix(W, [], order, 'area', 'state', new Set());
+    const m = layoutMatrix(W, [], order, 'area', 'state', new Set(), Infinity, {
+      cols: new Set(['locked']),
+      rows: new Set(),
+    });
+    assert.ok(!m.nodes.some((p) => p.node.state === 'locked'), 'no locked card');
+    const col = (l: typeof m, k: string) => l.heads.find((h) => h.kind === 'col' && h.key === k)!;
+    assert.ok(col(m, 'locked').width < col(open, 'locked').width, 'narrower');
+    assert.deepEqual(
+      m.recaps.map((r) => [r.row, r.col, r.steps, r.agentHours, r.ownerHours, r.ownerChecks]),
+      [
+        ['alpha:core', 'locked', 1, 3, 0.5, 0],
+        ['beta:core', 'locked', 1, 4, 0, 0],
+      ],
+    );
+    assert.deepEqual(open.recaps, [], 'nothing collapsed, no recap');
+  });
+
+  it('a collapsed lane places no card and a recap per column that has steps, one card high', () => {
+    const m = layoutMatrix(W, [], order, 'area', 'state', new Set(), Infinity, {
+      cols: new Set(),
+      rows: new Set(['alpha:core']),
+    });
+    assert.ok(!m.nodes.some((p) => p.node.repo === 'alpha'), 'no card of the lane');
+    assert.deepEqual(
+      m.recaps.map((r) => [r.row, r.col, r.steps, r.agentHours, r.ownerHours, r.ownerChecks]),
+      [
+        ['alpha:core', 'available', 2, 2, 1, 1],
+        ['alpha:core', 'locked', 1, 3, 0.5, 0],
+      ],
+    );
+    const lane = m.heads.find((h) => h.kind === 'row' && h.key === 'alpha:core')!;
+    assert.ok(lane.height <= m.recaps[0]!.height, 'one block high');
+  });
+});
