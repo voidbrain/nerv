@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Availability (days off, evenings off, holidays, the weekend rule the owner chose in F-186-T01) lives in NERV's SQLite with the kept sessions; the forecast places no owner session on an unavailable day; moving the only step out of an evening keeps it empty instead of refilling it; tests committed failing first",
-    "The calendar shows days off and holidays through 🧱 Bricks' bx-calendar marks (bricks:F-034-T01), with weekday names and formatted dates in the week view and small day squares in the month view; Italian and English; axe; phone width"
+    "The calendar shows days off and holidays through 🧱 Bricks' bx-calendar marks (bricks:F-034-T01) and small day squares in the month view; Italian and English; axe; phone width",
+    "Not this step: weekday names and dates in the week view are F-170-T10 (via bricks:B-010); kept sessions in the service's store are F-170-T10 and F-170-T17"
   ],
   "dependsOn": [
     "F-186-T01",
@@ -37,6 +38,13 @@
   "prs": [
     {
       "pr": 1276
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-170-T10",
+      "kind": "distinct",
+      "why": "F-170-T10 moves kept sessions into the service's store and brings Italian and English weekdays; this step adds days off and keeps an emptied evening empty"
     }
   ]
 }

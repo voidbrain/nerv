@@ -6,7 +6,8 @@
   "goal": "Design: availability (days and evenings off, holidays, weekends), an emptied session, week and month view, for the owner to choose",
   "status": "planned",
   "acceptance": [
-    "F-186-T01 design (owner picks); then Bricks bx-calendar marks days off and shows weekday names and formatted dates (week) and small day squares (month); NERV stores availability, the forecast skips days off and keeps an emptied evening empty; Italian and English; axe; phone width"
+    "F-186-T01 design (owner picks); then Bricks bx-calendar marks days off and shows weekday names and formatted dates (week) and small day squares (month); NERV stores availability, the forecast skips days off and keeps an emptied evening empty; Italian and English; axe; phone width",
+    "Already planned elsewhere, so not designed here: weekday names in the week view (F-170-T10, bricks:B-010), copy-paste per session and night moves (F-170-T10), Your turn sessions (F-170-T17)"
   ],
   "dependsOn": [],
   "resources": [
