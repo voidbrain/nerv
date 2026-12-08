@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-166-T24",
+  "parent": "F-166",
+  "title": "The project panel lists every review column, as a table",
+  "goal": "The project panel lists every review column, as a table",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-08 in chat (screenshot of Projects compared, Bricks panel open): \"where are the details of all the fields after find skills? a table in the details would be better ordered\": the panel shows every review and check column of the row (Rule review, Behaviour checks, Usage measurement, Backlog up to date, CI on main, Flaky tests and the rest), not only up to Find skills",
+    "The panel is a table in the columns' order: name, what it checks, last, next, state, actions (Launch, Open result); Italian and English; axe; phone width; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-166-T14"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1276
+    }
+  ]
+}

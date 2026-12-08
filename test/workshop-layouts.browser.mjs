@@ -88,7 +88,7 @@ test(
       `(() => { const s = document.querySelector('${sel}'); s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`;
     /** The heading a card sits under: the column head whose left edge is the card's. */
     const columnOf = (id) =>
-      `(() => { const c = document.querySelector('.wg-node[data-node-id="${id}"]'); return [...document.querySelectorAll('[data-testid="wg-head-col"]')].find((h) => h.style.left === c.style.left)?.textContent.trim(); })()`;
+      `(() => { const c = document.querySelector('.wg-node[data-node-id="${id}"]'); return [...document.querySelectorAll('[data-testid="wg-head-col"]')].find((h) => h.style.left === c.style.left)?.querySelector('.wg-head-text').textContent.trim(); })()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const open = async () => {
@@ -118,7 +118,7 @@ test(
         await until(`document.querySelectorAll('[data-testid="wg-head-col"]').length === 5`, 10000);
         assert.deepEqual(
           await evaluate(
-            `[...document.querySelectorAll('[data-testid="wg-head-col"]')].map((h) => h.textContent.trim())`,
+            `[...document.querySelectorAll('[data-testid="wg-head-col"] .wg-head-text')].map((h) => h.textContent.trim())`,
           ),
           ['Planned', 'In progress', 'In PR', 'To verify', 'Done'],
         );
