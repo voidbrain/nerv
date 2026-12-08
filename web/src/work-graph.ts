@@ -2575,8 +2575,6 @@ export class WorkGraphView {
   readonly nodeSelect = output<string>();
   /** F-164-T86: a picked area's chip asks the Areas panel to take it out. */
   readonly areaOff = output<string>();
-  /** F-170-T09: whether the Timeline shows, so the page folds its side column. */
-  readonly timelineShown = output<boolean>();
   /** F-164-T86: a picked area's name: its title in the areas list, else its ID. */
   protected areaTitle(ref: string): string {
     return this.areaList().find((a) => a.ref === ref)?.title ?? ref.slice(ref.indexOf(':') + 1);
@@ -3059,7 +3057,6 @@ export class WorkGraphView {
     document.addEventListener('click', onDocClick);
     document.addEventListener('keydown', onDocKeydown);
     effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
-    effect(() => this.timelineShown.emit(this.mode() === 'timeline'));
     destroy.onDestroy(() => {
       document.removeEventListener('click', onDocClick);
       document.removeEventListener('keydown', onDocKeydown);
