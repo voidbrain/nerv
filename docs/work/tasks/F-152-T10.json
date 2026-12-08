@@ -37,5 +37,10 @@
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1286
+    }
   ]
 }

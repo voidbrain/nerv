@@ -38,5 +38,10 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "prs": [
+    {
+      "pr": 1286
+    }
   ]
 }
