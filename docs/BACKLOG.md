@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 2 | 21 | 13 |
+| **This week** | 2 | 2 | 22 | 13 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 83 | 101 |
+| **Open** | 83 | 102 |
 | **Require Human 🧑** | 26 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 662 h agent + 25.5 h owner across 535 open steps of 83 features and 97 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 662 h agent + 25.5 h owner across 536 open steps of 83 features and 98 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -232,6 +232,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
 | Impact | The owner cannot run `nerv` from a shell; where an old link exists it runs the development checkout, so a command can behave differently from the running service. |
+
+</details>
+
+---
+### <a id="b-266"></a>[🐞 B-266](#top)
+
+**push-opened browser test serves the source dashboard, which has no dates.js**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-266-T01 — Serve the built dashboard in push-opened.browser.mjs (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-08 on NERV#1262 and #1263 (validate failed, then passed on a rerun): test/push-opened.browser.mjs serves web/public, where dates.js does not exist (it is built into dist by tools/build-dashboard-dates.mjs, F-166-T19). window.nervDates is undefined, so the dashboard's once-a-second clock throws "Cannot read properties of undefined (reading 'formatDate')"; the test passes only when it ends before the first tick. |
+| **Reproduce** | node --test test/push-opened.browser.mjs with a 1.5 s wait before its final page-errors check: TypeError from dashboard.js:1361 every time |
+| **Check** | B-266-T01: the wait committed first and failing; the test serves the built dashboard (dist/web/browser, after npm run build) like the other browser tests; it passes |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-266-t01"></a>B-266-T01 — Serve the built dashboard in push-opened.browser.mjs | — | 0 h | 0 h | Implemented; verification pending | [PR #1266](https://github.com/voidbrain/nerv/pull/1266) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-266.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-266-T01: [PR #1266](https://github.com/voidbrain/nerv/pull/1266). — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
 
 </details>
 
