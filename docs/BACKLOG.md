@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 662.5 h agent + 25.5 h owner across 537 open steps of 83 features and 99 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 662 h agent + 25.5 h owner across 537 open steps of 83 features and 99 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2287,9 +2287,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-267-T01 — Wait for the language change in models-panel.browser.mjs (Planned).
+💻 **→** Next: B-267-T01 — Wait for the language change in models-panel.browser.mjs (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -2301,8 +2301,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-267-t01"></a>B-267-T01 — Wait for the language change in models-panel.browser.mjs | — | 0 h | 0.5 h | Planned | [PR #1273](https://github.com/voidbrain/nerv/pull/1273) |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+| 🟢 Small | <a id="b-267-t01"></a>B-267-T01 — Wait for the language change in models-panel.browser.mjs | — | 0 h | 0 h | Implemented; verification pending | [PR #1273](https://github.com/voidbrain/nerv/pull/1273); [PR #1274](https://github.com/voidbrain/nerv/pull/1274) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -2311,7 +2311,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-267-T01: [PR #1273](https://github.com/voidbrain/nerv/pull/1273). — |
+| PR / evidence | Steps: B-267-T01: [PR #1273](https://github.com/voidbrain/nerv/pull/1273); [PR #1274](https://github.com/voidbrain/nerv/pull/1274). — |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
