@@ -41,7 +41,11 @@
     "agentHours": 6
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1289
+    }
+  ],
   "relates": [
     {
       "step": "F-170-T15",
