@@ -2,11 +2,11 @@
   "version": 1,
   "id": "B-274-T01",
   "parent": "B-274",
-  "title": "List the six template tools in .harness.json and take the template's copies or record forks",
-  "goal": "List the six template tools in .harness.json and take the template's copies or record forks",
+  "title": "The pilot proposal runs with no arguments and the owner check names it",
+  "goal": "The pilot proposal runs with no arguments and the owner check names it",
   "status": "planned",
   "acceptance": [
-    "Each of the six tools is listed in .harness.json as copied (the template's copy) or forked (with the reason NERV keeps its own); check:freshness reports their drift; npm test and CI pass."
+    "B-274-T01: a failing test first: nerv models pilot-choice with no arguments prints the proposal for every pilot, each from its own Gauntlet pack (the map lives in NERV with the pilots, not on the command line); F-155-T05's copy-paste names that command with its expected output; the table reads in plain words (pilot, what it does, the chosen model, pass rate, date)"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,8 +32,7 @@
   "category": "code",
   "prs": [
     {
-      "pr": 1284,
-      "note": "recorded in"
+      "pr": 1285
     }
   ]
 }
