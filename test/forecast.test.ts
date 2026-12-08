@@ -38,6 +38,7 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
   earliestStartAtLeast: false,
   implementedOn: null,
   closedOn: null,
+  notBefore: null,
   prs: [],
   category: null,
   agentReady: null,

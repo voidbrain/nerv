@@ -68,6 +68,7 @@ import {
 import { PositionsDraft } from './positions-draft.ts';
 import {
   areaTokens,
+  depDay,
   depStatus,
   projectTokens,
   type DepStatus,
@@ -90,6 +91,7 @@ import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
+import { isoDay } from '../../src/forecast.ts';
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -987,7 +989,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   copiedId() === sel.id ? t().wgCopied : ''
                 }}</span>
               </span>
-              · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : stateWord(sel.state) }}</span>
+              · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
               @if (sel.onCriticalPath) {
                 · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
               }
@@ -3775,7 +3777,11 @@ export class WorkGraphView {
 
   protected depWord(id: string): string {
     const t = this.t();
-    return {
+    const node = this.graph().nodes.find((n) => n.id === id);
+    const until = this.waitsUntil(node);
+    if (until) return until;
+    const dated = depDay(node, isoDay(Date.now()));
+    const word = {
       done: t.wgDepDone,
       verify: t.wgVerify,
       owner: t.wgDepOwner,
@@ -3784,6 +3790,13 @@ export class WorkGraphView {
       blocked: t.wgDepBlocked,
       unknown: t.wgDepUnknown,
     }[this.depOf(id)];
+    return dated ? `${word} ${this.day(dated.day).short}` : word;
+  }
+
+  /** F-164-T71: "Waits until 15 Dec" for an open step whose calendar wait is ahead; null otherwise. */
+  protected waitsUntil(node: WorkGraphNode | undefined): string | null {
+    const dated = depDay(node, isoDay(Date.now()));
+    return dated?.kind === 'until' ? `${this.t().wgWaitsUntil} ${this.day(dated.day).short}` : null;
   }
 
   /** F-169-T13: the record's latest next action, read with the panel's record. */
