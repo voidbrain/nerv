@@ -19,6 +19,9 @@ import { AXE_SOURCE, axeRun, svgStill, textContrast } from './fixtures/axe.mjs';
 // with textContrast (F-149-T01).
 const CHART_SVG = 'measured by textContrast against the chart background';
 const AXE = axeRun('nerv-live-index-card', {
+  // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
+  '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
   'bx-sunburst-chart svg': CHART_SVG,
@@ -35,6 +38,7 @@ for (const [language, words] of /** @type {const} */ ([
       open: 'Open steps',
       kind: 'Keep the rules working',
       audit: 'Health check',
+      lastAudit: 'Last audit',
       help: "Whether the project's rules and checks still catch what they should",
       gap: 'Gap review',
       behind: 'behind',
@@ -57,6 +61,7 @@ for (const [language, words] of /** @type {const} */ ([
       open: 'Passi aperti',
       kind: 'Regole in ordine',
       audit: 'Controllo generale',
+      lastAudit: 'Ultimo audit',
       help: 'Se regole e controlli del progetto colgono ancora ciò che devono',
       gap: 'Revisione delle lacune',
       behind: 'indietro',
@@ -169,7 +174,10 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
         const table = `document.querySelector('[data-testid="li-summary-projects"]')`;
         await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
-        const heads = await evaluate(`[...${table}.querySelectorAll('th')].map((h) => h.textContent.trim())`);
+        // The visible label of each header (its hint is read on hover, focus and by screen readers).
+        const heads = await evaluate(
+          `[...${table}.querySelectorAll('th')].map((h) => [...h.querySelectorAll('button, .hint-head')].map((b) => b.textContent.trim()).join('') || h.textContent.trim())`,
+        );
         assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
         const shared = heads.indexOf(words.audit);
         const some = heads.findIndex((h) => h.endsWith('*'));
@@ -177,8 +185,39 @@ for (const [language, words] of /** @type {const} */ ([
         const row = (repo) =>
           `[...${table}.querySelectorAll('tbody tr')].find((r) => r.textContent.includes(${JSON.stringify(repo)}))`;
         const alpha = await evaluate(`${row('Alpha')}.textContent.replace(/\\s+/g, ' ')`);
-        for (const part of ['🅰️ Alpha', '3.5 h', '11.1.0', words.overdue])
+        for (const part of ['Alpha', '3.5 h', '11.1.0', words.overdue])
           assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        // F-166-T14 (owner 2026-12-05, "too dense"): the project is its icon, named on hover and for screen readers;
+        // each procedure a mark (✓ • ✗ ?) with its word for screen readers; Last audit and Health check are one column;
+        // every header explains itself on hover and focus; a legend says what the marks mean.
+        assert.equal(
+          await evaluate(`${row('Alpha')}.querySelector('td [title]')?.getAttribute('title')`),
+          'Alpha',
+          'the project icon is named on hover',
+        );
+        assert.equal(
+          heads.filter((h) => h === words.audit || h === words.lastAudit).length,
+          1,
+          `one audit column: ${heads}`,
+        );
+        const marks = await evaluate(
+          `[...${row('Alpha')}.querySelectorAll('button[data-state]')].map((b) => b.dataset.state)`,
+        );
+        assert.ok(
+          marks.includes('overdue') && marks.every((m) => ['fine', 'due', 'overdue', 'unknown'].includes(m)),
+          `marks: ${marks}`,
+        );
+        assert.equal(
+          await evaluate(`[...${table}.querySelectorAll('th')].filter((h) => !h.querySelector('[title]')).length`),
+          0,
+          'every header has a hint',
+        );
+        assert.ok(
+          (await evaluate(`document.querySelector('[data-testid="li-summary-legend"]')?.textContent ?? ''`)).includes(
+            '✓',
+          ),
+          'a legend line',
+        );
         // F-166-T15 (owner 2026-12-05, "format dates (everywhere)"): days read as NERV writes them, never ISO
         assert.match(alpha, words.dec2, `the last audit as a day: ${alpha}`);
         assert.doesNotMatch(alpha, /\d{4}-\d{2}-\d{2}/, `no ISO date: ${alpha}`);
@@ -305,11 +344,25 @@ for (const [language, words] of /** @type {const} */ ([
               [],
               `chart text contrast · ${theme} ${mode}`,
             );
+            // Colours ease after a theme switch: measured once they settle (up to 2 s).
+            await until(`${textContrast('[data-testid="li-summary-projects"]')}.length === 0`, 2000).catch(() => {});
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="li-summary-projects"]')),
+              [],
+              `project table contrast, marks included · ${theme} ${mode}`,
+            );
           }
         }
-        // choosing a project opens its reviews below the tables
-        await evaluate(`${row('Alpha')}.querySelector('button').click()`);
+        // F-166-T14: a mark opens the project's reviews in a panel in place under its row; Escape closes it and focus
+        // returns to the mark. No list below the tables any more.
+        assert.equal(await evaluate(`!!${card('alpha')}`), false, 'nothing below the table until a mark is opened');
+        await evaluate(`${row('Alpha')}.querySelector('button[data-state]').click()`);
         await until(`!!${card('alpha')}`, 10000);
+        assert.equal(
+          await evaluate(`${card('alpha')}.closest('tr')?.previousElementSibling === ${row('Alpha')}`),
+          true,
+          'the panel opens in place under its row',
+        );
         const reviews = await evaluate(`${card('alpha')}.textContent`);
         assert.ok(
           reviews.includes(words.kind) && reviews.includes(words.help),
@@ -334,6 +387,16 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
+        // Escape closes the panel and focus returns to the mark that opened it.
+        await evaluate(
+          `${card('alpha')}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+        );
+        await until(`!${card('alpha')}`, 5000);
+        assert.equal(
+          await evaluate(`document.activeElement?.hasAttribute('data-state')`),
+          true,
+          'focus back on the mark',
+        );
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
