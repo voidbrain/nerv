@@ -4,6 +4,13 @@ Read before you plan a feature or add, start or close a step. Part of the [backl
 
 Moved to [upfront feature plans](feature-plans.md): "Optional upfront feature plans".
 
+## Overlapping steps
+
+- `npm run new -- record|step` shows the 3 nearest open steps when it writes a step, and `npm run check:overlap` shows them again for each step a branch adds or rewords (title, goal or acceptance; a status or PR edit is not a rewording). Read them before going on: a duplicate written in other words is usually among them, though its words differ (F-129, measured 2026-12-07).
+- When one repeats or touches the new step, say so on either step with `relates`: `overlaps` (merge them, or say which part each keeps), `supersedes` (close or rewrite the older step in the same change; `check:overlap` fails while it stays open), `contradicts` (a Decision for the owner) or `distinct` (why they stay apart).
+- `check:overlap` fails, in CI too, only on a near-copy (TF-IDF similarity at or above `overlap.threshold` in `.harness.json`, default 0.6) that no `relates` note settles, and on a `supersedes` whose older step is still open. `--all` lists every near-copy in the backlog. Steps written from one template about different records ("Record the evidence of F-007-T05") are not compared; so two that each cite only a different record or PR are not either: read the neighbours. The check needs the base branch fetched (CI: `fetch-depth: 0`); without it, it warns and passes.
+- Across repositories the solution coordinator's cross-project audit looks ([backlog review](review.md), "Overlapping plans").
+
 ## Owner steps and the steps table
 
 - A step that needs the owner says what it asks in its task file, `effort.ownerKind`: `procedure` or `decision` (one actor per step, below).
@@ -18,6 +25,7 @@ Moved to [upfront feature plans](feature-plans.md): "Optional upfront feature pl
 - Once a step is implemented, its Who cell names who the remaining work waits on (8.16.0): the owner's face while `ownerHours` remain (🧑 when the step names no `ownerKind`; prefer setting it; planned and ready steps keep their faces), 🤖 while agent hours remain or nobody else is owed. The baseline no longer marks agent work then.
 - A Runner column shows each open step's optional `runner` (who runs it; — when unset), only in a record where some open step names one (10.26.0; [parallel work](../agents/parallel-work.md)). The backlog index carries it as `steps.runner`.
 - An Areas column shows each open step's optional `areas` list (project areas it touches; — when unset), only in a record where some open step names one (10.27.0; [parallel work](../agents/parallel-work.md)). The backlog index carries it as `steps.areas` (JSON string array, or null).
+- A step may name its `category`, the kind of work: `code`, `docs`, `research`, `evaluation`, `owner-check`, `night-run`, `purchase` or `hardware` (`npm run new -- step … --category C`; [parallel work](../agents/parallel-work.md)). A project that has given every open step one sets `workItems.categoryRequired: true`; from then on a new or open step without one is refused, and verified and closed steps keep what they had. The backlog index carries it as `steps.category` (string, or null).
 - Verified and closed steps leave the steps table for a collapsed `Done steps (n)` table below it (8.16.0); the total row still counts every step.
 - An owner step whose prerequisites are not all verified or closed is not the owner's turn yet: it shows ⏳ before its face in the Who cell and the steps it waits on in its Depends on cell (every open prerequisite, in the record or another, linked to its row), and gets its face once it is (8.9.0).
 - Every owner step whose turn it is has a page; `check:work` lists those without, and lists open steps whose turn it is with `ownerHours > 0` and no `ownerKind` so they are classified or split.

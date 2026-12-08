@@ -141,6 +141,46 @@ export function preview(root, template, to) {
           preservation: `Added to ${list} since ${stamp.version}: copy it and add it to \`copied\`, or record why the project leaves it out.`,
         });
   }
+  // F-108-T05: a script the release adds or changes in a package-scripts.json the project uses. An own script of the
+  // same name with other content is an override to keep or adopt, never replaced silently.
+  const scriptsAt = (ref, list) => {
+    try {
+      return JSON.parse(at(ref, list) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  let own;
+  try {
+    own = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).scripts ?? {};
+  } catch {
+    own = {};
+  }
+  const listed = new Set();
+  for (const list of ['core', ...(stamp.stacks ?? []).filter((s) => s !== 'core')].map(
+    (s) => `${s}/package-scripts.json`,
+  )) {
+    const before = scriptsAt(`v${stamp.version}`, list);
+    for (const [name, command] of Object.entries(scriptsAt(tag, list))) {
+      if (before[name] === command || own[name] === command || listed.has(name)) continue;
+      listed.add(name); // the same script in core and a stack fragment is one row
+      const action = !(name in own)
+        ? 'script-new-review'
+        : own[name] === before[name]
+          ? 'script-update'
+          : 'script-override-review';
+      rows.push({
+        path: `package.json#scripts.${name}`,
+        kind: 'script',
+        comparisons: [{ source: list, action }],
+        protectedRules: [],
+        preservation:
+          action === 'script-override-review'
+            ? `The project has its own "${name}"; keep it as a project override (say so in .harness.json or a project line) or adopt the template's: ${command}`
+            : `Set "${name}" to: ${command} (copy any tool it runs first, from the release's copied list)`,
+      });
+    }
+  }
   return {
     schemaVersion: 1,
     templateRelease: tag,
