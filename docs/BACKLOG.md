@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 2 | 26 | 13 |
+| **This week** | 4 | 2 | 29 | 13 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 106 |
+| **Open** | 85 | 109 |
 | **Require Human 🧑** | 27 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 672.5 h agent + 25.5 h owner across 545 open steps of 85 features and 102 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 678.5 h agent + 25.5 h owner across 549 open steps of 85 features and 105 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -998,7 +998,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 20 h | [F-164-T12](#f-164-t12), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | ⏳ | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 21.5 h | [F-164-T12](#f-164-t12), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | ⏳ | — | — |
 
 💻 **→** Next: F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) (Planned).
 
@@ -1012,14 +1012,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-185-t01"></a>F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12) | [F-185-T02](#f-185-t02), [F-185-T04](#f-185-t04), [F-185-T05](#f-185-t05), [F-185-T07](#f-185-t07) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
+| 🟡 Medium | <a id="f-185-t01"></a>F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12) | [F-185-T02](#f-185-t02), [F-185-T04](#f-185-t04), [F-185-T05](#f-185-t05), [F-185-T07](#f-185-t07), [F-185-T09](#f-185-t09) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t02"></a>F-185-T02 — Queue membership and Parked in the coordinator's order file, through the reorder draft and PR | — | 0 h | 2 h | Planned | [F-164-T12](#f-164-t12), [F-185-T01](#f-185-t01), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t03"></a>F-185-T03 — Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12) | — | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t04"></a>F-185-T04 — The number of queues starts and stops agents | — | 0 h | 4 h | Planned | [F-185-T01](#f-185-t01) | [F-164-T92](#f-164-t92) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t05"></a>F-185-T05 — Each batch ends with a closing sweep and a short report; the next batch is generated at once | — | 0 h | 3 h | Planned | [F-185-T01](#f-185-t01) | [F-185-T07](#f-185-t07) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t06"></a>F-185-T06 — Every view shows and filters by queue | — | 0 h | 4 h | Planned | [F-164-T12](#f-164-t12) | [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟢 Small | <a id="f-185-t07"></a>F-185-T07 — Retire the hand-edited queue files | — | 0 h | 1 h | Planned | [F-185-T01](#f-185-t01), [F-185-T05](#f-185-t05) | — | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
-| 🟣 Very large | **Total** | — | 0 h (0 of 7 steps recorded) | 20 h | 0 of 7 completed | | | | |
+| 🟡 Medium | <a id="f-185-t09"></a>F-185-T09 — Each batch starts with an instructions step: one brief the agent reads before its first step | — | 0 h | 1.5 h | Planned | [F-185-T01](#f-185-t01) | — | — | [PR #1283](https://github.com/voidbrain/nerv/pull/1283) |
+| 🟣 Very large | **Total** | — | 0 h (0 of 8 steps recorded) | 21.5 h | 0 of 8 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1028,7 +1029,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-185-T01: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T02: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T03: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T04: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T05: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T06: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T07: [PR #1258](https://github.com/voidbrain/nerv/pull/1258). — |
+| PR / evidence | Steps: F-185-T01: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T02: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T03: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T04: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T05: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T06: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T07: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T09: [PR #1283](https://github.com/voidbrain/nerv/pull/1283). — |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
@@ -3309,6 +3310,120 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-269-T01: [PR #1276](https://github.com/voidbrain/nerv/pull/1276). — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+### <a id="b-271"></a>[🐞 B-271](#top)
+
+**Project colours depend on list order: only NERV is fixed, the others shift between views and repeat**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-271-T01 — Each project has a fixed colour from one table, the same in every view (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: "treemap not using shared colors. planned?". src/workshop-cards.ts projectTokens gives NERV a fixed --orange and every other project the next free palette token in the order the repos are listed; with nine projects and six free tokens two projects share a colour, and a different list (a filter, a drill-down, another page) gives a project another colour, so the treemap does not match the other charts |
+| **Reproduce** | projectTokens([{id:'nerv'},{id:'bricks'},{id:'grover'}]) and projectTokens([{id:'nerv'},{id:'grover'}]) give grover different tokens; nine repos give two equal tokens |
+| **Check** | B-271-T01: a failing test first: a project's token is the same whatever list it is in, and no two of the solution's projects share one; each project has a fixed colour in one table (STYLE-GUIDE lists it), used by the treemap, the charts and Projects compared |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-271-t01"></a>B-271-T01 — Each project has a fixed colour from one table, the same in every view | — | 0 h | 1.5 h | Planned | [PR #1283](https://github.com/voidbrain/nerv/pull/1283) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-271.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-271-T01: [PR #1283](https://github.com/voidbrain/nerv/pull/1283). — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+### <a id="b-272"></a>[🐞 B-272](#top)
+
+**CI: the native-macos job is cancelled after 15 to 23 minutes without ever getting a runner**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-272-T01 — Find what cancels the queued macOS job and stop it blocking ready PRs (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-08 evening: native-macos on PRs #1263, #1264, #1265, #1268, #1271, #1272 and #1276 ended cancelled with no runner and no steps after 15 to 23 minutes (job 147750783527: created and started 19:33:11, done 19:52:51, runner empty), with no newer run in the PR's concurrency group; each rerun queues again, and merge-when-green stops on it, so ready PRs wait hours |
+| **Reproduce** | gh api repos/voidbrain/nerv/actions/jobs/147750783527: runner_name empty, steps 0, conclusion cancelled; several PRs and two agent queues in CI at once |
+| **Check** | B-272-T01: find what cancels the queued job (runner availability, an account limit, a timeout) with evidence from the job API; then fix the cause, or record why native-macos stays required and how a lander retries it, so a ready PR is not blocked by a job that never ran |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-272-t01"></a>B-272-T01 — Find what cancels the queued macOS job and stop it blocking ready PRs | — | 0 h | 1.5 h | Planned | [PR #1283](https://github.com/voidbrain/nerv/pull/1283) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-272.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-272-T01: [PR #1283](https://github.com/voidbrain/nerv/pull/1283). — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+### <a id="b-273"></a>[🐞 B-273](#top)
+
+**CLI tests depend on the developer's real NERV service: every command checks ~/.nerv-lifecycle whatever data folder it is given**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-273-T01 — CLI tests never read the developer's real lifecycle journal (Planned).
+
+| | |
+|---|---|
+| **Issue** | Queue 2 report 2026-12-08: 14 tests that run the CLI failed once on this Mac with "Lifecycle operation is unresolved" while the owner's installed service was stuck after nerv update (B-270); they passed once it was released. src/cli.ts calls guardLocalService for nearly every command, and guardLocalService (src/node-lifecycle-execution.ts) reads join(homedir(), '.nerv-lifecycle') and the real service host, ignoring the data folder the command was given, so a test run reads the developer's live service journal |
+| **Reproduce** | With an unresolved operation in the real ~/.nerv-lifecycle journal, run npm test: CLI tests with a temporary data folder fail with 'Lifecycle operation is unresolved; inspect its receipt before startup.' |
+| **Check** | B-273-T01: a failing test first: a CLI command given a temporary data folder, with an unresolved operation in a fake user home, still runs; the guard reads the lifecycle area of the service the command would act on (or the test fixture sets an isolated user home), and the installed service keeps its guard |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-273-t01"></a>B-273-T01 — CLI tests never read the developer's real lifecycle journal | — | 0 h | 1.5 h | Planned | [PR #1283](https://github.com/voidbrain/nerv/pull/1283) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-273.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-273-T01: [PR #1283](https://github.com/voidbrain/nerv/pull/1283). — |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
