@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-187-T01",
+  "parent": "F-187",
+  "title": "Graph problems in a collapsed section, grouped, each saying who acts",
+  "goal": "Graph problems in a collapsed section, grouped, each saying who acts",
+  "status": "planned",
+  "acceptance": [
+    "F-187-T01: the problems sit in a collapsed bx-disclosure with their count; each kind says in plain words what it means and who acts (nothing for the owner when an agent or the index fixes it); a repository the index could not read is one line naming the repository and its file, not one line per reference; Italian and English; axe; phone width"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1276
+    }
+  ]
+}

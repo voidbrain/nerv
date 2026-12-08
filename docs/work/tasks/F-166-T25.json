@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-166-T25",
+  "parent": "F-166",
+  "title": "Harness and Bricks columns as marks; versions never wrap; a runway of 0 h shows",
+  "goal": "Harness and Bricks columns as marks; versions never wrap; a runway of 0 h shows",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-08 in chat (screenshot of Projects compared, Bricks panel open): \"harness and bricks version cols can show ✓ if last, ✗ if old, - if not used\": ✓ when the project uses the latest release, ✗ when older, – when it does not use it; the version itself on hover and for screen readers",
+    "\"^0.14.1 dont break\": a version is never split over two lines; \"openbando at least 0 h\": Agent runway shows 0 h, never a blank cell; Italian and English; axe; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-166-T14"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1276
+    }
+  ]
+}
