@@ -10,7 +10,8 @@
     "Add docs/agents/models-review.md defining the 30-day Suitable models review (reads Ollama + configured cloud providers, measures via pilot tests before proposing, writes proposals to docs/reviews/models/<YYYY-MM-DD>.md, wired into Summary under Solution-wide checks)",
     "Publish docs/periodic-procedures.md with the full shared + project-only periodic procedures table and link it from README.md (docs/agents/procedures.md is a copied harness template file)",
     "2026-12-07, implemented: added docs/agents/models-review.md and docs/periodic-procedures.md and linked both from README.md; npm run check:fast (including check:rules) passed.",
-    "2026-12-07, closed (Second NERV batch closing sweep): #1231 merged on green main CI run 47895193209."
+    "2026-12-07, closed (Second NERV batch closing sweep): #1231 merged on green main CI run 47895193209.",
+    "2026-12-08: owner asked in chat whether Cactus Mirage and the other tiny Cactus models are worth evaluating; the 2026-12-08 review lists Mirage, Whistle and Needle 3 under Not measured yet (Cactus engine only; no NERV vision or speech role yet, F-142 parked)"
   ],
   "dependsOn": [
     "F-180-T02"
@@ -56,6 +57,9 @@
     },
     {
       "pr": 1256
+    },
+    {
+      "pr": 1270
     }
   ],
   "areas": [

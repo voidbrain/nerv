@@ -31,6 +31,12 @@ async function choose(evaluate, index, value) {
   await evaluate(
     `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
   );
+  // B-267: a language change applies only once it is saved; wait until the control is no longer busy, then a frame.
+  for (let i = 0; i < 100; i++) {
+    await new Promise((done) => setTimeout(done, 50));
+    const busy = await evaluate(`!!document.querySelector('nerv-language-control select')?.disabled`);
+    if (!busy) break;
+  }
   await new Promise((done) => setTimeout(done, 100));
 }
 
@@ -196,6 +202,14 @@ test(
     await runtime.ready();
 
     const token = 'm'.repeat(32);
+    // B-267: in CI the language save took longer than choose()'s fixed 100 ms; a slower save here does the same every time.
+    const setLanguage = runtime.setLanguage.bind(runtime);
+    Object.assign(runtime, {
+      setLanguage: async (/** @type {Parameters<typeof setLanguage>} */ ...args) => {
+        await new Promise((done) => setTimeout(done, 400));
+        return setLanguage(...args);
+      },
+    });
     const server = makeServer(runtime, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
