@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Assignment, parallel queues, Parked and \"I'm on it\"",
   "goal": "Work runs in parallel without the owner splitting it by project",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Assign to claude, codex, gemini or opencode-local; otherwise a runner proposed from evidence that waits for the owner's OK",
     "N queues (one setting); never two jobs in one repository except docs-only steps; a step waiting on a prerequisite in another queue shows it and its queue takes the next ready step; Add to new queue and Move to queue N; Parked excluded from queues and prioritising, dependents shown blocked, unpark returns as not ranked; queues and Parked in the coordinator's order file through the reorder PR",
@@ -16,7 +16,8 @@
     "Owner 2026-12-07 on the Timeline: \"when i change queues numbers and save, what happens? will agents consider this, start new agent on queues adding, stops when finished?\": the Timeline's Queues in parallel and this step's N queues are one setting. Until this step it is a what-if on one device only. With it, saving a higher number adds a queue, which starts an agent when it has a ready batch; a queue stops its agent when its batch ends and nothing is ready, and a lower number drains the extra queue after its current step. Starting agents spends usage, so the owner confirms this behaviour before it is built (decision in this step)",
     "Owner 2026-12-07 in chat, decision (\"Do you want queues … yes.\"): queues start and stop agents on their own, as above. Errors, quotas and agents that cannot start are F-164-T92; Stop and Pause are F-164-T93; the agents panel in the header is F-174-T07",
     "2026-12-07 (owner \"approve all\" on docs/entities.json): this step is the one queue model: one src module owns the queues, their closed batches, assignment and run state, and the Timeline, river, side column, agents panel and nights read it; assignment writes the 🦺 Harness runner field (F-113), never a NERV-only copy. F-164-T63, F-164-T81, F-170-T11, F-170-T13, F-170-T15, F-126-T13 and F-173-T06 build on it. Its re-plan is shown to the owner before code (a material change of F-164's plan)",
-    "Owner 2026-12-07 (\"ok\"): agents read their batch from NERV (CLI or MCP) and write progress and owner questions back, as the 2026-12-02 decision says (queue contents in git through the coordinator's order files, progress in NERV's SQLite, holders in the 🦺 Harness claims branch); rules stay in each repository's AGENTS.md, not in the queue; the hand-edited ~/nerv-nights queue files (antigravity-queue.md today) are retired"
+    "Owner 2026-12-07 (\"ok\"): agents read their batch from NERV (CLI or MCP) and write progress and owner questions back, as the 2026-12-02 decision says (queue contents in git through the coordinator's order files, progress in NERV's SQLite, holders in the 🦺 Harness claims branch); rules stay in each repository's AGENTS.md, not in the queue; the hand-edited ~/nerv-nights queue files (antigravity-queue.md today) are retired",
+    "2026-12-08, implemented: src/queues.ts. freezeBatch takes the next 10 steps an agent can start (agentCanStart), in the committed order (placement, then id), leaving out other queues' batches and parked steps. nextInQueue starts the first batch step not done or parked, with its prerequisites done and its repository free (two docs-only steps may share one), and lists a step waiting on another queue's open step or a parked one with that queue. A read-only preview joins it to the live index: GET /api/queues?count=N (1 to 8) freezes each queue's batch from work_graph and names its next step; nothing is stored or started. Tests failing first: test/queues.test.ts (4) and test/queues-join.test.ts (route through the tools process). docs/entities.json queue-batch names the module. Not here, by the split: storage and agent I/O (F-185-T01), the order file (F-185-T02), assignment (F-185-T03), starting agents (F-185-T04)"
   ],
   "dependsOn": [
     "F-164-T04",
@@ -45,10 +46,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 4,
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4
   },
