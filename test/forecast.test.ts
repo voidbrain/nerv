@@ -5,6 +5,7 @@ import {
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastSettings,
+  goalLanding,
   isoDay,
   measuredSpeed,
   ownerSessions,
@@ -197,4 +198,17 @@ test('F-170-T17: the forecast settings: the measured speed, one queue, then what
   });
   const confirmed = { 'alpha:O1': '2030-01-08' };
   assert.deepEqual(forecastSettings(flat, { confirmed }).confirmed, confirmed);
+});
+
+test('F-170-T09: the goal lands when its last open step lands (high end); none without a goal or its steps', () => {
+  const nodes = [
+    node('A', { placement: 1 }),
+    node('B', { placement: 2, dependsOn: ['alpha:A'] }),
+    node('C', { placement: 3 }),
+  ];
+  const f = forecast(nodes, { queues: 2, hoursPerDay: 8 }, flat, now);
+  const end = (id: string) => f.items.find((i) => i.id === id)!.endHigh;
+  assert.equal(goalLanding(f, { openSteps: ['alpha:A', 'alpha:B'] }), end('alpha:B'));
+  assert.equal(goalLanding(f, { openSteps: ['alpha:Z'] }), null);
+  assert.equal(goalLanding(f, null), null);
 });
