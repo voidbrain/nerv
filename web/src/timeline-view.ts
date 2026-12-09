@@ -67,6 +67,9 @@ import { Language } from './language.ts';
           <button type="button" class="btn" data-testid="tl-save" (click)="save()">{{ t().tlSave }}</button>
           <button type="button" class="btn" (click)="reset()">{{ t().tlReset }}</button>
         }
+        @if (store.unsaved()) {
+          · <span data-testid="tl-unsaved">{{ t().tlUnsaved }}</span>
+        }
       </p>
       <details class="tl-sec" data-testid="tl-sec-forecast" open>
         <summary class="tl-h">{{ t().tlLabel }}</summary>
@@ -271,7 +274,7 @@ export class TimelineView {
 
   protected readonly speed = computed(() => measuredSpeed(this.allNodes(), this.now));
   /** F-170-T17: the saved settings, shared with Your turn. */
-  private readonly store = inject(ForecastStore);
+  protected readonly store = inject(ForecastStore);
   protected readonly settings = computed(() => forecastSettings(this.speed(), this.store.saved()));
   private readonly edits = signal<Partial<ForecastSettings>>({});
   /** The settings with the unsaved what-if edits. */

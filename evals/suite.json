@@ -183,6 +183,7 @@
         "test/workshop-columns.browser.mjs",
         "test/workshop-counts.browser.mjs",
         "test/workshop-dep-status.browser.mjs",
+        "test/workshop-waits-until.browser.mjs",
         "test/workshop-dim.browser.mjs",
         "test/workshop-done-area.browser.mjs",
         "test/workshop-done-column.browser.mjs",
@@ -241,6 +242,7 @@
         "test/workshop-turn.browser.mjs",
         "test/workshop-verify-now.browser.mjs",
         "test/workshop-verify.browser.mjs",
+        "test/workshop-working.browser.mjs",
         "test/workshop-window.browser.mjs"
       ],
       "families": [

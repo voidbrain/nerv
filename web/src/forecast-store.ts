@@ -4,11 +4,12 @@ import { forecast, forecastSettings, measuredSpeed, type ForecastSettings } from
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { Session } from './session.ts';
 
-const KEY = 'nerv.workshop.forecast';
+/** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
+const LEGACY_KEY = 'nerv.workshop.forecast';
 
-function saved(): Partial<ForecastSettings> {
+function legacy(): Partial<ForecastSettings> {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ForecastSettings>;
+    const v = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? '{}') as Partial<ForecastSettings>;
     return v && typeof v === 'object' ? v : {};
   } catch {
     return {};
@@ -16,23 +17,52 @@ function saved(): Partial<ForecastSettings> {
 }
 
 /**
- * F-170-T17: the forecast settings the owner saved, kept on this device and shared by the Timeline and Your turn, so
- * a session kept or moved in one shows in the other at once. They move to the service's store with F-170-T10.
+ * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, the night queue, kept sessions),
+ * shared by the Timeline and Your turn, so a session kept or moved in one shows in the other at once, and kept in
+ * NERV's SQLite (`/api/live-index/forecast-settings`), so every device and the service read one calendar.
  */
 @Service()
 export class ForecastStore {
   private readonly session = inject(Session);
-  readonly saved = signal(saved());
+  readonly saved = signal<Partial<ForecastSettings>>({});
+  /** The last save did not reach the service: the change holds on this page only. */
+  readonly unsaved = signal(false);
   /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
   readonly baselinesSaved = signal(0);
 
-  keep(next: Partial<ForecastSettings>): void {
+  constructor() {
+    void this.load();
+  }
+
+  private async load(): Promise<void> {
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
+      const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
+      const old = legacy();
+      if (!Object.keys(stored).length && Object.keys(old).length) await this.put(old);
+      else this.saved.set(stored);
+      localStorage.removeItem(LEGACY_KEY);
     } catch {
-      /* a private window keeps it for this page only */
+      /* not read: the forecast uses its measured defaults until a save */
     }
+  }
+
+  private async put(next: Partial<ForecastSettings>): Promise<void> {
     this.saved.set(next);
+    try {
+      this.saved.set(
+        (await this.session.request('live-index/forecast-settings', {
+          method: 'PUT',
+          body: JSON.stringify(next),
+        })) as Partial<ForecastSettings>,
+      );
+      this.unsaved.set(false);
+    } catch {
+      this.unsaved.set(true);
+    }
+  }
+
+  keep(next: Partial<ForecastSettings>): void {
+    void this.put(next);
   }
 
   /** The owner places these steps' session on a day (YYYY-MM-DD). */

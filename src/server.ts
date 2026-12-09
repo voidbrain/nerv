@@ -694,6 +694,16 @@ export function makeServer(
         if (req.method === 'GET') reply(200, { decisions: decisions.list() });
         else if (req.method === 'PUT') reply(200, { decision: decisions.decline(await body(req, 4000)) });
         else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/forecast-settings') {
+        // F-170-T10: queues, hours a day, the night queue and kept sessions, shared by every device.
+        if (url.search) throw new Error('Unknown forecast settings query.');
+        if (!store.forecastSettings) {
+          reply(404, { error: 'Forecast settings unavailable.' });
+          return;
+        }
+        if (req.method === 'GET') reply(200, store.forecastSettings().get());
+        else if (req.method === 'PUT') reply(200, store.forecastSettings().save(await body(req, 200000)));
+        else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
         if (!store.baselines) {
