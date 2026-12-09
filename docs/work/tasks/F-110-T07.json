@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-110-T07",
+  "parent": "F-110",
+  "title": "Owner: how is a change to the Sync Ratio threshold guarded?",
+  "goal": "The guard on the gate threshold is the owner's choice before it becomes a setting",
+  "status": "planned",
+  "acceptance": [
+    "Split 2026-12-09 from F-110-T04 (Queue A): the threshold (default 80 %) is the policy's syncThreshold in scrolls.json, the gate's file: startup stops when it is invalid or writable by others, and the ledger reads it once at start",
+    "🧑 Owner question first: how is a change guarded? (a) saved from the Settings panel directly, like the other settings; (b) raising it saves directly, lowering it needs an approval card; (c) every change needs an approval card. Agent's recommendation: (b), since only a lower value lets more actions run without the owner"
+  ],
+  "dependsOn": [
+    "F-110-T04"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-110.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm test",
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-09. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1295,
+      "note": "recorded"
+    }
+  ]
+}

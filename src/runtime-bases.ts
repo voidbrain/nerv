@@ -28,6 +28,8 @@ export interface RuntimeBasesHost {
   getSelfKey(): string | undefined;
   setSelfKey(publicKey: string): void;
   health(): Promise<{ processes: { brainAlive?: boolean }; degraded: string[] }>;
+  /** F-110-T04: the Telegram freshness window, from the saved setting. */
+  channelFreshMs(): number;
 }
 
 /**
@@ -172,7 +174,7 @@ export class RuntimeBases {
         !!channel &&
         online &&
         now - Date.parse(channel.receivedAt) < ONLINE_MS &&
-        channelIsFresh(channel, now, ONLINE_MS);
+        channelIsFresh(channel, now, this.host.channelFreshMs());
       const op = directory.get(b.baseId);
       const heardReach = this.reachableHeard.get(b.baseId);
       const reachable =
