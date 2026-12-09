@@ -2237,6 +2237,16 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-root[data-skin='eva-skill-tree'] .wg-node[data-state] {
       border-inline-start-color: var(--wg-area, var(--border));
     }
+    /* Outside the focused step's lineage every part dims: the number badge and area place go muted, the area edge
+       takes the border colour (owner 2026-12-04). */
+    .wg-root .wg-node.dim .wg-rank,
+    .wg-root .wg-node.dim .wg-area-pos {
+      color: var(--muted);
+    }
+    .wg-root .wg-node.dim,
+    .wg-root[data-skin='eva-skill-tree'] .wg-node.dim[data-state] {
+      border-inline-start-color: var(--border);
+    }
     .wg-eva-glyph {
       flex: 0 0 auto;
     }
