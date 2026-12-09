@@ -33,5 +33,10 @@
     "reviewed": "2026-12-09",
     "agentHours": 0
   },
-  "category": "code"
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1294
+    }
+  ]
 }
