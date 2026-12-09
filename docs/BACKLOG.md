@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 703.25 h agent + 25.75 h owner across 562 open steps of 88 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 705.25 h agent + 25.75 h owner across 563 open steps of 88 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1826,7 +1826,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-177-t03"></a>B-177-T03 — NERV-03: nervous RSS stays near start-up size after 2 h on the fix | 0.5 h | 0 h | 0 h | Planned | — | [B-177-T05](#b-177-t05), [B-177-T06](#b-177-t06) | multi-node | — |
-| 🟢 Small | <a id="b-177-t04"></a>B-177-T04 — Reuse the formatters other hot paths build per call | 2 h | 0 h | 0 h | Planned | — | — | multi-node | — |
+| 🟢 Small | <a id="b-177-t04"></a>B-177-T04 — Reuse the formatters other hot paths build per call | 2 h | 0 h | 0 h | Implemented; verification pending | — | — | multi-node | [PR #1338](https://github.com/voidbrain/nerv/pull/1338) implemented |
 | 🟢 Small | <a id="b-177-t05"></a>B-177-T05 — Measure each process's start-up footprint and what lazy imports would save | 3 h | 0 h | 0 h | Planned | [B-177-T03](#b-177-t03) | [B-177-T07](#b-177-t07) | multi-node | — |
 | 🟢 Small | <a id="b-177-t06"></a>B-177-T06 — Measure small-host settings: capped V8 heap and MALLOC&#95;ARENA&#95;MAX | 2 h | 0 h | 0 h | Planned | [B-177-T03](#b-177-t03) | [B-177-T07](#b-177-t07) | multi-node | — |
 | 🟢 Small | <a id="b-177-t07"></a>B-177-T07 — Document a measured minimum host size | 1 h | 0 h | 0 h | Planned | [B-177-T05](#b-177-t05), [B-177-T06](#b-177-t06) | — | multi-node | — |
@@ -1848,7 +1848,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-177-T01: [PR #854](https://github.com/voidbrain/nerv/pull/854) merged on green CI · B-177-T02: [PR #854](https://github.com/voidbrain/nerv/pull/854) merged on green CI. Found by the owner 2026-11-26 (RSS on NERV-03 and NERV-01); Test: `test/config-timezone.test.ts` (B-177). Code: `src/config.ts` (`readConfig`, timezone check), `src/store.ts` (`tick`), `src/nervous-process.ts` (250 ms scheduler).; [#854](https://github.com/voidbrain/nerv/pull/854) |
+| PR / evidence | Steps: B-177-T01: [PR #854](https://github.com/voidbrain/nerv/pull/854) merged on green CI · B-177-T02: [PR #854](https://github.com/voidbrain/nerv/pull/854) merged on green CI · B-177-T04: [PR #1338](https://github.com/voidbrain/nerv/pull/1338) implemented. Found by the owner 2026-11-26 (RSS on NERV-03 and NERV-01); Test: `test/config-timezone.test.ts` (B-177). Code: `src/config.ts` (`readConfig`, timezone check), `src/store.ts` (`tick`), `src/nervous-process.ts` (250 ms scheduler).; [#854](https://github.com/voidbrain/nerv/pull/854) |
 | Opened | 2026-11-26 |
 | Verification | Pending: Unit/integration (B-177 test, Linux container run above); live check on NERV-03 is B-177-T03. |
 | Reviewed | 2026-11-27 |
@@ -2437,7 +2437,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-265-T01 — Ignore an expired claim in inProgress (Planned).
+💻 **→** Next: B-265-T01 — Ignore an expired claim in inProgress (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -2449,7 +2449,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-265-t01"></a>B-265-T01 — Ignore an expired claim in inProgress | — | 0 h | 0.5 h | Planned | [PR #1263](https://github.com/voidbrain/nerv/pull/1263) |
+| 🟢 Small | <a id="b-265-t01"></a>B-265-T01 — Ignore an expired claim in inProgress | — | 0 h | 0.5 h | Implemented; verification pending | [PR #1263](https://github.com/voidbrain/nerv/pull/1263); [PR #1341](https://github.com/voidbrain/nerv/pull/1341) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
 
 <details>
@@ -2459,7 +2459,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-265-T01: [PR #1263](https://github.com/voidbrain/nerv/pull/1263). — |
+| PR / evidence | Steps: B-265-T01: [PR #1263](https://github.com/voidbrain/nerv/pull/1263); [PR #1341](https://github.com/voidbrain/nerv/pull/1341) implemented. — |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
@@ -3886,46 +3886,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-128"></a>[✨ F-128](#top)
-
-**Coding jobs measure their instruction load and hand off between steps**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-128-T01 — Measure a coding job's instruction load and refuse a route that cannot hold it (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner approved 2026-11-25, from the F-120-T01 [Gauntlet coverage review](reviews/gauntlet-coverage/2026-11-25.md) (section 3, finding). [F-084](archive/backlog-2026.md#f-084)'s closure check promised that "the instruction load is measured in tokens and a model route that cannot hold it is refused; long work is split into steps, each in a fresh session with a persisted handoff". The [coding job contract](decisions/coding-job-contract.md) (section 4) specifies both, but no code under `src/` measures the instruction load at admission or persists step handoffs for coding jobs (`src/coding-job.ts`), and no test or F-084 evidence covers them. F-084 stays closed; this record owns the gap. |
-| **Reproduce** | `grep -rn "instructionTokens" src/` finds nothing; `test/coding-job.test.ts` has no admission or handoff test. |
-| **Check** | Before each step a coding job measures `AGENTS.md`, `CLAUDE.md`, the triggered procedure files and the task prompt with the route's token counter (or characters ÷ 4) and refuses, with the reason, a route whose context cannot hold the load plus 16,384 tokens (32,768 minimum); a job longer than one step runs each step in a fresh session from a persisted handoff that survives a restart; tests across the join (coding job → runner → handoff store) and an agent run on a scratch repository recorded in `docs/acceptance/`. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
-|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-128-t01"></a>F-128-T01 — Measure a coding job's instruction load and refuse a route that cannot hold it | 2.5 h | 0 h | 2.5 h | Planned | — | [F-128-T02](#f-128-t02) | coding-agents |
-| 🟡 Medium | <a id="f-128-t02"></a>F-128-T02 — Run long coding jobs as steps with a persisted handoff | 3 h | 0 h | 3 h | Planned | [F-128-T01](#f-128-t01) | [F-128-T03](#f-128-t03) | coding-agents |
-| 🟢 Small | <a id="f-128-t03"></a>F-128-T03 — Run a split coding job on a scratch repository and record it | 1 h | 0 h | 1 h | Planned | [F-128-T02](#f-128-t02) | — | coding-agents |
-| 🔴 Large | **Total** | 6.5 h | 0 h (0 of 3 steps recorded) | 6.5 h | 0 of 3 completed | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-128.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | [F-120-T01 review](reviews/gauntlet-coverage/2026-11-25.md) ([PR #752](https://github.com/voidbrain/nerv/pull/752)); opened in [#758](https://github.com/voidbrain/nerv/pull/758) |
-| Opened | 2026-11-25 |
-| Verification | — |
-| Reviewed | 2026-11-25 |
-
-</details>
-
----
 ### <a id="f-144"></a>[✨ F-144](#top)
 
 **Keep the local model warm: longer keep-alive, warm-up at known moments, an optional always-loaded setting**
@@ -4322,6 +4282,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-128"></a>[✨ F-128](#top)
+
+**Coding jobs measure their instruction load and hand off between steps**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 8.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-128-T01 — Measure a coding job's instruction load and refuse a route that cannot hold it (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner approved 2026-11-25, from the F-120-T01 [Gauntlet coverage review](reviews/gauntlet-coverage/2026-11-25.md) (section 3, finding). [F-084](archive/backlog-2026.md#f-084)'s closure check promised that "the instruction load is measured in tokens and a model route that cannot hold it is refused; long work is split into steps, each in a fresh session with a persisted handoff". The [coding job contract](decisions/coding-job-contract.md) (section 4) specifies both, but no code under `src/` measures the instruction load at admission or persists step handoffs for coding jobs (`src/coding-job.ts`), and no test or F-084 evidence covers them. F-084 stays closed; this record owns the gap. |
+| **Reproduce** | `grep -rn "instructionTokens" src/` finds nothing; `test/coding-job.test.ts` has no admission or handoff test. |
+| **Check** | Before each step a coding job measures `AGENTS.md`, `CLAUDE.md`, the triggered procedure files and the task prompt with the route's token counter (or characters ÷ 4) and refuses, with the reason, a route whose context cannot hold the load plus 16,384 tokens (32,768 minimum); a job longer than one step runs each step in a fresh session from a persisted handoff that survives a restart; tests across the join (coding job → runner → handoff store) and an agent run on a scratch repository recorded in `docs/acceptance/`. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-128-t01"></a>F-128-T01 — Measure a coding job's instruction load and refuse a route that cannot hold it | 2.5 h | 0 h | 2.5 h | Implemented; verification pending | — | [F-128-T02](#f-128-t02), [F-128-T04](#f-128-t04) | coding-agents | [PR #1329](https://github.com/voidbrain/nerv/pull/1329) implemented |
+| 🟡 Medium | <a id="f-128-t02"></a>F-128-T02 — Run long coding jobs as steps with a persisted handoff | 3 h | 0 h | 3 h | Planned | [F-128-T01](#f-128-t01) | [F-128-T03](#f-128-t03) | coding-agents | — |
+| 🟢 Small | <a id="f-128-t03"></a>F-128-T03 — Run a split coding job on a scratch repository and record it | 1 h | 0 h | 1 h | Planned | [F-128-T02](#f-128-t02) | — | coding-agents | — |
+| 🟡 Medium | <a id="f-128-t04"></a>F-128-T04 — Give each coding route its context window, so admission runs on every coding job | — | 0 h | 2 h | Planned | [F-128-T01](#f-128-t01) | — | coding-agents | [PR #1329](https://github.com/voidbrain/nerv/pull/1329) recorded |
+| 🟣 Very large | **Total** | 6.5 h (3 of 4 steps) | 0 h (0 of 4 steps recorded) | 8.5 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-128.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-128-T01: [PR #1329](https://github.com/voidbrain/nerv/pull/1329) implemented · F-128-T04: [PR #1329](https://github.com/voidbrain/nerv/pull/1329) recorded. [F-120-T01 review](reviews/gauntlet-coverage/2026-11-25.md) ([PR #752](https://github.com/voidbrain/nerv/pull/752)); opened in [#758](https://github.com/voidbrain/nerv/pull/758); [#1329](https://github.com/voidbrain/nerv/pull/1329) |
+| Opened | 2026-11-25 |
+| Verification | — |
+| Reviewed | 2026-11-25 |
+
+</details>
+
+---
 ### <a id="b-057"></a>[🐞 B-057](#top)
 
 **Companion error messages are Italian only and do not say what went wrong**
@@ -6334,7 +6335,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-211-T01 — A dimmed card dims every part, not only its text (Planned).
+💻 **→** Next: B-211-T01 — A dimmed card dims every part, not only its text (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6344,10 +6345,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status |
-|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-211-t01"></a>B-211-T01 — A dimmed card dims every part, not only its text | 1 h | 0 h | 1 h | Planned |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed |
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-211-t01"></a>B-211-T01 — A dimmed card dims every part, not only its text | 1 h | 0 h | 1 h | Implemented; verification pending | [PR #1344](https://github.com/voidbrain/nerv/pull/1344) |
+| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6356,7 +6357,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021) |
+| PR / evidence | Steps: B-211-T01: [PR #1344](https://github.com/voidbrain/nerv/pull/1344). Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
@@ -7534,7 +7535,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-165-T01 — Status reader: public status pages, cached (Planned).
+💻 **→** Next: F-165-T01 — Status reader: public status pages, cached (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7546,7 +7547,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-165-t01"></a>F-165-T01 — Status reader: public status pages, cached | 1.5 h | 0 h | 1.5 h | Planned | — | [F-165-T02](#f-165-t02) | updates-and-reliability | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
+| 🟡 Medium | <a id="f-165-t01"></a>F-165-T01 — Status reader: public status pages, cached | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-165-T02](#f-165-t02) | updates-and-reliability | [PR #1312](https://github.com/voidbrain/nerv/pull/1312) |
 | 🟢 Small | <a id="f-165-t02"></a>F-165-T02 — Services card, doctor section and a Misato read tool | 1 h | 0 h | 1 h | Planned | [F-165-T01](#f-165-t01) | [F-165-T03](#f-165-t03) | updates-and-reliability | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan |
 | 🟢 Small | <a id="f-165-t03"></a>F-165-T03 — Agent check: the services card | 0.5 h | 0 h | 0.5 h | Planned | [F-165-T02](#f-165-t02) | — | updates-and-reliability | [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work |
 | 🟡 Medium | **Total** | 3 h | 0 h (0 of 3 steps recorded) | 3 h | 0 of 3 completed | | | | |
@@ -7558,7 +7559,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-165-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-165-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-165-T03: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#929](https://github.com/voidbrain/nerv/pull/929) |
+| PR / evidence | Steps: F-165-T01: [PR #1312](https://github.com/voidbrain/nerv/pull/1312) · F-165-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan · F-165-T03: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1312](https://github.com/voidbrain/nerv/pull/1312) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |

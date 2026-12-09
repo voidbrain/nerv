@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
@@ -569,6 +570,12 @@ try {
       case 'spear':
         console.log(JSON.stringify(local().spear(args[0] ?? '', args[1] ?? 'cli'), null, 2));
         break;
+      case 'services': {
+        // F-165-T01: the public status of outside services (GitHub, Anthropic, …), read-only, no credentials.
+        for (const s of await createStatusReader().read())
+          console.log(`${s.name.padEnd(10)} ${s.state.padEnd(8)} ${s.description ?? 'no answer from its status page'}`);
+        break;
+      }
       case 'doctor': {
         let runningBuild: BuildInfo = buildInfo();
         // B-148: MCP servers are started by the service, with its PATH, so only the service can say whether they start.
