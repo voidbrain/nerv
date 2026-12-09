@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  areaForecast,
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastBasis,
@@ -260,4 +261,53 @@ test('B-283: the forecast states the queues and the hours a day it assumes, each
   });
   assert.equal(forecastBasis(measured, forecastSettings(measured, { queues: 3, hoursPerDay: 6 })).source, 'set');
   assert.equal(forecastBasis(measured, forecastSettings(measured, { queues: 3, hoursPerDay: 6 })).totalPerDay, 18);
+});
+
+test('F-166-T28: each area in the area order: steps done of all, hours left and the forecast end of its last step', () => {
+  const nodes = [
+    node('A1', { placement: 1, area: 'core' }),
+    node('B1', { placement: 2, area: 'docs' }),
+    node('A2', { placement: 3, area: 'core' }),
+    node('O1', {
+      placement: 4,
+      area: 'docs',
+      ownerKind: 'check',
+      agentHours: 0,
+      ownerHours: 0.25,
+      dependsOn: ['alpha:B1'],
+    }),
+  ];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  const area = (ref: string, done: number, open: number, hoursLeft: number) => ({
+    rank: 0,
+    ref,
+    repo: 'alpha',
+    id: ref.slice(6),
+    title: 'Invented ' + ref.slice(6),
+    known: true,
+    done,
+    open,
+    hoursLeft,
+  });
+  const rows = areaForecast(
+    [area('alpha:docs', 1, 2, 4.25), area('alpha:core', 3, 2, 8), area('alpha:idle', 2, 0, 0)],
+    f,
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.ref, r.done, r.total, r.percent, r.hoursLeft]),
+    [
+      ['alpha:docs', 1, 3, 33, 4.25],
+      ['alpha:core', 3, 5, 60, 8],
+      ['alpha:idle', 2, 2, 100, 0],
+    ],
+    'the given order, with done of all',
+  );
+  const [docs, core, idle] = rows;
+  assert.equal(core!.end, by['alpha:A2']!.end, 'an area ends when its last step lands');
+  assert.equal(core!.endHigh, by['alpha:A2']!.endHigh);
+  assert.equal(core!.owner, false);
+  assert.equal(docs!.end, by['alpha:O1']!.end, "the owner's session lands last in docs");
+  assert.equal(docs!.owner, true, 'its end waits on an owner session');
+  assert.equal(idle!.end, null, 'nothing open: no forecast end');
 });
