@@ -587,6 +587,16 @@ export function makeServer(
             Number(url.searchParams.get('limit') ?? 50),
           ),
         );
+      } else if (req.method === 'POST' && path === '/api/tools/regrant') {
+        if (!store.regrantTools) {
+          reply(404, { error: 'Tool regrant unavailable.' });
+          return;
+        }
+        try {
+          reply(200, await store.regrantTools());
+        } catch (e) {
+          reply(400, { error: e instanceof Error ? e.message : 'Could not regrant tools.' });
+        }
       } else if (req.method === 'GET' && path === '/api/modules') {
         // F-159: one switch per MCP server and built-in pack; off keeps grants and data.
         if (url.search) throw new Error('Unknown modules query.');
@@ -684,6 +694,22 @@ export function makeServer(
         if (req.method === 'GET') reply(200, { decisions: decisions.list() });
         else if (req.method === 'PUT') reply(200, { decision: decisions.decline(await body(req, 4000)) });
         else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/baselines') {
+        // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
+        if (!store.baselines) {
+          reply(404, { error: 'Baselines unavailable.' });
+          return;
+        }
+        const baselines = store.baselines();
+        const id = url.searchParams.get('id');
+        if ([...url.searchParams.keys()].some((k) => k !== 'id')) throw new Error('Unknown baselines query.');
+        if (req.method === 'GET' && id !== null) {
+          if (!/^\d{1,9}$/.test(id)) throw new Error('id names a baseline.');
+          reply(200, { baseline: baselines.get(Number(id)) });
+        } else if (req.method === 'GET') reply(200, { baselines: baselines.list() });
+        else if (req.method === 'POST' && id === null)
+          reply(200, { baseline: baselines.save(await body(req, 400000)) });
+        else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
@@ -695,6 +721,14 @@ export function makeServer(
           return;
         }
         reply(200, usageView(snapshots, Date.now()));
+      } else if (req.method === 'GET' && path === '/api/queues') {
+        // F-164-T12: each queue's closed batch and its next step, a preview.
+        if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');
+        if (!store.queuePreview) {
+          reply(404, { error: 'Queues unavailable.' });
+          return;
+        }
+        reply(200, await store.queuePreview(Number(url.searchParams.get('count') ?? 1)));
       } else if (req.method === 'GET' && path === '/api/agenda') {
         // F-171-T01: the agenda of the day.
         if (url.search) throw new Error('Unknown agenda query.');
@@ -793,6 +827,12 @@ export function makeServer(
           return;
         }
         reply(200, await store.explainStep(await body(req, 2000)));
+      } else if (req.method === 'POST' && path === '/api/live-index/gap-explain') {
+        if (!store.explainGap) {
+          reply(404, { error: 'Explain unavailable.' });
+          return;
+        }
+        reply(200, await store.explainGap(await body(req, 2000)));
       } else if (req.method === 'POST' && path === '/api/live-index/notes/propose') {
         // F-169-T04: checks the notes against each repository's origin; the gated PRs write them.
         if (!store.proposeNotes) {

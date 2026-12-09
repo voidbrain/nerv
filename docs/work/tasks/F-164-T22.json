@@ -8,10 +8,14 @@
   "acceptance": [
     "Each step shows a small icon for its category (code, docs, research, evaluation, owner-check, night-run, purchase, hardware; docs/decisions/workshop-v2.md) on the matrix and tree cards and in the order list, with the category name as its accessible label and tooltip; a legend",
     "Icons from one set in the style guide (a new shared icon set updates STYLE-GUIDE in the same change)",
-    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first"
+    "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
+    "2026-12-08 (Claude batch): the eight category icons are built in 🧱 Bricks F-006-T17 (bricks#171, merged); NERV shows them once a Bricks minor release with them is published (owner approves the release) and NERV moves to it",
+    "2026-12-08 (Queue 3): skipped. @voidbrain/bricks 0.17.0 is published with the icons, but bx-step-card and bx-work-graph's node carry no category, so the matrix and tree cards cannot show one; 🧱 Bricks F-006-T18 (bricks#180) plans it. Do this step, with the move to the Bricks release that has F-006-T18 (0.17.0 or later), once that release is published"
   ],
   "dependsOn": [
-    "F-164-T03"
+    "F-164-T03",
+    "bricks:F-006-T17",
+    "bricks:F-006-T18"
   ],
   "resources": [
     "web/src/work-graph.ts",
@@ -45,5 +49,10 @@
   },
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1286
+    }
   ]
 }

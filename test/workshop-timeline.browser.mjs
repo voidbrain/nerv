@@ -1,0 +1,145 @@
+// @ts-check
+// F-170-T02: the Timeline view of the Workshop: every open step as a bar (bx-gantt) grouped by area with its queue and
+// landing range; a what-if on the queue count shows the new last landing beside the current one and Save keeps it.
+// Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`the Timeline forecasts every open step with a what-if (${language})`, { timeout: 180000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-timeline-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-timeline-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const node = (n, area, hours, dependsOn = []) => ({
+      id: `alpha:F-001-T0${n}`,
+      repo: 'alpha',
+      stepId: `F-001-T0${n}`,
+      parent: 'F-001',
+      kind: 'step',
+      title: `Invented step ${n}`,
+      status: 'planned',
+      state: 'available',
+      areas: [area],
+      area,
+      remainingHours: hours,
+      dependsOn,
+      source: { file: `docs/work/tasks/F-001-T0${n}.json`, url: null },
+    });
+    const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+      version: 1,
+      nodes: [
+        node(1, 'core', 1),
+        node(2, 'core', 2, ['alpha:F-001-T01']),
+        node(3, 'docs', 3),
+        // F-170-T14: more steps than the Workshop's 10-step window.
+        ...[5, 6, 7, 8, 9, 10, 11, 12].map((n) => node(n, 'core', 0.5)),
+        {
+          ...node(4, 'docs', 0.25),
+          title: 'Invented owner check',
+          ownerKind: 'check',
+          ownerHours: 0.25,
+          agentHours: 0,
+        },
+      ],
+      edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', kind: 'dependency' }],
+      repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+    });
+    const store = new Store(':memory:', undefined, { home });
+    Object.assign(store, {
+      liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+    });
+    const token = 'k'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const button = (id) => `document.querySelector('[data-testid="${id}"] button')`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + token },
+          })
+        ).json();
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        await until(`!!${button('wg-view-graph')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
+
+        await evaluate(`${button('wg-view-timeline')}.click()`);
+        await until(`document.querySelectorAll('[data-testid="wg-timeline"] bx-gantt').length === 1`, 10000);
+        const text = `document.querySelector('[data-testid="wg-timeline"]').innerText`;
+        await until(`${text}.includes('Invented step 3')`, 10000);
+        const all = await evaluate(text);
+        for (const n of [1, 2, 3]) assert.match(all, new RegExp(`F-001-T0${n} · Invented step ${n} · Q1`), `step ${n}`);
+        assert.match(all, /core/);
+        assert.match(all, /docs/);
+        // F-170-T14: every step the filters leave, without Expand all (it pages the list views, not the Timeline).
+        assert.match(all, /Invented step 12/, 'the Timeline is not cut to the 10-step window');
+        // The forecast scrolls inside its own box, so the sections below stay near.
+        const box = await evaluate(
+          `(() => { const s = getComputedStyle(document.querySelector('[data-testid="tl-gantt-box"]')); return s.overflowY + ' ' + s.maxHeight; })()`,
+        );
+        assert.match(box, /^auto \d/, `the forecast box scrolls by itself: ${box}`);
+        // Each section collapses.
+        for (const id of ['tl-sec-forecast', 'tl-sec-calendar', 'tl-sec-unscheduled'])
+          assert.equal(await evaluate(`document.querySelector('[data-testid="${id}"]')?.open`), true, id);
+        await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
+        await until(`!document.querySelector('nerv-timeline bx-calendar').checkVisibility()`, 5000);
+        await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
+        const summary = `document.querySelector('[data-testid="tl-summary"]').innerText`;
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="tl-whatif"]')`), false);
+        // What if two queues: the new last landing shows beside the current one until Save.
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="tl-queues"]'); s.value = '2'; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(`!!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
+        assert.match(await evaluate(text), /· Q2 ·/, 'a step moves to the second queue');
+        await evaluate(`document.querySelector('[data-testid="tl-save"]').click()`);
+        await until(`!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
+        assert.equal(await evaluate(`JSON.parse(localStorage.getItem('nerv.workshop.forecast')).queues`), 2);
+        assert.ok((await evaluate(summary)).length > 0);
+
+        // F-170-T03: the owner's step waits under Not scheduled with its proposed session until kept.
+        const list = `document.querySelector('[data-testid="tl-unscheduled"]').innerText`;
+        await until(`${list}.includes('Invented owner check')`, 5000);
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-timeline bx-calendar').length`), 1);
+        await evaluate(`document.querySelector('[data-testid="tl-unscheduled"] button').click()`);
+        await until(`!${list}.includes('Invented owner check')`, 5000);
+        assert.equal(
+          Object.keys(await evaluate(`JSON.parse(localStorage.getItem('nerv.workshop.forecast')).confirmed`)).length,
+          1,
+        );
+        // Night runs on: the calendar shows a night with its model.
+        await evaluate(`document.querySelector('[data-testid="tl-night"]').click()`);
+        await until(`!!document.querySelector('[data-testid="tl-night-model"]')`, 5000);
+        await until(`document.querySelector('nerv-timeline bx-calendar').innerText.includes('local')`, 5000);
+
+        await evaluate(AXE_SOURCE);
+        // axe cannot decide the gantt's ticks (covered by the bars) nor the group arrow glyph; textContrast measures them.
+        const low = await evaluate(textContrast('nerv-timeline'));
+        assert.deepEqual(low, [], 'every timeline text reads at WCAG AA');
+        const MEASURED = 'textContrast(nerv-timeline)';
+        const ax = await evaluate(
+          axeRun('nerv-timeline', { '.bx-gantt-tick': MEASURED, 'button[data-gantt-group]': MEASURED }),
+        );
+        assert.deepEqual(ax, { violations: [], undecided: [] }, 'axe');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+}

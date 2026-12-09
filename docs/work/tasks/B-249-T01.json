@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-249-T01",
+  "parent": "B-249",
+  "title": "Keep hyphenated IDs whole in search highlighting",
+  "goal": "Searching a hyphenated step ID like f-033-t30 highlights only the ID, never single letters like f",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-06 in chat (First NERV batch, item 3e): searching f-033-t30 must not underline single 'f' characters in 'from' or 'floating'",
+    "Unit test committed failing first in test/live-index-search.test.ts passes untouched after fix",
+    "2026-12-07, implemented: searchMarks splits on non-alphanumeric-non-hyphen characters and trims edge hyphens. Test: test/live-index-search.test.ts."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/live-index.ts",
+    "test/live-index-search.test.ts",
+    "docs/work/records/B-249.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1224,
+      "note": "implemented"
+    },
+    {
+      "pr": 1233,
+      "note": "closed"
+    }
+  ]
+}

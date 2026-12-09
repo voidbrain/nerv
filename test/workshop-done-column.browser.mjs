@@ -10,7 +10,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = { en: { hidden: '8 hidden', show: 'Show done' }, it: { hidden: '8 nascosti', show: 'Mostra fatti' } };
 
@@ -78,7 +78,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const show = `${doneHead}.querySelector('[data-testid="wg-done-show"]')`;
           assert.equal(await evaluate(`${show}?.textContent.trim()`), w.show, 'Show done in place');
           await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
+          // B-221: axe reads the hours line's own ⏱ icon span as covering it; textContrast measures the line instead.
+          assert.deepEqual(
+            await evaluate(axeRun('nerv-live-index-card', { '.wg-node-meta': 'measured with textContrast below' })),
+            { violations: [], undecided: [] },
+            'axe',
+          );
+          assert.deepEqual(await evaluate(textContrast('nerv-live-index-card .wg-node')), [], 'card text contrast');
           await evaluate(`${show}.click()`);
           await until(`${doneCards} === 9`, 10000);
           assert.ok(!(await evaluate(`${doneHead}.textContent`)).includes(w.hidden), 'nothing hidden once shown');

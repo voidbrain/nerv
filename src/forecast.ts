@@ -1,0 +1,320 @@
+/**
+ * F-170-T02: the forecast behind the Workshop's Timeline (docs/decisions/forecast.md, model B, owner 2026-12-07).
+ * Open steps are walked in the committed queue order (placement); each agent step goes to the queue that can start it
+ * first, no earlier than its last prerequisite lands; the owner's steps go into 30-minute evening sessions. Every
+ * landing is a range: once with the median ratio of actual to estimated hours, once with the 80th percentile. A step
+ * with no estimate makes itself and everything after it on its queue "at least". Plain TypeScript, no I/O.
+ */
+import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
+
+const DAY = 86_400_000;
+/** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
+export const SESSION_HOUR = 19;
+export const SESSION_MINUTES = 30;
+/** With fewer than this many measured steps the ratios fall back to 1 and 1.5 and say so. */
+const MIN_SAMPLES = 5;
+/** Agent hours per queue per day when nothing was measured: an assumption the page labels as one. */
+export const ASSUMED_HOURS_PER_DAY = 4;
+
+export interface ForecastSettings {
+  queues: number;
+  /** Agent hours one queue delivers per calendar day. */
+  hoursPerDay: number;
+  /** F-170-T03: the night queue: agent hours it runs each night from 23:00, and on which model; null when off. */
+  night?: { hours: number; model: string } | null;
+  /** F-170-T03: the owner's own session days (YYYY-MM-DD) by step id: confirmed, never moved by the forecast. */
+  confirmed?: Readonly<Record<string, string>>;
+}
+
+/** F-170-T03: night runs start at 23:00 local time. */
+export const NIGHT_HOUR = 23;
+
+export interface Speed {
+  /** Agent hours per day measured over the last 14 days (all queues together); null when nothing landed. */
+  hoursPerDay: number | null;
+  medianRatio: number;
+  highRatio: number;
+  /** How many closed steps with both an estimate and actual hours the ratios come from. */
+  samples: number;
+}
+
+export interface ForecastItem {
+  id: string;
+  title: string;
+  area: string;
+  areaRank: number | null;
+  pinned: boolean;
+  lane: 'agent' | 'owner';
+  /** 1-based queue for agent steps; 0 for the owner's sessions; -1 for the night queue. */
+  queue: number;
+  start: number;
+  /** Landing with the median ratio, and with the 80th percentile. */
+  end: number;
+  endHigh: number;
+  atLeast: boolean;
+  critical: boolean;
+}
+
+export interface ForecastSession {
+  day: string;
+  items: string[];
+  minutes: number;
+  /** Every step in it was placed by the owner. */
+  confirmed: boolean;
+}
+
+export interface ForecastNight {
+  day: string;
+  items: string[];
+  hours: number;
+}
+
+export interface Forecast {
+  items: ForecastItem[];
+  sessions: ForecastSession[];
+  nights: ForecastNight[];
+  /** The last landing (high end); null with nothing open. */
+  last: number | null;
+}
+
+/** A step's hours left: the owner's for an owner step, else the agent's. */
+export const stepHours = (n: WorkGraphNode): number | null =>
+  isOwnersStep(n) ? (n.ownerHours ?? n.remainingHours) : (n.remainingHours ?? n.agentHours);
+const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
+
+/** Speed and estimate ratios from the graph's own closed steps. */
+export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number): Speed {
+  const since = now - 14 * DAY;
+  let recent = 0;
+  const ratios: number[] = [];
+  for (const n of nodes) {
+    if (n.kind !== 'step' || isOwnersStep(n)) continue;
+    const landed = Date.parse(n.closedOn ?? n.implementedOn ?? '');
+    const actual = n.actualHours;
+    if (Number.isFinite(landed) && landed >= since && landed <= now) recent += actual ?? n.agentHours ?? 0;
+    if (actual !== null && actual > 0 && (n.agentHours ?? n.estimate ?? 0) > 0)
+      ratios.push(actual / (n.agentHours ?? n.estimate)!);
+  }
+  ratios.sort((a, b) => a - b);
+  const enough = ratios.length >= MIN_SAMPLES;
+  return {
+    hoursPerDay: recent > 0 ? Math.round((recent / 14) * 10) / 10 : null,
+    medianRatio: enough ? quantile(ratios, 0.5) : 1,
+    highRatio: enough ? Math.max(quantile(ratios, 0.8), quantile(ratios, 0.5)) : 1.5,
+    samples: ratios.length,
+  };
+}
+
+/** The next owner session that starts at or after `t` (19:00 local time). */
+function sessionAt(t: number): number {
+  const d = new Date(t);
+  d.setHours(SESSION_HOUR, 0, 0, 0);
+  return d.getTime() >= t ? d.getTime() : d.getTime() + DAY;
+}
+
+/** 19:00 on a YYYY-MM-DD day, local time. */
+function sessionOn(day: string): number {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y!, m! - 1, d!, SESSION_HOUR).getTime();
+}
+
+/** When the night queue, free from `from`, finishes `hours` of work in nights of `perNight` hours from 23:00. */
+function nightRun(from: number, hours: number, perNight: number, used: Map<number, number>) {
+  let night = new Date(from);
+  night.setHours(NIGHT_HOUR, 0, 0, 0);
+  // Before 23:00, the night that began yesterday may still be running (03:00 is inside it).
+  if (night.getTime() > from && from < night.getTime() - DAY + perNight * 3_600_000)
+    night = new Date(night.getTime() - DAY);
+  else if (night.getTime() + perNight * 3_600_000 <= from) night = new Date(night.getTime() + DAY);
+  let left = hours;
+  let start = -1;
+  let end = night.getTime();
+  const nights: { at: number; hours: number }[] = [];
+  for (let guard = 0; guard < 400; guard++) {
+    const at = night.getTime();
+    const done = used.get(at) ?? 0;
+    const room = perNight - done;
+    if (room > 0) {
+      const begin = Math.max(at + done * 3_600_000, from);
+      const take = Math.min(room, left, (at + perNight * 3_600_000 - begin) / 3_600_000);
+      if (take > 0) {
+        if (start < 0) start = begin;
+        used.set(at, done + take);
+        nights.push({ at, hours: take });
+        left -= take;
+        end = begin + take * 3_600_000;
+      }
+    }
+    if (left <= 1e-9) break;
+    night = new Date(at + DAY);
+  }
+  return { start: start < 0 ? end : start, end, nights };
+}
+
+type Slot = {
+  start: number;
+  end: number;
+  queue: number;
+  atLeast: boolean;
+  session?: number;
+  nights?: { at: number; hours: number }[];
+};
+
+function schedule(
+  open: readonly WorkGraphNode[],
+  settings: ForecastSettings,
+  ratio: number,
+  now: number,
+): Map<string, Slot> {
+  const out = new Map<string, Slot>();
+  const free = Array.from({ length: Math.max(1, settings.queues) }, () => ({ at: now, atLeast: false }));
+  const sessionUsed = new Map<number, number>();
+  const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
+  const nightUsed = new Map<number, number>();
+  let nightFree = now;
+  let nightAtLeast = false;
+  for (const n of open) {
+    let ready = now;
+    let atLeast = false;
+    for (const dep of n.dependsOn) {
+      const d = out.get(dep);
+      if (d) {
+        ready = Math.max(ready, d.end);
+        atLeast ||= d.atLeast;
+      }
+    }
+    const hours = stepHours(n);
+    const unknown = hours === null || n.estimateMissing;
+    if (isOwnersStep(n)) {
+      const minutes = Math.max(1, Math.round((hours ?? 0) * 60));
+      const fixed = settings.confirmed?.[n.id];
+      let session = fixed ? sessionOn(fixed) : sessionAt(ready);
+      if (!fixed)
+        while ((sessionUsed.get(session) ?? 0) > 0 && (sessionUsed.get(session) ?? 0) + minutes > SESSION_MINUTES)
+          session += DAY;
+      sessionUsed.set(session, (sessionUsed.get(session) ?? 0) + minutes);
+      out.set(n.id, {
+        start: session,
+        end: session + minutes * 60_000,
+        queue: 0,
+        atLeast: atLeast || unknown,
+        session,
+      });
+      continue;
+    }
+    let q = 0;
+    for (let i = 1; i < free.length; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
+    const start = Math.max(free[q]!.at, ready);
+    const end = start + (hours ?? 0) * ratio * msPerHour;
+    const night = settings.night;
+    if (night && night.hours > 0) {
+      // The night queue takes the step only when it lands it sooner; it never takes the owner's steps.
+      const trial = new Map(nightUsed);
+      const run = nightRun(Math.max(nightFree, ready), (hours ?? 0) * ratio, night.hours, trial);
+      if (run.end < end) {
+        for (const [k, v] of trial) nightUsed.set(k, v);
+        const less: boolean = atLeast || unknown || nightAtLeast;
+        nightFree = run.end;
+        nightAtLeast = less;
+        out.set(n.id, { start: run.start, end: run.end, queue: -1, atLeast: less, nights: run.nights });
+        continue;
+      }
+    }
+    const less = atLeast || unknown || free[q]!.atLeast;
+    free[q] = { at: end, atLeast: less };
+    out.set(n.id, { start, end, queue: q + 1, atLeast: less });
+  }
+  return out;
+}
+
+/** The forecast of every open step, in the committed order (placement; unplaced steps last, by id). */
+export function forecast(
+  nodes: readonly WorkGraphNode[],
+  settings: ForecastSettings,
+  speed: Speed,
+  now: number,
+): Forecast {
+  const open = nodes
+    .filter((n) => n.kind === 'step' && n.state !== 'done')
+    .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
+  const low = schedule(open, settings, speed.medianRatio, now);
+  const high = schedule(open, settings, speed.highRatio, now);
+  const items = open.map((n): ForecastItem => {
+    const l = low.get(n.id)!;
+    return {
+      id: n.id,
+      title: n.title,
+      area: n.area,
+      areaRank: n.areaRank,
+      pinned: n.pinned,
+      lane: isOwnersStep(n) ? 'owner' : 'agent',
+      queue: l.queue,
+      start: l.start,
+      end: l.end,
+      endHigh: Math.max(l.end, high.get(n.id)!.end),
+      atLeast: l.atLeast,
+      critical: n.onCriticalPath,
+    };
+  });
+  const sessions = new Map<number, ForecastSession>();
+  const nights = new Map<number, ForecastNight>();
+  for (const n of open) {
+    const l = low.get(n.id)!;
+    if (l.session !== undefined) {
+      const s = sessions.get(l.session) ?? { day: isoDay(l.session), items: [], minutes: 0, confirmed: true };
+      s.items.push(n.id);
+      s.minutes += Math.max(1, Math.round((stepHours(n) ?? 0) * 60));
+      s.confirmed &&= !!settings.confirmed?.[n.id];
+      sessions.set(l.session, s);
+    }
+    for (const part of l.nights ?? []) {
+      const night = nights.get(part.at) ?? { day: isoDay(part.at), items: [], hours: 0 };
+      night.items.push(n.id);
+      night.hours = Math.round((night.hours + part.hours) * 10) / 10;
+      nights.set(part.at, night);
+    }
+  }
+  return {
+    items,
+    sessions: [...sessions.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s),
+    nights: [...nights.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n),
+    last: items.length ? Math.max(...items.map((i) => i.endHigh)) : null,
+  };
+}
+
+/** F-164-T37: the forecast day (YYYY-MM-DD) each open step can start, from the same forecast as the Timeline. */
+export function startDays(
+  nodes: readonly WorkGraphNode[],
+  settings: ForecastSettings,
+  speed: Speed,
+  now: number,
+): Map<string, string> {
+  return new Map(forecast(nodes, settings, speed, now).items.map((i) => [i.id, isoDay(i.start)]));
+}
+
+/** F-170-T17: the forecast's settings: one queue at the measured speed (or the stated assumption), then what is saved. */
+export function forecastSettings(speed: Speed, saved: Partial<ForecastSettings>): ForecastSettings {
+  return { queues: 1, hoursPerDay: speed.hoursPerDay ?? ASSUMED_HOURS_PER_DAY, ...saved };
+}
+
+/** F-170-T17: an owner's step's session: its day, and whether the owner kept it (otherwise the forecast proposes it). */
+export interface OwnerSession {
+  day: string;
+  kept: boolean;
+}
+
+/** F-170-T17: the one list Your turn and the calendar read: each owner's step with its session, by step id. */
+export function ownerSessions(
+  f: Forecast,
+  confirmed: Readonly<Record<string, string>> = {},
+): Map<string, OwnerSession> {
+  const out = new Map<string, OwnerSession>();
+  for (const s of f.sessions) for (const id of s.items) out.set(id, { day: s.day, kept: !!confirmed[id] });
+  return out;
+}
+
+/** A local calendar day as YYYY-MM-DD (the Gantt's day cells). */
+export function isoDay(t: number): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}

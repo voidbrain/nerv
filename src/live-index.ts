@@ -55,6 +55,87 @@ export function liveIndexAgeMinutes(snapshot: string | null, now: number): numbe
 
 export type WorkGraphNodeState = 'done' | 'available' | 'locked' | 'blocked';
 
+/** F-164-T03: the step categories of project-harness 12.1.0 (F-127). */
+export const STEP_CATEGORIES = [
+  'code',
+  'docs',
+  'research',
+  'evaluation',
+  'owner-check',
+  'night-run',
+  'purchase',
+  'hardware',
+] as const;
+export type StepCategory = (typeof STEP_CATEGORIES)[number];
+const OWNER_CATEGORIES: ReadonlySet<string> = new Set(['owner-check', 'purchase', 'hardware']);
+export interface StepClaim {
+  owner: string;
+  branch: string | null;
+  since: string | null;
+  expires: string | null;
+}
+
+/** The owner's step: an owner kind, an owner category (owner-check, purchase, hardware), owner lane, or owner-only hours. */
+export function isOwnersStep(n: {
+  ownerKind?: string | null;
+  category?: string | null;
+  lane?: string | null;
+  agentHours?: number | null;
+  ownerHours?: number | null;
+}): boolean {
+  return (
+    Boolean(n.ownerKind) ||
+    (Boolean(n.category) && OWNER_CATEGORIES.has(n.category!)) ||
+    n.lane === 'owner' ||
+    ((n.agentHours ?? 0) === 0 && (n.ownerHours ?? 0) > 0)
+  );
+}
+
+/** F-164-T03: an agent can start it now: as the coordinator says, else available and not the owner's. */
+export function agentCanStart(n: Pick<WorkGraphNode, 'agentReady' | 'state' | 'ownerKind' | 'category'>): boolean {
+  return n.agentReady ?? (n.state === 'available' && !isOwnersStep(n));
+}
+
+/** F-164-T03: someone is on it: a NERV coding job runs it ("repo:STEP" ids), it is claimed, or it has an open PR. */
+export function inProgress(n: Pick<WorkGraphNode, 'id' | 'claim' | 'prs'>, running: ReadonlySet<string>): boolean {
+  return running.has(n.id) || n.claim !== null || n.prs.some((p) => p.state === 'open');
+}
+
+/** Step IDs ("repo:STEP") currently being run by an active coding job. */
+export function runningStepIds(
+  jobs: readonly { state: string; repoId: string; stepId?: string | null }[],
+): Set<string> {
+  return new Set(jobs.filter((j) => j.state === 'running' && j.stepId).map((j) => `${j.repoId}:${j.stepId}`));
+}
+
+/** An owner step's text to paste: each code span of its task JSON's acceptance, once, in order. */
+export function pasteTexts(json: string): string[] {
+  let acceptance: unknown;
+  try {
+    acceptance = (JSON.parse(json) as { acceptance?: unknown }).acceptance;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(acceptance)) return [];
+  const spans = acceptance
+    .filter((a): a is string => typeof a === 'string')
+    .flatMap((a) => [...a.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!.trim()))
+    .filter((t) => t && t.length <= 400);
+  return [...new Set(spans)].slice(0, 10);
+}
+
+function claimOf(raw: unknown): StepClaim | null {
+  const c = raw as Record<string, unknown> | null;
+  if (!c || typeof c !== 'object' || typeof c.owner !== 'string' || !c.owner) return null;
+  const opt = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null);
+  return {
+    owner: c.owner.slice(0, 80),
+    branch: opt(c.branch, 150),
+    since: opt(c.since, 40),
+    expires: opt(c.expires, 40),
+  };
+}
+
 export interface WorkGraphNode {
   id: string;
   repo: string;
@@ -67,6 +148,8 @@ export interface WorkGraphNode {
   areas: string[];
   /** F-035 (coordinator): the first area tag, misc when untagged, and its place in the solution area order. */
   area: string;
+  /** F-184-T06 (coordinator:F-038-T01): the solution macro-area its first area maps to; null when unmapped or from an older index. */
+  macroArea?: string | null;
   areaRank: number | null;
   /** F-035-T06 (coordinator): pinned in the Now lane, and the node's place: Now, then area by area, then the rest. */
   pinned: boolean;
@@ -90,8 +173,16 @@ export interface WorkGraphNode {
   /** F-164-T66 (coordinator:F-033-T28): the day the step first read implemented and closed; null when unknown. */
   implementedOn: string | null;
   closedOn: string | null;
+  /** F-164-T71 (coordinator:F-033-T15): the day a calendar wait ends; null when the step has none. */
+  notBefore: string | null;
   /** F-164-T29 (coordinator:F-033-T13): the PRs the step or record lists; none from an older index. */
   prs: { number: number; state: string | null; ci: string | null }[];
+  /** F-164-T03 (coordinator:F-033-T30): the step's kind of work (project-harness F-127); null when unset or unknown. */
+  category: StepCategory | null;
+  /** F-164-T03: an agent can start it now, as the coordinator says; null from an older index (see agentCanStart). */
+  agentReady: boolean | null;
+  /** F-164-T03: the active claim on the step, from the project's claims branch; null when none. */
+  claim: StepClaim | null;
   onCriticalPath: boolean;
   dependsOn: string[];
   unlocks: string[];
@@ -211,8 +302,12 @@ export function readWorkGraphAnswer(value: unknown): {
           title: text(n.title, 300),
           lane: text(n.lane, 40) || 'agent',
           runner: typeof n.runner === 'string' ? text(n.runner, 40) : null,
+          category: (STEP_CATEGORIES as readonly unknown[]).includes(n.category) ? (n.category as StepCategory) : null,
+          agentReady: typeof n.agentReady === 'boolean' ? n.agentReady : null,
+          claim: claimOf(n.claim),
           areas: strList(n.areas, 40),
           area: text(n.area, 40) || 'misc',
+          macroArea: typeof n.macroArea === 'string' && n.macroArea ? text(n.macroArea, 40) : null,
           areaRank: numOrNull(n.areaRank),
           pinned: n.pinned === true,
           block: readStepBlock(n.block),
@@ -237,6 +332,7 @@ export function readWorkGraphAnswer(value: unknown): {
           earliestStartAtLeast: n.earliestStartAtLeast === true,
           implementedOn: dayOrNull(n.implementedOn),
           closedOn: dayOrNull(n.closedOn),
+          notBefore: dayOrNull(n.notBefore),
           prs: (Array.isArray(n.prs) ? (n.prs as Record<string, unknown>[]) : [])
             .filter((p) => p && typeof p.number === 'number' && Number.isInteger(p.number) && p.number > 0)
             .slice(0, 20)
@@ -454,7 +550,8 @@ export function searchMarks(text: string, query: string): { text: string; mark: 
   const split = (q: string) =>
     q
       .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
+      .split(/[^\p{L}\p{N}-]+/u)
+      .map((w) => w.replace(/^-+|-+$/g, ''))
       .filter(Boolean);
   const phrases = [...query.matchAll(/"([^"]*)"/g)].map((m) => split(m[1]!)).filter((p) => p.length);
   const loose = split(query.replace(/"[^"]*"/g, ' ')).map((w) => [w]);

@@ -1,7 +1,7 @@
 // F-164-T28 (Workshop v2): the Workshop graph as the situation tree; F-164-T53: its rows packed in queue order (one
 // column on the phone), dependency lines and flow lines (queue order, next to next).
-import type { WorkGraphEdge, WorkGraphNode } from '../../src/live-index.ts';
-import { toVerify } from '../../src/workshop-cards.ts';
+import { isOwnersStep, type WorkGraphEdge, type WorkGraphNode } from '../../src/live-index.ts';
+import { stepState, toVerify } from '../../src/step-state.ts';
 
 export interface PlacedNode {
   node: WorkGraphNode;
@@ -40,12 +40,35 @@ export interface WorkGraphLayout {
   nodes: PlacedNode[];
   edges: PlacedEdge[];
   heads: LayoutHead[];
+  /** F-164-T06: one block per cell of a collapsed matrix column or lane; none in the other layouts. */
+  recaps: LayoutRecap[];
 }
+
+/** F-164-T06: a collapsed matrix cell's steps, hours left (agent, owner) and owner checks. */
+export interface LayoutRecap {
+  row: string;
+  col: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  steps: number;
+  agentHours: number;
+  ownerHours: number;
+  ownerChecks: number;
+}
+
+/** F-164-T06: the matrix columns and lanes folded into recaps. */
+export interface MatrixCollapsed {
+  cols: ReadonlySet<string>;
+  rows: ReadonlySet<string>;
+}
+const NONE_COLLAPSED: MatrixCollapsed = { cols: new Set(), rows: new Set() };
 
 /** Cards: a line of state, repository icon, step ID and hours, then the title on up to three lines (F-164-T67), then
  * the wait before it and the slack (B-236). */
 const NODE_W = 220;
-const NODE_H = 90;
+const NODE_H = 112;
 const COL_GAP = 28;
 const ROW_GAP = 26;
 const PAD = 12;
@@ -69,7 +92,7 @@ export function layoutSituationTree(
   order: readonly string[],
   columns: number,
 ): WorkGraphLayout {
-  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
+  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [], recaps: [] };
   const cols = Math.max(1, Math.min(Math.floor(columns), nodes.length));
   const queue = queued(nodes, order);
   const placed: PlacedNode[] = queue.map((node, i) => ({
@@ -87,6 +110,7 @@ export function layoutSituationTree(
     nodes: placed,
     edges: lines(placed, edges, queue),
     heads: [],
+    recaps: [],
   };
 }
 
@@ -117,7 +141,7 @@ export function layoutList(
   order: readonly string[],
   width: number,
 ): WorkGraphLayout {
-  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [] };
+  if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [], recaps: [] };
   const queue = queued(nodes, order);
   const at = new Map(queue.map((n, i) => [n.id, i]));
   const rowW = Math.max(240, width - PAD - LIST_GUTTER);
@@ -194,6 +218,7 @@ export function layoutList(
     nodes: placed,
     edges: out,
     heads: [],
+    recaps: [],
   };
 }
 
@@ -221,7 +246,9 @@ function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: rea
     });
   };
   for (const e of edges) if (byId.has(e.from) && byId.has(e.to)) join('dependency', e.from, e.to);
-  for (let i = 1; i < queue.length; i++) join('flow', queue[i - 1]!.id, queue[i]!.id);
+  // F-164-T06: a step folded into a recap has no card, so the flow goes from card to card.
+  const shown = queue.filter((n) => byId.has(n.id));
+  for (let i = 1; i < shown.length; i++) join('flow', shown[i - 1]!.id, shown[i]!.id);
   return out;
 }
 
@@ -235,6 +262,8 @@ const HEAD_W = 150;
 /** F-164-T73: the narrowest a Kanban card gets so that every column fits the window. */
 const MATRIX_MIN_W = 150;
 const HEAD_H = 28;
+/** F-164-T06: the width of a collapsed matrix column. */
+const COLLAPSED_W = 120;
 const CELL_GAP = 8;
 
 /**
@@ -243,15 +272,11 @@ const CELL_GAP = 8;
  * else Planned.
  */
 export function kanbanColumn(
-  node: Pick<WorkGraphNode, 'id' | 'state' | 'prs' | 'status'>,
+  node: Pick<WorkGraphNode, 'id' | 'state' | 'prs' | 'status' | 'claim'>,
   running: ReadonlySet<string>,
 ): KanbanColumn {
-  if (node.state === 'done') return 'done';
-  if (running.has(node.id)) return 'progress';
-  if (node.prs.some((p) => p.state === 'open')) return 'pr';
-  // F-164-T59: implemented, waiting for verification.
-  if (toVerify(node)) return 'verify';
-  return 'planned';
+  const s = stepState(node, running);
+  return s === 'done' || s === 'progress' || s === 'pr' || s === 'verify' ? s : 'planned';
 }
 
 /**
@@ -266,6 +291,7 @@ export function layoutMatrix(
   cols: MatrixCols,
   running: ReadonlySet<string>,
   width = Infinity,
+  collapsed: MatrixCollapsed = NONE_COLLAPSED,
 ): WorkGraphLayout {
   const queue = queued(nodes, order);
   const rowOf = (n: WorkGraphNode) => (rows === 'project' ? n.repo : `${n.repo}:${n.area}`);
@@ -279,39 +305,79 @@ export function layoutMatrix(
     cells.set(k, [...(cells.get(k) ?? []), n]);
   }
   // F-164-T73: the columns share the width they are given, their cards no narrower than MATRIX_MIN_W, no wider than NODE_W.
+  // F-164-T06: a collapsed column is COLLAPSED_W wide and the open ones share the rest.
+  const open = colKeys.filter((c) => !collapsed.cols.has(c));
+  const shut = colKeys.length - open.length;
   const nodeW = Math.max(
     MATRIX_MIN_W,
-    Math.min(NODE_W, Math.floor((width - 2 * PAD - HEAD_W + COL_GAP / 2) / colKeys.length - COL_GAP)),
+    Math.min(
+      NODE_W,
+      Math.floor(
+        (width - 2 * PAD - HEAD_W + COL_GAP / 2 - shut * (COLLAPSED_W + COL_GAP)) / Math.max(1, open.length) - COL_GAP,
+      ),
+    ),
   );
-  const colX = (i: number) => PAD + HEAD_W + COL_GAP / 2 + i * (nodeW + COL_GAP);
+  const colW = (c: string) => (collapsed.cols.has(c) ? COLLAPSED_W : nodeW);
+  const colXs: number[] = [];
+  colKeys.reduce((x, c) => (colXs.push(x), x + colW(c) + COL_GAP), PAD + HEAD_W + COL_GAP / 2);
   const placed: PlacedNode[] = [];
   const heads: LayoutHead[] = [];
+  const recaps: LayoutRecap[] = [];
+  const recap = (r: string, c: string, x: number, y: number, w: number, cell: readonly WorkGraphNode[]) => {
+    const open = cell.filter((n) => n.state !== 'done');
+    const sum = (k: 'agentHours' | 'ownerHours') => open.reduce((t, n) => t + (n[k] ?? 0), 0);
+    recaps.push({
+      row: r,
+      col: c,
+      x,
+      y,
+      width: w,
+      height: NODE_H,
+      steps: cell.length,
+      agentHours: sum('agentHours'),
+      ownerHours: sum('ownerHours'),
+      ownerChecks: open.filter(isOwnersStep).length,
+    });
+  };
   let y = PAD + HEAD_H + CELL_GAP;
   for (const r of rowKeys) {
-    const tallest = Math.max(1, ...colKeys.map((c) => cells.get(`${r}\u0000${c}`)?.length ?? 0));
+    const lane = collapsed.rows.has(r);
+    const tallest = lane
+      ? 1
+      : Math.max(
+          1,
+          ...colKeys.filter((c) => !collapsed.cols.has(c)).map((c) => cells.get(`${r}\u0000${c}`)?.length ?? 0),
+        );
     const height = tallest * NODE_H + (tallest - 1) * CELL_GAP;
-    colKeys.forEach((c, i) =>
-      (cells.get(`${r}\u0000${c}`) ?? []).forEach((node, j) =>
+    colKeys.forEach((c, i) => {
+      const cell = cells.get(`${r}\u0000${c}`) ?? [];
+      if (lane || collapsed.cols.has(c)) {
+        if (cell.length) recap(r, c, colXs[i]!, y, colW(c), cell);
+        return;
+      }
+      cell.forEach((node, j) =>
         placed.push({
           node,
           rank: queue.indexOf(node) + 1,
-          x: colX(i),
+          x: colXs[i]!,
           y: y + j * (NODE_H + CELL_GAP),
           width: nodeW,
           height: NODE_H,
         }),
-      ),
-    );
+      );
+    });
     heads.push({ kind: 'row', key: r, x: PAD, y, width: HEAD_W, height });
     y += height + ROW_GAP;
   }
-  colKeys.forEach((c, i) => heads.push({ kind: 'col', key: c, x: colX(i), y: PAD, width: nodeW, height: HEAD_H }));
+  colKeys.forEach((c, i) => heads.push({ kind: 'col', key: c, x: colXs[i]!, y: PAD, width: colW(c), height: HEAD_H }));
+  const last = colKeys.length - 1;
   return {
-    width: colX(colKeys.length) - COL_GAP + PAD,
+    width: colXs[last]! + colW(colKeys[last]!) + PAD,
     height: y - ROW_GAP + PAD,
     nodes: placed,
     edges: lines(placed, edges, queue),
     heads,
+    recaps,
   };
 }
 
@@ -385,7 +451,7 @@ export function layoutTreemap(
       width: b.width,
       height: b.height,
     }));
-    return { width, height, nodes: placed, edges: [], heads: [] };
+    return { width, height, nodes: placed, edges: [], heads: [], recaps: [] };
   }
   return {
     width,
@@ -393,6 +459,7 @@ export function layoutTreemap(
     nodes: [],
     edges: [],
     heads: boxes.map((b) => ({ kind: TREEMAP_LEVELS[level]!.kind, ...b })),
+    recaps: [],
   };
 }
 

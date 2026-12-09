@@ -9,12 +9,15 @@
     "Owner 2026-12-04 (\"t41 move in matrix/tree. yes … probably kanban and other visualizations too?\", \"it's not a move but a 'save' or after 15 mins\"): a card's Move up / Move down buttons (left / right in the Matrix) and drag change the queue order in Graph, Matrix (state and Kanban columns), Tree and List; the Treemap has none (its tiles are placed by size); in Kanban a move reorders within the column, never changes the state; each move only drafts in SQLite as the Order tab does today: Commit positions, or 15 quiet minutes, opens the one Coordinator PR behind the Orange card; then the Order tab and the Arrange switch retire with their state, strings and tests. Selecting several and \"Prioritise these\" stay in F-164-T04",
     "The area order moves with up / down buttons in the areas panel; area edits are in the Edit dialog (F-164-T43); then the Order tab, the Arrange switch and lane, their state, strings and tests are removed, and NERV no longer edits the old solution order",
     "Tests updated for the removed surfaces; Italian and English; axe clean",
-    "Owner 2026-12-05 in chat: \"order? dont become a view in steps?\" (owner yes): the Order tab is retired; the List view (F-164-T58) is the order, moved in place. Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
+    "Owner 2026-12-05 in chat: \"order? dont become a view in steps?\" (owner yes): the Order tab is retired; the List view (F-164-T58) is the order, moved in place. Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
+    "2026-12-08 (queue 2): drag in Graph, Matrix, Tree and List needs the Bricks graph (bx-work-graph handleTemplate), which NERV adopts in F-164-T48; this step waits on it. Question for the owner before it is built: this step says NERV stops editing the solution order, while F-185-T02 (2026-12-08) writes queues and Parked into that same order file through the reorder draft; keep NERV's reorder job for queues and Parked only, or move them elsewhere?",
+    "Owner 2026-12-08 in chat, choice A (\"a\"): queues and parked live in the Coordinator's docs/solution-positions.json beside now and areas, written by the same batched reorder PR behind the Orange card; the old docs/solution-order.json retires and NERV stops writing it (coordinator:F-040-T03 moves them; coordinator:F-040-T02 superseded)"
   ],
   "dependsOn": [
     "F-164-T41",
     "F-164-T43",
-    "F-164-T58"
+    "F-164-T58",
+    "F-164-T48"
   ],
   "resources": [
     "web/src/live-index-card.ts",
@@ -44,12 +47,24 @@
     "size": "small",
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
+    "reviewed": "2026-12-08",
     "agentHours": 1.5,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1269
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-164-T44",
+      "kind": "distinct",
+      "why": "T44 is the drag gesture on each view; this step retires the Order tab and the Arrange switch once drag and the move buttons replace them"
+    }
   ]
 }

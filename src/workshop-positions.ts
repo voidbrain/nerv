@@ -226,3 +226,31 @@ export function orderAfterPositions(
   }
   return [...now, ...out];
 }
+
+/**
+ * F-164-T04: "Prioritise these": the picked steps go first in Now, in the order picked, each after its unfinished
+ * prerequisites (depth first, so a step never comes before one it depends on); a done or unknown step is skipped and
+ * the other pins follow. `added` names the prerequisites pulled in that were not picked. Places in areas are kept.
+ */
+export function positionsAfterPrioritise(
+  positions: Positions,
+  nodes: readonly (LaneNode & { dependsOn: readonly string[] })[],
+  picked: readonly string[],
+): { positions: Positions; added: string[] } {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const visit = (id: string) => {
+    const n = byId.get(id);
+    if (!n || n.state === 'done' || seen.has(id)) return;
+    seen.add(id);
+    for (const p of n.dependsOn) visit(p);
+    out.push(id);
+  };
+  for (const id of picked) visit(id);
+  if (!out.length) return { positions, added: [] };
+  return {
+    positions: { ...positions, now: [...out, ...positions.now.filter((id) => !out.includes(id))] },
+    added: out.filter((id) => !picked.includes(id)),
+  };
+}

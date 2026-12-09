@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
-import { buildAgenda, mergedOn, pasteTexts, type Agenda } from './agenda.ts';
+import { formatChangedGrantError } from './tools-regrant.ts';
+import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
+import { pasteTexts } from './live-index.ts';
+import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
 import { nextActionOf } from './step-recap.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import type { RepoName } from './workshop-cards.ts';
@@ -128,7 +131,7 @@ export async function loadExternalTools(options: {
       continue;
     }
     if (t.fingerprint !== g.fingerprint) {
-      value.suspended.push({ name, why: 'its description changed since it was granted: grant it again' });
+      value.suspended.push({ name, why: formatChangedGrantError(g.server, g.tool, g.effect, g.eva) });
       continue;
     }
     value.byName.set(name, { server: g.server, tool: g.tool, fingerprint: g.fingerprint, eva: g.eva });
@@ -281,7 +284,11 @@ export async function readLiveIndex(options: {
     const g = grants.find((x) => x.tool === tool)!;
     const out = (await options
       .toolsProcess()
-      .call('tools.call', { server: LIVE_INDEX_SERVER, tool, args, fingerprint: g.fingerprint }, 20_000)
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool, args, fingerprint: g.fingerprint, effect: g.effect, eva: g.eva },
+        20_000,
+      )
       .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
       error?: string;
       structured?: unknown;
@@ -332,7 +339,14 @@ export async function readLiveIndexGraph(
       .toolsProcess()
       .call(
         'tools.call',
-        { server: LIVE_INDEX_SERVER, tool: 'work_graph', args, fingerprint: grant.fingerprint },
+        {
+          server: LIVE_INDEX_SERVER,
+          tool: 'work_graph',
+          args,
+          fingerprint: grant.fingerprint,
+          effect: grant.effect,
+          eva: grant.eva,
+        },
         20_000,
       )
       .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
@@ -348,6 +362,49 @@ export async function readLiveIndexGraph(
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
     return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
   }
+}
+
+/** F-164-T12: one queue's closed batch and the step it starts next. */
+export interface QueuePreview {
+  queue: number;
+  batch: { id: string; title: string }[];
+  next: string | null;
+  waiting: QueueWait[];
+}
+/** F-164-T12: the batches `count` queues would freeze now, or why the work graph cannot be read. */
+export type QueuePreviewView =
+  { state: 'ready'; snapshot: string | null; queues: QueuePreview[] } | Exclude<LiveIndexGraphView, { state: 'ready' }>;
+
+/**
+ * F-164-T12: each of `count` queues freezes its batch from `work_graph` in turn (the next ten ready agent steps no
+ * earlier queue holds) and names the step it starts next. A preview: nothing is stored or started (F-185-T01, T04).
+ */
+export async function readQueuePreview(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  count: number,
+): Promise<QueuePreviewView> {
+  if (!Number.isInteger(count) || count < 1 || count > 8) throw new Error('Queues: a whole number from 1 to 8.');
+  const view = await readLiveIndexGraph(options);
+  if (view.state !== 'ready') return view;
+  const nodes = view.graph.nodes;
+  const batches = new Map<number, string[]>();
+  const taken = new Set<string>();
+  for (let q = 1; q <= count; q++) {
+    const batch = freezeBatch(nodes, { taken });
+    batch.forEach((id) => taken.add(id));
+    batches.set(q, batch);
+  }
+  const title = new Map(nodes.map((n) => [n.id, n.title]));
+  const queues = [...batches].map(([queue, batch]) => {
+    const next = nextInQueue(queue, nodes, { batches, running: new Map() });
+    return {
+      queue,
+      batch: batch.map((id) => ({ id, title: title.get(id) ?? id })),
+      next: next.step,
+      waiting: next.waiting,
+    };
+  });
+  return { state: 'ready', snapshot: view.snapshot, queues };
 }
 
 /** F-171-T01: the agenda of the day, or why the work graph it is built from cannot be read. */

@@ -5,7 +5,16 @@
  * Built from the live index's work_graph and work_stats and NERV's coding jobs; no framework.
  */
 import type { CodingJobSummary } from './coding-job-output.ts';
-import type { WorkGraphNode } from './live-index.ts';
+import {
+  agentCanStart,
+  inProgress,
+  isOwnersStep,
+  pasteTexts,
+  runningStepIds,
+  type WorkGraphNode,
+} from './live-index.ts';
+import { toVerify } from './step-state.ts';
+export { pasteTexts };
 
 export interface AgendaStep {
   id: string;
@@ -49,7 +58,7 @@ function item(n: WorkGraphNode): AgendaStep {
     id: n.id,
     repo: n.repo,
     title: n.title,
-    hours: n.ownerKind ? n.ownerHours : n.remainingHours,
+    hours: isOwnersStep(n) ? n.ownerHours : n.remainingHours,
     ownerKind: n.ownerKind,
     prs: openPrs(n),
     paste: [],
@@ -74,23 +83,14 @@ export function buildAgenda(input: {
       agent: j.agent,
       started: j.started,
     }));
-  const runningSteps = new Set(running.map((j) => j.step));
+  const runningSteps = runningStepIds(input.jobs);
   const open = steps.filter((n) => n.state !== 'done');
-  const toVerify = (n: WorkGraphNode) => n.status === 'implemented';
   const next = new Map<string, WorkGraphNode>();
   for (const n of open)
-    if (
-      n.state === 'available' &&
-      !n.ownerKind &&
-      !toVerify(n) &&
-      !openPrs(n).length &&
-      !runningSteps.has(n.id) &&
-      !next.has(n.repo)
-    )
-      next.set(n.repo, n);
+    if (agentCanStart(n) && !toVerify(n) && !inProgress(n, runningSteps) && !next.has(n.repo)) next.set(n.repo, n);
   return {
     day: input.day,
-    todo: open.filter((n) => n.state === 'available' && n.ownerKind).map(item),
+    todo: open.filter((n) => n.state === 'available' && isOwnersStep(n)).map(item),
     done: steps.flatMap((n): AgendaDone[] =>
       n.closedOn === input.day
         ? [{ ...item(n), became: 'closed' }]
@@ -124,20 +124,4 @@ export function mergedOn(stats: unknown, day: string): { repo: string; count: nu
     if ((count as number) > 0) out.push({ repo, count: count as number });
   }
   return out.sort((a, b) => a.repo.localeCompare(b.repo));
-}
-
-/** F-171-T02: an owner step's text to paste: each code span of its task JSON's acceptance, once, in order. */
-export function pasteTexts(json: string): string[] {
-  let acceptance: unknown;
-  try {
-    acceptance = (JSON.parse(json) as { acceptance?: unknown }).acceptance;
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(acceptance)) return [];
-  const spans = acceptance
-    .filter((a): a is string => typeof a === 'string')
-    .flatMap((a) => [...a.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!.trim()))
-    .filter((t) => t && t.length <= 400);
-  return [...new Set(spans)].slice(0, 10);
 }

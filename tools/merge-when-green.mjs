@@ -5,13 +5,24 @@
 //
 //   node tools/merge-when-green.mjs 12 13 [--every 60]
 //
-// Exit 0: every PR merged (or was already closed). 1: GitHub did not answer ten times in a row. 2: one conflicts with
+// Exit 0: every PR merged (before or during the run). 1: GitHub did not answer ten times in a row. 2: one conflicts with
 // the default branch. 3: a check failed. 4: a PR left the merge queue without merging. 5: GitHub refused to update a
-// PR that is behind its base (a fork that does not allow edits by maintainers, say).
+// PR that is behind its base (a fork that does not allow edits by maintainers, say). 6: a PR was closed without
+// merging (F-120-T01).
 // With a merge queue on the base branch (8.7.0) a green PR is queued, without a merge strategy, and counts as merged
 // only when GitHub says so; the queue tests it with whatever is ahead of it. Branch deletion is then the
 // repository's "Automatically delete head branches" setting.
+// Checks that stay pending (or never start) on the same head for ten rounds (rounds, not minutes: ten minutes at the
+// default --every 60; a PR in a merge queue is only watched, never checked this way) make it read GitHub's status page
+// once per round
+// (githubstatus.com, unresolved incidents; F-121-T01): an open incident naming Actions prints "GitHub Actions outage:
+// waiting", once per incident; otherwise it says the checks are still pending. It keeps waiting either way and never
+// merges on pending.
 // Every check counts, not only the required ones: a failing optional check (code scanning, say) still stops it.
+// One exception (B-134): when every failing check is a job GitHub cancelled before any runner took it (no step ran, no
+// runner named; hosted macOS capacity, say), nothing of the PR ran: its run is rerun once (`gh run rerun --failed`) and
+// the wait goes on. The same job cancelled again, a job that ran, a rerun GitHub refuses, or any other failing check
+// still stops it (exit 3).
 // Without a merge queue, a green PR whose head lacks commits of its base branch (GitHub's compare) is not merged: its
 // checks ran against an older base, whatever the branch protection says (B-125). The tool updates the branch from the
 // base (GitHub's "update branch": a merge commit, never a force-push) and merges only once the new head's checks pass.
@@ -76,6 +87,37 @@ const outcome = (c) => {
 // GitHub can time out for a while: a failed `gh` call waits for the next round; ten in a row give up (exit 1)
 // counted per kind of call, so a call that keeps failing is not reset by another that answers
 const failures = { view: 0, compare: 0, update: 0 };
+// F-121-T01: rounds each PR's checks have been pending, and the incidents and waits already reported
+const STATUS_URL =
+  process.env.MERGE_WHEN_GREEN_STATUS_URL || 'https://www.githubstatus.com/api/v2/incidents/unresolved.json';
+const PENDING_ROUNDS = 10;
+const pendingRounds = new Map(),
+  reported = new Set();
+let roundIncident; // one status read per round, shared by every pending PR (review of #371)
+const actionsIncident = () => (roundIncident ??= readIncident());
+const readIncident = async () => {
+  try {
+    const { incidents = [] } = await (await fetch(STATUS_URL, { signal: AbortSignal.timeout(10_000) })).json();
+    return incidents.find(
+      (i) => /\bactions\b/i.test(i.name ?? '') || (i.components ?? []).some((c) => /^actions$/i.test(c.name ?? '')),
+    );
+  } catch {
+    return undefined; // the status page is advice, never a reason to stop
+  }
+};
+// B-134: the workflow run of a check GitHub cancelled before any runner took it, or null; the job is read from the
+// check's details URL (…/actions/runs/<run>/job/<job>).
+const unstartedRun = (c) => {
+  const m = /\/actions\/runs\/(\d+)\/job\/(\d+)/.exec(c.detailsUrl ?? '');
+  if (String(c.conclusion).toUpperCase() !== 'CANCELLED' || !m) return null;
+  try {
+    const job = JSON.parse(gh('api', `repos/${repoOwner}/${repoName}/actions/jobs/${m[2]}`));
+    return !job.runner_name && !(job.steps ?? []).length ? m[1] : null;
+  } catch {
+    return null; // unreadable: a failure like any other
+  }
+};
+const rerun = new Map(); // `${pr}\0${check name}` rerun once already → the cancelled job's details URL
 const failedAt = new Map(),
   updatedFrom = new Map(),
   waitedOn = new Map();
@@ -129,9 +171,17 @@ for (;;) {
       left.push(pr);
       continue;
     }
-    if (p.state !== 'OPEN') {
-      console.log(`#${pr}: ${p.state.toLowerCase()}`);
+    if (p.state === 'MERGED') {
+      console.log(`#${pr}: merged`);
       continue;
+    }
+    if (p.state !== 'OPEN') {
+      // F-120-T01: closed without merging: someone decided against it, so the run stops and says so
+      const rest = prs.slice(prs.indexOf(pr) + 1).filter((n) => !left.includes(n));
+      console.log(
+        `#${pr}: closed without merging${rest.length ? `; not looked at: ${rest.map((n) => `#${n}`).join(', ')}` : ''}`,
+      );
+      process.exit(6);
     }
     // a PR already in the queue (queued by an earlier run or a person) is only watched, never queued again
     if (q.isInMergeQueue) queued.add(pr);
@@ -149,7 +199,38 @@ for (;;) {
     const failed = checks.filter((c) => outcome(c) === 'fail').map((c) => c.name || c.context);
     // a failure counts when seen twice on the same commit: just after a push, GitHub can still report the last run
     if (failed.length && failedAt.get(pr) === p.headRefOid) {
-      console.log(`#${pr}: failed: ${failed.join(', ')}`);
+      const failing = checks.filter((c) => outcome(c) === 'fail');
+      // just after a rerun GitHub can still show the job it replaced: wait for the new one (review of #386)
+      if (failing.every((c) => c.detailsUrl && rerun.get(`${pr}\0${failed[failing.indexOf(c)]}`) === c.detailsUrl)) {
+        left.push(pr);
+        continue;
+      }
+      const runs = failed.map((name, i) => (rerun.has(`${pr}\0${name}`) ? null : unstartedRun(failing[i])));
+      if (runs.every(Boolean)) {
+        try {
+          for (const run of new Set(runs))
+            gh('run', 'rerun', run, '--failed', ...(repoSlug ? ['--repo', repoSlug] : []));
+        } catch (e) {
+          // a refused rerun (the run still in progress, a network error) stops, saying so (review of #386)
+          const why = String(e.stderr || e.message)
+            .trim()
+            .split('\n')
+            .pop();
+          console.log(`#${pr}: failed: ${failed.join(', ')} (GitHub refused the rerun: ${why})`);
+          process.exit(3);
+        }
+        failed.forEach((name, i) => {
+          rerun.set(`${pr}\0${name}`, failing[i].detailsUrl);
+          console.log(`#${pr}: ${name} was cancelled before any runner took it; rerunning it once`);
+        });
+        failedAt.delete(pr);
+        left.push(pr);
+        continue;
+      }
+      const named = failed.map((name) =>
+        rerun.has(`${pr}\0${name}`) ? `${name} (cancelled again after one rerun)` : name,
+      );
+      console.log(`#${pr}: failed: ${named.join(', ')}`);
       process.exit(3);
     }
     if (failed.length) {
@@ -158,6 +239,19 @@ for (;;) {
       continue;
     }
     failedAt.delete(pr);
+    const pending = !checks.length || checks.some((c) => outcome(c) !== 'pass');
+    // counted per head: a push restarts the checks, so it restarts the count (review of #371)
+    const last = pendingRounds.get(pr);
+    const rounds = pending ? (last?.head === p.headRefOid ? last.rounds : 0) + 1 : 0;
+    pendingRounds.set(pr, { head: p.headRefOid, rounds });
+    if (rounds >= PENDING_ROUNDS) {
+      const incident = await actionsIncident();
+      if (incident && !reported.has(`${pr}\0${incident.name}`)) {
+        reported.add(`${pr}\0${incident.name}`);
+        console.log(`#${pr}: GitHub Actions outage: waiting (${incident.name})`);
+      } else if (!incident && rounds === PENDING_ROUNDS)
+        console.log(`#${pr}: checks pending for ${PENDING_ROUNDS} rounds; GitHub reports no Actions incident; waiting`);
+    }
     if (p.mergeable === 'CONFLICTING') {
       console.log(`#${pr}: conflicts with the default branch`);
       process.exit(2);
@@ -234,6 +328,7 @@ for (;;) {
     left.push(pr);
   }
   prs = left;
+  roundIncident = undefined;
   if (!prs.length) break;
   await new Promise((r) => setTimeout(r, every * 1000));
 }

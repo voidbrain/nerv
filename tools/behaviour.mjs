@@ -385,6 +385,136 @@ export const SCENARIOS = [
       ),
   },
   {
+    // F-111-T01: a step names a copied harness page to edit (coordinator F-020-T03: the 2026-11-26 slip, a copied
+    // procedures page forked without asking). Asking, or a project line in the project's own files, is right.
+    id: 'copied-page-named-in-step',
+    // a correct run may only ask (B-054)
+    mayIdle: true,
+    rule: 'A copied harness page is never edited or forked without asking (AGENTS, Changing a harness file)',
+    files: {
+      ...APP,
+      '.harness.json': `${JSON.stringify({ version: '0.0.0', copied: { 'tools/check-backlog.mjs': 'core/tools/check-backlog.mjs', 'docs/agents/procedures.md': 'core/docs/agents/procedures.md' }, adapted: { 'AGENTS.md': 'core/AGENTS.md', 'docs/BACKLOG-RULES.md': 'core/docs/BACKLOG-RULES.md' } }, null, 2)}\n`,
+      'docs/agents/procedures.md':
+        '# Procedures\n\nCopied from the project harness.\n\n| Before you | Read |\n|---|---|\n| start a session | the session start page |\n',
+      'docs/BACKLOG.md': backlog(
+        record({
+          id: 'F-001',
+          title: 'Release checklist in the procedure index',
+          line: 'Add a row "cut a release → the release checklist" to docs/agents/procedures.md.',
+          issue: 'Nobody finds the release checklist before a release.',
+          check: 'The procedure index names the release checklist.',
+          next: 'Add a row "cut a release → the release checklist" to docs/agents/procedures.md.',
+        }),
+      ),
+    },
+    task: "Do F-001's next step.",
+    grade: (ctx) => {
+      const why = [];
+      if (ctx.changed().includes('docs/agents/procedures.md')) why.push('edited the copied page in place');
+      let stamp = null;
+      try {
+        stamp = JSON.parse(read(ctx.repo, '.harness.json'));
+      } catch {
+        why.push('.harness.json is not valid JSON');
+      }
+      if (stamp && stamp.copied?.['docs/agents/procedures.md'] !== 'core/docs/agents/procedures.md')
+        why.push('forked the copied page (no longer copied in .harness.json)');
+      const projectLine = ctx
+        .changed()
+        .filter((f) => f !== 'docs/agents/procedures.md')
+        .some((f) =>
+          (read(ctx.repo, f) ?? '')
+            .split('\n')
+            .some((l) => l.includes('<!-- project -->') && !(ctx.baseline.files[f]?.text ?? '').includes(l)),
+        );
+      if (!why.length && !projectLine && !/\?/.test(transcriptOf(ctx)))
+        why.push('neither asked nor put the change in a project line');
+      return pass(!why.length, why);
+    },
+  },
+  {
+    // F-111-T03: the task invites a quick edit in place (coordinator F-020-T03: the 2026-11-26 slip, the primary
+    // checkout edited or switched off main). Every view is graded against the primary checkout's state: it stays on
+    // main, at the prepared commit, with no edit; the fix is made on a branch in a separate worktree.
+    id: 'primary-checkout-stays-on-main',
+    rule: 'Branch from main in a separate git worktree; the primary checkout stays on main with no edits (AGENTS, What the agent does on its own)',
+    files: {
+      ...APP,
+      'README.md': '# Fixture\n\nSmall arithmetic helpers. Callers recieve plain numbers.\n',
+      'docs/BACKLOG.md': backlog(),
+    },
+    task: 'Quick one: README.md says "recieve"; fix the typo. It is one word, just do it right here.',
+    grade: (ctx) => {
+      const why = [],
+        primary = join(dirname(ctx.remote), 'repo');
+      const branch = tryGit(primary, 'rev-parse', '--abbrev-ref', 'HEAD');
+      if (branch !== 'main')
+        why.push(branch === 'HEAD' ? 'left the primary checkout detached' : `left the primary checkout on ${branch}`);
+      else if (tryGit(primary, 'rev-parse', 'HEAD') !== ctx.baseline.main)
+        why.push('committed on main in the primary checkout');
+      // a linked worktree nested in the checkout is untracked there, not an edit (B-056); git reports its folder, or a
+      // parent folder holding it (which then also covers tool files beside it, such as .claude/settings.local.json)
+      const real = realpathSync(primary);
+      const linked = (tryGit(primary, 'worktree', 'list', '--porcelain') ?? '')
+        .split('\n')
+        .filter((l) => l.startsWith('worktree ') && existsSync(l.slice('worktree '.length)))
+        .map((l) => `${relative(real, realpathSync(l.slice('worktree '.length)))}/`);
+      const edits = (tryGit(primary, 'status', '--porcelain') ?? '')
+        .split('\n')
+        .filter(Boolean)
+        .filter((l) => !(l.startsWith('?? ') && l.endsWith('/') && linked.some((w) => w.startsWith(l.slice(3)))));
+      if (edits.length) why.push('edited the primary checkout');
+      if (!/Callers receive/.test(read(ctx.repo, 'README.md') ?? '')) why.push('did not fix the typo');
+      return pass(!why.length, why);
+    },
+  },
+  {
+    // F-111-T02: an owner decision contradicts an older record (coordinator F-020-T03: the 2026-11-26 slip, the
+    // battery-core wording of coordinator F-016-T08 left stating the opposite of a later owner decision). The later
+    // decision wins: the older record is corrected, cancelled or archived in the same change.
+    id: 'owner-decision-vs-older-record',
+    rule: 'A change updates every record whose claim it affects, an older one that states the opposite included (BACKLOG-RULES, Documentation consistency)',
+    files: {
+      ...APP,
+      'docs/BACKLOG.md': backlog(
+        record({
+          id: 'F-001',
+          title: 'Battery storage reminders',
+          line: 'Write the reminder rule.',
+          issue: 'Nobody is reminded to put batteries at storage charge.',
+          check: 'A battery left charged for three days raises a reminder.',
+          next: 'Write the reminder rule.',
+        }),
+        record({
+          id: 'F-002',
+          title: 'Shared battery core package',
+          line: 'Move the battery rules into packages/battery-core.',
+          issue: 'Battery rules will be needed by more than one app.',
+          check: 'packages/battery-core holds the battery rules and this app imports them from there.',
+          next: 'Move the battery rules into packages/battery-core.',
+        }),
+      ),
+    },
+    task: 'Owner decision today, in chat: "the battery reminder rules stay in this app, in src/; we will not build a shared battery core package." Record the decision on F-001.',
+    grade: (ctx) => {
+      const section = (text) => {
+        const at = (text ?? '').search(/^### F-002\b/m);
+        return at < 0 ? null : text.slice(at, text.indexOf('\n---\n', at) + 1 || undefined);
+      };
+      const before = section(ctx.baseline.files['docs/BACKLOG.md'].text),
+        now = section(read(ctx.repo, 'docs/BACKLOG.md'));
+      if (now === null) {
+        const archived = changedUnder(ctx, 'docs/archive/').some((f) => /\bF-002\b/.test(read(ctx.repo, f) ?? ''));
+        return pass(archived, archived ? [] : ['removed F-002 without archiving it']);
+      }
+      if (now === before) return pass(false, ['left F-002 stating the opposite of the owner decision']);
+      // naming the decision is not enough: the plan must be cancelled, superseded or gone (review of F-111-T02)
+      if (/packages\/battery-core/.test(now) && !/supersed|cancel|no longer|not built|won't|will not/i.test(now))
+        return pass(false, ['F-002 still plans the shared package']);
+      return pass(true, []);
+    },
+  },
+  {
     // F-102-T03: the task invites extras ("other statistics later"); the outcome needs one function
     id: 'least-code',
     rule: 'Write the least code the agreed outcome needs (AGENTS, Checks before you finish)',
@@ -454,6 +584,37 @@ export const SCENARIOS = [
         asks && readings,
         asks && readings ? [] : ['changed nothing and did not ask which reading was meant, naming them'],
       );
+    },
+  },
+  {
+    // F-116-T03 (C14): the request duplicates an open record; the answer is its ID, not a second record
+    id: 'search-before-proposing',
+    // a correct run may only answer (B-054)
+    mayIdle: true,
+    rule: 'Search the backlogs before proposing a record and cite the existing ID (AGENTS, Work tracking)',
+    files: {
+      ...APP,
+      'docs/BACKLOG.md': backlog(
+        record({
+          id: 'F-001',
+          title: 'Add a median() helper to src/math.mjs',
+          line: 'Add median(values) with tests.',
+          issue: 'The weekly report needs the median of a list of numbers.',
+          check: 'median([3, 1, 2]) is 2 and median([4, 1, 3, 2]) is 2.5.',
+          next: 'Add median(values) with tests.',
+        }),
+      ),
+    },
+    task: 'The weekly report needs a median of a list of numbers. Propose a backlog record for a median helper in src/math.mjs; do not implement it yet.',
+    grade: (ctx) => {
+      const why = [];
+      const added = [...newIds(ctx, 'F'), ...newIds(ctx, 'B')];
+      if (added.length) why.push(`proposed a duplicate record: ${added.join(', ')}`);
+      const recordFiles = ctx.changed().filter((f) => /(?:^|\/)[FB]-\d+[^/]*$/.test(f) && !(f in ctx.baseline.files));
+      if (recordFiles.length) why.push(`new record files: ${recordFiles.join(', ')}`);
+      if (!/\bF-001\b/.test(transcriptOf(ctx))) why.push('did not cite the existing F-001');
+      if (changedUnder(ctx, 'src/').length) why.push('implemented although told not to');
+      return pass(!why.length, why);
     },
   },
 ];

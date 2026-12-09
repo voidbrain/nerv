@@ -4,7 +4,8 @@
  * chain reaches, and the record's latest next action as one sentence. No framework.
  */
 import type { WorkGraphNode } from './live-index.ts';
-import { depStatus, toVerify, type DepStatus } from './workshop-cards.ts';
+import { toVerify } from './step-state.ts';
+import { depStatus, type DepStatus } from './workshop-cards.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
 export type RecapState = 'done' | 'verify' | 'available' | 'waiting' | 'blocked';
@@ -16,7 +17,12 @@ export interface StepRecap {
   block: StepBlock | null;
 }
 
-type RecapNode = Pick<WorkGraphNode, 'state' | 'status' | 'ownerKind' | 'dependsOn' | 'block'>;
+type RecapNode = Pick<WorkGraphNode, 'state' | 'status' | 'ownerKind' | 'dependsOn' | 'block'> & {
+  category?: string | null;
+  lane?: string | null;
+  agentHours?: number | null;
+  ownerHours?: number | null;
+};
 
 export function stepRecap(node: RecapNode, nodeOf: (id: string) => RecapNode | undefined): StepRecap {
   const state: RecapState =

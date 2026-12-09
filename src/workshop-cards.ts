@@ -1,4 +1,6 @@
-import type { WorkGraphGaps } from './live-index.ts';
+import { isOwnersStep, type WorkGraphGaps } from './live-index.ts';
+import { toVerify } from './step-state.ts';
+export { toVerify };
 /**
  * F-164-T34: how a Workshop card names its repository: the manifest's icon (🚦), else its label, served by the live
  * index (coordinator:F-033-T11, `repos` on the work_graph answer); the label is the name read aloud. F-164-T35: when a
@@ -72,11 +74,6 @@ export function slackOf(node: {
   return node.slack === null ? null : { critical: false, hours: node.slack };
 }
 
-/** F-164-T59: implemented and not done: the work is finished and only waits for verification and closing. */
-export function toVerify(node: { state: string; status?: string }): boolean {
-  return node.state !== 'done' && node.status?.toLowerCase() === 'implemented';
-}
-
 /** F-164-T64: a kind of gap the longest chain does not count yet, with what it counts (records or steps). */
 export interface ChainGap {
   kind: 'noSteps' | 'noEstimate' | 'dangling' | 'broken';
@@ -97,12 +94,37 @@ export function chainGaps(gaps: WorkGraphGaps): ChainGap[] {
 /** F-164-T61: where a prerequisite or a dependent stands, for the task panel; unknown when the graph does not hold it. */
 export type DepStatus = 'done' | 'verify' | 'owner' | 'ready' | 'waiting' | 'blocked' | 'unknown';
 
-export function depStatus(node: { state: string; status?: string; ownerKind: string | null } | undefined): DepStatus {
+export function depStatus(
+  node:
+    | {
+        state: string;
+        status?: string;
+        ownerKind?: string | null;
+        category?: string | null;
+        lane?: string | null;
+        agentHours?: number | null;
+        ownerHours?: number | null;
+      }
+    | undefined,
+): DepStatus {
   if (!node) return 'unknown';
   if (node.state === 'done') return 'done';
   if (toVerify(node)) return 'verify';
-  if (node.ownerKind) return 'owner';
+  if (isOwnersStep(node)) return 'owner';
   return node.state === 'available' ? 'ready' : node.state === 'blocked' ? 'blocked' : 'waiting';
+}
+
+/**
+ * F-164-T71: the day the task panel writes beside a step: the day its calendar wait ends while that is after `today`
+ * and the step is open, or the day a finished step closed; null when there is neither.
+ */
+export function depDay(
+  node: { state: string; notBefore?: string | null; closedOn?: string | null } | undefined,
+  today: string,
+): { kind: 'until' | 'closed'; day: string } | null {
+  if (!node) return null;
+  if (node.state === 'done') return node.closedOn ? { kind: 'closed', day: node.closedOn } : null;
+  return node.notBefore && node.notBefore > today ? { kind: 'until', day: node.notBefore } : null;
 }
 
 /** F-164-T40: the theme tokens the areas take in turn (the cards' leading edge and the areas panel's legend). */

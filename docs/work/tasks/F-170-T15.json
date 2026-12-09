@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "F-170-T15",
+  "parent": "F-170",
+  "title": "Night runs v2: a model from the list, start and end, several night queues, visible slots, picking steps",
+  "goal": "You set nights the way you plan them: pick a model, choose when the night starts and ends, see the free slots and fill them",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 (screenshot): \"model local simple input? one model at night? where do i pick items to put? needs to be separate from other calendar?\"; \"Hours a night from 23:00 not configurable? to? should see slots to fill? if small, in the same nite too?\"",
+    "Model: a pick list of the models NERV knows (the configured local and cloud models), not free text",
+    "Start and end: a From and a To time (default 23:00 to 05:00) instead of a fixed 23:00 and an hours count",
+    "Several night queues, each with its own model (for example a local model and a cloud one)",
+    "Each night shows its free hours as a slot to fill; small steps pack into the same night until it is full, in the order",
+    "Picking: from the Gantt, the List or a night's slot, \"Run at night\" puts a step into the next night with room (or a chosen night); \"Not at night\" takes it out; both are drafts until Confirm, like the reorder (F-170-T13)",
+    "Layout, owner decision 2026-12-07 (\"one calendar with two lanes\"): one calendar, each day with two lanes: You (sessions at 19:00) and Night (from the night's start time)",
+    "Supersedes the night part of F-170-T10 (steps in and out of nights)",
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
+  ],
+  "dependsOn": [
+    "F-170-T14",
+    "F-164-T12"
+  ],
+  "resources": [
+    "web/src/timeline-view.ts",
+    "src/forecast.ts",
+    "web/src/i18n.ts",
+    "test/forecast.test.ts",
+    "test/workshop-timeline.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-170.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 4,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 4,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1226
+    }
+  ]
+}

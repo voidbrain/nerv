@@ -84,7 +84,10 @@
     "friction": "node tools/friction.mjs",
     "impact-map": "node tools/impact-map.mjs",
     "rule-load": "node tools/rule-load.mjs",
-    "check:rule-load": "node tools/rule-load.mjs --check"
+    "check:rule-load": "node tools/rule-load.mjs --check",
+    "new": "node tools/new.mjs",
+    "check:overlap": "node tools/overlap.mjs",
+    "deps:audit": "node tools/dependency-audit.mjs"
   },
   "dependencies": {
     "@angular/common": "22.3.2",
@@ -94,7 +97,7 @@
     "@angular/router": "22.3.2",
     "@angular/service-worker": "22.3.2",
     "@anthropic-ai/sdk": "1.8.0",
-    "@voidbrain/bricks": "0.13.0",
+    "@voidbrain/bricks": "^0.16.0",
     "ajv": "8.20.0",
     "rxjs": "7.8.2",
     "tslib": "2.9.1",
