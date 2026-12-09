@@ -354,6 +354,27 @@ test('every theme, mode and colour reaches WCAG AA where text sits; Eva · Dark 
         need('brand-fg', 'accent');
         need('on-danger', 'danger');
         for (const c of ['eva00', 'eva01', 'eva02', 'eva03']) need(c, 'panel2');
+        // B-219: a running Sortie node tints panel2 with the accent; its Hebrew name (kanji), labels (muted) and
+        // title sit on that tint. The share is read from the stylesheet, so a change to it is measured here.
+        const tint = Number(
+          /\.snode\.on \{[^}]*color-mix\(in srgb,var\(--accent\) (\d+)%,var\(--panel2\)\)/.exec(html)![1],
+        );
+        const [acc, pan] = [p.accent!, p.panel2!].map((h) =>
+          [1, 3, 5].map((i) => parseInt(full(h).slice(i, i + 2), 16)),
+        );
+        const on =
+          '#' +
+          acc!
+            .map((v, i) =>
+              Math.round((v * tint + pan![i]! * (100 - tint)) / 100)
+                .toString(16)
+                .padStart(2, '0'),
+            )
+            .join('');
+        for (const fg of ['kanji', 'muted', 'title', 'text']) {
+          const r = ratio(p[fg]!, on);
+          if (!(r >= 4.5)) fails.push(`${at}: ${fg} on a running node ${r.toFixed(2)}`);
+        }
       }
   assert.deepEqual(fails, [], 'every pair a text or the focus ring sits on');
   const root = Object.fromEntries(
