@@ -276,7 +276,17 @@ export function bundle(cards: Approval[]): { text: string; buttons: Button[][] }
 /** Fact cards wait this long after they first appear, so the rest of the same night joins them in one message. */
 export const BUNDLE_WAIT_MS = 3000;
 /** What the owner reads after a decision, the same for a tap here and one relayed from the main base. */
-export function decisionText(result: { decision: string; result?: unknown; error?: string }): string {
+export function decisionText(result: {
+  decision: string;
+  result?: unknown;
+  error?: string;
+  already?: boolean;
+}): string {
+  if (result.already) {
+    const word =
+      result.decision === 'approve' ? 'approved' : result.decision === 'reject' ? 'rejected' : result.decision;
+    return `Already answered: ${word}; nothing ran again.`;
+  }
   return result.decision === 'approve'
     ? 'error' in result && result.error
       ? `Approved, but it failed: ${result.error}`
@@ -813,12 +823,27 @@ export class TelegramChannel {
         return;
       }
       const decision = match[1] === 'a' ? 'approve' : 'reject';
-      const result = await Promise.resolve()
+      // F-124-T02: an approval answered before this tap (in the app or by an earlier tap) is reported as already
+      // answered, not as a new decision; decide stays idempotent, so a race here only changes the wording.
+      const wasPending = await Promise.resolve()
+        .then(() => this.store.pendingApprovalIds([match[2]!]))
+        .then((ids) => ids.includes(match[2]!))
+        .catch(() => true);
+      const decided = await Promise.resolve()
         .then(() => this.store.decide(match[2]!, decision, 'telegram'))
         .catch((e: unknown) => ({ decision: 'error', error: e instanceof Error ? e.message : 'Decision failed.' }));
+      const result = {
+        ...decided,
+        already: !wasPending && decided.decision !== 'error' && decided.decision !== 'expired',
+      };
       await this.api.call('answerCallbackQuery', {
         callback_query_id: q.id,
-        text: result.decision === 'error' ? 'Could not apply it.' : `Decision: ${result.decision}`,
+        text:
+          result.decision === 'error'
+            ? 'Could not apply it.'
+            : result.already
+              ? 'Already answered.'
+              : `Decision: ${result.decision}`,
       });
       const outcome = decisionText(result);
       // Only the decided card's row goes: in a bundle the other facts keep their buttons.

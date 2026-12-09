@@ -477,7 +477,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
               } @else {
                 <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnWaiting">
                   @for (w of turn().waiting; track w.node.id) {
-                    <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: w.node, why: waitsText(w.waitsOn) }" /></li>
+                    <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: w.node, why: waitWhy(w.node, w.waitsOn) }" /></li>
                   }
                 </ul>
               }
@@ -3162,7 +3162,10 @@ export class WorkGraphView {
         ? n.block
           ? this.blockWords(n.block)
           : ''
-        : this.waitsText(n.dependsOn.filter((id) => this.turnCards().get(id)?.state !== 'done'));
+        : this.waitWhy(
+            n,
+            n.dependsOn.filter((id) => this.turnCards().get(id)?.state !== 'done'),
+          );
     return [n.ownerKind ? this.kindWord(n.ownerKind) : '', this.areaName(n), why].filter(Boolean).join(' · ');
   }
   /** Bricks' work graph words in the page's language. */
@@ -3188,6 +3191,12 @@ export class WorkGraphView {
   protected openTurnCard(id: string): void {
     this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.selectNode(id);
+  }
+  /** F-164-T79: a waiting step's calendar wait, then what else it waits on: "from 15 Dec · after Beta F-010-T01". */
+  protected waitWhy(n: WorkGraphNode, ids: readonly string[]): string {
+    const dated = depDay(n, isoDay(Date.now()));
+    const from = dated?.kind === 'until' ? this.t().wgTurnFrom.replace('{date}', this.day(dated.day).short) : '';
+    return [from, this.waitsText(ids)].filter(Boolean).join(' · ');
   }
   /** F-164-T75: what a waiting step waits on: "after Beta F-010-T01". */
   protected waitsText(ids: readonly string[]): string {
