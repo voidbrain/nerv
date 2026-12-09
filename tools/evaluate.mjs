@@ -61,6 +61,10 @@ export function evidenceRevision(includeBuild=false){
  const state=spawnSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8',timeout:3000});
  return {...buildInfo(),dirty:state.status===0?!!state.stdout.trim():null,includesBuild:includeBuild,inputs:sourceInputs(root,includeBuild)};
 }
+/**
+ * @param {string[]} args
+ * @param {{timeoutMs?: number, env?: NodeJS.ProcessEnv, maxBytes?: number, supervised?: boolean}} [options]
+ */
 export function runProcess(args,{timeoutMs,env=process.env,maxBytes=2*1024*1024,supervised=false}={}){
  // Until a Job Object supervisor is implemented, refuse execution on Windows:
  // taskkill cannot guarantee cleanup after the original parent has exited.
