@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 795.5 h agent + 26 h owner across 627 open steps of 97 features and 124 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 804.5 h agent + 26 h owner across 630 open steps of 97 features and 124 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4490,48 +4490,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-178"></a>[✨ F-178](#top)
-
-**Bricks first: NERV's own UI components and views move into Bricks**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 7.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-04 in chat: "bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things". Why it was missed: the Workshop graph, combobox and sortable list began as copies of Bricks components while NERV could not consume Bricks; after F-130-T18 made Bricks a dependency the habit of building in NERV first and letting Bricks catch up continued (bricks:F-022 "catches up with NERV"), no rule said a new view starts in Bricks, and F-164's layouts and highlights (T19, T29, T32, T33) were added to the local copy without checking Bricks. |
-| **Reproduce** | Inventory 2026-12-04: NERV-local, with what replaces it: the areas panel as the legend of the cards' area colours (F-164-T40, 2026-12-05) -> bricks:F-017-T14; the treemap colour switch and its legend (F-164-T74, 2026-12-05) -> bricks:F-017-T14; the work graph with its situation tree, matrix (Kanban columns), treemap, tree and list views, lines and highlight (`web/src/work-graph*.ts`) -> bricks:F-017-T08 to T11, adopted in F-164-T48; panel, combobox, sortable list -> F-130-T20; Workshop tabs, switches, disclosures -> F-178-T03; task panel dialog -> F-178-T04; the old dashboard's timeline and Sephirot -> bx-timeline and the shared graph in F-130-T07. Already from Bricks: stat, donut and stacked bar charts. Calendar, Gantt: none built; F-170-T02 (Gantt-style timeline, week view) and F-170-T03 (calendar of owner sessions and night slots) are planned, Bricks first (bricks:F-024). Panels, modals and dialogs of every old dashboard section F-130 converts: Bricks card, dialog and disclosure. |
-| **Check** | F-178-T02's check passes with no unlisted copy; the record's inventory is empty. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-178-t01"></a>F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-178-T02](#f-178-t02), [F-178-T03](#f-178-t03), [F-178-T04](#f-178-t04), [F-178-T05](#f-178-t05) | old-dashboard-migration | [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory |
-| 🟡 Medium | <a id="f-178-t02"></a>F-178-T02 — A check fails on a NERV component that copies a Bricks one | 1.5 h | 0 h | 1.5 h | Planned | [F-178-T01](#f-178-t01) | — | old-dashboard-migration | — |
-| 🟡 Medium | <a id="f-178-t03"></a>F-178-T03 — Tabs, switches and disclosures come from Bricks | 3 h | 0 h | 3 h | Planned | [F-178-T01](#f-178-t01) | — | old-dashboard-migration | — |
-| 🟡 Medium | <a id="f-178-t04"></a>F-178-T04 — The task panel is a Bricks dialog | 2 h | 0 h | 2 h | Planned | [F-178-T01](#f-178-t01) | — | old-dashboard-migration | — |
-| 🟢 Small | <a id="f-178-t05"></a>F-178-T05 — Mode Auto: NERV follows the device's light or dark setting | 1 h | 0 h | 1 h | Planned | [F-178-T01](#f-178-t01) | — | old-dashboard-migration | [PR #1027](https://github.com/voidbrain/nerv/pull/1027) recorded |
-| 🔴 Large | **Total** | 8.5 h | 0 h (0 of 5 steps recorded) | 7.5 h | 0 of 5 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-178.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-178-T01: [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory · F-178-T05: [PR #1027](https://github.com/voidbrain/nerv/pull/1027) recorded. Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021); [#1108](https://github.com/voidbrain/nerv/pull/1108); [#1113](https://github.com/voidbrain/nerv/pull/1113) |
-| Opened | 2026-12-04 |
-| Verification | Pending |
-| Reviewed | 2026-12-04 |
-
-</details>
-
----
 ### <a id="f-191"></a>[✨ F-191](#top)
 
 **Nothing stalls unseen: idle and overdue notices, and landing buttons**
@@ -4861,6 +4819,51 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-25 |
 | Verification | — |
 | Reviewed | 2026-11-25 |
+
+</details>
+
+---
+### <a id="f-178"></a>[✨ F-178](#top)
+
+**Bricks first: NERV's own UI components and views move into Bricks**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 16.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things". Why it was missed: the Workshop graph, combobox and sortable list began as copies of Bricks components while NERV could not consume Bricks; after F-130-T18 made Bricks a dependency the habit of building in NERV first and letting Bricks catch up continued (bricks:F-022 "catches up with NERV"), no rule said a new view starts in Bricks, and F-164's layouts and highlights (T19, T29, T32, T33) were added to the local copy without checking Bricks. |
+| **Reproduce** | Inventory 2026-12-04: NERV-local, with what replaces it: the areas panel as the legend of the cards' area colours (F-164-T40, 2026-12-05) -> bricks:F-017-T14; the treemap colour switch and its legend (F-164-T74, 2026-12-05) -> bricks:F-017-T14; the work graph with its situation tree, matrix (Kanban columns), treemap, tree and list views, lines and highlight (`web/src/work-graph*.ts`) -> bricks:F-017-T08 to T11, adopted in F-164-T48; panel, combobox, sortable list -> F-130-T20; Workshop tabs, switches, disclosures -> F-178-T03; task panel dialog -> F-178-T04; the old dashboard's timeline and Sephirot -> bx-timeline and the shared graph in F-130-T07. Already from Bricks: stat, donut and stacked bar charts. Calendar, Gantt: none built; F-170-T02 (Gantt-style timeline, week view) and F-170-T03 (calendar of owner sessions and night slots) are planned, Bricks first (bricks:F-024). Panels, modals and dialogs of every old dashboard section F-130 converts: Bricks card, dialog and disclosure. |
+| **Check** | F-178-T02's check passes with no unlisted copy; the record's inventory is empty. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-178-t01"></a>F-178-T01 — Bricks first: the rule and the inventory of NERV-local UI | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-178-T02](#f-178-t02), [F-178-T03](#f-178-t03), [F-178-T04](#f-178-t04), [F-178-T05](#f-178-t05) | old-dashboard-migration | [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory |
+| 🟡 Medium | <a id="f-178-t06"></a>F-178-T06 — UI families: list every panel, card, step card, group, block and dialog, and name the one Bricks part each family uses | — | 0 h | 2 h | Planned | — | [F-178-T07](#f-178-t07), [F-178-T08](#f-178-t08) | old-dashboard-migration | [PR #1400](https://github.com/voidbrain/nerv/pull/1400) recorded |
+| 🟡 Medium | <a id="f-178-t02"></a>F-178-T02 — A check fails on a NERV component that copies a Bricks one | 1.5 h | 0 h | 1.5 h | Planned | [F-178-T01](#f-178-t01) | — | old-dashboard-migration | — |
+| 🟡 Medium | <a id="f-178-t03"></a>F-178-T03 — Tabs, switches and disclosures come from Bricks | 3 h | 0 h | 3 h | Planned | [F-178-T01](#f-178-t01) | — | old-dashboard-migration | — |
+| 🟡 Medium | <a id="f-178-t04"></a>F-178-T04 — The task panel is a Bricks dialog | 2 h | 0 h | 2 h | Planned | [F-178-T01](#f-178-t01) | — | old-dashboard-migration | — |
+| 🟢 Small | <a id="f-178-t05"></a>F-178-T05 — Mode Auto: NERV follows the device's light or dark setting | 1 h | 0 h | 1 h | Planned | [F-178-T01](#f-178-t01) | — | old-dashboard-migration | [PR #1027](https://github.com/voidbrain/nerv/pull/1027) recorded |
+| 🟡 Medium | <a id="f-178-t07"></a>F-178-T07 — One step card everywhere: bx-step-card in three sizes for the Workshop views, Your turn, the side column, the river and the calendar | — | 0 h | 4 h | Planned | [F-178-T06](#f-178-t06) | — | old-dashboard-migration | [PR #1400](https://github.com/voidbrain/nerv/pull/1400) recorded |
+| 🟡 Medium | <a id="f-178-t08"></a>F-178-T08 — One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame | — | 0 h | 3 h | Planned | [F-178-T06](#f-178-t06) | — | old-dashboard-migration | [PR #1400](https://github.com/voidbrain/nerv/pull/1400) recorded |
+| 🟣 Very large | **Total** | 8.5 h (5 of 8 steps) | 0 h (0 of 8 steps recorded) | 16.5 h | 0 of 8 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-178.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-178-T01: [PR #1021](https://github.com/voidbrain/nerv/pull/1021) rule and inventory · F-178-T05: [PR #1027](https://github.com/voidbrain/nerv/pull/1027) recorded · F-178-T06: [PR #1400](https://github.com/voidbrain/nerv/pull/1400) recorded · F-178-T07: [PR #1400](https://github.com/voidbrain/nerv/pull/1400) recorded · F-178-T08: [PR #1400](https://github.com/voidbrain/nerv/pull/1400) recorded. Recorded in [#1021](https://github.com/voidbrain/nerv/pull/1021); [#1108](https://github.com/voidbrain/nerv/pull/1108); [#1113](https://github.com/voidbrain/nerv/pull/1113) |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
 
 </details>
 
