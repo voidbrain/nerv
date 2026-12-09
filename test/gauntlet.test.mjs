@@ -233,10 +233,18 @@ test(
       }
     };
     try {
+      // B-259: until the pid file holds its list: a file that exists may still be empty or half written.
       const until = Date.now() + 5000;
-      while (!existsSync(pids) && Date.now() < until) await delay(10);
-      assert.equal(existsSync(pids), true);
-      owned = JSON.parse(readFileSync(pids, 'utf8'));
+      const written = () => {
+        try {
+          return JSON.parse(readFileSync(pids, 'utf8'));
+        } catch {
+          return undefined;
+        }
+      };
+      while (!written() && Date.now() < until) await delay(10);
+      owned = written();
+      assert.ok(Array.isArray(owned), 'the runner wrote its pid file');
       child.kill('SIGTERM');
       await Promise.race([
         closed,
