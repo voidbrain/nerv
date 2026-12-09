@@ -671,6 +671,8 @@ try {
         }, sentBefore);
         runtime.startWatch();
         runtime.startRouteLog();
+        // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
+        void runtime.warmModel('service start');
         // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers.
         startSnapshots(
           home,
