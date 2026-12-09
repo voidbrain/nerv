@@ -4,10 +4,11 @@
   "parent": "F-164",
   "title": "Owner: what the Tree view shows (one goal's critical path, or all open work)",
   "goal": "The Tree shows what the owner expects",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"tree still shows only filtered by goals, still but i think its refacing is planned\". No open step changes it: the adopted design (docs/decisions/workshop-v2.md, \"Critical-path tree\") starts the tree at one goal with a goal picker",
-    "Decision: keep the per-goal critical-path tree, or show all open work as a tree (for example project, area, record, step) with goals as one filter; the answer becomes an agent step, or this step closes with \"keep\""
+    "Decision: keep the per-goal critical-path tree, or show all open work as a tree (for example project, area, record, step) with goals as one filter; the answer becomes an agent step, or this step closes with \"keep\"",
+    "Owner 2026-12-09 in chat: \"b\": the Tree shows all open work as a tree (project › area › record › step, folded by default), with goals as one filter; the critical path stays highlighted inside it. Built in F-197-T01 (F-164 has used all 99 step numbers)"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,11 +40,11 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
+    "reviewed": "2026-12-09",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "areas": [
@@ -52,6 +53,10 @@
   "prs": [
     {
       "pr": 1037,
+      "note": "recorded"
+    },
+    {
+      "pr": 1389,
       "note": "recorded"
     }
   ]
