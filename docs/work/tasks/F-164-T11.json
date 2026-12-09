@@ -63,6 +63,10 @@
     {
       "pr": 1367,
       "note": "dependency on Harness F-137-T02"
+    },
+    {
+      "pr": 1370,
+      "note": "recorded"
     }
   ]
 }
