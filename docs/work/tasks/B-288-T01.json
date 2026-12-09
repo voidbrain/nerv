@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-288-T01",
+  "parent": "B-288",
+  "title": "Measure the nervous process's first reads on the Windows runner and fix the cause or the limit",
+  "goal": "Measure the nervous process's first reads on the Windows runner and fix the cause or the limit",
+  "status": "planned",
+  "acceptance": [
+    "B-288-T01: from the windows job logs, say which first reads take the time on a slow runner (timings the start-up already reports), and either make those reads cheaper or give the Windows suite a start-up limit measured from its runs; a test committed failing first if a code cause is found"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1376,
+      "note": "recorded"
+    }
+  ]
+}
