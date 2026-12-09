@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-170-T23",
+  "parent": "F-170",
+  "title": "Card time line follows the plan: the forecast start from the queues and the order",
+  "goal": "Card time line follows the plan: the forecast start from the queues and the order",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat: \"i'd use the plan from queue and order\": today a card's \"N h before it\" is the longest chain of unfinished prerequisites (the coordinator's earliestStart), as if every step had its own agent; only the task panel shows the forecast start (F-164-T37)",
+    "Every step card (Workshop Graph, List, Tree, Your turn, the river's genes on hover) reads the forecast start from the same forecast the Timeline draws (src/forecast.ts, its queues, hours per day and the Workshop order): \"starts ≈ 14 Dec\" or \"starts now\", then \"after 6 h of prerequisites\" from earliestStart; the task panel's Starts line says the same; the screen-reader line says both in full",
+    "Owner 2026-12-10: the wording sharpens as the start comes closer: a week or more away \"starts ≈ 14 Dec\"; within the week the part of the day, \"starts ≈ Fri 12 Dec morning\" / \"evening\" (parts from the owner's hours: morning, afternoon, evening, night); today or tomorrow in words, \"starts this evening\", \"starts tomorrow morning\"; under an hour \"starts within the hour\"; a running step \"running\"; the full date and time stay in the tooltip and the screen-reader line; one formatter in src/dates.ts (dates-through-dates rule), unit-tested at each boundary with a fixed clock",
+    "A unit test committed failing first in src/ (a step third in a one-queue order with two 4 h steps ahead and no prerequisites reads 8 h ahead, not 0) and a browser test on a card; Italian and English; STYLE-GUIDE Card time line updated; the queue count it uses is labelled a plan until F-185-T04 (F-170-T22)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1404,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
