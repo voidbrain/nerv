@@ -4,12 +4,14 @@
   "parent": "F-174",
   "title": "Design: web terminals, window layout and what moves over from herdr",
   "goal": "Agree how terminals run, look and are secured before building",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "A decision page: the terminal transport on the owner base (a pty per session over a local socket), sign-in and gate for input, which herdr features move over (panes, agent status, last line, usage bar), the magnetic window layout (snap distance, tiling, saved layouts, phone behaviour) and drag-and-drop paths; the owner approves it before T02",
     "Owner 2026-12-04 in chat: live coding gets its own page (\"live code yes\"), beside Home (/), Dashboard (/full) and Workshop (/workshop); inbox and devices get no page of their own (\"inbox, devices no\"). The design names the route and what moves there from the Dashboard's coding jobs card (the job list, the job view of docs/decisions/coding-jobs.md stage 2, the terminals)",
-    "Owner 2026-12-04 (\"ok, for now\"): 🏗️ Blueprints, 🚁 FPVBuddy and 🪴 Grover get no NERV page: NERV shows them in chat with cards that link to each project's own app, as coordinator docs/DOMAINS.md says. NERV's pages are Home, Dashboard, Workshop and Coding"
+    "Owner 2026-12-04 (\"ok, for now\"): 🏗️ Blueprints, 🚁 FPVBuddy and 🪴 Grover get no NERV page: NERV shows them in chat with cards that link to each project's own app, as coordinator docs/DOMAINS.md says. NERV's pages are Home, Dashboard, Workshop and Coding",
+    "Owner 2026-12-09 in chat (\"node-pty ok\"): terminals run on node-pty in a separate terminal-host process. Still open: a signed-in click or an approval card; the live terminal unredacted; a dragged Mac file found by name, size and date",
+    "Owner 2026-12-09 in chat (\"terminals id say yes\"): the signed-in click opens a terminal (no approval card); the live terminal stays unredacted while everything shown elsewhere is redacted; a file dragged from the Mac is found on the base by name, size and date"
   ],
   "dependsOn": [],
   "resources": [
@@ -53,6 +55,10 @@
     {
       "pr": 1039,
       "note": "owner page decisions"
+    },
+    {
+      "pr": 1335,
+      "note": "implemented"
     }
   ]
 }
