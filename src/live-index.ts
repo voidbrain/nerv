@@ -423,6 +423,8 @@ export type LiveIndexRecordView =
       ownerLink: string | null;
       /** F-169-T13: a record's latest next action, for the panel's status recap; null for a step or none. */
       nextAction: { day: string | null; text: string } | null;
+      /** F-164-T10: a step's acceptance list, for the panel's checklist; empty for a record. */
+      acceptance?: string[];
     }
   | { state: 'missing'; reason: string };
 
@@ -436,6 +438,27 @@ export function ownerLinkOf(json: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** F-164-T10: a step JSON's acceptance list as text lines (at most 40, each at most 2,000 characters); else none. */
+export function acceptanceOf(json: string): string[] {
+  try {
+    const list = (JSON.parse(json) as { acceptance?: unknown }).acceptance;
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((a): a is string => typeof a === 'string')
+      .map((a) => a.trim().slice(0, 2000))
+      .filter((a) => a)
+      .slice(0, 40);
+  } catch {
+    return [];
+  }
+}
+
+/** F-164-T10: a PR's page from a step's GitHub source URL (https://github.com/<owner>/<repo>/blob/…); else null. */
+export function pullUrl(source: string | null, pr: number): string | null {
+  const m = source ? /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/blob\//.exec(source) : null;
+  return m && Number.isSafeInteger(pr) && pr > 0 ? `https://github.com/${m[1]}/${m[2]}/pull/${pr}` : null;
 }
 
 /** F-164-T14: parses a `record_document` structured answer; null when the repository has no such ID. */
