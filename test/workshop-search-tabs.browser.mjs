@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, closeSearch } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -53,7 +53,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const tab = (k) => `document.querySelector('[data-testid="li-tab-${k}"]').click()`;
       const shown = `(() => { const s = document.querySelector('[data-testid="li-search"]'); return !!s && s.getClientRects().length > 0; })()`;
-      const query = `document.querySelector('#li-search-input')?.value ?? ''`;
+      const query = `document.querySelector('[data-testid="li-search"] input[role="combobox"]')?.value ?? ''`;
       try {
         await browser(async ({ page, evaluate, until }) => {
           const login = await (
@@ -68,7 +68,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(shown, 10000);
           // One character: kept in the box, no search asked.
           await evaluate(
-            `(() => { const i = document.querySelector('#li-search-input'); i.value = 'p'; i.dispatchEvent(new Event('input')); })()`,
+            `(() => { const i = document.querySelector('[data-testid="li-search"] input[role="combobox"]'); i.value = 'p'; i.dispatchEvent(new Event('input')); })()`,
           );
           await evaluate(tab('summary'));
           await until(`!${shown}`, 10000);
@@ -81,6 +81,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(shown, 10000);
           assert.equal(await evaluate(query), 'p', 'the query is kept');
           await evaluate(AXE_SOURCE);
+          await closeSearch(evaluate, until);
           assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
         });
       } finally {

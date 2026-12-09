@@ -22,7 +22,7 @@
   "parent": "F-169",
   "title": "Search as a popover: results by kind, each opening the right page; projects as icon toggles",
   "goal": "Typing in the search opens a popover that lists what matches, grouped by kind, and each result takes you to the page where it belongs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"change search: opens popover, records steps areas ideas are rows showing results, click will send to best appropriate page. id, title desc will be activable inside popover. this must work together with projects -> make it projects icons buttons toggle, to include / eclude them.\"",
     "Typing opens a popover under the search box (combobox pattern: arrows move, Enter opens, Escape closes, focus stays in the box). Inside: one row per kind (Records, Steps, Areas, Ideas), each listing its matches with the project icon, ID and title, the words marked, and a count with \"more\"",
@@ -31,7 +31,8 @@
     "Projects: a row of project icon toggle buttons (aria-pressed, the name on hover) includes or excludes each project; it is the same filter the Workshop's views use, so the results and the views always agree",
     "The in-place filtering of the views (F-169-T05) stays; the popover is how you jump to one thing",
     "Browser test: type, see the four rows, toggle a project off and see its results go from the popover and the view, open each kind's result on its page; en and it; axe",
-    "2026-12-08 (queue 2 batch 2): skipped, Bricks first: the popover is a new component, recorded as 🧱 bricks:F-035-T01 (bx-search-popover: results by kind, field and project toggles; bricks#177); NERV wires its data once it is released"
+    "2026-12-08 (queue 2 batch 2): skipped, Bricks first: the popover is a new component, recorded as 🧱 bricks:F-035-T01 (bx-search-popover: results by kind, field and project toggles; bricks#177); NERV wires its data once it is released",
+    "2026-12-09 (queue B batch 7): implemented on Bricks 0.18.0 bx-search-popover: typing opens the popover with Records, Steps, Areas and Ideas rows; a step and a record (its open step) open in the task panel, an area is picked alone, an idea opens in its dialog; ID, Title and Description are toggles inside it (the last stays on); project icon toggles leave a project out of the results and of the Workshop views and areas alike. Assumptions (cheap to undo): the kind chips stay on the search line; the Project picker stays as the graph's server filter, and the toggles hide projects in what it loaded. test/workshop-search-popover.browser.mjs (en, it, axe); the other search browser tests close the popover before their page axe pass. Bricks bug recorded: the combobox has aria-expanded without aria-controls while the popover is empty"
   ],
   "dependsOn": [
     "bricks:F-035-T01"
