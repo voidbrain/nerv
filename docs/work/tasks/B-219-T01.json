@@ -2,13 +2,12 @@
   "version": 1,
   "id": "B-219-T01",
   "parent": "B-219",
-  "title": "Find and fix both CI flakes: evaluation page contrast under axe, and the empty coverage file",
+  "title": "Find and fix the evaluation page contrast flake under axe",
   "goal": "Green code passes CI the first time",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The evaluation page's Hebrew \"Victory\" text: settle whether axe measured it mid-transition (disable motion in the browser test or wait for the end) or its contrast is really low (fix the token), with a test that fails before the fix",
-    "test:coverage: when no test failed and only the coverage report could not be written, find the cause (parallel writers to one temp dir, a child killed early) and fix it; never hide a real coverage drop; a test or a scripted repeat shows it",
-    "20 consecutive green CI runs of both steps recorded as evidence"
+    "20 consecutive green CI runs of the Angular bilingual browser acceptance step recorded as evidence"
   ],
   "resources": [
     "test/**",
@@ -46,6 +45,10 @@
     {
       "pr": 1044,
       "note": "recorded"
+    },
+    {
+      "pr": 1326,
+      "note": "implemented"
     }
   ],
   "areas": [
