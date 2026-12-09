@@ -470,3 +470,73 @@ describe('F-091-T01 harness job template', () => {
     store.close();
   });
 });
+
+describe('F-128-T01 a coding job measures its instruction load and refuses a route that cannot hold it', () => {
+  const withRules = () => {
+    const repoPath = makeRepo();
+    // 40,000 characters of rules (10,000 tokens at characters ÷ 4), 400 in CLAUDE.md, 4,000 in each procedure.
+    writeFileSync(join(repoPath, 'AGENTS.md'), 'a'.repeat(40_000), 'utf8');
+    writeFileSync(join(repoPath, 'CLAUDE.md'), 'c'.repeat(400), 'utf8');
+    mkdirSync(join(repoPath, 'docs', 'agents'), { recursive: true });
+    for (const name of ['session-start.md', 'pull-requests.md', 'verification.md'])
+      writeFileSync(join(repoPath, 'docs', 'agents', name), 'p'.repeat(4_000), 'utf8');
+    writeFileSync(join(repoPath, 'docs', 'agents', 'unrelated.md'), 'u'.repeat(400_000), 'utf8');
+    return repoPath;
+  };
+
+  it('refuses a window below the load plus 16,384 tokens with the numbers, and nothing runs', async () => {
+    const repoPath = withRules();
+    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+    let ran = false;
+    // 10,000 + 100 + 3,000 instruction tokens, 2,000 task tokens: 15,100 + 16,384 = 31,484 fits 32,768 but not 31,000.
+    await assert.rejects(
+      runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'small', prompt: 't'.repeat(8_000) },
+        allowlist,
+        async () => {
+          ran = true;
+          return { testPassed: true, testSummary: '', tokens: 0, costUsd: 0 };
+        },
+        { route: { contextTokens: 31_000 } },
+      ),
+      /refused.*13,100 instruction tokens.*2,000 task tokens.*16,384.*31,000/,
+    );
+    assert.equal(ran, false, 'the agent never starts');
+    assert.equal(existsSync(join(repoPath, '..', 'sample-repo.worktrees', 'job-small')), false, 'no worktree');
+  });
+
+  it('refuses any window below 32,768 tokens, even when the load would fit', async () => {
+    const repoPath = makeRepo();
+    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+    await assert.rejects(
+      runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'tiny', prompt: 'Bump' },
+        allowlist,
+        async () => ({ testPassed: true, testSummary: '', tokens: 0, costUsd: 0 }),
+        { route: { contextTokens: 32_000 } },
+      ),
+      /refused.*32,000.*32,768/,
+    );
+  });
+
+  it("admits a route that holds the load unchanged, and counts with the route's own counter when it has one", async () => {
+    const repoPath = withRules();
+    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+    const counted: number[] = [];
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'fits', prompt: 't'.repeat(8_000) },
+      allowlist,
+      async (_worktree, prompt) => {
+        assert.equal(prompt, 't'.repeat(8_000), 'the prompt is passed unchanged');
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 10, costUsd: 0 };
+      },
+      { route: { contextTokens: 32_768, countTokens: (text) => (counted.push(text.length), 1) } },
+    );
+    assert.equal(result.status, 'completed');
+    // AGENTS.md, CLAUDE.md, the three procedures and the prompt; never an unrelated file.
+    assert.deepEqual(
+      counted.sort((a, b) => a - b),
+      [400, 4_000, 4_000, 4_000, 8_000, 40_000],
+    );
+  });
+});

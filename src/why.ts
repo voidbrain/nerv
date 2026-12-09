@@ -1,3 +1,4 @@
+import { dateTimeFormat } from './dates.ts';
 import { formatSortieTimings, type SortieTiming } from './timing.ts';
 /**
  * One sentence of "why" per sortie (F-019): where it stands and the reason, from the ledger's facts only (no model), so
@@ -203,7 +204,7 @@ const seatName = (seat: string) =>
 const bare = (text: string) => text.replace(/[.\s]+$/, '');
 const when = (iso: string, timeZone: string, lang: 'it' | 'en') => {
   try {
-    return new Intl.DateTimeFormat(lang === 'it' ? 'it-IT' : 'en-GB', {
+    return dateTimeFormat(lang === 'it' ? 'it-IT' : 'en-GB', {
       timeZone,
       day: 'numeric',
       month: 'short',

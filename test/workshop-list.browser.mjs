@@ -102,7 +102,8 @@ test(
           await evaluate(
             `[...document.querySelectorAll('nerv-work-graph .wg-bar [role="group"]')[0].querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))`,
           ),
-          ['Graph', 'Tree', 'Kanban', 'Treemap', 'List'],
+          // F-170-T02 (deliberate): the Timeline view joined the layouts.
+          ['Graph', 'Tree', 'Kanban', 'Treemap', 'List', 'Timeline'],
         );
         assert.equal(await evaluate(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim()`), 'Your turn (2)');
 
@@ -130,20 +131,13 @@ test(
           assert.ok(first.includes(part), `${part} in "${first}"`);
         assert.match(await evaluate(`${rows}[1].textContent`), /Do[\s\S]*docs[\s\S]*0\.5 h/);
         assert.equal(await evaluate(`document.querySelectorAll('nerv-work-graph .wg-list-record').length`), 0);
-        const columns = [
-          '.wg-list-icon',
-          '.wg-list-project',
-          '.wg-node-id',
-          '.wg-list-kind',
-          '.wg-node-title',
-          '.wg-list-area',
-          '.wg-node-meta',
-        ];
-        const lefts = (sel) => `${rows}.map((r) => Math.round(r.querySelector('${sel}').getBoundingClientRect().left))`;
-        for (const sel of columns) {
-          const at = await evaluate(lefts(sel));
-          assert.equal(new Set(at).size, 1, `${sel} starts at the same place on every row: ${at}`);
-        }
+        // F-164-T83 (deliberate): the rows are cards, 3 or 4 per line; F-164-T76's columns became an order on each
+        // card: project, then step ID, on the first line; the title on its own line under them.
+        const order = `${rows}.map((r) => {
+          const at = (sel) => r.querySelector(sel).getBoundingClientRect();
+          return at('.wg-list-project').left < at('.wg-node-id').left && at('.wg-node-title').top >= at('.wg-node-id').bottom - 1;
+        })`;
+        assert.ok((await evaluate(order)).every(Boolean), 'project, step ID, then the title under them on every card');
 
         // The kind filter.
         await evaluate(
@@ -180,18 +174,19 @@ test(
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
-        // Lines by vertical extent: the first three overlap the step ID's line, the rest start below it.
+        // Lines by vertical extent. F-164-T83 (deliberate): a card keeps the icon, step ID and hours on its first line,
+        // then the title, then kind and area.
         const lines = await evaluate(
-          `(() => { const r = ${rows}[0]; const box = (sel) => { const b = r.querySelector(sel).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }; return ['.wg-list-icon', '.wg-node-id', '.wg-node-title', '.wg-list-kind', '.wg-node-meta'].map(box); })()`,
+          `(() => { const r = ${rows}[0]; const box = (sel) => { const b = r.querySelector(sel).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }; return ['.wg-list-icon', '.wg-node-id', '.wg-node-meta', '.wg-node-title', '.wg-list-kind'].map(box); })()`,
         );
-        const [, id] = lines;
+        const [, id, , title, kind] = lines;
         for (const [top, bottom] of lines.slice(0, 3))
           assert.ok(
-            top < id[1] && bottom > id[0],
-            `icon, step ID and title on the first line: ${JSON.stringify(lines)}`,
+            top <= id[1] && bottom >= id[0],
+            `icon, step ID and hours on the first line: ${JSON.stringify(lines)}`,
           );
-        for (const [top] of lines.slice(3))
-          assert.ok(top >= id[1], `the rest on a second line: ${JSON.stringify(lines)}`);
+        assert.ok(title[0] >= id[1] - 1, `the title under them: ${JSON.stringify(lines)}`);
+        assert.ok(kind[0] >= title[1] - 1, `kind and area under the title: ${JSON.stringify(lines)}`);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
         assert.deepEqual(errors, [], 'no page errors');
       });

@@ -96,9 +96,18 @@ export function agentCanStart(n: Pick<WorkGraphNode, 'agentReady' | 'state' | 'o
   return n.agentReady ?? (n.state === 'available' && !isOwnersStep(n));
 }
 
-/** F-164-T03: someone is on it: a NERV coding job runs it ("repo:STEP" ids), it is claimed, or it has an open PR. */
-export function inProgress(n: Pick<WorkGraphNode, 'id' | 'claim' | 'prs'>, running: ReadonlySet<string>): boolean {
-  return running.has(n.id) || n.claim !== null || n.prs.some((p) => p.state === 'open');
+/** B-265: a claim counts while its lease has not expired (a claim with no expiry always counts). */
+export function liveClaim(claim: StepClaim | null, now: Date): boolean {
+  return !!claim && (claim.expires === null || Date.parse(claim.expires) > now.getTime());
+}
+
+/** F-164-T03: someone is on it: a NERV coding job runs it ("repo:STEP" ids), a live claim, or an open PR. */
+export function inProgress(
+  n: Pick<WorkGraphNode, 'id' | 'claim' | 'prs'>,
+  running: ReadonlySet<string>,
+  now: Date = new Date(),
+): boolean {
+  return running.has(n.id) || liveClaim(n.claim, now) || n.prs.some((p) => p.state === 'open');
 }
 
 /** Step IDs ("repo:STEP") currently being run by an active coding job. */

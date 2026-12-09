@@ -57,6 +57,8 @@ export class LiveFeed {
   readonly mode = signal<FeedMode>('idle');
   /** The service's configured language (doctor), for a page that has not settled one. */
   readonly language = signal<string | null>(null);
+  /** F-130-T12: the running build (doctor), for the header's version and commit. */
+  readonly build = signal<unknown>(null, { equal: sameValue });
   /** The last read failed; the values shown are the last good ones. A 401 instead ends the session. */
   readonly problem = signal<FeedProblem | null>(null, { equal: sameValue });
 
@@ -161,6 +163,7 @@ export class LiveFeed {
       this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);
       const language = (doctor as { language?: unknown } | null)?.language;
       if (typeof language === 'string') this.language.set(language);
+      this.build.set((doctor as { build?: unknown } | null)?.build ?? null);
       this.history.set({
         delivered: history.delivered,
         pending: history.pending,

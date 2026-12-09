@@ -1,3 +1,4 @@
+import { dateTimeFormat } from './dates.ts';
 import { parseUpdateChannel, type UpdateAvailability, type UpdateChannel } from './update-availability.ts';
 import {
   DEFAULT_UPDATE_SCHEDULE,
@@ -57,7 +58,7 @@ export interface PostponeResult {
 
 /** The wall-clock day, hour and minute of `now` in `timeZone`. */
 export function localParts(now: Date, timeZone: string): { day: string; hour: number; minute: number } {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+  const parts = dateTimeFormat('en-GB', {
     timeZone,
     hourCycle: 'h23',
     year: 'numeric',
@@ -110,7 +111,7 @@ function rev7(revision: string): string {
 }
 
 function when(iso: string, timeZone: string, language: 'en' | 'it'): string {
-  return new Intl.DateTimeFormat(language === 'it' ? 'it-IT' : 'en-GB', {
+  return dateTimeFormat(language === 'it' ? 'it-IT' : 'en-GB', {
     timeZone,
     weekday: 'short',
     day: 'numeric',
