@@ -54,5 +54,10 @@
       "kind": "distinct",
       "why": "split from F-130-T11: T11 kept Lilith; this takes the bases map and the chronicle"
     }
+  ],
+  "prs": [
+    {
+      "pr": 1325
+    }
   ]
 }
