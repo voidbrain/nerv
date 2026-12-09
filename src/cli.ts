@@ -582,14 +582,22 @@ try {
         let mcp: unknown = 'not checked: the service is not running here';
         // F-092-T05: Accessibility is granted to the service's node, so only the service can say whether it holds it.
         let desktopControl: unknown = 'not checked: the service is not running here';
+        // F-144-T05: the local model's time to first token, cold and warm, lives in the running service's brain.
+        let firstToken: unknown = 'not checked: the service is not running here';
         try {
           const res = await fetch(`http://127.0.0.1:${config.port}/api/doctor`, {
             headers: { authorization: `Bearer ${readToken(home)}` },
             signal: AbortSignal.timeout(5000),
           });
           if (res.ok) {
-            const live = (await res.json()) as { build?: BuildInfo; mcp?: unknown; desktopControl?: unknown };
+            const live = (await res.json()) as {
+              build?: BuildInfo;
+              mcp?: unknown;
+              desktopControl?: unknown;
+              firstToken?: unknown;
+            };
             if (live.build) runningBuild = live.build;
+            if (live.firstToken !== undefined) firstToken = live.firstToken;
             if (live.mcp !== undefined) mcp = live.mcp;
             if (live.desktopControl !== undefined) desktopControl = live.desktopControl;
           }
@@ -610,6 +618,7 @@ try {
               ...local().doctor(),
               mcp,
               desktopControl,
+              firstToken,
               update: await checkUpdateAvailability({ offline: true }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
