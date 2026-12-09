@@ -6674,7 +6674,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-263-T01 — The B-150 midnight test takes its midnight from the real clock (Planned).
+💻 **→** Next: B-263-T01 — The B-150 midnight test takes its midnight from the real clock (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6686,7 +6686,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-263-t01"></a>B-263-T01 — The B-150 midnight test takes its midnight from the real clock | — | 0 h | 0.5 h | Planned | ci-and-tests | [PR #1251](https://github.com/voidbrain/nerv/pull/1251) |
+| 🟢 Small | <a id="b-263-t01"></a>B-263-T01 — The B-150 midnight test takes its midnight from the real clock | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #1323](https://github.com/voidbrain/nerv/pull/1323) |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
 
 <details>
@@ -6696,7 +6696,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-263-T01: [PR #1251](https://github.com/voidbrain/nerv/pull/1251). #1251 (records) |
+| PR / evidence | Steps: B-263-T01: [PR #1323](https://github.com/voidbrain/nerv/pull/1323). #1251 (records); [#1323](https://github.com/voidbrain/nerv/pull/1323) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
