@@ -10,11 +10,13 @@
     "Accept and Decline (reason optional) sent as one PR per panel to the owning repository behind the Orange card, the owner's words as evidence; Inspect more only reads",
     "Owner 2026-12-03 (\"record all, dont move. not urgent\"): besides Accept, Decline and Inspect more, Postpone until a date (the item returns in Your turn on that date) and Re-evaluate (reopens the inspection); a finding or proposal without a decision stays visible",
     "Owner 2026-12-09 (\"questions to answer in a step should be easy to find, clear and doable from inside the details\"): an owner step (🧑 Decision) lists its questions in the task panel, one per line in plain words, each linking to what it decides on (the proposals page or the record) with the recommended answer; the owner answers each one there (Accept, Decline, Postpone), and the answers go to the owning repository as above",
-    "2026-12-09: waits on 🦺 project-harness:F-137-T02 (structured proposals file and release, project-harness#443): today proposals are prose in audit reports, with no ID, state or answer, so the panel has nothing to list. The approval path for the answers already exists (one PR per repository behind the Orange card, as for owner notes, F-169-T04); no separate card design is needed. Earlier queue notes that said \"needs an Orange card design\" were wrong"
+    "2026-12-09: waits on 🦺 project-harness:F-137-T02 (structured proposals file and release, project-harness#443): today proposals are prose in audit reports, with no ID, state or answer, so the panel has nothing to list. The approval path for the answers already exists (one PR per repository behind the Orange card, as for owner notes, F-169-T04); no separate card design is needed. Earlier queue notes that said \"needs an Orange card design\" were wrong",
+    "2026-12-09, correcting the line above: the format is the one already decided in docs/decisions/workshop-v2.md §7 (a ```proposals block and a task proposals field, check:backlog validating them), not a new file. What was missing was the steps to build it: 🦺 project-harness:F-137-T01/T02 (block, check, procedures writing it, release; rewritten in project-harness#444) and 🚦 coordinator:F-042-T01 (serve each step's open proposals, coordinator#313). This step waits on both"
   ],
   "dependsOn": [
     "F-164-T10",
-    "project-harness:F-137-T02"
+    "project-harness:F-137-T02",
+    "coordinator:F-042-T01"
   ],
   "resources": [
     "src/**",
