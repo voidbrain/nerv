@@ -4,7 +4,7 @@
   "parent": "B-265",
   "title": "Ignore an expired claim in inProgress",
   "goal": "Ignore an expired claim in inProgress",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-265-T01: a failing test first; inProgress takes the time and ignores an expired lease, the same rule as the marker; the Kanban and the marker agree"
   ],
@@ -32,6 +32,10 @@
   "prs": [
     {
       "pr": 1263
+    },
+    {
+      "pr": 1341,
+      "note": "implemented"
     }
   ]
 }
