@@ -626,11 +626,6 @@ export const underDialog = (html: string): string =>
       overflow-wrap: anywhere;
     }
     /* The bricks table draws on the workspace tokens and scrolls sideways inside itself on the phone. */
-    /* The header hints are screen-reader text placed absolutely; the scroll box holds them, so the
-       page never grows wider than the phone (until the bricks table holds them itself). */
-    bx-data-table ::ng-deep .scroll {
-      position: relative;
-    }
     bx-data-table {
       position: relative;
       font-size: 0.85rem;
