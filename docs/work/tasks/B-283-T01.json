@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "B-283-T01",
+  "parent": "B-283",
+  "title": "Forecast: speed per queue, not the total per queue",
+  "goal": "Forecast: speed per queue, not the total per queue",
+  "status": "planned",
+  "acceptance": [
+    "B-283-T01: a failing test first; speed per queue is the measured total divided by the queues that actually ran in the window (from the job history), or the forecast says which assumption it uses; Timeline, Calendar and the Summary table show the queues and h/day used."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": []
+}
