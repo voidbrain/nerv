@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import { AutoUpdateScheduler } from '../src/update-scheduler.ts';
-import { failingNow, failureTracker, FAILURES_FILE } from '../src/failure-tracker.ts';
+import { failingNow, failingReasons, failureTracker, FAILURES_FILE } from '../src/failure-tracker.ts';
 import { until } from './fixtures/delivery-fakes.ts';
 
 test('B-161-T03: push delivery failing twice in a row tells the owner once; working again, once', async () => {
@@ -93,6 +93,26 @@ test('B-161-T03: the update check failing two days in a row tells the owner once
     await scheduler.tick(new Date('2030-01-16T20:02:00Z'));
     assert.equal(notices[1], 'The daily update check works again.');
     assert.deepEqual(failingNow(join(home, FAILURES_FILE)), []);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('B-161-T03: the Health page and doctor name each class failing now with its first failure time', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-failing-now-'));
+  const file = join(home, FAILURES_FILE);
+  const t = failureTracker(file, () => {});
+  try {
+    t.failed('push', 'delivery-1', 'Push delivery to the phone', 'HTTP 503', {
+      inARow: 'twice in a row',
+      next: 'Telegram delivers meanwhile.',
+      at: new Date('2030-01-15T08:30:00Z'),
+    });
+    assert.deepEqual(failingReasons(file, 'Europe/Rome'), [], 'one failure is not a row');
+    t.failed('push', 'delivery-2', 'Push delivery to the phone', 'HTTP 503');
+    assert.deepEqual(failingReasons(file, 'Europe/Rome', new Date('2030-01-15T12:00:00Z')), [
+      'Push delivery to the phone failing since 15 Jan 09:30 (2 times in a row).',
+    ]);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

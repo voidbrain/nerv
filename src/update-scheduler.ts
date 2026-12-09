@@ -1,3 +1,4 @@
+import type { FailureTracker } from './failure-tracker.ts';
 import { dateTimeFormat } from './dates.ts';
 import { parseUpdateChannel, type UpdateAvailability, type UpdateChannel } from './update-availability.ts';
 import {
@@ -24,6 +25,7 @@ export interface UpdateSchedulerSettings {
   target: string;
 }
 
+const CHECK_LABEL = 'The daily update check';
 export interface UpdateSchedulerDeps {
   readPolicy(): AutoUpdatePolicy;
   check(channel: UpdateChannel): Promise<UpdateAvailability>;
@@ -34,6 +36,8 @@ export interface UpdateSchedulerDeps {
    */
   notify(message: string, options?: { beforeStop?: boolean }): void | Promise<void>;
   settings(): UpdateSchedulerSettings;
+  /** B-161-T03: the repeat-failure tracker: a check failing two days in a row tells the owner once. */
+  failures?: FailureTracker;
 }
 
 export interface ScheduledUpdate {
@@ -322,7 +326,20 @@ export class AutoUpdateScheduler {
     if (local.hour >= schedule.checkHour && this.lastCheckDay !== local.day) {
       const channel = policy.channels[0] ?? parseUpdateChannel(undefined);
       // A failed check (network) is retried on the next minute until the day ends; a successful one is once a day.
-      const availability = await this.deps.check(channel);
+      let availability: UpdateAvailability;
+      try {
+        availability = await this.deps.check(channel);
+      } catch (error) {
+        this.deps.failures?.failed(
+          'update-check',
+          local.day,
+          CHECK_LABEL,
+          error instanceof Error ? error.message : String(error),
+          { inARow: 'two days in a row', next: 'NERV tries again in a minute.', at: now },
+        );
+        throw error;
+      }
+      this.deps.failures?.succeeded('update-check', CHECK_LABEL);
       this.lastCheckDay = local.day;
       if (
         schedule.mode === 'notify' &&

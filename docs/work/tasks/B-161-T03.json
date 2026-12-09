@@ -4,10 +4,11 @@
   "parent": "B-161",
   "title": "Push delivery and update check join the tracker; dashboard row",
   "goal": "Repeated push delivery failures and update-check failures notify the owner the same way, and the dashboard lists every failing class",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "One failing-first test per class (push, update check)",
-    "The dashboard health view shows each class that is failing now, with its first failure time"
+    "The dashboard health view shows each class that is failing now, with its first failure time",
+    "2026-12-09, implemented (Queue A batch 8): the backup tracker moved to src/failure-tracker.ts (same file in the data home, backup-failures.json, now with each class's first failure time and label). Push delivery (src/store-push.ts: a delivery no device accepted; any accepted delivery clears it) and the daily update check (src/update-scheduler.ts: a day whose checks all failed; the next good check clears it) join it: the second failure in a row tells the owner once through the inbox, the next success once more. Doctor's degraded list, shown on the Health page as the degraded banner and in nerv doctor, names each class failing now with its first failure time (English, like the other degraded reasons). Tests committed failing first: test/failure-classes.test.ts (push, update check, the Health page line)"
   ],
   "dependsOn": [
     "B-161-T02"
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-26: two classes on the T02 tracker and one view row. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: two classes on the T02 tracker and one view row. Not a measurement. Implemented 2026-12-09.",
     "reviewed": "2026-11-26",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

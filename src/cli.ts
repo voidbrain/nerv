@@ -81,6 +81,7 @@ import {
 } from './chronicle.ts';
 import { composeBrief, gatherBrief } from './brief.ts';
 import { MAIN_SILENCE_MS } from './main-watcher.ts';
+import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
 import { KajiLink } from './kaji-link.ts';
 import {
   coordinatorChannelAuthority,
@@ -795,6 +796,15 @@ try {
               check: (channel) => control.check(channel),
               evaluate: (input) => control.evaluate(input),
               notify: (message, options) => runtime.notice(message, options),
+              failures: failureTracker(
+                join(home, FAILURES_FILE),
+                (message) =>
+                  void runtime
+                    .notice(message)
+                    .catch((error) =>
+                      console.error(`Update check notice: ${error instanceof Error ? error.message : String(error)}`),
+                    ),
+              ),
               settings: () => {
                 const live = readConfig(home);
                 return { timeZone: live.timeZone, language: live.language, target: live.base.id };
