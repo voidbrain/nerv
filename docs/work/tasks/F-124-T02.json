@@ -47,5 +47,10 @@
   },
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 1347
+    }
   ]
 }
