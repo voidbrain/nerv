@@ -76,7 +76,7 @@ const mcpDoc = (m) => ({
   args: JSON.stringify(m.inputSchema ?? {}),
 });
 // What tools.read returns for a subject (src/executors.ts), as a granted step in this turn's history.
-const subjectRead = (docs, subject) => ({
+export const subjectRead = (docs, subject) => ({
   tool: TOOL_INDEX_READ,
   args: { subject },
   outcome: 'grant',

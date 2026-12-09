@@ -1,4 +1,4 @@
-import { BxCombobox, type ChartTone } from '@voidbrain/bricks/components';
+import { BxCombobox, BxDraftBar, type ChartTone } from '@voidbrain/bricks/components';
 import {
   booleanAttribute,
   Component,
@@ -51,7 +51,6 @@ import {
   type OrderDraft,
 } from '../../src/workshop-order.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
-import { DraftBar } from './draft-bar.ts';
 import { stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
@@ -113,7 +112,7 @@ function readSideHidden(): boolean {
     PositionsArranger,
     RunwayPanel,
     SummaryPanel,
-    DraftBar,
+    BxDraftBar,
     LiveIndexSearch,
     LiveIndexSearchOutside,
     SortableList,
@@ -396,7 +395,7 @@ function readSideHidden(): boolean {
             [cancelledText]="t().soCancelled"
             (orderChange)="onOrderChange($event)"
           />
-          <nerv-draft-bar
+          <bx-draft-bar
             [hasDraft]="hasDraft()"
             [conflict]="draftConflict()"
             [commitDisabled]="saveDisabled()"
@@ -425,7 +424,7 @@ function readSideHidden(): boolean {
             [errorTestId]="saveFailure() ? 'li-order-failed' : null"
             (commit)="saveOrder()"
             (reapply)="reapply()"
-            (drop)="dropDraft()"
+            (dropDraft)="dropDraft()"
           />
         }
       }
