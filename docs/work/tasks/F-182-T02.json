@@ -41,7 +41,11 @@
     "reviewed": "2026-12-09",
     "agentHours": 0.25
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1333
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ],
