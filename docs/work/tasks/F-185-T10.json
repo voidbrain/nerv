@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-185-T10",
+  "parent": "F-185",
+  "title": "Add a queue with its runner, model and start time: a button and form, the queue's menu, and Misato in chat",
+  "goal": "The owner starts a queue with the agent and model they want, now or at a time",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"in the river, will i be able to say add a queue, with antigravity and will start (will pick? defualt? last model?)? will i be able to say add a queue wit antigravity, set gemini (will pick default?), set gemini neon 4? will i be able to say set a queue with gemini tonite at 1 am? right click? or button (and form?)\"",
+    "Owner 2026-12-09 in chat: \"and in calendar? just tasks or queues too? finite (number of tasks, till this...) and \\\"infinite\\\" too? in both?\"",
+    "Three ways, one action: a \"+ Queue\" button on the river and the Timeline opens a short form; each queue column has a menu (a ⋯ button, and the same menu on right click); and Misato in chat understands \"add a queue with antigravity\", \"set it to gemini\", \"start a gemini queue tonight at 1\" and asks only what is missing",
+    "The form and the chat ask for: the runner (claude, antigravity, codex, opencode-local: the runners F-185-T03 knows), the model (a pick list of that runner's models, never free text), and when (now, or a time such as tonight 01:00)",
+    "Defaults, assumed and cheap to change (owner to confirm): the model is the one that runner used last, else its configured default; \"now\" when no time is given; a named model that the runner does not offer is refused with the list",
+    "A queue set for a later time shows in the river's future zone as a planned lane (dashed) and starts its agent at that time (F-185-T04 starts and stops agents); the queue menu changes the model, pauses, resumes or stops it",
+    "The form, the pick lists and the menu come from 🧱 Bricks components (Bricks first); Italian and English; tests committed failing first",
+    "In both the river and the calendar: the calendar shows each agent queue as a lane on the days it runs (beside the You and Night lanes of F-170-T15), and the same + Queue form opens from a day or a time slot there",
+    "A queue's length, set in the form, the menu or the chat: endless (batch after batch from the Workshop order, until stopped: the default, assumed), or finite: a number of steps or batches, until a named step is done, or until a time (\"until 07:00\"); a finite queue shows where it ends in both views, then stops its agent"
+  ],
+  "dependsOn": [
+    "F-185-T03",
+    "F-185-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1289
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-170-T15",
+      "kind": "distinct",
+      "why": "F-170-T15 schedules local-model night runs in the calendar; this adds agent queues with a runner, model and start time"
+    },
+    {
+      "step": "F-185-T03",
+      "kind": "distinct",
+      "why": "F-185-T03 sets the runner of one step; this sets the runner and model of a whole queue"
+    }
+  ]
+}
