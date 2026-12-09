@@ -141,6 +141,7 @@ import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
+import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1512,6 +1513,13 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!);
     return this.gapDecisionStore;
+  }
+  private forecastSettingsStore?: ForecastSettingsStore;
+  /** F-170-T10: the forecast settings the owner saved, on the same connection as the order draft. */
+  forecastSettings(): ForecastSettingsStore {
+    this.orderDrafts();
+    this.forecastSettingsStore ??= new ForecastSettingsStore(this.healthDb!);
+    return this.forecastSettingsStore;
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */

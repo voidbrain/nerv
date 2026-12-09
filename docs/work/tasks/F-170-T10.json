@@ -11,10 +11,13 @@
     "The owner moves one step into or out of a night slot; a step that needs a human session is never placed in a night slot",
     "Not scheduled is also a filter in the Workshop's List view (owner steps), with their hours",
     "Kept sessions and night settings live in NERV's SQLite (operational state), so every device and the forecast on the service see the same calendar",
-    "Italian and English weekdays once bricks:B-010 is released; axe"
+    "Italian and English weekdays once bricks:B-010 is released; axe",
+    "2026-12-08, partly built (stays planned): kept sessions, queues, hours a day and the night setting live in NERV's SQLite (src/forecast-settings-store.ts, GET/PUT /api/live-index/forecast-settings; settings left in a browser by an older page move there once), and Not scheduled is a filter of the List view with its hours. Tests: test/forecast-settings-store.test.ts (committed failing first), test/workshop-turn-sessions.browser.mjs and test/workshop-timeline.browser.mjs (en and it, axe). Still to do: each session's copy-paste commands (one record read per owner step through /api/live-index/record) and moving a step into or out of a night, which waits on 🧱 bricks:F-029-T08 and bricks:F-029-T10 with 𖣂 NERV F-170-T15; weekdays wait on bricks:B-010"
   ],
   "dependsOn": [
-    "F-170-T03"
+    "F-170-T03",
+    "F-170-T09",
+    "bricks:F-029-T08"
   ],
   "resources": [
     "src/**",
@@ -48,5 +51,11 @@
   },
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1280,
+      "note": "part: settings in SQLite, Not scheduled filter"
+    }
   ]
 }
