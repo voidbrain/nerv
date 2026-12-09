@@ -43,5 +43,10 @@
   "areas": [
     "old-dashboard-migration"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1295,
+      "note": "recorded"
+    }
+  ]
 }
