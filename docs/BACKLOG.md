@@ -4744,7 +4744,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-199-t01"></a>F-199-T01 — Summary Trends: speed, estimate accuracy, lead time and CI health per week, with the solution's events as marks | — | 0 h | 2.5 h | Planned | `coordinator:F-043-T01`, `coordinator:F-043-T02` | [F-199-T02](#f-199-t02), [F-199-T03](#f-199-t03) | workshop-and-planning | [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded |
+| 🟡 Medium | <a id="f-199-t01"></a>F-199-T01 — Summary Trends: speed, estimate accuracy, lead time and CI health per week, with the solution's events as marks | — | 0 h | 2.5 h | Planned | `coordinator:F-043-T01`, `coordinator:F-043-T02` | [F-199-T02](#f-199-t02), [F-199-T03](#f-199-t03) | workshop-and-planning | [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded; [PR #1398](https://github.com/voidbrain/nerv/pull/1398) recorded |
 | 🟡 Medium | <a id="f-199-t02"></a>F-199-T02 — KPI and ROI figures: agent hours delivered per owner hour, tokens and cost per closed step, this week against the last four | — | 0 h | 1.5 h | Planned | [F-166-T27](#f-166-t27), [F-199-T01](#f-199-t01) | — | workshop-and-planning | [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded |
 | 🟢 Small | <a id="f-199-t03"></a>F-199-T03 — Audits over time: findings per audit and repository, by class, and each audit that went due unplanned | — | 0 h | 1 h | Planned | [F-199-T01](#f-199-t01), `coordinator:F-043-T03` | — | workshop-and-planning | [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 5 h | 0 of 3 completed | | | | |
@@ -4756,7 +4756,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-199-T01: [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded · F-199-T02: [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded · F-199-T03: [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded. — |
+| PR / evidence | Steps: F-199-T01: [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded; [PR #1398](https://github.com/voidbrain/nerv/pull/1398) recorded · F-199-T02: [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded · F-199-T03: [PR #1396](https://github.com/voidbrain/nerv/pull/1396) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
