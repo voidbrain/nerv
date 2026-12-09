@@ -9,12 +9,12 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 9 | 2 | 41 | 16 |
+| **This week** | 10 | 2 | 42 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 90 | 118 |
-| **Require Human 🧑** | 28 | 32 |
+| **Open** | 91 | 119 |
+| **Require Human 🧑** | 29 | 32 |
 
 ### Require Human 🧑
 
@@ -37,11 +37,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | [F-133](#f-133) |  | [B-148](#b-148) |  |
 | [F-090](#f-090) |  | [B-149](#b-149) |  |
 | [F-148](#f-148) |  | [B-180](#b-180) |  |
-| [F-007](#f-007) |  | [B-190](#b-190) |  |
-| [F-129](#f-129) |  | [B-199](#b-199) |  |
-| [F-157](#f-157) |  | [B-200](#b-200) |  |
-| [F-152](#f-152) |  | [B-099](#b-099) |  |
-|  |  | [B-182](#b-182) |  |
+| [F-193](#f-193) |  | [B-190](#b-190) |  |
+| [F-007](#f-007) |  | [B-199](#b-199) |  |
+| [F-129](#f-129) |  | [B-200](#b-200) |  |
+| [F-157](#f-157) |  | [B-099](#b-099) |  |
+| [F-152](#f-152) |  | [B-182](#b-182) |  |
 |  |  | [B-056](#b-056) |  |
 |  |  | [B-096](#b-096) |  |
 |  |  | [B-110](#b-110) |  |
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 729.5 h agent + 26.25 h owner across 587 open steps of 90 features and 114 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 753 h agent + 26.25 h owner across 597 open steps of 91 features and 115 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3676,6 +3676,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-285"></a>[🐞 B-285](#top)
+
+**One failed live-index read closes the shared connection, so the other cards read 'MCP server is not connected'**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-285-T01 — Failing test, then a failed read no longer closes the connection under the other reads (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in the app: "The index could not be read: MCP server is not connected." The tools process keeps one MCP connection per server (src/tools-process.ts, clients map) and, when a tools.call fails (a timeout while the coordinator's index rebuilds after a merge or the hourly refresh), forget(id) closes that connection; every other read already holding it (the Workshop and Summary cards read several tools at once) then throws 'MCP server is not connected.' (src/mcp.ts post, closed flag). A reload works because the next read opens a new connection. Related: B-243 (busy index, one retry for listings). |
+| **Reproduce** | Two concurrent tools.call reads on the live index where the first fails (a stub server that times out once): the second fails with 'MCP server is not connected.' instead of its own answer or its own error. |
+| **Check** | B-285-T01: a test committed failing first with two concurrent reads, one failing; the fix closes a connection only when nothing else uses it (or the other read reopens it), so a read fails only for its own reason; the card offers Try again |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-285-t01"></a>B-285-T01 — Failing test, then a failed read no longer closes the connection under the other reads | — | 0 h | 1.5 h | Planned | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-285.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-285-T01: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
 ### <a id="f-117"></a>[✨ F-117](#top)
 
 **One command to update a base: `nerv update`**
@@ -5825,6 +5863,52 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Unit/integration + browser 2026-11-28: F-148-T01…T05's `test/thinking.test.ts` and `test/thinking-view.test.mjs` (each failing first) pass on #888's green CI run; checked at 375 px in Chrome. Owner check (F-148-T06) pending. |
 | Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="f-193"></a>[✨ F-193](#top)
+
+**Misato splits a large request into pieces, each coded by its pilot and checked by a separate reviewer**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 22 h | — | — | 🤖 | 🧑‍🔧 | — |
+
+🧑 **→** Next: from tasks.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat, on "You give its Commander a goal, and it can break that goal into smaller tasks and delegate them to specialized agents": "misato delegates only to one pilot? or each piece of plan gets its pilot?", then "approve design, plan". Today one pilot advises per request and Misato acts alone. docs/decisions/specialist-orchestration.md (F-048-T04, accepted 2026-12-09) defines the bounded orchestration: up to 8 pieces with dependencies, 2 at once, no nesting, a coder and a separate fresh-context reviewer per piece, durable handoffs and restart recovery. F-048-T01..T03 built the queue, model budget and item locks; nothing builds the orchestration. |
+| **Reproduce** | Ask Misato for a request with several independent parts: one pilot advises, Misato does it alone; no piece, state or review is recorded. |
+| **Check** | A large request becomes a plan of pieces the owner approves; each piece runs with its pilot as coder and a separate reviewer within the decision's limits; the run, its pieces and handoffs survive a restart without replaying an effect; blocked pieces reach the owner as cards; the sortie detail shows the run; an end-to-end test and a Gauntlet case pass; the owner sees one real run |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-193-t01"></a>F-193-T01 — Plan validation: pieces, dependencies and the decision's limits (src/orchestration-plan.ts) | — | 0 h | 2 h | Planned | — | [F-193-T02](#f-193-t02) | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟡 Medium | <a id="f-193-t02"></a>F-193-T02 — Durable runs: the orchestration tables, piece states and restart recovery | — | 0 h | 3 h | Planned | [F-193-T01](#f-193-t01) | [F-193-T03](#f-193-t03) | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟡 Medium | <a id="f-193-t03"></a>F-193-T03 — Run the pieces through the request queue, the model budget and item locks | — | 0 h | 3 h | Planned | [F-193-T02](#f-193-t02) | [F-193-T04](#f-193-t04), [F-193-T06](#f-193-t06), [F-193-T07](#f-193-t07) | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟡 Medium | <a id="f-193-t04"></a>F-193-T04 — Each piece's pilot codes it; a separate fresh-context reviewer approves, asks for changes or escalates | — | 0 h | 3 h | Planned | [F-193-T03](#f-193-t03) | [F-193-T05](#f-193-t05) | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟡 Medium | <a id="f-193-t05"></a>F-193-T05 — Misato proposes a plan of pieces for a large request; the owner approves it before it runs | — | 0 h | 3 h | Planned | [F-193-T04](#f-193-t04) | [F-193-T08](#f-193-t08) | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟡 Medium | <a id="f-193-t06"></a>F-193-T06 — Blocked pieces reach the owner; resume or cancel the run | — | 0 h | 2.5 h | Planned | [F-193-T03](#f-193-t03) | [F-193-T08](#f-193-t08) | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟡 Medium | <a id="f-193-t07"></a>F-193-T07 — The sortie detail shows the run: pieces, states, rounds and handoffs | — | 0 h | 3 h | Planned | [F-193-T03](#f-193-t03) | [F-193-T08](#f-193-t08) | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟡 Medium | <a id="f-193-t08"></a>F-193-T08 — End-to-end: a three-piece request runs, survives a restart and is reviewed; a Gauntlet case | — | 0 h | 2 h | Planned | [F-193-T05](#f-193-t05), [F-193-T06](#f-193-t06), [F-193-T07](#f-193-t07) | [F-193-T09](#f-193-t09) | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟢 Small | <a id="f-193-t09"></a>F-193-T09 — Owner: one real multi-piece request | — | 0 h | 0.5 h | Planned | [F-193-T08](#f-193-t08) | — | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
+| 🟣 Very large | **Total** | — | 0 h (0 of 9 steps recorded) | 22 h | 0 of 9 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-193.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-193-T01: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T02: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T03: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T04: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T05: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T06: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T07: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T08: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T09: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
 
 </details>
 

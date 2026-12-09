@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-193-T07",
+  "parent": "F-193",
+  "title": "The sortie detail shows the run: pieces, states, rounds and handoffs",
+  "goal": "The sortie detail shows the run: pieces, states, rounds and handoffs",
+  "status": "planned",
+  "acceptance": [
+    "The sortie detail lists the run's pieces in dependency order with state, pilot, review round and the latest handoff summary, live while it runs; Bricks first (record a missing Bricks piece and depend on it)",
+    "Italian and English; STYLE-GUIDE tokens; axe; phone width; browser test failing first"
+  ],
+  "dependsOn": [
+    "F-193-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1371,
+      "note": "planned"
+    }
+  ]
+}
