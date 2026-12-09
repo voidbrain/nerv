@@ -131,10 +131,13 @@ export class RuntimeRoutes {
         brain: this.host.brain.child.pid,
         brainAlive: this.host.brain.child.connected,
       },
-      models: await this.host.brain.call('runtime.ping').then(
-        (p) => (p as { models: unknown }).models,
-        () => 'brain unavailable',
-      ),
+      ...(await this.host.brain.call('runtime.ping').then(
+        (p) => {
+          const ping = p as { models: unknown; firstToken: unknown };
+          return { models: ping.models, firstToken: ping.firstToken };
+        },
+        () => ({ models: 'brain unavailable', firstToken: 'brain unavailable' }),
+      )),
       ...r,
       ...s,
       degraded: [

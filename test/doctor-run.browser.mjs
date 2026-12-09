@@ -1,3 +1,4 @@
+// @ts-check
 // B-129 (owner 2026-11-24): Health → Run doctor logged a canned "all ok" line and never asked the service. End to end
 // in Chrome against the real service (makeServer) and the production build (run `npm run build` first): Run doctor ->
 // GET /api/doctor -> the answer shows next to the button and stays; with the service gone it says so.
@@ -16,10 +17,16 @@ test(
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-b129-web-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
-    const store = new Store(':memory:');
     // The adapters the dashboard's poll reads, as test/angular.browser.mjs sets them.
+    const store = /** @type {Store & Pick<import('../src/runtime-api.ts').StoreApi, 'modelUsage' | 'lilith'>} */ (
+      new Store(':memory:')
+    );
     store.modelUsage = async (before, limit) => store.usage.page(before, limit);
-    store.lilith = { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() };
+    // Only the two reads the poll makes; the dashboard never edits memory here.
+    store.lilith = /** @type {import('../src/runtime-api.ts').StoreApi['lilith']} */ ({
+      list: async () => store.memory.list(),
+      episodes: async () => store.memory.episodes(),
+    });
     let doctorCalls = 0;
     const doctor = store.doctor.bind(store);
     store.doctor = () => {

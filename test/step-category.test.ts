@@ -22,7 +22,8 @@ const claim = {
   owner: 'agent-a',
   branch: 'feat/x',
   since: '2026-12-07T08:00:00Z',
-  expires: '2026-12-07T10:00:00.000Z',
+  // B-265: an expired lease is no longer in progress; this fixture's claim stands for a live one.
+  expires: null,
 };
 const { nodes } = readWorkGraphAnswer({
   version: 1,

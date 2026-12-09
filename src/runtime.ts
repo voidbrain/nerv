@@ -1024,6 +1024,7 @@ export class Runtime implements StoreApi {
         nervous: this.nervous,
         storeApi: this,
         modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
+        warmModel: (moment) => this.warmModel(moment),
         gate: (sortieId, action, intent) => this.gate(sortieId, action, intent),
         note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
         loop: (sortieId, request, steps, earlier, options) => this.loop(sortieId, request, steps, earlier, options),
@@ -1247,6 +1248,16 @@ export class Runtime implements StoreApi {
       )) as Fact | null,
     history: async (id: string) => (await this.nervous.call('memory.history', { id })) as unknown[],
   };
+  /** F-144-T03: the brain loads the local model now (skipped when resident or busy); the outcome goes to the log only,
+   and a failure never reaches the caller. */
+  async warmModel(moment: string): Promise<void> {
+    try {
+      const { outcome } = (await this.brain.call('model.warm', {}, 200_000)) as { outcome: string };
+      console.error(`Local model warm-up (${moment}): ${outcome}.`);
+    } catch {
+      console.error(`Local model warm-up (${moment}): the brain did not answer.`);
+    }
+  }
   /**
    * Hyuga's brief (F-003, F-028), written into the inbox once a local day at its time, so every channel delivers it from
    * there (Telegram, the menu-bar app, the dashboard) and none sends it twice. The schedule is read on every tick, so a

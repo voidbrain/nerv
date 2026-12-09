@@ -1077,6 +1077,7 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'models.reload': empty,
+  'model.warm': empty,
   'inbox.page': {
     type: 'object',
     properties: {
