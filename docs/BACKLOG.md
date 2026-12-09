@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 774.5 h agent + 26.25 h owner across 610 open steps of 94 features and 120 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 775.5 h agent + 26.25 h owner across 611 open steps of 94 features and 120 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4129,45 +4129,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-196"></a>[✨ F-196](#top)
-
-**The Workshop keeps showing the last good index when the Coordinator cannot be reached, read only and saying so**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-196-T01 — Serve the last good index answer, marked stale, when a read fails (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-09 in chat: "workshop going down for problems reaching mcp is quite tedious. some fixes will help, but what about caching (and telling so) so if sync fails ... can still see? but not execute/change? other?". Today every /api/live-index read that fails (MCP server not connected, B-285; a slow or restarting Coordinator) replaces its view with 'The index could not be read', so one hiccup blanks the Workshop, the Summary and the Timeline. B-285 (#1375) stops the shared connection from breaking; nothing keeps the last good answer. |
-| **Reproduce** | Stop or restart the Coordinator, then open the Workshop: each card says the index could not be read. |
-| **Check** | F-196-T01: the service keeps the last good answer of each read route (graph, views, areas, records, record, gaps, health, merged, runway, search, doc) in NERV's SQLite with the indexed commit and when it was read; a failed read answers that copy marked stale with the reason and its age, retries in the background (30 s, then up to 5 min) and the next good read replaces it; a failing test first. F-196-T02: the page keeps every view and shows one line on top: 'Showing the index as of 18:42 (12 min ago): the Coordinator cannot be reached (reason). Retrying.'; while stale, every change (reorder, positions, notes, review marks, gap decisions, new records, forecast settings stays local) is disabled with that reason, never queued; Italian and English; axe; a browser test |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
-|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-196-t01"></a>F-196-T01 — Serve the last good index answer, marked stale, when a read fails | — | 0 h | 2 h | Planned | — | [F-196-T02](#f-196-t02) | [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded |
-| 🟡 Medium | <a id="f-196-t02"></a>F-196-T02 — The page says it shows an older index and turns changes off until it is back | — | 0 h | 1.5 h | Planned | [F-196-T01](#f-196-t01) | — | [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3.5 h | 0 of 2 completed | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-196.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-196-T01: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded · F-196-T02: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded. — |
-| Opened | 2026-12-09 |
-| Verification | Pending |
-| Reviewed | 2026-12-09 |
-
-</details>
-
----
 ### <a id="f-144"></a>[✨ F-144](#top)
 
 **Keep the local model warm: longer keep-alive, warm-up at known moments, an optional always-loaded setting**
@@ -4577,6 +4538,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-192-T01: [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded · F-192-T02: [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded · F-192-T03: [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="f-196"></a>[✨ F-196](#top)
+
+**The Workshop keeps showing the last good index when the Coordinator cannot be reached, read only and saying so**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 4.5 h | `bricks:F-039-T01` | — | 🤖 | — | — |
+
+💻 **→** Next: F-196-T01 — Serve the last good index answer, marked stale, when a read fails (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "workshop going down for problems reaching mcp is quite tedious. some fixes will help, but what about caching (and telling so) so if sync fails ... can still see? but not execute/change? other?". Today every /api/live-index read that fails (MCP server not connected, B-285; a slow or restarting Coordinator) replaces its view with 'The index could not be read', so one hiccup blanks the Workshop, the Summary and the Timeline. B-285 (#1375) stops the shared connection from breaking; nothing keeps the last good answer. |
+| **Reproduce** | Stop or restart the Coordinator, then open the Workshop: each card says the index could not be read. |
+| **Check** | F-196-T01: the service keeps the last good answer of each read route (graph, views, areas, records, record, gaps, health, merged, runway, search, doc) in NERV's SQLite with the indexed commit and when it was read; a failed read answers that copy marked stale with the reason and its age, retries in the background (30 s, then up to 5 min) and the next good read replaces it; a failing test first. F-196-T02: the page keeps every view and shows one line on top: 'Showing the index as of 18:42 (12 min ago): the Coordinator cannot be reached (reason). Retrying.'; while stale, NERV-local changes stay on (drafts, notes, review marks, gap decisions, forecast settings) and only PR-making actions wait for a fresh index, then re-validate (owner: "mono user sync"); Italian and English; axe; a browser test |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-196-t01"></a>F-196-T01 — Serve the last good index answer, marked stale, when a read fails | — | 0 h | 2 h | Planned | — | [F-196-T02](#f-196-t02), [F-196-T03](#f-196-t03) | [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded |
+| 🟡 Medium | <a id="f-196-t02"></a>F-196-T02 — The page says it shows an older index; local changes stay on, PR actions wait for a fresh index | — | 0 h | 1.5 h | Planned | [F-196-T01](#f-196-t01) | — | [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded; [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded |
+| 🟢 Small | <a id="f-196-t03"></a>F-196-T03 — Read Workshop, Summary and Timeline at the start; a skeleton on first load, a spinner on refresh | — | 0 h | 1 h | Planned | [F-196-T01](#f-196-t01), `bricks:F-039-T01` | — | [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 4.5 h | 0 of 3 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-196.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-196-T01: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded · F-196-T02: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded; [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded · F-196-T03: [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
