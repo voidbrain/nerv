@@ -51,5 +51,10 @@
       "kind": "distinct",
       "why": "split from F-130-T10: T10 kept the skills section; this takes the cages, pilots, tools and thinking"
     }
+  ],
+  "prs": [
+    {
+      "pr": 1322
+    }
   ]
 }
