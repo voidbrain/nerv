@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import { readConfig, readModelKey } from './config.ts';
 import { parsePrices, type Price } from './model-usage.ts';
-import { ONLINE_MS } from './kaji-link.ts';
 import { MODEL_TIMEOUT_MS, type Ask, type Reply, type RouteName } from './model.ts';
 import { buildModelCatalogue, type ModelCatalogue } from './model-catalogue.ts';
 import {
@@ -28,6 +27,8 @@ export interface RuntimeRoutesHost {
   scheduledHealth(): ReturnType<RuntimeInstrumentality['scheduledHealth']>;
   remoteEndpointDegraded(): string[];
   channelState(): ChannelState;
+  /** F-110-T04: the Telegram freshness window, from the saved setting. */
+  channelFreshMs(): number;
   /** B-148: each configured MCP server's tool count or why it cannot start. */
   mcpHealth(): Promise<McpHealth[]>;
 }
@@ -124,7 +125,7 @@ export class RuntimeRoutes {
     const [r, s, mcp] = await Promise.all([this.routes(), this.host.scheduledHealth(), this.host.mcpHealth()]);
     return {
       channel,
-      channelFresh: channelIsFresh(channel, Date.now(), ONLINE_MS),
+      channelFresh: channelIsFresh(channel, Date.now(), this.host.channelFreshMs()),
       ...((await this.host.nervous.call('runtime.doctor')) as object),
       processes: {
         nervous: this.host.nervous.child.pid,

@@ -71,6 +71,8 @@ export interface Config {
   solution?: SolutionConfig;
   /** B-128: the address a phone opens for pairing QR codes, when this machine's tailnet name is not the one. */
   phone?: { url: string };
+  /** F-110-T04: how long a Telegram route check counts as fresh, in seconds (default 90). */
+  channelFreshSeconds?: number;
 }
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
 export interface Base {
@@ -163,6 +165,7 @@ export function readConfig(home: string): Config {
   if ('appWorkflow' in raw) config.appWorkflow = validateAppWorkflowConfig(raw.appWorkflow);
   if ('solution' in raw) config.solution = validateSolutionConfig(raw.solution);
   if ('phone' in raw) config.phone = validatePhone(raw.phone);
+  if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;
     if (
@@ -316,15 +319,34 @@ export function readConfig(home: string): Config {
     throw new Error('Invalid NERV Agency port.');
   if (!['it', 'en'].includes(config.language)) throw new Error('Invalid language: use it or en.');
   if (typeof config.timeZone !== 'string') throw new Error('Invalid timezone.');
-  if (!checkedTimeZones.has(config.timeZone)) {
+  validateTimeZone(config.timeZone);
+  return config;
+}
+/** An IANA time zone name, checked once per process (B-177). */
+export function validateTimeZone(value: unknown): string {
+  if (typeof value !== 'string' || !value) throw new Error('Invalid IANA timezone.');
+  if (!checkedTimeZones.has(value)) {
     try {
-      new Intl.DateTimeFormat('it', { timeZone: config.timeZone }).format();
+      new Intl.DateTimeFormat('it', { timeZone: value }).format();
     } catch {
       throw new Error('Invalid IANA timezone.');
     }
-    checkedTimeZones.add(config.timeZone);
+    checkedTimeZones.add(value);
   }
-  return config;
+  return value;
+}
+/** F-110-T04: the settings saved through PUT /api/settings/schedule. */
+export interface ScheduleSettings {
+  brief: string;
+  timeZone: string;
+  channelFreshSeconds: number;
+}
+/** The Telegram route check's freshness window when config.json names none (F-110-T01: 90 s). */
+export const DEFAULT_CHANNEL_FRESH_SECONDS = 90;
+export function validateChannelFresh(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 30 || value > 3600)
+    throw new Error('Telegram freshness is a whole number of seconds, 30 to 3600.');
+  return value;
 }
 export function readToken(home: string): string {
   const file = join(home, 'token');
@@ -621,6 +643,30 @@ export function setSchedule(
   chmodSync(path, 0o600);
   readConfig(home);
   return { previous, now: readSchedule(home) };
+}
+/** Writes one validated config.json field, keeping every other field; nothing is written when the value is invalid. */
+function setField(home: string, key: 'timeZone' | 'channelFreshSeconds', value: string | number): void {
+  const path = join(home, 'config.json');
+  const current = existsSync(path)
+    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
+    : { ...defaults };
+  writeFileSync(path, JSON.stringify({ ...current, [key]: value }, null, 2) + '\n', { mode: 0o600 });
+  chmodSync(path, 0o600);
+  readConfig(home);
+}
+/** F-110-T04: the fallback time zone (brief, dates), an IANA name. */
+export function setTimeZone(home: string, value: unknown): { previous: string; now: string } {
+  const now = validateTimeZone(value);
+  const previous = readConfig(home).timeZone;
+  setField(home, 'timeZone', now);
+  return { previous, now };
+}
+/** F-110-T04: the Telegram freshness window, in seconds. */
+export function setChannelFresh(home: string, value: unknown): { previous: number; now: number } {
+  const now = validateChannelFresh(value);
+  const previous = readConfig(home).channelFreshSeconds ?? DEFAULT_CHANNEL_FRESH_SECONDS;
+  setField(home, 'channelFreshSeconds', now);
+  return { previous, now };
 }
 export type LanguageCode = 'it' | 'en';
 export function validateLanguage(value: unknown): LanguageCode {

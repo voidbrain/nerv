@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-110-T08",
+  "parent": "F-110",
+  "title": "Sync Ratio threshold as a dashboard setting, guarded as the owner chose",
+  "goal": "The owner changes MAGI's Sync Ratio threshold without editing scrolls.json, and a change cannot quietly relax the gate",
+  "status": "planned",
+  "acceptance": [
+    "Split 2026-12-09 from F-110-T04 (Queue A): the threshold (default 80 %) is the policy's syncThreshold in scrolls.json, the gate's file: startup stops when it is invalid or writable by others, and the ledger reads it once at start",
+    "Guarded as F-110-T07 decides",
+    "Then: a validated interface (0–100, whole number), saved to scrolls.json keeping its other rules and its file mode, used by the running gate without a restart; a regression test per path, including invalid input"
+  ],
+  "dependsOn": [
+    "F-110-T07"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-110.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm test",
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1295,
+      "note": "recorded"
+    }
+  ]
+}
