@@ -1,5 +1,6 @@
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
 import { command, type ServiceHost } from './node-lifecycle-execution.ts';
+import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import {
   checkUpdateAvailability,
   gitTimeoutMessage,
@@ -118,12 +119,50 @@ function outcomeLines(source: string, r: ManualUpdateResult): string[] {
   ];
 }
 
+/**
+ * B-270: a failed stop fences every later update. `nerv update` names it; once nothing it planned is alive it offers
+ * `--release-stop FENCE`, and only that exact fence, typed by the operator, releases it before the update goes on.
+ */
+async function releaseStopLines(
+  host: ServiceHost,
+  releaseStop: number | undefined,
+): Promise<{ stop: string[] } | { released: string[] }> {
+  const stop = await unresolvedStop(host);
+  if (!stop)
+    return releaseStop === undefined
+      ? { released: [] }
+      : { stop: [`No unresolved stop holds fence ${releaseStop}; nothing was changed.`] };
+  const fence = stop.receipt.fence;
+  const head = `A stop of the service did not finish (fence ${fence}, ${stop.receipt.steps.at(-1) ?? 'accepted'}), so updates and starts are refused.`;
+  if (stop.alive.length)
+    return {
+      stop: [
+        head,
+        `Still alive: ${stop.alive.join(', ')}. Wait for them to exit or stop them, then run nerv update again.`,
+      ],
+    };
+  if (releaseStop !== fence)
+    return {
+      stop: [head, `Nothing it planned is alive. Run nerv update --release-stop ${fence} to release it and update.`],
+    };
+  await releaseUnresolvedStop(host, fence);
+  return {
+    released: [`Released the stop at fence ${fence}: its handler and planned processes were observed stopped.`],
+  };
+}
+
 /** `nerv update --check` reports and changes nothing; `nerv update` updates a behind base to origin/main. */
-export async function nervUpdate(deps: NervUpdateDeps, options: { check: boolean }): Promise<NervUpdateReport> {
+export async function nervUpdate(
+  deps: NervUpdateDeps,
+  options: { check: boolean; releaseStop?: number },
+): Promise<NervUpdateReport> {
   const source = deps.host.context.source;
+  const held = options.check ? { released: [] } : await releaseStopLines(deps.host, options.releaseStop);
+  if ('stop' in held) return { ok: false, lines: held.stop };
   const status = await updateStatus(deps);
-  const lines = statusLines(source, status);
+  const lines = [...held.released, ...statusLines(source, status)];
   const behind = status.availability.status === 'update-available' && status.behind !== 0;
+  if (held.released.length && !behind) lines.push('The service stays stopped: start it with nerv service start.');
   if (options.check || !behind)
     return { ok: status.availability.status === 'up-to-date' || (behind ? status.behind !== null : true), lines };
   const target = status.availability.availableRevision!;

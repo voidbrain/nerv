@@ -302,7 +302,22 @@ async function stopService(
       reasons: plan.blockers,
       recovery: ['The service was not stopped. If it runs another revision than its checkout, restart it, then retry.'],
     };
-  const receipt = await (deps.applyPlan ?? applyService)(host, plan, plan.digest);
+  let receipt: ServiceReceipt;
+  try {
+    receipt = await (deps.applyPlan ?? applyService)(host, plan, plan.digest);
+  } catch (error) {
+    // B-270: a failed stop is uncertain; its receipt names the recovery (nerv update --release-stop FENCE).
+    const stored = readStoredReceipt(deps, host, plan.digest);
+    return {
+      outcome: 'uncertain',
+      planDigest: plan.digest,
+      reasons: [errorMessage(error)],
+      recovery: stored?.recovery?.length
+        ? stored.recovery
+        : [`Inspect the stop with \`nerv nodes lifecycle-status --digest ${plan.digest}\`.`],
+      ...(stored ? { receipt: stored } : {}),
+    };
+  }
   if (receipt.state !== 'completed')
     return {
       outcome: 'uncertain',

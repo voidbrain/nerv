@@ -32,6 +32,16 @@ On a base that is behind, NERV:
 
 It ends with `Outcome: completed.` and the revision, or with the outcome, `Why:` and `Next:` lines that say what to do. The result also reaches the inbox once.
 
+### A stop that did not finish
+
+The stop gives the processes it planned to stop a few seconds to exit, then sends them SIGTERM, then SIGKILL (only a process that is still the one it saw before the stop). If one still runs, the stop fails and every later update or start is refused until it is released. `nerv update` then says so: while a planned process is alive it names its pid; once nothing is alive it prints the command to run:
+
+```bash
+nerv update --release-stop 299
+```
+
+The number is the stop's fence, printed in that line. It checks again that the service and every process the stop planned are stopped, releases the stop, and updates (or, on an up-to-date base, leaves the service stopped for `nerv service start`).
+
 `nerv update` works only when NERV runs as the service. A foreground `nerv launch` or `nerv serve` is refused with its pid: stop it (Ctrl-C) and run `nerv update` again.
 
 ## From the dashboard

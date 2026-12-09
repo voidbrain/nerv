@@ -37,6 +37,7 @@ import {
   planOf,
   present,
   handlerIdentity,
+  processIdentity,
   resource,
   safe,
   stored,
@@ -79,6 +80,56 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
         'Release the held operation with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
         'Inspect and apply a fresh plan after resolving the reported failure.',
       ];
+
+/** B-270: a failed stop names the one command that checks nothing it planned is alive and releases it. */
+const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
+  `When none of the processes this stop planned is alive (pid ${p.before.pids.join(', ') || 'none'}), run nerv update --release-stop ${fence}: it checks them and the stopped service, releases this stop and updates NERV if origin/main is ahead.`,
+  'Or release it by hand with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
+];
+
+/** False only when no process has this pid; a pid the handler may not signal still counts as alive. */
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 'ESRCH') return false;
+    throw e;
+  }
+}
+
+/**
+ * B-270: after the service left its manager, its planned descendants get a bounded time to exit on their own, then
+ * SIGTERM, then SIGKILL. A pid is signalled only while its identity is the one recorded before the stop, so a reused
+ * pid or one whose identity could not be read is never signalled. Returns the planned pids still alive.
+ */
+const SETTLE: { signal?: NodeJS.Signals; ms: number }[] = [
+  { ms: 3000 },
+  { signal: 'SIGTERM', ms: 3000 },
+  { signal: 'SIGKILL', ms: 1000 },
+];
+async function settleDescendants(
+  recorded: Map<number, string | undefined>,
+  identity: (pid: number) => Promise<string | undefined>,
+): Promise<number[]> {
+  const left = () => [...recorded.keys()].filter(processAlive);
+  for (const { signal, ms } of SETTLE) {
+    if (signal)
+      for (const pid of left()) {
+        const known = recorded.get(pid);
+        if (!known || (await identity(pid)) !== known) continue;
+        try {
+          process.kill(pid, signal);
+        } catch (e) {
+          if (!(e instanceof Error) || !('code' in e) || e.code !== 'ESRCH') throw e;
+        }
+      }
+    for (const until = Date.now() + ms; left().length && Date.now() < until;)
+      await new Promise((done) => setTimeout(done, 100));
+    if (!left().length) return [];
+  }
+  return left();
+}
 
 const BACKUP_EXTRA_FILES = [
   'config.json',
@@ -274,19 +325,16 @@ export async function applyService(
     if (p.action === 'stop')
       await step('stop', async () => {
         const current = await inspectOwned(p.before.registration === 'owned');
+        const identity = host.identity ?? processIdentity,
+          recorded = new Map<number, string | undefined>();
+        for (const pid of p.before.pids) recorded.set(pid, await identity(pid));
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();
           return next.registration === 'absent' && next.runtime === 'stopped' && !next.pids.length;
         });
-        for (const pid of p.before.pids) {
-          try {
-            process.kill(pid, 0);
-            throw Error('A selected descendant remains alive.');
-          } catch (e) {
-            if (!(e instanceof Error) || !('code' in e) || e.code !== 'ESRCH') throw e;
-          }
-        }
+        const left = await settleDescendants(recorded, identity);
+        if (left.length) throw Error(`A selected descendant remains alive (pid ${left.join(', ')}).`);
       });
     if (p.action === 'uninstall')
       await step('remove-definition', async () => {
@@ -422,6 +470,7 @@ export async function applyService(
           receipt!.state = 'uncertain';
           if (['install', 'start', 'update'].includes(p.action))
             receipt!.recovery = manualRecoverySteps(p, receipt!.rehearsal?.result?.forwardOnly === true);
+          if (p.action === 'stop') receipt!.recovery = stopRecoverySteps(p, receipt!.fence);
           save();
         });
       } catch {}

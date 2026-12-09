@@ -4,10 +4,11 @@
   "parent": "B-270",
   "title": "The stop waits for the planned descendants, and a failed stop says how to recover",
   "goal": "The stop waits for the planned descendants, and a failed stop says how to recover",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-270-T01: a test with a descendant that exits shortly after the service fails first; the stop waits a bounded time for the planned descendants (sending them SIGTERM, then SIGKILL, as the plan allows) before calling it failed; a stop that still fails says the exact recovery command, and nerv update itself offers to release an uncertain stop once nothing it planned is alive",
-    "2026-12-09 ~16:15, again: the owner's nerv update left fence 299 uncertain at stop:started (update process pid 51511 exited, io.nerv.agent unloaded, NERV down); the next nerv update refused with 'Lifecycle operation is unresolved'. Released by hand as on 2026-12-08 (lifecycle-recovery-check: release). Second occurrence in two days: every manual update now risks a down service until B-270-T01 lands"
+    "2026-12-09 ~16:15, again: the owner's nerv update left fence 299 uncertain at stop:started (update process pid 51511 exited, io.nerv.agent unloaded, NERV down); the next nerv update refused with 'Lifecycle operation is unresolved'. Released by hand as on 2026-12-08 (lifecycle-recovery-check: release). Second occurrence in two days: every manual update now risks a down service until B-270-T01 lands",
+    "2026-12-09, implemented (Queue A batch 7): the stop records each planned pid's identity before unregistering, then gives the planned descendants 3 s to exit, sends SIGTERM to those still alive, waits 3 s, sends SIGKILL, waits 1 s; a pid is signalled only while its identity is the recorded one (a reused pid or an unreadable identity is never signalled). A stop that still fails keeps the receipt uncertain with recovery naming nerv update --release-stop FENCE, and nerv update prints that instead of an error. nerv update names an unresolved stop, lists what is still alive (handler, planned pids, the service), and offers --release-stop FENCE once nothing is; only that fence releases it, through releaseObservedService with the operator's confirmation, then the update goes on. Tests: test/lifecycle-stop-descendants.test.ts (real processes, the Mac fixture, nerv update end to end) and test/nerv-update.test.ts \"B-270\", committed failing first. The main session runs a fresh-context design review before landing"
   ],
   "dependsOn": [],
   "resources": [
