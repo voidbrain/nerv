@@ -8,7 +8,9 @@
   "acceptance": [
     "docs/design/ names the watcher (a standby base over the Kaji line; the phone PWA only if it can run in the background) with the code it reuses (src/kaji-link.ts heartbeat tracking)",
     "The silence limit N and the recovery rule are proposed with their reasons (sleep, update restarts and Kaji reconnects must not page the owner)",
-    "The single-base case is stated: what is covered, what is not"
+    "The single-base case is stated: what is covered, what is not",
+    "Owner 2026-12-09 in chat: \"Main base down (F-135): page after 15 minutes of silence\" (option A). Still open: whether a sleeping Mac pages at night (assumed: it pages)",
+    "Owner 2026-12-09 in chat (\"down at night no\"): a base that is silent because the Mac sleeps at night does not page the owner"
   ],
   "dependsOn": [],
   "resources": [
@@ -41,6 +43,9 @@
   "prs": [
     {
       "pr": 1313
+    },
+    {
+      "pr": 1349
     }
   ],
   "areas": [
