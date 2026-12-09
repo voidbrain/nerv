@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-200-T01",
+  "parent": "F-200",
+  "title": "Backlog view: pick a project, see its records by priority, each with status, area, progress and its steps",
+  "goal": "Backlog view: pick a project, see its records by priority, each with status, area, progress and its steps",
+  "status": "planned",
+  "acceptance": [
+    "A Workshop layout beside Graph, Tree and List, or the Summary row's project opening it: a project's records in the solution order (rank, then priority), each a row with the project icon, ID, title, kind (B or F), priority, status in words, area, steps done of total with a meter, hours left and its forecast end (F-170-T23's wording); a row opens to its steps as bx-step-card rows; done records folded at the end; read from the live index's work_graph and records, never the files",
+    "Bricks first: a bx-disclosure list of bx-step-card rows; a Bricks step first if a part is missing (F-139)",
+    "Browser tests committed failing first; axe; Italian and English; STYLE-GUIDE entry; relates to F-164-T25 (areas panel) and the treemap drill-down, which stay"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
