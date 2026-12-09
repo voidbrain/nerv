@@ -7,11 +7,23 @@ import { themeChoice, tokenStyle, type ThemeChoice } from '../../src/dashboard-t
  * per-viewer convenience kept in this browser only; without storage the page starts on the default.
  */
 const PREFS = 'nerv.workspace.theme';
+/** F-130-T12: the Eva theme's CRT overlay, off by default, kept in this browser like the theme. */
+const CRT = 'nerv.workspace.crt';
 
 @Service()
 export class ThemeService {
   readonly choice = signal<ThemeChoice>(themeChoice(this.load()));
   readonly tokens = computed(() => tokenStyle(this.choice()));
+  readonly crt = signal(this.stored(CRT) === 'on');
+
+  setCrt(on: boolean): void {
+    this.crt.set(on);
+    try {
+      localStorage.setItem(CRT, on ? 'on' : 'off');
+    } catch {
+      /* storage blocked: not remembered */
+    }
+  }
 
   set(part: Partial<ThemeChoice>): void {
     this.choice.set(themeChoice({ ...this.choice(), ...part }));
@@ -24,7 +36,15 @@ export class ThemeService {
 
   private load(): unknown {
     try {
-      return JSON.parse(localStorage.getItem(PREFS) ?? 'null');
+      return JSON.parse(this.stored(PREFS) ?? 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  private stored(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
     } catch {
       return null;
     }

@@ -4,8 +4,7 @@ import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { laneOf, NOW_DIVIDER, positionsAfterLane } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
-import { BxDialog } from '@voidbrain/bricks/components';
-import { DraftBar } from './draft-bar.ts';
+import { BxDialog, BxDraftBar } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import { PositionsDraft } from './positions-draft.ts';
@@ -19,7 +18,7 @@ import { SortableList, type SortableItem } from './sortable-list.ts';
  */
 @Component({
   selector: 'nerv-positions-arranger',
-  imports: [SortableList, BxDialog, DraftBar],
+  imports: [SortableList, BxDialog, BxDraftBar],
   template: `
     <section class="arrange" data-testid="wg-arrange" [attr.aria-label]="t().wgArrange">
       <button type="button" class="toggle" [attr.aria-expanded]="open()" (click)="toggle()">
@@ -164,7 +163,7 @@ import { SortableList, type SortableItem } from './sortable-list.ts';
                 </button>
               </div>
             </div>
-            <nerv-draft-bar
+            <bx-draft-bar
               [hasDraft]="!!draft()"
               [showActions]="!!draft()"
               [commitDisabled]="busy()"
@@ -181,7 +180,7 @@ import { SortableList, type SortableItem } from './sortable-list.ts';
               commitTestId="wg-pos-commit"
               noteTestId="wg-arrange-note"
               (commit)="commit()"
-              (drop)="dropDraft()"
+              (dropDraft)="dropDraft()"
             />
           }
         }
