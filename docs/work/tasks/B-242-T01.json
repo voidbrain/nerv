@@ -4,7 +4,7 @@
   "parent": "B-242",
   "title": "Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless",
   "goal": "Green code passes CI the first time",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/instrumentality.test.ts idle mode, test/model.test.ts S² ask (cancelled on Windows) and the headless native TLS listener startup: each cause found and fixed so the test waits on its condition, with a test or scripted repeat that shows it; never a longer timeout alone",
     "20 consecutive green CI runs of the windows and headless jobs recorded as evidence"
@@ -38,7 +38,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1327,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
