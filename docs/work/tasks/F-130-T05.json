@@ -4,10 +4,11 @@
   "parent": "F-130",
   "title": "At-a-glance strip and Misato's apartment (approvals, questions, memory)",
   "goal": "The quick strip (needs, away, next, health, budget) and the needs panel with approvals, questions and memory cards work in the workspace",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Approvals list and decisions (/api/approvals) and memory approvals (/api/memory) behave as live.js, keeping the Scrolls gate",
-    "A test across the approval handler and the component; the old panel links to the new one"
+    "A test across the approval handler and the component; the old panel links to the new one",
+    "2026-12-09, implemented: src/needs-view.ts ports dashboard.js renderNeeds and renderMemoryCard and live.js renderQuestions as plain TypeScript (Italian and English): the cards (action, arguments, effect, Sync Ratio and its formula, the MAGI votes, why it stopped, the expiry; two or more memory.remember facts of one sortie make one card with Approve all, Remove all and Edit, Remove or Use fix per fact) and the strip's tiles (Needs you, While you were away, Coming up, Health). web/src/needs-panel.ts draws the cards on /full and posts each decision to POST /api/approvals/:id (the service applies its Scrolls), with the keys a and r pressed twice within 5 seconds; the strip replaces the first one on /full; the old panel links here ('Now in the new dashboard') and the section leaves the 'moving here' list. Tests: test/needs-view.test.ts joins the real approval handler (two memory facts and a reminder through LiveFeed, a reject and an approve with the spelling fix) to the cards, and the tiles; test/needs-panel.browser.mjs (in the CI browser suite) decides cards by click and by keys on /full in Italian and English, axe clean in both themes and modes, no sideways scroll at 390 px. test/dashboard-shell.browser.mjs changed on purpose: the first strip's Reminders tile is gone, its check reads the Coming up tile. Assumptions, cheap to change: the budget tile comes with model usage in F-130-T09; 'while you were away' counts from the old page's Seen mark on this device (else 12 hours ago) until the debrief moves in F-130-T08; the memory fact list (GET /api/memory, Lilith) moves in F-130-T11, memory approvals are the memory.remember cards of /api/approvals; the old card's 'asked … ago' and undo line are not ported (the service's card carries no creation time or inverse)."
   ],
   "dependsOn": [
     "F-130-T01",
@@ -46,6 +47,11 @@
     "baselineAgentHours": 4,
     "estimateAgentHours": 4
   },
+  "prs": [
+    {
+      "pr": 1296
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]

@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "F-130-T30",
+  "parent": "F-130",
+  "title": "Bases list and chronicle on /full",
+  "goal": "The Kaji-line bases map and list, the base chronicle and Terminal Dogma (memory facts) work in the workspace",
+  "status": "implemented",
+  "acceptance": [
+    "/api/bases matches live.js in the base list; the chronicle says planned where live.js has none (no simulated numbers)",
+    "A test across the bases handler and the component",
+    "2026-12-09 (Queue A, batch 2): split. The topology map (procedural terrain, routes, Midori, packets) moves to F-130-T32. This base's phone push lines and role models stay in Health and Models on /full; with no enrolled base the panel says how to enrol (the old page drew this machine from the doctor)",
+    "2026-12-09, implemented (Queue A, batch 2): nerv-bases-panel (web/src/bases-panel.ts) on /full reads GET /api/bases every 10 s: the header counts bases online and Midori's state; each enrolled base shows its state (bx-badge), MAIN, address or this machine, key, when it was last heard, a peer's health reasons or that it reports none, and its Telegram route, Midori API state, route check and last send; revoked bases folded (bx-disclosure); a Chronicle tab (bx-tabs) says planned. The old page links to it (#bases-moved). Rows, dates through src/dates.ts and words (it and en) in src/bases-view.ts. Tests: test/bases-view.test.ts; test/bases-panel.browser.mjs across the handler and the component (axe, 390 px), in evals/suite.json. To verify (owner): the list on /full with both bases"
+  ],
+  "dependsOn": [
+    "F-130-T01",
+    "F-130-T18"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "web/public/dashboard/**",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "api-contracts",
+    "regression-design",
+    "svg"
+  ],
+  "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-09: the list and chronicle from the 2.5 h estimate. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T11",
+      "kind": "distinct",
+      "why": "split from F-130-T11: T11 kept Lilith; this takes the bases map and the chronicle"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 1325
+    },
+    {
+      "pr": 1330
+    }
+  ]
+}

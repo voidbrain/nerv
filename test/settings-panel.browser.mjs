@@ -1,0 +1,108 @@
+// @ts-check
+// F-130-T03: the Settings section on /full joins the real service (makeServer) and the production build (run
+// `npm run build` first): the form reads the saved policy and brief, Apply writes both, Pair a device shows a code and
+// its QR, Reload models answers; Italian and English, axe clean, no sideways scroll at 390 px. Invented data only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const SAVED = { en: 'Settings saved.', it: 'Impostazioni salvate.' };
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `F-130-T03 join: the Settings section reads and writes the service's settings (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-settings-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-settings-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const store = new Store(':memory:', undefined, { home });
+      let schedule = { brief: '07:30', timeZone: 'Europe/Rome', channelFreshSeconds: 90 };
+      Object.assign(store, {
+        scheduleSettings: () => schedule,
+        setScheduleSettings: (patch) => (schedule = { ...schedule, .../** @type {object} */ (patch) }),
+        reloadModels: async () => ({ roles: {} }),
+      });
+      /** @type {unknown} */
+      let saved = null;
+      const token = 'k'.repeat(32);
+      const server = makeServer(store, token, {
+        webRoot: root,
+        language,
+        timeZone: 'Europe/Rome',
+        sessionFile: join(home, 'sessions.json'),
+        deviceFile: join(home, 'devices.json'),
+        updatePolicy: {
+          enabled: false,
+          channels: [],
+          targets: [],
+          schedule: { mode: 'notify', checkHour: 6, applyHour: 2, quietFrom: 8, quietUntil: 22 },
+        },
+        saveUpdatePolicy: async (p) => (saved = p),
+      });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const panel = `document.querySelector('nerv-settings-panel')`;
+      const field = (name) => `${panel}.querySelector('[data-field="${name}"]')`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+          await until(`${field('briefAt')}?.value === '07:30'`, 30000);
+          assert.deepEqual(await evaluate(`[${field('mode')}.value, ${field('checkHour')}.value]`), ['notify', '6']);
+          // Turn the brief off and Apply: the policy keeps its schedule and the brief is saved as "off".
+          await evaluate(`(() => { const c = ${field('briefEnabled')}; c.click(); })()`);
+          await evaluate(`${panel}.querySelector('[data-testid="st-save"]').click()`);
+          await until(
+            `${panel}.querySelector('[data-testid="st-status"]').textContent.trim() === ${JSON.stringify(SAVED[language])}`,
+            10000,
+          );
+          assert.equal(schedule.brief, 'off');
+          assert.deepEqual(/** @type {{ schedule: unknown }} */ (saved).schedule, {
+            mode: 'notify',
+            checkHour: 6,
+            applyHour: 2,
+            quietFrom: 8,
+            quietUntil: 22,
+          });
+          // Pair a device: a code and its QR.
+          await evaluate(`${panel}.querySelector('[data-testid="st-pair"]').click()`);
+          await until(`!!${panel}.querySelector('[data-testid="st-code"]')?.textContent.trim()`, 10000);
+          assert.equal(await evaluate(`!!${panel}.querySelector('svg.qr path')`), true);
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun('nerv-settings-panel')), { violations: [], undecided: [] }, 'axe');
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: true,
+          });
+          await new Promise((done) => setTimeout(done, 300));
+          assert.ok(
+            await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+            'no sideways scroll at 390 px',
+          );
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        for (const d of [root, home]) rmSync(d, { recursive: true, force: true });
+      }
+    },
+  );
+}

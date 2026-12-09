@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-130-T31",
+  "parent": "F-130",
+  "title": "EVA cages with heartbeats, and a pilot's call names, on /full",
+  "goal": "EVA cages with heartbeats, the Marduk pilots, tools and Kaji's watermelons work in the workspace without reloading images on an unchanged poll",
+  "status": "planned",
+  "acceptance": [
+    "/api/eva/instances matches live.js; heartbeats keep animating",
+    "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
+    "A pilot's call name and second name are edited on its card as live.js does (PATCH /api/pilots/<id>), with a test across the handler and the component"
+  ],
+  "dependsOn": [
+    "F-130-T29"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "web/public/dashboard/**",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "api-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-09 from F-130-T29: the cages with the heartbeat canvas, and the name fields. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T29",
+      "kind": "distinct",
+      "why": "split from F-130-T29: T29 kept the pilots roster, thinking and tools; this takes the cages and the name fields"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 1328
+    }
+  ]
+}

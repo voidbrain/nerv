@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-130-T32",
+  "parent": "F-130",
+  "title": "Bases topology map on /full",
+  "goal": "The Kaji-line bases map and list, the base chronicle and Terminal Dogma (memory facts) work in the workspace",
+  "status": "planned",
+  "acceptance": [
+    "The topology map matches live.js: each base placed from its ID, routes to the main base and the quieter mesh lines, Midori and its route lines, packets on heartbeats; reduced motion and a hidden page stop the motion",
+    "A test across the bases handler and the component"
+  ],
+  "dependsOn": [
+    "F-130-T30"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "web/public/dashboard/**",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "api-contracts",
+    "regression-design",
+    "svg"
+  ],
+  "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-09 from F-130-T30: the map is canvas with layout. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T30",
+      "kind": "distinct",
+      "why": "split from F-130-T30: T30 kept the base list and chronicle; this takes the map"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 1330
+    }
+  ]
+}

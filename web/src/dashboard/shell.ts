@@ -20,6 +20,20 @@ import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashbo
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
+import { NeedsPanel } from '../needs-panel.ts';
+import { SortiesPanel } from '../sorties-panel.ts';
+import { SortieDetail } from '../sortie-detail.ts';
+import { ComingUp } from '../coming-up-panel.ts';
+import { ModelUsage, UsagePanel } from '../usage-panel.ts';
+import { usageTile } from '../../../src/coming-up-view.ts';
+import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
+import { SettingsPanel } from '../settings-panel.ts';
+import { PushPanel } from '../push-panel.ts';
+import { SkillsPanel } from '../skills-panel.ts';
+import { PilotsPanel } from '../pilots-panel.ts';
+import { ToolsPanel } from '../tools-panel.ts';
+import { LilithPanel } from '../lilith-panel.ts';
+import { BasesPanel } from '../bases-panel.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
@@ -27,17 +41,15 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = [
-  'moveSettings',
-  'movePush',
-  'moveApartment',
-  'moveSorties',
-  'moveFlow',
-  'moveDebrief',
-  'moveNext',
-  'moveEva',
-  'moveBases',
-] as const;
+const MOVING = ['moveFlow', 'moveDebrief', 'moveEva', 'moveBases'] as const;
+
+const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
+  needs: 'needsYou',
+  away: 'glAway',
+  next: 'glNext',
+  health: 'healthLabel',
+  budget: 'glBudget',
+};
 
 const ACCENT_KEY = {
   orange: 'accentOrange',
@@ -65,9 +77,21 @@ const ACCENT_KEY = {
     LanguageControl,
     CommsPanel,
     HealthPanel,
+    NeedsPanel,
+    SortiesPanel,
+    SortieDetail,
+    ComingUp,
+    UsagePanel,
+    SettingsPanel,
+    PushPanel,
+    SkillsPanel,
+    PilotsPanel,
+    ToolsPanel,
     CrtOverlay,
     ModelsPanel,
     ModulesPanel,
+    LilithPanel,
+    BasesPanel,
     UpdatePrompt,
     UsageRings,
     RunningAgents,
@@ -193,37 +217,24 @@ const ACCENT_KEY = {
           <p role="alert" class="problem">{{ text }}</p>
         }
         <section class="glance" [attr.aria-label]="t().glance">
-          <bx-stat [label]="t().needsYou" [value]="'' + feed.approvals().length" [detail]="t().needsYouDetail" />
-          <bx-stat [label]="t().healthLabel" [value]="health()" [detail]="t().healthDetail" />
-          <bx-stat [label]="t().reminders" [value]="pending()" [detail]="t().remindersDetail" />
+          @for (tile of tiles(); track tile.key) {
+            @if (tile.target) {
+              <a class="glance-tile" routerLink="/full" [fragment]="tile.target" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key">
+                <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
+              </a>
+            } @else {
+              <div class="glance-tile" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key">
+                <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
+              </div>
+            }
+          }
         </section>
         <div class="cols">
-          <nerv-panel [heading]="t().sortiesTitle" headingId="dash-sorties">
-            <span panel-meta class="meta">{{ feed.sorties().length }} {{ t().sortiesLatest }}</span>
-            <ul class="rows">
-              @for (s of feed.sorties(); track s.realId) {
-                <li [attr.data-key]="s.realId">
-                  <span class="sid">{{ s.id }}</span><span class="title">{{ s.title }}</span
-                  ><span class="state" [attr.data-state]="s.status">{{ s.status }}</span>
-                </li>
-              } @empty {
-                <li class="empty">{{ t().noSorties }}</li>
-              }
-            </ul>
-          </nerv-panel>
-          <nerv-panel [heading]="t().waitingForYou" headingId="dash-approvals">
-            <ul class="rows">
-              @for (a of feed.approvals(); track a.id) {
-                <li [attr.data-key]="a.id">
-                  <span class="sid">{{ a.sortie }}</span><span class="title">{{ a.tool }}</span
-                  ><span class="state">{{ a.effect }}</span>
-                </li>
-              } @empty {
-                <li class="empty">{{ t().nothingWaits }}</li>
-              }
-            </ul>
-          </nerv-panel>
+          <nerv-sorties-panel [(selected)]="picked" />
+          <nerv-needs-panel />
         </div>
+        <nerv-sortie-detail [sortie]="picked()" />
+        <nerv-coming-up />
         <!-- The card exists only while its module is on, so off also stops its polling. -->
         @if (modules.shown('coordinator')) {
           <nerv-agenda-card />
@@ -232,8 +243,16 @@ const ACCENT_KEY = {
         <nerv-coding-jobs-card id="coding-jobs" />
         <nerv-comms-panel />
         <nerv-health-panel />
+        <nerv-settings-panel />
+        <nerv-push-panel />
         <nerv-models-panel />
+        <nerv-usage-panel />
         <nerv-modules-panel />
+        <nerv-pilots-panel />
+        <nerv-tools-panel />
+        <nerv-skills-panel />
+        <nerv-lilith-panel />
+        <nerv-bases-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
           <p class="meta">
             {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}
@@ -426,36 +445,31 @@ const ACCENT_KEY = {
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
       gap: 8px;
     }
+    /* A tile's tone colours its edge, as the old strip's alert and attn (live.js renderQuestions). */
+    .glance-tile {
+      display: block;
+      color: inherit;
+      text-decoration: none;
+    }
+    .glance-tile[data-tone='alert'] bx-stat {
+      --bx-stat-border: var(--danger);
+    }
+    .glance-tile[data-tone='attn'] bx-stat {
+      --bx-stat-border: var(--warn);
+    }
     .cols {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 16px;
     }
-    .rows,
     .moving {
       list-style: none;
       margin: 0;
       padding: 0;
     }
-    .rows li {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      gap: 8px;
-      padding: 6px 0;
-      border-top: 1px solid var(--border);
-      font-size: 14px;
-    }
-    .rows li.empty {
-      display: block;
-      color: var(--muted);
-    }
-    .sid,
     .meta {
       color: var(--muted);
       font-size: 12px;
-    }
-    .title {
-      overflow-wrap: anywhere;
     }
     .moving li {
       padding: 2px 0;
@@ -498,13 +512,31 @@ export class DashboardShell {
   protected readonly clock = computed(() => clockLine(this.now(), this.lang.lang(), this.timeZone));
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
   protected readonly copied = signal('');
-  protected readonly health = computed(() => {
-    const t = this.t();
-    return { ok: t.healthOk, degraded: t.healthDegraded, issue: t.healthIssue, unknown: '—' }[this.feed.health()];
-  });
-  protected readonly pending = computed(() => {
+  protected readonly TILE_LABEL = TILE_LABEL;
+  private readonly usage = inject(ModelUsage);
+  /** F-130-T06: the sortie whose plan the detail shows. */
+  protected readonly picked = signal<string | null>(null);
+  /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
+  protected readonly tiles = computed((): GlanceTile[] => {
     const h = this.feed.history();
-    return h ? String(h.pending) : '—';
+    const language = this.lang.lang() === 'it' ? 'it' : 'en';
+    const budget = usageTile(this.usage.page(), this.usage.failed(), language);
+    return [
+      ...glanceTiles(
+        {
+          approvals: this.feed.approvals(),
+          sorties: this.feed.sorties(),
+          delivered: h?.delivered ?? 0,
+          reminders: h?.reminders ?? [],
+          health: this.feed.health(),
+          degraded: this.feed.degraded(),
+          since: Date.parse(this.feed.since),
+          now: Date.now(),
+        },
+        language,
+      ),
+      { key: 'budget', ...budget, tone: this.usage.failed() ? 'attn' : 'calm', target: 'usage' },
+    ];
   });
   protected readonly feedLabel = computed(() => {
     const t = this.t();

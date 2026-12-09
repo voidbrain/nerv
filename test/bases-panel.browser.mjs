@@ -1,0 +1,101 @@
+// @ts-check
+// F-130-T30: NERV bases on /full join the real service (makeServer over an in-memory store whose bases() answers
+// GET /api/bases) and the production build (run `npm run build` first): the header count and Midori, each base with
+// its state, MAIN, health note and Telegram lines, revoked bases folded, the Chronicle tab saying planned, axe clean,
+// 390 px. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+test('F-130-T30 join: the bases panel reads the Kaji line from the service', { timeout: 180000 }, async () => {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-bases-web-'));
+  const home = mkdtempSync(join(tmpdir(), 'nerv-bases-home-'));
+  cpSync(resolve('dist/web/browser'), root, { recursive: true });
+  const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
+  const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+  store.bases = async () => [
+    {
+      baseId: 'NERV-01',
+      name: 'Alpha',
+      address: '10.0.0.1',
+      fingerprint: 'abcdef0123456789',
+      status: 'enrolled',
+      self: true,
+      online: true,
+      main: true,
+      lastSeen: null,
+      health: { state: 'ok', reasons: [] },
+      channelFresh: true,
+      channel: { mode: 'local', checkedAt: ago(30), api: { state: 'responding', at: ago(20) } },
+    },
+    {
+      baseId: 'NERV-02',
+      name: 'Beta',
+      address: '10.0.0.2',
+      fingerprint: '9876543210fedcba',
+      status: 'enrolled',
+      self: false,
+      online: true,
+      main: false,
+      lastSeen: ago(12),
+      health: { state: 'degraded', reasons: ['disk nearly full'] },
+      channelFresh: false,
+      channel: null,
+    },
+    { baseId: 'NERV-04', name: 'Old', address: '10.0.0.4', fingerprint: 'ffff0000', status: 'revoked', online: false },
+  ];
+  const token = 'b'.repeat(32);
+  const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+  const panel = `document.querySelector('nerv-bases-panel')`;
+  const text = (sel) => `${panel}.querySelector('${sel}').innerText.replace(/\\s+/g, ' ').trim()`;
+  try {
+    await browser(async ({ page, evaluate, until, errors }) => {
+      const login = await (
+        await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+      ).json();
+      await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+      await until(`!!${panel}?.querySelector('[data-base="NERV-02"]')`, 30000);
+      assert.equal(await evaluate(text('[data-testid="ba-sub"]')), '2/2 online · ● Midori live');
+      assert.equal(await evaluate(`${panel}.querySelector('h2').textContent.trim()`), 'Machines · mesh');
+      assert.match(
+        await evaluate(text('[data-base="NERV-01"]')),
+        /^NERV-01 · Alpha MAIN online this machine · key abcdef012 · local Telegram · local channel ● Midori API · responding · checked /,
+      );
+      assert.match(
+        await evaluate(text('[data-base="NERV-02"]')),
+        /^NERV-02 · Beta degraded 10\.0\.0\.2 · key 987654321 · seen \d+ s ago ▲ disk nearly full Telegram · state not reported$/,
+      );
+      assert.match(await evaluate(text('[data-testid="ba-revoked"]')), /Revoked \(1\)/);
+
+      await evaluate(AXE_SOURCE);
+      assert.deepEqual(await evaluate(axeRun('nerv-bases-panel')), { violations: [], undecided: [] }, 'axe');
+
+      await evaluate(`[...${panel}.querySelectorAll('[role="tab"]')][1].click()`);
+      await until(`!!${panel}.querySelector('[data-testid="ba-chronicle"]')`, 5000);
+      assert.match(await evaluate(text('[data-testid="ba-chronicle"]')), /^Planned: /);
+
+      await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await new Promise((done) => setTimeout(done, 300));
+      assert.ok(
+        await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+        'no sideways scroll at 390 px',
+      );
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  } finally {
+    await new Promise((done) => {
+      server.close(() => done(undefined));
+      server.closeAllConnections();
+    });
+    store.close();
+    for (const d of [root, home]) rmSync(d, { recursive: true, force: true });
+  }
+});

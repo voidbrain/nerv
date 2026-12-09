@@ -1,0 +1,447 @@
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  deviceLine,
+  pairingRefusal,
+  pairingView,
+  settingsModel,
+  settingsWrites,
+  type SettingsDraft,
+} from '../../src/settings-view.ts';
+import { Language } from './language.ts';
+import { RequestError, Session } from './session.ts';
+import { Panel } from './ui.ts';
+
+interface Device {
+  id: string;
+  name: string;
+  created: number;
+  lastUse: number;
+  expires: number;
+  current?: boolean;
+}
+/** A status line: a message key (its words follow the language) and/or the service's own text. */
+type Note = {
+  tone: 'ok' | 'danger' | 'muted';
+  key?: 'stSaved' | 'stReloaded' | 'stNotReloaded' | 'stRevoked';
+  text?: string;
+} | null;
+
+/**
+ * F-130-T03: the Settings section on /full, moved from the old dashboard: the update schedule and daily brief (GET and
+ * POST /api/update/policy, GET and PUT /api/settings/schedule), Reload models (POST /api/models/reload), the paired
+ * devices with Revoke (GET /api/devices, DELETE /api/devices/:id) and Pair a device (POST /api/device/codes, its QR).
+ * Values and words come from src/settings-view.ts, shared with its tests.
+ */
+@Component({
+  selector: 'nerv-settings-panel',
+  imports: [Panel],
+  template: `
+    <nerv-panel [heading]="t().stTitle" headingId="dash-settings" id="settings">
+      <div class="cols">
+        <form #form class="block" data-testid="st-form" (submit)="$event.preventDefault(); save(form)" (input)="edit(form)" (change)="edit(form)">
+          <h3>{{ t().stUpdates }}</h3>
+          <div class="grid">
+            <span>{{ t().stUpdates }}</span>
+            <label><input type="checkbox" data-field="enabled" [checked]="draft().enabled" [disabled]="busy()" /> {{ t().stAutomatic }}</label>
+            <span></span>
+            <select data-field="mode" [attr.aria-label]="t().stMode" [disabled]="busy()">
+              <option value="apply" [selected]="draft().mode === 'apply'">{{ t().stApply }}</option>
+              <option value="notify" [selected]="draft().mode === 'notify'">{{ t().stNotify }}</option>
+            </select>
+            @for (f of hours; track f.key) {
+              <span>{{ t()[f.label] }}</span>
+              <span class="hour">
+                <input
+                  type="number"
+                  min="0"
+                  max="23"
+                  step="1"
+                  [attr.data-field]="f.key"
+                  [attr.aria-label]="t()[f.label]"
+                  [value]="draft()[f.key]"
+                  [disabled]="busy()"
+                />:00
+              </span>
+            }
+            <span>{{ t().stBrief }}</span>
+            <span class="hour">
+              <input type="checkbox" data-field="briefEnabled" [attr.aria-label]="t().stBrief" [checked]="draft().briefEnabled" [disabled]="busy()" />
+              <input
+                type="time"
+                data-field="briefAt"
+                [attr.aria-label]="t().stBriefAt"
+                [value]="draft().briefAt"
+                [disabled]="busy() || !draft().briefEnabled"
+              />
+            </span>
+          </div>
+          <p class="meta">{{ t().stTimeZone }} {{ draft().timeZone }}</p>
+          <p class="actions">
+            <button type="submit" class="open" data-testid="st-save" [disabled]="busy()">
+              {{ busy() ? t().stApplying : t().stSave }}
+            </button>
+            <span role="status" data-testid="st-status" [class]="saveNote()?.tone ?? 'muted'">{{
+              saveNote() ? say(saveNote()) : dirty() ? t().stUnsaved : ''
+            }}</span>
+          </p>
+        </form>
+        <section class="block" data-testid="st-devices" [attr.aria-label]="t().stDevices">
+          <p class="head">
+            <strong>{{ t().stDevices }}</strong>
+            <span class="actions">
+              <button type="button" class="open" data-testid="st-pair" (click)="pair()">{{ t().stPair }}</button>
+              <button type="button" class="open" (click)="loadDevices()">{{ t().stRefresh }}</button>
+            </span>
+          </p>
+          @if (pairing(); as p) {
+            <div data-testid="st-pairing" role="status">
+              @if (p.kind === 'code') {
+                @if (p.qr; as q) {
+                  <svg class="qr" [attr.viewBox]="'0 0 ' + q.size + ' ' + q.size" role="img" [attr.aria-label]="t().stQr" shape-rendering="crispEdges">
+                    <rect [attr.width]="q.size" [attr.height]="q.size" />
+                    <path [attr.d]="q.d" />
+                  </svg>
+                } @else {
+                  <p class="meta">{{ p.qrNote }}</p>
+                }
+                <p>
+                  {{ t().stCode }} <strong class="code" data-testid="st-code">{{ p.code }}</strong>
+                  <span class="meta">{{ t().stCodeUntil }} {{ p.until }}</span>
+                </p>
+                <p class="meta">{{ t().stScan }}</p>
+                @if (p.hint; as h) {
+                  <p [class]="h.tone">{{ h.text }}</p>
+                }
+              } @else {
+                <p [class]="p.kind === 'error' ? 'danger' : 'muted'">{{ p.text }}</p>
+              }
+            </div>
+          }
+          @if (devices() === null) {
+            <p class="meta">{{ t().stLoading }}</p>
+          } @else {
+            <ul class="devices">
+              @for (d of devices(); track d.id) {
+                <li [attr.data-device]="d.id">
+                  <span>
+                    <strong>{{ d.name }}</strong>
+                    @if (d.current) {
+                      <span class="ok"> · {{ t().stThisDevice }}</span>
+                    }
+                    <br /><span class="meta">{{ line(d) }}</span>
+                  </span>
+                  @if (confirming() === d.id) {
+                    <span class="actions">
+                      <button type="button" class="open danger" data-testid="st-revoke-yes" (click)="revoke(d)">{{ t().stRevoke }}</button>
+                      <button type="button" class="open" (click)="confirming.set('')">{{ t().stCancel }}</button>
+                    </span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="open danger"
+                      data-testid="st-revoke"
+                      [attr.aria-label]="t().stRevoke + ' ' + d.name + (d.current ? ' (' + t().stThisDevice + ')' : '')"
+                      (click)="confirming.set(d.id)"
+                    >
+                      {{ t().stRevoke }}
+                    </button>
+                  }
+                </li>
+              } @empty {
+                <li class="meta">{{ t().stNoDevices }}</li>
+              }
+            </ul>
+          }
+          <p role="status" data-testid="st-devices-status" [class]="deviceNote()?.tone ?? 'muted'">
+            {{ deviceNote() ? say(deviceNote()) : t().stRevokeHint }}
+          </p>
+        </section>
+      </div>
+      <details class="advanced">
+        <summary class="meta">{{ t().stAdvanced }}</summary>
+        <p class="actions">
+          <button type="button" class="open" data-testid="st-reload" [disabled]="reloading()" (click)="reload()">{{ t().stReload }}</button>
+          <span role="status" data-testid="st-reload-status" [class]="reloadNote()?.tone ?? 'muted'">{{ say(reloadNote()) }}</span>
+        </p>
+        <p class="meta">{{ t().stReloadHelp }}</p>
+      </details>
+    </nerv-panel>
+  `,
+  styles: `
+    :host {
+      display: block;
+      font-size: 0.85rem;
+    }
+    .ok {
+      color: var(--ok);
+    }
+    .warn {
+      color: var(--warn);
+    }
+    .danger {
+      color: var(--danger);
+    }
+    .muted,
+    .meta {
+      color: var(--muted);
+    }
+    p {
+      margin: 4px 0;
+    }
+    h3 {
+      font-size: 0.85rem;
+      margin: 0 0 6px;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: 12px;
+    }
+    .block {
+      min-width: 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      gap: 4px 8px;
+      align-items: center;
+    }
+    .hour {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    input,
+    select {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font: inherit;
+    }
+    input[type='number'] {
+      width: 4em;
+    }
+    @media (max-width: 850px), (pointer: coarse) {
+      input,
+      select {
+        font-size: var(--control-font, 16px);
+      }
+    }
+    .open {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    .open:hover,
+    .open:focus-visible {
+      border-color: var(--accent);
+    }
+    .open.danger {
+      color: var(--danger);
+    }
+    .actions,
+    .head {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .head {
+      justify-content: space-between;
+    }
+    .devices {
+      list-style: none;
+      margin: 4px 0;
+      padding: 0;
+    }
+    .devices li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+    .qr {
+      width: 160px;
+      height: 160px;
+    }
+    .qr rect {
+      fill: var(--qr-paper);
+    }
+    .qr path {
+      fill: var(--qr-ink);
+    }
+    .code {
+      letter-spacing: 0.1em;
+    }
+  `,
+})
+export class SettingsPanel {
+  private readonly session = inject(Session);
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  protected readonly hours = [
+    { key: 'checkHour', label: 'stCheckAt' },
+    { key: 'applyHour', label: 'stApplyAt' },
+    { key: 'quietFrom', label: 'stQuietFrom' },
+    { key: 'quietUntil', label: 'stQuietUntil' },
+  ] as const;
+
+  private readonly policy = signal<unknown>(null);
+  private readonly schedule = signal<unknown>(null);
+  private readonly edited = signal<SettingsDraft | null>(null);
+  protected readonly draft = computed(() => this.edited() ?? settingsModel(this.policy(), this.schedule()));
+  protected readonly dirty = computed(() => this.edited() !== null);
+  protected readonly busy = signal(false);
+  protected readonly saveNote = signal<Note>(null);
+  protected readonly reloading = signal(false);
+  protected readonly reloadNote = signal<Note>(null);
+  protected readonly devices = signal<Device[] | null>(null);
+  protected readonly deviceNote = signal<Note>(null);
+  protected readonly confirming = signal('');
+  private readonly pairAnswer = signal<unknown>(null);
+  protected readonly pairing = computed(() => {
+    const a = this.pairAnswer();
+    return a ? pairingView(a, location.hostname, this.language.lang()) : null;
+  });
+  private expiry: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    void this.load();
+    void this.loadDevices();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.expiry));
+  }
+
+  protected say(note: Note): string {
+    if (!note) return '';
+    return [note.key ? this.t()[note.key] : '', note.text ?? ''].filter(Boolean).join(' ');
+  }
+
+  protected line(d: Device): string {
+    return deviceLine(d, this.language.lang());
+  }
+
+  private async load(): Promise<void> {
+    const [policy, schedule] = await Promise.all([
+      this.session.request('update/policy').catch(() => null),
+      this.session.request('settings/schedule').catch(() => null),
+    ]);
+    this.policy.set(policy);
+    this.schedule.set(schedule);
+  }
+
+  /** The form's values as typed: the draft follows every change until Apply saves it. */
+  protected edit(form: HTMLFormElement): void {
+    const field = (name: string) => form.querySelector<HTMLInputElement>(`[data-field="${name}"]`)!;
+    const num = (name: string) => Number(field(name).value);
+    this.edited.set({
+      enabled: field('enabled').checked,
+      mode: field('mode').value === 'notify' ? 'notify' : 'apply',
+      checkHour: num('checkHour'),
+      applyHour: num('applyHour'),
+      quietFrom: num('quietFrom'),
+      quietUntil: num('quietUntil'),
+      briefEnabled: field('briefEnabled').checked,
+      briefAt: field('briefAt').value || '08:00',
+      timeZone: this.draft().timeZone,
+    });
+    this.saveNote.set(null);
+  }
+
+  protected async save(form: HTMLFormElement): Promise<void> {
+    if (this.busy()) return;
+    this.edit(form);
+    const writes = settingsWrites(this.draft(), this.policy());
+    this.busy.set(true);
+    this.saveNote.set(null);
+    try {
+      const r = (await this.session.request('update/policy', {
+        method: 'POST',
+        body: JSON.stringify(writes.policy),
+      })) as { policy?: unknown };
+      const ss = (await this.session.request('settings/schedule', {
+        method: 'PUT',
+        body: JSON.stringify(writes.schedule),
+      })) as {
+        brief?: string;
+        timeZone?: string;
+      };
+      this.policy.set({ ...(this.policy() as object), policy: r.policy });
+      this.schedule.set({ brief: ss.brief, timeZone: ss.timeZone });
+      this.edited.set(null);
+      this.saveNote.set({ tone: 'ok', key: 'stSaved' });
+    } catch (e) {
+      this.saveNote.set({ tone: 'danger', text: (e as Error).message });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async reload(): Promise<void> {
+    if (this.reloading()) return;
+    this.reloading.set(true);
+    this.reloadNote.set(null);
+    try {
+      await this.session.request('models/reload', { method: 'POST' });
+      this.reloadNote.set({ tone: 'ok', key: 'stReloaded' });
+    } catch (e) {
+      this.reloadNote.set({ tone: 'danger', key: 'stNotReloaded', text: (e as Error).message });
+    } finally {
+      this.reloading.set(false);
+    }
+  }
+
+  protected async loadDevices(): Promise<void> {
+    this.deviceNote.set(null);
+    try {
+      this.devices.set(((await this.session.request('devices')) as { devices?: Device[] }).devices ?? []);
+    } catch (e) {
+      if (e instanceof RequestError && e.status === 401) return;
+      this.devices.set(this.devices() ?? []);
+      this.deviceNote.set({ tone: 'danger', text: (e as Error).message });
+    }
+  }
+
+  protected async pair(): Promise<void> {
+    clearTimeout(this.expiry);
+    try {
+      const p = (await this.session.request('device/codes', {
+        method: 'POST',
+        body: JSON.stringify({ base: location.origin }),
+      })) as { expiresAt: number };
+      this.pairAnswer.set(p);
+      this.expiry = setTimeout(
+        () => this.pairAnswer.set({ expired: true }),
+        Math.max(0, Math.min(p.expiresAt - Date.now(), 2147483647)),
+      );
+    } catch (e) {
+      if (e instanceof RequestError && e.status === 401) return;
+      const status = e instanceof RequestError ? e.status : 0;
+      this.pairAnswer.set({ error: pairingRefusal(status, (e as Error).message, this.language.lang()) });
+    }
+  }
+
+  protected async revoke(d: Device): Promise<void> {
+    this.confirming.set('');
+    try {
+      await this.session.request('devices/' + encodeURIComponent(d.id), { method: 'DELETE' });
+      if (d.current) return;
+      this.deviceNote.set({ tone: 'ok', key: 'stRevoked', text: `${d.name}.` });
+    } catch (e) {
+      if (e instanceof RequestError && e.status === 401) return;
+      this.deviceNote.set({ tone: 'danger', text: (e as Error).message });
+    }
+    const note = this.deviceNote();
+    await this.loadDevices();
+    this.deviceNote.set(note);
+  }
+}
