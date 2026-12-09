@@ -1,3 +1,4 @@
+import { dateTimeFormat } from './dates.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { Registry, canonical } from './kaji.ts';
@@ -61,9 +62,7 @@ const KINDS = new Set<MilestoneKind>([
 ]);
 /** The owner's local calendar date of an instant. */
 export function localDay(at: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
-    new Date(at),
-  );
+  return dateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
 }
 /**
  * Groups milestones by the owner's local day, newest day first and each day in the order things happened. A day with
