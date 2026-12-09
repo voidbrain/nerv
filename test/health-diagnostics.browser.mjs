@@ -1,3 +1,4 @@
+// @ts-check
 // F-152 (owner 2026-11-26): the Health diagnostics compare the service sample and each peer link. F-152-T08 (owner,
 // 2026-11-27, changed requirement): the table scrolled sideways on the phone and on the Mac, so they are cards at every
 // width, one per row with a heading and "label: value" pairs. End to end in Chrome against the real service
@@ -16,9 +17,15 @@ import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 test('F-152-T08: the diagnostics are cards that fit the box at every width', { timeout: 180000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-f152-web-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
-  const store = new Store(':memory:');
+  const store = /** @type {Store & Pick<import('../src/runtime-api.ts').StoreApi, 'modelUsage' | 'lilith'>} */ (
+    new Store(':memory:')
+  );
   store.modelUsage = async (before, limit) => store.usage.page(before, limit);
-  store.lilith = { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() };
+  // Only the two reads the poll makes; the dashboard never edits memory here.
+  store.lilith = /** @type {import('../src/runtime-api.ts').StoreApi['lilith']} */ ({
+    list: async () => store.memory.list(),
+    episodes: async () => store.memory.episodes(),
+  });
   const link = (/** @type {string} */ peerId) => ({
     peerId,
     bytesSent: 3 * 1048576,
@@ -27,13 +34,17 @@ test('F-152-T08: the diagnostics are cards that fit the box at every width', { t
     inFlight: 1,
     reconnects: 2,
   });
-  store.healthMetrics = async () => ({
-    latestSample: { rssBytes: 600 * 1048576, heapUsedBytes: 120 * 1048576, eventLoopDelayMs: 12, pollCount: 9 },
-    recentSamples: [],
-    links: [link('NERV-02'), link('NERV-03-LONG-NAME')],
-    thresholds: null,
-    warnings: [{ key: 'link:NERV-02:reconnects', message: 'Link NERV-02 reconnected twice.' }],
-  });
+  // Only the fields the Health panel shows; the rest of a real snapshot is not read here.
+  store.healthMetrics = () =>
+    /** @type {import('../src/health-samples.ts').HealthMetricsSnapshot} */ (
+      /** @type {unknown} */ ({
+        latestSample: { rssBytes: 600 * 1048576, heapUsedBytes: 120 * 1048576, eventLoopDelayMs: 12, pollCount: 9 },
+        recentSamples: [],
+        links: [link('NERV-02'), link('NERV-03-LONG-NAME')],
+        thresholds: null,
+        warnings: [{ key: 'link:NERV-02:reconnects', message: 'Link NERV-02 reconnected twice.' }],
+      })
+    );
   const token = 'f'.repeat(32);
   const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -61,12 +72,12 @@ test('F-152-T08: the diagnostics are cards that fit the box at every width', { t
           inside: cards.every((c) => { const b = c.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5; }),
         };
       })()`;
-      for (const [width, mobile] of [
+      for (const [width, mobile] of /** @type {[number, boolean][]} */ ([
         [360, true],
         [375, true],
         [390, true],
         [1440, false],
-      ]) {
+      ])) {
         await page('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile });
         await new Promise((done) => setTimeout(done, 200));
         assert.deepEqual(
