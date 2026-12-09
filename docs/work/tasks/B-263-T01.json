@@ -21,7 +21,7 @@
   "parent": "B-263",
   "title": "The B-150 midnight test takes its midnight from the real clock",
   "goal": "The B-150 midnight test takes its midnight from the real clock",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Evidence: local npm test 2026-12-08 00:2x CET, F-184-T04 merge; passes alone twice",
     "The test fixes its clock (no Date.now()); a run with the system clock at 23:59:59 local passes"

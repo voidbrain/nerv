@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { digestAsk, factLimit, parseDigest } from '../src/instrumentality.ts';
 import { OWNER_SOURCE } from '../src/store.ts';
-import { localClock } from '../src/brief.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -214,9 +213,8 @@ test('B-150: a failed daily run that crosses local midnight tries once more on t
     } finally {
       store.close();
     }
-    // The next Rome midnight after the exchange (consolidation reads exchanges up to its clock), one second before it.
-    let midnight = Math.ceil((exchangeAt + 60_000) / 3_600_000) * 3_600_000;
-    while (localClock(new Date(midnight), 'Europe/Rome').minutes !== 0) midnight += 3_600_000;
+    // The Rome midnight right after the exchange: both days' 24-hour windows hold it, whatever the real clock reads.
+    const midnight = Date.parse('2030-01-14T23:00:00Z');
     let now = new Date(midnight - 1000);
     t.runtime.startInstrumentality(
       () => ({ mode: { at: '00:00' }, timeZone: 'Europe/Rome' }),
