@@ -103,7 +103,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(await evaluate(text), /· Q2 ·/, 'a step moves to the second queue');
         await evaluate(`document.querySelector('[data-testid="tl-save"]').click()`);
         await until(`!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
-        assert.equal(await evaluate(`JSON.parse(localStorage.getItem('nerv.workshop.forecast')).queues`), 2);
+        // F-170-T10: saved in NERV's SQLite, not on this device.
+        for (let i = 0; i < 50 && store.forecastSettings().get().queues !== 2; i++)
+          await new Promise((d) => setTimeout(d, 100));
+        assert.equal(store.forecastSettings().get().queues, 2);
         assert.ok((await evaluate(summary)).length > 0);
 
         // F-170-T03: the owner's step waits under Not scheduled with its proposed session until kept.
@@ -112,10 +115,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`document.querySelectorAll('nerv-timeline bx-calendar').length`), 1);
         await evaluate(`document.querySelector('[data-testid="tl-unscheduled"] button').click()`);
         await until(`!${list}.includes('Invented owner check')`, 5000);
-        assert.equal(
-          Object.keys(await evaluate(`JSON.parse(localStorage.getItem('nerv.workshop.forecast')).confirmed`)).length,
-          1,
-        );
+        for (let i = 0; i < 50 && !store.forecastSettings().get().confirmed; i++)
+          await new Promise((d) => setTimeout(d, 100));
+        assert.equal(Object.keys(store.forecastSettings().get().confirmed ?? {}).length, 1);
         // Night runs on: the calendar shows a night with its model.
         await evaluate(`document.querySelector('[data-testid="tl-night"]').click()`);
         await until(`!!document.querySelector('[data-testid="tl-night-model"]')`, 5000);

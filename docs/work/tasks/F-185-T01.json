@@ -4,9 +4,10 @@
   "parent": "F-185",
   "title": "Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP)",
   "goal": "Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Each step's own check; F-185-T07 retires ~/nerv-nights queue files once agents read their batch from NERV"
+    "Each step's own check; F-185-T07 retires ~/nerv-nights queue files once agents read their batch from NERV",
+    "2026-12-08, implemented (CLI): src/queue-store.ts keeps each queue's closed batch in NERV's SQLite (queue_batches, queue_steps); `nerv queue N [--json]` shows it, `nerv queue N freeze STEP…` starts the next batch (refused while one is open or a step is open in another queue), `nerv queue N done|skip|open STEP [--pr N] [--note TEXT]` writes progress (a skip says why). Tests: test/queue-store.test.ts (store, invalid input, and the CLI across the join; committed failing first). MCP: NERV serves no MCP server to agents today, so the MCP door is F-185-T08"
   ],
   "dependsOn": [
     "F-164-T12"
@@ -35,6 +36,9 @@
   "prs": [
     {
       "pr": 1258
+    },
+    {
+      "pr": 1281
     }
   ],
   "areas": [
