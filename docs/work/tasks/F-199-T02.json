@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-09: \"roi, kpi\". Assumed, cheap to change: ROI is agent hours delivered (baseline of steps closed) per owner hour spent (owner steps and sessions closed), and tokens and money per closed step and per agent hour; KPI tiles (bx-stat) for this week against the median of the last four, with the change in words",
     "Tokens come from the work-usage store once F-166-T27 records NERV's coding jobs, and money from F-157's spend once the API key is on; until then each figure says which data it lacks instead of showing a number",
-    "Italian and English; axe; a browser test committed failing first"
+    "Italian and English; axe; a browser test committed failing first",
+    "Tokens also come from Claude Code's local session logs (F-199-T04, owner 2026-12-09 \"ok\"), with their history"
   ],
   "dependsOn": [
     "F-166-T27",
@@ -38,6 +39,10 @@
   "prs": [
     {
       "pr": 1396,
+      "note": "recorded"
+    },
+    {
+      "pr": 1399,
       "note": "recorded"
     }
   ],

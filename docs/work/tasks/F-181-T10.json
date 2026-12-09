@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-181-T10",
+  "parent": "F-181",
+  "title": "One group panel for a batch, a session and a night: the river and the calendar open the same panel",
+  "goal": "One group panel for a batch, a session and a night: the river and the calendar open the same panel",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"are calendar panels and river's panels different?\": they were (the river's own rv-panel; the calendar's session card planned in F-170-T16). One panel shows any group of steps (a batch, an owner session, a night run): its kind, queue or session, start and length, then one row per step with the project icon and name, ID, title, hours and what runs on it (F-181-T07), Park and Move (F-185-T02); a row opens the Workshop's task panel; Pause, Stop and Resume where the group is a queue (F-164-T93)",
+    "Drawn by a 🧱 Bricks component (Bricks first; a Bricks step first if none fits); the river and the calendar both use it, and F-170-T16 builds on it instead of a second design",
+    "Italian and English; axe; one browser test opens it from the river and from the calendar"
+  ],
+  "dependsOn": [
+    "F-181-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1399,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
