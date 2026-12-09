@@ -163,3 +163,28 @@ test('B-270: a stop that fails during nerv update prints its recovery instead of
   assert.match(text, /nerv update --release-stop 7/);
   assert.ok(!life.order.includes('apply update'));
 });
+
+test('B-270-T01: a stop refused before anything was accepted is reported as refused, not uncertain', async () => {
+  const { git } = fakeGit(B, { behind: 1 });
+  const life = fakeLifecycle();
+  const report = await nervUpdate(
+    {
+      host,
+      git,
+      plan: life.plan,
+      applyPlan: async (_h, p) => {
+        life.order.push('apply ' + p.action);
+        throw Error('Service evidence changed; make a fresh plan.');
+      },
+      readReceipt: () => ({ state: 'absent' }),
+    },
+    { check: false },
+  );
+  assert.equal(report.ok, false);
+  assert.equal(report.result?.outcome, 'refused');
+  const text = report.lines.join('\n');
+  assert.match(text, /Outcome: refused/);
+  assert.match(text, /Service evidence changed/);
+  assert.match(text, /not stopped.*nerv update again/);
+  assert.ok(!life.order.includes('apply update'));
+});
