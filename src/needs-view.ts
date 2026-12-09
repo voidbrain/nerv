@@ -178,7 +178,7 @@ export function expiresIn(expires: number, now: number): { text: string; soon: b
 }
 
 export interface GlanceTile {
-  key: 'needs' | 'away' | 'next' | 'health';
+  key: 'needs' | 'away' | 'next' | 'health' | 'budget';
   value: string;
   detail: string;
   tone: 'alert' | 'attn' | 'calm';
@@ -201,7 +201,7 @@ export interface GlanceInput {
 }
 
 /** A reminder's time, with its day when it is not today (live.js when). */
-function nextAt(due: string, now: number, language: DateLanguage): string {
+export function nextAt(due: string, now: number, language: DateLanguage): string {
   const at = formatDate(due, language, { now: new Date(now) });
   return at.short === formatDate(new Date(now).toISOString(), language, { now: new Date(now) }).short
     ? at.time

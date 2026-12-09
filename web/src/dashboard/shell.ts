@@ -30,6 +30,9 @@ import { BasesPanel } from '../bases-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
 import { SortiesPanel } from '../sorties-panel.ts';
 import { SortieDetail } from '../sortie-detail.ts';
+import { ComingUp } from '../coming-up-panel.ts';
+import { ModelUsage, UsagePanel } from '../usage-panel.ts';
+import { usageTile } from '../../../src/coming-up-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
@@ -38,13 +41,14 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = ['moveFlow', 'moveDebrief', 'moveNext', 'moveEva', 'moveBases'] as const;
+const MOVING = ['moveFlow', 'moveDebrief', 'moveEva', 'moveBases'] as const;
 
-const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel'> = {
+const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',
   away: 'glAway',
   next: 'glNext',
   health: 'healthLabel',
+  budget: 'glBudget',
 };
 
 const ACCENT_KEY = {
@@ -81,6 +85,8 @@ const ACCENT_KEY = {
     NeedsPanel,
     SortiesPanel,
     SortieDetail,
+    ComingUp,
+    UsagePanel,
     CrtOverlay,
     ModelsPanel,
     ModulesPanel,
@@ -228,6 +234,7 @@ const ACCENT_KEY = {
           <nerv-needs-panel />
         </div>
         <nerv-sortie-detail [sortie]="picked()" />
+        <nerv-coming-up />
         <!-- The card exists only while its module is on, so off also stops its polling. -->
         @if (modules.shown('coordinator')) {
           <nerv-agenda-card />
@@ -239,6 +246,7 @@ const ACCENT_KEY = {
         <nerv-settings-panel />
         <nerv-push-panel />
         <nerv-models-panel />
+        <nerv-usage-panel />
         <nerv-modules-panel />
         <nerv-pilots-panel />
         <nerv-tools-panel />
@@ -509,20 +517,27 @@ export class DashboardShell {
   protected readonly picked = signal<string | null>(null);
   /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
   protected readonly tiles = computed(() => {
+  private readonly usage = inject(ModelUsage);
+  protected readonly tiles = computed((): GlanceTile[] => {
     const h = this.feed.history();
-    return glanceTiles(
-      {
-        approvals: this.feed.approvals(),
-        sorties: this.feed.sorties(),
-        delivered: h?.delivered ?? 0,
-        reminders: h?.reminders ?? [],
-        health: this.feed.health(),
-        degraded: this.feed.degraded(),
-        since: Date.parse(this.feed.since),
-        now: Date.now(),
-      },
-      this.lang.lang() === 'it' ? 'it' : 'en',
-    );
+    const language = this.lang.lang() === 'it' ? 'it' : 'en';
+    const budget = usageTile(this.usage.page(), this.usage.failed(), language);
+    return [
+      ...glanceTiles(
+        {
+          approvals: this.feed.approvals(),
+          sorties: this.feed.sorties(),
+          delivered: h?.delivered ?? 0,
+          reminders: h?.reminders ?? [],
+          health: this.feed.health(),
+          degraded: this.feed.degraded(),
+          since: Date.parse(this.feed.since),
+          now: Date.now(),
+        },
+        language,
+      ),
+      { key: 'budget', ...budget, tone: this.usage.failed() ? 'attn' : 'calm', target: 'usage' },
+    ];
   });
   protected readonly feedLabel = computed(() => {
     const t = this.t();

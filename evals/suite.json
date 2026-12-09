@@ -158,6 +158,7 @@
         "test/bases-panel.browser.mjs",
         "test/needs-panel.browser.mjs",
         "test/sorties-panel.browser.mjs",
+        "test/coming-up.browser.mjs",
         "test/comms-panel.browser.mjs",
         "test/header-chrome.browser.mjs",
         "test/agenda-card.browser.mjs",
