@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "test:coverage: when no test failed and only the coverage report could not be written (Node's readCoverageFile throws on an empty coverage-PID-*.json in its temp dir), find which process leaves the empty file and fix it; never hide a real coverage drop; a test or a scripted repeat shows it",
-    "20 consecutive green CI runs of the coverage step recorded as evidence"
+    "20 consecutive green CI runs of the coverage step recorded as evidence",
+    "2026-12-09, skipped in Queue A batch 8, finding kept: a scripted repeat (a child with NODE_V8_COVERAGE set, SIGTERM then SIGKILL 0 to 19 ms later, 60 runs) left one empty coverage-*.json, the file Node's readCoverageFile refuses. NERV's ProcessClient.close sends SIGKILL 2 s after SIGTERM, so a Runtime child still writing its coverage on a loaded CI runner is the likely source. Not fixed here: proving it is that process needs repeated full coverage runs (the heavy lock is shared with the other queue), and the fix (a longer grace before SIGKILL while coverage is collected, or no SIGKILL for a child already exiting) changes service stop behaviour, which needs a design review first"
   ],
   "dependsOn": [],
   "resources": [
