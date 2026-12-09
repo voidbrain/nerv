@@ -472,7 +472,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   [nodeTemplate]="turnCard"
                   [selectable]="false"
                   [menu]="false"
-                  (nodeOpen)="openTurnCard($event)"
+                  (nodeOpen)="openKeepingFocus($event)"
                 />
               } @else {
                 <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnWaiting">
@@ -497,7 +497,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   [nodeTemplate]="turnCard"
                   [selectable]="false"
                   [menu]="false"
-                  (nodeOpen)="openTurnCard($event)"
+                  (nodeOpen)="openKeepingFocus($event)"
                 />
               } @else {
                 <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnBlocked">
@@ -2804,6 +2804,11 @@ export class WorkGraphView {
     const w = this.working().get(id);
     return w && w.source !== 'pr' ? w : null;
   }
+  /** F-164-T65: a step's marker in short and in words, for the Now lane beside the graph; null without evidence. */
+  workingWords(id: string): { short: string; full: string } | null {
+    const w = this.working().get(id);
+    return w ? { short: this.workingShort(w), full: this.workingFull(w) } : null;
+  }
   /** F-164-T05: a short marker: the agent and its start, a claim and its start, or the PR. */
   protected workingShort(w: WorkingMarker): string {
     const t = this.t();
@@ -3188,7 +3193,8 @@ export class WorkGraphView {
     needs: this.t().wgBxNeeds,
     waits: this.t().wgBxWaits,
   }));
-  protected openTurnCard(id: string): void {
+  /** Opens a step's panel; Escape returns focus to what had it (Your turn cards, F-164-T65 the side column's lanes). */
+  openKeepingFocus(id: string): void {
     this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.selectNode(id);
   }

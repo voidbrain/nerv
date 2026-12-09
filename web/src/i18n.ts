@@ -724,6 +724,7 @@ export const messages = {
     wgWorkingSince: 'dalle {t}',
     wgWorkingJobShort: '{agent}',
     wgWorkingClaimShort: 'preso',
+    wgNowRunning: 'In corso',
     wgWorkingPrShort: 'PR #{n}',
     wgWorkingLegend:
       'in lavorazione: un job di NERV, una presa attiva o una PR aperta; una sessione fuori da NERV senza presa non si vede',
@@ -1701,6 +1702,7 @@ export const messages = {
     wgWorkingSince: 'since {t}',
     wgWorkingJobShort: '{agent}',
     wgWorkingClaimShort: 'claimed',
+    wgNowRunning: 'Running',
     wgWorkingPrShort: 'PR #{n}',
     wgWorkingLegend:
       'being worked on: a NERV job, a live claim or an open PR; a session outside NERV with no claim is not shown',

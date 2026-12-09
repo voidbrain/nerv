@@ -281,9 +281,10 @@ function readSideHidden(): boolean {
                 [selected]="pickedAreas()"
                 [colours]="areaColours()"
                 [done]="doneSteps()"
+                [running]="nowRunning()"
                 (pick)="pickArea($event.ref, $event.add)"
                 (hover)="hoverArea.set($event)"
-                (openStep)="workGraph()?.selectNode($event)"
+                (openStep)="workGraph()?.openKeepingFocus($event)"
                 (lightStep)="workGraph()?.light($event)"
               />
               <nerv-positions-arranger
@@ -913,6 +914,16 @@ export class LiveIndexCard implements OnInit {
   protected readonly now = computed(() => {
     const v = this.graphView();
     return v?.state === 'ready' ? nowLane(v.graph.nodes) : [];
+  });
+  /** F-164-T65: what is being worked on for each Now step, from the graph's evidence (F-164-T05). */
+  protected readonly nowRunning = computed(() => {
+    const g = this.workGraph();
+    const out = new Map<string, { short: string; full: string }>();
+    for (const n of this.now()) {
+      const w = g?.workingWords(n.id);
+      if (w) out.set(n.id, w);
+    }
+    return out;
   });
   protected readonly filterTarget = signal('');
   /** B-191: the Goal select's options, captured from the last unfiltered graph. The filtered graph shrinks with
