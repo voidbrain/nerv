@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "F-166-T29",
+  "parent": "F-166",
+  "title": "Summary charts: Open or All (history) toggle",
+  "goal": "Summary charts: Open or All (history) toggle",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat, on the Types of jobs chart: \"an option to see history / open?\"",
+    "Beside Steps/Hours and Status/Type/Area, a third toggle: Open (default: steps not yet closed) or All (closed and verified steps included, the history); it applies to every Summary chart and its table, and the chart's title says which",
+    "The choice is kept like the other chart toggles; Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": []
+}
