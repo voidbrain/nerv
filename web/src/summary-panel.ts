@@ -137,7 +137,7 @@ export const underDialog = (html: string): string =>
         }
       }
       @if (areaRows().length) {
-        <!-- F-166-T28: the areas in the Workshop order with their progress and forecast end, on the Timeline's settings. -->
+        <!-- The areas in the Workshop order with their progress and forecast end, on the Timeline's settings. -->
         <h3 class="name">{{ t().smAreas }}</h3>
         <p class="sm-area-bar">
           <label
