@@ -44,5 +44,11 @@
   },
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 1329,
+      "note": "implemented"
+    }
   ]
 }
