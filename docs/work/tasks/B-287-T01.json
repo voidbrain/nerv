@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "id": "B-285-T01",
-  "parent": "B-285",
+  "id": "B-287-T01",
+  "parent": "B-287",
   "title": "The API listener refuses a Host header it does not serve",
   "goal": "A DNS-rebinding page cannot reach the API's unauthenticated routes",
   "status": "planned",
   "acceptance": [
-    "B-285-T01: a failing test first; the listener answers only the Host names it serves (127.0.0.1, localhost, ::1, this base's Tailscale names and its configured name, with the port) and refuses any other before routing; the web page and the native clients keep working; a fresh-context design review before it lands (security behaviour)."
+    "B-287-T01: a failing test first; the listener answers only the Host names it serves (127.0.0.1, localhost, ::1, this base's Tailscale names and its configured name, with the port) and refuses any other before routing; the web page and the native clients keep working; a fresh-context design review before it lands (security behaviour)."
   ],
   "dependsOn": [],
   "resources": [
     "src/server.ts",
     "test/red-team-listeners.test.ts",
-    "docs/work/records/B-285.md"
+    "docs/work/records/B-287.md"
   ],
   "capabilities": [
     "bounded-edit",
