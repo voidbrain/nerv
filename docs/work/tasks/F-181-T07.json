@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-181-T07",
+  "parent": "F-181",
+  "title": "Batch river: the gene stacks, the running step marked, real done counts",
+  "goal": "Batch river: the gene stacks, the running step marked, real done counts",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat, screenshot of the river: \"the 'gene' stacks\"; today web/src/river-view.ts passes each step as { id } only and done: 0, so a band shows a bare bar and 0/10 done",
+    "Each band shows its steps as bx-batch-band genes (one cell per step, coloured by area as F-181-T04 assumed, a waiting step hatched); the running batch opens as step cards with the running step marked active (owner 2026-12-07, F-181-T03's acceptance not met yet); done counts the batch's closed or implemented steps",
+    "Italian and English; axe clean; a browser test committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
