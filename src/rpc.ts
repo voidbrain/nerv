@@ -196,6 +196,7 @@ export const communicationGraph = [
       'misato.step',
       'consultant.advise',
       'models.reload',
+      'model.warm',
       'instrumentality.digest',
     ],
   },

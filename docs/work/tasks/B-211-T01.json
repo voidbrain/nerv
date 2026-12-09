@@ -4,12 +4,13 @@
   "parent": "B-211",
   "title": "A dimmed card dims every part, not only its text",
   "goal": "While a card is hovered the rest recede evenly",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"when hover, other blocks dims only description titles, position, #in area stays active colors and the lateral left bar color too (is it the type of job? i think we talked about an icon too)\"",
     "Failing browser test first: a dimmed card's number badge and area place take the muted colours and its area edge the border colour; text never falls below contrast (axe); nothing moves (B-201)",
     "The left edge is the card's area colour (F-164-T25), not the kind of job; the kind's icon is F-164-T22",
-    "Owner 2026-12-04 (Bricks first, F-178): built in Bricks first in bricks:F-017-T09; here NERV adopts it"
+    "Owner 2026-12-04 (Bricks first, F-178): built in Bricks first in bricks:F-017-T09; here NERV adopts it",
+    "2026-12-09, implemented (Queue A, batch 4): test first in test/work-graph.browser.mjs (a dimmed card's number badge and area place in the muted colour, its area edge in the border colour, read after the colour transition settles; it failed with the badge and edge unchanged). The fix in web/src/work-graph.ts: .dim also mutes .wg-rank and .wg-area-pos and sets the leading edge to var(--border), in the Eva skin too; the B-201 checks (one border width and style, colour transition) and axe in the same test pass. Visual check on /full stays To verify"
   ],
   "resources": [
     "web/src/work-graph.ts",
@@ -39,5 +40,10 @@
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1344
+    }
   ]
 }

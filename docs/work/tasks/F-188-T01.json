@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "F-188-T01",
+  "parent": "F-188",
+  "title": "kaji main and doctor print the coordinator epoch and fence",
+  "goal": "kaji main and doctor print the coordinator epoch and fence",
+  "status": "planned",
+  "acceptance": [
+    "F-188-T01: nerv kaji main (and doctor) print this base's coordinator epoch and fence and the newest epoch seen in the registry; the incidents guide's split-brain step compares them; a test with an invented coordinator state, failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": []
+}

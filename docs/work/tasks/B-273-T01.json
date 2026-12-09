@@ -6,7 +6,9 @@
   "goal": "CLI tests never read the developer's real lifecycle journal",
   "status": "planned",
   "acceptance": [
-    "B-273-T01: a failing test first: a CLI command given a temporary data folder, with an unresolved operation in a fake user home, still runs; the guard reads the lifecycle area of the service the command would act on (or the test fixture sets an isolated user home), and the installed service keeps its guard"
+    "B-273-T01: a failing test first: a CLI command given a temporary data folder, with an unresolved operation in a fake user home, still runs; the guard reads the lifecycle area of the service the command would act on (or the test fixture sets an isolated user home), and the installed service keeps its guard",
+    "2026-12-09 ~09:30, again: 22 CLI tests failed in a records-only worktree (kaji, live-index, mcp, memory, model-setup, modules) with 'Lifecycle operation is unresolved'; test/kaji.test.ts passed on its own minutes later",
+    "Owner 2026-12-09: \"i ran update\" at that time, so the unresolved operation was a real nerv update in progress; the tests must not read the owner's journal"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,6 +35,10 @@
   "prs": [
     {
       "pr": 1283
+    },
+    {
+      "pr": 1354,
+      "note": "recorded"
     }
   ]
 }

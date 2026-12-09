@@ -1028,6 +1028,7 @@ export interface RouteOptions {
   fetch?: typeof fetch;
   cloudBaseUrl?: string;
   observe?: (observation: UsageObservation) => void;
+  onFirstToken?: () => void;
 }
 export async function complete(
   ask: Ask,
