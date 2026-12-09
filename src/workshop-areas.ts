@@ -3,7 +3,8 @@
  * (`solution_areas`, coordinator:F-035-T02) and each work-graph node's `pinned` and `placement`
  * (coordinator:F-035-T06); NERV reads them, lists the Now lane and numbers the picked area's nodes. No framework, no I/O.
  */
-import { toVerify } from './workshop-cards.ts';
+import { isOwnersStep } from './live-index.ts';
+import { toVerify } from './step-state.ts';
 
 export interface WorkshopArea {
   rank: number;
@@ -124,4 +125,43 @@ export function areaPositions(
 export function pickAreas(current: readonly string[], ref: string, add: boolean): string[] {
   if (add) return current.includes(ref) ? current.filter((r) => r !== ref) : [...current, ref];
   return current.length === 1 && current[0] === ref ? [] : [ref];
+}
+
+/** Counts open steps in the current view per area ("repo:area"); null when the view is not subsetted. */
+export function areaHereCounts<
+  T extends {
+    repo: string;
+    area: string;
+    state: string;
+    ownerKind?: string | null;
+    category?: string | null;
+    lane?: string | null;
+    agentHours?: number | null;
+    ownerHours?: number | null;
+  },
+>(
+  nodes: readonly T[],
+  opts: { todo: boolean; found: ReadonlySet<string> | null; matches: (node: T, found: ReadonlySet<string>) => boolean },
+): Map<string, number> | null {
+  if (!opts.todo && !opts.found) return null;
+  const counts = new Map<string, number>();
+  for (const n of nodes) {
+    if (n.state === 'done') continue;
+    if (opts.todo && !isOwnersStep(n)) continue;
+    if (opts.found && !opts.matches(n, opts.found)) continue;
+    const ref = `${n.repo}:${n.area}`;
+    counts.set(ref, (counts.get(ref) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Splits areas into active (open > 0) and finished (open === 0), keeping rank order in both groups. */
+export function splitFinishedAreas(areas: readonly WorkshopArea[]): {
+  active: WorkshopArea[];
+  finished: WorkshopArea[];
+} {
+  const active: WorkshopArea[] = [];
+  const finished: WorkshopArea[] = [];
+  for (const a of areas) (a.open > 0 ? active : finished).push(a);
+  return { active, finished };
 }

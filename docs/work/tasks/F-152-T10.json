@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-152-T10",
+  "parent": "F-152",
+  "title": "Owner: the phone push line with a subscribed phone",
+  "goal": "See the base card's push line with real devices, last delivered and last opened",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-08 by the agent check F-152-T07: on a development NERV with no subscribed phone the line reads 'Phone push · no device subscribed'; the devices count and the last delivered and opened times need a subscribed phone and the owner's live session",
+    "Copy-paste: on the phone with push on, open the full dashboard (/dashboard/) of your NERV-01, scroll to the NERV-01 base card. Expected: under the Telegram lines, 'Phone push · 1 device' (or your count) with the last delivery result and time and the last opened time (or 'not opened yet'). Reply 'ok' or what looks wrong"
+  ],
+  "dependsOn": [
+    "F-152-T07"
+  ],
+  "resources": [
+    "docs/work/records/F-152.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "testing"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "The owner's reply in the record"
+  ],
+  "escalation": [
+    "A wrong line becomes a B- bug with a failing test first"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-08. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "baselineAgentHours": 0
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1286
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 This is the authoritative update and review procedure for the [NERV Agency backlog](BACKLOG.md). AGENTS and README link here; keep procedural changes here rather than adding competing instructions elsewhere. The backlog's lifecycle table is the status quick reference. Archives and audits preserve dated evidence, not current state.
 
-- [docs/BACKLOG.md](BACKLOG.md) is the current status ledger (with authoritative per-record sources when `workItems.enabled`; see [parallel work](agents/parallel-work.md)); [docs/BACKLOG-RULES.md](BACKLOG-RULES.md) is the procedure (statuses, human-action cues, record layout, CI reconciliation, closure and archives, documentation ownership and the consistency check every PR records). Update the affected records in the same PR as the change, and run `npm run check:backlog`. When `workItems.enabled`, prefer reading `docs/work/records/<ID>.md` and `docs/work/tasks/<ID>-T*.json` over loading `docs/BACKLOG.md`, and keep `effort.basis` concise (1–2 sentences) without repeating shared boilerplate across tasks.
+- [docs/BACKLOG.md](BACKLOG.md) is the current status ledger (with authoritative per-record sources when `workItems.enabled`; see [parallel work](agents/parallel-work.md)); [docs/BACKLOG-RULES.md](BACKLOG-RULES.md) is the procedure (statuses, human-action cues, record layout, CI reconciliation, closure and archives, documentation ownership and the consistency check every PR records). Update the affected records in the same PR as the change, and run `npm run check:backlog`. When `workItems.enabled`, prefer reading `docs/work/records/<ID>.md` and `docs/work/tasks/<ID>-T*.json` over loading `docs/BACKLOG.md`, and keep `effort.basis` concise (1–2 sentences) without repeating shared boilerplate across tasks. With `workItems.views: "live"` (F-123) the record and step sources are the status, read through the live index: no ledger is committed or published (the checks build a git-ignored local copy), there is no ledger header, and the [ledger header](backlog/ledger-header.md) procedure does not apply; `check:freshness` matches each merged PR to the step that names it instead.
 
 The rules are split by trigger so an agent reads only what its task needs (F-076). Every requirement is in one of these files; section names cited elsewhere ("BACKLOG-RULES, Review procedure") are headings there.
 
@@ -14,7 +14,7 @@ The rules are split by trigger so an agent reads only what its task needs (F-076
 | plan a feature up front or change an adopted plan | [feature plans](backlog/feature-plans.md) | Optional upfront feature plans |
 | set effort, close a step or re-estimate open steps | [estimates](backlog/estimates.md) | Effort, Estimate calibration |
 | reconcile the backlog or review records | [review](backlog/review.md) | When to update and review, Review procedure |
-| move the ledger header, add a reconcile entry or edit Other changes | [ledger header](backlog/ledger-header.md) | Ledger header |
+| move the ledger header, add a backlog reconcile entry or edit Other changes (not with live views) | [ledger header](backlog/ledger-header.md) | Ledger header |
 | track the outcome of a procedure | [outcomes](backlog/outcomes.md) | Procedures and tracked outcomes |
 | change documentation | [documentation](backlog/documentation.md) | Documentation consistency |
 | close or archive a record | [closure](backlog/closure.md) | Closure and archives |

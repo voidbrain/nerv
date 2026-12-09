@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-268-T01",
+  "parent": "B-268",
+  "title": "Make kaji-link's two-base test wait on the event, not 6 s of wall time",
+  "goal": "Make kaji-link's two-base test wait on the event, not 6 s of wall time",
+  "status": "planned",
+  "acceptance": [
+    "B-268-T01: find which wait at line 286 is slow under load (heartbeat interval, registry catch-up); a committed test that reproduces it with a slowed clock or interval fails first; the fix bounds the wait on the event, not on wall time; it passes in CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1
+  },
+  "prs": [
+    {
+      "pr": 1275
+    }
+  ]
+}

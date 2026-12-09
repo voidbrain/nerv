@@ -215,6 +215,8 @@ test('F-004-T09: a failed push, no device or an expired subscription goes straig
   try {
     const id = await none.due('Chiamare la nonna');
     await until(() => none.telegrams('Chiamare la nonna') === 1);
+    // B-257: the message can land before its outcome is written; wait for the record, then check it is the only one.
+    await until(() => none.store.deliveryState(id).telegram !== undefined);
     assert.deepEqual(Object.keys(none.store.deliveryState(id)), ['telegram'], 'push off: Telegram only');
   } finally {
     await none.close();

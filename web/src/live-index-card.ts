@@ -24,9 +24,11 @@ import {
   repoMark,
 } from '../../src/workshop-cards.ts';
 import {
+  isOwnersStep,
   liveIndexAgeMinutes,
   matchesFound,
   outsideHits,
+  runningStepIds,
   type LiveIndexGraphView,
   type LiveIndexView,
 } from '../../src/live-index.ts';
@@ -49,6 +51,8 @@ import {
   type OrderDraft,
 } from '../../src/workshop-order.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
+import { DraftBar } from './draft-bar.ts';
+import { stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
@@ -66,8 +70,9 @@ import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './liv
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
-import { doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { areaHereCounts, doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
+import { ForecastStore } from './forecast-store.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -108,6 +113,7 @@ function readSideHidden(): boolean {
     PositionsArranger,
     RunwayPanel,
     SummaryPanel,
+    DraftBar,
     LiveIndexSearch,
     LiveIndexSearchOutside,
     SortableList,
@@ -177,7 +183,7 @@ function readSideHidden(): boolean {
       @if (page()) {
       <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. -->
       <div class="li-head" [class.li-head-off]="tab() !== 'graph' && tab() !== 'todo'">
-      <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)">
+      <nerv-live-index-search [repos]="graphRepos()" [shownCount]="searchShownCount()" (found)="onFound($event)">
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
           <div class="wg-filters">
             @let fo = filterOpts();
@@ -201,6 +207,17 @@ function readSideHidden(): boolean {
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ graphReason() }}</p>
+              @if (canRegrant(graphReason())) {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="li-grant-again"
+                  [disabled]="regranting()"
+                  (click)="grantAgain()"
+                >
+                  {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+                </button>
+              }
             }
             @case ('not-set-up') {
               <p>{{ t().liNotSetUp }}</p>
@@ -253,6 +270,7 @@ function readSideHidden(): boolean {
               @if (!sideHidden()) {
               <nerv-areas-panel
                 [view]="shownAreasView()"
+                [here]="areaHereCounts()"
                 [repos]="gr.graph.repos"
                 [now]="now()"
                 [selected]="pickedAreas()"
@@ -279,27 +297,30 @@ function readSideHidden(): boolean {
               />
               }
             </div>
-            <nerv-work-graph
-              [graph]="gr.graph"
-              [skin]="eva() ? 'eva-skill-tree' : 'plain'"
-              [order]="rankedIds()"
-              [areas]="pickedAreas()"
-              [hoverArea]="hoverArea()"
-              [found]="foundRefs()"
-              [query]="searchFound()?.query ?? ''"
-              [running]="runningSteps()"
-              [fill]="true"
-              [todo]="tab() === 'todo'"
-              [areaList]="areaList()"
-              (areaOff)="pickArea($event, true)"
-            />
+            <div class="wg-main">
+              <nerv-work-graph
+                [graph]="gr.graph"
+                [skin]="eva() ? 'eva-skill-tree' : 'plain'"
+                [order]="rankedIds()"
+                [areas]="pickedAreas()"
+                [hoverArea]="hoverArea()"
+                [found]="foundRefs()"
+                [query]="searchFound()?.query ?? ''"
+                [running]="runningSteps()"
+                [jobs]="codingJobs()"
+                [fill]="true"
+                [todo]="tab() === 'todo'"
+                [areaList]="areaList()"
+                (areaOff)="pickArea($event, true)"
+              />
+              <nerv-live-index-search-outside
+                [hits]="outside()"
+                [query]="searchFound()?.query ?? ''"
+                [repos]="gr.graph.repos"
+                [areas]="areaList()"
+              />
+            </div>
           </div>
-          <nerv-live-index-search-outside
-            [hits]="outside()"
-            [query]="searchFound()?.query ?? ''"
-            [repos]="gr.graph.repos"
-            [areas]="areaList()"
-          />
         }
       } @else if (tab() === 'summary') {
         <nerv-summary-panel
@@ -308,6 +329,7 @@ function readSideHidden(): boolean {
           [runway]="runwayView()"
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
+          [areas]="areaList()"
           [charts]="charts()"
           [merged]="mergedView()"
           [chain]="chainView()"
@@ -374,56 +396,37 @@ function readSideHidden(): boolean {
             [cancelledText]="t().soCancelled"
             (orderChange)="onOrderChange($event)"
           />
-          <div class="order-actions">
-            @if (draftConflict()) {
-              <button type="button" data-testid="li-order-reapply" (click)="reapply()">
-                {{ t().liOrderReapply }}
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="save"
-                data-testid="li-order-save"
-                [disabled]="saveDisabled()"
-                (click)="saveOrder()"
-              >
-                {{ t().liOrderSave }}
-              </button>
-            }
-            @if (hasDraft()) {
-              <button type="button" data-testid="li-order-drop" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
-            }
-          </div>
-          <!-- What Commit order did, or why it cannot, right beside it (the list can be long). -->
-          <div class="commit-note" role="status" aria-live="polite" data-testid="li-order-commit-note">
-            @if (saveState() === 'saving') {
-              <p class="meta">{{ t().liOrderSaving }}</p>
-            }
-            @if (saveState() === 'waiting') {
-              <p class="meta">{{ t().liOrderWaiting }}</p>
-            }
-            @if (saveState() === 'done') {
-              <p>
-                <a data-testid="li-order-pr" [href]="prUrl()" target="_blank" rel="noopener">{{ t().liOrderPr }}</a>
-              </p>
-            }
-            @if (saveState() === 'error') {
-              @if (saveFailure(); as f) {
-                <p class="warn" role="alert" data-testid="li-order-failed">
-                  {{ t().liOrderSendFailed }} {{ f[lang()].reason }} {{ f[lang()].next }}
-                </p>
-              } @else {
-                <p class="warn">
-                  {{
-                    saveStale() ? t().liOrderStale : saveMessage()
-                  }}
-                </p>
-              }
-            }
-            @if (saveState() === 'idle' && saveDisabled() && !draftConflict()) {
-              <p class="meta">{{ t().liOrderNothing }}</p>
-            }
-          </div>
+          <nerv-draft-bar
+            [hasDraft]="hasDraft()"
+            [conflict]="draftConflict()"
+            [commitDisabled]="saveDisabled()"
+            [state]="saveState()"
+            [commitLabel]="t().liOrderSave"
+            [reapplyLabel]="t().liOrderReapply"
+            [dropLabel]="t().liOrderDrop"
+            [savingText]="t().liOrderSaving"
+            [waitingText]="t().liOrderWaiting"
+            [prUrls]="prUrl() ? [prUrl()!] : []"
+            [prLabel]="t().liOrderPr"
+            [errorText]="
+              saveFailure()
+                ? t().liOrderSendFailed + ' ' + saveFailure()![lang()].reason + ' ' + saveFailure()![lang()].next
+                : saveStale()
+                  ? t().liOrderStale
+                  : saveMessage()
+            "
+            [errorAlert]="!!saveFailure()"
+            [idleNote]="saveDisabled() ? t().liOrderNothing : ''"
+            commitTestId="li-order-save"
+            reapplyTestId="li-order-reapply"
+            dropTestId="li-order-drop"
+            noteTestId="li-order-commit-note"
+            prTestId="li-order-pr"
+            [errorTestId]="saveFailure() ? 'li-order-failed' : null"
+            (commit)="saveOrder()"
+            (reapply)="reapply()"
+            (drop)="dropDraft()"
+          />
         }
       }
       } @else {
@@ -436,6 +439,17 @@ function readSideHidden(): boolean {
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ viewReason() }}</p>
+              @if (canRegrant(viewReason())) {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="li-grant-again"
+                  [disabled]="regranting()"
+                  (click)="grantAgain()"
+                >
+                  {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+                </button>
+              }
             }
             @case ('not-set-up') {
               <p>{{ t().liNotSetUp }}</p>
@@ -483,9 +497,24 @@ function readSideHidden(): boolean {
         max-height: none;
         min-height: 0;
       }
-      :host(.page) nerv-work-graph {
+      :host(.page) .wg-main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
         min-height: 0;
       }
+      :host(.page) nerv-work-graph {
+        flex: 1 1 0;
+        min-height: 0;
+      }
+      :host(.page) nerv-live-index-search-outside {
+        flex: 0 0 auto;
+        max-height: 35%;
+        overflow-y: auto;
+      }
+    }
+    .wg-main {
+      min-width: 0;
     }
     /* The areas panel beside the Workshop; above it, as a strip, on the phone. */
     .wg-split {
@@ -760,7 +789,7 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T52, F-164-T75: the Your turn tab's count: the owner's steps that can be done now. */
   protected readonly todoTotal = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? v.graph.nodes.filter((n) => n.ownerKind && n.state === 'available').length : 0;
+    return v?.state === 'ready' ? v.graph.nodes.filter((n) => isOwnersStep(n) && n.state === 'available').length : 0;
   });
   protected readonly orderView = signal<SolutionOrderView | null>(null);
   protected readonly orderProblem = signal('');
@@ -789,6 +818,8 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
   protected readonly runningSteps = signal<string[]>([]);
+  /** F-164-T05: the coding jobs, for the Workshop's "being worked on" markers. */
+  protected readonly codingJobs = signal<CodingJobSummary[]>([]);
   /** F-164-T31: the agent runway per project, read when the Workshop opens. */
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
@@ -806,15 +837,38 @@ export class LiveIndexCard implements OnInit {
     const placed = f.hits.filter((h) => h.kind !== 'idea');
     return placed.length || !f.hits.length ? placed.map((h) => h.ref) : null;
   });
-  /** The areas panel while searching: the areas found, and those holding a found step or record. */
+  protected readonly searchShownCount = computed(() => {
+    const refs = this.foundRefs();
+    const g = this.graphView();
+    if (!refs || g?.state !== 'ready') return null;
+    const found = new Set(refs);
+    return g.graph.nodes.filter((n) => n.state !== 'done' && matchesFound(n, found)).length;
+  });
+  /** Open step counts per area in the current view when subsetted by Your turn or active search. */
+  protected readonly areaHereCounts = computed(() => {
+    const g = this.graphView();
+    if (g?.state !== 'ready') return null;
+    const refs = this.foundRefs();
+    return areaHereCounts(g.graph.nodes, {
+      todo: this.tab() === 'todo',
+      found: refs ? new Set(refs) : null,
+      matches: matchesFound,
+    });
+  });
+  /** The areas panel while searching: the areas found, and those holding a found open step or record. */
   protected readonly shownAreasView = computed(() => {
     const v = this.areasView();
     const refs = this.foundRefs();
     const g = this.graphView();
     if (!refs || v?.state !== 'ready') return v;
     const found = new Set(refs);
+    const todo = this.tab() === 'todo';
     const nodes = g?.state === 'ready' ? g.graph.nodes : [];
-    const held = new Set(nodes.filter((n) => matchesFound(n, found)).map((n) => `${n.repo}:${n.area}`));
+    const held = new Set(
+      nodes
+        .filter((n) => n.state !== 'done' && (!todo || isOwnersStep(n)) && matchesFound(n, found))
+        .map((n) => `${n.repo}:${n.area}`),
+    );
     return { ...v, areas: v.areas.filter((a) => found.has(a.ref) || held.has(a.ref)) };
   });
   /** Found items the loaded graph has no card or area for, listed under the views. */
@@ -905,12 +959,7 @@ export class LiveIndexCard implements OnInit {
     const gr = this.graphReady();
     if (!gr) return null;
     const t = this.t();
-    const word = {
-      done: t.wgStateDone,
-      available: t.wgStateAvailable,
-      locked: t.wgStateLocked,
-      blocked: t.wgStateBlocked,
-    };
+    const word = stepStateWords(t);
     const c = liveIndexCharts(gr.graph.nodes);
     const tones = projectChartTones(gr.graph.repos);
     return {
@@ -943,6 +992,20 @@ export class LiveIndexCard implements OnInit {
     const v = this.graphView();
     return v && 'reason' in v ? v.reason : '';
   });
+  protected readonly regranting = signal(false);
+  protected canRegrant(reason: string): boolean {
+    return /changed since it was granted/i.test(reason);
+  }
+  protected async grantAgain(): Promise<void> {
+    if (this.regranting()) return;
+    this.regranting.set(true);
+    try {
+      await this.session.request('tools/regrant', { method: 'POST' });
+      void this.refresh();
+    } finally {
+      this.regranting.set(false);
+    }
+  }
   protected readonly graphCommands = computed(() => {
     const v = this.graphView();
     return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
@@ -1096,6 +1159,7 @@ export class LiveIndexCard implements OnInit {
 
   /** F-166-T02: the Summary tab's project health, read when the tab opens and on Refresh. */
   protected readonly healthView = signal<LiveIndexHealthView | null>(null);
+  private readonly forecastStore = inject(ForecastStore);
   protected readonly graphNodes = computed(() => {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.nodes : [];
@@ -1163,9 +1227,8 @@ export class LiveIndexCard implements OnInit {
   protected async readRunning(): Promise<void> {
     try {
       const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
-      this.runningSteps.set(
-        r.jobs.filter((j) => j.state === 'running' && j.stepId).map((j) => `${j.repoId}:${j.stepId}`),
-      );
+      this.runningSteps.set([...runningStepIds(r.jobs)]);
+      this.codingJobs.set(r.jobs);
     } catch {
       /* No job list: nothing shows In progress. */
     }
@@ -1438,6 +1501,10 @@ export class LiveIndexCard implements OnInit {
     this.orderBaseline.set(refs);
     this.saveState.set('done');
     void this.clearDraft();
+    // F-170-T04 (owner decision 3, 2026-12-07): each committed reorder saves the forecast as a baseline.
+    const g = this.graphView();
+    if (g?.state === 'ready')
+      void this.forecastStore.saveBaseline(g.graph.nodes, g.graph.goal, 'reorder').catch(() => undefined);
   }
 
   private startPolling(): void {

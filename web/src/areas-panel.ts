@@ -1,7 +1,13 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, inject, input, output, signal } from '@angular/core';
 import { BxDisclosure } from '@voidbrain/bricks/components';
-import type { LiveIndexAreasView, NowNode } from '../../src/workshop-areas.ts';
+import {
+  splitFinishedAreas,
+  type LiveIndexAreasView,
+  type NowNode,
+  type WorkshopArea,
+} from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
 import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.ts';
@@ -14,7 +20,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
  */
 @Component({
   selector: 'nerv-areas-panel',
-  imports: [BxDisclosure],
+  imports: [BxDisclosure, NgTemplateOutlet],
   template: `
     <section class="areas" data-testid="wg-areas" [attr.aria-label]="t().wgAreas">
       <div data-testid="wg-sec-now">
@@ -80,35 +86,54 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
         }
       }
       @if (ready(); as r) {
-        <ol class="list">
-          @for (a of r.areas; track a.ref) {
-            <li>
-              <button
-                type="button"
-                class="area"
-                [attr.data-area]="a.ref"
-                [attr.aria-pressed]="selected().includes(a.ref)"
-                [class.unknown]="!a.known"
-                (click)="pick.emit({ ref: a.ref, add: $event.shiftKey })"
-                (mouseenter)="hover.emit(a.ref)"
-                (mouseleave)="hover.emit('')"
-                (focus)="hover.emit(a.ref)"
-                (blur)="hover.emit('')"
+        @let split = splitAreas(r.areas);
+        <ng-template #areaItem let-a>
+          <li>
+            <button
+              type="button"
+              class="area"
+              [attr.data-area]="a.ref"
+              [attr.aria-pressed]="selected().includes(a.ref)"
+              [class.unknown]="!a.known"
+              (click)="pick.emit({ ref: a.ref, add: $event.shiftKey })"
+              (mouseenter)="hover.emit(a.ref)"
+              (mouseleave)="hover.emit('')"
+              (focus)="hover.emit(a.ref)"
+              (blur)="hover.emit('')"
+            >
+              <span class="title">
+                @if (colours().get(a.id); as c) {
+                  <span class="swatch" data-testid="wg-area-swatch" aria-hidden="true" [style.background]="'var(' + c + ')'"></span>
+                }
+                {{ a.title }}</span
               >
-                <span class="title">
-                  @if (colours().get(a.id); as c) {
-                    <span class="swatch" data-testid="wg-area-swatch" aria-hidden="true" [style.background]="'var(' + c + ')'"></span>
-                  }
-                  {{ a.title }}</span
-                >
-                <span class="repo">{{ projectName(a.repo) }}</span>
-                <span class="progress">
-                  {{ t().wgAreaDone }} {{ a.done }} · {{ t().wgAreaOpen }} {{ a.open }} · {{ a.hoursLeft }} h
-                </span>
-              </button>
-            </li>
+              <span class="repo">{{ projectName(a.repo) }}</span>
+              <span class="progress">
+                {{ t().wgAreaDone }} {{ a.done }} · {{ t().wgAreaOpen }} {{ a.open }}@if (here(); as h) { · {{ h.get(a.ref) ?? 0 }} {{ t().wgAreaHere }}} · {{ a.hoursLeft }} h
+              </span>
+            </button>
+          </li>
+        </ng-template>
+        <ol class="list">
+          @for (a of split.active; track a.ref) {
+            <ng-container *ngTemplateOutlet="areaItem; context: { $implicit: a }" />
           }
         </ol>
+        @if (split.finished.length) {
+          <div class="finished" data-testid="wg-finished-areas">
+            <bx-disclosure
+              [summary]="t().wgFinishedAreas + ' (' + split.finished.length + ')'"
+              [open]="opened().finishedAreas"
+              (openChange)="setOpen('finishedAreas', $event)"
+            >
+              <ol class="list">
+                @for (a of split.finished; track a.ref) {
+                  <ng-container *ngTemplateOutlet="areaItem; context: { $implicit: a }" />
+                }
+              </ol>
+            </bx-disclosure>
+          </div>
+        }
         @if (r.problems.length) {
           <ul class="problems">
             @for (p of r.problems; track p) {
@@ -254,6 +279,9 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       margin-inline-end: 6px;
       border-radius: 2px;
     }
+    .finished {
+      margin-block-start: 6px;
+    }
     .warn {
       color: var(--warn);
       font-size: 0.85rem;
@@ -280,6 +308,8 @@ export class AreasPanel {
   protected projectName(id: string): string {
     return repoMark(this.repos(), id).name;
   }
+  /** Per-area open step counts in the current view when subsetted (Your turn or active search); null otherwise. */
+  readonly here = input<ReadonlyMap<string, number> | null>(null);
   readonly now = input<readonly (NowNode & { home: string })[]>([]);
   /** The picked areas ("repo:area"). */
   readonly selected = input<readonly string[]>([]);
@@ -297,10 +327,14 @@ export class AreasPanel {
     now: sectionOpen('now'),
     done: sectionOpen('done'),
     areas: sectionOpen('areas'),
+    finishedAreas: sectionOpen('finishedAreas'),
   });
-  protected setOpen(section: Extract<SideSection, 'now' | 'done' | 'areas'>, open: boolean): void {
+  protected setOpen(section: Extract<SideSection, 'now' | 'done' | 'areas' | 'finishedAreas'>, open: boolean): void {
     this.opened.update((o) => ({ ...o, [section]: open }));
     setSectionOpen(section, open);
+  }
+  protected splitAreas(areas: readonly WorkshopArea[]): { active: WorkshopArea[]; finished: WorkshopArea[] } {
+    return splitFinishedAreas(areas);
   }
 
   private readonly language = inject(Language);

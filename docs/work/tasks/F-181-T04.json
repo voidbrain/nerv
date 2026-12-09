@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-181-T04",
+  "parent": "F-181",
+  "title": "Choose the batch river layout (A, B or C)",
+  "goal": "Choose the batch river layout (A, B or C)",
+  "status": "closed",
+  "acceptance": [
+    "The owner reads docs/design/batch-river.md and says in chat which layout (A vertical river, recommended; B horizontal; C stack of cards) and whether genes colour by area or category; the choice is recorded in the design doc and F-181-T03",
+    "Owner 2026-12-08 in chat: \"layout a\": layout A, the vertical river. Genes colour: not answered; assumed by area (the design's default, cheap to change), said in the design doc and F-181-T03"
+  ],
+  "dependsOn": [
+    "F-181-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Closed 2026-12-08.",
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1260
+    },
+    {
+      "pr": 1267
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "ownerLink": "docs/design/batch-river.md"
+}

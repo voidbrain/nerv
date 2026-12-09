@@ -11,6 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 13 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -8945,6 +8946,521 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
 | Impact | The trace misnamed the EVA class of every action. |
+
+</details>
+
+---
+
+<a id="archive-week-2026-12-07"></a>
+## Closed 2026-12-07
+
+### F-183
+
+**`nerv tools regrant`, dot form in `tools grant`, exact command in error, and dashboard "Grant again" button**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1211 merged on green main CI run 47831908088 (test/tools-regrant.test.ts, check:fast, build).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06: when MCP tool descriptions change, the error shows a wall of text naming `coordinator.search` (dot form) while `nerv tools grant` only accepted `coordinator/search` (slash form) and printed the usage text, and regranting several changed tools required re-typing each command by hand. |
+| **Reproduce** | Change an MCP tool's description after granting it: the error says `coordinator.search changed since it was granted: grant it again (nerv tools grant).`; typing `nerv tools grant coordinator.search` prints usage; the dashboard offers no shortcut to regrant. |
+| **Check** | `F-183-T01`: `nerv tools regrant` regrants only changed tools keeping their effect and EVA and prints one line each; `tools grant` and `tools revoke` accept both `server/tool` and `server.tool`; changed-description errors print the exact pasteable `nerv tools grant server/tool --effect … --eva …` command; `POST /api/tools/regrant` and a "Grant again" button on the dashboard regrant in one click. Unit and HTTP join tests pass. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1211 merged on green main CI run 47831908088 (test/tools-regrant.test.ts, check:fast, build). 2026-12-06: `F-183-T01` implemented (First NERV batch after handover, item 3).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1211](https://github.com/voidbrain/nerv/pull/1211); Owner request 2026-12-06 |
+| Opened | 2026-12-06 |
+| Verification | Pending · 2026-12-06 |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### B-244
+
+**Record document table label column in the Workshop step panel squeezes to one letter per line**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1214 merged on green main CI run 47831908088 (test/workshop-step-panel.browser.mjs EN+IT, 1440px+390px, axe clean).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3b): in the Workshop step panel, the record document's two-column tables (`Issue`, `Reproduce`, `Check`) squeeze the first label column down to one letter per line because `overflow-wrap: anywhere` gives short labels a 1-character minimum width next to long prose. |
+| **Reproduce** | Open the Workshop step panel for any bug or feature record at 1440 px or 390 px and read the `Issue` / `Reproduce` / `Check` table. |
+| **Check** | B-244-T01: a browser test committed failing first reproduces the squeezed first column at desktop and phone widths; the fix keeps first-column labels on one readable line without introducing sideways scroll and omits empty Markdown table headers so axe stays clean. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1214 merged on green main CI run 47831908088 (test/workshop-step-panel.browser.mjs EN+IT, 1440px+390px, axe clean). 2026-12-07: B-244-T01 implemented: first-column cells in `.wg-doc-body` tables keep `width: 1%; white-space: nowrap;` so labels never break letter-by-letter while content cells wrap with `overflow-wrap: anywhere`; `renderMarkdown` omits empty `<thead>` rows so real record tables pass axe (`empty-table-header`).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1214](https://github.com/voidbrain/nerv/pull/1214) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-246
+
+**Clicking a shopping list checkbox fails with POST /api/lists/toggle: Lists unavailable.**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1220 merged on green main CI run 47831908088 (test/lists.test.ts Runtime+HTTP join test).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-07 in chat, after showing the shopping list in live chat and toggling an item: "Could not update list item: POST /api/lists/toggle: Lists unavailable." `src/server.ts` checks `store.listsShow` and `store.listsToggle`, which existed on `Store` (unit tests) but were never wired on `Runtime` (which only exposed `showList` and `toggleListItem` for Telegram), so every live `nerv serve` instance returned 404. |
+| **Reproduce** | Run `nerv serve` (which passes `Runtime` to `makeServer`), create a shopping list, and send `GET /api/lists/show?name=...` or `POST /api/lists/toggle`: both return `404 Lists unavailable.`. |
+| **Check** | B-246-T01: a join test committed failing first (`Runtime` + `makeServer`) reproduces the 404 on `/api/lists/show` and `/api/lists/toggle`; wiring `listsShow`, `listsToggle` and the validated `lists.setDone` RPC makes both return 200 and persist item state. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1220 merged on green main CI run 47831908088 (test/lists.test.ts Runtime+HTTP join test). 2026-12-07: B-246-T01 implemented: added validated `lists.setDone` RPC schema and nervous-process handler and wired `listsShow` / `listsToggle` on `Runtime`. Join test (`test/lists.test.ts`, `Runtime` + `makeServer`) committed failing first and passes untouched.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1220](https://github.com/voidbrain/nerv/pull/1220) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-247
+
+**Workshop pager buttons look enabled at the first and last pages**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1222 merged on green main CI run 47831908088 (test/workshop-window.browser.mjs EN+IT, axe clean).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3d): after Collapse all, the pager shows "Previous 10" at "1–10 of 1008" looking enabled because `.wg-btn` has no `:disabled` style (so disabled Previous on page 1 and disabled Next on the last page look identical to active buttons). |
+| **Reproduce** | Open the Workshop at page 1 (or Expand all then Collapse all): the disabled Previous 10 / Next 10 button at the boundary has full opacity and a pointer cursor. |
+| **Check** | B-247-T01: a failing browser test committed first checks disabled styling (`opacity < 0.7`, `cursor: not-allowed`) on Previous at page 1 and Next at the last page (including after Collapse all); adding `.wg-btn:disabled` makes it pass untouched. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1222 merged on green main CI run 47831908088 (test/workshop-window.browser.mjs EN+IT, axe clean). 2026-12-07: B-247-T01 implemented: added `.wg-btn:disabled { opacity: 0.45; cursor: not-allowed; }` in `web/src/work-graph.ts`. Browser test (`test/workshop-window.browser.mjs`, EN + IT, axe clean) committed failing first and passes untouched.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1222](https://github.com/voidbrain/nerv/pull/1222) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-248
+
+**Card move buttons overlap the time line and vanish on hover**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/workshop-search.browser.mjs, test/card-time.browser.mjs, axe clean).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3e): on Workshop cards, the Move earlier / Move later buttons sit on top of the "can wait 15.5 h" line, and hovering the card makes the buttons disappear because `.wg-node-box:hover` had `z-index: 3` above `.wg-move`'s `z-index: 2`. |
+| **Reproduce** | Open the Workshop graph on a card with a long wait/slack line: move buttons overlap `.wg-slack`, and hovering or focusing the card paints the card over `.wg-move`. |
+| **Check** | B-248-T01: a failing browser test committed first checks non-overlap with `.wg-slack` and `.wg-move` `z-index` above hovered/focused cards; raising `NODE_H` to 112 px with 30 px bottom card padding and `.wg-move` `z-index: 4` makes both `test/workshop-search.browser.mjs` and `test/card-time.browser.mjs` pass. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/workshop-search.browser.mjs, test/card-time.browser.mjs, axe clean). 2026-12-07: B-248-T01 implemented: raised card height `NODE_H` to 112 px with 30 px bottom padding for the move-button strip and set `.wg-move` `z-index: 4` above `.wg-node-box:hover/:focus` (`z-index: 3`). Tests: `test/workshop-search.browser.mjs` (committed failing first), `test/card-time.browser.mjs`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-249
+
+**Search highlight splits hyphenated IDs and underlines single letters like "f"**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/live-index-search.test.ts).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3e): searching `f-033-t30` underlined single letters `f` in words like `from` and `floating` because `searchMarks` split the query on `-` into `['f', '033', 't30']`. |
+| **Reproduce** | Call `searchMarks('floating from F-033-T30', 'f-033-t30')`: it marks `f` in `floating` and `from`. |
+| **Check** | B-249-T01: failing unit test committed first in `test/live-index-search.test.ts`; keeping hyphenated tokens whole in `searchMarks` highlights only `F-033-T30`. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/live-index-search.test.ts). 2026-12-07: B-249-T01 implemented: `searchMarks` in `src/live-index.ts` keeps hyphenated tokens whole so IDs like `f-033-t30` never split into single-letter matchers. Test: `test/live-index-search.test.ts` (committed failing first, passes untouched).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-250
+
+**Workshop search status says "5 found: the Workshop shows only these" while the graph shows 41 steps**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/workshop-search.browser.mjs).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3e): searching `f-033-t30` read "5 found: the Workshop shows only these" while the graph pager showed "1–10 of 41" because a matched record or area expands to all of its steps without the status line saying so. |
+| **Reproduce** | Search for a term that matches a record with several open steps: the status line prints only the hit count without mentioning the expanded step count. |
+| **Check** | B-250-T01: browser test verifies that when matched records or areas expand to more steps than hits, the status line states both counts plainly (Italian and English). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/workshop-search.browser.mjs). 2026-12-07: B-250-T01 implemented: `nerv-live-index-search` takes `[shownCount]` and reads "{n} found ({m} steps in matching records or areas)." (IT: "{n} trovati ({m} passi nei record o aree trovati).") whenever matched records/areas expand to more steps than hits. Test: `test/workshop-search.browser.mjs`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-251
+
+**"Found outside the loaded graph" search results overlap the left sidebar**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/workshop-search.browser.mjs).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (First NERV batch, item 3e): `<nerv-live-index-search-outside>` sat outside `.wg-split`, so on the full-viewport Workshop page its cards overlapped the left sidebar (`.wg-side`). |
+| **Reproduce** | Search on the Workshop page at 1440×900 for a query with outside-graph hits: `[data-testid="li-search-outside"]` starts at the left edge over the sidebar. |
+| **Check** | B-251-T01: browser test verifies `[data-testid="li-search-outside"]` sits to the right of `.wg-side` (`outLeft >= sideRight - 1`) without overlapping it. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/workshop-search.browser.mjs). 2026-12-07: B-251-T01 implemented: moved `<nerv-live-index-search-outside>` inside `.wg-main` (second column of `.wg-split`) with bounded internal scroll so it never overlaps `.wg-side`. Test: `test/workshop-search.browser.mjs`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-252
+
+**Workshop zoom shows odd percentages like 51% and cannot step back to 100%**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/workshop-search.browser.mjs, test/workshop-columns.browser.mjs).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-07 in chat: "zoom shows weid values, 51%, ... and cant go back 100 %". `zoomBy` multiplied by `0.8` / `1.25` and rounded to 2 decimals, producing `51%`, `63%`, `79%`, `99%` and never landing back on `100%` after clamping at `50%`. |
+| **Reproduce** | Click Zoom out 4 times (hits `51%`, then `50%`), then click Zoom in repeatedly (`63%`, `79%`, `99%`, `124%` — skips `100%`). |
+| **Check** | B-252-T01: browser test verifies discrete round zoom steps (`90%`, `75%`, `50%`) and clean return to `100%` via Zoom in. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: First NERV batch closing sweep: #1224 merged on green main CI run 47831908088 (test/workshop-search.browser.mjs, test/workshop-columns.browser.mjs). 2026-12-07: B-252-T01 implemented: `zoomBy` in `web/src/work-graph.ts` steps through `[0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]` so every zoom level is a clean round percentage and always passes through `100%`. Test: `test/workshop-search.browser.mjs`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1224](https://github.com/voidbrain/nerv/pull/1224) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-254
+
+**Areas panel counts every open step instead of what the current view shows**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: 2026-12-07: closed — B-254-T01 closed (#1237, main CI run 47895193209).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (screenshot of Areas panel beside Your turn): "open 52 but if i filter just one"; 2026-12-07 during search: "areas not filtered?". The Areas panel shows every area's total open count ("open 52") even when Your turn or an active search subsets the view to far fewer steps. |
+| **Reproduce** | Open Workshop Your turn (or search on Steps) and read an area's progress line in the Areas panel: it says "open 52" without showing how many steps are actually in the current view. |
+| **Check** | B-254-T01: when Your turn or an active search subsets the view, each area shows its view-aware count ("1 here" / "1 qui") alongside its total open count, and search filters areas using open steps; failing browser test committed first (EN + IT, axe clean). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: 2026-12-07: closed — B-254-T01 closed (#1237, main CI run 47895193209). 2026-12-07: B-254-T01 implemented: `areaHereCounts` in `src/workshop-areas.ts` counts open steps per area in the current view when Your turn or search subsets it, shown as `· N here` / `· N qui` in `nerv-areas-panel`, and `shownAreasView` filters areas by open matching steps; failing browser test committed first (`test/workshop-areas-view.browser.mjs`).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1237](https://github.com/voidbrain/nerv/pull/1237) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-255
+
+**Gap review project column shows wrong/missing project badge and wraps "Pro ject"**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-07: 2026-12-07: closed — B-255-T01 closed (#1238, main CI run 47895193209).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat (Gap review on Summary): the first row's icon cell showed a "NERV" text badge on a 🧱 Bricks record, and the narrow icon-only column wrapped the header to "Pro ject" ("Pro ject please avoid"). `gapRows` parsed `where` with a lowercase-only regex and never fell back to `owner`, and the column lacked `white-space: nowrap`. |
+| **Reproduce** | Open Workshop Summary -> Gap review with a proposal whose `where` omits or capitalises the repo prefix (e.g. `F-021`, `Bricks:F-022`): the project cell is blank/mismatched and the `Project` header wraps. |
+| **Check** | B-255-T01: `gapProject` resolves the project from `where` (case-insensitively) with fallback to `owner`, and the Project column renders icon + name on one `white-space: nowrap` line (ellipsizing when narrow); failing browser test committed first (`test/workshop-gap-project.browser.mjs`, EN + IT, axe clean). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-07: 2026-12-07: closed — B-255-T01 closed (#1238, main CI run 47895193209). 2026-12-07: B-255-T01 implemented: `gapProject` in `src/workshop-gap-view.ts` resolves project icon and label from `where` (case-insensitively) with fallback to `owner`; `.gap-table` Project header and cell keep `white-space: nowrap` with icon + ellipsizing name on one line; failing browser test committed first (`test/workshop-gap-project.browser.mjs`).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1238](https://github.com/voidbrain/nerv/pull/1238) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+## Closed 2026-12-08
+
+### F-184
+
+**One version of each thing: an inventory of what pages share, a merge plan and a check that keeps it so**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🔴 Large |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-08: One version batch merged: #1244 (T04), #1245 (T05), #1246 (T09), #1247 (T06), #1248 (T12, harness 12.2.1), #1250 (T07), #1252 (T02, harness 12.2.2); T01 #1236 #1239, T03 verified; green main CI run 47962773602 (187d208b).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-07 in chat: "just dont repeat what already done. for instance i see many versions of tasks … solid and dry are in the code from beginning. are we shifting? do the inventory if this help avoiding in future". A step is drawn as a card in several places (graph card, Your turn, Timeline, Gantt, calendar, river to come), drafts are built three times (positions, order, Gap review), and a proposed split of F-164-T12 repeated F-164-T63, F-164-T81 and F-173-T06. Owner on the cards: "gannt just a small bar is ok, you turn was manually improved but can be same as graph. timeline probably deserves its small blocks". |
+| **Reproduce** | Compare the step cards of the Workshop graph, Your turn, the Timeline and the calendar; compare the positions draft, the order draft and Gap review's drafts. |
+| **Check** | `F-184-T01` lists every shared thing (steps and records, cards, drafts, queues, batches, areas, macro-areas, job type, status, procedures, search, runner, category) with its one source, its one module and every page using it, and marks each repeat, and records it in `docs/entities.json` (data; prose only in Markdown, owner 2026-12-07: "registry page or json? should md just for prose?"); `F-184-T02` makes `check:conventions` fail when a page defines its own version of a listed thing; `F-184-T03` is your OK on the merge plan, whose steps are then recorded. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-08: One version batch merged: #1244 (T04), #1245 (T05), #1246 (T09), #1247 (T06), #1248 (T12, harness 12.2.1), #1250 (T07), #1252 (T02, harness 12.2.2); T01 #1236 #1239, T03 verified; green main CI run 47962773602 (187d208b). 2026-12-08: F-184-T02 implemented: docs/entities.json names the file and names of nine entities (step, owner-step, step-state, category, area, in-progress, owner-procedure, search, draft); check:conventions (harness 12.2.2, B-143 fixed the type-import false copies) passes on 286 files; assumption, cheap to undo: runner is two fields of step with no identifier of its own, so its entry says it has no module yet and gets file and names with F-164-T12; step-card and queue-batch have no NERV module yet. F-184-T07 2026-12-07 (Claude, taking over from Antigravity): checked first: the order draft commits docs/solution-order.json (record rank, read by the coordinator), the positions draft commits Now pins and area positions, so positions does not cover order and both stay kinds of the one table. Only the kinds that exist are declared; F-160-T03 and F-170-T13 add theirs when built (gap decisions are saved at once, not drafted). The legacy tables are moved once and dropped, so a dropped draft never comes back at restart (test first). The bar moves into bricks later (Bricks first). 2026-12-07: F-184-T05 implemented: src/step-state.ts provides the canonical stepState, toVerify, stepStateWords and stepStateWord used across Kanban, List, Graph, search, recap, Summary and agenda (removing duplicate toVerify in src/agenda.ts and duplicate liSearch* state words), verified by test/step-state.test.ts. 2026-12-07: F-184-T04 implemented: src/forecast.ts, src/live-index-charts.ts, src/workshop-turn.ts, src/workshop-health.ts, src/workshop-cards.ts, src/workshop-areas.ts, src/agenda.ts and web/src/live-index-card.ts all call isOwnersStep from src/live-index.ts, with join test test/owner-step.test.ts. 2026-12-07: F-184-T09 implemented: kanbanColumn, agenda and live-index-card share inProgress and runningStepIds from src/live-index.ts, and pasteTexts lives in src/live-index.ts (re-exported by src/agenda.ts, used by src/runtime-tools.ts), verified by test/in-progress-readers.test.ts. 2026-12-07: F-184-T01 implemented (docs/entities.json); owner "approve all": F-184-T03 verified, merges F-184-T04, T05, T06, T07 and T09, harness adoption F-184-T12; the queue model is F-164-T12 and the one card F-164-T48 (bricks:F-017-T11), already planned: no new steps for them; F-130-T21 closed as a duplicate of F-164-T48. Owner: "prioritize backlogs and code reordering". F-184-T02 next.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1236](https://github.com/voidbrain/nerv/pull/1236); [#1244](https://github.com/voidbrain/nerv/pull/1244) |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-260
+
+**dashboard-dates fails when the clock turns a minute during the read**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-08: #1249 merged; dashboard-dates has not failed in the CI runs since; green main CI run 47962773602 (187d208b).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, NERV#1248 CI (validate): `test/dashboard-dates.browser.mjs` expected "at 21:18", the page showed "at 21:17": the test formatted the time after reading the page. |
+| **Reproduce** | Timing only: a read that crosses a minute. |
+| **Check** | `B-260-T01`: the test accepts the minute before or after its read. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-08: #1249 merged; dashboard-dates has not failed in the CI runs since; green main CI run 47962773602 (187d208b). 2026-12-07: B-260-T01 implemented in #1249. Closes on merge with green CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | #1249; failure: NERV#1248 CI 2026-12-07 |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-261
+
+**workshop-page clicks the graph view button before it renders**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-08: #1249 merged; workshop-page has not failed in the CI runs since; green main CI run 47962773602 (187d208b).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, CI browser-extended (group B) on NERV#1250 and #1249: `test/workshop-page.browser.mjs` "Cannot read properties of null (reading 'click')": it pressed `wg-view-graph` before the view switch rendered. |
+| **Reproduce** | Timing only: the view switch renders after the tabs. |
+| **Check** | `B-261-T01`: the test waits for the button before each click. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-08: #1249 merged; workshop-page has not failed in the CI runs since; green main CI run 47962773602 (187d208b). 2026-12-07: B-261-T01 implemented in #1249. Closes on merge with green CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | #1249; failures: NERV#1250 and #1249 CI 2026-12-07 |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-221
+
+**Three Workshop browser tests fail on main: CI's full suite did not run on the PRs that broke them**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-08: B-221-T01 and T02 verified 2026-12-08: the three Workshop browser tests pass on the owner's Mac and in CI (run 48077285058); every browser test file is in a CI group.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-05 while running the Workshop browser tests for F-169-T05, then confirmed on an unchanged checkout of main `7358c3a` on the owner's Mac: `test/workshop-page.browser.mjs` expects the tabs Steps, Order, Charts and now also finds Summary (F-166-T02); `test/workshop-layouts.browser.mjs` times out waiting for 4 `wg-head-col` matrix columns; `test/work-graph.browser.mjs` (F-160, B-189) gets axe "undecided" contrast on `.wg-doc-note` and a card title that partially overlap other elements. CI's `full-suite` job was skipped on those PRs, so the browser tests did not run there. |
+| **Reproduce** | On main: `npm run build && node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs`. |
+| **Check** | B-221-T01: each failure's cause found and fixed (a stale expectation updated only where the requirement changed, naming it); the three tests pass on the owner's Mac and in CI; B-221-T02: a Workshop UI PR runs these browser tests in CI, or the reason it does not is recorded. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-08: B-221-T01 and T02 verified 2026-12-08: the three Workshop browser tests pass on the owner's Mac and in CI (run 48077285058); every browser test file is in a CI group. 2026-12-07: B-221-T01 and T02 implemented: four Workshop browser tests fixed (stale expectations after deliberate changes, and contrast axe could not decide), and the real gap found: 14 browser test files were never in evals/suite.json. Six join CI; the eight that fail on main are B-256. A guard test keeps every browser test in CI. 2026-12-06 (F-164-T70, confirmed on an unchanged build of main `21696e10` on the Mac): `test/work-graph.browser.mjs` now stops earlier, at line 401 (card F-001-T01 above F-001-T02 in the F-160 test), before the B-189 part; `test/workshop-page.browser.mjs`, `test/workshop-layouts.browser.mjs` and `test/workshop-done-column.browser.mjs` fail as recorded; none is caused by Bricks 0.12.0 or the toolbar. Only 15 browser files are in the CI suite (`evals/suite.json`, group `browser`); the Workshop ones run only in `full-suite`. 2026-12-06 (verify sweep, [#1185](https://github.com/voidbrain/nerv/pull/1185) and the next two): 79 implemented steps stay implemented only because their browser test is outside the CI browser suite; B-221-T02 adding the Workshop tests to CI would let them close. 2026-12-06 (found adopting Bricks 0.11.0 in B-234-T02, confirmed on an unchanged build of main `f18030bd`): two more Workshop browser tests fail on main on the owner's Mac: `test/sortable-order.browser.mjs` times out waiting for `li-order-conflict`, and `test/workshop-done-column.browser.mjs` gets axe "undecided" contrast on `.wg-node-meta` (partially obscured). Not caused by the Bricks bump. 2026-12-06: `test/workshop-filters.browser.mjs` (Italian run) also fails on the Mac on main: "axe on the phone" is undecided on the Areas fold's `.what` line, "partially obscured by another element"; the English run passes. Seen by queue 1 batch 7 on B-234. 2026-12-05: `test/workshop-notes.browser.mjs` also fails on the Mac on main (axe undecided on the note panel's `.state` line: "partially overlaps other elements"), seen by queue 1 batch 6. 2026-12-05: B-189 in work-graph.browser.mjs also fails on plain main on the Mac (axe, a card title after the scroll to the end); added to B-221-T01. 2026-12-05: recorded from a local browser run (F-169-T05's PR).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Local run 2026-12-05 on main `7358c3a` (failures above); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164); [#1185](https://github.com/voidbrain/nerv/pull/1185); [#1178](https://github.com/voidbrain/nerv/pull/1178) |
+| Opened | 2026-12-05 |
+| Verification | Pending |
+| Reviewed | 2026-12-05 |
 
 </details>
 

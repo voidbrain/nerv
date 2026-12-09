@@ -76,11 +76,15 @@ import {
   readLiveIndexSearch,
   readModules,
   readAgenda,
+  readQueuePreview,
   type AgendaView,
+  type QueuePreviewView,
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
+import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
+import { connect as connectMcp } from './mcp.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
@@ -136,10 +140,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
+import { BaselineStore } from './forecast-baseline.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
-import { ExplainCache, explainStep, type ExplainAnswer } from './step-explain.ts';
+import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
@@ -292,6 +297,14 @@ export class Runtime implements StoreApi {
   async toggleListItem(itemId: string) {
     return (await this.nervous.call('lists.toggle', { itemId })) as ReturnType<
       import('./lists.ts').ListStore['toggleItemById']
+    >;
+  }
+  async listsShow(name: string) {
+    return this.showList(name);
+  }
+  async listsToggle(itemId: string, done?: boolean) {
+    return (await this.nervous.call('lists.setDone', done === undefined ? { itemId } : { itemId, done })) as ReturnType<
+      import('./store.ts').Store['listsToggle']
     >;
   }
   async pushPublicKey() {
@@ -714,6 +727,22 @@ export class Runtime implements StoreApi {
     setModuleOn(this.home, id, on);
     return this.modules();
   }
+  async regrantTools(): Promise<RegrantResult> {
+    if (!this.home) throw new Error('No NERV home: tool grants live in its config.json.');
+    const res = await regrantChangedTools({
+      home: this.home,
+      listTools: async (srv) => {
+        const c = connectMcp(srv);
+        try {
+          return await c.listTools();
+        } finally {
+          c.close();
+        }
+      },
+    });
+    this.externalCache = undefined;
+    return res;
+  }
   liveIndex(): Promise<LiveIndexView> {
     return readLiveIndex({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
@@ -739,6 +768,10 @@ export class Runtime implements StoreApi {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
+  /** F-164-T12: the batches `count` queues would freeze now. */
+  queuePreview(count: number): Promise<QueuePreviewView> {
+    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
+  }
   async agenda(): Promise<AgendaView> {
     const jobs = await this.codingJobList().catch(() => []);
     const day = localClock(new Date(), this.scheduleSettings().timeZone).date;
@@ -1423,24 +1456,27 @@ export class Runtime implements StoreApi {
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
   private readonly explainCache = new ExplainCache();
+  private explainSources() {
+    const options = { home: this.home, toolsProcess: () => this.toolsProcess() };
+    return {
+      record: async (ref: string) => {
+        const doc = await liveIndexRecordDocument(options, ref);
+        return 'reason' in doc ? null : doc.text;
+      },
+      procedure: (repo: string, file: string) => {
+        const text = workshopDocText(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
+        return typeof text === 'string' ? text : null;
+      },
+      ask: (ask: Parameters<Runtime['ask']>[0]) => this.ask(ask),
+    };
+  }
   /** F-169-T06: Explain reads the step, its record and its procedure, and asks the local model only. */
   explainStep(input: unknown): Promise<ExplainAnswer> {
-    const options = { home: this.home, toolsProcess: () => this.toolsProcess() };
-    return explainStep(
-      {
-        record: async (ref) => {
-          const doc = await liveIndexRecordDocument(options, ref);
-          return 'reason' in doc ? null : doc.text;
-        },
-        procedure: (repo, file) => {
-          const text = workshopDocText(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
-          return typeof text === 'string' ? text : null;
-        },
-        ask: (ask) => this.ask(ask),
-      },
-      input,
-      this.explainCache,
-    );
+    return explainStep(this.explainSources(), input, this.explainCache);
+  }
+  /** Explains a Gap review record from its Markdown, asking the local model only. */
+  explainGap(input: unknown): Promise<ExplainAnswer> {
+    return explainGap(this.explainSources(), input, this.explainCache);
   }
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
     return readWorkshopDoc(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
@@ -1476,6 +1512,13 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!);
     return this.gapDecisionStore;
+  }
+  private baselineStore?: BaselineStore;
+  /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */
+  baselines(): BaselineStore {
+    this.orderDrafts();
+    this.baselineStore ??= new BaselineStore(this.healthDb!);
+    return this.baselineStore;
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, on the same connection as the order draft. */

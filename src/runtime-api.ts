@@ -166,6 +166,8 @@ export interface StoreApi {
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
   /** F-159: turn one module on or off, keeping its grants and data; the modules as they are now. */
   setModule?(id: string, on: boolean): Promise<import('./modules.ts').ModuleRow[]>;
+  /** Regrant MCP tools whose description changed since their grant, keeping effect and EVA. */
+  regrantTools?(): Promise<import('./tools-regrant.ts').RegrantResult>;
   /** F-147: the coordinator's live index, read through its granted MCP read tools. */
   liveIndex?(): Promise<import('./live-index.ts').LiveIndexView>;
   /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */
@@ -180,6 +182,8 @@ export interface StoreApi {
   liveIndexAreas?(): Promise<import('./workshop-areas.ts').LiveIndexAreasView>;
   /** F-171-T01: the agenda of the day, from the live index and NERV's coding jobs. */
   agenda?(): Promise<import('./runtime-tools.ts').AgendaView>;
+  /** F-164-T12: the batches `count` queues would freeze now, from the live index (nothing stored or started). */
+  queuePreview?(count: number): Promise<import('./runtime-tools.ts').QueuePreviewView>;
   /** F-164-T31: the agent runway per repository, read through the `runway` read grant. */
   liveIndexRunway?(): Promise<import('./workshop-runway.ts').LiveIndexRunwayView>;
   /** F-166-T02: each repository's harness version, audit and reviews, through the `project_health` read grant. */
@@ -202,8 +206,12 @@ export interface StoreApi {
   stepNotes?(): import('./step-notes.ts').StepNoteStore;
   reviewMarks?(): import('./review-marks.ts').ReviewMarkStore;
   gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
+  /** F-170-T04: the forecast's saved baselines. */
+  baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
+  /** Plain words on a Gap review record, from the local model. */
+  explainGap?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
   proposeNotes?(input: unknown): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }>;
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */

@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "read": "2026-12-07 at nerv b9426b05 by grep; a first pass, not exhaustive; file and names filled 2026-12-08 (F-184-T02), held by check:conventions (harness 12.2.2); step-card (bricks:F-031) and queue-batch (F-164-T12) have no NERV module yet",
+  "entities": [
+    {
+      "id": "step",
+      "what": "A step or record of any project, with its state, hours, PRs and dependencies",
+      "truth": "🦺 Harness task and record files, served by 🚦 Coordinator work_graph",
+      "module": "src/live-index.ts (WorkGraphNode, readWorkGraphAnswer)",
+      "repeats": [],
+      "proposal": "Keep: the one reader. Every page takes WorkGraphNode from here.",
+      "file": "src/live-index.ts",
+      "names": [
+        "WorkGraphNode",
+        "readWorkGraphAnswer"
+      ]
+    },
+    {
+      "id": "step-card",
+      "what": "How a step is drawn",
+      "truth": "—",
+      "module": null,
+      "repeats": [
+        "web/src/work-graph.ts box card (Graph, Kanban)",
+        "web/src/work-graph.ts list row (List)",
+        "web/src/work-graph.ts tree card (Tree)",
+        "web/src/work-graph.ts treemap box",
+        "web/src/work-graph.ts #turnRow (Your turn rows)",
+        "web/src/work-graph.ts #turnCard inside 🧱 bx-work-graph (Your turn graphs)",
+        "🧱 Bricks bx-work-graph card",
+        "web/src/timeline-view.ts bx-gantt bar",
+        "web/src/timeline-view.ts bx-calendar item",
+        "web/src/areas-panel.ts Now lane item",
+        "web/src/agenda-card.ts rows",
+        "web/src/live-index-search.ts hit",
+        "web/src/positions-arranger.ts lane row"
+      ],
+      "proposal": "Already planned: nerv F-164-T48 with bricks:F-017-T11 (bx-work-graph's card and layouts). Sizes: full (Graph, Kanban, Tree, Your turn), row (List, search, agenda, arranger, Now lane), block (Timeline, calendar), bar (Gantt), box (treemap). F-130-T21 was a duplicate."
+    },
+    {
+      "id": "owner-step",
+      "what": "Whether a step is the owner's to do",
+      "truth": "🦺 Harness effort.ownerKind and category (owner-check, purchase, hardware); 🚦 Coordinator lane",
+      "module": "src/live-index.ts isOwnersStep",
+      "repeats": [
+        "src/forecast.ts isOwner",
+        "src/live-index-charts.ts jobCategoryOf (owner branch)",
+        "src/agenda.ts (was !ownerKind, now isOwnersStep)",
+        "src/workshop-turn.ts n.ownerKind",
+        "src/workshop-health.ts n.ownerKind",
+        "src/workshop-cards.ts n.ownerKind",
+        "web/src/live-index-card.ts n.ownerKind",
+        "🚦 coordinator src/work-graph.mjs isOwnerStep",
+        "🚦 coordinator src/owner-view.mjs isOwner"
+      ],
+      "proposal": "NERV pages call isOwnersStep only; the coordinator keeps its own (it serves the lane).",
+      "file": "src/live-index.ts",
+      "names": [
+        "isOwnersStep",
+        "isOwner"
+      ]
+    },
+    {
+      "id": "step-state",
+      "what": "A step's state and the words for it",
+      "truth": "🦺 Harness status; 🚦 Coordinator graph state and owner-view state",
+      "module": "src/step-state.ts (F-184-T05)",
+      "repeats": [
+        "task status: planned, ready, implemented, verified, closed",
+        "graph state: available, locked, blocked, done (web/src/work-graph.ts stateWord, web/src/summary-panel.ts)",
+        "coordinator owner view: Ready, Owner, Waiting, Blocked, Not agent",
+        "Kanban columns: planned, progress, pr, verify, done (web/src/work-graph-layout.ts)",
+        "recap states (src/step-recap.ts)",
+        "to verify: src/workshop-cards.ts toVerify and a copy in src/agenda.ts",
+        "search states (web/src/live-index-search.ts stateWord)"
+      ],
+      "proposal": "One src/step-state.ts: the state a page shows (with to verify and in progress), its words in one i18n set; Kanban, recap, search and Summary read it.",
+      "file": "src/step-state.ts",
+      "names": [
+        "stepState",
+        "toVerify",
+        "stepStateWords",
+        "stepStateWord"
+      ]
+    },
+    {
+      "id": "category",
+      "what": "The kind of work a step is",
+      "truth": "🦺 Harness category (12.1.0), served by 🚦 Coordinator",
+      "module": "src/live-index.ts category",
+      "repeats": [
+        "src/live-index-charts.ts jobCategoryOf: feature, bug, owner, other (Summary \"Type of job\", F-164-T95), guessed from the record ID and owner hours"
+      ],
+      "proposal": "Summary's Type of job reads category; feature or bug is the record kind, a separate breakdown if wanted.",
+      "file": "src/live-index.ts",
+      "names": [
+        "STEP_CATEGORIES",
+        "StepCategory",
+        "jobCategoryOf"
+      ]
+    },
+    {
+      "id": "area",
+      "what": "Project areas and the five macro-areas",
+      "truth": "🚦 Coordinator areas and solution area order (F-035)",
+      "module": "src/workshop-areas.ts",
+      "repeats": [
+        "src/live-index-charts.ts macroAreaOf: the five macro-areas guessed from area names with keyword patterns and a per-repo fallback (F-164-T95)"
+      ],
+      "proposal": "Each area names its macro-area in the coordinator's area file; macroAreaOf reads it instead of guessing.",
+      "file": "src/workshop-areas.ts",
+      "names": [
+        "WorkshopArea",
+        "readSolutionAreasAnswer",
+        "macroAreaOf"
+      ]
+    },
+    {
+      "id": "runner",
+      "what": "Who runs a step (owner, agent, night, claude, gemini …): the assignment to a queue",
+      "truth": "🦺 Harness runner (F-113, 10.26.0), served as lane",
+      "module": "None of its own yet: the runner and lane fields of step (WorkGraphNode in src/live-index.ts, read by readWorkGraphAnswer); no identifier defines it, so the registry holds no names. Its module comes with the queue assignment (F-164-T12), which gets file and names then",
+      "repeats": [],
+      "proposal": "Queue assignment (F-164-T12) writes runner; no NERV-only assignment."
+    },
+    {
+      "id": "draft",
+      "what": "An owner change kept in NERV until committed as one PR",
+      "truth": "NERV SQLite (operational, never a source of truth)",
+      "module": "src/draft-store.ts WorkshopDraftStore (F-184-T07); src/order-draft.ts OrderDraftStore and PositionsDraftStore write through it",
+      "repeats": [
+        "src/order-draft.ts order draft (/api/live-index/order/draft, Commit order)",
+        "src/order-draft.ts + web/src/positions-draft.ts positions draft (/api/live-index/positions/draft, Commit positions)",
+        "src/gap-decisions.ts Gap review drafts",
+        "web/src/timeline-view.ts queues and hours what-if (this device only)",
+        "planned: queue moves and Parked (F-164-T12), Timeline drag (F-170-T13), area edits"
+      ],
+      "proposal": "One draft store with a kind per change and one bar (not yet committed, Commit, Drop, conflicting); check whether the order draft is superseded by the positions draft and retire it if so.",
+      "file": "src/draft-store.ts",
+      "names": [
+        "WorkshopDraftStore",
+        "WORKSHOP_DRAFT_KINDS"
+      ]
+    },
+    {
+      "id": "queue-batch",
+      "what": "Parallel queues, their closed batches of about 10 steps, agents that run them",
+      "truth": "NERV SQLite (operational); runner in 🦺 Harness",
+      "module": "src/queues.ts (freezeBatch, nextInQueue)",
+      "repeats": [
+        "src/forecast.ts + web/src/timeline-view.ts: Queues in parallel (what-if)",
+        "planned: F-164-T63, F-164-T81, F-170-T11 (Batches rows), F-170-T13 (drag batches), F-170-T15 (night queues), F-126-T13 (local models from the queue), F-173-T06 (autorun), F-164-T92, F-164-T93, F-174-T07, F-181-T03"
+      ],
+      "proposal": "F-164-T12 built the model (src/queues.ts); F-185 and the other queue steps build on it.",
+      "file": "src/queues.ts",
+      "names": [
+        "freezeBatch",
+        "nextInQueue"
+      ]
+    },
+    {
+      "id": "in-progress",
+      "what": "Someone is on a step",
+      "truth": "🚦 Coordinator claim and PRs; NERV running coding jobs; planned \"I'm on it\"",
+      "module": "src/live-index.ts inProgress",
+      "repeats": [
+        "web/src/work-graph-layout.ts kanbanColumn (running or claim)",
+        "src/agenda.ts running jobs and open PRs",
+        "web/src/running-agents.ts"
+      ],
+      "proposal": "kanbanColumn and the agents line use inProgress.",
+      "file": "src/live-index.ts",
+      "names": [
+        "inProgress",
+        "runningStepIds"
+      ]
+    },
+    {
+      "id": "owner-procedure",
+      "what": "What the owner pastes or does for a step",
+      "truth": "🦺 Harness acceptance (code spans) and owner checks",
+      "module": "src/live-index.ts pasteTexts (moved from src/agenda.ts in F-184-T09)",
+      "repeats": [
+        "src/workshop-doc.ts",
+        "src/step-explain.ts",
+        "planned: calendar copy-paste per session (F-170-T10)"
+      ],
+      "proposal": "One reader of a step's paste texts; the calendar and agenda use it.",
+      "file": "src/live-index.ts",
+      "names": [
+        "pasteTexts"
+      ]
+    },
+    {
+      "id": "search",
+      "what": "Finding records, steps, areas and ideas",
+      "truth": "🚦 Coordinator search",
+      "module": "web/src/live-index-search.ts",
+      "repeats": [],
+      "proposal": "Keep; the popover (F-169-T14) replaces the in-place box, not a second search.",
+      "file": "web/src/live-index-search.ts",
+      "names": [
+        "LiveIndexSearch",
+        "LiveIndexSearchOutside"
+      ]
+    }
+  ],
+  "overlaps": [
+    {
+      "steps": [
+        "F-164-T12",
+        "F-164-T63",
+        "F-164-T81",
+        "F-170-T11",
+        "F-170-T13",
+        "F-170-T15",
+        "F-126-T13",
+        "F-173-T06",
+        "F-164-T92",
+        "F-164-T93",
+        "F-174-T07",
+        "F-181-T03"
+      ],
+      "kind": "overlaps",
+      "proposal": "One queue model (queue-batch above); re-plan F-164-T12 on it and point the others at it; F-173-T06 is partly decided by the owner's \"queues yes\" (2026-12-07)."
+    },
+    {
+      "steps": [
+        "F-170-T16",
+        "bricks:F-029-T08",
+        "F-164-T96",
+        "bricks:F-030-T01"
+      ],
+      "kind": "overlaps",
+      "proposal": "Card menus and calendar cards belong to the one card (F-164-T48, bricks F-017-T06 menuRequest, bricks F-030 bx-menu)."
+    },
+    {
+      "steps": [
+        "F-164-T95"
+      ],
+      "kind": "superseded in part",
+      "proposal": "Its Type of job guess is superseded by the harness category; its macro-area guess by area data in the coordinator."
+    },
+    {
+      "steps": [
+        "F-160-T03",
+        "F-170-T13",
+        "F-164-T41"
+      ],
+      "kind": "overlaps",
+      "proposal": "Every drag or move goes through the one draft store and write path."
+    },
+    {
+      "steps": [
+        "F-130-T21",
+        "F-164-T48"
+      ],
+      "kind": "duplicate",
+      "proposal": "F-130-T21 closed as superseded by F-164-T48."
+    },
+    {
+      "steps": [
+        "F-164-T04",
+        "bricks:F-017-T06"
+      ],
+      "kind": "duplicate",
+      "proposal": "The Prioritise checkbox overlay repeats the bricks card's own selection; F-164-T48 moves it there."
+    }
+  ]
+}

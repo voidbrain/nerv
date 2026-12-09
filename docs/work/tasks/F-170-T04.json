@@ -4,12 +4,14 @@
   "parent": "F-170",
   "title": "Baseline and plan-versus-actual view",
   "goal": "The owner sees how the plan held",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Saving a baseline (on approval of an order commit or by hand); a view comparing baseline dates and hours with actual landings and actual hours, per item, per repository and per goal"
+    "Saving a baseline (on approval of an order commit or by hand); a view comparing baseline dates and hours with actual landings and actual hours, per item, per repository and per goal",
+    "2026-12-08, implemented: src/forecast-baseline.ts (BaselineStore in NERV's SQLite table forecast_baselines, newest first, one automatic baseline a day; baselineItems copies the forecast's landing day and hours per open step and the goal that holds it; planVersusActual compares with closedOn or implementedOn and actual hours per step, per repository and per goal); GET/POST /api/live-index/baselines on the test Store and the service runtime; the Timeline's Plan versus actual section (Save baseline, the baseline picker, three bx-data-tables); each committed reorder saves a baseline (live-index-card). Tests: test/forecast-baseline.test.ts (parse, store, items, drift, route; committed failing first), test/workshop-baseline.browser.mjs (en and it, axe), test/sortable-order.browser.mjs (the committed reorder saves a 'reorder' baseline). Built on F-170-T17's shared ForecastStore (#1277): land #1277 first. Not here: a positions commit or an adopted feature plan saving one (the owner's decision 3 names the reorder only)"
   ],
   "dependsOn": [
-    "F-170-T02"
+    "F-170-T02",
+    "F-170-T17"
   ],
   "resources": [
     "src/**",
@@ -45,6 +47,9 @@
     {
       "pr": 940,
       "note": "plan"
+    },
+    {
+      "pr": 1278
     }
   ],
   "areas": [

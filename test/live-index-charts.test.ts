@@ -2,8 +2,8 @@
 // Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hoursLeftTree, liveIndexCharts } from '../src/live-index-charts.ts';
-import type { WorkGraphNode } from '../src/live-index.ts';
+import { hoursLeftTree, liveIndexCharts, summaryCharts } from '../src/live-index-charts.ts';
+import { readWorkGraphAnswer, type WorkGraphNode } from '../src/live-index.ts';
 
 const node = (
   id: string,
@@ -103,4 +103,122 @@ test('F-149-T04: hours left as a tree, solution → project → area → record;
     hoursLeftTree([step('alpha:F-003-T01', 'ui', 'done', 4)], { solution: 'S', project: String, area: String }),
     null,
   );
+});
+
+test('F-184-T06: summaryCharts reads step category and coordinator macroArea without keyword guessing', () => {
+  const parsed = readWorkGraphAnswer({
+    version: 1,
+    nodes: [
+      {
+        id: 'bricks:F-010-T01',
+        repo: 'bricks',
+        stepId: 'F-010-T01',
+        parent: 'F-010',
+        kind: 'step',
+        title: 'Build card',
+        state: 'available',
+        area: 'components',
+        macroArea: 'ui-bricks',
+        category: 'code',
+        remainingHours: 3,
+      },
+      {
+        id: 'nerv:B-005-T01',
+        repo: 'nerv',
+        stepId: 'B-005-T01',
+        parent: 'B-005',
+        kind: 'step',
+        title: 'Write docs',
+        state: 'blocked',
+        area: 'security',
+        macroArea: 'ops-security',
+        category: 'docs',
+        remainingHours: 1.5,
+      },
+      {
+        id: 'grover:F-020-T01',
+        repo: 'grover',
+        stepId: 'F-020-T01',
+        parent: 'F-020',
+        kind: 'step',
+        title: 'Check probe',
+        state: 'locked',
+        area: 'probes',
+        macroArea: 'domain-hardware',
+        category: 'owner-check',
+        remainingHours: 2,
+      },
+      {
+        id: 'nerv:F-030-T01',
+        repo: 'nerv',
+        stepId: 'F-030-T01',
+        parent: 'F-030',
+        kind: 'step',
+        title: 'Unset category and macroArea',
+        state: 'available',
+        area: 'workshop-and-planning',
+        macroArea: null,
+        category: null,
+        remainingHours: 4,
+      },
+      {
+        id: 'gauntlet-protocol:F-001-T01',
+        repo: 'gauntlet-protocol',
+        stepId: 'F-001-T01',
+        parent: 'F-001',
+        kind: 'step',
+        title: 'Done eval',
+        state: 'done',
+        area: 'evals',
+        macroArea: 'agents-models',
+        category: 'evaluation',
+        remainingHours: 5,
+      },
+    ],
+    edges: [],
+  });
+  const nodes = parsed.nodes;
+
+  assert.equal(nodes[0]?.macroArea, 'ui-bricks');
+  assert.equal(nodes[3]?.macroArea, null);
+
+  const hoursByStatus = summaryCharts(nodes, { metric: 'hours', breakdown: 'status' });
+  assert.deepEqual(hoursByStatus.donut, [
+    { key: 'available', value: 7 },
+    { key: 'blocked', value: 1.5 },
+    { key: 'locked', value: 2 },
+  ]);
+
+  const stepsByCategory = summaryCharts(nodes, { metric: 'steps', breakdown: 'category' });
+  assert.deepEqual(stepsByCategory.donut, [
+    { key: 'code', value: 1 },
+    { key: 'docs', value: 1 },
+    { key: 'evaluation', value: 1 },
+    { key: 'owner-check', value: 1 },
+    { key: 'none', value: 1 },
+  ]);
+
+  const hoursByArea = summaryCharts(nodes, { metric: 'hours', breakdown: 'area' });
+  assert.deepEqual(hoursByArea.donut, [
+    { key: 'ui-bricks', value: 3 },
+    { key: 'ops-security', value: 1.5 },
+    { key: 'domain-hardware', value: 2 },
+    { key: 'unmapped', value: 4 },
+  ]);
+
+  const areaTree = hoursLeftTree(
+    nodes,
+    {
+      solution: 'Solution',
+      project: (r) => r,
+      area: (_r, a) => a,
+      macroArea: (m) => `macro:${m}`,
+    },
+    { metric: 'hours', breakdown: 'area' },
+  );
+  assert.deepEqual(
+    areaTree?.children?.map((c) => c.label),
+    ['macro:ui-bricks', 'macro:ops-security', 'macro:domain-hardware', 'macro:unmapped'],
+  );
+  assert.equal(areaTree?.children?.[0]?.tone, 'violet');
 });

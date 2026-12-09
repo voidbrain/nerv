@@ -162,6 +162,62 @@ for (const file of app.filter((f) => f.endsWith('.ts'))) {
   }
 }
 
+// F-130-T02: one version of each thing. An optional concept registry, docs/entities.json, gives an entity the `file` that
+// owns it and the `names` that define it (its own and known copies); a listed name declared in any other source file is a
+// second version. An entity without them, or no registry, checks nothing.
+const registry = join(root, 'docs/entities.json');
+if (existsSync(registry)) {
+  let entities = null;
+  try {
+    entities = JSON.parse(readFileSync(registry, 'utf8')).entities;
+  } catch {
+    // named below
+  }
+  if (
+    !Array.isArray(entities) ||
+    entities.some((e) => !e || typeof e !== 'object' || Array.isArray(e))
+  )
+    problems.push('docs/entities.json must hold an entities list of objects');
+  else {
+    const IDENT = /^[A-Za-z_$][\w$]*$/;
+    // B-143: `import { type X }` and `export { type X } from` name X, they do not define it; their lists are blanked
+    // (line breaks kept, so reported lines stay right).
+    const specifiersBlanked = (code) =>
+      code.replace(
+        /\b(?:import|export)\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{[^}]*\}\s*from\s*['"][^'"]*['"]/g,
+        (m) => m.replace(/[^\n]/g, ' '),
+      );
+    for (const e of entities) {
+      if (e.file === undefined && e.names === undefined) continue;
+      const own = typeof e.file === 'string' ? join(root, e.file) : null;
+      if (
+        !own ||
+        !app.includes(own) ||
+        !Array.isArray(e.names) ||
+        !e.names.length ||
+        e.names.some((n) => typeof n !== 'string' || !IDENT.test(n))
+      ) {
+        problems.push(
+          `docs/entities.json: entity ${e.id ?? '(no id)'} needs file (a source file) and names (a list of identifiers)`,
+        );
+        continue;
+      }
+      // Bounded on both sides with $ as a word character: isOwner$ is not isOwner, and state$ matches itself.
+      const defines = new RegExp(
+        `(?<![\\w$])(?:function|const|let|var|class|interface|type|enum)\\s+(${e.names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w$])`,
+        'g',
+      );
+      for (const file of app.filter((f) => f !== own && /\.(ts|mjs)$/.test(f)))
+        for (const m of specifiersBlanked(text[file]).matchAll(defines))
+          report(
+            file,
+            m.index,
+            `${m[1]} defines ${e.id} again: import it from ${e.file} (docs/entities.json)`,
+          );
+    }
+  }
+}
+
 if (problems.length) {
   console.error(problems.join('\n'));
   console.error(

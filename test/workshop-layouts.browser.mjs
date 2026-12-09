@@ -12,9 +12,16 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
-const AXE = axeRun('nerv-live-index-card');
+// B-221: text on a striped card (waiting, to verify) sits on a gradient axe cannot measure; textContrast measures it.
+const MEASURED = 'measured with textContrast on the striped cards in this test';
+// The hours line's ⏱ (an image node to axe on Linux, a covering span on macOS): measured the same way.
+const AXE = axeRun('nerv-live-index-card', {
+  '.wg-node.waiting': MEASURED,
+  '.wg-node.verify': MEASURED,
+  '.wg-node-meta': MEASURED,
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 test(
@@ -81,7 +88,7 @@ test(
       `(() => { const s = document.querySelector('${sel}'); s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`;
     /** The heading a card sits under: the column head whose left edge is the card's. */
     const columnOf = (id) =>
-      `(() => { const c = document.querySelector('.wg-node[data-node-id="${id}"]'); return [...document.querySelectorAll('[data-testid="wg-head-col"]')].find((h) => h.style.left === c.style.left)?.textContent.trim(); })()`;
+      `(() => { const c = document.querySelector('.wg-node[data-node-id="${id}"]'); return [...document.querySelectorAll('[data-testid="wg-head-col"]')].find((h) => h.style.left === c.style.left)?.querySelector('.wg-head-text').textContent.trim(); })()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const open = async () => {
@@ -107,12 +114,13 @@ test(
         await evaluate(click('[data-testid="wg-layout-matrix"] button'));
         await until(`!!document.querySelector('[data-testid="wg-matrix-cols"]')`, 10000);
         await evaluate(pick('[data-testid="wg-matrix-cols"]', 'kanban'));
-        await until(`document.querySelectorAll('[data-testid="wg-head-col"]').length === 4`, 10000);
+        // B-221: F-164-T59 added the To verify column between In PR and Done, deliberately.
+        await until(`document.querySelectorAll('[data-testid="wg-head-col"]').length === 5`, 10000);
         assert.deepEqual(
           await evaluate(
-            `[...document.querySelectorAll('[data-testid="wg-head-col"]')].map((h) => h.textContent.trim())`,
+            `[...document.querySelectorAll('[data-testid="wg-head-col"] .wg-head-text')].map((h) => h.textContent.trim())`,
           ),
-          ['Planned', 'In progress', 'In PR', 'Done'],
+          ['Planned', 'In progress', 'In PR', 'To verify', 'Done'],
         );
         assert.equal(await evaluate(columnOf('alpha:F-001-T01')), 'Planned');
         assert.equal(await evaluate(columnOf('beta:F-010-T01')), 'In progress');
@@ -127,10 +135,15 @@ test(
         assert.match(await evaluate(`document.querySelector('[data-testid="wg-head-row"]').textContent`), /🚦/);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the matrix');
+        assert.deepEqual(
+          await evaluate(textContrast('nerv-live-index-card .wg-node')),
+          [],
+          'striped card text on the matrix',
+        );
 
         // Remembered on this device: a reload keeps the matrix by project and Kanban.
         await open();
-        await until(`document.querySelectorAll('[data-testid="wg-head-col"]').length === 4`, 10000);
+        await until(`document.querySelectorAll('[data-testid="wg-head-col"]').length === 5`, 10000);
         assert.equal(
           await evaluate(
             `document.querySelector('[data-testid="wg-layout-matrix"] button').getAttribute('aria-pressed')`,
@@ -161,6 +174,11 @@ test(
         await evaluate(`document.activeElement?.blur()`);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the treemap');
+        assert.deepEqual(
+          await evaluate(textContrast('nerv-live-index-card .wg-node')),
+          [],
+          'striped card text on the treemap',
+        );
 
         // Phone width: the treemap fits the screen.
         await page('Emulation.setDeviceMetricsOverride', {
@@ -174,6 +192,11 @@ test(
           10000,
         );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
+        assert.deepEqual(
+          await evaluate(textContrast('nerv-live-index-card .wg-node')),
+          [],
+          'striped card text on the phone',
+        );
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

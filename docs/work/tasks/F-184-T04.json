@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-184-T04",
+  "parent": "F-184",
+  "title": "One owner-step test: every page calls isOwnersStep",
+  "goal": "The owner-step test lives in one function",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-07 approved the merge plan of docs/entities.json (\"approve all\") and asked to \"prioritize backlogs and code reordering\"",
+    "src/forecast.ts, src/live-index-charts.ts, src/workshop-turn.ts, src/workshop-health.ts, src/workshop-cards.ts and web/src/live-index-card.ts call isOwnersStep from src/live-index.ts; no other ownerKind test on WorkGraphNode is left (check:conventions, F-184-T02)",
+    "Behaviour kept: the same tests pass unchanged, plus a join test that a category-only owner check counts as the owner's on the Summary, Your turn and the forecast"
+  ],
+  "dependsOn": [
+    "F-184-T02"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-08.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 1236
+    },
+    {
+      "pr": 1239
+    },
+    {
+      "pr": 1244,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "one-version"
+  ]
+}

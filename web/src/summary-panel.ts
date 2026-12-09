@@ -10,9 +10,26 @@ import {
   type StackedBarSeries,
   type SunburstNode,
 } from '@voidbrain/bricks/components';
-import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
-import { projectChartTones, repoMark, type RepoName } from '../../src/workshop-cards.ts';
-import type { WorkGraphNode } from '../../src/live-index.ts';
+import {
+  BxDataTable,
+  type TableCell,
+  type TableCellActionEvent,
+  type TableColumn,
+  type TableMarkState,
+  type TableRow,
+} from '@voidbrain/bricks/patterns';
+import { projectChartTones, repoMark, type ProjectChartTone, type RepoName } from '../../src/workshop-cards.ts';
+import type { WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
+import {
+  hoursLeftTree,
+  MACRO_AREA_TONE,
+  STEP_CATEGORY_TONE,
+  summaryCharts,
+  type ChartBreakdown,
+  type ChartMetric,
+  type MacroAreaKey,
+  type StepCategoryKey,
+} from '../../src/live-index-charts.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import {
   bricksBehind,
@@ -20,7 +37,9 @@ import {
   procedureColumns,
   reviewJob,
   summaryRows,
+  type Activity,
   type ActivityState,
+  type SummaryRow,
   type LiveIndexHealthView,
   type Review,
 } from '../../src/workshop-health.ts';
@@ -34,6 +53,8 @@ import {
 } from '../../src/review-marks.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
+import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
+import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
 import { Session } from './session.ts';
@@ -99,19 +120,32 @@ export const underDialog = (html: string): string =>
           <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('health')">
             {{ t().smTryAgain }}
           </button>
+          @if (canRegrant(reason())) {
+            <button
+              type="button"
+              class="open"
+              data-testid="li-grant-again"
+              [disabled]="regranting()"
+              (click)="grantAgain('health')"
+            >
+              {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+            </button>
+          }
         }
       }
       @if (view()?.state === 'ready') {
         <p class="meta" data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + toCheck()) }}</p>
         <h3 class="name">{{ t().smProjects }}</h3>
+        <!-- A mark opens the project's reviews in place under its row (one at a time; Escape closes). -->
         <bx-data-table
           data-testid="li-summary-projects"
           [label]="t().smProjects"
           [columns]="projectColumns()"
           [rows]="projectRows()"
-          [selectable]="true"
-          (rowSelect)="chosen.set($event)"
+          [rowPanel]="projectPanel"
+          [(panelOpen)]="panel"
         />
+        <p class="meta" data-testid="li-summary-legend">{{ t().smLegend }}</p>
         @if (onlySome()) {
           <p class="meta">{{ t().smOnlySome }}</p>
         }
@@ -121,24 +155,77 @@ export const underDialog = (html: string): string =>
           [label]="t().smSolution"
           [columns]="solutionColumns()"
           [rows]="solutionRows()"
+          [rowPanel]="checkPanel"
+          [(panelOpen)]="checkOpen"
         />
       }
-      @if (charts(); as c) {
+      @if (activeCharts(); as c) {
+        <div class="charts-controls" data-testid="li-charts-controls">
+          <div class="switch-group" role="group" [attr.aria-label]="t().liChartMetricLabel">
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-metric-steps"
+              [attr.aria-pressed]="chartMetric() === 'steps'"
+              (click)="chartMetric.set('steps')"
+            >
+              {{ t().liChartMetricSteps }}
+            </button>
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-metric-hours"
+              [attr.aria-pressed]="chartMetric() === 'hours'"
+              (click)="chartMetric.set('hours')"
+            >
+              {{ t().liChartMetricHours }}
+            </button>
+          </div>
+          <div class="switch-group" role="group" [attr.aria-label]="t().liChartBreakdownLabel">
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-breakdown-status"
+              [attr.aria-pressed]="chartBreakdown() === 'status'"
+              (click)="chartBreakdown.set('status')"
+            >
+              {{ t().liChartByStatus }}
+            </button>
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-breakdown-category"
+              [attr.aria-pressed]="chartBreakdown() === 'category'"
+              (click)="chartBreakdown.set('category')"
+            >
+              {{ t().liChartByCategory }}
+            </button>
+            <button
+              type="button"
+              class="switch-btn"
+              data-testid="li-breakdown-area"
+              [attr.aria-pressed]="chartBreakdown() === 'area'"
+              (click)="chartBreakdown.set('area')"
+            >
+              {{ t().liChartByArea }}
+            </button>
+          </div>
+        </div>
         <div class="charts" data-testid="li-charts">
           <bx-donut-chart
-            [label]="t().liChartRecords"
+            [label]="c.donutLabel"
             [slices]="c.records"
             [emptyText]="t().liChartEmpty"
             [tableLabel]="t().liChartTable"
             [legendLabel]="t().liChartLegend"
-            [sliceHeader]="t().liChartState"
-            [valueHeader]="t().liChartCount"
+            [sliceHeader]="c.sliceHeader"
+            [valueHeader]="c.valueHeader"
             [shareHeader]="t().liChartShare"
             [totalLabel]="t().liChartTotal"
             [otherLabel]="t().liChartOther"
           />
           <bx-stacked-bar-chart
-            [label]="t().liChartSteps"
+            [label]="c.barLabel"
             [categories]="c.repos"
             [categoryIcons]="c.icons"
             [series]="c.steps"
@@ -149,14 +236,14 @@ export const underDialog = (html: string): string =>
             [totalHeader]="t().liChartTotal"
           />
           <bx-sunburst-chart
-            [label]="t().liChartHours"
+            [label]="c.treeLabel"
             [data]="c.hours"
-            unit="h"
+            [unit]="c.treeUnit"
             [emptyText]="t().liChartEmpty"
             [tableLabel]="t().liChartTable"
             [legendLabel]="t().liChartLegend"
             [itemHeader]="t().liChartBranch"
-            [valueHeader]="t().liChartHoursHeader"
+            [valueHeader]="c.treeValueHeader"
             [shareHeader]="t().liChartShare"
             [totalLabel]="t().liChartTotal"
             [zoomOutLabel]="t().liChartBack"
@@ -188,19 +275,36 @@ export const underDialog = (html: string): string =>
           <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('merged')">
             {{ t().smTryAgain }}
           </button>
+          @if (canRegrant(mergedReason())) {
+            <button
+              type="button"
+              class="open"
+              data-testid="li-grant-again"
+              [disabled]="regranting()"
+              (click)="grantAgain('merged')"
+            >
+              {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+            </button>
+          }
                 }
               }
             }
           </section>
         </div>
       }
-      @if (chosenRow(); as r) {
+      <ng-template #projectPanel let-row let-columnId="columnId">
+        @if (rowOf(row.id); as r) {
         <article class="project" data-testid="li-summary-project" [attr.data-repo]="r.repo">
           <h3 class="name">{{ r.emoji ? r.emoji + ' ' : '' }}{{ r.label }}</h3>
           @if (r.reviews.length) {
             <ul class="reviews" [attr.aria-label]="t().smReviews">
               @for (v of r.reviews; track v.kind) {
-                <li [class.overdue]="v.overdue" data-testid="li-summary-review">
+                <li
+                  [class.overdue]="v.overdue"
+                  [class.current]="columnId === 'p:' + v.kind"
+                  [attr.aria-current]="columnId === 'p:' + v.kind ? 'true' : null"
+                  data-testid="li-summary-review"
+                >
                   <span class="kind">{{ kindName(v.kind) }}</span>
                   @if (kindHelp(v.kind); as help) {
                     <span class="help">{{ help }}</span>
@@ -253,9 +357,35 @@ export const underDialog = (html: string): string =>
             <p class="meta">{{ t().smNoReviews }}</p>
           }
         </article>
-      } @else if (rows().length) {
-        <p class="meta">{{ t().smChoose }}</p>
-      }
+        }
+      </ng-template>
+      <!-- A solution-wide check's mark opens the same panel in place under its row. -->
+      <ng-template #checkPanel let-row>
+        @if (checkOf(row.id); as a) {
+        <article class="project" data-testid="li-summary-check" [attr.data-kind]="a.kind">
+          <h3 class="name">{{ kindName(a.kind) }}</h3>
+          <ul class="reviews" [attr.aria-label]="kindName(a.kind)">
+            <li [class.overdue]="a.state === 'overdue'">
+              @if (kindHelp(a.kind); as help) {
+                <span class="help">{{ help }}</span>
+              }
+              @if (!a.served) {
+                <span>{{ t().smNotServed }}</span>
+              } @else {
+                <span>{{ t().smLast }} @if (a.last) {<time [attr.datetime]="a.last" [title]="day(a.last).full"><span class="bx-sr-only">{{ day(a.last).full }}</span><span aria-hidden="true">{{ day(a.last).short }}</span></time>} @else {{{ t().smNever }}}</span>
+                @if (a.next) {
+                  <span>{{ t().smNext }} <time [attr.datetime]="a.next" [title]="day(a.next).full"><span class="bx-sr-only">{{ day(a.next).full }}</span><span aria-hidden="true">{{ day(a.next).short }}</span></time> · {{ day(a.next, true).relative }}</span>
+                }
+                @if (a.state === 'overdue') {
+                  <span class="flag">{{ t().smOverdue }}</span>
+                }
+                <span>{{ t().smResult }}: {{ resultText(a) }}</span>
+              }
+            </li>
+          </ul>
+        </article>
+        }
+      </ng-template>
       <bx-dialog [open]="!!shown()" [heading]="shown()?.file ?? ''" (closed)="shown.set(null)">
         @if (shown(); as d) {
           <section class="doc" data-testid="li-summary-doc" [attr.aria-label]="d.file">
@@ -334,81 +464,67 @@ export const underDialog = (html: string): string =>
                 [value]="gapFilter()"
                 (valueChange)="gapFilter.set($event)"
               />
-              <div class="gap-scroll">
-                <table class="gap-table">
-                  <caption class="bx-sr-only">{{ t().smGaps }}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{{ t().smGapProject }}</th>
-                      <th scope="col">{{ t().smGapMissing }}</th>
-                      <th scope="col">{{ t().smGapEvidence }}</th>
-                      <th scope="col">{{ t().smGapFix }}</th>
-                      <th scope="col">{{ t().smGapDecision }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (g of shownGaps(); track g.key) {
-                      <tr data-testid="li-summary-gap">
-                        <td class="icon" [title]="g.projectName">
-                          <span aria-hidden="true">{{ g.projectMark }}</span>
-                          <span class="bx-sr-only">{{ g.projectName }}</span>
-                        </td>
-                        <td>
-                          <span class="kind">{{ g.kind }}</span>
-                          <span class="proposal">{{ g.missing }}</span>
-                        </td>
-                        <td>
-                          @if (g.url) {
-                            <a [href]="g.url" target="_blank" rel="noopener">{{ g.evidence }}</a>
-                          } @else {
-                            {{ g.evidence }}
-                          }
-                        </td>
-                        <td>{{ g.ownerName ?? '–' }}</td>
-                        <td class="decision">
-                          @if (g.pr) {
-                            <a [href]="g.pr" target="_blank" rel="noopener">{{ prLabel(g.pr) }}</a>
-                          } @else if (gapSaid().get(g.key); as said) {
-                            <span role="status">{{ said }}</span>
-                          } @else if (declining() === g.key) {
-                            <bx-input
-                              data-testid="li-gap-reason"
-                              [ariaLabel]="t().smGapReason"
-                              [placeholder]="t().smGapReason"
-                              [value]="declineReason()"
-                              (valueChange)="declineReason.set($event)"
-                            />
-                            <button type="button" class="open" data-testid="li-gap-decline-send" (click)="decline(g.key)">
-                              {{ t().smDecline }}
-                            </button>
-                            <button type="button" class="open" (click)="declining.set('')">{{ t().smGapCancel }}</button>
-                          } @else {
-                            <button
-                              type="button"
-                              class="open"
-                              data-testid="li-gap-accept"
-                              [disabled]="!g.owner || !g.missing"
-                              [attr.aria-label]="t().smAccept + ' · ' + g.missing"
-                              (click)="accept(g)"
-                            >
-                              {{ t().smAccept }}
-                            </button>
-                            <button
-                              type="button"
-                              class="open"
-                              data-testid="li-gap-decline"
-                              [attr.aria-label]="t().smDecline + ' · ' + g.missing"
-                              (click)="startDecline(g.key)"
-                            >
-                              {{ t().smDecline }}
-                            </button>
-                          }
-                        </td>
-                      </tr>
+              <bx-data-table
+                data-testid="li-gap-table"
+                [label]="t().smGapTable"
+                [columns]="gapColumns()"
+                [rows]="gapTableRows()"
+                [rowPanel]="gapPanelTpl"
+                [(panelOpen)]="gapPanel"
+                (cellAction)="onGapAction($event)"
+              />
+              <ng-template #gapPanelTpl let-row>
+                @if (gapOf(row.id); as g) {
+                  <div class="gap-panel" data-testid="li-gap-panel">
+                    <p class="proposal">
+                      @for (part of g.missingParts; track $index) {@if (part.ref; as ref) {<button
+                          type="button"
+                          class="id-link"
+                          data-testid="li-gap-record"
+                          [attr.data-ref]="ref"
+                          (click)="openGapRecord(ref)"
+                        >{{ part.text }}</button>} @else {{{ part.text }}}}
+                    </p>
+                    <p>
+                      @for (part of g.evidenceParts; track $index) {@if (part.ref; as ref) {<button
+                          type="button"
+                          class="id-link"
+                          data-testid="li-gap-record"
+                          [attr.data-ref]="ref"
+                          (click)="openGapRecord(ref)"
+                        >{{ part.text }}</button>} @else {{{ part.text }}}}
+                    </p>
+                    @if (gapExplains().get(g.key); as ex) {
+                      <div class="gap-explain">
+                        @if (ex.state) {
+                          <p class="meta" role="status" aria-live="polite" data-testid="li-gap-explain-state">
+                            {{ ex.state }}
+                          </p>
+                        }
+                        @if (ex.text) {
+                          <p class="gap-explain-label">{{ t().wgExplainModel }}</p>
+                          <p class="gap-explain-text" data-testid="li-gap-explain-text">{{ ex.text }}</p>
+                        }
+                      </div>
                     }
-                  </tbody>
-                </table>
-              </div>
+                    @if (declining() === g.key) {
+                      <div class="gap-decline">
+                        <bx-input
+                          data-testid="li-gap-reason"
+                          [ariaLabel]="t().smGapReason"
+                          [placeholder]="t().smGapReason"
+                          [value]="declineReason()"
+                          (valueChange)="declineReason.set($event)"
+                        />
+                        <button type="button" class="open" data-testid="li-gap-decline-send" (click)="decline(g.key)">
+                          {{ t().smDecline }}
+                        </button>
+                        <button type="button" class="open" (click)="declining.set('')">{{ t().smGapCancel }}</button>
+                      </div>
+                    }
+                  </div>
+                }
+              </ng-template>
             } @else {
               <p class="meta">{{ t().smGapsNone }}</p>
             }
@@ -423,6 +539,39 @@ export const underDialog = (html: string): string =>
   styles: `
     /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
     /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
+    .charts-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      margin-top: 8px;
+    }
+    .switch-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .switch-btn {
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 3px 10px;
+      min-height: 28px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--panel2);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .switch-btn[aria-pressed='true'] {
+      background: var(--accent);
+      color: var(--brand-fg);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .switch-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
     .charts {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -477,6 +626,11 @@ export const underDialog = (html: string): string =>
       overflow-wrap: anywhere;
     }
     /* The bricks table draws on the workspace tokens and scrolls sideways inside itself on the phone. */
+    /* The header hints are screen-reader text placed absolutely; the scroll box holds them, so the
+       page never grows wider than the phone (until the bricks table holds them itself). */
+    bx-data-table ::ng-deep .scroll {
+      position: relative;
+    }
     bx-data-table {
       position: relative;
       font-size: 0.85rem;
@@ -485,6 +639,13 @@ export const underDialog = (html: string): string =>
       --bx-data-table-border: var(--border);
       --bx-data-table-header-fg: var(--muted);
       --bx-data-table-sort: var(--accent);
+      /* The marks and the open-panel ring use the workspace tokens, as the charts do. */
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+      --bx-text-muted: var(--muted);
+      --bx-accent: var(--accent);
+      --bx-surface-sunken: var(--bg);
       --bx-data-table-padding: 4px 8px;
     }
     .summary > p {
@@ -608,45 +769,57 @@ export const underDialog = (html: string): string =>
       --bx-control-fg: var(--text);
       --bx-control-bg: var(--panel2);
     }
-    /* On the phone the table scrolls sideways inside itself, never the page. */
-    .gap-scroll {
-      position: relative;
-      overflow-x: auto;
-      min-width: 0;
-    }
-    .gap-table {
-      border-collapse: collapse;
-      width: 100%;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    .gap-table th {
-      text-align: start;
-      font-weight: 400;
-      color: var(--muted);
-      padding: var(--bx-space-1) var(--bx-space-2);
-      border-bottom: 1px solid var(--border);
-    }
-    .gap-table td {
-      padding: var(--bx-space-1) var(--bx-space-2);
-      border-bottom: 1px solid var(--border);
-      background: var(--panel2);
-      vertical-align: top;
-      overflow-wrap: anywhere;
-    }
-    .gap-table td.icon {
-      font-size: 1.1rem;
-    }
-    .gap-table td .kind {
-      display: block;
-    }
-    .gap-table a {
+    .gap-panel .id-link {
+      padding: 0;
+      border: 0;
+      background: none;
       color: var(--accent);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
     }
-    .gap-table .decision {
+    .gap-explain {
+      display: grid;
+      gap: 4px;
+      margin-top: 6px;
+      padding: 6px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--accent);
+      border-radius: 4px;
+    }
+    .gap-explain p {
+      margin: 0;
+    }
+    .gap-explain-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .gap-explain-text {
+      color: var(--text);
+      white-space: pre-wrap;
+    }
+    /* The project column stays on one line; the other columns wrap. */
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:first-child {
       white-space: nowrap;
     }
-    .gap-table .decision bx-input {
+    .gap-panel {
+      display: grid;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .gap-panel p {
+      margin: 0;
+    }
+    .gap-decline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .gap-decline bx-input {
       display: inline-block;
       width: 12rem;
       vertical-align: middle;
@@ -672,6 +845,9 @@ export class SummaryPanel {
   readonly runway = input<LiveIndexRunwayView | null>(null);
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   readonly repos = input<readonly RepoName[]>([]);
+  readonly areas = input<readonly { repo: string; id: string; title: string }[]>([]);
+  protected readonly chartMetric = signal<ChartMetric>('steps');
+  protected readonly chartBreakdown = signal<ChartBreakdown>('status');
   /** F-166-T13: records by state and steps per project by state, drawn after the two tables. */
   /** F-169-T10: the longest chain's hours and the kinds of gap it does not count yet, each in words. */
   readonly chain = input<{
@@ -691,6 +867,97 @@ export class SummaryPanel {
     steps: StackedBarSeries[];
     hours: SunburstNode | null;
   } | null>(null);
+
+  protected readonly activeCharts = computed(() => {
+    const base = this.charts();
+    if (!base) return null;
+    const t = this.t();
+    const metric = this.chartMetric();
+    const breakdown = this.chartBreakdown();
+    if (metric === 'steps' && breakdown === 'status') {
+      return {
+        ...base,
+        donutLabel: t.liChartRecords,
+        barLabel: t.liChartSteps,
+        sliceHeader: t.liChartState,
+        valueHeader: t.liChartCount,
+        treeLabel: t.liChartHours,
+        treeUnit: 'h',
+        treeValueHeader: t.liChartHoursHeader,
+      };
+    }
+    const nodes = this.nodes();
+    const repos = this.repos();
+    const areaList = this.areas();
+    const data = summaryCharts(nodes, { metric, breakdown });
+    const stateTone: Record<WorkGraphNodeState, ProjectChartTone> = {
+      available: 'info',
+      blocked: 'danger',
+      locked: 'warn',
+      done: 'ok',
+    };
+    const stateWords = stepStateWords(t);
+    const catWord: Record<StepCategoryKey, string> = {
+      code: t.liChartCatCode,
+      docs: t.liChartCatDocs,
+      research: t.liChartCatResearch,
+      evaluation: t.liChartCatEvaluation,
+      'owner-check': t.liChartCatOwnerCheck,
+      'night-run': t.liChartCatNightRun,
+      purchase: t.liChartCatPurchase,
+      hardware: t.liChartCatHardware,
+      none: t.liChartCatNone,
+    };
+    const macroWord: Record<MacroAreaKey, string> = {
+      'ui-bricks': t.liChartMacroUi,
+      'ops-security': t.liChartMacroOps,
+      'domain-hardware': t.liChartMacroDomain,
+      'index-planning': t.liChartMacroIndex,
+      'agents-models': t.liChartMacroAgents,
+      unmapped: t.liChartMacroUnmapped,
+    };
+    const labelOf = (key: string): string =>
+      breakdown === 'status'
+        ? stepStateWord(key, stateWords)
+        : breakdown === 'category'
+          ? (catWord[key as StepCategoryKey] ?? key)
+          : (macroWord[key as MacroAreaKey] ?? key);
+    const toneOf = (key: string): ProjectChartTone | undefined =>
+      breakdown === 'status'
+        ? stateTone[key as WorkGraphNodeState]
+        : breakdown === 'category'
+          ? STEP_CATEGORY_TONE[key as StepCategoryKey]
+          : MACRO_AREA_TONE[key as MacroAreaKey];
+    const repoTones = projectChartTones(repos);
+    const tree = hoursLeftTree(
+      nodes,
+      {
+        solution: t.liChartSolution,
+        project: (id) => repoMark(repos, id).name,
+        area: (repo, id) => areaList.find((a) => a.repo === repo && a.id === id)?.title ?? id,
+        tone: (id) => repoTones.get(id),
+        macroArea: (id) => macroWord[id as MacroAreaKey] ?? id,
+      },
+      { metric, breakdown },
+    );
+    const breakdownWord =
+      breakdown === 'status' ? t.liChartByStatus : breakdown === 'category' ? t.liChartByCategory : t.liChartByArea;
+    const metricWord = metric === 'hours' ? t.liChartMetricHours : t.liChartMetricSteps;
+    return {
+      records: data.donut.map((d) => ({ label: labelOf(d.key), value: d.value, tone: toneOf(d.key) })),
+      repos: data.repos.map((id) => repoMark(repos, id).name),
+      icons: base.icons,
+      steps: data.bars.map((b) => ({ name: labelOf(b.key), values: b.values, tone: toneOf(b.key) })),
+      hours: tree,
+      donutLabel: `${metricWord} · ${breakdownWord}`,
+      barLabel: `${metricWord} · ${t.liChartRepo} · ${breakdownWord}`,
+      sliceHeader: breakdownWord,
+      valueHeader: metric === 'hours' ? t.liChartHoursHeader : t.liChartCount,
+      treeLabel: breakdown === 'area' ? t.liChartAreasTree : metric === 'hours' ? t.liChartHours : t.liChartStepsTree,
+      treeUnit: metric === 'hours' ? 'h' : '',
+      treeValueHeader: metric === 'hours' ? t.liChartHoursHeader : t.liChartCount,
+    };
+  });
 
   /** F-149-T06: merged PRs per week and project, from the coordinator's work_stats. */
   readonly merged = input<LiveIndexMergedView | null>(null);
@@ -721,6 +988,20 @@ export class SummaryPanel {
     const v = this.merged();
     return v?.state === 'failed' ? v.reason : '';
   });
+  protected readonly regranting = signal(false);
+  protected canRegrant(reason: string): boolean {
+    return /changed since it was granted/i.test(reason);
+  }
+  protected async grantAgain(which: 'health' | 'merged' | 'gaps'): Promise<void> {
+    if (this.regranting()) return;
+    this.regranting.set(true);
+    try {
+      await this.session.request('tools/regrant', { method: 'POST' });
+      this.retry.emit(which);
+    } finally {
+      this.regranting.set(false);
+    }
+  }
 
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
@@ -886,9 +1167,11 @@ export class SummaryPanel {
         });
     }
   }
-  /** F-166-T07: the project whose reviews show below the tables, chosen in the project table. */
-  protected readonly chosen = signal<string | null>(null);
-  protected readonly chosenRow = computed(() => this.rows().find((r) => r.repo === this.chosen()) ?? null);
+  /** F-166-T14: the project row whose panel is open, and the column it was opened from. */
+  protected readonly panel = signal<{ rowId: string; columnId: string | null } | null>(null);
+  protected rowOf(repo: string): SummaryRow | null {
+    return this.rows().find((r) => r.repo === repo) ?? null;
+  }
   private readonly procedures = computed(() => procedureColumns(this.rows()));
   protected readonly onlySome = computed(() => this.procedures().some((c) => !c.shared));
 
@@ -911,28 +1194,45 @@ export class SummaryPanel {
     return day ? `${word} · ${day}` : word;
   }
 
+  /** F-166-T14: what a procedure column checks and how often, for its header hint. */
+  private procedureHint(kind: string): string {
+    const days = this.rows()
+      .flatMap((r) => r.reviews)
+      .find((v) => v.kind === kind && v.days)?.days;
+    const help = this.kindHelp(kind) || this.kindName(kind);
+    return days ? `${help} · ${this.t().smEvery.replace('{n}', String(days))}` : help;
+  }
+
+  /** F-166-T14: a procedure's state as a table mark; one that never ran is due. */
+  private static mark(state: ActivityState): TableMarkState {
+    return state === 'never run' ? 'due' : state;
+  }
+
   protected readonly projectColumns = computed((): TableColumn[] => {
     const t = this.t();
+    // F-166-T14: the Health check review is the audit, so Last audit is a column only when no project runs it.
+    const audited = this.procedures().some((c) => c.kind === 'audit');
     return [
-      { id: 'project', label: t.smProject, sortable: true },
-      { id: 'open', label: t.smOpenSteps, sortable: true, align: 'end' },
-      { id: 'yours', label: t.smYours, sortable: true, align: 'end' },
-      { id: 'runway', label: t.smRunway, sortable: true, align: 'end' },
-      { id: 'harness', label: t.smHarness, sortable: true },
-      { id: 'bricks', label: 'Bricks', sortable: true },
-      { id: 'audit', label: t.smLastAudit, sortable: true },
+      { id: 'project', label: t.smProject, sortable: true, hint: t.smProjectHint },
+      { id: 'open', label: t.smOpenSteps, sortable: true, align: 'end', hint: t.smOpenHint },
+      { id: 'yours', label: t.smYours, sortable: true, align: 'end', hint: t.smYoursHint },
+      { id: 'runway', label: t.smRunway, sortable: true, align: 'end', hint: t.smRunwayHint },
+      { id: 'harness', label: t.smHarness, sortable: true, hint: t.smHarnessHint },
+      { id: 'bricks', label: 'Bricks', sortable: true, hint: t.smBricksHint },
+      ...(audited ? [] : [{ id: 'audit', label: t.smLastAudit, sortable: true, hint: t.smAuditHint }]),
       ...this.procedures().map((c) => ({
         id: `p:${c.kind}`,
         label: this.kindName(c.kind) + (c.shared ? '' : ' *'),
         sortable: true,
+        hint: this.procedureHint(c.kind),
       })),
     ];
   });
 
   protected readonly projectRows = computed((): TableRow[] =>
     this.rows().map((r) => {
-      const cells: Record<string, string> = {
-        project: `${r.emoji ? r.emoji + ' ' : ''}${r.label}`,
+      const cells: Record<string, TableCell> = {
+        project: { kind: 'icon', icon: r.emoji ?? r.label.charAt(0), name: r.label },
         open: String(r.openSteps),
         yours: String(r.ownerSteps),
         runway: r.agentHours === null ? '–' : `${r.atLeast ? this.t().wgAtLeast + ' ' : ''}${r.agentHours} h`,
@@ -942,53 +1242,57 @@ export class SummaryPanel {
       };
       for (const c of this.procedures()) {
         const cell = procedureCell(r, c.kind);
-        cells[`p:${c.kind}`] = cell ? this.stateText(cell.state, cell.last) : '–';
+        cells[`p:${c.kind}`] = cell
+          ? { kind: 'mark', state: SummaryPanel.mark(cell.state), label: this.stateText(cell.state, cell.last) }
+          : '–';
       }
-      return { id: r.repo, cells };
+      return { id: r.repo, cells, expandable: true };
     }),
   );
+
+  /** F-166-T16: the solution-wide check whose panel is open. */
+  protected readonly checkOpen = signal<{ rowId: string; columnId: string | null } | null>(null);
+
+  /** The index's solution-wide checks, and suitable models as not served until the index serves them. */
+  private readonly checks = computed((): (Activity & { served: boolean })[] => {
+    const v = this.view();
+    const served = (v?.state === 'ready' ? (v.solution ?? []) : []).map((a) => ({ ...a, served: true }));
+    if (served.some((a) => a.kind === 'suitable-models')) return served;
+    const missing = { kind: 'suitable-models', last: null, next: null, evidence: null, served: false };
+    return [...served, { ...missing, state: 'unknown' as const }];
+  });
+  protected checkOf(kind: string) {
+    return this.checks().find((a) => a.kind === kind) ?? null;
+  }
+  protected resultText(a: Activity): string {
+    return a.evidence ?? (a.gaps === undefined ? '–' : `${a.gaps} ${this.t().smProposals}`);
+  }
 
   protected readonly solutionColumns = computed((): TableColumn[] => {
     const t = this.t();
     return [
-      { id: 'kind', label: t.smProcedure },
-      { id: 'help', label: t.smLooksFor },
-      { id: 'last', label: t.smLastRun },
-      { id: 'result', label: t.smResult },
-      { id: 'next', label: t.smNextDue },
+      { id: 'kind', label: t.smProcedure, hint: t.smCheckHint },
+      { id: 'state', label: t.smLastRun, hint: t.smStateHint },
+      { id: 'result', label: t.smResult, hint: t.smResultHint },
     ];
   });
 
-  /** The index's solution row, and suitable models as not served until the index serves them. */
-  protected readonly solutionRows = computed((): TableRow[] => {
-    const t = this.t();
-    const v = this.view();
-    const served = v?.state === 'ready' ? (v.solution ?? []) : [];
-    const rows = served.map((a) => ({
+  /** F-166-T16: one row per check with the Projects table's mark; a check not served yet reads ? and says so. */
+  protected readonly solutionRows = computed((): TableRow[] =>
+    this.checks().map((a) => ({
       id: a.kind,
       cells: {
         kind: this.kindName(a.kind),
-        help: this.kindHelp(a.kind),
-        last: this.stateText(a.state, a.last),
-        result: a.evidence ?? (a.gaps === undefined ? '–' : `${a.gaps} ${t.smProposals}`),
-        next: a.next ?? '–',
-      },
-    }));
-    if (served.some((a) => a.kind === 'suitable-models')) return rows;
-    return [
-      ...rows,
-      {
-        id: 'suitable-models',
-        cells: {
-          kind: this.kindName('suitable-models'),
-          help: this.kindHelp('suitable-models'),
-          last: t.smNotServed,
-          result: '–',
-          next: '–',
+        state: {
+          kind: 'mark',
+          state: a.served ? SummaryPanel.mark(a.state) : 'unknown',
+          label: a.served ? this.stateText(a.state, a.last) : this.t().smNotServed,
         },
+        result: a.served ? this.resultText(a) : '–',
       },
-    ];
-  });
+      expandable: true,
+    })),
+  );
 
   protected readonly rows = computed(() => {
     const v = this.view();
@@ -1015,19 +1319,21 @@ export class SummaryPanel {
     return v.gaps
       .filter((g) => !this.declined().has(g.key))
       .map((g) => {
-        // The project the proposal is about: the repository its place names first ("beta:F-002", "beta .harness.json").
-        const project = /^[a-z][a-z0-9-]{0,39}/.exec(g.where)?.[0] ?? '';
-        const repo = this.repos().find((r) => r.id === project);
+        const proj = gapProject(g, this.repos());
+        const missing = g.proposal
+          .replace(/^[a-z][a-z0-9-]{0,39}:\s*/, '')
+          .replaceAll('|', '/')
+          .slice(0, 120);
+        const recordRef = gapRecordRef(g, proj.id);
         return {
           ...g,
-          project,
-          projectMark: repo?.emoji || project,
-          projectName: repo?.label ?? project,
-          // What is missing, in words: the proposal without the owning project it names first.
-          missing: g.proposal
-            .replace(/^[a-z][a-z0-9-]{0,39}:\s*/, '')
-            .replaceAll('|', '/')
-            .slice(0, 120),
+          project: proj.id,
+          projectEmoji: proj.emoji,
+          projectName: proj.label,
+          missing,
+          missingParts: gapRecordParts(missing, proj.id),
+          evidenceParts: gapRecordParts(g.evidence, proj.id),
+          recordRef,
           url: this.nodes().find((n) => n.id === g.where)?.source.url ?? null,
           ownerName: named(g.owner),
         };
@@ -1045,11 +1351,120 @@ export class SummaryPanel {
   protected readonly shownGaps = computed(() =>
     this.gapRows().filter((g) => !this.gapFilter() || g.project === this.gapFilter()),
   );
+  /** F-166-T20: the Gap review on Bricks' bx-data-table; IDs, Explain's answer and Decline's reason in the row panel. */
+  protected readonly gapColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'project', label: t.smGapProject, sortable: true },
+      { id: 'missing', label: t.smGapMissing },
+      { id: 'evidence', label: t.smGapEvidence },
+      { id: 'fix', label: t.smGapFix },
+      { id: 'decision', label: t.smGapDecision },
+    ];
+  });
+  protected readonly gapTableRows = computed((): TableRow[] => {
+    const t = this.t();
+    return this.shownGaps().map((g) => {
+      const said = this.gapSaid().get(g.key);
+      const actions = [
+        ...(g.recordRef ? [{ id: 'explain', label: t.wgExplain }] : []),
+        ...(g.owner && g.missing ? [{ id: 'accept', label: t.smAccept }] : []),
+        { id: 'decline', label: t.smDecline },
+      ];
+      return {
+        id: g.key,
+        expandable: true,
+        cells: {
+          project: `${g.projectEmoji ? g.projectEmoji + ' ' : ''}${g.projectName}`,
+          missing: `${g.kind} · ${g.missing}`,
+          evidence: g.url ? { kind: 'link', label: g.evidence, href: g.url, external: true } : g.evidence,
+          fix: g.ownerName ?? '–',
+          decision: g.pr
+            ? { kind: 'link', label: this.prLabel(g.pr), href: g.pr, external: true }
+            : (said ?? { kind: 'actions', actions }),
+        },
+      };
+    });
+  });
+  protected readonly gapPanel = signal<{ rowId: string; columnId: string | null } | null>(null);
+  protected gapOf(key: string) {
+    return this.shownGaps().find((g) => g.key === key) ?? null;
+  }
+  protected onGapAction(e: TableCellActionEvent): void {
+    const g = this.gapOf(e.rowId);
+    if (!g) return;
+    if (e.actionId === 'accept') {
+      void this.accept(g);
+      return;
+    }
+    this.gapPanel.set({ rowId: g.key, columnId: null });
+    if (e.actionId === 'explain') void this.explainGap(g);
+    else if (e.actionId === 'decline') this.startDecline(g.key);
+  }
   /** F-166-T17: what Accept said per proposal, and the proposals declined on this page. */
   protected readonly gapSaid = signal(new Map<string, string>());
+  protected readonly gapExplains = signal(new Map<string, { state: string; text: string }>());
   private readonly declined = signal(new Set<string>());
   protected readonly declining = signal('');
   protected readonly declineReason = signal('');
+  /** Opens a Gap row's record in the Workshop task panel when the graph has a step for it, else in the Summary dialog. */
+  protected async openGapRecord(ref: string): Promise<void> {
+    const node = this.nodes().find((n) => n.id === ref || `${n.repo}:${n.parent}` === ref);
+    if (node) {
+      this.openStep.emit(node.id);
+      return;
+    }
+    const repo = ref.slice(0, ref.indexOf(':'));
+    this.shown.set({ repo, file: ref, last: null, html: '', note: this.t().wgLoading });
+    try {
+      const r = (await this.session.request(`live-index/record?${new URLSearchParams({ ref }).toString()}`)) as
+        { state: 'ready'; html: string } | { state: 'missing'; reason: string };
+      if (this.shown()?.file !== ref) return;
+      this.shown.set(
+        r.state === 'ready'
+          ? { repo, file: ref, last: null, html: r.html, note: '' }
+          : { repo, file: ref, last: null, html: '', note: r.reason },
+      );
+    } catch (e) {
+      if (this.shown()?.file === ref)
+        this.shown.set({
+          repo,
+          file: ref,
+          last: null,
+          html: '',
+          note: e instanceof Error ? e.message : this.t().liFailed,
+        });
+    }
+  }
+  /** Asks the local model why a Gap review record has no open step / this gap and what comes next. */
+  protected async explainGap(g: {
+    key: string;
+    recordRef: string | null;
+    kind: string;
+    evidence: string;
+  }): Promise<void> {
+    if (!g.recordRef) return;
+    const t = this.t();
+    this.gapExplains.update((m) => new Map(m).set(g.key, { state: t.wgExplaining, text: '' }));
+    try {
+      const r = (await this.session.request('live-index/gap-explain', {
+        method: 'POST',
+        body: JSON.stringify({
+          ref: g.recordRef,
+          kind: g.kind,
+          evidence: g.evidence,
+          language: this.language.lang(),
+        }),
+      })) as { state: 'ready'; text: string } | { state: 'failed'; reason: string };
+      this.gapExplains.update((m) =>
+        new Map(m).set(g.key, r.state === 'ready' ? { state: '', text: r.text } : { state: r.reason, text: '' }),
+      );
+    } catch (e) {
+      this.gapExplains.update((m) =>
+        new Map(m).set(g.key, { state: e instanceof Error ? e.message : t.wgExplainFailed, text: '' }),
+      );
+    }
+  }
   protected startDecline(key: string): void {
     this.declineReason.set('');
     this.declining.set(key);

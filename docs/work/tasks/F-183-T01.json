@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "F-183-T01",
+  "parent": "F-183",
+  "title": "Add nerv tools regrant, dot form in tools grant, exact error command, and dashboard Grant again button",
+  "goal": "Regrant changed MCP tool descriptions in one CLI command or one dashboard click, and accept dot form in tools grant",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-06: `nerv tools regrant` grants again only the tools whose description changed since their grant, keeping the same effect and EVA, and prints one line each",
+    "Changed-description errors print the exact command to paste (`nerv tools grant coordinator/search --effect read --eva 00`) and `tools grant` / `tools revoke` accept the dot form (`coordinator.search`) as well as `coordinator/search`",
+    "Dashboard shows a 'Grant again' button beside 'changed since it was granted' errors (Workshop live-index/summary errors and Tools panel suspended cards), wired to `POST /api/tools/regrant`",
+    "Unit tests cover parseServerTool, formatChangedGrantError, regrantChangedTools, CLI grant dot form, CLI regrant, and POST /api/tools/regrant"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/tools-regrant.ts",
+    "src/cli-commands.ts",
+    "src/cli-help.ts",
+    "src/tools-process.ts",
+    "src/runtime-tools.ts",
+    "src/runtime.ts",
+    "src/server.ts",
+    "web/src/i18n.ts",
+    "web/src/live-index-card.ts",
+    "web/src/summary-panel.ts",
+    "web/public/dashboard/live.js",
+    "test/**",
+    "docs/work/records/F-183.md"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "cli",
+    "mcp"
+  ],
+  "privacy": "Invented MCP tools and throwaway NERV_HOME only; no owner config or tokens.",
+  "validation": [
+    "npm run check:fast",
+    "npm run check:conventions",
+    "npm run build",
+    "npm test"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06 at agent speed. Closed 2026-12-07.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "mcp-and-tools"
+  ],
+  "prs": [
+    {
+      "pr": 1211,
+      "note": "implemented"
+    },
+    {
+      "pr": 1233,
+      "note": "closed"
+    }
+  ]
+}

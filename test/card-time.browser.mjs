@@ -12,9 +12,11 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
-const AXE = axeRun('nerv-live-index-card');
+// B-221: on Linux axe cannot read the background behind a critical card's slack text (the time line overlaps it);
+// textContrast measures the card's text instead.
+const AXE = axeRun('nerv-live-index-card', { '.wg-node-time': 'measured with textContrast below' });
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -118,6 +120,11 @@ for (const [language, words] of /** @type {const} */ ([
             );
             await evaluate(AXE_SOURCE);
             assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe in ${theme}`);
+            assert.deepEqual(
+              await evaluate(textContrast('nerv-live-index-card .wg-node')),
+              [],
+              `card text contrast in ${theme}`,
+            );
           }
           assert.deepEqual(errors, [], 'no page errors');
         });

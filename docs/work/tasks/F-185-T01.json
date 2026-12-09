@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-185-T01",
+  "parent": "F-185",
+  "title": "Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP)",
+  "goal": "Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP)",
+  "status": "planned",
+  "acceptance": [
+    "Each step's own check; F-185-T07 retires ~/nerv-nights queue files once agents read their batch from NERV"
+  ],
+  "dependsOn": [
+    "F-164-T12"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1258
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -2,10 +2,18 @@
  * F-164-T69, F-164-T42: which of the Workshop's side column sections are open, kept on this device. Now and Areas
  * start open; Done, Runway and Arrange start folded.
  */
-export type SideSection = 'now' | 'done' | 'areas' | 'runway' | 'arrange';
+export type SideSection = 'now' | 'done' | 'areas' | 'finishedAreas' | 'runway' | 'arrange' | 'turnNow';
 
 const KEY = 'nerv.workshop.sections';
-const DEFAULTS: Record<SideSection, boolean> = { now: true, done: false, areas: true, runway: false, arrange: false };
+const DEFAULTS: Record<SideSection, boolean> = {
+  now: true,
+  done: false,
+  areas: true,
+  finishedAreas: false,
+  runway: false,
+  arrange: false,
+  turnNow: true,
+};
 
 function stored(): Partial<Record<SideSection, unknown>> {
   try {

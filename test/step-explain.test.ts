@@ -4,7 +4,7 @@
 // and the join through HTTP. Neutral invented data.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ExplainCache, explainPrompt, explainStep, type ExplainSources } from '../src/step-explain.ts';
+import { ExplainCache, explainGap, explainPrompt, explainStep, type ExplainSources } from '../src/step-explain.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
@@ -133,7 +133,10 @@ describe('F-169-T06 the join: POST /api/live-index/explain', () => {
   it('answers through the store, and refuses a bad body', async () => {
     const store = new Store(':memory:', undefined, {});
     const cache = new ExplainCache();
-    Object.assign(store, { explainStep: (input: unknown) => explainStep(sources(), input, cache) });
+    Object.assign(store, {
+      explainStep: (input: unknown) => explainStep(sources(), input, cache),
+      explainGap: (input: unknown) => explainGap(sources(), input, cache),
+    });
     const token = 'x'.repeat(32);
     const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
@@ -153,6 +156,28 @@ describe('F-169-T06 the join: POST /api/live-index/explain', () => {
         cached: false,
       });
       assert.equal((await post({ ref: 'alpha:F-001', language: 'en' })).status, 400);
+      const gapRes = await fetch(origin + '/api/live-index/gap-explain', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ref: 'alpha:F-001',
+          kind: 'No next step',
+          evidence: 'F-001 has no open step',
+          language: 'en',
+        }),
+      });
+      assert.equal(gapRes.status, 200);
+      assert.deepEqual(await gapRes.json(), {
+        state: 'ready',
+        text: 'It asks you to pick a colour.',
+        cached: false,
+      });
+      const badGap = await fetch(origin + '/api/live-index/gap-explain', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        body: JSON.stringify({ ref: 'bad', kind: 'No next step', evidence: 'x', language: 'en' }),
+      });
+      assert.equal(badGap.status, 400);
     } finally {
       await new Promise<void>((done) => {
         server.close(() => done());

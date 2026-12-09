@@ -10,6 +10,7 @@ import {
 } from '../../src/live-index.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
+import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { underDialog } from './summary-panel.ts';
@@ -80,7 +81,11 @@ export interface SearchFound {
           } @else if (!v.hits.length) {
             {{ t().liSearchNone }}
           } @else {
-            {{ t().liSearchFound.replace('{n}', '' + v.hits.length) }}
+            {{
+              shownCount() !== null && shownCount()! > v.hits.length
+                ? t().liSearchFoundExpanded.replace('{n}', '' + v.hits.length).replace('{m}', '' + shownCount())
+                : t().liSearchFound.replace('{n}', '' + v.hits.length)
+            }}
             @if (v.truncated) {
               {{ t().liSearchMore }}
             }
@@ -230,6 +235,7 @@ export class LiveIndexSearch {
   readonly found = output<SearchFound | null>();
   /** F-169-T07: the projects a new record can go to, from the graph the card read. */
   readonly repos = input<readonly RepoName[]>([]);
+  readonly shownCount = input<number | null>(null);
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
@@ -523,6 +529,7 @@ export class LiveIndexSearchOutside {
   readonly query = input('');
   /** The projects' icons and names, and the areas' titles, from the graph the card read. */
   readonly repos = input<readonly RepoName[]>([]);
+  readonly shownCount = input<number | null>(null);
   readonly areas = input<readonly WorkshopArea[]>([]);
 
   protected readonly t = inject(Language).t;
@@ -568,13 +575,6 @@ export class LiveIndexSearchOutside {
   }
 
   protected stateWord(state: NonNullable<SearchHit['state']>): string {
-    const t = this.t();
-    return {
-      ready: t.liSearchReady,
-      'to verify': t.liSearchToVerify,
-      waiting: t.liSearchWaiting,
-      blocked: t.liSearchBlocked,
-      done: t.liSearchDone,
-    }[state];
+    return stepStateWord(state, stepStateWords(this.t()));
   }
 }

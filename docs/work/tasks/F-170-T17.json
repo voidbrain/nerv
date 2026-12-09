@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "F-170-T17",
+  "parent": "F-170",
+  "title": "Your turn and the calendar: one list of your steps, each with its session",
+  "goal": "Your turn and the calendar show the same steps: each Your turn row names its session, and keeping or moving it in either place updates both",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-07: \"should be connected with your turn?\" (about the sessions and Not scheduled)",
+    "Your turn (Now, Waiting, Blocked) and the calendar's sessions read one list: your steps from the work graph, with the session the forecast proposes or you kept",
+    "Each Your turn row shows its session (\"Tue 19:00\", or Not scheduled) with Keep and a day pick; Not scheduled in the Timeline is the same rows",
+    "Keeping or moving a session in either place updates the other at once; kept sessions move to the service's store with F-170-T10, so the phone sees them too",
+    "Browser test across both: keep in Your turn, see it on the calendar, move it on the calendar, see it in Your turn; en and it",
+    "2026-12-08, implemented: one list, ownerSessions in src/forecast.ts (each owner step with its session day and whether it is kept), read by Your turn and by the Timeline's calendar and Not scheduled; the saved settings moved from the Timeline into a shared ForecastStore (web/src/forecast-store.ts, still this device's localStorage), so keeping or moving a session in either place shows in the other at once; each Your turn card shows Session or Not scheduled · proposed, the day and 19:00, Keep while proposed, and a day pick. Tests: test/forecast.test.ts (ownerSessions, forecastSettings; committed failing first) and test/workshop-turn-sessions.browser.mjs (keep in Your turn, see it on the calendar, move it on the calendar, see it in Your turn, pick a day; en and it; axe on Your turn). Not done here: the service's store (F-170-T10)"
+  ],
+  "dependsOn": [
+    "F-170-T14"
+  ],
+  "resources": [
+    "web/src/timeline-view.ts",
+    "src/forecast.ts",
+    "web/src/i18n.ts",
+    "test/forecast.test.ts",
+    "test/workshop-timeline.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-170.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1226
+    },
+    {
+      "pr": 1277
+    }
+  ]
+}

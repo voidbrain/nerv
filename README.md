@@ -49,4 +49,4 @@ Verification: `npm test`, `npm run typecheck`, `npm run test:headless`, `npm run
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md), [area notes](docs/agents/areas.md), [backlog rules](docs/BACKLOG-RULES.md), and [verification mapping](docs/verification.md). Author backlog changes in `docs/work/records/` and `docs/work/tasks/`, then run `npm run work:build` and `npm run check:fast` before pushing.
+Read [AGENTS.md](AGENTS.md), [area notes](docs/agents/areas.md), [backlog rules](docs/BACKLOG-RULES.md), [periodic procedures](docs/periodic-procedures.md) (including [Suitable models review](docs/agents/models-review.md)), and [verification mapping](docs/verification.md). Author backlog changes in `docs/work/records/` and `docs/work/tasks/`, then run `npm run work:build` and `npm run check:fast` before pushing.

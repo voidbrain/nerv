@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+// F-129-T01: check:overlap (owner 2026-12-07 chose "show neighbours"). Each open step added or reworded since the base
+// (origin/main, or --base REF; --all: every open step) is compared with every open step by the words of its title, goal
+// and acceptance (stop words removed, TF-IDF cosine). Its 3 nearest open steps are shown to read; it fails only on a
+// near-copy (at or above overlap.threshold in .harness.json, default 0.6) that no `relates` note settles, and on a step
+// that `supersedes` one still open. Measured on a real backlog, a duplicate written in other words ranked 1st to 3rd
+// among its step's neighbours while scoring below the look-alikes a fixed threshold would flag. new.mjs shows the same
+// neighbours when it writes a step (F-129-T02).
+// Across repositories the solution coordinator's cross-project audit looks (docs/backlog/review.md, "Overlapping plans").
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+export const NEIGHBOURS = 3;
+const CLOSED = ['verified', 'closed'];
+const STOP = new Set(
+  (
+    'the and for with that this from into onto over each every one its it is are was were be been not no nor but or ' +
+    'a an of to in on at by as so if then than when what which who whom how why all any both more most some such own ' +
+    'same other only can will just should now step steps also per via out up their there they them these those has ' +
+    'have had does did done use uses used new owner agent'
+  ).split(' '),
+);
+const words = (s) =>
+  s
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w))
+    .map((w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+export const stepText = (s) => [s.title, s.goal, ...(Array.isArray(s.acceptance) ? s.acceptance : [])].join(' ');
+
+/** The project's settings and every step in its tasks folder. */
+export function load(root) {
+  const at = (p) => new URL(p, root);
+  const harness = existsSync(at('.harness.json')) ? JSON.parse(readFileSync(at('.harness.json'), 'utf8')) : {};
+  const tasksDir = String(harness.workItems?.tasks ?? 'docs/work/tasks').replace(/\/+$/, '');
+  const given = harness.overlap?.threshold;
+  const dir = at(`${tasksDir}/`);
+  const skipped = [];
+  const steps = [];
+  if (existsSync(dir))
+    for (const f of readdirSync(dir).filter((f) => /^[BF]-\d{3}-T\d{2}\.json$/.test(f)))
+      try {
+        steps.push(JSON.parse(readFileSync(new URL(f, dir), 'utf8')));
+      } catch {
+        skipped.push(f); // check:work reports it
+      }
+  return { tasksDir, steps, skipped, threshold: typeof given === 'number' && given > 0 && given <= 1 ? given : 0.6 };
+}
+
+/**
+ * The open steps nearest each of `subjects` (steps, open or about to be written), most alike first, leaving out pairs a
+ * relates note settles and steps written from one template about different subjects.
+ */
+export function neighbours(steps, subjects) {
+  const open = steps.filter((s) => !CLOSED.includes(s.status));
+  const pool = [...open, ...subjects.filter((s) => !open.some((o) => o.id === s.id))];
+  // TF-IDF vectors, normalised: a word every step uses weighs little, a rare shared word much.
+  const docs = new Map(pool.map((s) => [s.id, words(stepText(s))]));
+  const df = new Map();
+  for (const d of docs.values()) for (const w of new Set(d)) df.set(w, (df.get(w) ?? 0) + 1);
+  const vectors = new Map();
+  for (const [id, d] of docs) {
+    const tf = new Map();
+    for (const w of d) tf.set(w, (tf.get(w) ?? 0) + 1);
+    const v = new Map([...tf].map(([w, n]) => [w, (1 + Math.log(n)) * Math.log((pool.length + 1) / df.get(w))]));
+    const norm = Math.hypot(...v.values()) || 1;
+    for (const [w, x] of v) v.set(w, x / norm);
+    vectors.set(id, v);
+  }
+  const similarity = (a, b) => {
+    let sum = 0;
+    for (const [w, x] of vectors.get(a)) sum += x * (vectors.get(b).get(w) ?? 0);
+    return sum;
+  };
+  // Steps written from one template name different subjects ("Record the evidence of F-007-T05" and "... of
+  // F-012-T05"): when both name other records, steps or PRs and share none, they are about different things.
+  const refs = (s) => {
+    const own = new Set([s.id, s.parent]);
+    return new Set((stepText(s).match(/\b[BF]-\d{3}(?:-T\d{2})?\b|#\d+/g) ?? []).filter((r) => !own.has(r)));
+  };
+  const differentSubjects = (a, b) => {
+    const [x, y] = [refs(a), refs(b)];
+    return x.size > 0 && y.size > 0 && ![...x].some((r) => y.has(r));
+  };
+  const settled = (a, b) =>
+    (a.relates ?? []).some((r) => r.step === b.id) || (b.relates ?? []).some((r) => r.step === a.id);
+  return new Map(
+    subjects.map((a) => [
+      a.id,
+      open
+        .filter((b) => b.id !== a.id && !settled(a, b) && !differentSubjects(a, b))
+        .map((b) => ({ step: b, score: similarity(a.id, b.id) }))
+        .filter(({ score }) => score > 0)
+        .sort((x, y) => y.score - x.score || x.step.id.localeCompare(y.step.id)),
+    ]),
+  );
+}
+
+/** Steps added or reworded (title, goal or acceptance) since `base`; null when the base cannot be read. */
+function changedSince(root, base, tasksDir, byId) {
+  const cwd = fileURLToPath(root);
+  const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  let out;
+  try {
+    out = git('diff', '--name-only', `${base}...HEAD`, '--', tasksDir);
+  } catch {
+    return null;
+  }
+  const before = (id) => {
+    try {
+      return stepText(JSON.parse(git('show', `${base}:${tasksDir}/${id}.json`)));
+    } catch {
+      return null;
+    }
+  };
+  return new Set(
+    out
+      .split('\n')
+      .map((p) => /([BF]-\d{3}-T\d{2})\.json$/.exec(p)?.[1])
+      .filter((id) => id && byId.has(id) && before(id) !== stepText(byId.get(id))),
+  );
+}
+
+export function check(root, { all = false, base = 'origin/main' } = {}) {
+  const { tasksDir, steps, skipped, threshold } = load(root);
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  const open = steps.filter((s) => !CLOSED.includes(s.status));
+  const lines = [],
+    findings = [];
+  for (const f of skipped) lines.push(`check:overlap: ${f} is not valid JSON; skipped (check:work reports it).`);
+  let changed = null;
+  if (!all) {
+    changed = changedSince(root, base, tasksDir, byId);
+    // Without the base this branch's steps cannot be told from the backlog's: warn and pass, never fail every PR.
+    if (!changed)
+      return {
+        ok: true,
+        lines: [
+          ...lines,
+          `check:overlap: ${base} is not readable here: fetch it (CI: fetch-depth 0) to check this branch's steps, or run --all.`,
+        ],
+      };
+  }
+  const NOTE = '({ "step": "...", "kind": "overlaps" | "supersedes" | "contradicts" | "distinct", "why": "..." })';
+  const subjects = open.filter((s) => !changed || changed.has(s.id));
+  const near = neighbours(steps, subjects);
+  const reported = new Set();
+  for (const a of subjects) {
+    const list = near.get(a.id);
+    if (changed && list.length) {
+      lines.push(`check:overlap: ${a.id} "${a.title}": its nearest open steps; read them before going on:`);
+      for (const { step: b, score } of list.slice(0, NEIGHBOURS))
+        lines.push(`  ${b.id}  ${score.toFixed(2)}  ${b.title}`);
+    }
+    for (const { step: b, score } of list) {
+      const key = [a.id, b.id].sort().join(' and ');
+      if (score < threshold || reported.has(key)) continue;
+      reported.add(key);
+      findings.push(`${key} look alike (${score.toFixed(2)}): merge them, or add to either a relates note ${NOTE}.`);
+    }
+  }
+  for (const s of steps)
+    for (const r of s.relates ?? []) {
+      const other = byId.get(r.step);
+      if (r.kind !== 'supersedes' || !other || CLOSED.includes(other.status)) continue;
+      if (changed && !changed.has(s.id) && !changed.has(other.id)) continue;
+      findings.push(`${s.id} supersedes ${other.id}, still open: close it or rewrite it in the same change.`);
+    }
+  for (const f of findings) lines.push(`check:overlap: ${f}`);
+  if (!findings.length)
+    lines.push(
+      `check:overlap: no unsettled near-copies among ${open.length} open step(s) (threshold ${threshold}${changed ? `, ${changed.size} added or reworded since ${base}` : ''}).`,
+    );
+  return { ok: !findings.length, lines };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--base');
+  const r = check(new URL('../', import.meta.url), {
+    all: args.includes('--all'),
+    base: at >= 0 ? args[at + 1] : 'origin/main',
+  });
+  for (const l of r.lines) console.log(l);
+  process.exit(r.ok ? 0 : 1);
+}

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-258-T01",
+  "parent": "B-258",
+  "title": "A late views read never undoes a Workshop view change made meanwhile",
+  "goal": "Show done and Expand all stay as the owner set them when they click before the first read returns",
+  "status": "implemented",
+  "acceptance": [
+    "A test that fails first: test/work-graph.browser.mjs sends the first views read at once and answers it after the Show done click; the done card disappeared (3 cards, not 4)",
+    "The component keeps the changes made since the read was asked on top of what it answers",
+    "work-graph.browser.mjs passes its B-221 \"cards drawn\" assertion on CI without reruns"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/work-graph.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 1242
+    }
+  ]
+}

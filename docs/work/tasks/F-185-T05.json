@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-185-T05",
+  "parent": "F-185",
+  "title": "Each batch ends with a closing sweep and a short report; the next batch is generated at once",
+  "goal": "Each batch ends with a closing sweep and a short report; the next batch is generated at once",
+  "status": "planned",
+  "acceptance": [
+    "NERV adds the closing sweep step itself: an implemented step closes when its acceptance is automated and its PR merged on green CI (PR and run as evidence, test not flaky); a live, visual or owner check stays To verify with the reason; the report lists what landed, failed and waits on the owner and the next batch's list; the next batch starts in a fresh agent context with a short brief"
+  ],
+  "dependsOn": [
+    "F-185-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1258
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
