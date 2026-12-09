@@ -9544,7 +9544,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-09: NERV#1327 merged on green CI (validate run 48229077530, merge edb06fee): condition waits for Instrumentality idle mode and the headless TLS test; the S² ask has the Windows budget.
+💻 **→ Human action required: No**<br />Closed 2026-12-09: NERV#1327 merged on green CI (validate run 48229077530, merge edb06fee); closed in the Queue B closing sweep, [#1348](https://github.com/voidbrain/nerv/pull/1348): condition waits for Instrumentality idle mode and the headless TLS test; the S² ask has the Windows budget.
 
 | | |
 |---|---|
