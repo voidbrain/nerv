@@ -4,7 +4,7 @@
   "parent": "B-162",
   "title": "Failing tests: logs never rotate; a low disk gives no notice",
   "goal": "Committed tests fail on main for log growth past the limit and for a snapshot attempted below the free-space threshold",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Both tests committed before the fix and failing on main"
   ],

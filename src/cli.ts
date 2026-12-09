@@ -95,7 +95,7 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { service } from './service.ts';
+import { rotateServiceLogs, service } from './service.ts';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
 import { serviceMove } from './install-move-cli.ts';
@@ -671,6 +671,16 @@ try {
         }, sentBefore);
         runtime.startWatch();
         runtime.startRouteLog();
+        // B-162-T02: the service logs rotate in place past LOG_MAX_BYTES: at start and every hour.
+        const rotate = () => {
+          try {
+            rotateServiceLogs(home);
+          } catch (error) {
+            console.error(`Log rotation: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        };
+        rotate();
+        setInterval(rotate, 3_600_000).unref();
         // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers.
         startSnapshots(
           home,

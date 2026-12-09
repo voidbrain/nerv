@@ -4,7 +4,7 @@
   "parent": "B-162",
   "title": "Rotate service.log and service-error.log",
   "goal": "Each log is rotated at a size limit, keeping a few files, without losing lines launchd still writes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-162-T01 log test passes unchanged",
     "Works with launchd holding the file open (copy and truncate, or reopen)"
