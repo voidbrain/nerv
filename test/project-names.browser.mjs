@@ -98,8 +98,8 @@ test('Workshop views name projects by their display names', { timeout: 180000 },
       await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
       // The Order tab.
       await evaluate(`document.querySelector('[data-testid="li-tab-order"]').click()`);
-      await until(`document.querySelectorAll('nerv-sortable-list .label').length === 3`, 10000);
-      assert.deepEqual(await evaluate(texts('nerv-sortable-list .label')), [
+      await until(`document.querySelectorAll('bx-sortable-list .label').length === 3`, 10000);
+      assert.deepEqual(await evaluate(texts('bx-sortable-list .label')), [
         'NERV:F-001',
         'FPVBuddy:F-002',
         'zeta:F-003',
