@@ -93,6 +93,20 @@ test('F-170-T02: two queues run side by side; a step waits for its prerequisite 
   assert.equal(by['alpha:C']!.start, by['alpha:B']!.end, 'C starts when B lands');
 });
 
+test('B-282: a step never starts before its blocker, even one placed after it', () => {
+  // A comes first in the committed order but waits on B; C is placed between them and waits on nothing.
+  const nodes = [
+    node('A', { placement: 1, dependsOn: ['alpha:B'] }),
+    node('C', { placement: 2 }),
+    node('B', { placement: 3 }),
+  ];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:B']!.start, now, 'the blocker takes the place of what waits on it');
+  assert.equal(by['alpha:A']!.start, by['alpha:B']!.end, 'A starts when B lands');
+  assert.equal(by['alpha:C']!.start, by['alpha:A']!.end, 'the rest keeps its order');
+});
+
 test("F-170-T02: the owner's steps go into 30-minute evening sessions; a step with no estimate makes what follows 'at least'", () => {
   const nodes = [
     node('O1', { placement: 1, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
