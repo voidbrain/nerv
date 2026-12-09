@@ -21,6 +21,7 @@ import { WINDOWS_TASK, windowsLauncher } from './service.ts';
 import { lifecycleRecovery } from './node-lifecycle.ts';
 
 import {
+  agentJobsRunning,
   area,
   blockers,
   command,
@@ -337,9 +338,16 @@ export async function applyService(
         }
         exclusive(defPath, expectedDefinition(host.context, hostKind(host)));
       });
+    // B-270-T01: a coding-agent job started after acceptance refuses the stop before anything is stopped: on Linux,
+    // systemd ends the unit's whole cgroup, detached job trees included, and on macOS the job would lose its runner.
+    let jobsRunning: string[] = [];
     if (p.action === 'stop')
       await step('stop', async () => {
         const current = await inspectOwned(p.before.registration === 'owned');
+        if (current.agentJobs?.length) {
+          jobsRunning = current.agentJobs;
+          return;
+        }
         // B-270-T01: the service's own processes are those in the group its manager's pid leads, read before the
         // stop; Windows has no process groups, so there nothing is signalled and the stop only waits.
         const identity = host.identity ?? processIdentity,
@@ -356,6 +364,17 @@ export async function applyService(
         const left = await settleDescendants(recorded, identity, own);
         if (left.length) throw Error(`A selected descendant remains alive (pid ${left.join(', ')}).`);
       });
+    // A refusal found in the step is a determinate end: nothing was stopped, so the claim is released.
+    if (jobsRunning.length) {
+      journalTransaction(db, () => {
+        owns();
+        receipt!.state = 'refused';
+        receipt!.recovery = [agentJobsRunning(jobsRunning)];
+        save();
+        db!.prepare('DELETE FROM resource WHERE id=1 AND fence=? AND nonce=?').run(receipt!.fence, receipt!.nonce);
+      });
+      return receipt!;
+    }
     if (p.action === 'uninstall')
       await step('remove-definition', async () => {
         const current = await inspectOwned(false);

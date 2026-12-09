@@ -335,6 +335,15 @@ async function stopService(
       ...(stored ? { receipt: stored } : {}),
     };
   }
+  // B-270-T01: a stop refused in its step (a coding-agent job started after acceptance) stopped nothing.
+  if (receipt.state === 'refused')
+    return {
+      outcome: 'refused',
+      planDigest: plan.digest,
+      receipt,
+      reasons: receipt.recovery?.length ? receipt.recovery : ['The stop was refused.'],
+      recovery: ['The service was not stopped and keeps running; run nerv update again.'],
+    };
   if (receipt.state !== 'completed')
     return {
       outcome: 'uncertain',

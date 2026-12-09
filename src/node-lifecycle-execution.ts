@@ -270,6 +270,9 @@ export function liveDatabase(path: string, readOnly = true): DatabaseSync {
  * B-270-T01: the coding-agent (EVA) jobs still running, by id. An update never stops running agent work (owner
  * 2026-12-09, "Wait for the jobs"), so a stop, update or uninstall is refused while any is listed.
  */
+/** The refusal while coding-agent jobs run: at plan time and again in the stop step, just before unregistering. */
+export const agentJobsRunning = (ids: string[]): string =>
+  `Coding-agent (EVA) jobs are running: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
 export function runningAgentJobs(db: DatabaseSync): string[] {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get()) return [];
   return (
@@ -391,10 +394,7 @@ export function blockers(action: Action, o: ServiceObservation, next?: string): 
   if (!o.clean) out.push('The source checkout must be clean.');
   if (o.legacy) out.push('Legacy service ownership requires a separate review.');
   if (o.pending) out.push('Reconcile pending or uncertain work first.');
-  if (o.agentJobs?.length && ['stop', 'update', 'uninstall'].includes(action))
-    out.push(
-      `Coding-agent (EVA) jobs are running: ${o.agentJobs.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`,
-    );
+  if (o.agentJobs?.length && ['stop', 'update', 'uninstall'].includes(action)) out.push(agentJobsRunning(o.agentJobs));
   if (!o.built && action !== 'uninstall') out.push('Build the selected source first.');
   if (o.definition === 'foreign' || o.registration === 'foreign') out.push(OWNERSHIP_UNKNOWN);
   else if (o.runtime === 'unknown')
