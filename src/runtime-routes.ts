@@ -15,6 +15,7 @@ import {
 } from './model-setup.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { McpHealth } from './runtime-tools.ts';
+import { FAILURES_FILE, failingReasons } from './failure-tracker.ts';
 import { degradedReasons, type RouteHealth } from './route-health.ts';
 import type { Method } from './rpc.ts';
 import type { RuntimeInstrumentality } from './runtime-instrumentality.ts';
@@ -146,11 +147,24 @@ export class RuntimeRoutes {
         ...s.degraded,
         ...this.host.remoteEndpointDegraded(),
         ...mcp.flatMap((m) => ('error' in m ? [`MCP server ${m.server}: ${m.error}`] : [])),
+        ...this.failing(),
       ],
       mcp,
       localModels: await this.localModels(),
       agentLoop: 'not implemented',
     };
+  }
+
+  /** B-161-T03: each repeat-failure class failing now (backup, push, update check), with its first failure time. */
+  private failing(): string[] {
+    if (!this.host.home) return [];
+    let timeZone: string | undefined;
+    try {
+      timeZone = readConfig(this.host.home).timeZone;
+    } catch {
+      timeZone = undefined;
+    }
+    return failingReasons(join(this.host.home, FAILURES_FILE), timeZone);
   }
 
   /** F-037: the models this base can use on its local route (Ollama's list), for doctor; unknown without a data home. */

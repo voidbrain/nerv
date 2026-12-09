@@ -4,10 +4,11 @@
   "parent": "F-172",
   "title": "Red team: probe the local listeners and the Kaji link",
   "goal": "Each listener refuses what it must refuse",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A scripted probe against a test instance: foreign Host and Origin, oversized bodies, unsigned and replayed Kaji messages, a non-enrolled peer; every refusal asserted in a test",
-    "Findings become B- records; nothing probes the live service without the owner"
+    "Findings become B- records; nothing probes the live service without the owner",
+    "2026-12-09 (queue B batch 7): implemented: test/red-team-listeners.test.ts probes a test API listener (foreign Origin without the token: 401; text/plain POSTs to the unauthenticated exchanges: 415; a guessed code with a foreign Host: 401, no token; a 1 MB body: refused) and a test Kaji listener (signed heartbeat heard; replayed, unsigned, signed by a key nobody enrolled as an enrolled or a new base, tampered and 4 MB messages refused). One gap, not asserted: the API listener serves any Host header, so a DNS-rebinding page reaches the unauthenticated routes: B-287 (P2, design review before its fix). No behaviour changed; the live service was not probed"
   ],
   "dependsOn": [
     "F-172-T01"
@@ -41,5 +42,11 @@
   },
   "areas": [
     "security"
+  ],
+  "prs": [
+    {
+      "pr": 1372,
+      "note": "batch 7"
+    }
   ]
 }

@@ -1,0 +1,266 @@
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { BxRiver, type RiverBatch, type RiverLane } from '@voidbrain/bricks/components';
+import { riverBlocks, riverPlan, type RiverPlanBatch } from '../../src/batch-river.ts';
+import { formatDate } from '../../src/dates.ts';
+import { forecast, forecastSettings, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
+import type { WorkGraphNode } from '../../src/live-index.ts';
+import { ForecastStore } from './forecast-store.ts';
+import { Language } from './language.ts';
+import { blockText } from './runway-panel.ts';
+
+/** How many night runs and owner sessions the future zone shows. */
+const LANES_EACH = 3;
+
+/**
+ * F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04), drawn by 🧱 Bricks bx-river: one column per
+ * queue (the saved queue count, F-164-T12), each queue's closed batch running now and the batches its refill makes
+ * after it (src/batch-river.ts), each labelled with its forecast start; the forecast's night runs and owner sessions
+ * as lanes in the future (planned when the night queue or the session is kept, dotted when only proposed), and the
+ * blocks open steps reach across the river. A batch click opens its steps beside the river; a step opens the task
+ * panel. Past batches wait on the batch reports (F-185-T05).
+ */
+@Component({
+  selector: 'nerv-river',
+  imports: [BxRiver],
+  template: `
+    <div class="rv-wrap" data-testid="wg-river">
+      <bx-river
+        class="rv-river"
+        [queues]="queueNames()"
+        [batches]="batches()"
+        [nowLabel]="nowLabel()"
+        [lanes]="lanes()"
+        [blockers]="blockers()"
+        [labels]="labels()"
+        [(selected)]="selected"
+      />
+      @if (picked(); as b) {
+        <aside class="rv-panel" data-testid="rv-panel" [attr.aria-label]="label(b)">
+          <p class="rv-panel-head">
+            <strong>{{ label(b) }}</strong>
+            <button type="button" class="rv-close" [attr.aria-label]="t().rvClose" (click)="selected.set(null)">
+              ×
+            </button>
+          </p>
+          <p class="rv-panel-meta">{{ meta(b) }}</p>
+          <ul class="rv-steps">
+            @for (s of b.steps; track s.id) {
+              <li>
+                <button type="button" class="rv-step" data-testid="rv-step" (click)="stepOpen.emit(s.id)">
+                  <span class="rv-step-id">{{ s.id }}</span>
+                  <span class="rv-step-title">{{ s.title }}</span>
+                  <span class="rv-step-meta"
+                    >{{ s.hours === null ? '—' : s.hours + ' h' }}{{ s.next ? ' · ' + t().rvNext : '' }}</span
+                  >
+                </button>
+              </li>
+            }
+          </ul>
+        </aside>
+      }
+    </div>
+  `,
+  styles: `
+    .rv-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      font-size: 0.85rem;
+      color: var(--text);
+      /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does. */
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-surface-sunken: var(--bg);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-on-status: var(--brand-fg);
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+    }
+    @media (min-width: 900px) {
+      .rv-wrap:has(.rv-panel) {
+        grid-template-columns: minmax(0, 1fr) 320px;
+      }
+    }
+    .rv-river {
+      min-inline-size: 0;
+    }
+    .rv-panel {
+      align-self: start;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+    }
+    .rv-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+    }
+    .rv-panel-meta {
+      margin: 0.25rem 0 0.5rem;
+      color: var(--muted);
+    }
+    .rv-close {
+      min-inline-size: 32px;
+      min-block-size: 32px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--panel2);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .rv-steps {
+      display: grid;
+      gap: 0.25rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .rv-step {
+      display: grid;
+      inline-size: 100%;
+      gap: 0.125rem;
+      padding: 0.375rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--panel2);
+      color: var(--text);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+    .rv-step:hover,
+    .rv-step:focus-visible,
+    .rv-close:hover,
+    .rv-close:focus-visible {
+      border-color: var(--accent);
+    }
+    .rv-step-id {
+      font-weight: 600;
+    }
+    .rv-step-meta {
+      color: var(--muted);
+    }
+  `,
+})
+export class RiverView {
+  /** Every node of the graph: the queues freeze from all of them, as F-164-T12 does. */
+  readonly nodes = input.required<readonly WorkGraphNode[]>();
+  /** A step in the side panel was picked: the card opens its task panel. */
+  readonly stepOpen = output<string>();
+
+  private readonly lang = inject(Language);
+  protected readonly t = this.lang.t;
+  private readonly store = inject(ForecastStore);
+  private readonly now = Date.now();
+  protected readonly selected = signal<string | null>(null);
+
+  private readonly settings = computed(() =>
+    forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
+  );
+  private readonly forecast = computed(() =>
+    forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now),
+  );
+  private readonly plan = computed(() =>
+    riverPlan(this.nodes(), {
+      queues: this.settings().queues,
+      starts: new Map(this.forecast().items.map((i) => [i.id, i.start])),
+    }),
+  );
+
+  private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
+  private when(t: number): string {
+    const d = formatDate(new Date(t).toISOString(), this.language());
+    return `${d.short} ${d.time}`;
+  }
+  private atHour(day: string, hour: number): number {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y!, m! - 1, d!, hour).getTime();
+  }
+
+  /**
+   * The queue names, which bx-river also uses as its phone tabs' ids: a non-breaking space keeps those ids valid
+   * until 🧱 bricks:B-014 is released.
+   */
+  protected readonly queueNames = computed(() =>
+    Array.from({ length: this.settings().queues }, (_, i) =>
+      this.t()
+        .rvQueue.replace('{n}', String(i + 1))
+        .replace(/ /g, '\u00a0'),
+    ),
+  );
+  protected label(b: RiverPlanBatch): string {
+    return `Q${b.queue}·${b.round}`;
+  }
+  protected readonly batches = computed<RiverBatch[]>(() =>
+    this.plan().map((b) => ({
+      id: b.id,
+      label: b.start === null ? this.label(b) : `${this.label(b)} · ${this.t().rvFrom} ${this.when(b.start)}`,
+      queue: this.queueNames()[b.queue - 1]!,
+      zone: b.zone,
+      done: 0,
+      total: b.steps.length,
+      hoursLeft: b.hoursLeft,
+      status: b.status,
+      steps: b.steps.map((s) => ({ id: s.id })),
+      dependsOn: b.dependsOn,
+    })),
+  );
+  protected readonly picked = computed(() => this.plan().find((b) => b.id === this.selected()) ?? null);
+  protected meta(b: RiverPlanBatch): string {
+    const t = this.t();
+    const parts = [
+      this.queueNames()[b.queue - 1]!,
+      t.rvSteps.replace('{n}', String(b.steps.length)),
+      `${b.hoursLeft} h`,
+    ];
+    if (b.start !== null) parts.push(`${t.rvFrom} ${this.when(b.start)}`);
+    return parts.join(' · ');
+  }
+
+  protected readonly nowLabel = computed(
+    () => `${this.t().rvNow} ${formatDate(new Date(this.now).toISOString(), this.language()).time}`,
+  );
+
+  protected readonly lanes = computed<RiverLane[]>(() => {
+    const t = this.t();
+    const f = this.forecast();
+    const nights = f.nights.slice(0, LANES_EACH).map((n) => ({
+      id: 'night-' + n.day,
+      label: `${t.rvNight} ${this.when(this.atHour(n.day, NIGHT_HOUR))} · ${n.hours} h`,
+      planned: true,
+    }));
+    const sessions = f.sessions.slice(0, LANES_EACH).map((s) => ({
+      id: 'session-' + s.day,
+      label: `${t.rvSession} ${this.when(this.atHour(s.day, SESSION_HOUR))} · ${s.minutes} min`,
+      planned: s.confirmed,
+    }));
+    return [...nights, ...sessions];
+  });
+
+  protected readonly blockers = computed(() =>
+    riverBlocks(this.nodes()).map((b) => ({ id: `${b.kind} ${b.id}`, text: blockText(this.t(), b) })),
+  );
+
+  protected readonly labels = computed(() => {
+    const t = this.t();
+    return {
+      past: t.rvPast,
+      running: t.rvRunning,
+      queued: t.rvQueued,
+      future: t.rvFuture,
+      queues: t.rvQueues,
+      blocked: t.rvBlocked,
+      planned: t.rvPlanned,
+      unplanned: t.rvUnplanned,
+    };
+  });
+}

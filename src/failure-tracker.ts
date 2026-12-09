@@ -1,0 +1,69 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { formatDate } from './dates.ts';
+/**
+ * B-161: failures in a row per class (the nightly snapshot, each off-host copy, push delivery, the daily update check),
+ * kept in one file in the data home so a restart between two failures still counts two, and so the processes that
+ * track (the service, the store) and the Health page share it. The second failure in a row tells the owner once, with
+ * the reason only; the next success after that tells them it works again. One failure only logs.
+ */
+export const FAILURES_FILE = 'backup-failures.json';
+
+type Failures = Record<string, { date: string; nights: number; first?: string; label?: string }>;
+
+const read = (file: string): Failures => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as Failures;
+  } catch {
+    return {}; // no failure yet
+  }
+};
+
+export type FailureTracker = ReturnType<typeof failureTracker>;
+
+export function failureTracker(file: string, notify: (message: string) => void) {
+  const write = (all: Failures) => writeFileSync(file, JSON.stringify(all), { mode: 0o600 });
+  return {
+    /** `key` names the attempt (a night, a day, a delivery), so the same attempt again is counted once. */
+    failed(
+      kind: string,
+      key: string,
+      label: string,
+      why: string,
+      words: { inARow: string; next: string; at?: Date } = {
+        inARow: 'two nights in a row',
+        next: 'NERV tries again tomorrow.',
+      },
+    ) {
+      const all = read(file);
+      const was = all[kind];
+      if (was?.date === key) return;
+      const nights = (was?.nights ?? 0) + 1;
+      const first = was?.first ?? (words.at ?? new Date()).toISOString();
+      write({ ...all, [kind]: { date: key, nights, first, label } });
+      if (nights === 2) notify(`${label} failed ${words.inARow} (${why}); ${words.next}`);
+    },
+    succeeded(kind: string, label: string) {
+      const all = read(file);
+      const was = all[kind];
+      if (!was) return;
+      delete all[kind];
+      write(all);
+      if (was.nights >= 2) notify(`${label} works again.`);
+    },
+  };
+}
+
+/** B-161-T03: the classes failing now (twice or more in a row), for the Health page: label and first failure time. */
+export function failingNow(file: string): { kind: string; label: string; first: string; times: number }[] {
+  return Object.entries(read(file))
+    .filter(([, f]) => f.nights >= 2 && f.first && f.label)
+    .map(([kind, f]) => ({ kind, label: f.label!, first: f.first!, times: f.nights }));
+}
+
+/** B-161-T03: one line per class failing now, for the degraded list of doctor and the Health page. */
+export function failingReasons(file: string, timeZone?: string, now = new Date()): string[] {
+  return failingNow(file).map((f) => {
+    const since = formatDate(f.first, 'en', { now, timeZone });
+    return `${f.label} failing since ${since.short} ${since.time} (${f.times} times in a row).`;
+  });
+}

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-198-T02",
+  "parent": "F-198",
+  "title": "Sunburst can start from macro-areas",
+  "goal": "Sunburst can start from macro-areas",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09: macro-areas \"not used in sunburst\": a choice beside today's rings: macro-area › project › area › record; the legend and readout follow; it keeps the Open/All toggle (F-166-T29)",
+    "Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [
+    "F-198-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1389,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

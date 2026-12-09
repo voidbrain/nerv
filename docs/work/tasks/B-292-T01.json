@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-292-T01",
+  "parent": "B-292",
+  "title": "One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence",
+  "goal": "One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence",
+  "status": "planned",
+  "acceptance": [
+    "B-292-T01: Fix-in and the three actions keep one line each (no break inside a label; the actions wrap as whole buttons at phone width); the buttons take the theme's button tokens in every theme, mode and accent (Simple Dark Orange checked); Missing and Evidence read with weight (Missing as the row's title, Evidence as muted body); a browser test committed failing first; screenshots before and after. B-292-T02: the evidence's links collapse to one link button per row (a menu or the row panel lists them), axe clean, Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1380,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

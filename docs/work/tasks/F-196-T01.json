@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-196-T01",
+  "parent": "F-196",
+  "title": "Serve the last good index answer, marked stale, when a read fails",
+  "goal": "Serve the last good index answer, marked stale, when a read fails",
+  "status": "planned",
+  "acceptance": [
+    "F-196-T01: the service keeps the last good answer of each read route (graph, views, areas, records, record, gaps, health, merged, runway, search, doc) in NERV's SQLite with the indexed commit and when it was read; a failed read answers that copy marked stale with the reason and its age, retries in the background (30 s, then up to 5 min) and the next good read replaces it; a failing test first. F-196-T02: the page keeps every view and shows one line on top: 'Showing the index as of 18:42 (12 min ago): the Coordinator cannot be reached (reason). Retrying.'; while stale, every change (reorder, positions, notes, review marks, gap decisions, new records, forecast settings stays local) is disabled with that reason, never queued; Italian and English; axe; a browser test"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1385,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

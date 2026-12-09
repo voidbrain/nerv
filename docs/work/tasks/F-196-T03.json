@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-196-T03",
+  "parent": "F-196",
+  "title": "Read Workshop, Summary and Timeline at the start; a skeleton on first load, a spinner on refresh",
+  "goal": "Read Workshop, Summary and Timeline at the start; a skeleton on first load, a spinner on refresh",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"are Workshop, Summary and Timeline loaded at beginning?\" (today only the open tab reads), \"the updating phrases maybe can show a loader at beginning\", then \"you choose, can be both\"",
+    "The Workshop page reads the three tabs' data at the start and keeps it, so switching tabs shows data at once; each refresh updates all three",
+    "First load: bx-skeleton in the shape of the view and one polite status line; later refreshes keep the data and show bx-spinner beside the snapshot time; no 'updating' text lines",
+    "Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [
+    "F-196-T01",
+    "bricks:F-039-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1387,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

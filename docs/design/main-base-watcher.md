@@ -12,6 +12,7 @@ that closes it (`reachability(peer, true, at)`). The watcher reuses exactly this
 
 - **Who watches:** the base named standby for the main (`nerv kaji standby`), else every other enrolled base, with the
   first by base ID speaking so the owner gets one notice, not one per base.
+  As built in F-135-T02: the first other base by ID speaks, because only the main knows which base is its standby.
 - **What it sends:** one Telegram message after the silence limit, naming the main base and when it was last heard, and
   one recovery message when heartbeats return, with how long it was silent. No repeat per missed beat. Telegram is the
   channel because the one-channel rule lets a standby speak while the main is offline; the main's own inbox is the

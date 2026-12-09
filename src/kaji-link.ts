@@ -13,6 +13,7 @@ export { signedHeaders, verifySigned, Nonces } from './kaji-auth.ts';
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import { type BaseEntry, type SignedRecord } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
+import { MainWatcher, type MainWatchOptions } from './main-watcher.ts';
 /**
  * The Kaji line's live link (F-036, phase 1b). Each base listens on its enrolled address only (the Tailscale IP),
  * speaks only to enrolled bases, and signs every request and reply with its own base key. Heartbeats every 30 s give
@@ -233,6 +234,7 @@ export class KajiLink {
     }
   }
   private every = HEARTBEAT_MS;
+  private readonly watcher: MainWatcher | undefined;
   private readonly trust?: RootTrust;
   constructor(options: {
     trust?: RootTrust;
@@ -286,6 +288,8 @@ export class KajiLink {
     holdsStandby?: () => boolean;
     /** B-121-T02: the newest coordinator epoch this base ran or acked a lease at (said in epoch-push replies). */
     ranOrAckedEpoch?: () => number;
+    /** F-135-T02: on a base that is not the main one, tell the owner when the main base goes silent and comes back. */
+    watchMain?: MainWatchOptions;
   }) {
     this.trust = options.trust;
     this.baseId = options.baseId;
@@ -309,6 +313,7 @@ export class KajiLink {
     this.checkCoordinatorAuthority = options.checkCoordinatorAuthority;
     this.minCoordinatorEpoch = options.minCoordinatorEpoch;
     this.holdsStandby = options.holdsStandby;
+    this.watcher = options.watchMain ? new MainWatcher(options.watchMain) : undefined;
     this.ranOrAckedEpoch = options.ranOrAckedEpoch;
     this.onDecide = options.onDecide;
     this.onPendingApprovals = options.onPendingApprovals;
@@ -1348,8 +1353,10 @@ export class KajiLink {
     const me = await this.me();
     if (!me) return;
     const bases = await this.bases();
+    const main = this.watcher ? await this.port.main?.() : undefined;
     await this.port.seen({ [this.baseId]: new Date().toISOString() });
     const health = await this.own();
+    let heardMain = false;
     for (const peer of bases.filter((b) => b.status === 'enrolled' && b.publicKey !== this.publicKey)) {
       try {
         const offers = this.offers?.();
@@ -1378,6 +1385,7 @@ export class KajiLink {
         };
         await this.port.seen({ ...sanitizeSeen(r.seen, bases), [peer.baseId]: new Date().toISOString() });
         this.mark(peer.baseId, true);
+        heardMain ||= peer.baseId === main;
         this.heard(peer.baseId, r.health);
         this.heardOffers(peer.baseId, r.offers);
         this.heardPilots(peer.baseId, r.pilots);
@@ -1395,6 +1403,18 @@ export class KajiLink {
       }
     }
     this.onReachable?.(this.baseId, this.ownReachable(bases));
+    await this.watch(bases, main, heardMain);
+  }
+  /** F-135-T02: the first other base by ID speaks for all of them, so the owner gets one notice, not one per base. */
+  private async watch(bases: BaseEntry[], main: string | undefined, heard: boolean) {
+    const entry = bases.find((b) => b.baseId === main && b.status === 'enrolled');
+    if (!this.watcher || !entry || main === this.baseId) return;
+    const others = bases.filter((b) => b.status === 'enrolled' && b.baseId !== main).map((b) => b.baseId);
+    if (others.sort()[0] !== this.baseId) return;
+    const label = entry.name ? `${entry.name} (${entry.baseId})` : entry.baseId;
+    await this.watcher
+      .beat({ id: entry.baseId, label }, heard, (await this.port.lastSeen())[entry.baseId])
+      .catch((e: unknown) => this.log(`Kaji: the main base notice: ${e instanceof Error ? e.message : 'not sent'}.`));
   }
 }
 /**

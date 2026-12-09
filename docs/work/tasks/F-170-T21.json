@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-170-T21",
+  "parent": "F-170",
+  "title": "Calendar: Not scheduled as a real table",
+  "goal": "Calendar: Not scheduled as a real table",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"not scheduled table in calendar: nerv:F-164-T09 · Owner: Workshop v2 check on the Mac and the phone · 30 min · proposed for 11 Dec — a real table\"",
+    "The calendar's Not scheduled section is a Bricks bx-data-table (no new component): columns Project (icon and name), Step (its ID, opening the task panel), Title, Hours, Proposed (date), and the action to place it in that session; sortable by Proposed and Hours; one row per step, nothing joined with dots",
+    "At phone width the table keeps Step, Title and Proposed and folds the rest into the row panel; Italian and English; axe; a browser test"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1382,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

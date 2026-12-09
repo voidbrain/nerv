@@ -4,14 +4,15 @@
   "parent": "F-181",
   "title": "The batch river page in the Workshop",
   "goal": "The owner sees past, running and queued batches and when the next ones arrive",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Builds the layout the owner chose in F-181-T01 with the 🧱 Bricks component it names",
     "Running and queued batches come from NERV's queues (F-164-T12); start estimates from the forecast (F-170); a batch click opens its steps in a side panel",
     "Italian and English; axe clean; no horizontal scroll at 390 px; browser tests committed failing first",
     "Owner 2026-12-07 in chat: \"when on, say we are in that situation, i can see the 2 queues for claude and antigravity, whats inside and what active, what will come, based on planned queues\": one lane per queue, named by its runner (for example Claude and Antigravity); each lane shows its current batch as step cards with the running step marked active, then the batches still to come, generated from the Workshop order as F-164-T12's refill would make them, each with its forecast start",
     "Owner 2026-12-08 chose layout A, the vertical river (F-181-T04): built from 🧱 Bricks bx-batch-band and bx-river (bricks:F-033-T01, bricks:F-033-T02, bricks#172), adopted once released; genes coloured by area (assumed, not answered; an area/category switch would be cheap)",
-    "2026-12-09: NERV moves to Bricks 0.18.0 (bx-river, bx-batch-band, bx-menu, bx-file-tree), published 07:17 after the owner approved the npm publish"
+    "2026-12-09: NERV moves to Bricks 0.18.0 (bx-river, bx-batch-band, bx-menu, bx-file-tree), published 07:17 after the owner approved the npm publish",
+    "2026-12-09, implemented (Queue B batch 6): a Workshop Steps view, Batch river (web/src/river-view.ts, view picker wg-view-river), drawn by bricks 0.18.0 bx-river. src/batch-river.ts plans it: round 1 is each queue's closed batch now, frozen with F-164-T12's freezeBatch for the saved queue count (one setting with the Timeline), its next step marked with nextInQueue; later rounds are the refills, each taking the agent steps whose prerequisites are done or in an earlier batch, in the Workshop order (running, queued, then future); each batch lists the batches holding its prerequisites (the river's lines) and its earliest forecast start (src/forecast.ts), shown on the band (\"Q1·2 · from 10 Dec 09:00\"). The forecast's night runs (planned) and owner sessions (dotted until kept) are lanes in the future zone; the distinct blocks open steps reach are the blocker band. A band's click opens the batch's steps in a side panel; a step opens the task panel. Italian and English. Tests committed failing first: test/batch-river.test.ts (4) and test/workshop-river.browser.mjs (en, it: columns, zones, start, lanes, side panel, task panel, axe with text contrast measured under the lines' SVG, 390 px tabs and no horizontal scroll); the toolbar test counts the new view. Not done here: past batches (no batch history is served yet; batch reports are F-185-T05); lanes named by their runner (assignment, F-185-T03; the columns read Queue 1, Queue 2); the band words in Italian (bricks:F-033-T04 lets bx-river pass them). Found and recorded in Bricks: B-013 (the band's name lacks its visible text, axe label-content-name-mismatch, left out of this page's axe run until released) and B-014 (phone tab ids from a queue name with a space; a non-breaking space in the names until released)"
   ],
   "dependsOn": [
     "F-181-T04",
@@ -61,6 +62,10 @@
     },
     {
       "pr": 1351
+    },
+    {
+      "pr": 1369,
+      "note": "batch 6"
     }
   ]
 }
