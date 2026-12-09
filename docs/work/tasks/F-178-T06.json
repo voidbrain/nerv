@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-178-T06",
+  "parent": "F-178",
+  "title": "UI families: list every panel, card, step card, group, block and dialog, and name the one Bricks part each family uses",
+  "goal": "UI families: list every panel, card, step card, group, block and dialog, and name the one Bricks part each family uses",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"how many panels, cards, task cards, queues ui, trains ui, blocks, dialogs, do we have in nerv? are they all bricks? are they really different?\". Count on origin/main that day: 44 Angular components in web/src, 26 with no Bricks part; 20 panels on NERV's own nerv-panel frame, 11 of them with no Bricks part; a step drawn at least seven ways (Workshop graph, Kanban, Tree and List on NERV's own stage in work-graph.ts, 4,149 lines; Your turn; Now lane and Done; river rows; calendar items; Gantt bars; search results) while bricks bx-step-card is used nowhere; side panels drawn three ways (task panel, river panel, the planned calendar card); no trains UI",
+    "docs/design/ui-families.md: each piece with its page, what it shows and its code; grouped into families (a step: full, row and gene sizes; a group of steps: batch, session, night, Kanban column, Your turn group; a panel shell; a side panel or dialog; a table; a chart); for each family the one Bricks part, what differs only by size or data, and what is truly different with the reason; the owner picks the merges",
+    "Each merge the owner picks becomes a step with an estimate in this record in the same change"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 1400,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
