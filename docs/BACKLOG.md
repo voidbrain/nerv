@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 10 | 2 | 42 | 16 |
+| **This week** | 10 | 2 | 43 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 91 | 119 |
+| **Open** | 91 | 120 |
 | **Require Human 🧑** | 29 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 753 h agent + 26.25 h owner across 597 open steps of 91 features and 115 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 755 h agent + 26.25 h owner across 598 open steps of 91 features and 116 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -297,7 +297,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-270-t01"></a>B-270-T01 — The stop waits for the planned descendants, and a failed stop says how to recover | — | 0 h | 2.5 h | Planned | [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1370](https://github.com/voidbrain/nerv/pull/1370) recorded |
+| 🟡 Medium | <a id="b-270-t01"></a>B-270-T01 — The stop waits for the planned descendants, and a failed stop says how to recover | — | 0 h | 2.5 h | Planned | [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1370](https://github.com/voidbrain/nerv/pull/1370) recorded; [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2.5 h | 0 of 1 completed | |
 
 <details>
@@ -307,7 +307,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-270-T01: [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1370](https://github.com/voidbrain/nerv/pull/1370) recorded. — |
+| PR / evidence | Steps: B-270-T01: [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1370](https://github.com/voidbrain/nerv/pull/1370) recorded; [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded. — |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
@@ -3707,6 +3707,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-285-T01: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="b-286"></a>[🐞 B-286](#top)
+
+**A stop is refused when the service starts or ends a child process between the preview and the stop**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-286-T01 — Failing test, then the stop's evidence check ignores the service's own changing children (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08: nerv update first printed "Service evidence changed; make a fresh plan". Design review of #1373 (B-270-T01) found the cause: apply compares the whole observation with the plan, including the live process list (src/node-lifecycle-apply.ts:219-225), so any child process the service starts or ends between preview and apply (a tools process, a model call) refuses the stop. Separate from B-270 (a stop that started and then could not finish). |
+| **Reproduce** | Preview a stop, let the service start or end one child process, then apply: the stop is refused with 'Service evidence changed; make a fresh plan'. |
+| **Check** | B-286-T01: a test committed failing first where a child process appears or ends between preview and apply; the stop still refuses a changed handler, service registration or plan, but no longer refuses for the service's own changing children; the decision (docs/decisions/node-lifecycle.md) states what the evidence must match; design review before landing |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-286-t01"></a>B-286-T01 — Failing test, then the stop's evidence check ignores the service's own changing children | — | 0 h | 2 h | Planned | [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-286.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-286-T01: [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
