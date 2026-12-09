@@ -38,7 +38,11 @@
     "ownerHours": 0.25,
     "ownerKind": "decision"
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1350
+    }
+  ],
   "areas": [
     "security"
   ]

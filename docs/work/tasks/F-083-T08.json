@@ -41,5 +41,10 @@
   },
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 1350
+    }
   ]
 }
