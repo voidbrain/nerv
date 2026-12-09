@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-128-T04",
+  "parent": "F-128",
+  "title": "Give each coding route its context window, so admission runs on every coding job",
+  "goal": "Every coding job is admitted against its route's real context window",
+  "status": "planned",
+  "acceptance": [
+    "Owner question first: where a coding route's window comes from: (a) a per-agent and per-model value in config.json, (b) the model's reported context length (Ollama /api/show for opencode on a local model) and a fixed known window for claude and codex, or (c) both, config overriding; recommendation (b)",
+    "CodingJobs passes the window as runCodingJobInWorktree's route for every job; a test across CodingJobs → runCodingJobInWorktree shows a refused job lands in the inbox with the measured numbers and no worktree"
+  ],
+  "dependsOn": [
+    "F-128-T01"
+  ],
+  "resources": [
+    "src/coding-job-runner.ts",
+    "src/store.ts",
+    "src/config.ts",
+    "src/**",
+    "test/**",
+    "docs/decisions/coding-job-contract.md",
+    "docs/work/records/F-128.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design",
+    "typescript"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "npm run check:fast",
+    "npm test"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1329,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

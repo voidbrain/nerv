@@ -4,7 +4,7 @@
   "parent": "B-164",
   "title": "Canary-secret test over the service log for the main failure paths",
   "goal": "A committed test drives each failure path with canary secrets and checks the log and inbox never contain them",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Test committed first; it fails on main if any path leaks, and the record says which"
   ],
@@ -38,7 +38,11 @@
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1301
+    }
+  ],
   "areas": [
     "security"
   ]

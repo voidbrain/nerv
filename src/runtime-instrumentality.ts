@@ -14,6 +14,9 @@ import type { RouteHealth } from './route-health.ts';
 import type { ChatReply, OwnerAction, StoreApi } from './runtime-api.ts';
 import type { WatchWork } from './watch.ts';
 
+/** F-144-T03: how long before the brief the local model is warmed (the brief ticks every minute). */
+const BRIEF_WARM_LEAD_MS = 90_000;
+
 export interface RuntimeInstrumentalityHost {
   readonly home: string | undefined;
   readonly nervous: ProcessClient;
@@ -29,6 +32,7 @@ export interface RuntimeInstrumentalityHost {
     options: { consult: boolean; advice?: string; conversation?: string; watch?: WatchWork },
   ): Promise<ChatReply>;
   routes(): Promise<{ routes?: { local: RouteHealth; cloud: RouteHealth } }>;
+  warmModel(moment: string): Promise<void>;
 }
 
 /**
@@ -126,6 +130,7 @@ export class RuntimeInstrumentality {
     everyMs = 60_000,
   ) {
     let attempted: string | undefined,
+      warmedFor: string | undefined,
       busy = false,
       lastIssue: string | undefined;
     const issue = (reason: string | undefined) => {
@@ -139,6 +144,12 @@ export class RuntimeInstrumentality {
         const b = schedule();
         if (!b) return;
         const now = new Date();
+        // F-144-T03: the owner often answers the brief, so the local model is loaded shortly before it goes out.
+        const soon = briefDue(new Date(now.getTime() + BRIEF_WARM_LEAD_MS), b.timeZone, b.at, undefined);
+        if (soon && soon !== warmedFor && !briefDue(now, b.timeZone, b.at, undefined)) {
+          warmedFor = soon;
+          void this.host.warmModel('before the brief');
+        }
         let last: string | null;
         try {
           last = ((await this.host.nervous.call('inbox.lastBrief')) as string | null) ?? initial ?? null;

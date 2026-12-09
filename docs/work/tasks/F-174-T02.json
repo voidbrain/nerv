@@ -11,7 +11,8 @@
     "Italian and English; axe clean; phone width"
   ],
   "dependsOn": [
-    "F-174-T01"
+    "F-174-T01",
+    "bricks:F-037-T01"
   ],
   "resources": [
     "src/**",

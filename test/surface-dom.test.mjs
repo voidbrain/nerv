@@ -1,7 +1,18 @@
+// @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { readFileSync } from 'node:fs';
+
+/** @typedef {HTMLElement & { surface: unknown }} SurfaceElement */
+/** A registered surface element. @param {{ createElement(tag: string): unknown }} doc @param {string} tag */
+const surfaceElement = (doc, tag) => /** @type {SurfaceElement} */ (doc.createElement(tag));
+/**
+ * The element's open shadow root's first match (the cast keeps a missing match null, as asserted).
+ * @param {HTMLElement} el @param {string} selector
+ */
+const inShadow = (el, selector) =>
+  /** @type {HTMLInputElement} */ (/** @type {ShadowRoot} */ (el.shadowRoot).querySelector(selector));
 
 test('registered Web Component displays hostile text without creating executable markup', async () => {
   const { window } = parseHTML('<html><body></body></html>');
@@ -15,52 +26,52 @@ test('registered Web Component displays hostile text without creating executable
   registerSurfaces();
 
   // 1. Status card renders safely
-  const statusEl = window.document.createElement('nerv-status-card');
+  const statusEl = surfaceElement(window.document, 'nerv-status-card');
   statusEl.surface = {
     version: 1,
     component: 'nerv-status-card',
     props: { title: '<img src=x onerror=alert(1)>', detail: '<script>bad()</script>', status: 'ok' },
   };
-  assert.equal(statusEl.shadowRoot.querySelector('img'), null);
-  assert.equal(statusEl.shadowRoot.querySelector('script'), null);
-  assert.match(statusEl.shadowRoot.querySelector('p').textContent, /<script>bad/);
+  assert.equal(inShadow(statusEl, 'img'), null);
+  assert.equal(inShadow(statusEl, 'script'), null);
+  assert.match(inShadow(statusEl, 'p').textContent, /<script>bad/);
   // Owner, 2026-11-27: the Doctor block read a bare "ok"; the status now has its label, in the page language.
   statusEl.surface = {
     version: 1,
     component: 'nerv-status-card',
     props: { title: 'Doctor', detail: 'd', status: 'ok' },
   };
-  assert.equal(statusEl.shadowRoot.querySelector('.status-line').textContent, 'Status: ok');
-  assert.equal(statusEl.shadowRoot.querySelector('[role=status]').textContent, 'ok');
+  assert.equal(inShadow(statusEl, '.status-line').textContent, 'Status: ok');
+  assert.equal(inShadow(statusEl, '[role=status]').textContent, 'ok');
   window.document.documentElement.lang = 'it';
   statusEl.surface = {
     version: 1,
     component: 'nerv-status-card',
     props: { title: 'Doctor', detail: 'd', status: 'ok' },
   };
-  assert.equal(statusEl.shadowRoot.querySelector('.status-line').textContent, 'Stato: ok');
+  assert.equal(inShadow(statusEl, '.status-line').textContent, 'Stato: ok');
   window.document.documentElement.lang = 'en';
 
   statusEl.surface = { component: 'script' };
-  assert.match(statusEl.shadowRoot.querySelector('p').textContent, /Invalid surface/);
+  assert.match(inShadow(statusEl, 'p').textContent, /Invalid surface/);
 
   // 2. Notice card renders safely
-  const noticeEl = window.document.createElement('nerv-notice-card');
+  const noticeEl = surfaceElement(window.document, 'nerv-notice-card');
   noticeEl.surface = {
     version: 1,
     component: 'nerv-notice-card',
     props: { topic: '<b>Alert</b>', message: '<iframe src=evil.com></iframe>', tone: 'warn' },
   };
-  assert.equal(noticeEl.shadowRoot.querySelector('b'), null);
-  assert.equal(noticeEl.shadowRoot.querySelector('iframe'), null);
-  assert.match(noticeEl.shadowRoot.querySelector('p').textContent, /<iframe src=evil\.com>/);
-  assert.equal(noticeEl.shadowRoot.querySelector('span').textContent, 'WARN');
+  assert.equal(inShadow(noticeEl, 'b'), null);
+  assert.equal(inShadow(noticeEl, 'iframe'), null);
+  assert.match(inShadow(noticeEl, 'p').textContent, /<iframe src=evil\.com>/);
+  assert.equal(inShadow(noticeEl, 'span').textContent, 'WARN');
 
   noticeEl.surface = { component: 'nerv-status-card', props: { title: 't', detail: 'd', status: 'ok' } };
-  assert.match(noticeEl.shadowRoot.querySelector('p').textContent, /Invalid surface/);
+  assert.match(inShadow(noticeEl, 'p').textContent, /Invalid surface/);
 
   // 3. F-082-T02: Checklist card renders safely without HTML injection and emits toggle events
-  const checklistEl = window.document.createElement('nerv-checklist-card');
+  const checklistEl = surfaceElement(window.document, 'nerv-checklist-card');
   checklistEl.surface = {
     version: 1,
     component: 'nerv-checklist-card',
@@ -70,13 +81,13 @@ test('registered Web Component displays hostile text without creating executable
       items: [{ id: 'li_1', text: '<script>evil()</script>', done: false }],
     },
   };
-  assert.equal(checklistEl.shadowRoot.querySelector('img'), null);
-  assert.equal(checklistEl.shadowRoot.querySelector('script'), null);
-  assert.match(checklistEl.shadowRoot.querySelector('h2').textContent, /<img src=x/);
+  assert.equal(inShadow(checklistEl, 'img'), null);
+  assert.equal(inShadow(checklistEl, 'script'), null);
+  assert.match(inShadow(checklistEl, 'h2').textContent, /<img src=x/);
 
   const events = [];
-  checklistEl.addEventListener('nerv-checklist-toggle', (ev) => events.push(ev.detail));
-  const cb = checklistEl.shadowRoot.querySelector('input[type="checkbox"]');
+  checklistEl.addEventListener('nerv-checklist-toggle', (ev) => events.push(/** @type {CustomEvent} */ (ev).detail));
+  const cb = inShadow(checklistEl, 'input[type="checkbox"]');
   assert.equal(cb.checked, false);
   assert.equal(cb.getAttribute('aria-label'), '<script>evil()</script>');
   cb.checked = true;
@@ -84,7 +95,7 @@ test('registered Web Component displays hostile text without creating executable
   assert.deepEqual(events, [{ listId: 'lst_1', itemId: 'li_1', done: true }]);
 
   // 4. F-083-T03: Recipe card renders verbatim body and optional working safely
-  const recipeEl = window.document.createElement('nerv-recipe-card');
+  const recipeEl = surfaceElement(window.document, 'nerv-recipe-card');
   recipeEl.surface = {
     version: 1,
     component: 'nerv-recipe-card',
@@ -95,13 +106,13 @@ test('registered Web Component displays hostile text without creating executable
       working: '100 g oats -> 50 ml water',
     },
   };
-  assert.equal(recipeEl.shadowRoot.querySelector('b'), null);
-  assert.equal(recipeEl.shadowRoot.querySelector('script'), null);
-  assert.match(recipeEl.shadowRoot.querySelector('pre').textContent, /<script>alert\(1\)<\/script>/);
-  assert.match(recipeEl.shadowRoot.querySelector('p').textContent, /50 ml water/);
+  assert.equal(inShadow(recipeEl, 'b'), null);
+  assert.equal(inShadow(recipeEl, 'script'), null);
+  assert.match(inShadow(recipeEl, 'pre').textContent, /<script>alert\(1\)<\/script>/);
+  assert.match(inShadow(recipeEl, 'p').textContent, /50 ml water/);
 
   recipeEl.surface = { component: 'nerv-status-card', props: { title: 't', detail: 'd', status: 'ok' } };
-  assert.match(recipeEl.shadowRoot.querySelector('pre').textContent, /Invalid surface/);
+  assert.match(inShadow(recipeEl, 'pre').textContent, /Invalid surface/);
 });
 
 test('GenUI surface renderer rejects and logs arbitrary component, code or action payloads', async () => {

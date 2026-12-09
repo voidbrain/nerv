@@ -3,6 +3,12 @@ import {readFileSync,existsSync,globSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+/**
+ * @param {any} config the parsed .harness.json
+ * @param {string[]} groups
+ * @param {string[]} changed
+ * @param {{expand?: (pattern: string) => string[], exists?: (path: string) => boolean}} [options]
+ */
 export function selectedTests(config,groups,changed,{expand=pattern=>globSync(pattern),exists=existsSync}={}){
  if(!Array.isArray(groups)||!Array.isArray(changed)||changed.some(file=>typeof file!=='string'))throw Error('Invalid selected-test inputs');
  const selected=new Set(),known=new Map(config.verification.groups.map(group=>[group.id,group]));
