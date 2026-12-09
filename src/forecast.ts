@@ -227,16 +227,32 @@ function schedule(
   return out;
 }
 
-/** The forecast of every open step, in the committed order (placement; unplaced steps last, by id). */
+/** The forecast of every open step, in the committed order (placement; unplaced steps last, by id), blockers first. */
 export function forecast(
   nodes: readonly WorkGraphNode[],
   settings: ForecastSettings,
   speed: Speed,
   now: number,
 ): Forecast {
-  const open = nodes
+  const placed = nodes
     .filter((n) => n.kind === 'step' && n.state !== 'done')
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
+  // B-282: a blocker placed after what waits on it takes that step's place (its own blockers before it), so no step is
+  // scheduled before its blocker; the rest keeps the committed order.
+  const byId = new Map(placed.map((n, i) => [n.id, { n, i }]));
+  const open: WorkGraphNode[] = [];
+  const seen = new Set<string>();
+  const take = (n: WorkGraphNode) => {
+    if (seen.has(n.id)) return;
+    seen.add(n.id);
+    n.dependsOn
+      .map((id) => byId.get(id))
+      .filter((d) => d !== undefined)
+      .sort((a, b) => a.i - b.i)
+      .forEach((d) => take(d.n));
+    open.push(n);
+  };
+  placed.forEach(take);
   const low = schedule(open, settings, speed.medianRatio, now);
   const high = schedule(open, settings, speed.highRatio, now);
   const items = open.map((n): ForecastItem => {
