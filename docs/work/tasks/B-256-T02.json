@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-256-T02",
+  "parent": "B-256",
+  "title": "sortable-order joins the CI suite once the draft bar is Bricks",
+  "goal": "Every browser test runs in CI: the eight left out pass and are listed",
+  "status": "planned",
+  "acceptance": [
+    "After F-130-T23 (NERV#1302) lands, test/sortable-order.browser.mjs passes (its only finding on main was the old nerv-draft-bar Commit button's contrast, axe order tab · dark), moves into a Workshop browser group and leaves AWAITING_FIX in test/browser-suite-coverage.test.ts, which then ends empty"
+  ],
+  "dependsOn": [
+    "F-130-T23"
+  ],
+  "resources": [
+    "test/sortable-order.browser.mjs",
+    "test/workshop-filters.browser.mjs",
+    "test/workshop-list.browser.mjs",
+    "test/workshop-notes.browser.mjs",
+    "test/workshop-top.browser.mjs",
+    "test/workshop-summary-gaps.browser.mjs",
+    "test/workshop-summary-launch.browser.mjs",
+    "test/workshop-summary-result.browser.mjs",
+    "evals/suite.json",
+    "test/browser-suite-coverage.test.ts",
+    "docs/work/records/B-256.md",
+    "generated:backlog-views"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-09. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.5
+  }
+}

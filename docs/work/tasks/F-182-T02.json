@@ -4,11 +4,12 @@
   "parent": "F-182",
   "title": "Fix or update the 14 failing browser tests and add them to CI",
   "goal": "Every remaining test/*.browser.mjs file passes and runs in evals/suite.json in CI",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Investigate each of the 14 failing browser tests (card-time [Linux CI overlap of move buttons on .wg-slack], sortable-order, work-graph, workshop-done-column, workshop-filters, workshop-layouts, workshop-list-layout, workshop-list, workshop-notes, workshop-page, workshop-summary-gaps, workshop-summary-launch, workshop-summary-result, workshop-top): fix real regressions or update outdated expectations with explicit reasons",
     "Add all 14 to evals/suite.json browser groups so 100% of test/*.browser.mjs files run in CI",
-    "Add a check asserting every test/*.browser.mjs file belongs to a browser* group in evals/suite.json"
+    "Add a check asserting every test/*.browser.mjs file belongs to a browser* group in evals/suite.json",
+    "2026-12-09, implemented (Queue A, batch 2), with B-256-T01 (the same eight files, recorded twice): of the 14, six were already in evals/suite.json; seven join now (B-256-T01); sortable-order waits on F-130-T23 as B-256-T02. The guard is test/browser-suite-coverage.test.ts (B-221), whose AWAITING_FIX list keeps only sortable-order"
   ],
   "dependsOn": [
     "F-182-T01"
@@ -34,16 +35,21 @@
     "A material scope or effort increase goes to the owner"
   ],
   "effort": {
-    "size": "medium",
-    "estimate": "2.5 h",
-    "basis": "Estimated 2026-12-06: triage and fix 13 failing browser tests and add coverage guard.",
-    "reviewed": "2026-12-06",
-    "agentHours": 2.5,
-    "baselineAgentHours": 2.5,
-    "estimateAgentHours": 2.5
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Re-estimated 2026-12-09: the work is B-256-T01's. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.25
   },
   "prs": [],
   "areas": [
     "ci-and-tests"
+  ],
+  "relates": [
+    {
+      "step": "B-256-T01",
+      "kind": "overlaps",
+      "why": "the same failing Workshop browser tests; this PR does both"
+    }
   ]
 }

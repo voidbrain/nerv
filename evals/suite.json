@@ -200,7 +200,11 @@
         "test/workshop-kanban-fit.browser.mjs",
         "test/workshop-kept-focus.browser.mjs",
         "test/workshop-layouts.browser.mjs",
-        "test/workshop-gap-project.browser.mjs"
+        "test/workshop-gap-project.browser.mjs",
+        "test/workshop-summary-gaps.browser.mjs",
+        "test/workshop-summary-launch.browser.mjs",
+        "test/workshop-summary-result.browser.mjs",
+        "test/workshop-top.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -224,6 +228,9 @@
         "test/workshop-placement.browser.mjs",
         "test/workshop-recap.browser.mjs",
         "test/workshop-search-chips.browser.mjs",
+        "test/workshop-filters.browser.mjs",
+        "test/workshop-list.browser.mjs",
+        "test/workshop-notes.browser.mjs",
         "test/workshop-search-ideas.browser.mjs",
         "test/workshop-search-tabs.browser.mjs",
         "test/workshop-search.browser.mjs",
