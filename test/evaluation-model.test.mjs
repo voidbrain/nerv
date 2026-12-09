@@ -1,3 +1,4 @@
+// @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -21,6 +22,7 @@ test(
   'F-029: model evidence distinguishes real returned identity, wrong judgment, partial scope and promotion',
   { timeout: 15000 },
   async () => {
+    /** @type {{ model?: string; usage?: { prompt_tokens: number; completion_tokens: number }; choices: { message: { content: string } }[] }} */
     let response = {
       model: 'fixture-returned',
       usage: { prompt_tokens: 10, completion_tokens: 5 },
@@ -360,6 +362,7 @@ test('F-006-T10: grader tamper protection, stale or mismatched evidence rejectio
   );
 
   // 3. Promotion rechecks artifact identity and current NERV authority; a passing report alone grants nothing
+  /** @type {import('../src/pilots.ts').Pilot} */
   const pilot = {
     id: 'coder-specialist',
     name: 'Coder Specialist',
