@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Regression test across two linked bases: a common change reaches the other base, signed; an override wins on that base only; an unsigned or foreign settings record is refused",
-    "Owner confirms one common change on two bases"
+    "Owner confirms one common change on two bases",
+    "2026-12-09 (queue B batch 7): skipped for a fresh-context design review: common settings add a signed Kaji route through which another base changes this base's settings, a new security behaviour (which base may sign a common change, how an override and a revoked base are treated, replay of an old settings record). The review settles that contract first; the owner check (one common change seen on two bases) stays the owner's."
   ],
   "dependsOn": [
     "F-110-T04"
