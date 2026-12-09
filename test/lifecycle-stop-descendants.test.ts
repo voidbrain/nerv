@@ -12,6 +12,8 @@ import {
   type ServiceReceipt,
 } from '../src/node-lifecycle-execution.ts';
 import { nervUpdate } from '../src/nerv-update.ts';
+import { processAlive } from '../src/node-lifecycle-apply.ts';
+import { releaseUnresolvedStop } from '../src/lifecycle-unresolved-stop.ts';
 
 // B-270: a descendant still exiting when the service leaves launchd made the stop fail at once, left the operation
 // uncertain and fenced every later update until a hand-made lifecycle-release. Real processes, fixture service manager.
@@ -207,6 +209,14 @@ test(
       assert.equal(wrong.ok, false);
       assert.equal((serviceReceipt(f.host, stop.digest) as ServiceReceipt).state, 'uncertain', 'only the named fence');
 
+      // B-270-T01: the service registered again refuses the release, even with the exact fence.
+      f.setManager(true);
+      const again = await nervUpdate({ host: f.host, git }, { check: false, releaseStop: failed.fence });
+      assert.equal(again.ok, false);
+      assert.match(again.lines.join('\n'), /the service, registered or running again/);
+      assert.equal((serviceReceipt(f.host, stop.digest) as ServiceReceipt).state, 'uncertain');
+      f.setManager(false);
+
       const updated = await nervUpdate({ host: f.host, git }, { check: false, releaseStop: failed.fence });
       assert.equal(updated.ok, true, updated.lines.join('\n'));
       assert.equal((serviceReceipt(f.host, stop.digest) as ServiceReceipt).state, 'released');
@@ -214,6 +224,36 @@ test(
       assert.equal((await f.host.inspect()).registration, 'owned');
     } finally {
       stuck.kill('SIGKILL');
+      f.close();
+    }
+  },
+);
+
+test(
+  'B-270-T01: a pid this user may not signal (EPERM) counts as alive: the stop fails cleanly and nothing is released while it or the handler lives',
+  supported,
+  async () => {
+    assert.equal(processAlive(1), true, 'pid 1 answers EPERM to a user: alive, not an error');
+    const f = serviceFixture();
+    try {
+      await running(f);
+      f.setPids([1]);
+      const stop = await planService(f.host, 'stop');
+      assert.deepEqual(stop.blockers, []);
+      await assert.rejects(applyService(f.host, stop, stop.digest), /A selected descendant remains alive \(pid 1\)/);
+      const failed = serviceReceipt(f.host, stop.digest) as ServiceReceipt;
+      assert.equal(failed.state, 'uncertain');
+      assert.ok(failed.recovery?.some((line) => line.includes(`nerv update --release-stop ${failed.fence}`)));
+
+      // The handler is this test process, still alive: even the exact fence releases nothing.
+      const report = await nervUpdate({ host: f.host, git }, { check: false, releaseStop: failed.fence });
+      assert.equal(report.ok, false);
+      const text = report.lines.join('\n');
+      assert.match(text, new RegExp(`the process that ran the stop \\(pid ${process.pid}\\)`));
+      assert.match(text, /planned process pid 1\b/);
+      await assert.rejects(releaseUnresolvedStop(f.host, failed.fence), /still has/);
+      assert.equal((serviceReceipt(f.host, stop.digest) as ServiceReceipt).state, 'uncertain');
+    } finally {
       f.close();
     }
   },
