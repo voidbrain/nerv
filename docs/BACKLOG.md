@@ -7544,7 +7544,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-177-T01 — Architecture review: run NERV and the live index in Docker (Planned).
+💻 **→** Next: F-177-T01 — Architecture review: run NERV and the live index in Docker (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7556,7 +7556,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-177-t01"></a>F-177-T01 — Architecture review: run NERV and the live index in Docker | 2 h | 0 h | 2 h | Planned | updates-and-reliability | [PR #1000](https://github.com/voidbrain/nerv/pull/1000) recorded |
+| 🟡 Medium | <a id="f-177-t01"></a>F-177-T01 — Architecture review: run NERV and the live index in Docker | 2 h | 0 h | 2 h | Implemented; verification pending | updates-and-reliability | [PR #1320](https://github.com/voidbrain/nerv/pull/1320) |
 | 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
@@ -7566,7 +7566,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-177-T01: [PR #1000](https://github.com/voidbrain/nerv/pull/1000) recorded. Plan: [#1000](https://github.com/voidbrain/nerv/pull/1000) |
+| PR / evidence | Steps: F-177-T01: [PR #1320](https://github.com/voidbrain/nerv/pull/1320). Plan: [#1000](https://github.com/voidbrain/nerv/pull/1000); [#1320](https://github.com/voidbrain/nerv/pull/1320) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
