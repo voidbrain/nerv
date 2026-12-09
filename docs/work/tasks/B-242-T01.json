@@ -38,7 +38,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1327,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
