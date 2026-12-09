@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-193-T06",
+  "parent": "F-193",
+  "title": "Blocked pieces reach the owner; resume or cancel the run",
+  "goal": "Blocked pieces reach the owner; resume or cancel the run",
+  "status": "planned",
+  "acceptance": [
+    "owner_decision_required, review_budget_exhausted, uncertain_effect and interrupted_during_mutation each reach the owner once as a card with the piece, its last diff or output and the reviewer's notes; the owner resumes the piece, cancels it or cancels the run",
+    "Tests failing first; Italian and English"
+  ],
+  "dependsOn": [
+    "F-193-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1371,
+      "note": "planned"
+    }
+  ]
+}

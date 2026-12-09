@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-193-T04",
+  "parent": "F-193",
+  "title": "Each piece's pilot codes it; a separate fresh-context reviewer approves, asks for changes or escalates",
+  "goal": "Each piece's pilot codes it; a separate fresh-context reviewer approves, asks for changes or escalates",
+  "status": "planned",
+  "acceptance": [
+    "The piece's domain picks its pilot as the coder (owner 2026-12-09: each piece of the plan gets its pilot); the coder's scope is the piece's item keys, and gated actions still go through the ledger",
+    "The reviewer is a separate invocation with a fresh context, read-only on the coder's output and the piece's acceptance, returning approve, request_changes or escalate with short findings; the coder never approves itself",
+    "request_changes sends the findings to a fresh coder turn, up to maxReviewRounds 3 (ceiling 5), then blocked (review_budget_exhausted); tests failing first"
+  ],
+  "dependsOn": [
+    "F-193-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1371,
+      "note": "planned"
+    }
+  ]
+}
