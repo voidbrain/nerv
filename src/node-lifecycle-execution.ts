@@ -266,13 +266,13 @@ export function journal(c: ServiceContext, write = false): DatabaseSync | undefi
 export function liveDatabase(path: string, readOnly = true): DatabaseSync {
   return new DatabaseSync(path, { readOnly, timeout: 5000 });
 }
+/** The refusal while coding-agent jobs run: at plan time and again in the stop step, just before unregistering. */
+export const agentJobsRunning = (ids: string[]): string =>
+  `Coding-agent (EVA) jobs are running: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
 /**
  * B-270-T01: the coding-agent (EVA) jobs still running, by id. An update never stops running agent work (owner
  * 2026-12-09, "Wait for the jobs"), so a stop, update or uninstall is refused while any is listed.
  */
-/** The refusal while coding-agent jobs run: at plan time and again in the stop step, just before unregistering. */
-export const agentJobsRunning = (ids: string[]): string =>
-  `Coding-agent (EVA) jobs are running: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
 export function runningAgentJobs(db: DatabaseSync): string[] {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get()) return [];
   return (
