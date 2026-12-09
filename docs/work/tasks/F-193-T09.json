@@ -33,5 +33,10 @@
     "agentHours": 0.5
   },
   "category": "owner-check",
-  "prs": []
+  "prs": [
+    {
+      "pr": 1371,
+      "note": "planned"
+    }
+  ]
 }

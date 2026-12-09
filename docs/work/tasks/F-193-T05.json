@@ -33,5 +33,10 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": []
+  "prs": [
+    {
+      "pr": 1371,
+      "note": "planned"
+    }
+  ]
 }
