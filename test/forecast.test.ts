@@ -245,22 +245,34 @@ test('F-170-T09: the goal lands when its last open step lands (high end); none w
   assert.equal(goalLanding(f, null), null);
 });
 
-test('B-283: the forecast states the queues and the hours a day it assumes, each queue at the full measured speed', () => {
+test('B-283: the forecast states the queues and the hours a day it uses', () => {
   const measured = { ...flat, hoursPerDay: 18.9 };
-  assert.deepEqual(forecastBasis(measured, forecastSettings(measured, { queues: 2 })), {
-    queues: 2,
-    hoursPerDay: 18.9,
-    totalPerDay: 37.8,
-    source: 'measured',
-  });
   assert.deepEqual(forecastBasis(flat, forecastSettings(flat, {})), {
     queues: 1,
     hoursPerDay: ASSUMED_HOURS_PER_DAY,
     totalPerDay: ASSUMED_HOURS_PER_DAY,
     source: 'assumed',
+    measuredTotal: null,
+    queuesRan: 1,
   });
   assert.equal(forecastBasis(measured, forecastSettings(measured, { queues: 3, hoursPerDay: 6 })).source, 'set');
   assert.equal(forecastBasis(measured, forecastSettings(measured, { queues: 3, hoursPerDay: 6 })).totalPerDay, 18);
+});
+
+// B-283-T02 (owner 2026-12-09, "B-283: yes, split"): replaces B-283-T01's "each queue at the full measured speed".
+test('B-283-T02: the measured total is split between the queues that ran; N queues run N times that', () => {
+  const landed = [node('L', { state: 'done', agentHours: 18.9 * 14, closedOn: new Date(now - DAY).toISOString() })];
+  assert.equal(measuredSpeed(landed, now).hoursPerDay, 18.9, 'one queue ran: the whole total');
+  const split = measuredSpeed(landed, now, 1.5);
+  assert.equal(split.hoursPerDay, 12.6);
+  assert.deepEqual(forecastBasis(split, forecastSettings(split, { queues: 2 })), {
+    queues: 2,
+    hoursPerDay: 12.6,
+    totalPerDay: 25.2,
+    source: 'measured',
+    measuredTotal: 18.9,
+    queuesRan: 1.5,
+  });
 });
 
 test('F-166-T28: each area in the area order: steps done of all, hours left and the forecast end of its last step', () => {

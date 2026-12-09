@@ -3141,7 +3141,7 @@ export class WorkGraphView {
   private readonly forecastStore = inject(ForecastStore);
   private readonly forecastNow = Date.now();
   protected readonly turnSessions = computed(() => {
-    const speed = measuredSpeed(this.graph().nodes, this.forecastNow);
+    const speed = measuredSpeed(this.graph().nodes, this.forecastNow, this.forecastStore.queuesRan());
     const settings = forecastSettings(speed, this.forecastStore.saved());
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
   });
@@ -3913,7 +3913,7 @@ export class WorkGraphView {
   private readonly startDayOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now);
+    const speed = measuredSpeed(nodes, now, this.forecastStore.queuesRan());
     return startDays(nodes, forecastSettings(speed, this.forecastStore.saved()), speed, now);
   });
   /** F-164-T37: the forecast start day of a step that is not Ready yet; null when Ready, done or not forecast. */

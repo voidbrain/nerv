@@ -31,8 +31,11 @@ export interface ForecastSettings {
 export const NIGHT_HOUR = 23;
 
 export interface Speed {
-  /** Agent hours per day measured over the last 14 days (all queues together); null when nothing landed. */
+  /** Agent hours per day of one queue: the last 14 days' total over the queues that ran; null when nothing landed. */
   hoursPerDay: number | null;
+  /** B-283-T02: the average number of queues that ran in those 14 days, and their total; absent: one queue. */
+  queuesRan?: number;
+  measuredTotal?: number | null;
   medianRatio: number;
   highRatio: number;
   /** How many closed steps with both an estimate and actual hours the ratios come from. */
@@ -84,7 +87,7 @@ export const stepHours = (n: WorkGraphNode): number | null =>
 const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 
 /** Speed and estimate ratios from the graph's own closed steps. */
-export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number): Speed {
+export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number, queuesRan?: number): Speed {
   const since = now - 14 * DAY;
   let recent = 0;
   const ratios: number[] = [];
@@ -98,8 +101,10 @@ export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number): Spe
   }
   ratios.sort((a, b) => a - b);
   const enough = ratios.length >= MIN_SAMPLES;
+  const total = recent > 0 ? Math.round((recent / 14) * 10) / 10 : null;
   return {
-    hoursPerDay: recent > 0 ? Math.round((recent / 14) * 10) / 10 : null,
+    hoursPerDay: total === null ? null : Math.round((recent / 14 / (queuesRan ?? 1)) * 10) / 10,
+    ...(queuesRan === undefined ? {} : { queuesRan, measuredTotal: total }),
     medianRatio: enough ? quantile(ratios, 0.5) : 1,
     highRatio: enough ? Math.max(quantile(ratios, 0.8), quantile(ratios, 0.5)) : 1.5,
     samples: ratios.length,
@@ -319,11 +324,18 @@ export interface ForecastBasis {
   queues: number;
   hoursPerDay: number;
   totalPerDay: number;
-  /** measured: the last 14 days of all queues together; assumed: nothing measured; set: saved by the owner. */
+  /** measured: the last 14 days' total over the queues that ran; assumed: nothing measured; set: saved by the owner. */
   source: 'measured' | 'assumed' | 'set';
+  /** The last 14 days of all queues together, a day; null when nothing landed. */
+  measuredTotal: number | null;
+  /** The average number of queues that ran in those 14 days. */
+  queuesRan: number;
 }
 
-/** B-283 (owner 2026-12-09): each queue runs at the full measured speed; the forecast says so with its numbers. */
+/**
+ * B-283-T02 (owner 2026-12-09, "B-283: yes, split"): one queue's speed is the measured total over the average number of
+ * queues that ran in the window; N queues run N times that. The forecast says so with its numbers.
+ */
 export function forecastBasis(speed: Speed, settings: ForecastSettings): ForecastBasis {
   const source =
     settings.hoursPerDay === speed.hoursPerDay
@@ -332,7 +344,14 @@ export function forecastBasis(speed: Speed, settings: ForecastSettings): Forecas
         ? 'assumed'
         : 'set';
   const totalPerDay = Math.round(settings.queues * settings.hoursPerDay * 10) / 10;
-  return { queues: settings.queues, hoursPerDay: settings.hoursPerDay, totalPerDay, source };
+  return {
+    queues: settings.queues,
+    hoursPerDay: settings.hoursPerDay,
+    totalPerDay,
+    source,
+    measuredTotal: speed.measuredTotal ?? speed.hoursPerDay,
+    queuesRan: speed.queuesRan ?? 1,
+  };
 }
 
 /** F-166-T28: an area's row in the Summary: steps done of all, hours left, and when its last open step lands. */

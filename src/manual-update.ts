@@ -71,6 +71,14 @@ function readStoredReceipt(deps: ManualUpdateDeps, host: ServiceHost, digest: st
   }
 }
 
+function receiptAbsent(deps: ManualUpdateDeps, host: ServiceHost, digest: string): boolean {
+  try {
+    return (deps.readReceipt ?? serviceReceipt)(host, digest).state === 'absent';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Execute a manual update through the reviewed service lifecycle update path (`planService` -> `applyService`),
  * surfacing deterministic refusals and ordered recovery steps without mutating unowned or unsafe state.
@@ -302,7 +310,40 @@ async function stopService(
       reasons: plan.blockers,
       recovery: ['The service was not stopped. If it runs another revision than its checkout, restart it, then retry.'],
     };
-  const receipt = await (deps.applyPlan ?? applyService)(host, plan, plan.digest);
+  let receipt: ServiceReceipt;
+  try {
+    receipt = await (deps.applyPlan ?? applyService)(host, plan, plan.digest);
+  } catch (error) {
+    // B-270: a failed stop is uncertain; its receipt names the recovery (nerv update --release-stop FENCE).
+    const stored = readStoredReceipt(deps, host, plan.digest);
+    // B-270-T01: a journal that holds no receipt for this plan means the stop was refused before it was accepted, so
+    // nothing was stopped. A journal that cannot be read proves nothing: that stays uncertain.
+    if (!stored && receiptAbsent(deps, host, plan.digest))
+      return {
+        outcome: 'refused',
+        planDigest: plan.digest,
+        reasons: [errorMessage(error)],
+        recovery: ['The service was not stopped and keeps running; run nerv update again.'],
+      };
+    return {
+      outcome: 'uncertain',
+      planDigest: plan.digest,
+      reasons: [errorMessage(error)],
+      recovery: stored?.recovery?.length
+        ? stored.recovery
+        : [`Inspect the stop with \`nerv nodes lifecycle-status --digest ${plan.digest}\`.`],
+      ...(stored ? { receipt: stored } : {}),
+    };
+  }
+  // B-270-T01: a stop refused in its step (a coding-agent job started after acceptance) stopped nothing.
+  if (receipt.state === 'refused')
+    return {
+      outcome: 'refused',
+      planDigest: plan.digest,
+      receipt,
+      reasons: receipt.recovery?.length ? receipt.recovery : ['The stop was refused.'],
+      recovery: ['The service was not stopped and keeps running; run nerv update again.'],
+    };
   if (receipt.state !== 'completed')
     return {
       outcome: 'uncertain',

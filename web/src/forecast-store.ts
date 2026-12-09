@@ -37,12 +37,20 @@ export class ForecastStore {
   readonly unsaved = signal(false);
   /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
   readonly baselinesSaved = signal(0);
+  /** B-283-T02: the average number of queues that ran a day (14 days); one until the service answers. */
+  readonly queuesRan = signal(1);
 
   constructor() {
     void this.load();
   }
 
   private async load(): Promise<void> {
+    void this.session
+      .request('live-index/queues-ran')
+      .then((r) => this.queuesRan.set(Math.max(1, Number((r as { average?: unknown }).average) || 1)))
+      .catch(() => {
+        /* not read: the measured total stays one queue's speed */
+      });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       const old = legacy();
@@ -90,7 +98,7 @@ export class ForecastStore {
     reason: BaselineReason,
   ): Promise<void> {
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now);
+    const speed = measuredSpeed(nodes, now, this.queuesRan());
     const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
     await this.session.request('live-index/baselines', {
       method: 'POST',
@@ -100,13 +108,18 @@ export class ForecastStore {
   }
 }
 
-type BasisWords = Record<'tlQueues' | 'tlMeasured' | 'tlAssumed' | 'tlBasisEach' | 'tlBasisSet' | 'tlPerDay', string>;
+type BasisWords = Record<
+  'tlQueues' | 'tlMeasured' | 'tlAssumed' | 'tlBasisEach' | 'tlBasisSet' | 'tlPerDay' | 'tlQueuesRan',
+  string
+>;
 
 /** B-283: the queues and hours a day a forecast uses, and where the hours come from, in words (Timeline, Summary). */
 export function basisText(speed: Speed, settings: ForecastSettings, t: BasisWords): string {
   const b = forecastBasis(speed, settings);
   const measured =
-    speed.hoursPerDay === null ? `${t.tlAssumed} ${ASSUMED_HOURS_PER_DAY} h` : `${t.tlMeasured} ${speed.hoursPerDay} h`;
+    b.measuredTotal === null
+      ? `${t.tlAssumed} ${ASSUMED_HOURS_PER_DAY} h`
+      : `${t.tlMeasured} ${b.measuredTotal} h ÷ ${b.queuesRan} ${t.tlQueuesRan} = ${speed.hoursPerDay} h`;
   const from =
     b.source === 'measured'
       ? `${measured}, ${t.tlBasisEach}`

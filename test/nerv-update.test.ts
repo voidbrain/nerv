@@ -138,3 +138,53 @@ test('F-117-T02: update on an up-to-date base plans nothing and leaves no result
   assert.deepEqual(life.order, []);
   assert.deepEqual(written, []);
 });
+
+test('B-270: a stop that fails during nerv update prints its recovery instead of an error', async () => {
+  const { git } = fakeGit(B, { behind: 1 });
+  const life = fakeLifecycle();
+  const recovery = ['When none of the processes this stop planned is alive, run nerv update --release-stop 7.'];
+  const report = await nervUpdate(
+    {
+      host,
+      git,
+      plan: life.plan,
+      applyPlan: async (_h, p) => {
+        life.order.push('apply ' + p.action);
+        throw Error('A selected descendant remains alive (pid 4242).');
+      },
+      readReceipt: () => ({ ...receipt('uncertain'), recovery }),
+    },
+    { check: false },
+  );
+  assert.equal(report.ok, false);
+  const text = report.lines.join('\n');
+  assert.match(text, /Outcome: uncertain/);
+  assert.match(text, /remains alive \(pid 4242\)/);
+  assert.match(text, /nerv update --release-stop 7/);
+  assert.ok(!life.order.includes('apply update'));
+});
+
+test('B-270-T01: a stop refused before anything was accepted is reported as refused, not uncertain', async () => {
+  const { git } = fakeGit(B, { behind: 1 });
+  const life = fakeLifecycle();
+  const report = await nervUpdate(
+    {
+      host,
+      git,
+      plan: life.plan,
+      applyPlan: async (_h, p) => {
+        life.order.push('apply ' + p.action);
+        throw Error('Service evidence changed; make a fresh plan.');
+      },
+      readReceipt: () => ({ state: 'absent' }),
+    },
+    { check: false },
+  );
+  assert.equal(report.ok, false);
+  assert.equal(report.result?.outcome, 'refused');
+  const text = report.lines.join('\n');
+  assert.match(text, /Outcome: refused/);
+  assert.match(text, /Service evidence changed/);
+  assert.match(text, /not stopped.*nerv update again/);
+  assert.ok(!life.order.includes('apply update'));
+});
