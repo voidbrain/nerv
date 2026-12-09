@@ -32,5 +32,11 @@
     "reviewed": "2026-12-09",
     "agentHours": 1.5
   },
-  "category": "code"
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1372,
+      "note": "batch 7"
+    }
+  ]
 }
