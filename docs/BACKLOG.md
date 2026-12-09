@@ -3053,11 +3053,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
-|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-164-t01"></a>B-164-T01 — Canary-secret test over the service log for the main failure paths | 1 h | 0 h | 1 h | Ready | — | [B-164-T02](#b-164-t02) | security |
-| 🟢 Small | <a id="b-164-t02"></a>B-164-T02 — Redact any secret the canary test finds | 0.5 h | 0 h | 0.5 h | Planned | [B-164-T01](#b-164-t01) | — | security |
-| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-164-t01"></a>B-164-T01 — Canary-secret test over the service log for the main failure paths | 1 h | 0 h | 1 h | Implemented; verification pending | — | [B-164-T02](#b-164-t02) | security | [PR #1301](https://github.com/voidbrain/nerv/pull/1301) |
+| 🟢 Small | <a id="b-164-t02"></a>B-164-T02 — Redact any secret the canary test finds | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [B-164-T01](#b-164-t01) | — | security | [PR #1301](https://github.com/voidbrain/nerv/pull/1301) |
+| 🟡 Medium | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3066,7 +3066,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S10, M14, proposal 14); `src/telegram.ts:79,106,443`; [#815](https://github.com/voidbrain/nerv/pull/815) |
+| PR / evidence | Steps: B-164-T01: [PR #1301](https://github.com/voidbrain/nerv/pull/1301) · B-164-T02: [PR #1301](https://github.com/voidbrain/nerv/pull/1301). Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S10, M14, proposal 14); `src/telegram.ts:79,106,443`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1301](https://github.com/voidbrain/nerv/pull/1301) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
