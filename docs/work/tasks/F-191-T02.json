@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-191-T02",
+  "parent": "F-191",
+  "title": "PR buttons: Land, Add to train, Update from main, Rerun failed check; conflicts go to an agent",
+  "goal": "PR buttons: Land, Add to train, Update from main, Rerun failed check; conflicts go to an agent",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 (\"manually (buttons?) commit and merge when green? swipe\"): on each open PR NERV shows Land (merge when every check passed, through the one lander), Add to train (🦺 Harness:F-136), Update from main and Rerun failed check; a swipe on the phone lands it; a conflicting PR shows Send to an agent, never an automatic resolution; each action goes through the approval cards; browser test en and it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1359,
+      "note": "recorded"
+    }
+  ]
+}

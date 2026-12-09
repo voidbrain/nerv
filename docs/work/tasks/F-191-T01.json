@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-191-T01",
+  "parent": "F-191",
+  "title": "Idle and overdue notices: no agent, no lander, no night run, procedure overdue",
+  "goal": "Idle and overdue notices: no agent, no lander, no night run, procedure overdue",
+  "status": "planned",
+  "acceptance": [
+    "F-191-T01: notices in Your turn (and one push) when ready steps wait with no agent running for 2 h in the day, ready green PRs wait 30 min with no lander, a night queue did not start, or a procedure is overdue; each names what waits and since when, and clears itself. F-191-T02: on each open PR in NERV, Land (merge when green), Add to train, Update from main and Rerun failed check buttons, and a swipe on the phone for Land; a conflict shows Send to an agent instead of a button that fixes it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1359,
+      "note": "recorded"
+    }
+  ]
+}
