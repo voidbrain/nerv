@@ -4,7 +4,7 @@
   "parent": "B-163",
   "title": "Failing test: the threat-map checker accepts a gap that cites a closed record",
   "goal": "A committed test fails on main: a fixture map whose gap row cites a closed record passes the checker",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Test committed before the fix and failing on main"
   ],

@@ -4,7 +4,7 @@
   "parent": "B-163",
   "title": "Checker reads record status; refresh the stale rows",
   "goal": "The checker fails on a gap citing a closed or archived record, and every current row passes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-163-T01 passes unchanged",
     "ASI08, LLM06, LLM08 and LLM10 cite the tests F-063, F-064 and F-065 delivered, or an open record for what is still missing"
