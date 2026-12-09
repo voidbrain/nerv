@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 698.5 h agent + 25.75 h owner across 561 open steps of 86 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 700 h agent + 25.75 h owner across 562 open steps of 86 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3051,22 +3051,23 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-219-T01 — Find and fix both CI flakes: evaluation page contrast under axe, and the empty coverage file (Planned).
+💻 **→** Next: B-219-T01 — Find and fix the evaluation page contrast flake under axe (Implemented; verification pending).
 
 | | |
 |---|---|
 | **Issue** | CI on NERV#1043 (records only) failed twice on main's code, on two different checks: (1) Angular bilingual browser acceptance, test/evaluation.browser.mjs "waiting flow accessibility": axe color-contrast on `div[title="Victory"] > .he[lang="he"][dir="rtl"]` (main passed the same test an hour earlier, so likely measured mid-transition); (2) on the rerun, test:coverage exited 1 with 0 of 2005 tests failing: "Could not report code coverage. ERR_OPERATION_FAILED: coverage file is empty" (a Node coverage-writer race). |
 | **Reproduce** | Run 47409117291 (NERV#1043): first attempt, validate › Angular bilingual browser acceptance; second attempt, validate › Run npm run test:coverage. |
-| **Check** | B-219-T01: each cause found and fixed with a test that fails without the fix (or the contrast fixed for real if it is not a timing issue); 20 consecutive green CI runs of both steps. |
+| **Check** | B-219-T01 (contrast) and B-219-T02 (coverage file): each cause found and fixed with a test that fails without the fix (or the contrast fixed for real if it is not a timing issue); 20 consecutive green CI runs of both steps. |
 
 **Steps**
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-219-t01"></a>B-219-T01 — Find and fix both CI flakes: evaluation page contrast under axe, and the empty coverage file | 2 h | 0 h | 2 h | Planned | ci-and-tests | [PR #1044](https://github.com/voidbrain/nerv/pull/1044) recorded |
-| 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+| 🟡 Medium | <a id="b-219-t01"></a>B-219-T01 — Find and fix the evaluation page contrast flake under axe | 2 h | 0 h | 2 h | Implemented; verification pending | ci-and-tests | [PR #1044](https://github.com/voidbrain/nerv/pull/1044) recorded; [PR #1326](https://github.com/voidbrain/nerv/pull/1326) implemented |
+| 🟡 Medium | <a id="b-219-t02"></a>B-219-T02 — Find and fix the empty coverage file that fails test:coverage with no test failing | — | 0 h | 1.5 h | Planned | ci-and-tests | [PR #1326](https://github.com/voidbrain/nerv/pull/1326) recorded |
+| 🟡 Medium | **Total** | 2 h (1 of 2 steps) | 0 h (0 of 2 steps recorded) | 3.5 h | 0 of 2 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3075,7 +3076,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-219-T01: [PR #1044](https://github.com/voidbrain/nerv/pull/1044) recorded. Run [47409117291](https://github.com/voidbrain/nerv/actions/runs/47409117291); [#1195](https://github.com/voidbrain/nerv/pull/1195) |
+| PR / evidence | Steps: B-219-T01: [PR #1044](https://github.com/voidbrain/nerv/pull/1044) recorded; [PR #1326](https://github.com/voidbrain/nerv/pull/1326) implemented · B-219-T02: [PR #1326](https://github.com/voidbrain/nerv/pull/1326) recorded. Run [47409117291](https://github.com/voidbrain/nerv/actions/runs/47409117291); [#1195](https://github.com/voidbrain/nerv/pull/1195); [#1326](https://github.com/voidbrain/nerv/pull/1326) |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
