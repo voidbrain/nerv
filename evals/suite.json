@@ -150,6 +150,7 @@
         "test/summary-retry.browser.mjs",
         "test/running-agents.browser.mjs",
         "test/settings-panel.browser.mjs",
+        "test/push-panel.browser.mjs",
         "test/health-panel.browser.mjs",
         "test/comms-panel.browser.mjs",
         "test/header-chrome.browser.mjs",
