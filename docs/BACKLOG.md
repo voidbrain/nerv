@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 764 h agent + 26.25 h owner across 604 open steps of 92 features and 119 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 764.5 h agent + 26.25 h owner across 604 open steps of 92 features and 119 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -8188,9 +8188,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.5 h | `bricks:F-038-T01` | — | ⏳ | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3 h | `bricks:F-038-T01` | — | ⏳ | — | — |
 
-💻 **→** Next: F-194-T01 — Offer Mono and turn NERV's own colours grey under it (Planned).
+💻 **→** Next: F-194-T01 — Offer Mono as a colour beside the accents, in Simple and EVA, and turn NERV's own colours grey under it (Planned).
 
 | | |
 |---|---|
@@ -8202,8 +8202,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
 |---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-194-t01"></a>F-194-T01 — Offer Mono and turn NERV's own colours grey under it | — | 0 h | 2.5 h | Planned | `bricks:F-038-T01` | — | [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2.5 h | 0 of 1 completed | | | |
+| 🟡 Medium | <a id="f-194-t01"></a>F-194-T01 — Offer Mono as a colour beside the accents, in Simple and EVA, and turn NERV's own colours grey under it | 3 h | 0 h | 3 h | Planned | `bricks:F-038-T01` | — | [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded; [PR #1379](https://github.com/voidbrain/nerv/pull/1379) mono as a colour |
+| 🟡 Medium | **Total** | 3 h | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -8212,7 +8212,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-194-T01: [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded. — |
+| PR / evidence | Steps: F-194-T01: [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded; [PR #1379](https://github.com/voidbrain/nerv/pull/1379) mono as a colour. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
