@@ -197,6 +197,13 @@ test(
           { violations: [], undecided: [] },
           'health panel header accessibility',
         );
+        // F-130-T08: the old Comms panel links to the chat on /full, with AA contrast on its header too.
+        await until(`!!document.querySelector('#comms-moved')`);
+        assert.deepEqual(
+          await evaluate(axeRun('#p-comms .hdr')),
+          { violations: [], undecided: [] },
+          'comms panel header accessibility',
+        );
         plans.push(
           '{"action":{"tool":"reminders.add","args":{"title":"Stretch","due":"2031-01-01T09:00:00Z"}}}',
           '{"reply":"Reminder added"}',

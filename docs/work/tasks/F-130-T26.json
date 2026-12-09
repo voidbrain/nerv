@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-130-T26",
+  "parent": "F-130",
+  "title": "Comms trace log with its filter, and the away debrief",
+  "goal": "Chat with Misato and Maya's trace, the slash menu and the 'while you were away' debrief work in the workspace",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-130-T08 on 2026-12-09 (Queue A, batch 1)",
+    "The Misato and Maya trace (dashboard events: plan steps, forwarded requests and their Kaji line, the queue position with Cancel, the checklist surface) shows in the Comms panel with the All, This sortie and Chat filter, as live.js; the chat lines of F-130-T08 join it",
+    "The away debrief shows the same items as live.js (renderAway, the brief box); a test across the handlers and the component; the old panels link to the new ones"
+  ],
+  "dependsOn": [
+    "F-130-T08"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "web/public/dashboard/**",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "api-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
