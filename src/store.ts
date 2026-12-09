@@ -95,6 +95,7 @@ import type { PushSubscriptionRecord } from './push.ts';
 import type { ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
+import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
@@ -590,6 +591,10 @@ export class Store {
       deliveries: this.deliveryChannels,
       getPushFetch: () => this.pushFetch,
       getPushSubject: () => (this.home ? readConfig(this.home).push?.subject : undefined),
+      // B-161-T03: push delivery failing twice in a row reaches the owner's inbox once (Telegram delivers it).
+      failures: this.home
+        ? failureTracker(join(this.home, FAILURES_FILE), (message) => void this.addBrief(message))
+        : undefined,
     }));
   }
   getOrGenerateVapidKeys(): { publicKey: string; privateKey: string } {
