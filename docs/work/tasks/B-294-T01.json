@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-294-T01",
+  "parent": "B-294",
+  "title": "nextInQueue skips merged steps; the batch shows them as waiting for verification",
+  "goal": "nextInQueue skips merged steps; the batch shows them as waiting for verification",
+  "status": "planned",
+  "acceptance": [
+    "B-294-T01: a test committed failing first: a merged (Implemented) step or one with 0 h left is never next; the queue skips it and the batch shows it as waiting for verification, not as work to run; the river, the Timeline's Batches rows and the agents panel agree (one source)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

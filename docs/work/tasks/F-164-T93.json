@@ -29,7 +29,8 @@
     "The same three buttons (icon buttons with names) on each queue row of the Timeline (Batches rows) and its calendar's night lane, on the batch river (F-181), on a running card in the Workshop graph, and in the agents panel (F-174-T07); Stop asks once to confirm",
     "Every page shows the same state at once (one source: the queues' state in NERV's store)",
     "Browser test: pause from the Timeline, see Paused in the panel and the graph; stop from the panel; en and it, axe",
-    "Owner 2026-12-09 in chat (\"header yes, longinus no\"): the header also has one \"Pause all agents\" button (with Resume all), the same Pause for every queue at once; the Spear of Longinus stays the emergency stop of one Misato sortie and does not stop coding agents"
+    "Owner 2026-12-09 in chat (\"header yes, longinus no\"): the header also has one \"Pause all agents\" button (with Resume all), the same Pause for every queue at once; the Spear of Longinus stays the emergency stop of one Misato sortie and does not stop coding agents",
+    "2026-12-09: the owner asked again from the batch river (\"stop whole queue already planned? stop agents yes i think\"): this step is that answer, the river included"
   ],
   "dependsOn": [
     "F-164-T12",
