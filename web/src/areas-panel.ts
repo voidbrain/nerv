@@ -15,7 +15,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
 /**
  * F-164-T25: the Workshop's areas panel. The Now lane (pinned steps in order, each with its home area) above the
  * solution's areas in order with their progress and problems. F-164-T39: hovering or focusing an area asks the card to
- * dim the others' steps; a click or Enter picks it (the others hide), again clears it; Shift adds it to the pick. Beside the graph on the Mac, a strip above it on the phone. Data only from the
+ * dim the others' steps (F-164-T65: a Now item lights its card, a click or Enter opens it); a click or Enter picks it (the others hide), again clears it; Shift adds it to the pick. Beside the graph on the Mac, a strip above it on the phone. Data only from the
  * live index (coordinator:F-035); the card owns the pick.
  */
 @Component({
@@ -29,8 +29,25 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       <ol class="now" data-testid="wg-now">
         @for (n of now(); track n.id) {
           <li>
-            <span class="id">{{ n.id }}</span>
-            <span class="home">{{ n.home }}</span>
+            <button
+              type="button"
+              class="now-item"
+              data-testid="wg-now-item"
+              (click)="openStep.emit(n.id)"
+              (mouseenter)="lightStep.emit(n.id)"
+              (mouseleave)="lightStep.emit('')"
+              (focus)="lightStep.emit(n.id)"
+              (blur)="lightStep.emit('')"
+            >
+              <span class="id">{{ n.id }}</span>
+              <span class="home">{{ n.home }}</span>
+              @if (running().get(n.id); as w) {
+                <span class="now-run" [title]="w.full"
+                  ><span aria-hidden="true">▶ </span>{{ t().wgNowRunning }}: <span aria-hidden="true">{{ w.short }}</span
+                  ><span class="bx-sr-only">{{ w.full }}</span></span
+                >
+              }
+            </button>
           </li>
         } @empty {
           <li class="empty">{{ t().wgNowEmpty }}</li>
@@ -173,14 +190,35 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
       display: grid;
       gap: 4px;
     }
-    .now li {
+    .now li,
+    .now-item {
       display: flex;
       flex-wrap: wrap;
       gap: 2px 8px;
+    }
+    .now li {
       padding: 4px 6px;
       border: 1px solid var(--accent);
       border-radius: 4px;
       background: var(--panel2);
+    }
+    .now-item {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .now-item:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .now-run {
+      color: var(--accent);
+      font-size: 0.85rem;
     }
     .now .empty {
       border-style: dashed;
@@ -311,6 +349,8 @@ export class AreasPanel {
   /** Per-area open step counts in the current view when subsetted (Your turn or active search); null otherwise. */
   readonly here = input<ReadonlyMap<string, number> | null>(null);
   readonly now = input<readonly (NowNode & { home: string })[]>([]);
+  /** F-164-T65: the Now steps being worked on, the marker in short and in words (F-164-T05 evidence only). */
+  readonly running = input<ReadonlyMap<string, { short: string; full: string }>>(new Map());
   /** The picked areas ("repo:area"). */
   readonly selected = input<readonly string[]>([]);
   readonly pick = output<{ ref: string; add: boolean }>();

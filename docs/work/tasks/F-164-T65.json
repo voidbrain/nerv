@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "The Now lane: hover lights the card, a click opens it, and what is running on it shows",
   "goal": "A step in the Now lane leads to its card and says what is happening on it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat, on the Workshop side column: \"will i have a \\\"done\\\" in the session area?\"; \"active tasks \\\"now\\\" final name will be? running?\"; \"hover on items here should activate in graph area, clicking should open details, what doing actually possibly\"",
     "Hovering or focusing a Now lane item lights its card in the graph, list and tree exactly as hovering the card does; a click or Enter opens its task panel; Escape returns focus to the item",
     "Name (assumption, cheap to undo; the owner may rename): the lane keeps \"Now\" (Adesso), the steps pinned to start next; a step with running evidence shows a \"Running\" marker in it with its source and age (a NERV coding job, an open PR, a live claim), from F-164-T05; never a bare \"running\" without evidence",
-    "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first"
+    "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first",
+    "2026-12-09, implemented: each Now item is a button (web/src/areas-panel.ts) that lights its card on hover or focus, opens its task panel on click or Enter, and Escape returns focus to it (work-graph openKeepingFocus, also used by Your turn and the Done list); a step with F-164-T05 evidence shows \"▶ Running: …\" with its source and age (workingWords). The lane keeps the name Now (Adesso), as assumed. Test: test/workshop-now.browser.mjs (en, it; axe; phone width), committed failing first."
   ],
   "dependsOn": [
     "F-164-T05"
@@ -50,5 +51,10 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1368,
+      "note": "batch 6"
+    }
+  ]
 }

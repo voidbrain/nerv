@@ -1,6 +1,14 @@
 import { Service, inject, signal } from '@angular/core';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
-import { forecast, forecastSettings, measuredSpeed, type ForecastSettings } from '../../src/forecast.ts';
+import {
+  ASSUMED_HOURS_PER_DAY,
+  forecast,
+  forecastBasis,
+  forecastSettings,
+  measuredSpeed,
+  type ForecastSettings,
+  type Speed,
+} from '../../src/forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { Session } from './session.ts';
 
@@ -90,4 +98,20 @@ export class ForecastStore {
     });
     this.baselinesSaved.update((n) => n + 1);
   }
+}
+
+type BasisWords = Record<'tlQueues' | 'tlMeasured' | 'tlAssumed' | 'tlBasisEach' | 'tlBasisSet' | 'tlPerDay', string>;
+
+/** B-283: the queues and hours a day a forecast uses, and where the hours come from, in words (Timeline, Summary). */
+export function basisText(speed: Speed, settings: ForecastSettings, t: BasisWords): string {
+  const b = forecastBasis(speed, settings);
+  const measured =
+    speed.hoursPerDay === null ? `${t.tlAssumed} ${ASSUMED_HOURS_PER_DAY} h` : `${t.tlMeasured} ${speed.hoursPerDay} h`;
+  const from =
+    b.source === 'measured'
+      ? `${measured}, ${t.tlBasisEach}`
+      : b.source === 'assumed'
+        ? measured
+        : `${t.tlBasisSet}; ${measured}`;
+  return `${t.tlQueues}: ${b.queues} × ${b.hoursPerDay} h = ${b.totalPerDay} h ${t.tlPerDay} (${from})`;
 }

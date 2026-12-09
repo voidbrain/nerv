@@ -12,7 +12,7 @@ Turn the queue, the estimates and the measured speed into dates the owner can tr
 |---|---|---|
 | Queue order | the coordinator's placement (work_graph `placement`, B-209) | the same order the Workshop numbers by; a positions draft (F-164-T41) is not forecast until committed |
 | Estimates | each step's `effort.agentHours` / `ownerHours` | an unestimated step is shown as unknown, never as zero (as the runway does) |
-| Dependencies | work_graph `dependsOn`, cross-repository included | a step starts no earlier than its last prerequisite lands |
+| Dependencies | work_graph `dependsOn`, cross-repository included | a step starts no earlier than its last prerequisite lands; a prerequisite placed after it takes its place in the queue (B-282) |
 | Measured speed | coordinator `work_stats` (calendar hours per agent hour, per repository) and steps' `actualAgentHours` | default; the owner may override it per queue |
 | Capacity per provider | the usage snapshots behind the header's usage bar (F-170-T06, project-harness:F-048): % used, reset time, window | local models have no allowance, only a speed |
 | Owner availability | settings (F-170-T03): session days and length | typed by the owner |

@@ -203,6 +203,8 @@
         "test/workshop-done-column.browser.mjs",
         "test/workshop-verify-column.browser.mjs",
         "test/workshop-done.browser.mjs",
+        "test/workshop-now.browser.mjs",
+        "test/workshop-summary-areas.browser.mjs",
         "test/workshop-step-fields.browser.mjs",
         "test/workshop-fold.browser.mjs",
         "test/workshop-eva-area.browser.mjs",
