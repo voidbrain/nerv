@@ -4,10 +4,11 @@
   "parent": "B-267",
   "title": "Wait for the language change in models-panel.browser.mjs",
   "goal": "Wait for the language change in models-panel.browser.mjs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-267-T01: the test waits for the Italian text (until) before asserting; a committed check shows the immediate read can see the old language; it passes in CI",
-    "2026-12-08, implemented: Test: models-panel.browser.mjs makes the language save take 400 ms (committed first; it failed every time with the English text CI saw); the fix: choose() waits until the language control is no longer busy (the page applies a language only once it is saved), then a frame; passes twice. Only the test changes: the product saves first by design"
+    "2026-12-08, implemented: Test: models-panel.browser.mjs makes the language save take 400 ms (committed first; it failed every time with the English text CI saw); the fix: choose() waits until the language control is no longer busy (the page applies a language only once it is saved), then a frame; passes twice. Only the test changes: the product saves first by design",
+    "2026-12-09, closed (night closing sweep): PRs #1273, #1274 merged on green PR CI (main run 48134840318 was cancelled by the next push to main, not failed); acceptance automated, no flake on its tests in the night runs"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +37,9 @@
     },
     {
       "pr": 1274
+    },
+    {
+      "pr": 1303
     }
   ]
 }

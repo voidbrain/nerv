@@ -1,6 +1,6 @@
 // F-164-T05 (owner 2026-12-05: "will a 'working on this' status on the working cards be useful? updated? honest?"):
 // whether a step is being worked on, shown only from evidence that names its source. Plain TypeScript.
-import type { WorkGraphNode } from './live-index.ts';
+import { liveClaim, type WorkGraphNode } from './live-index.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 
 export type WorkingMarker =
@@ -24,8 +24,7 @@ export function workingMarker(
     .sort((a, b) => b.started.localeCompare(a.started))[0];
   if (job) return { source: 'job', job: job.jobId, agent: job.agent, since: job.started };
   const c = node.claim;
-  if (c && (c.expires === null || Date.parse(c.expires) > now.getTime()))
-    return { source: 'claim', owner: c.owner, since: c.since };
+  if (c && liveClaim(c, now)) return { source: 'claim', owner: c.owner, since: c.since };
   const pr = node.prs.find((p) => p.state === 'open');
   return pr ? { source: 'pr', pr: pr.number } : null;
 }

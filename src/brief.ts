@@ -1,3 +1,4 @@
+import { dateTimeFormat } from './dates.ts';
 import { runMessage, type InstrumentalityRun } from './instrumentality-runs.ts';
 import { normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 import type { StoreApi } from './runtime.ts';
@@ -78,19 +79,19 @@ export function composeBrief(b: BriefInput): string {
   const title = greeting ? `${greeting}. ${w.title}` : w.title;
   const locale = b.language === 'it' ? 'it-IT' : 'en-GB';
   const at = (iso: string) =>
-    new Intl.DateTimeFormat(locale, {
+    dateTimeFormat(locale, {
       timeZone: b.timeZone,
       weekday: 'short',
       hour: '2-digit',
       minute: '2-digit',
     }).format(new Date(iso));
   const dayOnly = (iso: string) =>
-    new Intl.DateTimeFormat(locale, {
+    dateTimeFormat(locale, {
       timeZone: b.timeZone,
       weekday: 'short',
     }).format(new Date(iso));
   const clockOnly = (iso: string) =>
-    new Intl.DateTimeFormat(locale, {
+    dateTimeFormat(locale, {
       timeZone: b.timeZone,
       hour: '2-digit',
       minute: '2-digit',
@@ -175,7 +176,7 @@ export function composeBrief(b: BriefInput): string {
 /** The local date (YYYY-MM-DD) and minutes since local midnight in the owner's time zone. */
 export function localClock(now: Date, timeZone: string): { date: string; minutes: number } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
+    dateTimeFormat('en-CA', {
       timeZone,
       year: 'numeric',
       month: '2-digit',

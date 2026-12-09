@@ -945,7 +945,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
                     <span class="wg-node-id">{{ p.node.stepId }}</span>
                     @if (areaPos().get(p.node.id); as k) {
-                      <span class="wg-area-pos">{{ t().wgAreaPos.replace('{n}', '' + k) }}</span>
+                      @let place = t().wgAreaPos.replace('{n}', '' + k.n).replace('{of}', '' + k.of);
+                      <span class="wg-area-pos" [attr.title]="place"
+                        ><span aria-hidden="true">{{ k.n }}/{{ k.of }}</span><span class="wg-sr">{{ place }}</span></span
+                      >
                     }
                     @if (notes().has(p.node.id)) {
                       <span class="wg-note-mark" data-testid="wg-note-mark" [attr.title]="t().wgNoted"
@@ -2236,6 +2239,16 @@ function readLines(): { dependency: boolean; flow: boolean } {
     /* The state frame colours the other sides; the leading edge stays the area colour. */
     .wg-root[data-skin='eva-skill-tree'] .wg-node[data-state] {
       border-inline-start-color: var(--wg-area, var(--border));
+    }
+    /* Outside the focused step's lineage every part dims: the number badge and area place go muted, the area edge
+       takes the border colour (owner 2026-12-04). */
+    .wg-root .wg-node.dim .wg-rank,
+    .wg-root .wg-node.dim .wg-area-pos {
+      color: var(--muted);
+    }
+    .wg-root .wg-node.dim,
+    .wg-root[data-skin='eva-skill-tree'] .wg-node.dim[data-state] {
+      border-inline-start-color: var(--border);
     }
     .wg-eva-glyph {
       flex: 0 0 auto;

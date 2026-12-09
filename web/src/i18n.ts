@@ -766,7 +766,7 @@ export const messages = {
     wgBlockUnavailable: 'prerequisito non disponibile',
     wgBlockCycle: 'ciclo',
     wgBlockRecord: 'record segnato Bloccato',
-    wgAreaPos: 'n. {n} nell’area',
+    wgAreaPos: 'n. {n} di {of} nell’area',
     wgArrange: 'Riordina',
     wgArrangeWhat: 'Fissa i passi in Adesso, ordina le aree e i loro passi, modifica le aree.',
     wgArrangeHint:
@@ -1642,7 +1642,7 @@ export const messages = {
     wgBlockUnavailable: 'unavailable prerequisite',
     wgBlockCycle: 'cycle',
     wgBlockRecord: 'record marked Blocked',
-    wgAreaPos: '#{n} in this area',
+    wgAreaPos: '#{n} of {of} in this area',
     wgArrange: 'Arrange',
     wgArrangeWhat: 'Pin steps in Now, order the areas and their steps, and edit areas.',
     wgArrangeHint:
