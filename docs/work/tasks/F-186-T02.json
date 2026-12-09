@@ -47,5 +47,8 @@
       "kind": "distinct",
       "why": "F-170-T10 moves kept sessions into the service's store and brings Italian and English weekdays; this step adds days off and keeps an emptied evening empty"
     }
+  ],
+  "areas": [
+    "workshop-and-planning"
   ]
 }

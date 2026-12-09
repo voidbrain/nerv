@@ -32,5 +32,8 @@
     "agentHours": 0.75
   },
   "category": "night-run",
-  "prs": []
+  "prs": [],
+  "areas": [
+    "security"
+  ]
 }

@@ -48,5 +48,8 @@
       "pr": 1027,
       "note": "recorded"
     }
+  ],
+  "areas": [
+    "old-dashboard-migration"
   ]
 }
