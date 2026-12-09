@@ -26,6 +26,8 @@ export interface History {
   delivered: number;
   pending: number;
   brief: { message: string; created: string } | null;
+  /** F-130-T05: the coming reminders, earliest first (Coming up on the strip). */
+  reminders: { title: string; due: string }[];
 }
 export type FeedMode = 'idle' | 'paused' | 'stream' | 'poll';
 /** Why the last read failed: the service was not reached, or it answered with an error and its message. */
@@ -49,6 +51,8 @@ export class LiveFeed {
   readonly sorties = signal<readonly SortieRow[]>([]);
   readonly approvals = signal<readonly ApprovalRow[]>([]);
   readonly health = signal<HealthGlance>('unknown');
+  /** F-130-T05: the doctor's degraded reasons, for the strip's health line. */
+  readonly degraded = signal<readonly string[]>([], { equal: sameValue });
   readonly history = signal<History | null>(null, { equal: sameValue });
   readonly mode = signal<FeedMode>('idle');
   /** The service's configured language (doctor), for a page that has not settled one. */
@@ -61,7 +65,8 @@ export class LiveFeed {
   private readonly session: Session;
   private readonly fetcher: typeof fetch;
   private readonly timers: FeedTimers;
-  private readonly since: string;
+  /** The last visit (ISO): what happened after it counts as "while you were away". */
+  readonly since: string;
   private running = false;
   private paused = false;
   private reading: Promise<void> | null = null;
@@ -154,10 +159,17 @@ export class LiveFeed {
       this.sorties.set(keyed(this.sorties(), sorties.map(toSortie), (s) => s.realId));
       this.approvals.set(keyed(this.approvals(), approvals.map(toApproval), (a) => a.id));
       this.health.set(healthGlance(doctor));
+      const reasons = (doctor as { degraded?: unknown } | null)?.degraded;
+      this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);
       const language = (doctor as { language?: unknown } | null)?.language;
       if (typeof language === 'string') this.language.set(language);
       this.build.set((doctor as { build?: unknown } | null)?.build ?? null);
-      this.history.set({ delivered: history.delivered, pending: history.pending, brief: history.brief });
+      this.history.set({
+        delivered: history.delivered,
+        pending: history.pending,
+        brief: history.brief,
+        reminders: (history.reminders ?? []).map((r) => ({ title: r.title, due: r.due })),
+      });
       this.problem.set(null);
       this.readFailures = 0;
     } catch (e) {

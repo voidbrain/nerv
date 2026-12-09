@@ -156,6 +156,7 @@
         "test/lilith-panel.browser.mjs",
         "test/pilots-panel.browser.mjs",
         "test/bases-panel.browser.mjs",
+        "test/needs-panel.browser.mjs",
         "test/comms-panel.browser.mjs",
         "test/header-chrome.browser.mjs",
         "test/agenda-card.browser.mjs",

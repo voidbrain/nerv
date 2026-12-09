@@ -27,6 +27,8 @@ import { LilithPanel } from '../lilith-panel.ts';
 import { PilotsPanel } from '../pilots-panel.ts';
 import { ToolsPanel } from '../tools-panel.ts';
 import { BasesPanel } from '../bases-panel.ts';
+import { NeedsPanel } from '../needs-panel.ts';
+import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
@@ -34,7 +36,14 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = ['moveApartment', 'moveSorties', 'moveFlow', 'moveDebrief', 'moveNext', 'moveEva', 'moveBases'] as const;
+const MOVING = ['moveSorties', 'moveFlow', 'moveDebrief', 'moveNext', 'moveEva', 'moveBases'] as const;
+
+const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel'> = {
+  needs: 'needsYou',
+  away: 'glAway',
+  next: 'glNext',
+  health: 'healthLabel',
+};
 
 const ACCENT_KEY = {
   orange: 'accentOrange',
@@ -67,6 +76,7 @@ const ACCENT_KEY = {
     SkillsPanel,
     PilotsPanel,
     ToolsPanel,
+    NeedsPanel,
     CrtOverlay,
     ModelsPanel,
     ModulesPanel,
@@ -197,9 +207,17 @@ const ACCENT_KEY = {
           <p role="alert" class="problem">{{ text }}</p>
         }
         <section class="glance" [attr.aria-label]="t().glance">
-          <bx-stat [label]="t().needsYou" [value]="'' + feed.approvals().length" [detail]="t().needsYouDetail" />
-          <bx-stat [label]="t().healthLabel" [value]="health()" [detail]="t().healthDetail" />
-          <bx-stat [label]="t().reminders" [value]="pending()" [detail]="t().remindersDetail" />
+          @for (tile of tiles(); track tile.key) {
+            @if (tile.target) {
+              <a class="glance-tile" routerLink="/full" [fragment]="tile.target" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key">
+                <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
+              </a>
+            } @else {
+              <div class="glance-tile" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key">
+                <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
+              </div>
+            }
+          }
         </section>
         <div class="cols">
           <nerv-panel [heading]="t().sortiesTitle" headingId="dash-sorties">
@@ -215,18 +233,7 @@ const ACCENT_KEY = {
               }
             </ul>
           </nerv-panel>
-          <nerv-panel [heading]="t().waitingForYou" headingId="dash-approvals">
-            <ul class="rows">
-              @for (a of feed.approvals(); track a.id) {
-                <li [attr.data-key]="a.id">
-                  <span class="sid">{{ a.sortie }}</span><span class="title">{{ a.tool }}</span
-                  ><span class="state">{{ a.effect }}</span>
-                </li>
-              } @empty {
-                <li class="empty">{{ t().nothingWaits }}</li>
-              }
-            </ul>
-          </nerv-panel>
+          <nerv-needs-panel />
         </div>
         <!-- The card exists only while its module is on, so off also stops its polling. -->
         @if (modules.shown('coordinator')) {
@@ -437,6 +444,18 @@ const ACCENT_KEY = {
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
       gap: 8px;
     }
+    /* A tile's tone colours its edge, as the old strip's alert and attn (live.js renderQuestions). */
+    .glance-tile {
+      display: block;
+      color: inherit;
+      text-decoration: none;
+    }
+    .glance-tile[data-tone='alert'] bx-stat {
+      --bx-stat-border: var(--danger);
+    }
+    .glance-tile[data-tone='attn'] bx-stat {
+      --bx-stat-border: var(--warn);
+    }
     .cols {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -509,13 +528,23 @@ export class DashboardShell {
   protected readonly clock = computed(() => clockLine(this.now(), this.lang.lang(), this.timeZone));
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
   protected readonly copied = signal('');
-  protected readonly health = computed(() => {
-    const t = this.t();
-    return { ok: t.healthOk, degraded: t.healthDegraded, issue: t.healthIssue, unknown: '—' }[this.feed.health()];
-  });
-  protected readonly pending = computed(() => {
+  protected readonly TILE_LABEL = TILE_LABEL;
+  /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
+  protected readonly tiles = computed(() => {
     const h = this.feed.history();
-    return h ? String(h.pending) : '—';
+    return glanceTiles(
+      {
+        approvals: this.feed.approvals(),
+        sorties: this.feed.sorties(),
+        delivered: h?.delivered ?? 0,
+        reminders: h?.reminders ?? [],
+        health: this.feed.health(),
+        degraded: this.feed.degraded(),
+        since: Date.parse(this.feed.since),
+        now: Date.now(),
+      },
+      this.lang.lang() === 'it' ? 'it' : 'en',
+    );
   });
   protected readonly feedLabel = computed(() => {
     const t = this.t();
