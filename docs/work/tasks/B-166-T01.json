@@ -4,7 +4,7 @@
   "parent": "B-166",
   "title": "Failing test: no npm script symlinks node_modules",
   "goal": "A committed test fails on main because worktree:link creates a node_modules symlink",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Test committed before the fix and failing on main"
   ],
@@ -37,7 +37,11 @@
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1314
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]

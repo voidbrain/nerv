@@ -57,6 +57,11 @@ export function policy(value) {
   }
   return p;
 }
+/**
+ * @param {unknown} settings the project's `verification` settings (.harness.json)
+ * @param {{ files?: string[], baseline?: { run: number, commit: string, completed: string } | null,
+ *   merges?: number | null, requested?: boolean, now?: number, unavailable?: string | null }} [input]
+ */
 export function plan(
   settings,
   { files = [], baseline = null, merges = null, requested = false, now = Date.now(), unavailable = null } = {},
