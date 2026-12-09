@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-181-T09",
+  "parent": "F-181",
+  "title": "Batch river: search a step, the what-if queue switch, as designed",
+  "goal": "Batch river: search a step, the what-if queue switch, as designed",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-09, found answering the owner (\"weren't already planned?\"): docs/design/batch-river.md plans \"Search a step\" (the river scrolls to the batch that holds or will hold it and says how much work comes before it, for example about 14 h, 3 batches, about Thursday) and \"What-if queues\" (a Queues 1 · 2 · 3 switch that re-plans the future zone, as the Timeline's switch), and F-181-T03 built neither",
+    "Both as designed; the queue switch shares the Timeline's setting; Italian and English; axe; browser tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
