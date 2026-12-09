@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "🧑 Owner question, in plain words: \"The old dashboard has a demo with invented data (Simulate model outage shows the DUMMY PLUG banner; Reset demo). The live dashboard never shows it. When the old page goes, should the demo come along as a separate fixture mode that never mixes with live data (about 3 h), or be dropped?\"",
-    "The answer is recorded on F-130 and F-130-T28 is planned or closed to match"
+    "The answer is recorded on F-130 and F-130-T28 is planned or closed to match",
+    "Owner 2026-12-09 in chat (\"drop demo\"): the old dashboard demo is dropped with the old page; F-130-T28 is not done"
   ],
   "dependsOn": [],
   "resources": [

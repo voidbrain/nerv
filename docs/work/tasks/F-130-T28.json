@@ -6,7 +6,8 @@
   "goal": "Theme, mode, accent, CRT, clock, build, Dummy Plug banner and the ?demo simulation are settled in the workspace",
   "status": "planned",
   "acceptance": [
-    "As F-130-T27 decides: the demo (dashboard.js) and its Dummy Plug banner run in the workspace as a fixture-driven mode, never mixed with live data, with a browser test; or they are removed with the old dashboard, no dead code"
+    "As F-130-T27 decides: the demo (dashboard.js) and its Dummy Plug banner run in the workspace as a fixture-driven mode, never mixed with live data, with a browser test; or they are removed with the old dashboard, no dead code",
+    "Owner 2026-12-09 in chat (\"drop demo\"): not done; close with the owner answer at the next sweep"
   ],
   "dependsOn": [
     "F-130-T27"
