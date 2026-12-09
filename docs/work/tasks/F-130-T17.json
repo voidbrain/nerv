@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "Reminders and inbox as workspace components",
   "goal": "The Nodo reminder editor (add, edit, cancel, pages) and the inbox history move out of the app component into section components the full dashboard (beside Coming up) and, if the owner keeps them, the simple view both use",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Reminders and inbox are their own components over the live data service of F-130-T01, with the same API calls (/api/reminders/page, POST, PATCH and DELETE /api/reminders, /api/inbox/history), paging, focus return and errors as today",
     "Lists render with @for track by id; a test renders the same page twice and the rows stay in place",
-    "A test across the API and the component adds, edits and cancels a reminder; the browser check keeps its axe pass"
+    "A test across the API and the component adds, edits and cancels a reminder; the browser check keeps its axe pass",
+    "2026-12-08 (Queue 3), implemented: web/src/reminders-panel.ts (nerv-reminders: the add form, the list with edit and cancel, its pages) and web/src/inbox-panel.ts (nerv-inbox: its pages and B-149's read receipts) take the markup, calls, paging, focus return and errors out of web/src/nodo.ts, which now places them and re-reads them on Refresh (a `reload` count, and `busy` keeps paging waiting while the page's own refresh runs, as the one shared guard did). Rows are keyed by id (src/dashboard-view.ts keyed), so an unchanged read leaves them in place. Assumption, cheap to change: the components read through the shared Session of F-130-T01, not the LiveFeed, because the simple page does not run the feed and the feed reads every page in one call; they join the feed's read when /full shows them. Test committed failing first: test/reminders-inbox.browser.mjs (in the CI browser suite): an unchanged refresh keeps the rows' DOM nodes; add, edit (focus back on Edit) and cancel checked through the API; axe clean. Unchanged and passing: test/angular.browser.mjs (paging, focus, both languages), test/mobile-viewport.browser.mjs, test/push-opened.browser.mjs, test/doctor-run.browser.mjs, test/modules.browser.mjs, test/evaluation.browser.mjs"
   ],
   "dependsOn": [
     "F-130-T01",
