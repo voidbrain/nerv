@@ -473,7 +473,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   [nodeTemplate]="turnCard"
                   [selectable]="false"
                   [menu]="false"
-                  (nodeOpen)="openTurnCard($event)"
+                  (nodeOpen)="openKeepingFocus($event)"
                 />
               } @else {
                 <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnWaiting">
@@ -498,7 +498,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   [nodeTemplate]="turnCard"
                   [selectable]="false"
                   [menu]="false"
-                  (nodeOpen)="openTurnCard($event)"
+                  (nodeOpen)="openKeepingFocus($event)"
                 />
               } @else {
                 <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnBlocked">
@@ -514,7 +514,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         <!-- every step the filters leave: the 10-step window pages the list views only -->
         <nerv-timeline [nodes]="filtered()" [allNodes]="graph().nodes" [goal]="graph().goal" />
       } @else if (mode() === 'river') {
-        <nerv-river [nodes]="graph().nodes" (stepOpen)="openTurnCard($event)" />
+        <nerv-river [nodes]="graph().nodes" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           @if (goals().length > 1) {
@@ -2807,6 +2807,11 @@ export class WorkGraphView {
     const w = this.working().get(id);
     return w && w.source !== 'pr' ? w : null;
   }
+  /** F-164-T65: a step's marker in short and in words, for the Now lane beside the graph; null without evidence. */
+  workingWords(id: string): { short: string; full: string } | null {
+    const w = this.working().get(id);
+    return w ? { short: this.workingShort(w), full: this.workingFull(w) } : null;
+  }
   /** F-164-T05: a short marker: the agent and its start, a claim and its start, or the PR. */
   protected workingShort(w: WorkingMarker): string {
     const t = this.t();
@@ -3136,7 +3141,7 @@ export class WorkGraphView {
   private readonly forecastStore = inject(ForecastStore);
   private readonly forecastNow = Date.now();
   protected readonly turnSessions = computed(() => {
-    const speed = measuredSpeed(this.graph().nodes, this.forecastNow);
+    const speed = measuredSpeed(this.graph().nodes, this.forecastNow, this.forecastStore.queuesRan());
     const settings = forecastSettings(speed, this.forecastStore.saved());
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
   });
@@ -3192,7 +3197,8 @@ export class WorkGraphView {
     needs: this.t().wgBxNeeds,
     waits: this.t().wgBxWaits,
   }));
-  protected openTurnCard(id: string): void {
+  /** Opens a step's panel; Escape returns focus to what had it (Your turn cards, F-164-T65 the side column's lanes). */
+  openKeepingFocus(id: string): void {
     this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.selectNode(id);
   }
@@ -3907,7 +3913,7 @@ export class WorkGraphView {
   private readonly startDayOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now);
+    const speed = measuredSpeed(nodes, now, this.forecastStore.queuesRan());
     return startDays(nodes, forecastSettings(speed, this.forecastStore.saved()), speed, now);
   });
   /** F-164-T37: the forecast start day of a step that is not Ready yet; null when Ready, done or not forecast. */

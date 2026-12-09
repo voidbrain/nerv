@@ -424,6 +424,23 @@ for (const [language, words] of /** @type {const} */ ([
           true,
           'focus back on the mark',
         );
+        // F-166-T23: the project icon opens the same panel in place; Escape closes it and focus returns to the icon.
+        await evaluate(`${row('Alpha')}.querySelector('button.icon-cell').click()`);
+        await until(`!!${card('alpha')}`, 10000);
+        assert.equal(
+          await evaluate(`${row('Alpha')}.querySelector('button.icon-cell').getAttribute('aria-expanded')`),
+          'true',
+          'the icon says its panel is open',
+        );
+        await evaluate(
+          `${card('alpha')}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+        );
+        await until(`!${card('alpha')}`, 5000);
+        assert.equal(
+          await evaluate(`document.activeElement?.classList.contains('icon-cell')`),
+          true,
+          'focus back on the icon',
+        );
         // F-166-T16: a solution-wide mark opens the same panel in place: what the check looks for, its last run and
         // result; Escape closes it and focus returns to the mark.
         const check = `document.querySelector('[data-testid="li-summary-check"][data-kind="gap-review"]')`;

@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { QueueStore } from '../src/queue-store.ts';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
 
 const at = new Date('2030-01-07T09:00:00Z');
 const steps = ['alpha:F-001-T01', 'beta:F-002-T01'];
@@ -95,4 +97,39 @@ it('F-185-T01 across the join: nerv queue freezes, shows and takes progress; the
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+describe('B-283-T02 queues that ran', () => {
+  it('averages the queues that ran each day of the 14 days; a day counts at least one; earlier days from the file', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const day = (d: string) => new Date(`2030-01-${d}T10:00:00Z`);
+    q.freeze(1, ['alpha:F-001-T01'], day('05'));
+    q.freeze(2, ['beta:F-002-T01'], day('05'));
+    q.progress(1, 'alpha:F-001-T01', { state: 'done' }, day('06'));
+    // 25 Dec to 4 Jan before the history: one each (11); 5 Jan two; 6 Jan one; 7 Jan none, counted one: 15 / 14.
+    assert.equal(q.queuesRan(at), 1.1);
+    // No history yet: the evening queue file's days (7 and 8 Dec 2026 ran two queues), one on every other day.
+    assert.equal(new QueueStore(new DatabaseSync(':memory:')).queuesRan(new Date('2026-12-09T20:00:00Z')), 1.1);
+    assert.equal(new QueueStore(new DatabaseSync(':memory:')).queuesRan(new Date('2026-12-30T20:00:00Z')), 1);
+  });
+
+  it('is served: GET /api/live-index/queues-ran', async () => {
+    const store = new Store(':memory:');
+    const token = 'f'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    try {
+      const r = await fetch(origin + '/api/live-index/queues-ran', { headers: { authorization: 'Bearer ' + token } });
+      assert.equal(r.status, 200);
+      const body = (await r.json()) as { average: number };
+      assert.ok(body.average >= 1, JSON.stringify(body));
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
 });

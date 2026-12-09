@@ -25,6 +25,18 @@ export interface QueueBatch {
 }
 
 const MAX_QUEUES = 8;
+const DAY = 86_400_000;
+
+/**
+ * B-283-T02: the queues that ran each day before NERV kept its queue history, from the evening queue file
+ * (~/nerv-nights/antigravity-queue.md: one queue on 6 December 2026, two on the 7th and the 8th). Any other earlier
+ * day ran one.
+ */
+const QUEUES_BEFORE_HISTORY: Readonly<Record<string, number>> = {
+  '2026-12-06': 1,
+  '2026-12-07': 2,
+  '2026-12-08': 2,
+};
 const STEP = /^[^\s:]{1,100}:[^\s]{1,100}$/;
 
 function checkQueue(queue: number): void {
@@ -99,6 +111,29 @@ export class QueueStore {
       throw e;
     }
     return this.current(queue)!;
+  }
+
+  /**
+   * B-283-T02: the average number of queues that ran a day over the last `days` days: a queue ran on a day it froze a
+   * batch or moved a step; a day counts at least one (someone landed its hours); days before the history from the file.
+   */
+  queuesRan(now = new Date(), days = 14): number {
+    const rows = this.db
+      .prepare(
+        'SELECT queue, substr(frozen, 1, 10) AS day FROM queue_batches UNION ' +
+          'SELECT queue, substr(updated, 1, 10) FROM queue_steps WHERE updated IS NOT NULL',
+      )
+      .all() as { queue: number; day: string }[];
+    const ran = new Map<string, Set<number>>();
+    for (const r of rows) ran.set(r.day, (ran.get(r.day) ?? new Set()).add(r.queue));
+    const first = [...ran.keys()].sort()[0];
+    let sum = 0;
+    for (let i = 0; i < days; i++) {
+      const day = new Date(now.getTime() - i * DAY).toISOString().slice(0, 10);
+      const count = first && day >= first ? (ran.get(day)?.size ?? 0) : (QUEUES_BEFORE_HISTORY[day] ?? 1);
+      sum += Math.max(1, count);
+    }
+    return Math.round((sum / days) * 10) / 10;
   }
 
   /** An agent's progress on a step of the queue's batch: done (with its PR), skipped (with why), or open again. */

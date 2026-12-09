@@ -25,6 +25,7 @@ import {
   type ServiceHost,
   type ServiceObservation,
   liveDatabase,
+  runningAgentJobs,
 } from './node-lifecycle-execution.ts';
 import { macServiceAdapter } from './node-lifecycle-mac.ts';
 import { serviceSource } from './install-source.ts';
@@ -191,6 +192,7 @@ export function windowsServiceAdapter(
 
       safe(databasePath(context.home), context.uid);
       const db = liveDatabase(databasePath(context.home));
+      let agentJobs: string[];
       let pending: boolean;
       let schema: number;
       try {
@@ -201,6 +203,7 @@ export function windowsServiceAdapter(
             .get() ||
           !!db.prepare('SELECT 1 FROM kaji_outbox WHERE done IS NULL LIMIT 1').get() ||
           !!db.prepare("SELECT 1 FROM worker_legacy_outbox WHERE state='pending' LIMIT 1").get();
+        agentJobs = runningAgentJobs(db);
       } finally {
         db.close();
       }
@@ -218,6 +221,7 @@ export function windowsServiceAdapter(
         clean: (await git(['status', '--porcelain'])) === '',
         legacy: false,
         pending,
+        ...(agentJobs.length ? { agentJobs } : {}),
         built: existsSync(join(context.source, 'dist/web/browser/index.html')),
         prerequisites,
       };

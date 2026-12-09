@@ -2,8 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  areaForecast,
   ASSUMED_HOURS_PER_DAY,
   forecast,
+  forecastBasis,
   forecastSettings,
   goalLanding,
   isoDay,
@@ -91,6 +93,20 @@ test('F-170-T02: two queues run side by side; a step waits for its prerequisite 
   assert.equal(by['alpha:B']!.queue, 2);
   assert.equal(by['alpha:B']!.start, now, 'B starts at once on the second queue');
   assert.equal(by['alpha:C']!.start, by['alpha:B']!.end, 'C starts when B lands');
+});
+
+test('B-282: a step never starts before its blocker, even one placed after it', () => {
+  // A comes first in the committed order but waits on B; C is placed between them and waits on nothing.
+  const nodes = [
+    node('A', { placement: 1, dependsOn: ['alpha:B'] }),
+    node('C', { placement: 2 }),
+    node('B', { placement: 3 }),
+  ];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:B']!.start, now, 'the blocker takes the place of what waits on it');
+  assert.equal(by['alpha:A']!.start, by['alpha:B']!.end, 'A starts when B lands');
+  assert.equal(by['alpha:C']!.start, by['alpha:A']!.end, 'the rest keeps its order');
 });
 
 test("F-170-T02: the owner's steps go into 30-minute evening sessions; a step with no estimate makes what follows 'at least'", () => {
@@ -227,4 +243,83 @@ test('F-170-T09: the goal lands when its last open step lands (high end); none w
   assert.equal(goalLanding(f, { openSteps: ['alpha:A', 'alpha:B'] }), end('alpha:B'));
   assert.equal(goalLanding(f, { openSteps: ['alpha:Z'] }), null);
   assert.equal(goalLanding(f, null), null);
+});
+
+test('B-283: the forecast states the queues and the hours a day it uses', () => {
+  const measured = { ...flat, hoursPerDay: 18.9 };
+  assert.deepEqual(forecastBasis(flat, forecastSettings(flat, {})), {
+    queues: 1,
+    hoursPerDay: ASSUMED_HOURS_PER_DAY,
+    totalPerDay: ASSUMED_HOURS_PER_DAY,
+    source: 'assumed',
+    measuredTotal: null,
+    queuesRan: 1,
+  });
+  assert.equal(forecastBasis(measured, forecastSettings(measured, { queues: 3, hoursPerDay: 6 })).source, 'set');
+  assert.equal(forecastBasis(measured, forecastSettings(measured, { queues: 3, hoursPerDay: 6 })).totalPerDay, 18);
+});
+
+// B-283-T02 (owner 2026-12-09, "B-283: yes, split"): replaces B-283-T01's "each queue at the full measured speed".
+test('B-283-T02: the measured total is split between the queues that ran; N queues run N times that', () => {
+  const landed = [node('L', { state: 'done', agentHours: 18.9 * 14, closedOn: new Date(now - DAY).toISOString() })];
+  assert.equal(measuredSpeed(landed, now).hoursPerDay, 18.9, 'one queue ran: the whole total');
+  const split = measuredSpeed(landed, now, 1.5);
+  assert.equal(split.hoursPerDay, 12.6);
+  assert.deepEqual(forecastBasis(split, forecastSettings(split, { queues: 2 })), {
+    queues: 2,
+    hoursPerDay: 12.6,
+    totalPerDay: 25.2,
+    source: 'measured',
+    measuredTotal: 18.9,
+    queuesRan: 1.5,
+  });
+});
+
+test('F-166-T28: each area in the area order: steps done of all, hours left and the forecast end of its last step', () => {
+  const nodes = [
+    node('A1', { placement: 1, area: 'core' }),
+    node('B1', { placement: 2, area: 'docs' }),
+    node('A2', { placement: 3, area: 'core' }),
+    node('O1', {
+      placement: 4,
+      area: 'docs',
+      ownerKind: 'check',
+      agentHours: 0,
+      ownerHours: 0.25,
+      dependsOn: ['alpha:B1'],
+    }),
+  ];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  const area = (ref: string, done: number, open: number, hoursLeft: number) => ({
+    rank: 0,
+    ref,
+    repo: 'alpha',
+    id: ref.slice(6),
+    title: 'Invented ' + ref.slice(6),
+    known: true,
+    done,
+    open,
+    hoursLeft,
+  });
+  const rows = areaForecast(
+    [area('alpha:docs', 1, 2, 4.25), area('alpha:core', 3, 2, 8), area('alpha:idle', 2, 0, 0)],
+    f,
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.ref, r.done, r.total, r.percent, r.hoursLeft]),
+    [
+      ['alpha:docs', 1, 3, 33, 4.25],
+      ['alpha:core', 3, 5, 60, 8],
+      ['alpha:idle', 2, 2, 100, 0],
+    ],
+    'the given order, with done of all',
+  );
+  const [docs, core, idle] = rows;
+  assert.equal(core!.end, by['alpha:A2']!.end, 'an area ends when its last step lands');
+  assert.equal(core!.endHigh, by['alpha:A2']!.endHigh);
+  assert.equal(core!.owner, false);
+  assert.equal(docs!.end, by['alpha:O1']!.end, "the owner's session lands last in docs");
+  assert.equal(docs!.owner, true, 'its end waits on an owner session');
+  assert.equal(idle!.end, null, 'nothing open: no forecast end');
 });

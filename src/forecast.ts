@@ -6,6 +6,7 @@
  * with no estimate makes itself and everything after it on its queue "at least". Plain TypeScript, no I/O.
  */
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import type { WorkshopArea } from './workshop-areas.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -30,8 +31,11 @@ export interface ForecastSettings {
 export const NIGHT_HOUR = 23;
 
 export interface Speed {
-  /** Agent hours per day measured over the last 14 days (all queues together); null when nothing landed. */
+  /** Agent hours per day of one queue: the last 14 days' total over the queues that ran; null when nothing landed. */
   hoursPerDay: number | null;
+  /** B-283-T02: the average number of queues that ran in those 14 days, and their total; absent: one queue. */
+  queuesRan?: number;
+  measuredTotal?: number | null;
   medianRatio: number;
   highRatio: number;
   /** How many closed steps with both an estimate and actual hours the ratios come from. */
@@ -83,7 +87,7 @@ export const stepHours = (n: WorkGraphNode): number | null =>
 const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 
 /** Speed and estimate ratios from the graph's own closed steps. */
-export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number): Speed {
+export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number, queuesRan?: number): Speed {
   const since = now - 14 * DAY;
   let recent = 0;
   const ratios: number[] = [];
@@ -97,8 +101,10 @@ export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number): Spe
   }
   ratios.sort((a, b) => a - b);
   const enough = ratios.length >= MIN_SAMPLES;
+  const total = recent > 0 ? Math.round((recent / 14) * 10) / 10 : null;
   return {
-    hoursPerDay: recent > 0 ? Math.round((recent / 14) * 10) / 10 : null,
+    hoursPerDay: total === null ? null : Math.round((recent / 14 / (queuesRan ?? 1)) * 10) / 10,
+    ...(queuesRan === undefined ? {} : { queuesRan, measuredTotal: total }),
     medianRatio: enough ? quantile(ratios, 0.5) : 1,
     highRatio: enough ? Math.max(quantile(ratios, 0.8), quantile(ratios, 0.5)) : 1.5,
     samples: ratios.length,
@@ -227,16 +233,32 @@ function schedule(
   return out;
 }
 
-/** The forecast of every open step, in the committed order (placement; unplaced steps last, by id). */
+/** The forecast of every open step, in the committed order (placement; unplaced steps last, by id), blockers first. */
 export function forecast(
   nodes: readonly WorkGraphNode[],
   settings: ForecastSettings,
   speed: Speed,
   now: number,
 ): Forecast {
-  const open = nodes
+  const placed = nodes
     .filter((n) => n.kind === 'step' && n.state !== 'done')
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
+  // B-282: a blocker placed after what waits on it takes that step's place (its own blockers before it), so no step is
+  // scheduled before its blocker; the rest keeps the committed order.
+  const byId = new Map(placed.map((n, i) => [n.id, { n, i }]));
+  const open: WorkGraphNode[] = [];
+  const seen = new Set<string>();
+  const take = (n: WorkGraphNode) => {
+    if (seen.has(n.id)) return;
+    seen.add(n.id);
+    n.dependsOn
+      .map((id) => byId.get(id))
+      .filter((d) => d !== undefined)
+      .sort((a, b) => a.i - b.i)
+      .forEach((d) => take(d.n));
+    open.push(n);
+  };
+  placed.forEach(take);
   const low = schedule(open, settings, speed.medianRatio, now);
   const high = schedule(open, settings, speed.highRatio, now);
   const items = open.map((n): ForecastItem => {
@@ -295,6 +317,85 @@ export function startDays(
 /** F-170-T17: the forecast's settings: one queue at the measured speed (or the stated assumption), then what is saved. */
 export function forecastSettings(speed: Speed, saved: Partial<ForecastSettings>): ForecastSettings {
   return { queues: 1, hoursPerDay: speed.hoursPerDay ?? ASSUMED_HOURS_PER_DAY, ...saved };
+}
+
+/** B-283: what the forecast assumes: its queues, the agent hours a day each, their total, and where the hours come from. */
+export interface ForecastBasis {
+  queues: number;
+  hoursPerDay: number;
+  totalPerDay: number;
+  /** measured: the last 14 days' total over the queues that ran; assumed: nothing measured; set: saved by the owner. */
+  source: 'measured' | 'assumed' | 'set';
+  /** The last 14 days of all queues together, a day; null when nothing landed. */
+  measuredTotal: number | null;
+  /** The average number of queues that ran in those 14 days. */
+  queuesRan: number;
+}
+
+/**
+ * B-283-T02 (owner 2026-12-09, "B-283: yes, split"): one queue's speed is the measured total over the average number of
+ * queues that ran in the window; N queues run N times that. The forecast says so with its numbers.
+ */
+export function forecastBasis(speed: Speed, settings: ForecastSettings): ForecastBasis {
+  const source =
+    settings.hoursPerDay === speed.hoursPerDay
+      ? 'measured'
+      : speed.hoursPerDay === null && settings.hoursPerDay === ASSUMED_HOURS_PER_DAY
+        ? 'assumed'
+        : 'set';
+  const totalPerDay = Math.round(settings.queues * settings.hoursPerDay * 10) / 10;
+  return {
+    queues: settings.queues,
+    hoursPerDay: settings.hoursPerDay,
+    totalPerDay,
+    source,
+    measuredTotal: speed.measuredTotal ?? speed.hoursPerDay,
+    queuesRan: speed.queuesRan ?? 1,
+  };
+}
+
+/** F-166-T28: an area's row in the Summary: steps done of all, hours left, and when its last open step lands. */
+export interface AreaForecast {
+  ref: string;
+  repo: string;
+  title: string;
+  done: number;
+  total: number;
+  percent: number;
+  hoursLeft: number;
+  /** The latest landing of its open steps, median and 80th percentile; null with nothing open in the forecast. */
+  end: number | null;
+  endHigh: number | null;
+  atLeast: boolean;
+  /** The step that lands last is the owner's: the area's end waits on an owner session. */
+  owner: boolean;
+}
+
+/** F-166-T28: the areas in the given order, each with its forecast end from the same forecast as the Timeline. */
+export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaForecast[] {
+  const byArea = new Map<string, ForecastItem[]>();
+  for (const i of f.items) {
+    const ref = `${i.id.slice(0, i.id.indexOf(':'))}:${i.area}`;
+    byArea.set(ref, [...(byArea.get(ref) ?? []), i]);
+  }
+  return areas.map((a) => {
+    const items = byArea.get(a.ref) ?? [];
+    const lastOne = items.reduce<ForecastItem | null>((m, i) => (m === null || i.endHigh > m.endHigh ? i : m), null);
+    const total = a.done + a.open;
+    return {
+      ref: a.ref,
+      repo: a.repo,
+      title: a.title,
+      done: a.done,
+      total,
+      percent: total ? Math.round((a.done / total) * 100) : 100,
+      hoursLeft: a.hoursLeft,
+      end: items.length ? Math.max(...items.map((i) => i.end)) : null,
+      endHigh: lastOne?.endHigh ?? null,
+      atLeast: items.some((i) => i.atLeast),
+      owner: lastOne?.lane === 'owner',
+    };
+  });
 }
 
 /** F-170-T17: an owner's step's session: its day, and whether the owner kept it (otherwise the forecast proposes it). */
