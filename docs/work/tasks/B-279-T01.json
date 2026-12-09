@@ -4,9 +4,10 @@
   "parent": "B-279",
   "title": "The old Health panel's moved link keeps the header's text colour",
   "goal": "The link to the new Health section passes AA contrast on every theme",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A failing axe check on #p-health in the Eva theme first (test/evaluation.browser.mjs), then the fix; no new literal colour"
+    "A failing axe check on #p-health in the Eva theme first (test/evaluation.browser.mjs), then the fix; no new literal colour",
+    "2026-12-09, implemented: test/evaluation.browser.mjs runs axe on #p-health's header (committed failing first: color-contrast on #health-moved); the link now takes the header's text colour (style=\"color:inherit\", as #1215 does for the Settings link and the Run doctor button beside it); axe clean"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code"
 }
