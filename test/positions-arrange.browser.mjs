@@ -166,7 +166,7 @@ test(
         assert.ok(await evaluate(`!!document.querySelector('[data-testid="wg-arrange-draft"]')`));
 
         // Commit positions waits on the Orange card; approving opens one PR with both files and drops the draft.
-        await evaluate(click('[data-testid="wg-pos-commit"]'));
+        await evaluate(click('[data-testid="wg-pos-commit"] button'));
         await until(
           `/approval card/.test(document.querySelector('[data-testid="wg-arrange-note"]')?.textContent ?? '')`,
           30000,
