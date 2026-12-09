@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-193-T05",
+  "parent": "F-193",
+  "title": "Misato proposes a plan of pieces for a large request; the owner approves it before it runs",
+  "goal": "Misato proposes a plan of pieces for a large request; the owner approves it before it runs",
+  "status": "planned",
+  "acceptance": [
+    "For a request with several parts Misato drafts a plan (pieces, dependencies, the pilot of each) and shows it as one approval card in chat and the app; nothing runs before the owner approves; a small request keeps today's path (one pilot advises, Misato acts)",
+    "Italian and English; tests failing first, including a request that must stay single-step"
+  ],
+  "dependsOn": [
+    "F-193-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1371,
+      "note": "planned"
+    }
+  ]
+}
