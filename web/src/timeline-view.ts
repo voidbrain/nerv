@@ -10,7 +10,6 @@ import {
   type GanttZoom,
 } from '@voidbrain/bricks/components';
 import {
-  ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastSettings,
   goalLanding,
@@ -24,7 +23,7 @@ import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift 
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
-import { ForecastStore } from './forecast-store.ts';
+import { basisText, ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 
 /**
@@ -111,6 +110,7 @@ import { Language } from './language.ts';
         [nightSlots]="calNights()"
         (sessionMove)="move($event)"
       />
+      <p class="meta" data-testid="tl-cal-basis">{{ basisText() }}</p>
       </details>
       <details class="tl-sec" data-testid="tl-sec-unscheduled" open>
       <summary class="tl-h">{{ t().tlUnscheduled }} ({{ unscheduled().length }})</summary>
@@ -316,16 +316,17 @@ export class TimelineView {
       : [];
   });
 
+  /** B-283: the queues and hours a day the forecast uses, and where the hours come from (Timeline and Calendar). */
+  protected readonly basisText = computed(() => basisText(this.speed(), this.draft(), this.t()));
+
   protected readonly speedText = computed(() => {
     const s = this.speed();
     const t = this.t();
-    const measured =
-      s.hoursPerDay === null ? `${t.tlAssumed} ${ASSUMED_HOURS_PER_DAY} h` : `${t.tlMeasured} ${s.hoursPerDay} h`;
     const ratios =
       s.samples >= 5
         ? `${t.tlRatio} ×${s.medianRatio.toFixed(2)}–×${s.highRatio.toFixed(2)} (${s.samples})`
         : `${t.tlRatio} ×1–×1.5 (${t.tlFewSamples})`;
-    return `${measured} · ${ratios}`;
+    return `${this.basisText()} · ${ratios}`;
   });
 
   protected day(t: number | null): string {

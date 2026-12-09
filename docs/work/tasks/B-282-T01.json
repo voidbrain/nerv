@@ -4,10 +4,11 @@
   "parent": "B-282",
   "title": "Forecast: never start a step before its blocker",
   "goal": "Forecast: never start a step before its blocker",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-282-T01: a failing test first (A after B), then the scheduler places steps in an order that respects every dependency (the Workshop order where it already does); the 46 steps start after their blockers.",
-    "2026-12-09, measured on that graph: the fix is that a blocker takes the best place of what waits on it (pulled forward), done at the source by 🚦 Coordinator:B-020-T01 (placement); this step keeps the forecast from ever starting a step before its blocker. Pulled forward, area ends move 0 to 3 days later than today's dates (one version 9 Dec, live index 11 Dec, backlog integration 11 Dec, Workshop 18 Dec, old dashboard 23 Dec) and agent work ends 27 Feb, a day sooner. Top areas wait on blockers in misc and library (coordinator:F-033-T15 needs project-harness:F-126-T01 at #1404; nerv:F-164-T48 needs nerv:B-210-T01)"
+    "2026-12-09, measured on that graph: the fix is that a blocker takes the best place of what waits on it (pulled forward), done at the source by 🚦 Coordinator:B-020-T01 (placement); this step keeps the forecast from ever starting a step before its blocker. Pulled forward, area ends move 0 to 3 days later than today's dates (one version 9 Dec, live index 11 Dec, backlog integration 11 Dec, Workshop 18 Dec, old dashboard 23 Dec) and agent work ends 27 Feb, a day sooner. Top areas wait on blockers in misc and library (coordinator:F-033-T15 needs project-harness:F-126-T01 at #1404; nerv:F-164-T48 needs nerv:B-210-T01)",
+    "2026-12-09, implemented: forecast() walks the committed order but schedules each open step's open blockers first (in their own order), so a blocker placed later takes the place of what waits on it. Test: test/forecast.test.ts \"B-282\" (committed failing first). Measured on a copy of the 2026-12-09 live index (one queue, measured 23.2 h/day): steps starting before a blocker 52 with main's forecast, 0 with this one (also 0 on the graph placed by 🚦 Coordinator:B-020-T01); agent work ends 2 Mar 2027 against 3 Mar, a day sooner."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 1366,
       "note": "recorded"
+    },
+    {
+      "pr": 1368,
+      "note": "batch 6"
     }
   ],
   "areas": [

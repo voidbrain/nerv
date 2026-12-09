@@ -56,6 +56,9 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
+import { areaForecast, forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
+import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import { basisText, ForecastStore } from './forecast-store.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
 import { Session } from './session.ts';
 
@@ -132,6 +135,39 @@ export const underDialog = (html: string): string =>
             </button>
           }
         }
+      }
+      @if (areaRows().length) {
+        <!-- The areas in the Workshop order with their progress and forecast end, on the Timeline's settings. -->
+        <h3 class="name">{{ t().smAreas }}</h3>
+        <p class="sm-area-bar">
+          <label
+            >{{ t().tlQueues }}
+            <select data-testid="sm-queues" [value]="'' + settings().queues" (change)="keep('queues', $event)">
+              @for (q of [1, 2, 3, 4]; track q) {
+                <option [value]="'' + q">{{ q }}</option>
+              }
+            </select></label
+          >
+          <label
+            >{{ t().tlHours }}
+            <input
+              data-testid="sm-hours"
+              type="number"
+              min="0.5"
+              max="24"
+              step="0.5"
+              [value]="settings().hoursPerDay"
+              (change)="keep('hoursPerDay', $event)"
+          /></label>
+          <span class="meta" data-testid="sm-basis">{{ basis() }}</span>
+        </p>
+        <bx-data-table
+          data-testid="li-summary-areas"
+          [label]="t().smAreas"
+          [columns]="areaColumns()"
+          [rows]="areaRows()"
+          (cellAction)="openArea.emit($event.rowId)"
+        />
       }
       @if (view()?.state === 'ready') {
         <p class="meta" data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + toCheck()) }}</p>
@@ -665,6 +701,13 @@ export const underDialog = (html: string): string =>
       font-size: 1rem;
       color: var(--text);
     }
+    .sm-area-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 0;
+    }
     .meta {
       font-size: 0.8rem;
       color: var(--muted);
@@ -846,6 +889,54 @@ export class SummaryPanel {
   readonly nodes = input<readonly WorkGraphNode[]>([]);
   readonly repos = input<readonly RepoName[]>([]);
   readonly areas = input<readonly { repo: string; id: string; title: string }[]>([]);
+  /** F-166-T28: the solution areas in the Workshop order (the live index's solution_areas). */
+  readonly areaView = input<LiveIndexAreasView | null>(null);
+  /** F-166-T28: a row's area ("repo:area") to open in the Workshop. */
+  readonly openArea = output<string>();
+  private readonly forecastStore = inject(ForecastStore);
+  private readonly now = Date.now();
+  private readonly speed = computed(() => measuredSpeed(this.nodes(), this.now));
+  /** The Timeline's saved settings, so the ends match the Timeline and the Calendar. */
+  protected readonly settings = computed(() => forecastSettings(this.speed(), this.forecastStore.saved()));
+  protected readonly basis = computed(() => basisText(this.speed(), this.settings(), this.t()));
+  protected keep(key: 'queues' | 'hoursPerDay', e: Event): void {
+    const v = Number((e.target as HTMLInputElement | HTMLSelectElement).value);
+    if (Number.isFinite(v) && v > 0) this.forecastStore.keep({ ...this.forecastStore.saved(), [key]: v });
+  }
+  protected readonly areaColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'area', label: t.smArea },
+      { id: 'project', label: t.smProject },
+      { id: 'done', label: t.smAreaDone, align: 'end', hint: t.smAreaDoneHint },
+      { id: 'hours', label: t.smAreaHours, align: 'end' },
+      { id: 'end', label: t.smAreaEnd, hint: t.smAreaEndHint },
+    ];
+  });
+  protected readonly areaRows = computed((): TableRow[] => {
+    const v = this.areaView();
+    if (v?.state !== 'ready') return [];
+    const t = this.t();
+    const f = forecast(this.nodes(), this.settings(), this.speed(), this.now);
+    const date = (at: number) => this.day(isoDay(at)).short;
+    return areaForecast(v.areas, f).map((a) => {
+      let end = '–';
+      if (a.end !== null && a.endHigh !== null) {
+        const range = date(a.end) === date(a.endHigh) ? date(a.end) : `${date(a.end)}–${date(a.endHigh)}`;
+        end = `${a.atLeast ? t.wgAtLeast + ' ' : ''}${range}${a.owner ? ` · ${t.smAreaOwner}` : ''}`;
+      }
+      return {
+        id: a.ref,
+        cells: {
+          area: { kind: 'actions', actions: [{ id: 'open', label: a.title }] },
+          project: repoMark(this.repos(), a.repo).name,
+          done: `${a.done} / ${a.total} · ${a.percent}%`,
+          hours: `${Math.round(a.hoursLeft * 10) / 10} h`,
+          end,
+        },
+      };
+    });
+  });
   protected readonly chartMetric = signal<ChartMetric>('steps');
   protected readonly chartBreakdown = signal<ChartBreakdown>('status');
   /** F-166-T13: records by state and steps per project by state, drawn after the two tables. */

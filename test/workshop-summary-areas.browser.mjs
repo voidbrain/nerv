@@ -1,0 +1,147 @@
+// @ts-check
+// F-166-T28: the Summary's areas table, in Chrome (run `npm run build` first): the solution areas in the Workshop
+// order with steps done of all, hours left and the forecast end from the Timeline's forecast; an area whose end waits
+// on the owner's session says so; the queues and hours a day it assumes are stated and changeable in place (saved as
+// the Timeline's); a row opens its area in the Workshop. Italian and English; axe clean. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+for (const [language, words] of /** @type {const} */ ([
+  ['en', { tab: 'Summary', owner: 'waits on your session' }],
+  ['it', { tab: 'Riepilogo', owner: 'attende una tua sessione' }],
+])) {
+  test(
+    `the Summary lists the areas with their progress and forecast end (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-sm-areas-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-sm-areas-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const node = (n, area, placement, extra = {}) => ({
+        id: `alpha:F-001-T0${n}`,
+        repo: 'alpha',
+        stepId: `F-001-T0${n}`,
+        parent: 'F-001',
+        kind: 'step',
+        title: `Invented step ${n}`,
+        status: 'planned',
+        state: 'available',
+        areas: [area],
+        area,
+        placement,
+        remainingHours: 2,
+        dependsOn: [],
+        source: { file: `docs/work/tasks/F-001-T0${n}.json`, url: null },
+        ...extra,
+      });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [
+          node(1, 'core', 1),
+          node(2, 'docs', 2),
+          node(3, 'docs', 3, {
+            ownerKind: 'check',
+            ownerHours: 0.25,
+            agentHours: 0,
+            remainingHours: 0.25,
+            dependsOn: ['alpha:F-001-T02'],
+          }),
+        ],
+        edges: [{ from: 'alpha:F-001-T02', to: 'alpha:F-001-T03', kind: 'dependency' }],
+        repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+      });
+      const area = (rank, id, done, open, hoursLeft) => ({
+        rank,
+        ref: `alpha:${id}`,
+        repo: 'alpha',
+        id,
+        title: `Invented ${id}`,
+        known: true,
+        done,
+        open,
+        hoursLeft,
+      });
+      const store = new Store(':memory:', undefined, { home });
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        liveIndexAreas: () => ({
+          state: 'ready',
+          problems: [],
+          areas: [area(1, 'core', 1, 1, 2), area(2, 'docs', 2, 2, 2.25)],
+        }),
+      });
+      const token = 'a'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const rows = `[...document.querySelectorAll('[data-testid="li-summary-areas"] tbody tr')]`;
+      const basis = `document.querySelector('[data-testid="sm-basis"]').innerText`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!document.querySelector('[data-testid="li-tab-summary"]')`, 30000);
+          await until(
+            `document.querySelector('[data-testid="li-tab-summary"]').textContent.includes('${words.tab}')`,
+            10000,
+          );
+          await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
+          await until(`${rows}.length === 2`, 15000);
+
+          // In the Workshop order, done of all and hours left; docs ends on the owner's session.
+          const texts = await evaluate(`${rows}.map((r) => r.innerText.replace(/\\s+/g, ' ').trim())`);
+          assert.match(texts[0], /Invented core.*Alpha.*1 \/ 2 · 50%.*2 h/);
+          assert.ok(!texts[0].includes(words.owner), texts[0]);
+          assert.match(texts[1], /Invented docs.*Alpha.*2 \/ 4 · 50%.*2\.3 h/);
+          assert.ok(texts[1].includes(words.owner), texts[1]);
+
+          // The queues and hours a day it assumes, changed in place and saved as the Timeline's.
+          assert.ok((await evaluate(basis)).includes(': 1 × 4 h = 4 h'), await evaluate(basis));
+          await evaluate(
+            `(() => { const s = document.querySelector('[data-testid="sm-queues"]'); s.value = '2'; s.dispatchEvent(new Event('change')); })()`,
+          );
+          await until(`${basis}.includes(': 2 × 4 h = 8 h')`, 5000);
+          for (let i = 0; i < 50 && store.forecastSettings().get().queues !== 2; i++)
+            await new Promise((d) => setTimeout(d, 100));
+          assert.equal(store.forecastSettings().get().queues, 2);
+
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="li-summary-areas"]')),
+            { violations: [], undecided: [] },
+            'axe',
+          );
+
+          // A row opens its area in the Workshop.
+          await evaluate(`${rows}[1].querySelector('button').click()`);
+          await until(
+            `document.querySelector('[data-area="alpha:docs"]')?.getAttribute('aria-pressed') === 'true'`,
+            10000,
+          );
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}
