@@ -5978,11 +5978,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
-|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-166-t01"></a>B-166-T01 — Failing test: no npm script symlinks node&#95;modules | 0.25 h | 0 h | 0.25 h | Ready | — | [B-166-T02](#b-166-t02) | ci-and-tests |
-| 🟢 Small | <a id="b-166-t02"></a>B-166-T02 — Remove worktree:link and its INSTALL mention | 0.25 h | 0 h | 0.25 h | Planned | [B-166-T01](#b-166-t01) | — | ci-and-tests |
-| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 2 steps recorded) | 0.5 h | 0 of 2 completed | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-166-t01"></a>B-166-T01 — Failing test: no npm script symlinks node&#95;modules | 0.25 h | 0 h | 0.25 h | Implemented; verification pending | — | [B-166-T02](#b-166-t02) | ci-and-tests | [PR #1314](https://github.com/voidbrain/nerv/pull/1314) |
+| 🟢 Small | <a id="b-166-t02"></a>B-166-T02 — Remove worktree:link and its INSTALL mention | 0.25 h | 0 h | 0.25 h | Implemented; verification pending | [B-166-T01](#b-166-t01) | — | ci-and-tests | [PR #1314](https://github.com/voidbrain/nerv/pull/1314) |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 2 steps recorded) | 0.5 h | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -5991,7 +5991,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), A5, proposal 22); `package.json:75`; `docs/INSTALL.md`; [#815](https://github.com/voidbrain/nerv/pull/815) |
+| PR / evidence | Steps: B-166-T01: [PR #1314](https://github.com/voidbrain/nerv/pull/1314) · B-166-T02: [PR #1314](https://github.com/voidbrain/nerv/pull/1314). Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), A5, proposal 22); `package.json:75`; `docs/INSTALL.md`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1314](https://github.com/voidbrain/nerv/pull/1314) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
