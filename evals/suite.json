@@ -151,6 +151,7 @@
         "test/summary-retry.browser.mjs",
         "test/running-agents.browser.mjs",
         "test/health-panel.browser.mjs",
+        "test/comms-panel.browser.mjs",
         "test/header-chrome.browser.mjs",
         "test/agenda-card.browser.mjs",
         "test/dashboard-dates.browser.mjs",

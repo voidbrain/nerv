@@ -11,6 +11,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  statfsSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -25,6 +26,8 @@ import { copyDates, encryptBackup, writeCopy, COPY_KEEP, type BackupConfig } fro
  */
 export const SNAPSHOT_AT = '03:30';
 export const SNAPSHOT_KEEP = 7;
+/** B-162-T03: below this much free space on the data home's disk the snapshot waits and the owner is told. */
+export const LOW_DISK_BYTES = 1024 ** 3;
 const NAME = /^nerv-(\d{4}-\d{2}-\d{2})\.sqlite$/;
 
 export const snapshotDir = (home: string) => join(home, 'snapshots');
@@ -114,10 +117,15 @@ export function startSnapshots(
   send?: SendCopy,
   now: () => Date = () => new Date(),
   notify: (message: string) => void = () => {},
+  freeBytes: (path: string) => number = (path) => {
+    const fs = statfsSync(path);
+    return fs.bavail * fs.bsize;
+  },
 ): () => Promise<void> {
   const dir = snapshotDir(home);
   const failures = failureTracker(join(home, 'backup-failures.json'), notify);
   let attempted: string | undefined,
+    low = false,
     busy = false,
     stopped = false,
     running: Promise<void> = Promise.resolve();
@@ -128,9 +136,20 @@ export function startSnapshots(
     if (busy || stopped) return;
     busy = true;
     try {
+      // B-162-T03: below LOW_DISK_BYTES free the snapshot waits (checked each minute) and the owner hears it once per
+      // episode, and once more when the space is back, before SQLite itself runs out of room.
+      const lowNow = freeBytes(home) < LOW_DISK_BYTES;
+      if (lowNow !== low) {
+        low = lowNow;
+        const line = low
+          ? "The disk holding NERV's data is nearly full (under 1 GB free): the nightly snapshot waits until space is freed."
+          : "The disk holding NERV's data has room again: the nightly snapshot runs.";
+        log(line);
+        notify(line);
+      }
       const zone = timeZone(),
         date = snapshotDue(now(), zone, snapshotDates(dir)[0]);
-      if (date && attempted !== date) {
+      if (date && attempted !== date && !low) {
         attempted = date;
         try {
           await takeSnapshot(database(), dir, date);
