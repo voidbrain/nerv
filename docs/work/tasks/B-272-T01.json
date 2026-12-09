@@ -6,7 +6,8 @@
   "goal": "Find what cancels the queued macOS job and stop it blocking ready PRs",
   "status": "planned",
   "acceptance": [
-    "B-272-T01: find what cancels the queued job (runner availability, an account limit, a timeout) with evidence from the job API; then fix the cause, or record why native-macos stays required and how a lander retries it, so a ready PR is not blocked by a job that never ran"
+    "B-272-T01: find what cancels the queued job (runner availability, an account limit, a timeout) with evidence from the job API; then fix the cause, or record why native-macos stays required and how a lander retries it, so a ready PR is not blocked by a job that never ran",
+    "2026-12-08 night: the cause matches B-139 (ci.yml note at native-macos): GitHub fails to acquire a hosted macOS runner and cancels the job at about 15 minutes, \"not acquired by Runner of type hosted even after multiple attempts\"; it struck about one macOS job in three that evening. merge-when-green reruns it once (project-harness B-134) and then stops every PR in its list; what is left here is how a ready PR stops being blocked by it (more than one rerun of a job that never ran, or the lander moving on to the next PR)"
   ],
   "dependsOn": [],
   "resources": [
