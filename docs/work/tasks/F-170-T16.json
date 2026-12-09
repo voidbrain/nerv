@@ -10,10 +10,12 @@
     "Each step in a session or night is a card: project icon, title, hours, one line of description; click or Enter opens the step (its record, dependencies, PR) as the Workshop's side panel does",
     "Needs 🧱 Bricks:F-029-T08 (bx-calendar item cards) and B-010 (item names); browser test with axe, en and it",
     "Owner 2026-12-07 in chat, on the sessions calendar: \"cards for the tasks, card container for the proposed / session\": a session or night is a container card (its kind, start and length, proposed or confirmed) holding one card per step, never one run-on text line",
-    "Owner 2026-12-09 in chat: \"when i click night blocks and humans blocks does nothing\": a click or Enter on a session or a night opens its card with the steps (each opening the task panel) and what the owner can do there"
+    "Owner 2026-12-09 in chat: \"when i click night blocks and humans blocks does nothing\": a click or Enter on a session or a night opens its card with the steps (each opening the task panel) and what the owner can do there",
+    "2026-12-09 (owner: \"are calendar panels and river's panels different?\"): a session's or night's card opens the one group panel of F-181-T10, shared with the river"
   ],
   "dependsOn": [
     "F-170-T14",
+    "F-181-T10",
     "bricks:F-029-T08"
   ],
   "resources": [
@@ -63,6 +65,10 @@
     },
     {
       "pr": 1386,
+      "note": "recorded"
+    },
+    {
+      "pr": 1399,
       "note": "recorded"
     }
   ]
