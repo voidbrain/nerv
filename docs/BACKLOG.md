@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 692.5 h agent + 25.75 h owner across 559 open steps of 85 features and 110 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 695.5 h agent + 25.75 h owner across 560 open steps of 85 features and 110 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1134,9 +1134,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 27.5 h | [F-164-T12](#f-164-t12), [F-155-T05](#f-155-t05), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | ⏳ | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 30.5 h | [F-164-T12](#f-164-t12), [F-155-T05](#f-155-t05), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | 🤖 | — | — |
 
-💻 **→** Next: F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) (Planned).
+💻 **→** Next: F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1148,16 +1148,17 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-185-t01"></a>F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12) | [F-185-T02](#f-185-t02), [F-185-T04](#f-185-t04), [F-185-T05](#f-185-t05), [F-185-T07](#f-185-t07), [F-185-T09](#f-185-t09) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
+| 🟡 Medium | <a id="f-185-t01"></a>F-185-T01 — Queue state in NERV's SQLite; agents read their batch and write progress back (CLI, then MCP) | — | 0 h | 3 h | Implemented; verification pending | [F-164-T12](#f-164-t12) | [F-185-T02](#f-185-t02), [F-185-T04](#f-185-t04), [F-185-T05](#f-185-t05), [F-185-T07](#f-185-t07), [F-185-T08](#f-185-t08), [F-185-T09](#f-185-t09) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1281](https://github.com/voidbrain/nerv/pull/1281) |
 | 🟡 Medium | <a id="f-185-t02"></a>F-185-T02 — Queue membership and Parked in the coordinator's order file, through the reorder draft and PR | — | 0 h | 2 h | Planned | [F-164-T12](#f-164-t12), [F-185-T01](#f-185-t01), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t03"></a>F-185-T03 — Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK | — | 0 h | 3 h | Planned | [F-164-T12](#f-164-t12), [F-155-T05](#f-155-t05) | [F-185-T10](#f-185-t10) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded |
 | 🟡 Medium | <a id="f-185-t04"></a>F-185-T04 — The number of queues starts and stops agents | — | 0 h | 4 h | Planned | [F-185-T01](#f-185-t01) | [F-164-T92](#f-164-t92), [F-185-T10](#f-185-t10) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t05"></a>F-185-T05 — Each batch ends with a closing sweep and a short report; the next batch is generated at once | — | 0 h | 3 h | Planned | [F-185-T01](#f-185-t01) | [F-185-T07](#f-185-t07) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t06"></a>F-185-T06 — Every view shows and filters by queue | — | 0 h | 4 h | Planned | [F-164-T12](#f-164-t12) | [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟢 Small | <a id="f-185-t07"></a>F-185-T07 — Retire the hand-edited queue files | — | 0 h | 1 h | Planned | [F-185-T01](#f-185-t01), [F-185-T05](#f-185-t05) | — | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
+| 🟡 Medium | <a id="f-185-t08"></a>F-185-T08 — Agents read and update their queue batch over MCP | 3 h | 0 h | 3 h | Planned | [F-185-T01](#f-185-t01) | — | workshop-and-planning | [PR #1281](https://github.com/voidbrain/nerv/pull/1281) recorded |
 | 🟡 Medium | <a id="f-185-t09"></a>F-185-T09 — Each batch starts with an instructions step: one brief the agent reads before its first step | — | 0 h | 1.5 h | Planned | [F-185-T01](#f-185-t01) | — | — | [PR #1283](https://github.com/voidbrain/nerv/pull/1283) |
 | 🔴 Large | <a id="f-185-t10"></a>F-185-T10 — Add a queue with its runner, model and start time: a button and form, the queue's menu, and Misato in chat | — | 0 h | 6 h | Planned | [F-185-T03](#f-185-t03), [F-185-T04](#f-185-t04) | — | — | [PR #1289](https://github.com/voidbrain/nerv/pull/1289) |
-| 🟣 Very large | **Total** | — | 0 h (0 of 9 steps recorded) | 27.5 h | 0 of 9 completed | | | | |
+| 🟣 Very large | **Total** | 3 h (1 of 10 steps) | 0 h (0 of 10 steps recorded) | 30.5 h | 0 of 10 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1166,7 +1167,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-185-T01: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T02: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T03: [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded · F-185-T04: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T05: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T06: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T07: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T09: [PR #1283](https://github.com/voidbrain/nerv/pull/1283) · F-185-T10: [PR #1289](https://github.com/voidbrain/nerv/pull/1289). [#1282](https://github.com/voidbrain/nerv/pull/1282) |
+| PR / evidence | Steps: F-185-T01: [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1281](https://github.com/voidbrain/nerv/pull/1281) · F-185-T02: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T03: [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded · F-185-T04: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T05: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T06: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T07: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T08: [PR #1281](https://github.com/voidbrain/nerv/pull/1281) recorded · F-185-T09: [PR #1283](https://github.com/voidbrain/nerv/pull/1283) · F-185-T10: [PR #1289](https://github.com/voidbrain/nerv/pull/1289). [#1281](https://github.com/voidbrain/nerv/pull/1281), [#1282](https://github.com/voidbrain/nerv/pull/1282) |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |

@@ -1,0 +1,98 @@
+// F-185-T01: each queue's closed batch lives in NERV's SQLite (operational state, not git); agents read their batch
+// and write progress back through the CLI. Checked input; invalid input refused. Invented data only.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+import { QueueStore } from '../src/queue-store.ts';
+
+const at = new Date('2030-01-07T09:00:00Z');
+const steps = ['alpha:F-001-T01', 'beta:F-002-T01'];
+
+describe('F-185-T01 queue state', () => {
+  it('freezes a batch, reads it back, and takes progress on its steps', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    assert.equal(q.current(1), null);
+    assert.deepEqual(q.freeze(1, steps, at), {
+      queue: 1,
+      batch: 1,
+      frozen: '2030-01-07T09:00:00.000Z',
+      steps: steps.map((step) => ({ step, state: 'open', pr: null, note: null, updated: null })),
+    });
+    q.progress(1, 'alpha:F-001-T01', { state: 'done', pr: 12 }, at);
+    q.progress(1, 'beta:F-002-T01', { state: 'skipped', note: 'waits on a design' }, at);
+    assert.deepEqual(
+      q.current(1)!.steps.map((s) => [s.step, s.state, s.pr, s.note]),
+      [
+        ['alpha:F-001-T01', 'done', 12, null],
+        ['beta:F-002-T01', 'skipped', null, 'waits on a design'],
+      ],
+    );
+    // Every step settled: the next batch can be frozen, and it is the current one.
+    assert.equal(q.freeze(1, ['alpha:F-001-T02'], at).batch, 2);
+    assert.deepEqual(q.batches(), new Map([[1, ['alpha:F-001-T02']]]));
+  });
+
+  it('refuses a second batch while one is open, a step in two queues, and bad progress', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    q.freeze(1, steps, at);
+    assert.throws(() => q.freeze(1, ['alpha:F-001-T09'], at), /queue 1 still has open steps/);
+    assert.throws(() => q.freeze(2, ['alpha:F-001-T01'], at), /alpha:F-001-T01 is already in queue 1/);
+    for (const [queue, list] of [
+      [0, steps],
+      [9, steps],
+      [2, []],
+      [2, ['x:A', 'x:A']],
+      [2, Array.from({ length: 11 }, (_, i) => `x:A${i}`)],
+      [2, ['no colon']],
+    ] as const)
+      assert.throws(() => q.freeze(queue, [...list], at), Error, JSON.stringify([queue, list]));
+    assert.throws(() => q.progress(1, 'alpha:F-009-T01', { state: 'done' }, at), /not in queue 1's batch/);
+    assert.throws(() => q.progress(1, steps[0]!, { state: 'later' as never }, at), /state is open, done or skipped/);
+    assert.throws(() => q.progress(1, steps[0]!, { state: 'done', pr: 0 }, at), /pr is a positive whole number/);
+    assert.throws(() => q.progress(1, steps[0]!, { state: 'skipped' }, at), /a skipped step says why/);
+    assert.throws(() => q.progress(1, steps[0]!, { state: 'done', note: 'n'.repeat(501) }, at), /note/);
+    assert.throws(() => q.progress(3, steps[0]!, { state: 'done' }, at), /queue 3 has no batch/);
+  });
+});
+
+const cliIn =
+  (home: string) =>
+  (...a: string[]) =>
+    new Promise<{ status: number; stdout: string; stderr: string }>((done) =>
+      execFile(
+        process.execPath,
+        ['src/cli.ts', ...a],
+        { env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' }, encoding: 'utf8' },
+        (err, stdout, stderr) => done({ status: err ? Number(err.code ?? 1) : 0, stdout, stderr }),
+      ),
+    );
+
+it('F-185-T01 across the join: nerv queue freezes, shows and takes progress; the JSON is what an agent reads', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-queue-cli-'));
+  const cli = cliIn(home);
+  try {
+    const frozen = await cli('queue', '2', 'freeze', ...steps);
+    assert.equal(frozen.status, 0, frozen.stderr);
+    assert.match(frozen.stdout, /Queue 2, batch 1: 2 steps/);
+    assert.equal((await cli('queue', '2', 'done', steps[0]!, '--pr', '12')).status, 0);
+    const skipped = await cli('queue', '2', 'skip', steps[1]!);
+    assert.notEqual(skipped.status, 0);
+    assert.match(skipped.stderr, /a skipped step says why/);
+    assert.equal((await cli('queue', '2', 'skip', steps[1]!, '--note', 'waits on a design')).status, 0);
+    const shown = await cli('queue', '2');
+    assert.match(shown.stdout, /\[x\] alpha:F-001-T01 · #12/);
+    assert.match(shown.stdout, /\[skipped\] beta:F-002-T01 · waits on a design/);
+    const json = JSON.parse((await cli('queue', '2', '--json')).stdout) as {
+      batch: number;
+      steps: { state: string }[];
+    };
+    assert.deepEqual([json.batch, json.steps.map((s) => s.state)], [1, ['done', 'skipped']]);
+    assert.match((await cli('queue', 'two')).stderr, /Usage: queue N/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
