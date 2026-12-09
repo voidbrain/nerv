@@ -53,5 +53,10 @@
       "kind": "distinct",
       "why": "split from F-130-T30: T30 kept the base list and chronicle; this takes the map"
     }
+  ],
+  "prs": [
+    {
+      "pr": 1330
+    }
   ]
 }
