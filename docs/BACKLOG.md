@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 696.5 h agent + 25.75 h owner across 560 open steps of 86 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 698.5 h agent + 25.75 h owner across 561 open steps of 86 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1096,7 +1096,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 27.5 h | [F-155-T05](#f-155-t05), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 29.5 h | [F-155-T05](#f-155-t05), `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92) | 🤖 | — | — |
 
 💻 **→** Next: F-185-T04 — The number of queues starts and stops agents (Planned).
 
@@ -1115,11 +1115,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-185-t06"></a>F-185-T06 — Every view shows and filters by queue | — | 0 h | 4 h | Planned | — | [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t08"></a>F-185-T08 — Agents read and update their queue batch over MCP | 3 h | 0 h | 3 h | Planned | — | — | workshop-and-planning | [PR #1281](https://github.com/voidbrain/nerv/pull/1281) recorded |
 | 🟡 Medium | <a id="f-185-t09"></a>F-185-T09 — Each batch starts with an instructions step: one brief the agent reads before its first step | — | 0 h | 1.5 h | Planned | — | — | — | [PR #1283](https://github.com/voidbrain/nerv/pull/1283) |
+| 🟡 Medium | <a id="f-185-t11"></a>F-185-T11 — A queue takes no new step while its repository has more than 10 open PRs | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | [PR #1352](https://github.com/voidbrain/nerv/pull/1352) |
 | 🟡 Medium | <a id="f-185-t02"></a>F-185-T02 — Queue membership and Parked in the coordinator's order file, through the reorder draft and PR | — | 0 h | 2 h | Planned | `coordinator:F-040-T01`, `coordinator:F-040-T03` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🟡 Medium | <a id="f-185-t03"></a>F-185-T03 — Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK | — | 0 h | 3 h | Planned | [F-155-T05](#f-155-t05) | [F-185-T10](#f-185-t10) | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded |
 | 🟢 Small | <a id="f-185-t07"></a>F-185-T07 — Retire the hand-edited queue files | — | 0 h | 1 h | Planned | [F-185-T05](#f-185-t05) | — | workshop-and-planning | [PR #1258](https://github.com/voidbrain/nerv/pull/1258) |
 | 🔴 Large | <a id="f-185-t10"></a>F-185-T10 — Add a queue with its runner, model and start time: a button and form, the queue's menu, and Misato in chat | — | 0 h | 6 h | Planned | [F-185-T03](#f-185-t03), [F-185-T04](#f-185-t04) | — | workshop-and-planning | [PR #1289](https://github.com/voidbrain/nerv/pull/1289) |
-| 🟣 Very large | **Total** | 3 h (1 of 10 steps) | 0 h (0 of 10 steps recorded) | 27.5 h | 1 of 10 completed | | | | |
+| 🟣 Very large | **Total** | 3 h (1 of 11 steps) | 0 h (0 of 11 steps recorded) | 29.5 h | 1 of 11 completed | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -1136,7 +1137,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-185-T01: [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1281](https://github.com/voidbrain/nerv/pull/1281); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) · F-185-T02: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T03: [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded · F-185-T04: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T05: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T06: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T07: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T08: [PR #1281](https://github.com/voidbrain/nerv/pull/1281) recorded · F-185-T09: [PR #1283](https://github.com/voidbrain/nerv/pull/1283) · F-185-T10: [PR #1289](https://github.com/voidbrain/nerv/pull/1289). [#1281](https://github.com/voidbrain/nerv/pull/1281), [#1282](https://github.com/voidbrain/nerv/pull/1282) |
+| PR / evidence | Steps: F-185-T01: [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1281](https://github.com/voidbrain/nerv/pull/1281); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) · F-185-T02: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T03: [PR #1258](https://github.com/voidbrain/nerv/pull/1258); [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded · F-185-T04: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T05: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T06: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T07: [PR #1258](https://github.com/voidbrain/nerv/pull/1258) · F-185-T08: [PR #1281](https://github.com/voidbrain/nerv/pull/1281) recorded · F-185-T09: [PR #1283](https://github.com/voidbrain/nerv/pull/1283) · F-185-T10: [PR #1289](https://github.com/voidbrain/nerv/pull/1289) · F-185-T11: [PR #1352](https://github.com/voidbrain/nerv/pull/1352). [#1281](https://github.com/voidbrain/nerv/pull/1281), [#1282](https://github.com/voidbrain/nerv/pull/1282) |
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
