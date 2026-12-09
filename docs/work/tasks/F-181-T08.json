@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-181-T08",
+  "parent": "F-181",
+  "title": "Batch river: dependency lines between queues, and what a batch waits on outside the river",
+  "goal": "Batch river: dependency lines between queues, and what a batch waits on outside the river",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"will see lines connecting queues and all of the rest of tasks?\"; today bx-river draws needs and waits lines (riverLinks) only for the selected batch, and only to other batches",
+    "Recommended and assumed (cheap to change): thin lines between batches whose steps depend on each other, across queue columns, always on, the selected batch's lines highlighted; a step outside every batch is not drawn as a line: the batch shows a chip \"waits on N steps not in a queue\" that lists them and opens each in the task panel",
+    "Needs bx-river to draw links without a selection (a 🧱 Bricks step, Bricks first); Italian and English; axe; tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1393,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

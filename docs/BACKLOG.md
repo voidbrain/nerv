@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 15 | 2 | 48 | 16 |
+| **This week** | 15 | 2 | 49 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 96 | 125 |
+| **Open** | 96 | 126 |
 | **Require Human 🧑** | 28 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 782 h agent + 26 h owner across 618 open steps of 96 features and 121 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 786 h agent + 26 h owner across 621 open steps of 96 features and 122 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2594,6 +2594,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-293"></a>[🐞 B-293](#top)
+
+**Batch river: a blocked band's words are dark red on its red ground, unreadable in the dark theme**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-293-T01 — Blocked band words readable in every theme (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, owner's screenshot of the river (dark, simple): the two blocked bands ('Blocked: unknown prerequisite bricks:F-039-T01', 'Blocked: owner step bricks:F-029-T07') draw their words in a dark red on the red-tinted band, so they cannot be read. Owner: the errors are fine and will be fixed. The first blocker also resolves when bricks F-039 (PR #207) merges. |
+| **Reproduce** | Workshop, Batch river, dark theme, with a queued batch blocked by another repository's step. |
+| **Check** | B-293-T01: a browser test committed failing first measures the blocker band's text contrast at 4.5:1 or more in every theme and mode; the fix sits where the colour comes from (NERV's --bx-* map in river-view.ts, or bx-river in Bricks, Bricks first); axe clean |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-293-t01"></a>B-293-T01 — Blocked band words readable in every theme | — | 0 h | 0.5 h | Planned | workshop-and-planning | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-293.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-293-T01: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
 ### <a id="f-083"></a>[✨ F-083](#top)
 
 **Saved recipes: keep them by category, recall them, compute only from saved values**
@@ -4456,55 +4494,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
-### <a id="f-181"></a>[✨ F-181](#top)
-
-**Batch river: past, running and queued batches on one page, with night runs and owner sessions**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 7.5 h | `bricks:F-033-T02`, `bricks:F-033-T03`, `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01` | — | 🤖 | — | — |
-
-💻 **→** Next: F-181-T03 — The batch river page in the Workshop (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-06 in chat: "initial idea of graph - situation tree was a more dynamic tree with branches, loops etc. but i can understand there is not so much variety. maybe we can keep what already done but add a page, using batches in this way: upper zone, the past, just the closer one, scrolling show history; middle, actual batches, clicking maybe show (aside?) the about 10 tasks, duration, situation in a table, link for more; zoom out shows like small dna genes (areas / job types) maybe batch status too (waiting), so can show more, dependencies and followers too (of the whole batch / of the clicked one); after running batches, the queued ones (depending if some or all) so can also estimate when coming; closing queue of batches reunite lines. how to handle incoming planned / not planned night runs / humans sessions? bottom zone (future) but separate lines / areas (different line type too?)". The Workshop views (graph, situation tree, Kanban, treemap) show steps, not the batches the agents actually work in, so the owner cannot see what ran, what runs now, what is queued and when it arrives. |
-| **Reproduce** | Open the Workshop: no view shows batches (past, running, queued) or when the next ones start; it shows steps only. Wanted:  A new Workshop page, kept beside the existing views: top, the latest finished batch, scrolling up for history; middle, the running batches as bands, a click opens a side panel with their ~10 steps (duration, status, table, link to each step); below them the queued batches with an estimated start; batches that close merge their lines back. Zoomed out, each batch reads as a strip of small coloured genes (area or task type, waiting state), with dependencies and followers of the batch or of the clicked step. Planned and unplanned night runs and owner sessions sit in their own lanes in the future zone, with a different line style. |
-| **Check** | T01 design chosen by the owner; T02 the Bricks component; T03 NERV's page wired to the batches NERV runs (F-164-T12) and the forecast (F-170). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-181-t03"></a>F-181-T03 — The batch river page in the Workshop | 4 h | 0 h | 4 h | Implemented; verification pending | `bricks:F-033-T02` | [F-181-T05](#f-181-t05), [F-181-T06](#f-181-t06) | workshop-and-planning | 🤖 | [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 |
-| 🟡 Medium | <a id="f-181-t05"></a>F-181-T05 — River future zone by day: date lines, nights with their free slots, owner sessions, and time zoom | — | 0 h | 3 h | Planned | [F-181-T03](#f-181-t03), `bricks:F-033-T03` | — | workshop-and-planning | ⏳ 🤖 | [PR #1289](https://github.com/voidbrain/nerv/pull/1289) |
-| 🟢 Small | <a id="f-181-t06"></a>F-181-T06 — Batch river: adopt the Bricks fixes (Italian band words, the band's name, phone tab ids) | — | 0 h | 0.5 h | Planned | [F-181-T03](#f-181-t03), `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01` | — | workshop-and-planning | ⏳ 🤖 | [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 |
-| 🔴 Large | **Total** | 6 h (2 of 5 steps) | 0 h (0 of 5 steps recorded) | 7.5 h | 2 of 5 completed | | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-181-t01"></a>F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose | 2 h | 0 h | Completed | [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) |
-| — | <a id="f-181-t04"></a>F-181-T04 — Choose the batch river layout (A, B or C) | — | 0 h | Completed | [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-181.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) · F-181-T05: [PR #1289](https://github.com/voidbrain/nerv/pull/1289) · F-181-T06: [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6. Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
-| Opened | 2026-12-06 |
-| Verification | Pending |
-| Reviewed | 2026-12-06 |
-
-</details>
-
----
 ### <a id="f-191"></a>[✨ F-191](#top)
 
 **Nothing stalls unseen: idle and overdue notices, and landing buttons**
@@ -4721,6 +4710,57 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-25 |
 | Verification | — |
 | Reviewed | 2026-11-25 |
+
+</details>
+
+---
+### <a id="f-181"></a>[✨ F-181](#top)
+
+**Batch river: past, running and queued batches on one page, with night runs and owner sessions**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 11 h | `bricks:F-033-T02`, `bricks:F-033-T03`, `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01` | — | 🤖 | — | — |
+
+💻 **→** Next: F-181-T07 — Batch river: the gene stacks, the running step marked, real done counts (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat: "initial idea of graph - situation tree was a more dynamic tree with branches, loops etc. but i can understand there is not so much variety. maybe we can keep what already done but add a page, using batches in this way: upper zone, the past, just the closer one, scrolling show history; middle, actual batches, clicking maybe show (aside?) the about 10 tasks, duration, situation in a table, link for more; zoom out shows like small dna genes (areas / job types) maybe batch status too (waiting), so can show more, dependencies and followers too (of the whole batch / of the clicked one); after running batches, the queued ones (depending if some or all) so can also estimate when coming; closing queue of batches reunite lines. how to handle incoming planned / not planned night runs / humans sessions? bottom zone (future) but separate lines / areas (different line type too?)". The Workshop views (graph, situation tree, Kanban, treemap) show steps, not the batches the agents actually work in, so the owner cannot see what ran, what runs now, what is queued and when it arrives. |
+| **Reproduce** | Open the Workshop: no view shows batches (past, running, queued) or when the next ones start; it shows steps only. Wanted:  A new Workshop page, kept beside the existing views: top, the latest finished batch, scrolling up for history; middle, the running batches as bands, a click opens a side panel with their ~10 steps (duration, status, table, link to each step); below them the queued batches with an estimated start; batches that close merge their lines back. Zoomed out, each batch reads as a strip of small coloured genes (area or task type, waiting state), with dependencies and followers of the batch or of the clicked step. Planned and unplanned night runs and owner sessions sit in their own lanes in the future zone, with a different line style. |
+| **Check** | T01 design chosen by the owner; T02 the Bricks component; T03 NERV's page wired to the batches NERV runs (F-164-T12) and the forecast (F-170). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-181-t03"></a>F-181-T03 — The batch river page in the Workshop | 4 h | 0 h | 4 h | Implemented; verification pending | `bricks:F-033-T02` | [F-181-T05](#f-181-t05), [F-181-T06](#f-181-t06) | workshop-and-planning | 🤖 | [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 |
+| 🟡 Medium | <a id="f-181-t07"></a>F-181-T07 — Batch river: the gene stacks, the running step marked, real done counts | — | 0 h | 1.5 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded |
+| 🟡 Medium | <a id="f-181-t08"></a>F-181-T08 — Batch river: dependency lines between queues, and what a batch waits on outside the river | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded |
+| 🟡 Medium | <a id="f-181-t05"></a>F-181-T05 — River future zone by day: date lines, nights with their free slots, owner sessions, and time zoom | — | 0 h | 3 h | Planned | [F-181-T03](#f-181-t03), `bricks:F-033-T03` | — | workshop-and-planning | ⏳ 🤖 | [PR #1289](https://github.com/voidbrain/nerv/pull/1289) |
+| 🟢 Small | <a id="f-181-t06"></a>F-181-T06 — Batch river: adopt the Bricks fixes (Italian band words, the band's name, phone tab ids) | — | 0 h | 0.5 h | Planned | [F-181-T03](#f-181-t03), `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01` | — | workshop-and-planning | ⏳ 🤖 | [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 |
+| 🟣 Very large | **Total** | 6 h (2 of 7 steps) | 0 h (0 of 7 steps recorded) | 11 h | 2 of 7 completed | | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-181-t01"></a>F-181-T01 — Design: the batch river page, two or three layouts for the owner to choose | 2 h | 0 h | Completed | [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) |
+| — | <a id="f-181-t04"></a>F-181-T04 — Choose the batch river layout (A, B or C) | — | 0 h | Completed | [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-181.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) · F-181-T05: [PR #1289](https://github.com/voidbrain/nerv/pull/1289) · F-181-T06: [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T07: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded · F-181-T08: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded. Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
+| Opened | 2026-12-06 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
 
 </details>
 
