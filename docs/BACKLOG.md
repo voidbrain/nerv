@@ -3560,7 +3560,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-117-t03"></a>F-117-T03 — nerv update repairs a stale build or an unloaded service | 1 h | 0 h | 1 h | Planned | — | [F-117-T05](#f-117-t05) | updates-and-reliability | 🤖 | — |
-| 🟢 Small | <a id="f-117-t04"></a>F-117-T04 — Docs and help for nerv update | 0.5 h | 0 h | 0.5 h | Planned | — | — | updates-and-reliability | 🤖 | — |
+| 🟢 Small | <a id="f-117-t04"></a>F-117-T04 — Docs and help for nerv update | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | — | — | updates-and-reliability | 🤖 | [PR #1318](https://github.com/voidbrain/nerv/pull/1318) |
 | 🟢 Small | <a id="f-117-t05"></a>F-117-T05 — Owner runs nerv update on NERV-01 | — | 0 h | 0.25 h owner | Planned | [F-117-T03](#f-117-t03) | — | updates-and-reliability | ⏳ 🧑‍🔧 | — |
 | 🟡 Medium | **Total** | 2 h (4 of 5 steps) | 7 h (2 of 5 steps recorded) | 1.5 h agent + 0.25 h owner | 2 of 5 completed | | | | | |
 
@@ -3580,7 +3580,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-117-T02: [PR #693](https://github.com/voidbrain/nerv/pull/693). Opened in [PR #668](https://github.com/voidbrain/nerv/pull/668); F-117-T01 in [PR #669](https://github.com/voidbrain/nerv/pull/669) and the live-move fixes in [PR #670](https://github.com/voidbrain/nerv/pull/670); F-117-T02 in [PR #693](https://github.com/voidbrain/nerv/pull/693); closed in [PR #671](https://github.com/voidbrain/nerv/pull/671). |
+| PR / evidence | Steps: F-117-T02: [PR #693](https://github.com/voidbrain/nerv/pull/693) · F-117-T04: [PR #1318](https://github.com/voidbrain/nerv/pull/1318). Opened in [PR #668](https://github.com/voidbrain/nerv/pull/668); F-117-T01 in [PR #669](https://github.com/voidbrain/nerv/pull/669) and the live-move fixes in [PR #670](https://github.com/voidbrain/nerv/pull/670); F-117-T02 in [PR #693](https://github.com/voidbrain/nerv/pull/693); closed in [PR #671](https://github.com/voidbrain/nerv/pull/671).; [#1318](https://github.com/voidbrain/nerv/pull/1318) |
 | Opened | 2026-11-23 |
 | Verification | — |
 | Reviewed | 2026-11-24 |
