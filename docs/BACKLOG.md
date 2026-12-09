@@ -3205,7 +3205,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-242-T01 — Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless (Planned).
+💻 **→** Next: B-242-T01 — Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -3215,10 +3215,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-242-t01"></a>B-242-T01 — Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless | 2 h | 0 h | 2 h | Planned | ci-and-tests |
-| 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-242-t01"></a>B-242-T01 — Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless | 2 h | 0 h | 2 h | Implemented; verification pending | ci-and-tests | [PR #1327](https://github.com/voidbrain/nerv/pull/1327) implemented |
+| 🟡 Medium | **Total** | 2 h | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3227,7 +3227,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Runs [47631899524](https://github.com/voidbrain/nerv/actions/runs/47631899524), [47637873914](https://github.com/voidbrain/nerv/actions/runs/47637873914), [47641441088](https://github.com/voidbrain/nerv/actions/runs/47641441088); [#1176](https://github.com/voidbrain/nerv/pull/1176) |
+| PR / evidence | Steps: B-242-T01: [PR #1327](https://github.com/voidbrain/nerv/pull/1327) implemented. Runs [47631899524](https://github.com/voidbrain/nerv/actions/runs/47631899524), [47637873914](https://github.com/voidbrain/nerv/actions/runs/47637873914), [47641441088](https://github.com/voidbrain/nerv/actions/runs/47641441088); [#1176](https://github.com/voidbrain/nerv/pull/1176); [#1327](https://github.com/voidbrain/nerv/pull/1327) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
