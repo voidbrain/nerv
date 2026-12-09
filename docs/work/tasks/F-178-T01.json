@@ -47,5 +47,8 @@
       "pr": 1021,
       "note": "rule and inventory"
     }
+  ],
+  "areas": [
+    "old-dashboard-migration"
   ]
 }

@@ -46,5 +46,8 @@
       "pr": 1017,
       "note": "fix"
     }
+  ],
+  "areas": [
+    "ci-and-tests"
   ]
 }
