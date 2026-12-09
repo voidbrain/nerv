@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-297-T01",
+  "parent": "B-297",
+  "title": "Adopt bricks 0.19.0: session chips stay inside their day",
+  "goal": "Adopt bricks 0.19.0: session chips stay inside their day",
+  "status": "planned",
+  "acceptance": [
+    "A browser test committed failing first: at 1440 px in the Timeline's Week view no session label draws outside its day cell (each chip's right edge inside its column, its text cut with an ellipsis, the whole label in its tooltip)",
+    "package.json moves to @voidbrain/bricks ^0.19.0 and package-lock follows; every Bricks change between 0.18 and 0.19 checked against NERV's uses (CHANGELOG read; browser suite passes)",
+    "F-181-T07, which also needs 0.19.0, then starts from it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1403,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

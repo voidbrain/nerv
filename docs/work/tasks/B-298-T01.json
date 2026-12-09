@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-298-T01",
+  "parent": "B-298",
+  "title": "Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it",
+  "goal": "Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it",
+  "status": "planned",
+  "acceptance": [
+    "A browser test committed failing first, with a fake clock: leaving a card keeps its highlight for 150 ms; entering another card within it switches straight to that card's highlight with no frame of the normal state; after 150 ms over empty space the normal state returns",
+    "Keyboard focus moves switch at once, as today; prefers-reduced-motion changes nothing here (no animation is added)",
+    "Applies to the Graph and the List; bricks:B-022 does the same in bx-work-graph, used by Your turn's Waiting graph and, after F-164-T48, by the Workshop"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1403,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

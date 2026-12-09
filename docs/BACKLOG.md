@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 16 | 2 | 53 | 16 |
+| **This week** | 16 | 2 | 55 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 97 | 130 |
+| **Open** | 97 | 132 |
 | **Require Human 🧑** | 28 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 816 h agent + 26 h owner across 639 open steps of 97 features and 126 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 817.75 h agent + 26 h owner across 641 open steps of 97 features and 128 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2756,6 +2756,82 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-294-T01: [PR #1397](https://github.com/voidbrain/nerv/pull/1397) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="b-297"></a>[🐞 B-297](#top)
+
+**Timeline week view: session labels spill past the grid as overlapping text**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-297-T01 — Adopt bricks 0.19.0: session chips stay inside their day (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 screenshot: in Your sessions and the night runs (Week), the Sat and Sun session labels run past the last day column and draw over each other to the right edge. NERV pins @voidbrain/bricks ^0.18.0; bricks 0.19.0 (F-034-T01) cuts a chip's text with an ellipsis inside its day |
+| **Reproduce** | Timeline, Week, with a session whose label lists several steps: the text runs past Sunday |
+| **Check** | Browser test on the Timeline week view |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-297-t01"></a>B-297-T01 — Adopt bricks 0.19.0: session chips stay inside their day | — | 0 h | 0.75 h | Planned | workshop-and-planning | [PR #1403](https://github.com/voidbrain/nerv/pull/1403) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.75 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-297.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-297-T01: [PR #1403](https://github.com/voidbrain/nerv/pull/1403) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="b-298"></a>[🐞 B-298](#top)
+
+**Workshop hover flashes: moving between cards resets every card for a moment**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-298-T01 — Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09: hovering a card selects it with its connected cards and dims the rest; moving to the next card passes through the gap, where everything returns to normal, then dims again: a flash. NERV's Workshop graph and list clear the highlight on mouseleave at once (focusedId.set(''), web/src/work-graph.ts); bricks bx-work-graph does the same (bricks:B-022) |
+| **Reproduce** | Workshop, Graph or List: move the pointer from one card to a neighbour |
+| **Check** | Browser test with a fake clock |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-298-t01"></a>B-298-T01 — Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1403](https://github.com/voidbrain/nerv/pull/1403) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-298.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-298-T01: [PR #1403](https://github.com/voidbrain/nerv/pull/1403) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
