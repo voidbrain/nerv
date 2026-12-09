@@ -51,5 +51,12 @@
     {
       "pr": 1309
     }
+  ],
+  "relates": [
+    {
+      "step": "F-130-T20",
+      "kind": "distinct",
+      "why": "split from F-130-T20: the combobox swap, waiting on bricks F-006-T20; T20 swaps the sortable list"
+    }
   ]
 }
