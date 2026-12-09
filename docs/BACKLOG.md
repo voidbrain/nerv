@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 5 | 2 | 36 | 15 |
+| **This week** | 5 | 2 | 37 | 15 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 86 | 114 |
+| **Open** | 86 | 115 |
 | **Require Human 🧑** | 27 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 692 h agent + 25.75 h owner across 558 open steps of 86 features and 110 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 693.5 h agent + 25.75 h owner across 559 open steps of 86 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7307,6 +7307,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
+
+</details>
+
+---
+### <a id="b-280"></a>[🐞 B-280](#top)
+
+**Two tests fail only under load: Gauntlet owner cancellation and the F-133 no-device brief**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-280-T01 — Find and fix both load flakes: Gauntlet owner cancellation and the F-133 no-device brief (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-09 by Queue B running npm test on a loaded Mac (other agents and CI on the same machine): test/gauntlet.test.mjs 'owner cancellation reaches inherited native runner and its descendants' failed once (B-161 branch) and test/push-first-briefs.test.ts 'F-133: with no device a brief goes to Telegram at once, as before' failed once (F-165 branch); both passed alone at once and touch nothing those branches changed. No record named either (searched docs/work for both test names). |
+| **Reproduce** | Run npm test while two other npm test runs and a build use the machine; rerun the failing file alone: it passes |
+| **Check** | B-280-T01: each test's timing assumption is found (a fixed wait, a real clock or a child start-up) and made load-proof, or the test is recorded as covered by an existing load record; both pass in 10 runs under load |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-280-t01"></a>B-280-T01 — Find and fix both load flakes: Gauntlet owner cancellation and the F-133 no-device brief | — | 0 h | 1.5 h | Planned | [PR #1317](https://github.com/voidbrain/nerv/pull/1317) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-280.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-280-T01: [PR #1317](https://github.com/voidbrain/nerv/pull/1317). [#1317](https://github.com/voidbrain/nerv/pull/1317) |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
 
 </details>
 
