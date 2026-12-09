@@ -1,6 +1,6 @@
 # Threads, waits, PR events and agent identity, local only (F-173-T01)
 
-Status: **proposed, the owner decides** (2026-12-09). Three questions for the owner are at the end. Nothing here is built yet. F-173-T02 to F-173-T05 build it.
+Status: **accepted** (owner, 9 December 2026): the three questions at the end take their recommended answers (B, the `gh` poll; 4 hours by day; yes, only its own thread). Nothing here is built yet. F-173-T02 to F-173-T05 build it.
 
 ## Problem
 
