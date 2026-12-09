@@ -67,6 +67,14 @@ function guardedApi(api: TelegramApi, authority: () => boolean): TelegramApi {
   };
   return guarded;
 }
+/** B-164: an error that names the request (a network error with its URL, a server echoing it) without the bot token. */
+function withoutToken(e: unknown, token: string): Error {
+  const message = e instanceof Error ? e.message : String(e);
+  if (!token || !message.includes(token)) return e instanceof Error ? e : new Error(message);
+  const safe = new Error(message.split(token).join('<token>'));
+  if (e instanceof Error) safe.name = e.name;
+  return safe;
+}
 export class TelegramApi {
   private readonly token: string | (() => string);
   readonly base: string;
@@ -82,11 +90,16 @@ export class TelegramApi {
       body: JSON.stringify(body),
       signal: signal ?? AbortSignal.timeout(15000),
       redirect: 'error',
+    }).catch((e: unknown) => {
+      throw withoutToken(e, token);
     });
     const value = (await response.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string };
     // Never echo the URL: it contains the token.
     if (!response.ok || !value.ok)
-      throw new Error(`Telegram ${method} failed: ${value.description ?? 'HTTP ' + response.status}`);
+      throw withoutToken(
+        new Error(`Telegram ${method} failed: ${value.description ?? 'HTTP ' + response.status}`),
+        token,
+      );
     return value.result as T;
   }
   updates(offset: number | undefined, timeout: number, signal?: AbortSignal) {
@@ -107,6 +120,8 @@ export class TelegramApi {
       method: 'GET',
       signal: signal ?? AbortSignal.timeout(15000),
       redirect: 'error',
+    }).catch((e: unknown) => {
+      throw withoutToken(e, token);
     });
     if (!response.ok) throw new Error(`Telegram file download failed: HTTP ${response.status}`);
     const lenHeader = response.headers.get('content-length');
