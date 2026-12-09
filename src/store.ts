@@ -4,6 +4,7 @@ import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
+import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
@@ -1110,6 +1111,12 @@ export class Store {
   gapDecisions(): GapDecisionStore {
     this.gapDecisionStore ??= new GapDecisionStore(this.db);
     return this.gapDecisionStore;
+  }
+  private forecastSettingsStore?: ForecastSettingsStore;
+  /** F-170-T10: the forecast settings the owner saved, in this database. */
+  forecastSettings(): ForecastSettingsStore {
+    this.forecastSettingsStore ??= new ForecastSettingsStore(this.db);
+    return this.forecastSettingsStore;
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, in this database. */

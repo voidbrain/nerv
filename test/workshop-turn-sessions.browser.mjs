@@ -64,7 +64,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
     const text = (sel) => `(${q(sel)}?.innerText ?? '').replace(/\\s+/g, ' ')`;
-    const kept = `JSON.parse(localStorage.getItem('nerv.workshop.forecast') ?? '{}').confirmed?.['alpha:F-001-T02'] ?? null`;
+    // F-170-T10: kept sessions live in NERV's SQLite.
+    const kept = () => store.forecastSettings().get().confirmed?.['alpha:F-001-T02'] ?? null;
+    const keptBecomes = async (day) => {
+      for (let i = 0; i < 50 && kept() !== day; i++) await new Promise((done) => setTimeout(done, 100));
+      assert.equal(kept(), day);
+    };
     const turnSession = '[data-testid="wg-turn-session"]';
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
@@ -81,12 +86,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(await evaluate(text(turnSession)), /19:00/);
         const proposed = await evaluate(`${q(turnSession + ' input[type="date"]')}.value`);
         assert.match(proposed, /^\d{4}-\d{2}-\d{2}$/);
-        assert.equal(await evaluate(kept), null);
+        assert.equal(kept(), null);
 
         // Keep in Your turn: the row says Session, and the calendar's session is kept.
         await evaluate(`${q(turnSession + ' [data-testid="wg-turn-keep"]')}.click()`);
         await until(`(${text(turnSession)}).startsWith(${JSON.stringify(w.session)})`, 5000);
-        assert.equal(await evaluate(kept), proposed);
+        await keptBecomes(proposed);
         assert.equal(await evaluate(`!!${q(turnSession + ' [data-testid="wg-turn-keep"]')}`), false);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('[data-testid="wg-turn-now"]')), { violations: [], undecided: [] });
@@ -108,7 +113,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `${q(calSession)}.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`,
         );
         const moved = nextDay(proposed);
-        await until(`${kept} === ${JSON.stringify(moved)}`, 5000);
+        await keptBecomes(moved);
         await evaluate(`${q('[data-testid="li-tab-todo"]')}.click()`);
         await until(`${q(turnSession + ' input[type="date"]')}?.value === ${JSON.stringify(moved)}`, 10000);
         assert.match(await evaluate(text(turnSession)), new RegExp(`^${w.session}`));
@@ -118,7 +123,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(
           `(() => { const i = ${q(turnSession + ' input[type="date"]')}; i.value = ${JSON.stringify(picked)}; i.dispatchEvent(new Event('change')); })()`,
         );
-        await until(`${kept} === ${JSON.stringify(picked)}`, 5000);
+        await keptBecomes(picked);
+
+        // F-170-T10: Not scheduled is a filter of the list; a kept step leaves it. The settings survive a reload,
+        // and settings left on this device by an older page move to the service once.
+        const kind = q('[data-testid="wg-list-kind"]');
+        const pick = (v) =>
+          `(() => { const s = ${kind}; s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change')); })()`;
+        await evaluate(pick('not-scheduled'));
+        await until(`!${q(turnSession)}`, 5000);
+        await evaluate(pick(''));
+        await until(`!!${q(turnSession)}`, 5000);
+        await evaluate(`localStorage.setItem('nerv.workshop.forecast', JSON.stringify({ queues: 3 }))`);
+        store.forecastSettings().save({});
+        // A fragment-only change does not reload the page: navigate away first, then sign in again.
+        const again = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: 'about:blank' });
+        await page('Page.navigate', { url: origin + '/workshop#code=' + again.code });
+        for (let i = 0; i < 100 && store.forecastSettings().get().queues !== 3; i++)
+          await new Promise((done) => setTimeout(done, 100));
+        assert.deepEqual(store.forecastSettings().get(), { queues: 3 });
+        await until(`localStorage.getItem('nerv.workshop.forecast') === null`, 5000);
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
