@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-130-T25",
+  "parent": "F-130",
+  "title": "Swap the workspace combobox (nerv-combobox) for bricks bx-combobox",
+  "goal": "nerv-panel, nerv-combobox and nerv-sortable-list render through bx-card, bx-combobox and bx-sortable-list from @voidbrain/bricks, and the local copies are removed (the work graph moved to F-130-T21 on 2026-12-03)",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-130-T20 on 2026-12-09 (Queue A, batch 1). Tried: the four models-panel comboboxes as bx-combobox with a visible label and the workspace tokens mapped. Two gaps: bx-combobox opens on focus with no active option (NERV's B-186 test needs one, so Enter picks at once), which waits on 🧱 bricks:F-006-T20; and the models-panel and combobox-popover browser tests read NERV's own markup (.group-head, .popup), so their selectors move to Bricks' markup",
+    "Every nerv-combobox becomes bx-combobox with a visible label; (chosen) becomes (valueChange); the clear-filter word goes if Bricks has no clear button; the workspace tokens are mapped so Simple and Eva look as before, or the owner accepts the visible change",
+    "web/src/combobox.ts and its re-export from web/src/ui.ts are removed with no dead code; the models-panel and combobox-popover browser tests and axe pass with selectors changed only"
+  ],
+  "dependsOn": [
+    "bricks:F-006-T20"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "npm run check:conventions"
+  ],
+  "escalation": [
+    "A visible change that token mapping cannot avoid goes to the owner",
+    "A bricks defect is reported in the bricks repository, not patched in NERV"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

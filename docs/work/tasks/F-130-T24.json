@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-130-T24",
+  "parent": "F-130",
+  "title": "Swap the workspace panel (nerv-panel) for bricks bx-card",
+  "goal": "nerv-panel, nerv-combobox and nerv-sortable-list render through bx-card, bx-combobox and bx-sortable-list from @voidbrain/bricks, and the local copies are removed (the work graph moved to F-130-T21 on 2026-12-03)",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-130-T20 on 2026-12-09 (Queue A, batch 1): the Workshop page makes the panel fill the window and its steps view grow and scroll inside, through CSS on the panel's direct children; bx-card wraps them in an inner body, so the swap waits on 🧱 bricks:F-006-T19 (bx-card fill)",
+    "Every nerv-panel becomes bx-card; [panel-meta] becomes [bx-card-meta]; the workspace tokens are mapped onto the bx-card tokens so Simple and Eva look as before, or the owner accepts the visible change",
+    "web/src/ui.ts is removed with no dead code; the browser tests and axe pass; the Workshop page keeps its full-height layout"
+  ],
+  "dependsOn": [
+    "bricks:F-006-T19"
+  ],
+  "resources": [
+    "web/src/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "npm run check:conventions"
+  ],
+  "escalation": [
+    "A visible change that token mapping cannot avoid goes to the owner",
+    "A bricks defect is reported in the bricks repository, not patched in NERV"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

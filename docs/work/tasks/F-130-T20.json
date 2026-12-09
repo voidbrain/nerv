@@ -2,14 +2,16 @@
   "version": 1,
   "id": "F-130-T20",
   "parent": "F-130",
-  "title": "Swap the workspace panel, combobox and sortable list for their bricks components",
+  "title": "Swap the workspace sortable list for bricks bx-sortable-list",
   "goal": "nerv-panel, nerv-combobox and nerv-sortable-list render through bx-card, bx-combobox and bx-sortable-list from @voidbrain/bricks, and the local copies are removed (the work graph moved to F-130-T21 on 2026-12-03)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Each swap maps the workspace tokens onto the bricks component tokens so Simple and Eva look as before, or the owner accepts the visible change",
     "web/src/ui.ts (Panel), combobox.ts, sortable-list.ts and sortable-list-layout.ts and their tests are removed with no dead code",
     "The browser tests and axe pass; the models panel and Order tab keep their behaviour",
-    "2026-12-04 (B-206): the sortable list swaps only after bricks:F-022 ports the follow-pointer drag, gap and drop placeholder, so nothing is lost"
+    "2026-12-04 (B-206): the sortable list swaps only after bricks:F-022 ports the follow-pointer drag, gap and drop placeholder, so nothing is lost",
+    "2026-12-09 (Queue A, batch 1): split in three. The Panel swap is F-130-T24 (waits on 🧱 bricks:F-006-T19, bx-card fill: the Workshop page lays out the panel's direct children to fill the window, and bx-card's inner body is out of reach). The combobox swap is F-130-T25 (waits on 🧱 bricks:F-006-T20: bx-combobox opens with no active option, and NERV's B-186 test needs one). This step keeps the sortable list",
+    "2026-12-09, implemented (Queue A, batch 1): the Order tab and Arrange use bx-sortable-list; the Order tab passes its words through labels (the so* strings now use {item} and {position}, Bricks' placeholders). web/src/sortable-list.ts, sortable-list-layout.ts and test/sortable-list.test.ts are removed (Bricks carries the layout functions and their tests since F-022). web/src/styles.css maps the Bricks tokens on bx-sortable-list to the workspace's: without it the row labels failed axe contrast in Arrange. The browser tests now name bx-sortable-list (selector change only). Passing locally: positions-arrange, project-names, workshop-prioritise, workshop-move, models-panel, combobox-popover and angular browser tests, check:fast, npm test. test/sortable-order.browser.mjs fails on main too and is outside the suite (B-256-T01). To verify (owner): the Order tab and Arrange lists in Simple and Eva look as before, or accept the change"
   ],
   "dependsOn": [
     "F-130-T18",
@@ -41,10 +43,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h",
+    "estimate": "1 h agent",
     "basis": "Estimated 2026-12-02 from F-130-T18: the bricks components differ in tokens and DOM from the local copies, so each needs a token map and a visual check. Not a measurement.",
     "reviewed": "2026-12-02",
-    "agentHours": 3,
+    "agentHours": 1,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },

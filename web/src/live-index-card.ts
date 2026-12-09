@@ -1,4 +1,10 @@
-import { BxCombobox, type ChartTone } from '@voidbrain/bricks/components';
+import {
+  BxCombobox,
+  BxSortableList,
+  type ChartTone,
+  type SortableItem,
+  type SortableLabels,
+} from '@voidbrain/bricks/components';
 import {
   booleanAttribute,
   Component,
@@ -56,7 +62,6 @@ import { stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
-import { SortableList, type SortableItem } from './sortable-list.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
@@ -116,7 +121,7 @@ function readSideHidden(): boolean {
     DraftBar,
     LiveIndexSearch,
     LiveIndexSearchOutside,
-    SortableList,
+    BxSortableList,
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
@@ -383,17 +388,10 @@ function readSideHidden(): boolean {
               }
             </div>
           }
-          <nerv-sortable-list
+          <bx-sortable-list
             [items]="orderItems()"
             [label]="t().liOrderListLabel"
-            [reorderLabel]="t().soReorder"
-            [moveUpLabel]="t().soMoveUp"
-            [moveDownLabel]="t().soMoveDown"
-            [instructions]="t().soInstructions"
-            [grabbedText]="t().soGrabbed"
-            [movedText]="t().soMoved"
-            [droppedText]="t().soDropped"
-            [cancelledText]="t().soCancelled"
+            [labels]="sortableLabels()"
             (orderChange)="onOrderChange($event)"
           />
           <nerv-draft-bar
@@ -771,6 +769,19 @@ export class LiveIndexCard implements OnInit {
   private readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
   protected readonly t = inject(Language).t;
+  protected readonly sortableLabels = computed<SortableLabels>(() => {
+    const t = this.t();
+    return {
+      reorder: t.soReorder,
+      moveUp: t.soMoveUp,
+      moveDown: t.soMoveDown,
+      instructions: t.soInstructions,
+      grabbed: t.soGrabbed,
+      moved: t.soMoved,
+      dropped: t.soDropped,
+      cancelled: t.soCancelled,
+    };
+  });
   protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly tab = signal<'graph' | 'todo' | 'order' | 'summary'>('graph');
