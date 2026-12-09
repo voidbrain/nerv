@@ -53,5 +53,10 @@
       "kind": "distinct",
       "why": "split from F-130-T29: T29 kept the pilots roster, thinking and tools; this takes the cages and the name fields"
     }
+  ],
+  "prs": [
+    {
+      "pr": 1328
+    }
   ]
 }
