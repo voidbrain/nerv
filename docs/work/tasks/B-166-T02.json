@@ -4,7 +4,7 @@
   "parent": "B-166",
   "title": "Remove worktree:link and its INSTALL mention",
   "goal": "The script and the documentation that points to it are gone",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-166-T01 passes unchanged",
     "docs/INSTALL.md names npm ci in the worktree instead"
