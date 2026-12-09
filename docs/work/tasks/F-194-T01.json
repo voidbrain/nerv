@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-194-T01",
+  "parent": "F-194",
+  "title": "Offer Mono and turn NERV's own colours grey under it",
+  "goal": "Offer Mono and turn NERV's own colours grey under it",
+  "status": "planned",
+  "acceptance": [
+    "F-194-T01: Mono is a third theme choice in /full (and the simple page, if it has the choice), dark and light, from Bricks' mono theme; NERV's own colours (project icons and emoji, the mark, charts, status chips, the river and graph lines, the old dashboard's palette() where it still renders) turn to greys under Mono, with status still readable by icon or word; Italian and English; axe and the WCAG AA contrast checks in every view at phone and desktop width",
+    "Waits for a Bricks release with F-038 (owner OK for the release)"
+  ],
+  "dependsOn": [
+    "bricks:F-038-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": []
+}
