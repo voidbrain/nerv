@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "F-189-T01: the panel keeps the records and steps it showed; Back and Forward in its header move through them, disabled at either end; closing the panel clears the history.",
-    "Opening a ref from inside the panel (Depends on, Unlocks, Needs, a linked record or step) adds an entry; Back and Forward move like a browser; a component test covers open, back, forward and close; the buttons come from 🧱 Bricks if the panel header is a Bricks component (Bricks first)"
+    "Opening a ref from inside the panel (Depends on, Unlocks, Needs, a linked record or step) adds an entry; Back and Forward move like a browser; a component test covers open, back, forward and close; the buttons come from 🧱 Bricks if the panel header is a Bricks component (Bricks first)",
+    "Recorded in PR #1353"
   ],
   "dependsOn": [],
   "resources": [
