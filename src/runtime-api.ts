@@ -1,4 +1,5 @@
 import type { CodingJobView } from './coding-job-view.ts';
+import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
 import type { HealthSampleStore } from './health-samples.ts';
 import type { HistoryPage } from './history.ts';
@@ -388,8 +389,9 @@ export interface StoreApi {
   /** B-111: where the serving process records its own health samples when it has no `db` of its own (a Runtime). */
   healthSampleStore?(): HealthSampleStore;
   setHealthThresholds?(thresholds: unknown): HealthThresholds | Promise<HealthThresholds>;
-  scheduleSettings?(): { brief: string; timeZone: string } | Promise<{ brief: string; timeZone: string }>;
-  setBriefSchedule?(brief: unknown): { brief: string; timeZone: string } | Promise<{ brief: string; timeZone: string }>;
+  scheduleSettings?(): ScheduleSettings | Promise<ScheduleSettings>;
+  /** F-110-T04: brief time, time zone and Telegram freshness; every given field is checked before any is saved. */
+  setScheduleSettings?(patch: unknown): ScheduleSettings | Promise<ScheduleSettings>;
   languageSettings?(): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   setLanguage?(language: unknown): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   genericPilot?(): Pilot | Promise<Pilot>;
