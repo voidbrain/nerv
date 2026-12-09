@@ -80,6 +80,7 @@ import {
   retellChronicleDayWithPilot,
 } from './chronicle.ts';
 import { composeBrief, gatherBrief } from './brief.ts';
+import { MAIN_SILENCE_MS } from './main-watcher.ts';
 import { KajiLink } from './kaji-link.ts';
 import {
   coordinatorChannelAuthority,
@@ -980,6 +981,13 @@ try {
             onOperator: (id, entry, bases) => runtime.notePeerOperator(id, entry, bases),
             // Phase 2, on the base asked: this base's Casper votes on the main base's action.
             onVerdict: (_from, ask) => runtime.peerVerdict(ask),
+            // F-135-T02: on another base, the main base silent past the limit, and back, reach the owner's inbox once.
+            watchMain: {
+              limitMs: MAIN_SILENCE_MS,
+              notify: (message) => runtime.notice(message),
+              language: () => (live().language === 'it' ? 'it' : 'en'),
+              timeZone: () => live().timeZone,
+            },
           });
           runtime.setLinkMetricsProvider(() => kaji?.linkMetrics() ?? []);
           if (kaji) {

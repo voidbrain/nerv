@@ -8,6 +8,7 @@ import { createServer } from 'node:net';
 import { Store } from '../src/store.ts';
 import { Registry, createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
 import { KajiLink, type RegistryPort } from '../src/kaji-link.ts';
+import { MAIN_SILENCE_MS, MainWatcher } from '../src/main-watcher.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const freePort = async () => {
@@ -112,4 +113,26 @@ test('F-135-T02: the other base tells the owner once that the main is silent, on
     sa.close();
     sb.close();
   }
+});
+
+test('F-135-T02: the notice in Italian names the day when the main was last heard on another day; minutes on return', async () => {
+  const sent: string[] = [];
+  const w = new MainWatcher({
+    limitMs: MAIN_SILENCE_MS,
+    notify: (m) => void sent.push(m),
+    language: () => 'it',
+    timeZone: () => 'Europe/Rome',
+  });
+  const main = { id: 'NERV-01', label: 'Alpha (NERV-01)' };
+  const last = '2026-03-01T22:50:00.000Z';
+  await w.beat(main, false, last, new Date('2026-03-01T23:04:00.000Z'));
+  assert.deepEqual(sent, [], 'not before the limit (15 minutes)');
+  await w.beat(main, false, last, new Date('2026-03-01T23:05:00.000Z'));
+  await w.beat(main, false, last, new Date('2026-03-01T23:30:00.000Z'));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]!, /^⚠️ La base principale Alpha \(NERV-01\) non risponde dalle 1 mar 23:50 \(15 minuti\)\./);
+  await w.beat(main, true, '2026-03-01T23:31:00.000Z', new Date('2026-03-01T23:31:00.000Z'));
+  assert.equal(sent[1], '✅ La base principale Alpha (NERV-01) risponde di nuovo, dopo 41 minuti di silenzio.');
+  await w.beat(main, true, '2026-03-01T23:32:00.000Z', new Date('2026-03-01T23:32:00.000Z'));
+  assert.equal(sent.length, 2, 'nothing more while it answers');
 });
