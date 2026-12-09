@@ -2,14 +2,13 @@
   "version": 1,
   "id": "F-130-T10",
   "parent": "F-130",
-  "title": "EVA cages, pilots, tools and skills",
+  "title": "Kaji's watermelons: the skills section on /full",
   "goal": "EVA cages with heartbeats, the Marduk pilots, tools and Kaji's watermelons work in the workspace without reloading images on an unchanged poll",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "/api/eva/instances, /api/pilots and /api/tools match live.js; heartbeats keep animating",
-    "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
     "Kaji's watermelons keeps live skill data (owner 2026-11-26, F-145): the Angular skills panel reads GET /api/skills, keeps the Seed, Sprout, Ripe and Dropped tabs and the empty state \"No skills yet. Create one with nerv skills stage <package.json>\" (test across the endpoint and the component)",
-    "The live thinking state survives the move (F-148): the Angular Pilots panel and sorties read GET /api/thinking on each feed refresh, show pilot, role, model, sortie and a browser-counted elapsed time in both voices with a polite live region, and the EVA cage count never includes it (test across the endpoint and the component)"
+    "2026-12-09 (Queue A, batch 1): split. The EVA cages with their heartbeats, the pilots, the tools and the live thinking state (the other three criteria) move to F-130-T29",
+    "2026-12-09, implemented (Queue A, batch 1): nerv-skills-panel (web/src/skills-panel.ts) on /full reads GET /api/skills once a minute; bx-tabs carry Seed, Sprout, Ripe, Dropped (Create, Try, Use, Dropped in Simple) with their counts; each version shows its status, title and evaluation numbers; the empty state is kept; the old page links to it (#skills-moved). Rows and words, it and en, in src/skills-view.ts. Tests: test/skills-view.test.ts; test/skills-panel.browser.mjs across the endpoint and the component (both voices, empty state, axe, 390 px), in evals/suite.json. To verify (owner): the section on /full with real skills"
   ],
   "dependsOn": [
     "F-130-T01",
@@ -41,13 +40,11 @@
     "A visible change in how a section looks or behaves goes to the owner"
   ],
   "effort": {
-    "size": "medium",
-    "estimate": "3 h",
-    "basis": "Estimated 2026-11-25: cages, heartbeat canvas and three lists. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 3,
-    "baselineAgentHours": 3,
-    "estimateAgentHours": 3
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Split 2026-12-09: the skills part of the 3 h estimate. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
   },
   "areas": [
     "old-dashboard-migration"
