@@ -369,6 +369,34 @@ export function credentialAges(
   };
 }
 /**
+ * F-138-T01: each credential by name, where it lives and when it was last rotated (its file's change time, or the Web
+ * Push key's creation in the database); never a value, prefix, hash or identifier.
+ */
+export function credentialList(
+  home: string,
+  webPushCreated: string | null,
+): { name: string; place: string; when: string }[] {
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const file = (name: string, path: string) => ({
+    name,
+    place: path,
+    when: existsSync(path) ? `rotated ${day(statSync(path).mtimeMs)}` : 'not set',
+  });
+  return [
+    setting('TOKEN')
+      ? { name: 'admin', place: 'NERV_TOKEN (environment)', when: 'rotation unknown' }
+      : file('admin', credentialFile(home, 'admin')),
+    file('telegram', credentialFile(home, 'telegram')),
+    file('cloud', credentialFile(home, 'cloud')),
+    file('gmail', join(home, 'gmail-credentials.json')),
+    {
+      name: 'web-push',
+      place: `${databasePath(home)} (push_vapid)`,
+      when: webPushCreated ? `created ${webPushCreated.slice(0, 10)}` : 'not set',
+    },
+  ];
+}
+/**
  * A secret or rule file is private enough when no group/other permission bits in `mask` are set. Windows has no such
  * bits (Node reports 0o666): there the user profile's ACLs keep the data home private, so the check is the folder's.
  */

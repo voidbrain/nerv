@@ -325,7 +325,11 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       { name: 'key', args: 'init [--out PATH]', about: 'Create the root key' },
       { name: 'root-migration', args: 'plan|apply|status', about: 'Move to a replacement root key' },
-      { name: 'credentials', args: 'rotate admin|telegram|cloud', about: 'Rotate a secret' },
+      {
+        name: 'credentials',
+        args: 'list | rotate admin|telegram|cloud',
+        about: 'List secrets (never a value) or rotate one',
+      },
       { name: 'telegram', args: 'token | link [CHAT_ID]', about: 'Connect the Telegram bot' },
       {
         name: 'gmail',
