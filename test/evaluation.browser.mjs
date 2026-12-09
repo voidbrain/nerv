@@ -190,6 +190,13 @@ test(
           { violations: [], undecided: [] },
           'settings panel accessibility',
         );
+        // B-279: the old Health panel's link to the new section keeps AA contrast on the Eva header.
+        await until(`!!document.querySelector('#health-moved')`);
+        assert.deepEqual(
+          await evaluate(axeRun('#p-health .hdr')),
+          { violations: [], undecided: [] },
+          'health panel header accessibility',
+        );
         plans.push(
           '{"action":{"tool":"reminders.add","args":{"title":"Stretch","due":"2031-01-01T09:00:00Z"}}}',
           '{"reply":"Reminder added"}',
