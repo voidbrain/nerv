@@ -945,7 +945,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
                     <span class="wg-node-id">{{ p.node.stepId }}</span>
                     @if (areaPos().get(p.node.id); as k) {
-                      <span class="wg-area-pos">{{ t().wgAreaPos.replace('{n}', '' + k) }}</span>
+                      @let place = t().wgAreaPos.replace('{n}', '' + k.n).replace('{of}', '' + k.of);
+                      <span class="wg-area-pos" [attr.title]="place"
+                        ><span aria-hidden="true">{{ k.n }}/{{ k.of }}</span><span class="wg-sr">{{ place }}</span></span
+                      >
                     }
                     @if (notes().has(p.node.id)) {
                       <span class="wg-note-mark" data-testid="wg-note-mark" [attr.title]="t().wgNoted"
