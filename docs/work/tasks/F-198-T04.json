@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-198-T04",
+  "parent": "F-198",
+  "title": "Summary areas table grouped by macro-area, with a Macro-area column and subtotals",
+  "goal": "Summary areas table grouped by macro-area, with a Macro-area column and subtotals",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"list macros and areas, with progress and completion (summary area table too?)\", then \"the hell, a col for areas too\": the Summary areas table (F-166-T28) has separate columns Macro-area, Project, Area, Done (of all), %, Hours left and Forecast end; rows group under their macro-area, each macro-area row with its subtotal (its end is the latest of its areas)",
+    "Sortable by any column; Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

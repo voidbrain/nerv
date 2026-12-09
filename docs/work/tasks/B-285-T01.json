@@ -35,5 +35,8 @@
       "pr": 1371,
       "note": "planned"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }
