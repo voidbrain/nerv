@@ -34,7 +34,9 @@ It ends with `Outcome: completed.` and the revision, or with the outcome, `Why:`
 
 ### A stop that did not finish
 
-The stop gives the processes it planned to stop a few seconds to exit, then sends them SIGTERM, then SIGKILL (only a process that is still the one it saw before the stop). If one still runs, the stop fails and every later update or start is refused until it is released. `nerv update` then says so: while a planned process is alive it names its pid; once nothing is alive it prints the command to run:
+While a coding-agent job runs, `nerv update` refuses before stopping anything and names the job: wait for it to finish (`nerv eva jobs` lists it), then run `nerv update` again. An update never ends running agent work.
+
+The stop gives the processes it planned to stop a few seconds to exit, then sends SIGTERM, then SIGKILL, only to the service's own processes and only while each is still the process it saw before the stop. A detached agent job or a foreground `nerv serve` and its children never get a signal. If a planned process still runs, the stop fails and every later update or start is refused until it is released. `nerv update` then says so: while a planned process is alive it names its pid; once nothing is alive it prints the command to run:
 
 ```bash
 nerv update --release-stop 299
