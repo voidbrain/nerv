@@ -9,7 +9,8 @@
     "F-199-T01 trend charts with event marks, F-199-T02 cost and ROI figures, F-199-T03 audits over time; drawn by Bricks bx-line-chart markers (no new component); Italian and English; axe; browser tests committed failing first",
     "A Trends section in the Summary (a sibling of its charts, with the same Open/All row placement as F-166-T29): four bx-line-chart charts per week from Coordinator trend_stats (coordinator:F-043-T01): speed (steps closed and agent hours closed), estimate accuracy (actual against baseline, the 0.67 to 1.5 band drawn as the target band), lead time (median open-to-merge hours) and CI health (failed share and reruns)",
     "Every chart carries the solution's events as vertical markers (coordinator:F-043-T02), each named in words in the chart's marker list and its readout, filterable by kind (rule, format, process, release, tool); a project filter and a 4, 12 or 26 week range",
-    "A week with no data is a gap, never zero; each chart says its source and its last refresh"
+    "A week with no data is a gap, never zero; each chart says its source and its last refresh",
+    "Owner 2026-12-09 (\"will work with historical data too?\"): the range is 4, 12, 26 weeks or All (the whole history coordinator:F-043-T01 serves); each chart says where its data starts"
   ],
   "dependsOn": [
     "coordinator:F-043-T01",
