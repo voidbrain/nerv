@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-195-T01",
+  "parent": "F-195",
+  "title": "Verify and close the 53 NERV records whose steps are all implemented",
+  "goal": "Verify and close the 53 NERV records whose steps are all implemented",
+  "status": "planned",
+  "acceptance": [
+    "F-195-T01: each NERV record above is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes, or a missing piece becomes a step on it; an owner check stays the owner's; Coordinator and Bricks records are listed for their own sweeps in their repositories"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 1380,
+      "note": "recorded"
+    }
+  ]
+}
