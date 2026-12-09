@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-199-T04",
+  "parent": "F-199",
+  "title": "Token history from Claude Code's local session logs, read on this Mac only",
+  "goal": "Token history from Claude Code's local session logs, read on this Mac only",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat, asked whether Claude Code's local session logs may be a token source: \"ok\"",
+    "NERV reads the token usage of each Claude Code session on this Mac (input, output, cache, model, day, and the project from the session's folder), counts only: no message text is read into NERV, stored or sent anywhere; the counts go to the work-usage store beside NERV's own jobs (F-166-T27), marked as their source",
+    "Back-fills the whole history once, then reads new sessions; a test committed failing first on an invented log; the Summary's token figures (F-199-T02) say which source each number comes from",
+    "Relates to F-166-T22 (tokens per session for review jobs): the same store answers it for sessions this import reads"
+  ],
+  "dependsOn": [
+    "F-199-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
