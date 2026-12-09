@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "B-280-T01",
+  "parent": "B-280",
+  "title": "Find and fix both load flakes: Gauntlet owner cancellation and the F-133 no-device brief",
+  "goal": "Find and fix both load flakes: Gauntlet owner cancellation and the F-133 no-device brief",
+  "status": "planned",
+  "acceptance": [
+    "B-280-T01: each test's timing assumption is found (a fixed wait, a real clock or a child start-up) and made load-proof, or the test is recorded as covered by an existing load record; both pass in 10 runs under load"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": []
+}
