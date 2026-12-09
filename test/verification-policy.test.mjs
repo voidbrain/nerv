@@ -1,3 +1,4 @@
+// @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, globSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -80,7 +81,9 @@ test('B-139: a docs-only PR skips the Windows and macOS jobs at job level; any o
   assert.match(workflow, /docs_only: \$\{\{ steps.changes.outputs.docs_only \}\}/);
   const step = workflow.slice(workflow.indexOf('- id: changes'));
   assert.match(step, /if \[ "\$EVENT" = pull_request \]/, 'only a pull request can be docs-only');
-  const docsOnly = new RegExp(/grep -vE '([^']+)'/.exec(step)[1]);
+  const pattern = /grep -vE '([^']+)'/.exec(step);
+  assert.ok(pattern, 'the docs-only step filters with grep -vE');
+  const docsOnly = new RegExp(pattern[1]);
   for (const file of [
     'docs/work/records/B-139.md',
     'docs/work/tasks/B-139-T01.json',

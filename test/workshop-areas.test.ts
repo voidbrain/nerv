@@ -113,14 +113,15 @@ describe('F-164-T36 the place inside the picked area', () => {
     n('alpha:F-005', 'api'),
   ];
 
+  // B-208-T01 (owner 2026-12-04, deliberate change: "maybe can use 1/13"): each place also carries its area's count.
   it('numbers the area nodes in queue order; nodes the order does not name follow by ID', () => {
     const at = areaPositions(['alpha:F-003', 'alpha:F-002', 'beta:F-004', 'alpha:F-001'], nodes, ['alpha:api']);
     assert.deepEqual(
       [...at],
       [
-        ['alpha:F-003', 1],
-        ['alpha:F-001', 2],
-        ['alpha:F-005', 3],
+        ['alpha:F-003', { n: 1, of: 3 }],
+        ['alpha:F-001', { n: 2, of: 3 }],
+        ['alpha:F-005', { n: 3, of: 3 }],
       ],
     );
   });
@@ -137,10 +138,10 @@ describe('F-164-T36 the place inside the picked area', () => {
       'alpha:ui',
     ]);
     assert.deepEqual([...at].sort(), [
-      ['alpha:F-001', 2],
-      ['alpha:F-002', 1],
-      ['alpha:F-003', 1],
-      ['alpha:F-005', 3],
+      ['alpha:F-001', { n: 2, of: 3 }],
+      ['alpha:F-002', { n: 1, of: 1 }],
+      ['alpha:F-003', { n: 1, of: 3 }],
+      ['alpha:F-005', { n: 3, of: 3 }],
     ]);
   });
 });

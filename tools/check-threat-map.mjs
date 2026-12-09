@@ -5,11 +5,23 @@ import { pathToFileURL } from 'node:url';
 const DEFAULT_DOC_PATH = 'docs/security/agentic-threats.md';
 const RISK_ROW_RE = /^\|\s*((?:ASI|LLM|MCP)\d+)\s*\|/;
 const TEST_PATH_RE = /`(test\/[^`]+)`/g;
-const NAMED_GAP_RE = /\bgap\b[^|]*\bF-\d{3}\b/i;
+const NAMED_GAP_RE = /\bgap\b[^|]*\b[BF]-\d{3}\b/i;
+// B-163-T02: each record a gap names (`gap, \`F-123\``), checked to be open in docs/work/records.
+const GAP_RECORD_RE = /\bgap\b,?\s*`?([BF]-\d{3})\b/gi;
+
+/** A record is open when its source is active and its status cell does not say Closed. */
+function openRecord(rootDir, id) {
+  const file = resolve(rootDir, 'docs/work/records', `${id}.md`);
+  if (!existsSync(file)) return false;
+  const row = readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .find((l, i, all) => i > 0 && /^\|:---:\|/.test(all[i - 1]));
+  return !!row && !/\|\s*Closed\s*\|/i.test(row);
+}
 
 /**
  * Validates that every risk row in the threat map cites an existing test file
- * or a named backlog gap (`gap, \`F-xxx\``), and that every cited test exists.
+ * or a named backlog gap (`gap, \`F-xxx\``) that is an open record, and that every cited test exists.
  *
  * @param {object} [options]
  * @param {string} [options.rootDir]
@@ -62,6 +74,12 @@ export function checkThreatMap(options = {}) {
         `Line ${lineNumber} (${riskId}): row has neither a cited test nor a named gap`,
       );
       continue;
+    }
+
+    for (const [, id] of testOrGap.matchAll(GAP_RECORD_RE)) {
+      if (!openRecord(rootDir, id)) {
+        errors.push(`Line ${lineNumber} (${riskId}): the gap cites ${id}, which is not an open record`);
+      }
     }
 
     for (const testPath of citedTests) {

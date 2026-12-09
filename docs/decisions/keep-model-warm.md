@@ -27,6 +27,13 @@ In `config.json`, under `models.local`:
 
 Both apply to every role on the local route (Misato on the local route, Casper and the consultant), because they share the same local call. The dashboard Settings and `PUT /api/models` (`warm: {keepAlive, alwaysLoaded}`) change them without a restart.
 
+## Warming at known moments (part B, F-144-T03)
+
+The brain answers `model.warm`: it skips when a live request holds or waits for the local model, and when `/api/ps` already lists it; otherwise it sends a prompt-less `POST /api/generate {model, keep_alive}` to Ollama's native API (the local `baseUrl` without `/v1`). Two requests at once share one load. Every failure (Ollama down, a route that is not Ollama) is an outcome in the service log, never an error for the caller.
+
+- **Service start**, which is also the restart after an update: `nerv serve` asks once the runtime is up.
+- **Before the daily brief**: the brief's minute tick asks once when the brief is 90 seconds away or less. The brief and reminders are written without a model; the warm-up is for the owner's reply to the brief.
+
 ## Reconsider when
 
 Ollama drops `keep_alive` from `/v1`, NERV moves its local calls to the native API, or a local route that is not Ollama refuses the field.

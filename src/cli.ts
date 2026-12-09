@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
@@ -569,6 +570,12 @@ try {
       case 'spear':
         console.log(JSON.stringify(local().spear(args[0] ?? '', args[1] ?? 'cli'), null, 2));
         break;
+      case 'services': {
+        // F-165-T01: the public status of outside services (GitHub, Anthropic, …), read-only, no credentials.
+        for (const s of await createStatusReader().read())
+          console.log(`${s.name.padEnd(10)} ${s.state.padEnd(8)} ${s.description ?? 'no answer from its status page'}`);
+        break;
+      }
       case 'doctor': {
         let runningBuild: BuildInfo = buildInfo();
         // B-148: MCP servers are started by the service, with its PATH, so only the service can say whether they start.
@@ -680,6 +687,8 @@ try {
         }, sentBefore);
         runtime.startWatch();
         runtime.startRouteLog();
+        // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
+        void runtime.warmModel('service start');
         // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers.
         startSnapshots(
           home,
@@ -693,6 +702,14 @@ try {
             kaji
               ? kaji.sendBackup(peer, date, copy)
               : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
+          undefined,
+          // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
+          (message) =>
+            void runtime
+              .notice(message)
+              .catch((error) =>
+                console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
+              ),
         );
         runtime.startInstrumentality(() => {
           const c = live();

@@ -35,6 +35,7 @@ import {
 import { RouteWatch, describeChange, type RouteChange } from './route-health.ts';
 import { ModelBudget, ModelBusyError, routeConcurrency } from './model-budget.ts';
 import { FirstTokenSeries, wasLoaded } from './first-token.ts';
+import { warmModel, type WarmOutcome } from './model-warmup.ts';
 import { casperAsk, parseCasper, type CasperInput } from './casper.ts';
 import {
   consultantAsk,
@@ -76,6 +77,7 @@ const modelBudget = new ModelBudget();
 const firstTokens = new FirstTokenSeries();
 /** F-144-T05: when each local model last answered here, to tell a cold call from a warm one. */
 const lastLocalUse = new Map<string, number>();
+let warming: Promise<WarmOutcome> | undefined;
 const thinking = new ThinkingRegistry();
 /** Every change goes to the service at once; the service keeps the list for the dashboard (a new brain starts empty). */
 function announceThinking(): void {
@@ -239,6 +241,14 @@ process.on('message', (value: unknown) => {
           firstToken: firstTokens.summary(),
           agentLoop: 'not implemented',
         };
+      if (method === 'model.warm') {
+        // F-144-T03: one warm-up at a time; a second request while one runs gets the same outcome.
+        warming ??= warmModel(models.local && { ...models.local, keepAlive: keepAliveOf(models.local) }, (model) => {
+          const budget = modelBudget.snapshot();
+          return !!budget.active[model] || !!budget.queued[model];
+        }).finally(() => (warming = undefined));
+        return { outcome: await warming };
+      }
       if (method === 'models.reload') {
         const result = load();
         configured();

@@ -21,7 +21,7 @@
   "parent": "B-259",
   "title": "Under load, one Gauntlet test reads a JSON file another test is still writing",
   "goal": "test/gauntlet.test.mjs passes at --test-timeout=10000 on a loaded host, as B-153 promised",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test that fails first: the read of the file the overrun test writes is made while the write is in progress (or the timing is forced), and the test fails with \"Unexpected end of JSON input\"",
     "Each Gauntlet test reads and writes in a folder of its own, or writes atomically (temporary file and rename), so an overrun test never leaves another a half-written file",
@@ -39,5 +39,10 @@
     "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
     "reviewed": "2026-12-07",
     "agentHours": 1.5
-  }
+  },
+  "prs": [
+    {
+      "pr": 1324
+    }
+  ]
 }
