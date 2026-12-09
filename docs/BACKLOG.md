@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 16 | 2 | 55 | 16 |
+| **This week** | 17 | 2 | 55 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 97 | 132 |
+| **Open** | 98 | 132 |
 | **Require Human 🧑** | 28 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 819.75 h agent + 26 h owner across 642 open steps of 97 features and 128 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 822.75 h agent + 26 h owner across 643 open steps of 98 features and 128 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4446,6 +4446,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-190-T01: [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="f-200"></a>[✨ F-200](#top)
+
+**A project's backlog in NERV: its records by priority, each with its steps and progress**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-200-T01 — Backlog view: pick a project, see its records by priority, each with status, area, progress and its steps (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-10 in chat: "i no more can see projects backlogs, correct? whats closest thing?". NERV's docs/BACKLOG.md left main on 2026-11-25 (F-125-T02, now on the backlog-views branch); the other repositories still generate docs/BACKLOG.md; inside NERV the closest views are the Workshop's List with a project filter (steps, not records) and the treemap drill-down (project, area, record, step), neither reading like a backlog |
+| **Reproduce** | Try to read Bricks' backlog record by record in NERV |
+| **Check** | Browser tests on the new view |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-200-t01"></a>F-200-T01 — Backlog view: pick a project, see its records by priority, each with status, area, progress and its steps | — | 0 h | 3 h | Planned | backlog-integration | [PR #1405](https://github.com/voidbrain/nerv/pull/1405) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-200.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-200-T01: [PR #1405](https://github.com/voidbrain/nerv/pull/1405) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
