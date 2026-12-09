@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-191-T03",
+  "parent": "F-191",
+  "title": "Trains and landings in the river: a Landing zone with each train, its PRs and its checks as they run",
+  "goal": "Trains and landings in the river: a Landing zone with each train, its PRs and its checks as they run",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"will i see trains landing?\": today trains run only from the main session's scripts and NERV shows none",
+    "The batch river gains a Landing zone between Running and Past: each merge train (a train/* branch, project-harness F-136-T02's tool) or single landing PR as a band naming its PRs (project icon and name, ID, title), each CI job by name with its state in words (queued, running, passed, failed, rerun, cancelled with no runner), the reruns so far and the expected merge time; a merged train moves to Past with its batch steps; a failed check says which test and opens the run",
+    "Read through the Coordinator's GitHub fetch (5 minutes) and refreshed at once when NERV itself starts or reruns a landing (F-191-T02); drawn by bricks bx-river and bx-batch-band (Bricks first; a Bricks step first if a part is missing); Italian and English; axe; browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
