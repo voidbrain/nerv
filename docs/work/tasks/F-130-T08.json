@@ -2,12 +2,14 @@
   "version": 1,
   "id": "F-130-T08",
   "parent": "F-130",
-  "title": "Comms chat, slash commands and the away debrief",
+  "title": "Comms chat and slash commands",
   "goal": "Chat with Misato and Maya's trace, the slash menu and the 'while you were away' debrief work in the workspace",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "/api/chat, /api/commands and the log filter behave as live.js; the debrief shows the same items",
-    "A test across the chat handler and the component; the old panels link to the new ones"
+    "A test across the chat handler and the component; the old panels link to the new ones",
+    "2026-12-09 (Queue A, batch 1): split. The Misato and Maya trace log with its All, This sortie and Chat filter, and the away debrief, move in F-130-T26: the trace is built from the live feed's events, which the workspace's LiveFeed does not read yet",
+    "2026-12-09, implemented (Queue A, batch 1): nerv-comms-panel on /full (web/src/comms-panel.ts, words and answers in src/comms-view.ts). bx-composer offers the slash commands of GET /api/commands in the page language; a message goes to POST /api/chat with the tab's conversation (sessionStorage nerv.dashboard.conversation, as live.js) and a request id; the trace shows your message, 'Checking command…' or 'Misato is planning', then Maya's command answer, the answer of a main base that handled it, or Misato's reply with the cards that wait; New conversation starts dashboard:<id> and Maya says so. The old Comms panel links to it (#comms-moved). Tests: test/comms-view.test.ts; test/comms-panel.browser.mjs across the real chat handler and the component (en and it, axe, 390 px), in evals/suite.json; evaluation.browser.mjs checks the old link's contrast. Not ported, as the workspace has no trace yet (F-130-T26): Misato's plan steps, a forwarded request's Kaji line, the queue position and the checklist surface in the log. To verify (owner): the chat on /full in Simple and Eva"
   ],
   "dependsOn": [
     "F-130-T01",
@@ -39,14 +41,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h",
+    "estimate": "2.5 h agent",
     "basis": "Estimated 2026-11-25: chat form, slash menu keyboard handling and the log. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 4,
+    "agentHours": 2.5,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1315
+    }
   ]
 }

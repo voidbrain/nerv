@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -162,6 +162,53 @@ function summarizeWorktreeDiff(worktreePath: string): string {
   return [diffStat, untracked].filter(Boolean).join('\n') || '(no changes)';
 }
 
+/** F-128-T01: the model route a coding job would run on: its context window, and its token counter when it has one. */
+export interface CodingRoute {
+  contextTokens: number;
+  countTokens?: (text: string) => number;
+}
+
+/** Working headroom a coding step keeps above its instructions and task, and the smallest window a coding job takes. */
+export const CODING_HEADROOM_TOKENS = 16_384;
+export const CODING_MIN_CONTEXT_TOKENS = 32_768;
+
+/**
+ * The instruction files a coding step loads (coding-job contract, section 4): the always-loaded rules and the
+ * procedures every coding step triggers (it starts a session, claims its step, runs the checks and opens a PR).
+ * Missing files count 0.
+ */
+export const CODING_INSTRUCTION_FILES = [
+  'AGENTS.md',
+  'CLAUDE.md',
+  'docs/agents/session-start.md',
+  'docs/agents/pull-requests.md',
+  'docs/agents/verification.md',
+  'docs/agents/claims.md',
+] as const;
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+/**
+ * F-128-T01: measures the repository's instruction files and the task prompt with the route's counter (characters ÷ 4
+ * when it has none) and refuses, before anything runs, a window that cannot hold them plus the working headroom.
+ */
+export function admitCodingRoute(repoPath: string, prompt: string, route: CodingRoute): void {
+  const count = route.countTokens ?? ((text: string) => Math.ceil(text.length / 4));
+  let instructionTokens = 0;
+  for (const file of CODING_INSTRUCTION_FILES) {
+    const path = join(repoPath, file);
+    if (existsSync(path)) instructionTokens += count(readFileSync(path, 'utf8'));
+  }
+  const taskTokens = count(prompt);
+  const needed = instructionTokens + taskTokens + CODING_HEADROOM_TOKENS;
+  if (route.contextTokens < Math.max(needed, CODING_MIN_CONTEXT_TOKENS))
+    throw new Error(
+      `Coding route refused: ${fmt(instructionTokens)} instruction tokens + ${fmt(taskTokens)} task tokens + ` +
+        `${fmt(CODING_HEADROOM_TOKENS)} headroom need ${fmt(needed)}, but the route's context window holds ` +
+        `${fmt(route.contextTokens)} (a coding job needs at least ${fmt(CODING_MIN_CONTEXT_TOKENS)}).`,
+    );
+}
+
 /**
  * Runs a coding-agent change inside a fresh git worktree branched from the repository's default branch,
  * keeping the primary checkout untouched, reporting diff/test/spend, and leaving the worktree for inspection
@@ -171,7 +218,7 @@ export async function runCodingJobInWorktree(
   request: CodingJobRequest,
   allowlist: readonly AllowedCodingRepo[],
   runner: CodingJobAgentRunner,
-  options: { signal?: AbortSignal; startRef?: string; onOutput?: (chunk: string) => void } = {},
+  options: { signal?: AbortSignal; startRef?: string; onOutput?: (chunk: string) => void; route?: CodingRoute } = {},
 ): Promise<CodingJobResult> {
   const repo = allowlist.find((r) => r.id === request.repoId);
   if (!repo) {
@@ -183,6 +230,7 @@ export async function runCodingJobInWorktree(
   }
 
   const repoPath = resolve(repo.localPath);
+  if (options.route) admitCodingRoute(repoPath, request.prompt, options.route);
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
   mkdirSync(worktreesDir, { recursive: true });
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);

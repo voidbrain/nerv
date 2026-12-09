@@ -136,6 +136,7 @@
         "test/updater-status.browser.mjs",
         "test/doctor-run.browser.mjs",
         "test/dashboard-shell.browser.mjs",
+        "test/reminders-inbox.browser.mjs",
         "test/live-index.browser.mjs",
         "test/modules.browser.mjs",
         "test/models-panel.browser.mjs",
@@ -151,6 +152,8 @@
         "test/health-panel.browser.mjs",
         "test/lilith-panel.browser.mjs",
         "test/bases-panel.browser.mjs",
+        "test/comms-panel.browser.mjs",
+        "test/header-chrome.browser.mjs",
         "test/agenda-card.browser.mjs",
         "test/dashboard-dates.browser.mjs",
         "test/coding-jobs-card.browser.mjs",
@@ -201,7 +204,10 @@
         "test/workshop-kanban-fit.browser.mjs",
         "test/workshop-kept-focus.browser.mjs",
         "test/workshop-layouts.browser.mjs",
-        "test/workshop-gap-project.browser.mjs"
+        "test/workshop-gap-project.browser.mjs",
+        "test/workshop-summary-gaps.browser.mjs",
+        "test/workshop-summary-launch.browser.mjs",
+        "test/workshop-summary-result.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -225,6 +231,9 @@
         "test/workshop-placement.browser.mjs",
         "test/workshop-recap.browser.mjs",
         "test/workshop-search-chips.browser.mjs",
+        "test/workshop-filters.browser.mjs",
+        "test/workshop-list.browser.mjs",
+        "test/workshop-notes.browser.mjs",
         "test/workshop-search-ideas.browser.mjs",
         "test/workshop-search-tabs.browser.mjs",
         "test/workshop-search.browser.mjs",

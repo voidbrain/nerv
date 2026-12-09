@@ -219,7 +219,9 @@ test('a failing S² does not fall back to Umbilical', async () => {
 
 test(
   'ask travels coordinator → brain process → S²; the socket cannot ask and a public key file is refused',
-  { timeout: 15000 },
+  // B-242: it starts two Runtimes (each spawns its Node child processes) and waits on each step, with no fixed sleep;
+  // a loaded Windows runner took over 15 s for them. Windows gets the budget the other two-Runtime tests have.
+  { timeout: process.platform === 'win32' ? 45000 : 15000 },
   async () => {
     const p = await fake((s, res) => json(res, 200, openai('Pronto')));
     const home = mkdtempSync(join(tmpdir(), 'nerv-model-'));

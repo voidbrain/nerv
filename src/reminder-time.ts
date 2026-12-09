@@ -1,3 +1,4 @@
+import { dateTimeFormat } from './dates.ts';
 export const REMINDER_KINDS = ['at', 'all-day', 'from-to', 'from', 'until'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
@@ -31,7 +32,7 @@ export interface LocalDateParts {
 export function localParts(date: Date, timeZone = 'Europe/Rome'): LocalDateParts {
   let parts: Intl.DateTimeFormatPart[];
   try {
-    parts = new Intl.DateTimeFormat('en-CA', {
+    parts = dateTimeFormat('en-CA', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
@@ -41,7 +42,7 @@ export function localParts(date: Date, timeZone = 'Europe/Rome'): LocalDateParts
       hourCycle: 'h23',
     }).formatToParts(date);
   } catch {
-    parts = new Intl.DateTimeFormat('en-CA', {
+    parts = dateTimeFormat('en-CA', {
       timeZone: 'UTC',
       year: 'numeric',
       month: '2-digit',

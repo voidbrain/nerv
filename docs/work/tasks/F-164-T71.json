@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "Task panel: a calendar wait reads \"Waits until <date>\", a closed prerequisite its date",
   "goal": "The rest of F-164-T61 once the live index serves the dates",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-164-T61 on 2026-12-05: the work graph serves neither a step's notBefore date (coordinator:F-033-T15, planned) nor the day a step closed, so the panel cannot show them yet",
     "A step waiting for a date says \"Waits until 15 Dec\" (Italian \"In attesa fino al 15 dic\") instead of Ready, on its card and beside it in Depends on and Unlocks; a closed prerequisite shows its closing day; tests committed failing first; Italian and English; axe clean; phone width",
     "The closing day needs a field in 🚦 Coordinator's work_graph nodes: the owner or a Coordinator session records that need there (this backlog owns only NERV's side)",
-    "2026-12-08, implemented (queue 2 batch 3): src/live-index.ts reads a node's notBefore (coordinator:F-033-T15) beside closedOn (coordinator:F-033-T28); src/workshop-cards.ts depDay picks the day: the end of a calendar wait still ahead of today for an open step, or the closing day of a finished one. The task panel's header reads \"Waits until 15 Dec\" / \"In attesa fino al 15 dic\" instead of the state word, and each Depends on and Unlocks entry the same, or \"Done 5 Dec\" / \"Fatto 5 dic\" for a closed step; dates through src/dates.ts. Scope: the task panel (this step's title); the graph cards keep bricks' state word. Tests committed failing first: test/workshop-dep-status.test.ts (depDay, notBefore parsing) and test/workshop-waits-until.browser.mjs (Italian and English, axe, phone width); test fixtures gained notBefore: null"
+    "2026-12-08, implemented (queue 2 batch 3): src/live-index.ts reads a node's notBefore (coordinator:F-033-T15) beside closedOn (coordinator:F-033-T28); src/workshop-cards.ts depDay picks the day: the end of a calendar wait still ahead of today for an open step, or the closing day of a finished one. The task panel's header reads \"Waits until 15 Dec\" / \"In attesa fino al 15 dic\" instead of the state word, and each Depends on and Unlocks entry the same, or \"Done 5 Dec\" / \"Fatto 5 dic\" for a closed step; dates through src/dates.ts. Scope: the task panel (this step's title); the graph cards keep bricks' state word. Tests committed failing first: test/workshop-dep-status.test.ts (depDay, notBefore parsing) and test/workshop-waits-until.browser.mjs (Italian and English, axe, phone width); test fixtures gained notBefore: null",
+    "2026-12-09 closing sweep (Queue A): closed. #1287 merged on green CI (run 48176704013; main CI green since); the live index serves notBefore and closedOn on its work_graph nodes (checked on a copy of the index at 00:54Z: 588 nodes carry closedOn), and test/workshop-waits-until.browser.mjs covers the panel's words in both languages"
   ],
   "dependsOn": [
     "F-164-T61",
@@ -42,10 +43,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-05 at agent speed: words and a field once served. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75,
     "ownerHours": 0
@@ -56,6 +57,10 @@
   "prs": [
     {
       "pr": 1287
+    },
+    {
+      "pr": 1293,
+      "note": "closed"
     }
   ]
 }

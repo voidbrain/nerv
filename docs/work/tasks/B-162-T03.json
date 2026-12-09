@@ -4,7 +4,7 @@
   "parent": "B-162",
   "title": "Low-disk owner notice that pauses snapshots and model downloads",
   "goal": "Below the threshold NERV notifies the owner once and skips the snapshot and model downloads until space returns",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-162-T01 disk test passes unchanged",
     "One notice per low-disk episode and one when space returns"
@@ -41,7 +41,11 @@
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1311
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

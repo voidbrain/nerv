@@ -16,6 +16,20 @@ export interface FormattedDate {
   relative: string;
 }
 
+// B-177-T04: each new Intl.DateTimeFormat holds about 36 KB of ICU memory outside the V8 heap, and hot paths format
+// several times a second, so one formatter per locale and options is kept and reused (a few time zones and languages).
+const formatters = new Map<string, Intl.DateTimeFormat>();
+export function dateTimeFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = locale + JSON.stringify(options);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    if (formatters.size >= 256) formatters.clear();
+    formatter = new Intl.DateTimeFormat(locale, options);
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 const LOCALE: Record<DateLanguage, string> = { en: 'en-GB', it: 'it-IT' };
 const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
