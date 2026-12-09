@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-194-T01",
   "parent": "F-194",
-  "title": "Offer Mono and turn NERV's own colours grey under it",
+  "title": "Offer Mono as a colour beside the accents, in Simple and EVA, and turn NERV's own colours grey under it",
   "goal": "Offer Mono and turn NERV's own colours grey under it",
   "status": "planned",
   "acceptance": [
     "F-194-T01: Mono is a third theme choice in /full (and the simple page, if it has the choice), dark and light, from Bricks' mono theme; NERV's own colours (project icons and emoji, the mark, charts, status chips, the river and graph lines, the old dashboard's palette() where it still renders) turn to greys under Mono, with status still readable by icon or word; Italian and English; axe and the WCAG AA contrast checks in every view at phone and desktop width",
-    "Waits for a Bricks release with F-038 (owner OK for the release)"
+    "Waits for a Bricks release with F-038 (owner OK for the release)",
+    "Owner 2026-12-09 in chat (\"simple theme is rounded, eva is squared. mono at least squared\", then \"mono as color ok\"): Mono is a colour choice beside the accents, so Simple Mono keeps rounded corners and EVA Mono square ones; the colour picker offers it for both themes; NERV's own colours (project icons and emoji, the mark, charts, status chips, river and graph lines, the old page's palette() where it still renders) turn grey under it in both; WCAG AA and axe in all four Mono combinations"
   ],
   "dependsOn": [
     "bricks:F-038-T01"
@@ -27,16 +28,22 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 2.5
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
   },
   "category": "code",
   "prs": [
     {
       "pr": 1378,
       "note": "recorded"
+    },
+    {
+      "pr": 1379,
+      "note": "mono as a colour"
     }
   ]
 }
