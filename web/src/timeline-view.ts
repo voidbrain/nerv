@@ -6,12 +6,14 @@ import {
   type CalendarSession,
   type CalendarView,
   type GanttItem,
+  type GanttMarker,
   type GanttZoom,
 } from '@voidbrain/bricks/components';
 import {
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastSettings,
+  goalLanding,
   isoDay,
   measuredSpeed,
   ownerSessions,
@@ -65,12 +67,15 @@ import { Language } from './language.ts';
           <button type="button" class="btn" data-testid="tl-save" (click)="save()">{{ t().tlSave }}</button>
           <button type="button" class="btn" (click)="reset()">{{ t().tlReset }}</button>
         }
+        @if (store.unsaved()) {
+          · <span data-testid="tl-unsaved">{{ t().tlUnsaved }}</span>
+        }
       </p>
       <details class="tl-sec" data-testid="tl-sec-forecast" open>
         <summary class="tl-h">{{ t().tlLabel }}</summary>
         <!-- the forecast scrolls inside its own box, so the sections below stay near -->
         <div class="tl-box" data-testid="tl-gantt-box" tabindex="0" role="region" [attr.aria-label]="t().tlBox">
-          <bx-gantt [label]="t().tlLabel" [items]="items()" [emptyText]="t().tlEmpty" [(zoom)]="zoom" />
+          <bx-gantt [label]="t().tlLabel" [items]="items()" [markers]="markers()" [emptyText]="t().tlEmpty" [(zoom)]="zoom" />
         </div>
       </details>
       <details class="tl-sec" data-testid="tl-sec-calendar" open>
@@ -269,7 +274,7 @@ export class TimelineView {
 
   protected readonly speed = computed(() => measuredSpeed(this.allNodes(), this.now));
   /** F-170-T17: the saved settings, shared with Your turn. */
-  private readonly store = inject(ForecastStore);
+  protected readonly store = inject(ForecastStore);
   protected readonly settings = computed(() => forecastSettings(this.speed(), this.store.saved()));
   private readonly edits = signal<Partial<ForecastSettings>>({});
   /** The settings with the unsaved what-if edits. */
@@ -300,6 +305,15 @@ export class TimelineView {
           tone: i.lane === 'owner' ? 'warn' : i.critical ? 'danger' : i.atLeast ? 'neutral' : 'accent',
         };
       });
+  });
+
+  /** F-170-T09: the goal as a marker at its forecast landing. */
+  protected readonly markers = computed<GanttMarker[]>(() => {
+    const g = this.goal();
+    const at = goalLanding(this.changed() ? this.whatIf() : this.current(), g);
+    return g && at !== null
+      ? [{ id: 'goal', label: `${this.t().tlGoal}: ${g.title}`, date: isoDay(at), kind: 'goal' }]
+      : [];
   });
 
   protected readonly speedText = computed(() => {
