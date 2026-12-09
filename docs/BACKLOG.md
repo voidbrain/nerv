@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 16 | 2 | 52 | 16 |
+| **This week** | 16 | 2 | 53 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 97 | 129 |
+| **Open** | 97 | 130 |
 | **Require Human 🧑** | 28 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 814 h agent + 26 h owner across 636 open steps of 97 features and 125 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 816 h agent + 26 h owner across 639 open steps of 97 features and 126 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3992,6 +3992,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-289-T01: [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="b-296"></a>[🐞 B-296](#top)
+
+**Your turn: cards miss area and project, Now cards differ in height, and the Now title is unclear**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-296-T01 — Waiting and Blocked graph cards carry project, icon, area, kind and the why line (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: the Waiting graph is nice (bricks lines, job icons) "but not standard 100%, no area"; the text list is "clean but missing"; "now not the best section title"; "now cards differen height too". NERV's turnGraphs maps each card to id, label, rank, hours, slack, state and critical only (web/src/work-graph.ts), though bricks WorkGraphNode takes project, projectIcon, area, kind and subtitle; the Now grid lets each card take its content's height; three different things are called Now (Your turn's group, the Timeline's Now, the Workshop's Now pins) |
+| **Reproduce** | Open the Workshop, Your turn tab: Waiting cards have no area colour or project name; switch to Text list: rows show ID, state and hours only; Now cards in one row have different heights |
+| **Check** | Browser tests on Your turn |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-296-t01"></a>B-296-T01 — Waiting and Blocked graph cards carry project, icon, area, kind and the why line | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1402](https://github.com/voidbrain/nerv/pull/1402) recorded |
+| 🟢 Small | <a id="b-296-t02"></a>B-296-T02 — Now cards: one height per row, the title on up to two lines | — | 0 h | 0.75 h | Planned | workshop-and-planning | [PR #1402](https://github.com/voidbrain/nerv/pull/1402) recorded |
+| 🟢 Small | <a id="b-296-t03"></a>B-296-T03 — Rename Your turn's Now to Ready for you (Pronto per te) | — | 0 h | 0.25 h | Planned | workshop-and-planning | [PR #1402](https://github.com/voidbrain/nerv/pull/1402) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 2 h | 0 of 3 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-296.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-296-T01: [PR #1402](https://github.com/voidbrain/nerv/pull/1402) recorded · B-296-T02: [PR #1402](https://github.com/voidbrain/nerv/pull/1402) recorded · B-296-T03: [PR #1402](https://github.com/voidbrain/nerv/pull/1402) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
