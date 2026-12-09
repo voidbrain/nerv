@@ -27,7 +27,9 @@ export interface History {
   pending: number;
   brief: { message: string; created: string } | null;
   /** F-130-T05: the coming reminders, earliest first (Coming up on the strip). */
-  reminders: { title: string; due: string }[];
+  reminders: { id: string; title: string; due: string }[];
+  /** F-130-T09: reminders delivered in the last 24 hours and not done, newest first (Coming up offers Done). */
+  recent: { id: string; title: string; due: string }[];
 }
 export type FeedMode = 'idle' | 'paused' | 'stream' | 'poll';
 /** Why the last read failed: the service was not reached, or it answered with an error and its message. */
@@ -165,7 +167,8 @@ export class LiveFeed {
         delivered: history.delivered,
         pending: history.pending,
         brief: history.brief,
-        reminders: (history.reminders ?? []).map((r) => ({ title: r.title, due: r.due })),
+        reminders: (history.reminders ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
+        recent: (history.recent ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
       });
       this.problem.set(null);
       this.readFailures = 0;

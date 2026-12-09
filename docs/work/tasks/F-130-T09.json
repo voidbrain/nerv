@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "Coming up, models and budget tabs",
   "goal": "The next-24-h queue, models and routes, and model usage and budget work in the workspace",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "/api/queue, /api/models, /api/model-usage and usage paging match live.js",
     "A test across the queue and model-usage handlers and the components",
-    "The battery and fleet views are not migrated: by the owner decision of 2026-11-25 they come from FPVBuddy through MCP (F-101-T06, F-101-T07); the old battery tab goes with web/public/dashboard in F-130-T13"
+    "The battery and fleet views are not migrated: by the owner decision of 2026-11-25 they come from FPVBuddy through MCP (F-101-T06, F-101-T07); the old battery tab goes with web/public/dashboard in F-130-T13",
+    "2026-12-09, implemented: src/coming-up-view.ts ports live.js usageView (page-scoped accounting, currencies never added, unknown calls apart), the strip's Model usage tile and Coming up's lines (Italian and English). web/src/coming-up-panel.ts draws Coming up on /full: the request queue (GET /api/queue, Cancel through DELETE /api/queue/:id), the reminders delivered in the last 24 hours and not done (Done through POST /api/reminders/:id/done) and the next reminders from the dashboard history; web/src/usage-panel.ts draws Model usage (GET /api/model-usage?limit=5, Older and Newer through the pages seen) and feeds the strip's fifth tile. Models were already in the workspace (F-161-T02, nerv-models-panel on /full). The old Coming up and Models panels link here and the section leaves the 'moving here' list. Tests: test/coming-up-view.test.ts joins the real model-usage, queue and history handlers to the view (two usage pages, Cancel, the reminders through LiveFeed); test/coming-up.browser.mjs (in the CI browser suite) cancels a queued request, marks a delivered reminder done and pages the usage on /full in Italian and English, axe clean in both themes and modes, no sideways scroll at 390 px. Assumptions, cheap to change: the queued requests show at the top of Coming up (live.js showed them as QUEUED rows in Sorties); reminder Edit and Cancel stay with the reminders panel of F-130-T17 (#1290). Stacked on F-130-T06 (#1297) and F-130-T05 (#1296): land those first."
   ],
   "dependsOn": [
     "F-130-T01",
