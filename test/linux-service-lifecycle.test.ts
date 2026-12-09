@@ -558,3 +558,64 @@ test(
     }
   },
 );
+
+test(
+  'B-270-T01: a coding-agent job that starts after the stop was accepted refuses the stop before anything is stopped',
+  supported,
+  async () => {
+    const env = await makeLinuxEnv();
+    const db = new DatabaseSync(join(env.context.home, 'nerv.sqlite'));
+    try {
+      const installPlan = await planService(env.host, 'install');
+      assert.equal((await applyService(env.host, installPlan, installPlan.digest)).state, 'completed');
+      const jobs = new EvaJobs(db);
+      const head = execFileSync('git', ['-C', env.context.source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+      const git = async (args: string[]) => {
+        const ok = (out = '') => ({ status: 0, out, err: '' });
+        if (args[0] === 'rev-parse') return ok(head);
+        if (args[0] === 'ls-remote') return ok(`${'b'.repeat(40)}\trefs/heads/main`);
+        if (args[0] === 'cat-file' || args[0] === 'fetch') return ok();
+        if (args[0] === 'merge-base') return { status: 1, out: '', err: 'no' };
+        if (args[0] === 'rev-list') return ok('1');
+        throw Error('unexpected git ' + args.join(' '));
+      };
+      let stopDigest = '',
+        previews = 0;
+      const report = await nervUpdate(
+        {
+          host: env.host,
+          git,
+          // The update's own preview passes; the job starts in the gap between the stop's acceptance and its step.
+          plan: async (host, action, next) => {
+            const plan = await planService(host, action, next);
+            return action === 'update' && !previews++
+              ? { ...plan, blockers: plan.blockers.filter((b) => /Stop the/.test(b)) }
+              : plan;
+          },
+          applyPlan: (host, plan, confirm) => {
+            if (plan.action === 'stop') stopDigest = plan.digest;
+            return applyService(host, plan, confirm, (step) => {
+              if (step === 'accepted')
+                jobs.begin({ id: 'job-late-neutral', sortieId: 'S-NEUTRAL', key: 'worktree:neutral', hash: 'neutral' });
+            });
+          },
+        },
+        { check: false },
+      );
+      assert.equal(report.ok, false);
+      const text = report.lines.join('\n');
+      assert.match(text, /Outcome: refused/);
+      assert.match(text, /job-late-neutral/);
+      assert.match(text, /nerv eva jobs/);
+      assert.ok(!env.systemctlCalls.some((a) => a.includes('disable')), 'nothing was stopped');
+      assert.equal((await env.host.inspect()).registration, 'owned');
+      assert.equal(serviceReceipt(env.host, stopDigest).state, 'refused');
+
+      jobs.finish('job-late-neutral', 'completed');
+      assert.deepEqual((await planService(env.host, 'stop')).blockers, [], 'the refused stop released its claim');
+    } finally {
+      db.close();
+      await env.close();
+    }
+  },
+);
