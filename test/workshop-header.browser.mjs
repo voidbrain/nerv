@@ -70,12 +70,17 @@ for (const [language, name] of /** @type {const} */ ([
         await until(`!!document.querySelector('nerv-work-graph [data-node-id="alpha:F-001-T01"]')`, 30000);
 
         // The box is named without a label line above it.
-        assert.equal(await evaluate(`document.querySelector('#li-search-input').getAttribute('aria-label')`), name);
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[data-testid="li-search"] input[role="combobox"]').getAttribute('aria-label')`,
+          ),
+          name,
+        );
         assert.equal(await evaluate(`!!document.querySelector('label[for="li-search-input"]')`), false);
 
         // At 1440 px the box and its chips share one line; F-169-T10 (deliberate) moved the main tabs to the panel's
         // title line.
-        const input = await evaluate(box('#li-search-input'));
+        const input = await evaluate(box('[data-testid="li-search"] input[role="combobox"]'));
         const chips = await evaluate(box('nerv-live-index-search .chips'));
         assert.ok(
           Math.abs(input.middle - chips.middle) <= 2,
@@ -101,7 +106,7 @@ for (const [language, name] of /** @type {const} */ ([
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
-        const phoneInput = await evaluate(box('#li-search-input'));
+        const phoneInput = await evaluate(box('[data-testid="li-search"] input[role="combobox"]'));
         const phoneChips = await evaluate(box('nerv-live-index-search .chips'));
         assert.ok(phoneChips.top >= phoneInput.bottom - 1, 'the chips wrap below the box on the phone');
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');

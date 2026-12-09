@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-198-T01",
+  "parent": "F-198",
+  "title": "Macro-area filter in the Workshop toolbar and a macro-area tag on every card and row",
+  "goal": "Macro-area filter in the Workshop toolbar and a macro-area tag on every card and row",
+  "status": "planned",
+  "acceptance": [
+    "F-198-T01: a Macro-area filter beside Project and Area in the Workshop toolbar, applied to every view, and the macro-area shown on each card and list row (a short tag). F-198-T02: the sunburst can start from macro-areas (macro-area › project › area › record) as a choice beside today's. F-198-T03: Kanban rows, the Treemap and the Tree (F-197) can group by macro-area. Each: Italian and English, axe, a browser test committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1389,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

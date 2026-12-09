@@ -2,11 +2,13 @@
   "version": 1,
   "id": "F-196-T02",
   "parent": "F-196",
-  "title": "The page says it shows an older index and turns changes off until it is back",
+  "title": "The page says it shows an older index; local changes stay on, PR actions wait for a fresh index",
   "goal": "The page says it shows an older index and turns changes off until it is back",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-09: \"can still see? but not execute/change?\": every view stays, one line on top names the index time, its age and the reason, and says it retries; while stale every change control is disabled with that reason (never queued, since the order may have moved); a good read clears it at once",
+    "Owner 2026-12-09: \"can still see? but not execute/change?\", then \"if we consider it's only me running main base from the same pc coordinator live index runs... how about a mono user sync? (other than me..agents?)\": every view stays, one line on top names the index time, its age and the reason, and says it retries",
+    "While stale, changes NERV keeps itself stay on: order and positions drafts, note drafts, review marks, gap Accept and Decline decisions, forecast settings",
+    "Only the actions that open a PR or a record (reorder PR, positions PR, notes PR, new record) wait for a fresh index, each saying so; when the index is back they re-validate against it as they do today, so a merge by an agent in the meantime is caught and shown, never overwritten",
     "Italian and English; axe; a browser test committed failing first"
   ],
   "dependsOn": [
@@ -37,6 +39,13 @@
     {
       "pr": 1385,
       "note": "recorded"
+    },
+    {
+      "pr": 1387,
+      "note": "recorded"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }

@@ -617,6 +617,20 @@ export function matchesFound(
   );
 }
 
+/** F-169-T14: the step a found record opens on: its first open step, else its first step; null when none is loaded. */
+export function recordStep(
+  nodes: readonly { id: string; repo: string; parent: string | null; state: string }[],
+  ref: string,
+): string | null {
+  const steps = nodes.filter((n) => n.parent !== null && `${n.repo}:${n.parent}` === ref);
+  return (steps.find((n) => n.state !== 'done') ?? steps[0])?.id ?? null;
+}
+
+/** F-169-T14: the items of the projects the search's toggles leave on; every item when none is off. */
+export function inProjects<T extends { repo: string }>(items: readonly T[], off: readonly string[]): T[] {
+  return off.length ? items.filter((x) => !off.includes(x.repo)) : [...items];
+}
+
 /** F-169-T05: the hits the loaded graph has no card or area for, listed under the views; in the order they came. */
 export function outsideHits(
   hits: readonly SearchHit[],

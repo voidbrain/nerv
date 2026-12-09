@@ -15,7 +15,7 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const CHECK = `(() => {
-  const input = document.querySelector('#li-search-input');
+  const input = document.querySelector('[data-testid="li-search"] input[role="combobox"]');
   input.focus();
   const css = getComputedStyle(input);
   const ring = (css.outlineStyle === 'none' ? 0 : parseFloat(css.outlineWidth) + Math.max(0, parseFloat(css.outlineOffset)))
@@ -71,7 +71,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(
-          `!!document.querySelector('#li-search-input') && !!document.querySelector('[data-testid="li-search"] .chip')`,
+          `!!document.querySelector('[data-testid="li-search"] input[role="combobox"]') && !!document.querySelector('[data-testid="li-search"] .chip')`,
           30000,
         );
         assert.deepEqual(await evaluate(CHECK), [], 'wide window');

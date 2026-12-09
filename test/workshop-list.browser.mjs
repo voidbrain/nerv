@@ -102,8 +102,8 @@ test(
           await evaluate(
             `[...document.querySelectorAll('nerv-work-graph .wg-bar [role="group"]')[0].querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))`,
           ),
-          // F-170-T02 (deliberate): the Timeline view joined the layouts.
-          ['Graph', 'Tree', 'Kanban', 'Treemap', 'List', 'Timeline'],
+          // F-170-T02 (deliberate): the Timeline view joined the layouts; F-181-T03 (deliberate): the Batch river too.
+          ['Graph', 'Tree', 'Kanban', 'Treemap', 'List', 'Timeline', 'Batch river'],
         );
         assert.equal(await evaluate(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim()`), 'Your turn (2)');
 

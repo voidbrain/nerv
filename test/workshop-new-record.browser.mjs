@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, closeSearch } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
@@ -92,7 +92,7 @@ for (const [language, words] of /** @type {const} */ ([
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('nerv-work-graph [data-node-id="alpha:F-001-T01"]')`, 30000);
-          await evaluate(type('#li-search-input', 'Water the roses'));
+          await evaluate(type('[data-testid="li-search"] input[role="combobox"]', 'Water the roses'));
           await until(`!!${q('li-new-record')}`, 10000);
           assert.equal(await evaluate(`${q('li-new-record')}.textContent.trim()`), words.offer);
           await evaluate(`${q('li-new-record')}.click()`);
@@ -104,6 +104,7 @@ for (const [language, words] of /** @type {const} */ ([
             'the owner picks the project; none is picked for them',
           );
           await evaluate(AXE_SOURCE);
+          await closeSearch(evaluate, until);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the form open');
 
           // A refusal is said in words and asks for no card.
@@ -128,6 +129,7 @@ for (const [language, words] of /** @type {const} */ ([
               ],
             ],
           );
+          await closeSearch(evaluate, until);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe after sending');
           await page('Emulation.setDeviceMetricsOverride', {
             width: 390,
@@ -136,6 +138,7 @@ for (const [language, words] of /** @type {const} */ ([
             mobile: true,
           });
           await until(`document.documentElement.scrollWidth <= 391`, 10000);
+          await closeSearch(evaluate, until);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the phone');
           assert.deepEqual(errors, [], 'no page errors');
         });

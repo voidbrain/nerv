@@ -4,11 +4,12 @@
   "parent": "F-135",
   "title": "Failing join test, then the standby base tells the owner the main is silent",
   "goal": "A standby base that misses the main base's heartbeats for N minutes sends one owner notice and one recovery notice",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A join test across two bases (Kaji link, heartbeat tracking, delivery) is committed failing first",
     "After N minutes without heartbeats the standby sends one notice naming the base and the last heartbeat time; nothing repeats while the outage lasts",
-    "When heartbeats return it sends one recovery notice; a planned update restart inside the limit sends nothing"
+    "When heartbeats return it sends one recovery notice; a planned update restart inside the limit sends nothing",
+    "2026-12-09, implemented (Queue A batch 8): src/main-watcher.ts, fed by each Kaji heartbeat round (src/kaji-link.ts, option watchMain; wired in serve). After the limit without an answer from the main base, the first other enrolled base by ID writes one notice to its inbox (every channel delivers it once: push first, Telegram as fallback, the one-channel rule letting it speak while the main is offline) naming the main base and when any base last heard it; nothing repeats while the outage lasts; one recovery notice with the minutes of silence; a return inside the limit sends nothing; the main never reports itself. Join test committed failing first: test/main-watcher.test.ts (two bases on the Kaji line, the other base's inbox; Italian wording and another day's date). Assumptions, cheap to change: limit A (15 min, MAIN_SILENCE_MS) and sleep notifies like any outage, until the owner answers F-135's question; the first other base by ID speaks (the design note prefers the named standby, but only the main knows which base that is); the planned-stop announcement in the last heartbeat is not built (a restart inside 15 min already sends nothing); the told state lives in memory, so the watcher restarting during an outage tells once more"
   ],
   "dependsOn": [
     "F-135-T01"
@@ -35,14 +36,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h",
-    "basis": "Estimated 2026-11-26: a join test over two in-process bases plus the notice state; the report sized the whole at 6 h. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: a join test over two in-process bases plus the notice state; the report sized the whole at 6 h. Not a measurement. Implemented 2026-12-09.",
     "reviewed": "2026-11-26",
-    "agentHours": 3,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1375,
+      "note": "batch 8"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

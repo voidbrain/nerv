@@ -34,5 +34,8 @@
     {
       "pr": 1284
     }
+  ],
+  "areas": [
+    "ci-and-tests"
   ]
 }

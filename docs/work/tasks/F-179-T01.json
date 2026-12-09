@@ -44,5 +44,8 @@
       "pr": 1060,
       "note": "plan"
     }
+  ],
+  "areas": [
+    "updates-and-reliability"
   ]
 }

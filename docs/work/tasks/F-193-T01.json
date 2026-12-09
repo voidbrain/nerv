@@ -36,5 +36,8 @@
       "pr": 1371,
       "note": "planned"
     }
+  ],
+  "areas": [
+    "coding-agents"
   ]
 }
