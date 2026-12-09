@@ -57,6 +57,10 @@
     {
       "pr": 1280,
       "note": "part: settings in SQLite, Not scheduled filter"
+    },
+    {
+      "pr": 1386,
+      "note": "recorded"
     }
   ]
 }
