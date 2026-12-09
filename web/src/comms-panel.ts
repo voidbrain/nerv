@@ -68,7 +68,7 @@ interface Shown extends CommsLine {
       display: block;
       min-width: 0;
     }
-    /* B-182: a phone or touch screen reads 16 px in the composer, so iOS does not zoom in. */
+    /* A phone or touch screen reads 16 px in the composer, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {
       :host {
         --bx-font-size-md: var(--control-font);
