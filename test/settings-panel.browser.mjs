@@ -23,10 +23,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const home = mkdtempSync(join(tmpdir(), 'nerv-settings-home-'));
       cpSync(resolve('dist/web/browser'), root, { recursive: true });
       const store = new Store(':memory:', undefined, { home });
-      let schedule = { brief: '07:30', timeZone: 'Europe/Rome' };
+      let schedule = { brief: '07:30', timeZone: 'Europe/Rome', channelFreshSeconds: 90 };
       Object.assign(store, {
         scheduleSettings: () => schedule,
-        setBriefSchedule: (brief) => (schedule = { ...schedule, brief: String(brief) }),
+        setScheduleSettings: (patch) => (schedule = { ...schedule, .../** @type {object} */ (patch) }),
         reloadModels: async () => ({ roles: {} }),
       });
       /** @type {unknown} */
