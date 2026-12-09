@@ -14,6 +14,10 @@ Ollama unloads a model some minutes after its last request (5 by default) unless
 - The alternative, a prompt-less `POST /api/generate {model, keep_alive}` after each reply, was built first and dropped: a second request per reply, and it confused every test double that answers each request as a chat reply. The same prompt-less request remains the right tool for warming a model at known moments (part B, F-144-T03), where there is no chat call to carry it.
 - The cloud route never carries it. A local route that is not Ollama (LM Studio, for example) receives one unknown field.
 
+## Time to first token, cold and warm (F-144-T05)
+
+The brain times each local call from its request to the first streamed part of the reply. The call is **warm** when the same brain had that model answer within its keep-alive (or the model is kept always), **cold** when the last answer is older than that; the first call after a brain start cannot be told and is not counted. This is an inference, chosen over asking Ollama's `/api/ps` before every call (the step's first option), which would add a request to each reply; a model another program unloads (an image run) is counted warm by mistake. Each sample goes to an in-memory series per model, cold or warm, the last 50 of each, with no prompt text. `GET /api/doctor` and `nerv doctor` show `firstToken`: per model, the median and sample count cold and warm, or "no data yet". The series starts empty with each brain. The dashboard figures are F-144-T07.
+
 ## The settings
 
 In `config.json`, under `models.local`:
