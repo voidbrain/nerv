@@ -1,14 +1,4 @@
-import {
-  afterNextRender,
-  Component,
-  CUSTOM_ELEMENTS_SCHEMA,
-  computed,
-  effect,
-  inject,
-  Injector,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { messages } from './i18n';
 import { RouterLink } from '@angular/router';
@@ -16,30 +6,12 @@ import { UpdatePrompt } from './update-prompt';
 import { DoctorView } from './doctor-view';
 import { SurfaceRenderer } from './surface-renderer';
 import { BatteryCards, type BatteryCardItem } from './battery-cards';
+import { RemindersPanel } from './reminders-panel';
+import { InboxPanel } from './inbox-panel';
 import { Modules } from './modules-panel';
 import { Language } from './language.ts';
 import { LanguageControl } from './language-control.ts';
-import { formatDate } from '../../src/dates.ts';
 import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
-interface InboxItem {
-  id: string;
-  message: string;
-  read_at?: string | null;
-}
-interface Page<T> {
-  items: T[];
-  next: number | null;
-}
-type ReminderKind = 'at' | 'all-day' | 'from-to' | 'from' | 'until';
-interface Reminder {
-  id: string;
-  title: string;
-  due: string;
-  kind?: ReminderKind;
-  end?: string | null;
-  delivered: string | null;
-  cancelled: string | null;
-}
 /**
  * The simple workspace page (the owner's "Nodo", route `/`): sign-in, status card, reminders and inbox, doctor view,
  * push toggle and push to talk. F-130-T15 maps each part to the step that reuses, keeps or retires it; F-130-T16 makes
@@ -47,7 +19,17 @@ interface Reminder {
  */
 @Component({
   selector: 'nerv-nodo',
-  imports: [NgOptimizedImage, RouterLink, UpdatePrompt, DoctorView, SurfaceRenderer, BatteryCards, LanguageControl],
+  imports: [
+    NgOptimizedImage,
+    RouterLink,
+    UpdatePrompt,
+    DoctorView,
+    SurfaceRenderer,
+    BatteryCards,
+    RemindersPanel,
+    InboxPanel,
+    LanguageControl,
+  ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
 <div class="shell"><aside><a class="brand" href="/"><img ngSrc="brand.svg" priority width="48" height="36" alt="NERV Agency">NERV<span>{{t().agent}}</span></a><nav [attr.aria-label]="t().workspace"><button (click)="view.set('home')" [class.active]="view()==='home'">◈ &nbsp; {{t().overview}}</button><button (click)="view.set('reminders')" [class.active]="view()==='reminders'">◷ &nbsp; {{t().reminders}}</button><button (click)="view.set('doctor')" [class.active]="view()==='doctor'">+ &nbsp; {{t().doctor}}</button></nav><div class="sidebar-foot"><i></i> Nodo · v0.1<br><small>{{t().foot}}</small></div></aside>
@@ -55,7 +37,7 @@ interface Reminder {
 @if(!connected()){<section class="connect panel"><h2>{{t().connectTitle}}</h2><p>{{t().connectHint}}</p><form (submit)="$event.preventDefault();signIn(token.value);token.value=''"><label>{{t().token}}<input #token name="signin" type="password" autocomplete="off" placeholder="XXXX-XXXX"></label><button type="submit">{{t().connect}}</button></form></section>}
 @if(error()){<p role="alert" class="error">{{error()}}</p>}
 @if(connected()){<nerv-surface-renderer [surface]="statusSurface()" [t]="t()" (checklistToggle)="onChecklistToggle($event)"></nerv-surface-renderer>
-@if(view()!=='doctor'){<div class="section-heading"><h2>{{view()==='home'?t().horizon:t().reminders}}</h2><span>{{reminders().length}} {{t().recorded}}</span></div><div class="grid"><section class="panel"><h3>{{t().keep}}</h3><label>{{t().what}}<input #title [placeholder]="t().example" maxlength="500"></label><label>{{t().when}} <small>{{t().browserTime}}</small><input #due type="datetime-local"></label><button (click)="add(title.value,due.value,title,due)">{{t().tie}}</button><p class="hint">{{t().delivery}}</p></section><section class="panel"><h3>{{t().horizon}}</h3>@for(r of reminders();track r.id){@if(editingId()!==r.id){<article class="reminder" [attr.data-reminder-id]="r.id"><div><strong>{{r.title}}</strong><p>{{formatReminder(r)}}</p><small>{{r.cancelled?t().cancelled:r.delivered?t().delivered:t().scheduled}}</small></div>@if(!r.cancelled&&!r.delivered){<div class="reminder-actions"><button class="quiet cancel-btn" (click)="cancel(r.id)" [attr.aria-label]="t().cancel+' '+r.title">×</button><button class="quiet edit-btn" (click)="startEdit(r)" [attr.aria-label]="t().edit+' '+r.title">{{t().edit}}</button></div>}</article>}@if(editingId()===r.id){<article class="reminder editing" [attr.data-reminder-id]="r.id"><form class="rem-edit" (submit)="saveEdit($event,r.id)" novalidate><label [attr.for]="'rem-edit-title-'+r.id">{{t().what}}</label><input [id]="'rem-edit-title-'+r.id" type="text" [value]="editTitle()" (input)="editTitle.set($any($event.target).value)" maxlength="500"><label [attr.for]="'rem-edit-due-'+r.id">{{t().when}} <small>{{t().browserTime}}</small></label><input [id]="'rem-edit-due-'+r.id" type="datetime-local" [value]="editDue()" (input)="editDue.set($any($event.target).value)"><div class="edit-actions"><button type="submit" class="save-btn">{{t().save}}</button><button type="button" class="quiet keep-btn" (click)="cancelEdit(r.id)">{{t().keepAsIs}}</button></div></form></article>}}@empty{<p class="empty">{{t().empty}}</p>}<div role="group" data-history="reminders" [attr.aria-label]="t().reminderPages"><button class="quiet" (click)="pageReminders(false)" [disabled]="reminderBefore().length===1" [attr.aria-disabled]="paging()||reminderBefore().length===1">{{t().previous}}</button><button class="quiet" (click)="pageReminders(true)" [disabled]="reminderNext()===null" [attr.aria-disabled]="paging()||reminderNext()===null">{{t().next}}</button></div></section></div><section class="panel inbox"><h3>{{t().inbox}}</h3>@for(item of inbox();track item.id){<p [attr.data-inbox-id]="item.id">{{item.message}}</p>}@empty{<p class="hint">{{t().inboxHint}}</p>}<div role="group" data-history="inbox" [attr.aria-label]="t().inboxPages"><button class="quiet" (click)="pageInbox(false)" [disabled]="inboxBefore().length===1" [attr.aria-disabled]="paging()||inboxBefore().length===1">{{t().previous}}</button><button class="quiet" (click)="pageInbox(true)" [disabled]="inboxNext()===null" [attr.aria-disabled]="paging()||inboxNext()===null">{{t().next}}</button></div><div role="status">{{paging()?t().loading:t().pageReady}}</div></section>}
+@if(view()!=='doctor'){<nerv-reminders [t]="t()" [language]="language()" [heading]="view()==='home'?t().horizon:t().reminders" [reload]="reload()" [busy]="paging()" (failed)="error.set($event)" /><nerv-inbox [t]="t()" [reload]="reload()" [busy]="paging()" (failed)="error.set($event)" />}
 @if(view()==='doctor'){<nerv-doctor-view [t]="t()" [raw]="doctorRaw()"></nerv-doctor-view>}
 @if(modules.shown('fpvbuddy')){<nerv-battery-cards [cards]="batteries()" [t]="t()" [language]="language()" (addBattery)="onAddBattery($event)" />}
 <section class="panel ptt" aria-label="Push to talk"><h3>{{t().pttTitle}}</h3><div class="ptt-controls"><button type="button" class="quiet ptt-btn" (click)="startPushToTalk()">{{pttListening()?t().pttListening:t().pttHold}}</button><input type="text" class="ptt-input" [value]="pttTranscript()" (input)="pttTranscript.set($any($event.target).value)" [placeholder]="t().pttPlaceholder" maxlength="4000"><button type="button" class="quiet" (click)="preparePttDraft()" [disabled]="!pttTranscript().trim()">{{t().pttReview}}</button><label class="tts-toggle"><input type="checkbox" [checked]="spokenReplies()" (change)="toggleSpokenReplies()"> {{t().ttsToggle}}</label>@if(ttsSpeaking()){<button type="button" class="quiet" (click)="stopSpeaking()">{{t().ttsStop}}</button>}</div>@if(pttDraft(); as d){<div class="ptt-confirm" role="region" aria-live="polite"><p><strong>{{d.intent}}</strong> ({{d.language}}) — {{d.reason}}</p><div class="ptt-actions"><button type="button" class="ptt-confirm-btn" [disabled]="d.refused" (click)="confirmPttDraft()">{{t().pttConfirm}}</button><button type="button" class="quiet" (click)="cancelPttDraft()">{{t().pttCancel}}</button></div></div>}</section>
@@ -84,29 +66,15 @@ export class Nodo {
   }
 
   paging = signal(false);
-  reminderBefore = signal([0]);
-  inboxBefore = signal([0]);
-  reminderNext = signal<number | null>(null);
-  inboxNext = signal<number | null>(null);
   private revision = 0;
+  /** F-130-T17: counts refreshes; the reminders and inbox components re-read when it changes. */
+  readonly reload = signal(0);
   view = signal('home');
   connected = signal(false);
   pushSupported = signal(false);
   pushSubscribed = signal(false);
   pushPending = signal(false);
   error = signal('');
-  reminders = signal<Reminder[]>([]);
-  editingId = signal<string | null>(null);
-  editTitle = signal('');
-  editDue = signal('');
-  inbox = signal<InboxItem[]>([]);
-  /** B-149: the inbox items on the page and the ones already reported read, so each is reported once. */
-  private inboxShown: InboxItem[] = [];
-  private readReported = new Set<string>();
-  /** B-149 review: the ids of inbox items at least half on screen, from an IntersectionObserver. */
-  private onScreen = new Set<string>();
-  private inboxObserver?: IntersectionObserver;
-  private readonly injector = inject(Injector);
   batteries = signal<BatteryCardItem[]>([]);
   doctor = signal('');
   doctorRaw = signal<unknown>({});
@@ -117,11 +85,6 @@ export class Nodo {
   );
   spokenReplies = signal(false);
   ttsSpeaking = signal(false);
-  localInput(iso: string) {
-    const d = new Date(iso);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
   startPushToTalk() {
     const w = window as unknown as {
       SpeechRecognition?: new () => {
@@ -217,21 +180,6 @@ export class Nodo {
     utt.onend = () => this.ttsSpeaking.set(false);
     utt.onerror = () => this.ttsSpeaking.set(false);
     synth.speak(utt);
-  }
-  /** F-166-T15: a reminder's day as NERV writes it (src/dates.ts), with its time. */
-  formatReminder(r: Reminder) {
-    const kind = r.kind ?? 'at';
-    const lang = this.language() === 'it' ? 'it' : 'en';
-    const d = (iso: string) => formatDate(iso, lang);
-    if (kind === 'at') return `${d(r.due).short}, ${d(r.due).time}`;
-    if (kind === 'all-day') return `${d(r.due).short} · ${this.t().allDay}`;
-    if (kind === 'from-to') {
-      const endHm = r.end ? d(r.end).time : '';
-      return endHm ? `${d(r.due).short}, ${d(r.due).time}–${endHm}` : `${d(r.due).short}, ${d(r.due).time}`;
-    }
-    if (kind === 'from') return `${d(r.due).short} · ${this.t().fromTime} ${d(r.due).time}`;
-    const target = r.end || r.due;
-    return `${d(target).short} · ${this.t().untilTime} ${d(target).time}`;
   }
   request(path: string, init: RequestInit = {}) {
     return this.session.request(path, init);
@@ -331,11 +279,6 @@ export class Nodo {
         this.pushSupported.set(true);
       }
     }
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => this.reportRead());
-    effect(() => {
-      this.view();
-      untracked(() => afterNextRender(() => this.observeInbox(), { injector: this.injector }));
-    });
     // F-130-T01: the shared Session signs in (login code, kept session or device, sign-in box); read when it does.
     effect(() => {
       const token = this.session.token();
@@ -416,27 +359,15 @@ export class Nodo {
     void this.modules.load();
     this.error.set('');
     this.paging.set(true);
+    // F-130-T17: the reminders and inbox components re-read their first pages.
+    this.reload.update((n) => n + 1);
     try {
-      const [r, i, d, b] = await Promise.all([
-        this.request('reminders/page'),
-        this.request('inbox/history'),
+      const [d, b] = await Promise.all([
         this.request('doctor'),
         this.request('batteries').catch(() => ({ items: [] })),
       ]);
       if (revision !== this.revision) return;
       this.batteries.set((b as { items?: BatteryCardItem[] }).items ?? []);
-      this.reminders.set((r as Page<Reminder>).items);
-      if (this.editingId()) {
-        const stillOpen = (r as Page<Reminder>).items.some(
-          (x) => x.id === this.editingId() && !x.cancelled && !x.delivered,
-        );
-        if (!stillOpen) this.editingId.set(null);
-      }
-      this.reminderNext.set((r as Page<Reminder>).next);
-      this.reminderBefore.set([0]);
-      this.showInbox((i as Page<InboxItem>).items);
-      this.inboxNext.set((i as Page<{ message: string }>).next);
-      this.inboxBefore.set([0]);
       this.doctor.set(JSON.stringify(d, null, 2));
       this.doctorRaw.set(d);
       this.runtimeState.set(
@@ -459,202 +390,6 @@ export class Nodo {
       }
     } finally {
       if (revision === this.revision) this.paging.set(false);
-    }
-  }
-  private showInbox(items: InboxItem[]) {
-    this.inbox.set(items);
-    this.inboxShown = items;
-    afterNextRender(() => this.observeInbox(), { injector: this.injector });
-  }
-  /** B-149 review: watch the inbox rows now in the page; the observer reports each one's first on-screen state. */
-  private observeInbox() {
-    if (typeof IntersectionObserver === 'undefined') return;
-    this.inboxObserver ??= new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset['inboxId'];
-          if (!id) continue;
-          if (entry.isIntersecting) this.onScreen.add(id);
-          else this.onScreen.delete(id);
-        }
-        this.reportRead();
-      },
-      { threshold: 0.5 },
-    );
-    this.inboxObserver.disconnect();
-    this.onScreen.clear();
-    for (const row of document.querySelectorAll<HTMLElement>('.inbox [data-inbox-id]')) this.inboxObserver.observe(row);
-  }
-  /**
-   * B-149: an inbox item the owner sees counts as read, so its Telegram fallback is skipped. Only rows at least half
-   * on screen (IntersectionObserver) in a visible page; a hidden tab reports them when it becomes visible again.
-   */
-  private reportRead() {
-    if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
-    for (const item of this.inboxShown) {
-      if (item.read_at || !this.onScreen.has(item.id) || this.readReported.has(item.id)) continue;
-      this.readReported.add(item.id);
-      this.request('inbox/' + encodeURIComponent(item.id) + '/read', { method: 'POST' }).catch(() =>
-        this.readReported.delete(item.id),
-      );
-    }
-  }
-  async pageReminders(next: boolean) {
-    await this.turnPage('reminders', next);
-  }
-  async pageInbox(next: boolean) {
-    await this.turnPage('inbox', next);
-  }
-  private async turnPage(kind: 'reminders' | 'inbox', next: boolean) {
-    if (this.paging()) return;
-    const focused = document.activeElement;
-    const group = document.querySelector('[data-history=' + kind + ']');
-    const restoreFocus = focused instanceof HTMLButtonElement && group?.contains(focused);
-    const stack = kind === 'reminders' ? this.reminderBefore : this.inboxBefore;
-    const cursor = kind === 'reminders' ? this.reminderNext() : this.inboxNext();
-    if (next ? cursor === null : stack().length === 1) return;
-    const before = next ? [...stack(), cursor!] : stack().slice(0, -1);
-    const revision = ++this.revision;
-    this.paging.set(true);
-    this.error.set('');
-    try {
-      const page = (await this.request(
-        (kind === 'reminders' ? 'reminders/page' : 'inbox/history') + '?before=' + before.at(-1),
-      )) as Page<Reminder & InboxItem>;
-      if (revision !== this.revision) return;
-      if (kind === 'reminders') {
-        this.reminders.set(page.items);
-        this.reminderNext.set(page.next);
-      } else {
-        this.showInbox(page.items);
-        this.inboxNext.set(page.next);
-      }
-      stack.set(before);
-    } catch {
-      if (revision === this.revision) this.error.set(this.t().connectionError);
-    } finally {
-      if (revision === this.revision) {
-        this.paging.set(false);
-        if (restoreFocus)
-          requestAnimationFrame(() => {
-            if (document.activeElement === document.body || document.activeElement === focused) {
-              const button = focused as HTMLButtonElement;
-              (button.disabled ? group?.querySelector<HTMLButtonElement>('button:not(:disabled)') : button)?.focus();
-            }
-          });
-      }
-    }
-  }
-  startEdit(r: Reminder) {
-    this.error.set('');
-    this.editingId.set(r.id);
-    this.editTitle.set(r.title);
-    this.editDue.set(this.localInput(r.kind === 'until' && r.end ? r.end : r.due));
-    requestAnimationFrame(() => {
-      const input = document.getElementById('rem-edit-title-' + r.id) as HTMLInputElement | null;
-      input?.focus();
-    });
-  }
-  cancelEdit(id: string) {
-    this.error.set('');
-    this.editingId.set(null);
-    requestAnimationFrame(() => {
-      const btn = document.querySelector<HTMLButtonElement>('[data-reminder-id="' + id + '"] .edit-btn');
-      btn?.focus();
-    });
-  }
-  async saveEdit(event: Event, id: string) {
-    event.preventDefault();
-    this.error.set('');
-    const title = this.editTitle().trim();
-    const due = this.editDue();
-    if (!title || title.length > 500) {
-      this.error.set(this.t().saveError);
-      return;
-    }
-    if (!due || !Number.isFinite(new Date(due).getTime())) {
-      this.error.set(this.t().saveError);
-      return;
-    }
-    if (new Date(due).getTime() <= Date.now()) {
-      this.error.set(this.t().saveError);
-      return;
-    }
-    const current = this.reminders().find((r) => r.id === id);
-    if (!current) {
-      this.editingId.set(null);
-      return;
-    }
-    const patch: { title?: string; due?: string; end?: string } = {};
-    if (title !== current.title) patch.title = title;
-    const targetIso = current.kind === 'until' && current.end ? current.end : current.due;
-    if (new Date(due).toISOString() !== new Date(targetIso).toISOString()) {
-      const nextIso = new Date(due).toISOString();
-      if (current.kind === 'until') {
-        patch.end = nextIso;
-      } else {
-        patch.due = nextIso;
-        if (current.kind === 'from-to' && current.end) {
-          const span = Math.max(60_000, new Date(current.end).getTime() - new Date(current.due).getTime());
-          if (new Date(nextIso).getTime() >= new Date(current.end).getTime()) {
-            patch.end = new Date(new Date(nextIso).getTime() + span).toISOString();
-          }
-        }
-      }
-    }
-    if (Object.keys(patch).length === 0) {
-      this.cancelEdit(id);
-      return;
-    }
-    try {
-      await this.request('reminders/' + id, {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
-      this.editingId.set(null);
-      await this.refresh();
-      requestAnimationFrame(() => {
-        const btn = document.querySelector<HTMLButtonElement>('[data-reminder-id="' + id + '"] .edit-btn');
-        btn?.focus();
-      });
-    } catch {
-      this.error.set(this.t().editError);
-    }
-  }
-  async add(title: string, due: string, input: HTMLInputElement, dueInput?: HTMLInputElement) {
-    this.error.set('');
-    const trimmed = title.trim();
-    if (!trimmed || trimmed.length > 500) {
-      this.error.set(this.t().saveError);
-      return;
-    }
-    if (!due || !Number.isFinite(new Date(due).getTime())) {
-      this.error.set(this.t().saveError);
-      return;
-    }
-    if (new Date(due).getTime() <= Date.now()) {
-      this.error.set(this.t().saveError);
-      return;
-    }
-    try {
-      await this.request('reminders', {
-        method: 'POST',
-        body: JSON.stringify({ title: trimmed, due: new Date(due).toISOString() }),
-      });
-      input.value = '';
-      if (dueInput) dueInput.value = '';
-      await this.refresh();
-    } catch {
-      this.error.set(this.t().saveError);
-    }
-  }
-  async cancel(id: string) {
-    try {
-      if (this.editingId() === id) this.editingId.set(null);
-      await this.request('reminders/' + id, { method: 'DELETE' });
-      await this.refresh();
-    } catch {
-      this.error.set(this.t().cancelError);
     }
   }
 }
