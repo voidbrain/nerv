@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 7 | 2 | 38 | 16 |
+| **This week** | 8 | 2 | 38 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 88 | 115 |
+| **Open** | 89 | 115 |
 | **Require Human 🧑** | 28 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 706.5 h agent + 26 h owner across 569 open steps of 88 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 714.5 h agent + 26 h owner across 572 open steps of 89 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1432,7 +1432,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 17.25 h agent + 0.25 h owner | [F-164-T93](#f-164-t93), `bricks:F-037-T01`, `bricks:F-037-T02`, `bricks:F-006-T12` | [F-130-T22](#f-130-t22) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 17.25 h agent + 0.25 h owner | [F-164-T93](#f-164-t93), `bricks:F-037-T01`, `bricks:F-037-T02`, `bricks:F-006-T12` | [F-130-T22](#f-130-t22), [F-192-T02](#f-192-t02) | 🤖 | — | — |
 
 💻 **→** Next: F-174-T01 — Design: web terminals, window layout and what moves over from herdr (Implemented; verification pending).
 
@@ -1447,7 +1447,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="f-174-t01"></a>F-174-T01 — Design: web terminals, window layout and what moves over from herdr | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-174-T02](#f-174-t02) | coding-agents | 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned; [PR #1039](https://github.com/voidbrain/nerv/pull/1039) owner page decisions; [PR #1335](https://github.com/voidbrain/nerv/pull/1335) implemented |
-| 🟡 Medium | <a id="f-174-t02"></a>F-174-T02 — A terminal window per session on the owner base | 3.5 h | 0 h | 3.5 h | Planned | [F-174-T01](#f-174-t01), `bricks:F-037-T01` | [F-174-T03](#f-174-t03), [F-174-T04](#f-174-t04) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
+| 🟡 Medium | <a id="f-174-t02"></a>F-174-T02 — A terminal window per session on the owner base | 3.5 h | 0 h | 3.5 h | Planned | [F-174-T01](#f-174-t01), `bricks:F-037-T01` | [F-174-T03](#f-174-t03), [F-174-T04](#f-174-t04), [F-192-T02](#f-192-t02) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
 | 🟡 Medium | <a id="f-174-t03"></a>F-174-T03 — Windows with magnetic borders: move, resize, snap, saved layouts | 3 h | 0 h | 3 h | Planned | [F-174-T02](#f-174-t02), `bricks:F-037-T02` | [F-174-T05](#f-174-t05) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
 | 🟢 Small | <a id="f-174-t04"></a>F-174-T04 — Drag a file onto a terminal to paste its path | 1 h | 0 h | 1 h | Planned | [F-174-T02](#f-174-t02) | [F-174-T06](#f-174-t06) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
 | 🟡 Medium | <a id="f-174-t05"></a>F-174-T05 — What herdr shows, in NERV: agent status, last line, usage bar | 1.75 h | 0 h | 1.75 h | Planned | [F-174-T03](#f-174-t03) | [F-174-T06](#f-174-t06) | coding-agents | ⏳ 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned |
@@ -4224,6 +4224,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
+
+</details>
+
+---
+### <a id="f-192"></a>[✨ F-192](#top)
+
+**A coordinator window in NERV: the session that lands, records and answers, and takes what Misato cannot do**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 8 h | [F-174-T02](#f-174-t02) | — | 🤖 | — | — |
+
+💻 **→** Next: F-192-T01 — Design: the coordinator's brief, runner, Misato handoff and limits (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09, choosing option 1 of two ("say we are in nerv, all done … will i have a coordinator too? speak only with him? will be misato?" then "1"): today a Claude Code session in a terminal does the coordinating work (landing PRs in trains, resolving conflicts, recording follow-ups, reconciling records, answering forecast and plan questions). Misato runs on a local model too weak for that, and automatic job selection waits for 🚦 Coordinator:F-019. Nothing in NERV owns that role. |
+| **Reproduce** | In NERV's plan (F-174 web terminals, F-185-T10 Misato queues, F-173 questions) no step names who lands PRs, fixes conflicts or answers a plan question when no session runs. |
+| **Check** | F-192-T01: a decision page: the coordinator brief (what it does on its own and what it asks first, from AGENTS.md), its runner and model, how Misato hands off (which requests, how the reply returns to chat), one standing session or one per day, and its usage limits; owner answers recorded. F-192-T02: a Coordinator window on the Coding page, started with that brief, reopened in the same folder after a restart. F-192-T03: Misato passes what she cannot do to the coordinator window and shows its reply in chat; a join test across chat, the handoff and the window. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-192-t01"></a>F-192-T01 — Design: the coordinator's brief, runner, Misato handoff and limits | — | 0 h | 2 h | Planned | — | [F-192-T02](#f-192-t02) | [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded |
+| 🟡 Medium | <a id="f-192-t02"></a>F-192-T02 — Coordinator window on the Coding page, started with its brief | — | 0 h | 3 h | Planned | [F-192-T01](#f-192-t01), [F-174-T02](#f-174-t02) | [F-192-T03](#f-192-t03) | [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded |
+| 🟡 Medium | <a id="f-192-t03"></a>F-192-T03 — Misato hands off to the coordinator and shows its reply in chat | — | 0 h | 3 h | Planned | [F-192-T02](#f-192-t02) | — | [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 8 h | 0 of 3 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-192.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-192-T01: [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded · F-192-T02: [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded · F-192-T03: [PR #1362](https://github.com/voidbrain/nerv/pull/1362) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
 
 </details>
 
