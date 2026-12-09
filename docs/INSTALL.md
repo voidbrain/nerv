@@ -68,3 +68,4 @@ The `ajv-formats` and `ajv-formats-draft2019` devDependencies are used only by `
 | [Channels, Dashboard, and Proactive Watches](guides/channels-and-watches.md) | Dashboard shortcuts & Battery, Telegram (Aoba), daily briefs, chronicle, Hyuga watches |
 | [Kaji Line, Remote Workers, and Node Setup](guides/kaji-and-nodes.md) | Base enrollment, Tailscale live link, remote actions, `nerv nodes` bootstrap, lifecycle & root migration |
 | [Backups](guides/backups.md) | Nightly snapshots, encrypted off-host copies, `nerv backup keygen\|status\|decrypt` |
+| [Incidents](guides/incidents.md) | The main Mac down, a corrupt database, a failed update, a leaked credential, two bases acting as main |

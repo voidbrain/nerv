@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 13 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 15 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -9461,6 +9461,76 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-05 |
 | Verification | Pending |
 | Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+## Closed 2026-12-09
+
+### B-266
+
+**push-opened browser test serves the source dashboard, which has no dates.js**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-09: PR #1266 merged; main CI run 48125515895 green; test/push-opened.browser.mjs serves the built dashboard.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-08 on NERV#1262 and #1263 (validate failed, then passed on a rerun): test/push-opened.browser.mjs serves web/public, where dates.js does not exist (it is built into dist by tools/build-dashboard-dates.mjs, F-166-T19). window.nervDates is undefined, so the dashboard's once-a-second clock throws "Cannot read properties of undefined (reading 'formatDate')"; the test passes only when it ends before the first tick. |
+| **Reproduce** | node --test test/push-opened.browser.mjs with a 1.5 s wait before its final page-errors check: TypeError from dashboard.js:1361 every time |
+| **Check** | B-266-T01: the wait committed first and failing; the test serves the built dashboard (dist/web/browser, after npm run build) like the other browser tests; it passes |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-09: PR #1266 merged; main CI run 48125515895 green; test/push-opened.browser.mjs serves the built dashboard. 2026-12-08: opened; first step B-266-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-267
+
+**models-panel browser test reads the Italian text right after switching language, without waiting**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-09: PRs #1273, #1274 merged on green PR CI; test/models-panel.browser.mjs waits for the language change (the delayed-save test failed first).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-08 on NERV#1265's validate (CI run 48122763402): test/models-panel.browser.mjs failed with 'thinking off · reply cap: 4096 · context: 8192' where it expected 'ragionamento spento · limite risposta: 4096 · contesto: 8192'. The test switches the language and asserts at once (assert.equal after choose(..., 'it'), line ~238), so a slow render reads the English text. It passed twice locally on the same branch. |
+| **Reproduce** | Run node --test test/models-panel.browser.mjs under CI load; or add a short delay to the language change: the assertion reads the old language |
+| **Check** | B-267-T01: the test waits for the Italian text (until) before asserting; a committed check shows the immediate read can see the old language; it passes in CI |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-09: PRs #1273, #1274 merged on green PR CI; test/models-panel.browser.mjs waits for the language change (the delayed-save test failed first). 2026-12-08: opened; first step B-267-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
 
 </details>
 
