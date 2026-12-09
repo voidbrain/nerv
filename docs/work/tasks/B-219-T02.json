@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-219-T02",
+  "parent": "B-219",
+  "title": "Find and fix the empty coverage file that fails test:coverage with no test failing",
+  "goal": "Green code passes CI the first time",
+  "status": "planned",
+  "acceptance": [
+    "test:coverage: when no test failed and only the coverage report could not be written (Node's readCoverageFile throws on an empty coverage-PID-*.json in its temp dir), find which process leaves the empty file and fix it; never hide a real coverage drop; a test or a scripted repeat shows it",
+    "20 consecutive green CI runs of the coverage step recorded as evidence"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/**",
+    "src/**",
+    "package.json",
+    "tools/**",
+    ".github/workflows/**",
+    "docs/work/records/B-219.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "npm run check:fast",
+    "npm run test:coverage"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1326,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

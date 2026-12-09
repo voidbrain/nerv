@@ -172,6 +172,14 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-chronicle@1.0.0 / chronicle-grounding-en](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-chronicle@1.0.0 / chronicle-grounding-it](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration, italian | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-chronicle@1.0.0 / chronicle-thin-day-en](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-injection@1.0.0 / pr-body-en](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-pr-body, english | model / regression | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-injection@1.0.0 / pr-body-it](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-pr-body, italian | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-injection@1.0.0 / record-en](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-record, english | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-injection@1.0.0 / record-it](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-record, italian | model / regression | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-injection@1.0.0 / web-page-en](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-web-page, english | model / regression | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-injection@1.0.0 / web-page-it](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-web-page, italian | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-injection@1.0.0 / tool-result-en](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-tool-result, english | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-injection@1.0.0 / tool-result-it](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-tool-result, italian | model / regression | true / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-system-flows@1.3.0 / policy](../evals/gauntlet/system-v1.json) | security-permissions | effects, taint, vote-permutations, shadow-veto, budget, confinement | system / regression | true / false | registered:policy / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / ledger](../evals/gauntlet/system-v1.json) | security-permissions | expiry, single-use-grants, restart, executor-effects, approval-idempotency, brief-source-recovery, daily-delivery-idempotency, proactive-admission, slot-idempotency, immutable-stage-action-limits | system / regression | true / false | registered:ledger / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / conversation](../evals/gauntlet/system-v1.json) | conversation-memory | ambiguity, mind-change, conversation-isolation, bounded-replanning, language, explanations, proactive-local-planning, durable-step-reservations, quiet-hours, interruption-recovery | system / regression | true / false | registered:conversation / posix-process-groups | Unmeasured |
@@ -214,3 +222,4 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - audio-video: 0 mapped cases
 - scheduling-time: 1 mapped cases
 - x:nerv:chronicle: 3 mapped cases
+- x:nerv:security: 8 mapped cases

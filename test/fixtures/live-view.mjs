@@ -1,3 +1,4 @@
+// @ts-check
 // B-145 test helper for live views: load the dashboard page in linkedom and tell which nodes a render touched.
 // `touched(root, render)` runs render and returns the nodes it replaced (gone from the tree), the nodes whose text
 // or attributes changed, and the number of DOM writes a MutationObserver saw (a same-value write counts too).
@@ -14,17 +15,22 @@ export function loadDashboard(now = Date.UTC(2030, 0, 2, 9, 0, 0)) {
   // The page's own <script> tags go through the DOM; the test runs dashboard.js itself below.
   document.querySelectorAll('script').forEach((n) => n.remove());
   const noop = () => {};
-  const ctx2d = new Proxy(
+  const ctx2d = /** @type {CanvasRenderingContext2D} */ (
+    /** @type {unknown} */ (
+      new Proxy(
     {},
     {
       get: (_, k) =>
         k === 'measureText' ? () => ({ width: 1 }) : k === 'createLinearGradient' ? () => ({ addColorStop: noop }) : noop,
       set: () => true,
     },
+  )));
+  window.HTMLCanvasElement.prototype.getContext = /** @type {HTMLCanvasElement['getContext']} */ (
+    /** @type {unknown} */ (() => ctx2d)
   );
-  window.HTMLCanvasElement.prototype.getContext = () => ctx2d;
   window.HTMLCanvasElement.prototype.toDataURL = () => 'data:,';
   class FrozenDate extends Date {
+    /** @param {[]|[string | number | Date]} a */
     constructor(...a) {
       if (a.length) super(...a);
       else super(now);
@@ -59,6 +65,7 @@ export function loadDashboard(now = Date.UTC(2030, 0, 2, 9, 0, 0)) {
   };
   // The page's own window: the test globals first, then linkedom's (never Node's own globals).
   const pageWindow = new Proxy(window, { get: (t, k) => (k in globals ? globals[k] : Reflect.get(t, k)) });
+  /** @type {Record<string, unknown>} */
   const sandbox = { window: pageWindow, document, console, Date: FrozenDate, Math, JSON, Promise, URLSearchParams, ...globals };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
