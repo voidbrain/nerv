@@ -20,13 +20,6 @@ import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashbo
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
-import { SettingsPanel } from '../settings-panel.ts';
-import { PushPanel } from '../push-panel.ts';
-import { SkillsPanel } from '../skills-panel.ts';
-import { LilithPanel } from '../lilith-panel.ts';
-import { PilotsPanel } from '../pilots-panel.ts';
-import { ToolsPanel } from '../tools-panel.ts';
-import { BasesPanel } from '../bases-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
 import { SortiesPanel } from '../sorties-panel.ts';
 import { SortieDetail } from '../sortie-detail.ts';
@@ -34,6 +27,13 @@ import { ComingUp } from '../coming-up-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
+import { SettingsPanel } from '../settings-panel.ts';
+import { PushPanel } from '../push-panel.ts';
+import { SkillsPanel } from '../skills-panel.ts';
+import { PilotsPanel } from '../pilots-panel.ts';
+import { ToolsPanel } from '../tools-panel.ts';
+import { LilithPanel } from '../lilith-panel.ts';
+import { BasesPanel } from '../bases-panel.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
@@ -77,16 +77,16 @@ const ACCENT_KEY = {
     LanguageControl,
     CommsPanel,
     HealthPanel,
-    SettingsPanel,
-    PushPanel,
-    SkillsPanel,
-    PilotsPanel,
-    ToolsPanel,
     NeedsPanel,
     SortiesPanel,
     SortieDetail,
     ComingUp,
     UsagePanel,
+    SettingsPanel,
+    PushPanel,
+    SkillsPanel,
+    PilotsPanel,
+    ToolsPanel,
     CrtOverlay,
     ModelsPanel,
     ModulesPanel,
@@ -513,11 +513,10 @@ export class DashboardShell {
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
   protected readonly copied = signal('');
   protected readonly TILE_LABEL = TILE_LABEL;
+  private readonly usage = inject(ModelUsage);
   /** F-130-T06: the sortie whose plan the detail shows. */
   protected readonly picked = signal<string | null>(null);
   /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
-  protected readonly tiles = computed(() => {
-  private readonly usage = inject(ModelUsage);
   protected readonly tiles = computed((): GlanceTile[] => {
     const h = this.feed.history();
     const language = this.lang.lang() === 'it' ? 'it' : 'en';
