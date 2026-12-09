@@ -11,7 +11,7 @@ import { loadNativeTLS, NativeAuth, nativeAdmin, type Invitation } from '../src/
 import { readToken } from '../src/config.ts';
 test(
   'native TLS listener joins service lifecycle and paired credentials survive restart',
-  { timeout: 15000 },
+  { timeout: 60000 },
   async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-native-process-'));
     let child: ChildProcess | undefined;
@@ -28,15 +28,14 @@ test(
     const launch = async () => {
       const value = spawn(process.execPath, ['src/cli.ts', 'serve'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
       child = value;
+      // B-242: until serve prints its ready line (the native listener is up before it), or exits; a fixed 5 s start
+      // failed on a loaded runner. The test's own timeout bounds it.
       await new Promise<void>((done, reject) => {
-        const timer = setTimeout(() => reject(new Error('Startup timeout')), 5000);
-        value.once('exit', (code) => {
-          clearTimeout(timer);
-          reject(new Error('Startup exited ' + code));
-        });
-        value.stdout!.once('data', () => {
-          clearTimeout(timer);
-          done();
+        let out = '';
+        value.once('exit', (code) => reject(new Error('Startup exited ' + code)));
+        value.stdout!.on('data', (chunk) => {
+          out += chunk;
+          if (out.includes('NERV Agency ')) done();
         });
       });
       return value;
