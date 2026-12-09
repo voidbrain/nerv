@@ -75,6 +75,18 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       );
       assert.match(await evaluate(text('[data-testid="ba-revoked"]')), /Revoked \(1\)/);
 
+      // B-291: the home page's global .panel rule (border, background, padding, radius) must not reach Bricks' tab
+      // panel, whose class is also "panel": it drew a frame the base rows touched.
+      assert.deepEqual(
+        JSON.parse(
+          await evaluate(
+            `JSON.stringify((({ borderTopWidth, borderRadius, backgroundColor }) => ({ borderTopWidth, borderRadius, backgroundColor }))(getComputedStyle(${panel}.querySelector('[role="tabpanel"]'))))`,
+          ),
+        ),
+        { borderTopWidth: '0px', borderRadius: '0px', backgroundColor: 'rgba(0, 0, 0, 0)' },
+        'the tab panel has no frame of its own',
+      );
+
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(axeRun('nerv-bases-panel')), { violations: [], undecided: [] }, 'axe');
 

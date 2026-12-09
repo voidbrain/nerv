@@ -28,6 +28,7 @@ import {
   type ServiceReceipt,
 } from '../src/node-lifecycle-execution.ts';
 import { canonical } from '../src/kaji.ts';
+import { EvaJobs } from '../src/eva-jobs.ts';
 import { createServer, type Server } from 'node:http';
 import { NODE_FLAGS } from '../src/process-client.ts';
 import { macServiceAdapter, macRegistrationMatches, assertServiceStartup } from '../src/node-lifecycle-execution.ts';
@@ -610,6 +611,16 @@ test(
       assert.equal(observed.runtime, 'owned');
       assert.deepEqual(observed.pids, [9999998, 9999999]);
       assert.equal(macRegistrationMatches(manager(), c), true);
+      // B-270-T01: the Mac adapter reads running coding-agent (EVA) jobs; the stop is refused, naming the job.
+      const evaDb = new DatabaseSync(f.data);
+      try {
+        const eva = new EvaJobs(evaDb);
+        eva.begin({ id: 'job-mac-neutral', sortieId: 'S-NEUTRAL', key: 'worktree:neutral', hash: 'neutral' });
+        assert.ok((await planService(host, 'stop')).blockers.some((b) => b.includes('job-mac-neutral')));
+        eva.finish('job-mac-neutral', 'completed');
+      } finally {
+        evaDb.close();
+      }
       extra = true;
       assert.equal((await host.inspect()).registration, 'foreign');
       assert.ok((await planService(host, 'stop')).blockers.length);
