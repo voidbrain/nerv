@@ -19,6 +19,7 @@ import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { HealthPanel } from '../health-panel.ts';
+import { LilithPanel } from '../lilith-panel.ts';
 
 /**
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
@@ -63,6 +64,7 @@ const ACCENT_KEY = {
     HealthPanel,
     ModelsPanel,
     ModulesPanel,
+    LilithPanel,
     UpdatePrompt,
     UsageRings,
     RunningAgents,
@@ -199,6 +201,7 @@ const ACCENT_KEY = {
         <nerv-health-panel />
         <nerv-models-panel />
         <nerv-modules-panel />
+        <nerv-lilith-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
           <p class="meta">
             {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}

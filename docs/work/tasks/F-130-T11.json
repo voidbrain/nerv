@@ -2,12 +2,14 @@
   "version": 1,
   "id": "F-130-T11",
   "parent": "F-130",
-  "title": "Bases map, chronicle and Lilith",
+  "title": "Lilith: the owner facts on /full",
   "goal": "The Kaji-line bases map and list, the base chronicle and Terminal Dogma (memory facts) work in the workspace",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "/api/bases and the topology map match live.js; chronicle and memory facts show real data, or say planned where live.js has none (no simulated numbers)",
-    "A test across the bases handler and the component"
+    "Memory facts show real data from GET /api/memory, as live.js does",
+    "A test across the memory handlers and the component",
+    "2026-12-09 (Queue A, batch 1): split. The bases map and the chronicle (one tabbed panel on the old page; live.js fills no chronicle, so it says planned) move to F-130-T30 with their criteria",
+    "2026-12-09, implemented (Queue A, batch 1): nerv-lilith-panel (web/src/lilith-panel.ts) on /full reads GET /api/memory and /api/memory/episodes every 15 s; each fact shows who wrote it (and tainted), Edit in place (bx-input, not a browser prompt), Forget asked twice (the history is kept), the Shareable switch (bx-toggle; off is local-only) and its history (bx-disclosure, from /api/memory/<id>/history); a field adds a fact; Instrumentality's three newest summaries; the old page links to it (#lilith-moved). Rows, dates through src/dates.ts and words (it and en) in src/lilith-view.ts. The old page's search filter is not ported: /full has no shared search yet. Tests: test/lilith-view.test.ts; test/lilith-panel.browser.mjs across the memory routes and the component (add, edit, share, history, forget, axe, 390 px), in evals/suite.json. To verify (owner): Lilith on /full with real facts, in Simple and Eva, dark and light"
   ],
   "dependsOn": [
     "F-130-T01",
@@ -40,12 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h",
-    "basis": "Estimated 2026-11-25: the topology map is SVG with layout. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 4,
-    "baselineAgentHours": 4,
-    "estimateAgentHours": 4
+    "estimate": "2 h agent",
+    "basis": "Split 2026-12-09: the Lilith part of the 4 h estimate. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
   },
   "areas": [
     "old-dashboard-migration"
