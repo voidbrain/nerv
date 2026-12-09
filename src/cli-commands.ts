@@ -61,6 +61,7 @@ import { join, resolve } from 'node:path';
 import { formatQueuedMessage } from './request-queue.ts';
 import { requestLanguage } from './misato.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 
 import { OWNER_SOURCE, Store } from './store.ts';
 import { argsHash } from './ledger.ts';
@@ -83,6 +84,7 @@ import {
   writeSeatKey,
   readToken,
   rotateCredential,
+  credentialList,
   setBase,
   setLanguage,
   setting,
@@ -590,8 +592,13 @@ export async function tryRunCliCommand(
       );
     }
   } else if (command === 'credentials') {
+    if (args[0] === 'list') {
+      for (const c of credentialList(home, webPushCreated(databasePath(home))))
+        console.log(`${c.name.padEnd(9)} ${c.place}  ${c.when}`);
+      return true;
+    }
     if (args[0] !== 'rotate' || !['admin', 'telegram', 'cloud'].includes(args[1] ?? ''))
-      throw new Error('Usage: credentials rotate admin|telegram|cloud');
+      throw new Error('Usage: credentials list | credentials rotate admin|telegram|cloud');
     const kind = args[1] as 'admin' | 'telegram' | 'cloud';
     if (kind === 'admin') {
       if (setting('TOKEN')) throw new Error('Unset NERV_TOKEN before rotating the file-backed admin credential.');
@@ -1416,4 +1423,18 @@ export async function tryRunCliCommand(
     return false;
   }
   return true;
+}
+
+/** F-138-T01: when the Web Push key was created, read without opening the store (which would create the key). */
+function webPushCreated(path: string): string | null {
+  if (!existsSync(path)) return null;
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const row = db.prepare("SELECT created FROM push_vapid WHERE id='vapid'").get() as { created: string } | undefined;
+    return row?.created ?? null;
+  } catch {
+    return null; // a database from before push keys has no push_vapid table
+  } finally {
+    db.close();
+  }
 }
