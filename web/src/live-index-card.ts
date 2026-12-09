@@ -1,5 +1,6 @@
 import {
   BxCombobox,
+  BxDraftBar,
   BxSortableList,
   type ChartTone,
   type SortableItem,
@@ -57,7 +58,6 @@ import {
   type OrderDraft,
 } from '../../src/workshop-order.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
-import { DraftBar } from './draft-bar.ts';
 import { stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
@@ -118,7 +118,7 @@ function readSideHidden(): boolean {
     PositionsArranger,
     RunwayPanel,
     SummaryPanel,
-    DraftBar,
+    BxDraftBar,
     LiveIndexSearch,
     LiveIndexSearchOutside,
     BxSortableList,
@@ -394,7 +394,7 @@ function readSideHidden(): boolean {
             [labels]="sortableLabels()"
             (orderChange)="onOrderChange($event)"
           />
-          <nerv-draft-bar
+          <bx-draft-bar
             [hasDraft]="hasDraft()"
             [conflict]="draftConflict()"
             [commitDisabled]="saveDisabled()"
@@ -423,7 +423,7 @@ function readSideHidden(): boolean {
             [errorTestId]="saveFailure() ? 'li-order-failed' : null"
             (commit)="saveOrder()"
             (reapply)="reapply()"
-            (drop)="dropDraft()"
+            (dropDraft)="dropDraft()"
           />
         }
       }

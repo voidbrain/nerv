@@ -114,7 +114,7 @@ test(
           await evaluate(`document.querySelector('bx-sortable-list li .detail')?.textContent`),
           /^first note — \d+\. alpha:F-001/,
         );
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), true);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button').disabled`), true);
         // B-197 (b): a disabled Commit order says why.
         assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /Nothing to commit/);
 
@@ -189,7 +189,7 @@ test(
           5000,
         );
         assert.deepEqual(await evaluate(rows()), ['beta:F-002', 'alpha:F-001', 'alpha:F-003']);
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), false);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button').disabled`), false);
 
         // B-194: a pointer drag keeps the dragged row under the pointer and shows where it will drop; then a touch drag.
         // The dragged step has no prerequisite, so the always-valid order (F-164) keeps exactly the dropped position.
@@ -236,10 +236,10 @@ test(
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['beta:F-002','alpha:F-001','alpha:F-003'])`, 5000);
 
         // B-197 (a): Commit order and Drop the draft sit on one line, aligned.
-        await until(`!!document.querySelector('[data-testid="li-order-drop"]')`, 5000);
+        await until(`!!document.querySelector('[data-testid="li-order-drop"] button')`, 5000);
         assert.equal(
           await evaluate(
-            `Math.abs(document.querySelector('[data-testid="li-order-save"]').getBoundingClientRect().top - document.querySelector('[data-testid="li-order-drop"]').getBoundingClientRect().top) < 1`,
+            `Math.abs(document.querySelector('[data-testid="li-order-save"] button').getBoundingClientRect().top - document.querySelector('[data-testid="li-order-drop"] button').getBoundingClientRect().top) < 1`,
           ),
           true,
         );
@@ -262,7 +262,7 @@ test(
 
         // Commit order: propose, wait for the owner's card, then the PR link appears once approved; the draft is gone.
         // B-197 (b): the outcome is said right beside the button, never only far above the list.
-        await evaluate(click('[data-testid="li-order-save"]'));
+        await evaluate(click('[data-testid="li-order-save"] button'));
         await until(
           `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('approval card')`,
           30000,
@@ -304,13 +304,13 @@ test(
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button')?.click()`);
         await until(`!!document.querySelector('[data-testid="li-order-conflict"]')`, 30000);
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]')`), null);
-        await evaluate(click('[data-testid="li-order-reapply"]'));
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button')`), null);
+        await evaluate(click('[data-testid="li-order-reapply"] button'));
         await until(`!document.querySelector('[data-testid="li-order-conflict"]')`, 5000);
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), false);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button').disabled`), false);
 
         // Drop the draft: the list is the committed order again.
-        await evaluate(click('[data-testid="li-order-drop"]'));
+        await evaluate(click('[data-testid="li-order-drop"] button'));
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','beta:F-002','alpha:F-003'])`, 5000);
         await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.equal(store.orderDrafts().get(), null);
@@ -341,7 +341,7 @@ test(
         await until(`!document.querySelector('[data-testid="li-order-unranked"]')`, 5000);
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.ok(store.orderDrafts().get()?.refs.includes('alpha:F-009'));
-        await evaluate(click('[data-testid="li-order-drop"]'));
+        await evaluate(click('[data-testid="li-order-drop"] button'));
         await until(`!JSON.stringify(${rows()}).includes('alpha:F-009')`, 5000);
 
         // Italian voice.
@@ -350,7 +350,7 @@ test(
         );
         await new Promise((done) => setTimeout(done, 100));
         assert.equal(await evaluate(text('[data-testid="li-tab-order"]')), 'Ordine');
-        assert.equal(await evaluate(text('[data-testid="li-order-save"]')), 'Conferma ordine');
+        assert.equal(await evaluate(text('[data-testid="li-order-save"] button')), 'Conferma ordine');
         // F-164: the Order tab's new text in Italian: the folded unranked line, its rank action, the reason a disabled
         // Commit order gives, and (B-197-T02) the approval card a newly ranked record now goes to.
         assert.match(
@@ -366,8 +366,8 @@ test(
         await evaluate(click('[data-testid="li-order-unranked"] li .rank'));
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.match(await evaluate(text('[data-testid="li-order-draft"]')), /^Bozza salvata, non ancora confermata/);
-        assert.equal(await evaluate(text('[data-testid="li-order-drop"]')), 'Scarta la bozza');
-        await evaluate(click('[data-testid="li-order-save"]'));
+        assert.equal(await evaluate(text('[data-testid="li-order-drop"] button')), 'Scarta la bozza');
+        await evaluate(click('[data-testid="li-order-save"] button'));
         await until(
           `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('scheda di approvazione')`,
           30000,

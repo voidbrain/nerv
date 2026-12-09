@@ -86,7 +86,7 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${later}.click()`);
         await until(`${rank('alpha:F-001-T01')} === '2'`, 10000);
         assert.equal(await evaluate(rank('alpha:F-001-T02')), '1');
-        await until(`!!document.querySelector('[data-testid="wg-pos-bar-commit"]')`, 10000);
+        await until(`!!document.querySelector('[data-testid="wg-pos-bar-commit"] button')`, 10000);
         await until(
           `${draft}.then((p) => p?.areas['alpha:core']?.join() === 'alpha:F-001-T02,alpha:F-001-T01')`,
           10000,
@@ -118,7 +118,7 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${rank('alpha:F-002-T01')} === '1'`, 10000);
         await evaluate(click('[data-testid="wg-panel-close"]'));
         // Commit positions waits on the owner's Orange card.
-        await evaluate(click('[data-testid="wg-pos-bar-commit"]'));
+        await evaluate(click('[data-testid="wg-pos-bar-commit"] button'));
         // The bar hides Commit while it saves, before the card exists: wait for the card itself.
         for (let i = 0; i < 300 && !store.ledger.pendingApprovals().length; i++)
           await new Promise((done) => setTimeout(done, 100));
