@@ -7243,7 +7243,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-259-T01 — Under load, one Gauntlet test reads a JSON file another test is still writing (Planned).
+💻 **→** Next: B-259-T01 — Under load, one Gauntlet test reads a JSON file another test is still writing (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7253,10 +7253,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-259-t01"></a>B-259-T01 — Under load, one Gauntlet test reads a JSON file another test is still writing | — | 0 h | 1.5 h | Planned | ci-and-tests |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-259-t01"></a>B-259-T01 — Under load, one Gauntlet test reads a JSON file another test is still writing | — | 0 h | 1.5 h | Implemented; verification pending | ci-and-tests | [PR #1324](https://github.com/voidbrain/nerv/pull/1324) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -7265,7 +7265,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | #1249; local runs 2026-12-07 (F-184-T05, F-184-T12) |
+| PR / evidence | Steps: B-259-T01: [PR #1324](https://github.com/voidbrain/nerv/pull/1324). #1249; local runs 2026-12-07 (F-184-T05, F-184-T12); [#1324](https://github.com/voidbrain/nerv/pull/1324) |
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
