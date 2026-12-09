@@ -1,3 +1,4 @@
+import { queueBatchText } from './queue-store.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import {
   GMAIL_NOT_CONNECTED,
@@ -260,6 +261,40 @@ export async function tryRunCliCommand(
       if (report.failures.length > 0) process.exitCode = 1;
     } else {
       throw new Error('Usage: voice parse <transcript> [it|en] | voice eval <corpus.json>');
+    }
+  } else if (command === 'queue') {
+    // F-185-T01: agents read their batch and write progress back, instead of editing a queue file.
+    const usage = 'Usage: queue N [--json] | queue N freeze STEP… | queue N done|skip|open STEP [--pr N] [--note TEXT]';
+    const json = args.includes('--json');
+    const rest = args.filter((a) => a !== '--json');
+    const flag = (name: string) => {
+      const i = rest.indexOf('--' + name);
+      if (i < 0) return null;
+      const v = rest[i + 1];
+      if (v === undefined) throw new Error(usage);
+      rest.splice(i, 2);
+      return v;
+    };
+    const pr = flag('pr');
+    const note = flag('note');
+    const [n, sub, ...steps] = rest;
+    if (!n || !/^\d+$/.test(n)) throw new Error(usage);
+    const queue = Number(n);
+    const store = new Store(databasePath(home), readScrolls(home), { home });
+    try {
+      const q = store.queues();
+      if (sub === 'freeze') q.freeze(queue, steps);
+      else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1)
+        q.progress(queue, steps[0]!, {
+          state: sub === 'skip' ? 'skipped' : sub,
+          pr: pr === null ? null : Number(pr),
+          note,
+        });
+      else if (sub !== undefined || pr !== null || note !== null) throw new Error(usage);
+      const b = q.current(queue);
+      console.log(json ? JSON.stringify(b, null, 2) : queueBatchText(b, queue));
+    } finally {
+      store.close();
     }
   } else if (command === 'batteries') {
     const sub = args[0] ?? 'list';

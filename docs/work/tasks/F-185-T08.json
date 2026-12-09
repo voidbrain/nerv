@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-185-T08",
+  "parent": "F-185",
+  "title": "Agents read and update their queue batch over MCP",
+  "goal": "An agent without a shell reaches its batch the same way the CLI does",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T01 on 2026-12-08: the CLI (`nerv queue`) is built; NERV serves no MCP server to agents yet",
+    "Two tools, queue_batch (read) and queue_progress (done, skipped with why, open; PR and note), over the same QueueStore and its checks; refused input named",
+    "Tests across the join: an MCP client reads a batch and writes progress, and the CLI shows it"
+  ],
+  "dependsOn": [
+    "F-185-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1281,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
