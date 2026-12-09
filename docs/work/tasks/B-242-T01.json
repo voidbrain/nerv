@@ -4,7 +4,7 @@
   "parent": "B-242",
   "title": "Find and fix three CI flakes: Instrumentality idle mode and the S² ask on Windows, the TLS listener startup in headless",
   "goal": "Green code passes CI the first time",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/instrumentality.test.ts idle mode, test/model.test.ts S² ask (cancelled on Windows) and the headless native TLS listener startup: each cause found and fixed so the test waits on its condition, with a test or scripted repeat that shows it; never a longer timeout alone",
     "20 consecutive green CI runs of the windows and headless jobs recorded as evidence"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement. Closed 2026-12-09.",
     "reviewed": "2026-12-06",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
     "ownerHours": 0

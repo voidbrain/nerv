@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 15 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 16 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -9531,6 +9531,40 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-242
+
+**CI flakes on Windows and headless: three unrelated tests failed green code once each on one PR**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-09: NERV#1327 merged on green CI (validate run 48229077530, merge edb06fee): condition waits for Instrumentality idle mode and the headless TLS test; the S² ask has the Windows budget.
+
+| | |
+|---|---|
+| **Issue** | NERV#1171 (a header language control, web only) failed CI three times on tests it does not touch, each passing on a rerun: (1) windows, test/instrumentality.test.ts "idle mode: consolidates after an hour without requests…" (run 47631899524); (2) validate › test:headless, "native TLS listener joins service lifecycle and paired credentials survive restart": Startup timeout (run 47637873914); (3) windows, test/model.test.ts "ask travels coordinator → brain process → S²…" cancelled (run 47641441088). |
+| **Reproduce** | The three runs above, first attempts. |
+| **Check** | B-242-T01: each cause found and fixed with a test or a scripted repeat that shows it (a timing wait on a condition, not a longer timeout); 20 consecutive green CI runs of the windows and headless jobs. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-09: NERV#1327 merged on green CI (validate run 48229077530, merge edb06fee): condition waits for Instrumentality idle mode and the headless TLS test; the S² ask has the Windows budget. 2026-12-09: B-242-T01 implemented (Queue B, batch 4), 𖣂 NERV#1327. Causes: (1) instrumentality idle mode polled at most 5 s for the digest request (the Windows run had none yet: `0 !== 1`); it now waits until the run's durable status leaves pending, then asserts it completed. A scripted repeat with the fixture model answering 6 s late fails the old test with the same `0 !== 1` and passes the new one. (2) The headless native TLS test gave `serve` a fixed 5 s to print anything; it now waits for serve's ready line (printed after the native listener is up) or its exit, within the test's own timeout (60 s; two serve starts). With a 6 s start-up delay preloaded into every Node process, the old test fails with `Startup timeout` and the new one passes in 20 s. (3) The model test's S² ask has no fixed wait: it starts two Runtimes and waits on each step, and a loaded Windows runner took over 15 s (the file ran 19.5 s there). Assumption, cheap to undo: Windows gets the 45 s budget the other two-Runtime tests already have (instrumentality F-003, telegram); this is the one place the change is a longer timeout, because nothing in the test waits on a fixed time. Next: 20 consecutive green windows and headless CI runs. 2026-12-06: recorded from NERV#1171's CI (queue 1 batch 11). Related: [B-219](../work/records/B-242.md#b-219) (the coverage and contrast flakes). Next: B-242-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Runs [47631899524](https://github.com/voidbrain/nerv/actions/runs/47631899524), [47637873914](https://github.com/voidbrain/nerv/actions/runs/47637873914), [47641441088](https://github.com/voidbrain/nerv/actions/runs/47641441088); [#1176](https://github.com/voidbrain/nerv/pull/1176); [#1327](https://github.com/voidbrain/nerv/pull/1327) |
+| Opened | 2026-12-06 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
 
 </details>
 
