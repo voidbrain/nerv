@@ -77,7 +77,8 @@ export interface Forecast {
   last: number | null;
 }
 
-const hoursOf = (n: WorkGraphNode): number | null =>
+/** A step's hours left: the owner's for an owner step, else the agent's. */
+export const stepHours = (n: WorkGraphNode): number | null =>
   isOwnersStep(n) ? (n.ownerHours ?? n.remainingHours) : (n.remainingHours ?? n.agentHours);
 const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 
@@ -182,7 +183,7 @@ function schedule(
         atLeast ||= d.atLeast;
       }
     }
-    const hours = hoursOf(n);
+    const hours = stepHours(n);
     const unknown = hours === null || n.estimateMissing;
     if (isOwnersStep(n)) {
       const minutes = Math.max(1, Math.round((hours ?? 0) * 60));
@@ -262,7 +263,7 @@ export function forecast(
     if (l.session !== undefined) {
       const s = sessions.get(l.session) ?? { day: isoDay(l.session), items: [], minutes: 0, confirmed: true };
       s.items.push(n.id);
-      s.minutes += Math.max(1, Math.round((hoursOf(n) ?? 0) * 60));
+      s.minutes += Math.max(1, Math.round((stepHours(n) ?? 0) * 60));
       s.confirmed &&= !!settings.confirmed?.[n.id];
       sessions.set(l.session, s);
     }
@@ -279,6 +280,37 @@ export function forecast(
     nights: [...nights.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n),
     last: items.length ? Math.max(...items.map((i) => i.endHigh)) : null,
   };
+}
+
+/** F-164-T37: the forecast day (YYYY-MM-DD) each open step can start, from the same forecast as the Timeline. */
+export function startDays(
+  nodes: readonly WorkGraphNode[],
+  settings: ForecastSettings,
+  speed: Speed,
+  now: number,
+): Map<string, string> {
+  return new Map(forecast(nodes, settings, speed, now).items.map((i) => [i.id, isoDay(i.start)]));
+}
+
+/** F-170-T17: the forecast's settings: one queue at the measured speed (or the stated assumption), then what is saved. */
+export function forecastSettings(speed: Speed, saved: Partial<ForecastSettings>): ForecastSettings {
+  return { queues: 1, hoursPerDay: speed.hoursPerDay ?? ASSUMED_HOURS_PER_DAY, ...saved };
+}
+
+/** F-170-T17: an owner's step's session: its day, and whether the owner kept it (otherwise the forecast proposes it). */
+export interface OwnerSession {
+  day: string;
+  kept: boolean;
+}
+
+/** F-170-T17: the one list Your turn and the calendar read: each owner's step with its session, by step id. */
+export function ownerSessions(
+  f: Forecast,
+  confirmed: Readonly<Record<string, string>> = {},
+): Map<string, OwnerSession> {
+  const out = new Map<string, OwnerSession>();
+  for (const s of f.sessions) for (const id of s.items) out.set(id, { day: s.day, kept: !!confirmed[id] });
+  return out;
 }
 
 /** A local calendar day as YYYY-MM-DD (the Gantt's day cells). */

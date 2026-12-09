@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import {
   BxCalendar,
   BxGantt,
@@ -8,21 +8,22 @@ import {
   type GanttItem,
   type GanttZoom,
 } from '@voidbrain/bricks/components';
-import { ASSUMED_HOURS_PER_DAY, forecast, isoDay, measuredSpeed, type ForecastSettings } from '../../src/forecast.ts';
-import type { WorkGraphNode } from '../../src/live-index.ts';
+import {
+  ASSUMED_HOURS_PER_DAY,
+  forecast,
+  forecastSettings,
+  isoDay,
+  measuredSpeed,
+  ownerSessions,
+  type ForecastSettings,
+} from '../../src/forecast.ts';
+import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
+import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
-
-const KEY = 'nerv.workshop.forecast';
-
-function saved(): Partial<ForecastSettings> {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ForecastSettings>;
-    return v && typeof v === 'object' ? v : {};
-  } catch {
-    return {};
-  }
-}
 
 /**
  * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
@@ -32,7 +33,7 @@ function saved(): Partial<ForecastSettings> {
  */
 @Component({
   selector: 'nerv-timeline',
-  imports: [BxGantt, BxCalendar],
+  imports: [BxGantt, BxCalendar, BxDataTable],
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar">
@@ -118,6 +119,32 @@ function saved(): Partial<ForecastSettings> {
           <li class="meta">{{ t().tlAllScheduled }}</li>
         }
       </ul>
+      </details>
+      <details class="tl-sec" data-testid="tl-sec-baseline" open>
+        <summary class="tl-h">{{ t().tlPva }}</summary>
+        <p class="tl-bar">
+          <button type="button" class="btn" data-testid="tl-save-baseline" (click)="saveBaseline()">
+            {{ t().tlSaveBaseline }}
+          </button>
+          @if (baselines().length) {
+            <label
+              >{{ t().tlBaseline }}
+              <select data-testid="tl-baseline" [value]="'' + (chosen() ?? '')" (change)="choose($event)">
+                @for (b of baselines(); track b.id) {
+                  <option [value]="'' + b.id">{{ baselineName(b) }}</option>
+                }
+              </select></label
+            >
+          }
+          <span class="meta" role="status" data-testid="tl-baseline-note">{{ baselineNote() }}</span>
+        </p>
+        @if (pva(); as p) {
+          <bx-data-table data-testid="tl-pva-goal" [label]="t().tlPvaByGoal" [columns]="groupColumns(t().tlPvaGoal)" [rows]="groupRows(p.byGoal, true)" />
+          <bx-data-table data-testid="tl-pva-repo" [label]="t().tlPvaByRepo" [columns]="groupColumns(t().tlPvaRepo)" [rows]="groupRows(p.byRepo, false)" />
+          <bx-data-table data-testid="tl-pva-steps" [label]="t().tlPvaBySteps" [columns]="stepColumns()" [rows]="stepRows()" />
+        } @else if (!baselines().length) {
+          <p class="meta">{{ t().tlNoBaseline }}</p>
+        }
       </details>
       <p class="meta small">{{ t().tlLegend }}</p>
     </div>
@@ -214,6 +241,18 @@ function saved(): Partial<ForecastSettings> {
     .btn:focus-visible {
       border-color: var(--accent);
     }
+    /* Plan versus actual on the workspace tokens, as the Summary's tables. */
+    bx-data-table {
+      display: block;
+      position: relative;
+      margin-bottom: 8px;
+      --bx-data-table-bg: var(--panel2);
+      --bx-data-table-fg: var(--text);
+      --bx-data-table-border: var(--border);
+      --bx-data-table-header-fg: var(--muted);
+      --bx-data-table-sort: var(--accent);
+      --bx-data-table-padding: 4px 8px;
+    }
   `,
 })
 export class TimelineView {
@@ -221,19 +260,17 @@ export class TimelineView {
   readonly nodes = input.required<readonly WorkGraphNode[]>();
   /** Every node of the graph: the speed is measured on all of them. */
   readonly allNodes = input.required<readonly WorkGraphNode[]>();
+  /** F-170-T04: the graph's goal, so a baseline and plan versus actual can group by it. */
+  readonly goal = input<WorkGraphGoal | null>(null);
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly zoom = signal<GanttZoom>('month');
   private readonly now = Date.now();
 
   protected readonly speed = computed(() => measuredSpeed(this.allNodes(), this.now));
-  /** The measured default: today's measured hours per day split over one queue, or the stated assumption. */
-  private readonly defaults = computed<ForecastSettings>(() => ({
-    queues: 1,
-    hoursPerDay: this.speed().hoursPerDay ?? ASSUMED_HOURS_PER_DAY,
-  }));
-  private readonly stored = signal(saved());
-  protected readonly settings = computed<ForecastSettings>(() => ({ ...this.defaults(), ...this.stored() }));
+  /** F-170-T17: the saved settings, shared with Your turn. */
+  private readonly store = inject(ForecastStore);
+  protected readonly settings = computed(() => forecastSettings(this.speed(), this.store.saved()));
   private readonly edits = signal<Partial<ForecastSettings>>({});
   /** The settings with the unsaved what-if edits. */
   protected readonly draft = computed<ForecastSettings>(() => ({ ...this.settings(), ...this.edits() }));
@@ -306,16 +343,15 @@ export class TimelineView {
       model: this.draft().night?.model ?? '',
     })),
   );
-  /** The owner's steps with no session the owner chose: the forecast only proposes one. */
+  /** The owner's steps with no session the owner kept: the forecast only proposes one (F-170-T17: Your turn's list). */
   protected readonly unscheduled = computed(() => {
-    const confirmed = this.settings().confirmed ?? {};
-    const day = new Map(this.shownForecast().sessions.flatMap((s) => s.items.map((id) => [id, s.day] as const)));
+    const sessions = ownerSessions(this.shownForecast(), this.settings().confirmed);
     return this.shownForecast()
-      .items.filter((i) => i.lane === 'owner' && !confirmed[i.id])
+      .items.filter((i) => i.lane === 'owner' && !sessions.get(i.id)?.kept)
       .map((i) => ({
         id: i.id,
         title: i.title,
-        day: day.get(i.id) ?? isoDay(i.start),
+        day: sessions.get(i.id)?.day ?? isoDay(i.start),
         minutes: Math.max(1, Math.round((i.end - i.start) / 60_000)),
       }));
   });
@@ -333,9 +369,7 @@ export class TimelineView {
   }
 
   protected confirm(ids: readonly string[], day: string): void {
-    const confirmed = { ...(this.stored().confirmed ?? {}) };
-    for (const id of ids) confirmed[id] = day;
-    this.keep({ ...this.stored(), confirmed });
+    this.store.confirm(ids, day);
   }
 
   protected toggleNight(e: Event): void {
@@ -361,26 +395,136 @@ export class TimelineView {
     this.edits.set(next);
   }
 
-  private keep(next: Partial<ForecastSettings>): void {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* a private window keeps it for this page only */
-    }
-    this.stored.set(next);
-  }
-
   protected set(key: 'queues' | 'hoursPerDay', e: Event): void {
     const v = Number((e.target as HTMLInputElement | HTMLSelectElement).value);
     if (Number.isFinite(v) && v > 0) this.edit({ [key]: v });
   }
 
   protected save(): void {
-    this.keep({ ...this.stored(), ...this.edits() });
+    this.store.keep({ ...this.store.saved(), ...this.edits() });
     this.edits.set({});
   }
 
   protected reset(): void {
     this.edits.set({});
+  }
+
+  /** F-170-T04: the saved baselines, newest first, the chosen one (the newest by default) and its comparison. */
+  private readonly session = inject(Session);
+  protected readonly baselines = signal<BaselineSummary[]>([]);
+  protected readonly chosen = signal<number | null>(null);
+  private readonly baseline = signal<Baseline | null>(null);
+  protected readonly baselineNote = signal('');
+  protected readonly pva = computed(() => {
+    const b = this.baseline();
+    return b ? planVersusActual(b, this.allNodes()) : null;
+  });
+
+  constructor() {
+    effect(() => {
+      this.store.baselinesSaved();
+      void this.readBaselines();
+    });
+  }
+
+  private async readBaselines(): Promise<void> {
+    try {
+      const r = (await this.session.request('live-index/baselines')) as { baselines: BaselineSummary[] };
+      this.baselines.set(r.baselines);
+      const keep = r.baselines.some((b) => b.id === this.chosen());
+      await this.readBaseline(keep ? this.chosen() : (r.baselines[0]?.id ?? null));
+    } catch {
+      this.baselineNote.set(this.t().tlBaselineUnread);
+    }
+  }
+
+  private async readBaseline(id: number | null): Promise<void> {
+    this.chosen.set(id);
+    if (id === null) return this.baseline.set(null);
+    const r = (await this.session.request(`live-index/baselines?id=${id}`)) as { baseline: Baseline | null };
+    if (this.chosen() === id) this.baseline.set(r.baseline);
+  }
+
+  protected choose(e: Event): void {
+    void this.readBaseline(Number((e.target as HTMLSelectElement).value)).catch(() =>
+      this.baselineNote.set(this.t().tlBaselineUnread),
+    );
+  }
+
+  protected async saveBaseline(): Promise<void> {
+    this.baselineNote.set('');
+    try {
+      this.chosen.set(null);
+      await this.store.saveBaseline(this.allNodes(), this.goal(), 'manual');
+      this.baselineNote.set(this.t().tlBaselineSaved);
+    } catch {
+      this.baselineNote.set(this.t().tlBaselineFailed);
+    }
+  }
+
+  protected baselineName(b: BaselineSummary): string {
+    const when = formatDate(b.saved, this.lang.lang() === 'it' ? 'it' : 'en');
+    return `${when.short} ${when.time} · ${b.reason === 'reorder' ? this.t().tlBaselineReorder : this.t().tlBaselineManual}`;
+  }
+
+  protected groupColumns(first: string): TableColumn[] {
+    const t = this.t();
+    return [
+      { id: 'key', label: first },
+      { id: 'steps', label: t.tlPvaSteps },
+      { id: 'landed', label: t.tlPvaLanded },
+      { id: 'late', label: t.tlPvaLate },
+      { id: 'worst', label: t.tlPvaWorst },
+      { id: 'planned', label: t.tlPvaPlannedH },
+      { id: 'actual', label: t.tlPvaActualH },
+    ];
+  }
+
+  protected groupRows(groups: readonly GroupDrift[], goal: boolean): TableRow[] {
+    return groups.map((g) => ({
+      id: g.key || '-',
+      cells: {
+        key: g.key || (goal ? this.t().tlPvaOutside : '–'),
+        steps: String(g.steps),
+        landed: String(g.landed),
+        late: String(g.late),
+        worst: this.drift(g.worstDays),
+        planned: String(Math.round(g.plannedHours * 10) / 10),
+        actual: String(Math.round(g.actualHours * 10) / 10),
+      },
+    }));
+  }
+
+  protected readonly stepColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'id', label: t.tlPvaStep },
+      { id: 'planned', label: t.tlPvaPlanned },
+      { id: 'actual', label: t.tlPvaActual },
+      { id: 'drift', label: t.tlPvaDrift },
+      { id: 'plannedH', label: t.tlPvaPlannedH },
+      { id: 'actualH', label: t.tlPvaActualH },
+    ];
+  });
+
+  protected readonly stepRows = computed((): TableRow[] =>
+    (this.pva()?.steps ?? []).map((s) => ({
+      id: s.id,
+      cells: {
+        id: s.id,
+        planned: this.dayText(s.planned),
+        actual: s.actual ? this.dayText(s.actual) : this.t().tlPvaNotYet,
+        drift: this.drift(s.driftDays),
+        plannedH: s.plannedHours === null ? '–' : String(s.plannedHours),
+        actualH: s.actualHours === null ? '–' : String(s.actualHours),
+      },
+    })),
+  );
+
+  /** Days late or early in words, never a colour alone. */
+  private drift(days: number | null): string {
+    const t = this.t();
+    if (days === null) return '–';
+    return days > 0 ? `${days} ${t.tlPvaLateDays}` : days < 0 ? `${-days} ${t.tlPvaEarlyDays}` : t.tlPvaOnTime;
   }
 }

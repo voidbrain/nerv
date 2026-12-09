@@ -694,6 +694,22 @@ export function makeServer(
         if (req.method === 'GET') reply(200, { decisions: decisions.list() });
         else if (req.method === 'PUT') reply(200, { decision: decisions.decline(await body(req, 4000)) });
         else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/baselines') {
+        // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
+        if (!store.baselines) {
+          reply(404, { error: 'Baselines unavailable.' });
+          return;
+        }
+        const baselines = store.baselines();
+        const id = url.searchParams.get('id');
+        if ([...url.searchParams.keys()].some((k) => k !== 'id')) throw new Error('Unknown baselines query.');
+        if (req.method === 'GET' && id !== null) {
+          if (!/^\d{1,9}$/.test(id)) throw new Error('id names a baseline.');
+          reply(200, { baseline: baselines.get(Number(id)) });
+        } else if (req.method === 'GET') reply(200, { baselines: baselines.list() });
+        else if (req.method === 'POST' && id === null)
+          reply(200, { baseline: baselines.save(await body(req, 400000)) });
+        else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');

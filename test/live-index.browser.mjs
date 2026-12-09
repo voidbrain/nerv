@@ -19,6 +19,11 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
+// At phone width the Your turn list scrolls inside its view and axe cannot place the session day's background there
+// ("partially obscured"); the same text is measured at every desktop width and theme above.
+const AXE_PHONE = axeRun('nerv-live-index-card', {
+  '[data-testid="wg-turn-session"] time': 'measured at desktop widths',
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
@@ -186,7 +191,7 @@ test(
           true,
           'no horizontal scroll at 320 px',
         );
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe at phone width');
+        assert.deepEqual(await evaluate(AXE_PHONE), NO_FINDINGS, 'axe at phone width');
 
         // The index stops: Refresh says it is not running and shows no list, never "nothing waits".
         await new Promise((done) => {

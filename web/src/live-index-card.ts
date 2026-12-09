@@ -72,6 +72,7 @@ import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import { areaHereCounts, doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
+import { ForecastStore } from './forecast-store.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -306,6 +307,7 @@ function readSideHidden(): boolean {
                 [found]="foundRefs()"
                 [query]="searchFound()?.query ?? ''"
                 [running]="runningSteps()"
+                [jobs]="codingJobs()"
                 [fill]="true"
                 [todo]="tab() === 'todo'"
                 [areaList]="areaList()"
@@ -816,6 +818,8 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
   protected readonly runningSteps = signal<string[]>([]);
+  /** F-164-T05: the coding jobs, for the Workshop's "being worked on" markers. */
+  protected readonly codingJobs = signal<CodingJobSummary[]>([]);
   /** F-164-T31: the agent runway per project, read when the Workshop opens. */
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
@@ -1155,6 +1159,7 @@ export class LiveIndexCard implements OnInit {
 
   /** F-166-T02: the Summary tab's project health, read when the tab opens and on Refresh. */
   protected readonly healthView = signal<LiveIndexHealthView | null>(null);
+  private readonly forecastStore = inject(ForecastStore);
   protected readonly graphNodes = computed(() => {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.nodes : [];
@@ -1223,6 +1228,7 @@ export class LiveIndexCard implements OnInit {
     try {
       const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
       this.runningSteps.set([...runningStepIds(r.jobs)]);
+      this.codingJobs.set(r.jobs);
     } catch {
       /* No job list: nothing shows In progress. */
     }
@@ -1495,6 +1501,10 @@ export class LiveIndexCard implements OnInit {
     this.orderBaseline.set(refs);
     this.saveState.set('done');
     void this.clearDraft();
+    // F-170-T04 (owner decision 3, 2026-12-07): each committed reorder saves the forecast as a baseline.
+    const g = this.graphView();
+    if (g?.state === 'ready')
+      void this.forecastStore.saveBaseline(g.graph.nodes, g.graph.goal, 'reorder').catch(() => undefined);
   }
 
   private startPolling(): void {
