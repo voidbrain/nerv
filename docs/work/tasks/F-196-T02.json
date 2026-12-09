@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-196-T02",
+  "parent": "F-196",
+  "title": "The page says it shows an older index and turns changes off until it is back",
+  "goal": "The page says it shows an older index and turns changes off until it is back",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09: \"can still see? but not execute/change?\": every view stays, one line on top names the index time, its age and the reason, and says it retries; while stale every change control is disabled with that reason (never queued, since the order may have moved); a good read clears it at once",
+    "Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [
+    "F-196-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1385,
+      "note": "recorded"
+    }
+  ]
+}

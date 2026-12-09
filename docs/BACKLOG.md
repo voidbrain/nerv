@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 12 | 2 | 47 | 16 |
+| **This week** | 13 | 2 | 47 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 93 | 124 |
+| **Open** | 94 | 124 |
 | **Require Human 🧑** | 29 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 771.5 h agent + 26.25 h owner across 608 open steps of 93 features and 120 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 775 h agent + 26.25 h owner across 610 open steps of 94 features and 120 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4122,6 +4122,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-190-T01: [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="f-196"></a>[✨ F-196](#top)
+
+**The Workshop keeps showing the last good index when the Coordinator cannot be reached, read only and saying so**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-196-T01 — Serve the last good index answer, marked stale, when a read fails (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "workshop going down for problems reaching mcp is quite tedious. some fixes will help, but what about caching (and telling so) so if sync fails ... can still see? but not execute/change? other?". Today every /api/live-index read that fails (MCP server not connected, B-285; a slow or restarting Coordinator) replaces its view with 'The index could not be read', so one hiccup blanks the Workshop, the Summary and the Timeline. B-285 (#1375) stops the shared connection from breaking; nothing keeps the last good answer. |
+| **Reproduce** | Stop or restart the Coordinator, then open the Workshop: each card says the index could not be read. |
+| **Check** | F-196-T01: the service keeps the last good answer of each read route (graph, views, areas, records, record, gaps, health, merged, runway, search, doc) in NERV's SQLite with the indexed commit and when it was read; a failed read answers that copy marked stale with the reason and its age, retries in the background (30 s, then up to 5 min) and the next good read replaces it; a failing test first. F-196-T02: the page keeps every view and shows one line on top: 'Showing the index as of 18:42 (12 min ago): the Coordinator cannot be reached (reason). Retrying.'; while stale, every change (reorder, positions, notes, review marks, gap decisions, new records, forecast settings stays local) is disabled with that reason, never queued; Italian and English; axe; a browser test |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-196-t01"></a>F-196-T01 — Serve the last good index answer, marked stale, when a read fails | — | 0 h | 2 h | Planned | — | [F-196-T02](#f-196-t02) | [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded |
+| 🟡 Medium | <a id="f-196-t02"></a>F-196-T02 — The page says it shows an older index and turns changes off until it is back | — | 0 h | 1.5 h | Planned | [F-196-T01](#f-196-t01) | — | [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3.5 h | 0 of 2 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-196.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-196-T01: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded · F-196-T02: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
