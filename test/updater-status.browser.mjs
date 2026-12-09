@@ -1,3 +1,4 @@
+// @ts-check
 // B-123 (owner 2026-11-24): after Update now the dashboard showed only "Manual update started · fd0f2a0" and never
 // the updater's refusal. End to end in Chrome against the real service (makeServer) and the production build (run
 // `npm run build` first): Update now -> the outside updater (a double) writes its result -> GET /api/update/status ->
@@ -24,10 +25,16 @@ test(
     const root = mkdtempSync(join(tmpdir(), 'nerv-b123-web-'));
     const home = mkdtempSync(join(tmpdir(), 'nerv-b123-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
-    const store = new Store(':memory:');
     // The adapters the dashboard's poll reads, as test/angular.browser.mjs sets them.
+    const store = /** @type {Store & Pick<import('../src/runtime-api.ts').StoreApi, 'modelUsage' | 'lilith'>} */ (
+      new Store(':memory:')
+    );
     store.modelUsage = async (before, limit) => store.usage.page(before, limit);
-    store.lilith = { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() };
+    // Only the two reads the poll makes; the dashboard never edits memory here.
+    store.lilith = /** @type {import('../src/runtime-api.ts').StoreApi['lilith']} */ ({
+      list: async () => store.memory.list(),
+      episodes: async () => store.memory.episodes(),
+    });
     const token = 'u'.repeat(32);
     const handed = [];
     const server = makeServer(store, token, {
@@ -37,7 +44,7 @@ test(
       updaterHome: home,
       updateCheck: async ({ channel }) => ({
         version: 1,
-        channel,
+        channel: /** @type {'main'} */ (channel),
         installedRevision: A,
         runningRevision: A,
         availableRevision: B,

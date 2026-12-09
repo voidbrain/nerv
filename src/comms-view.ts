@@ -1,0 +1,133 @@
+/**
+ * F-130-T08: the Comms chat of the workspace, ported from the old dashboard's live.js (window.chat, the slash-command
+ * menu and New conversation) so both send the same request and show the same answers. Plain TypeScript, no framework:
+ * the component only draws what these functions return. Italian and English.
+ */
+export type CommsLanguage = 'en' | 'it';
+export type CommsWho = 'you' | 'misato' | 'maya';
+export type CommsTone = 'ok' | 'warn' | 'danger' | 'none';
+
+export interface CommsLine {
+  who: CommsWho;
+  text: string;
+  tone: CommsTone;
+}
+
+/** A slash command as the composer offers it (bricks `ComposerCommand`). */
+export interface CommsCommand {
+  name: string;
+  usage: string;
+  summary: string;
+  hasArgs: boolean;
+}
+
+const WORDS = {
+  en: {
+    checking: 'Checking command…',
+    planning: 'Misato is planning',
+    noCommand: 'No command result',
+    couldNotFinish: 'Could not finish:',
+    noReply: 'no reply',
+    answeredBy: 'answered by',
+    decideOn: "decide its card in Misato's apartment or on",
+    dashboard: "'s dashboard",
+    waiting: (n: number) => `${n} card(s) wait for you in Misato's apartment.`,
+    failed: 'Misato could not answer:',
+    fresh: 'New conversation: Misato no longer sees the earlier messages.',
+  },
+  it: {
+    checking: 'Controllo il comando…',
+    planning: 'Misato sta pianificando',
+    noCommand: 'Nessun risultato del comando',
+    couldNotFinish: 'Non è riuscita a finire:',
+    noReply: 'nessuna risposta',
+    answeredBy: 'ha risposto',
+    decideOn: "decidi la sua scheda nell'appartamento di Misato o sulla dashboard di",
+    dashboard: '',
+    waiting: (n: number) => `${n} scheda/e ti aspettano nell'appartamento di Misato.`,
+    failed: 'Misato non ha potuto rispondere:',
+    fresh: 'Nuova conversazione: Misato non vede più i messaggi precedenti.',
+  },
+} as const;
+
+/** The speaker's name as the trace shows it. */
+export function speaker(who: CommsWho, language: CommsLanguage): string {
+  if (who === 'you') return language === 'it' ? 'Tu' : 'You';
+  return who === 'misato' ? 'Misato' : 'Maya';
+}
+
+/** GET /api/commands as composer commands in the page's language; anything malformed is left out. */
+export function composerCommands(body: unknown, language: CommsLanguage): CommsCommand[] {
+  const list = (body as { commands?: unknown } | null)?.commands;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((c: Record<string, unknown>) =>
+    c && typeof c.name === 'string' && typeof c.usage === 'string'
+      ? [
+          {
+            name: c.name,
+            usage: c.usage,
+            summary: String((language === 'it' ? c.summaryIt : c.summaryEn) ?? c.summaryEn ?? ''),
+            hasArgs: c.usage.trim().includes(' '),
+          },
+        ]
+      : [],
+  );
+}
+
+/** A slash command (or "ask … /status") goes to Maya; anything else is a request Misato plans. */
+export function isCommand(text: string): boolean {
+  return /^\/|^ask .*\/status[.!?]?$/i.test(text.trim());
+}
+
+/** What the trace says the moment a message is sent, before the answer. */
+export function pendingLine(text: string, language: CommsLanguage): CommsLine {
+  const w = WORDS[language];
+  return { who: 'misato', text: isCommand(text) ? w.checking : w.planning, tone: 'none' };
+}
+
+/** The answer of POST /api/chat as trace lines, as live.js shows them. */
+export function replyLines(reply: unknown, language: CommsLanguage): CommsLine[] {
+  const w = WORDS[language];
+  const r = (reply ?? {}) as {
+    command?: boolean;
+    reply?: string;
+    error?: string;
+    base?: { name?: string };
+    waiting?: unknown[];
+  };
+  const waiting = Array.isArray(r.waiting) ? r.waiting.length : 0;
+  if (r.command) return [{ who: 'maya', text: r.reply || r.error || w.noCommand, tone: r.error ? 'danger' : 'ok' }];
+  if (r.base) {
+    const base = r.base.name ?? '';
+    const head = r.reply || `${w.couldNotFinish} ${r.error || w.noReply}`;
+    const decide = waiting ? `; ${w.decideOn} ${base}${w.dashboard}` : '';
+    return [{ who: 'misato', text: `${head} · ${w.answeredBy} ${base}${decide}`, tone: r.reply ? 'ok' : 'danger' }];
+  }
+  const lines: CommsLine[] = [];
+  if (r.reply) lines.push({ who: 'misato', text: r.reply, tone: 'ok' });
+  else if (r.error) lines.push({ who: 'misato', text: `${w.couldNotFinish} ${r.error}`, tone: 'danger' });
+  if (waiting) lines.push({ who: 'misato', text: w.waiting(waiting), tone: 'warn' });
+  return lines;
+}
+
+/** The request failed before an answer (the service was not reached or refused it). */
+export function failureLine(message: string, language: CommsLanguage): CommsLine {
+  return { who: 'misato', text: `${WORDS[language].failed} ${message}`, tone: 'danger' };
+}
+
+/** New conversation (B-175): Maya says that Misato starts clean. */
+export function freshLine(language: CommsLanguage): CommsLine {
+  return { who: 'maya', text: WORDS[language].fresh, tone: 'ok' };
+}
+
+const SAVED = /^dashboard:[a-z0-9]{1,30}$/;
+
+/** The conversation kept for this tab, or the default dashboard one. */
+export function savedConversation(value: string | null): string {
+  return value && SAVED.test(value) ? value : 'dashboard';
+}
+
+/** A fresh conversation id from random bytes, as live.js makes it. */
+export function newConversationId(bytes: Uint8Array): string {
+  return 'dashboard:' + Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('');
+}

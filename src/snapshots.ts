@@ -11,6 +11,8 @@ import {
   renameSync,
   rmSync,
   statSync,
+  statfsSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { briefDue } from './brief.ts';
@@ -24,6 +26,8 @@ import { copyDates, encryptBackup, writeCopy, COPY_KEEP, type BackupConfig } fro
  */
 export const SNAPSHOT_AT = '03:30';
 export const SNAPSHOT_KEEP = 7;
+/** B-162-T03: below this much free space on the data home's disk the snapshot waits and the owner is told. */
+export const LOW_DISK_BYTES = 1024 ** 3;
 const NAME = /^nerv-(\d{4}-\d{2}-\d{2})\.sqlite$/;
 
 export const snapshotDir = (home: string) => join(home, 'snapshots');
@@ -112,9 +116,16 @@ export function startSnapshots(
   backup: () => BackupConfig | undefined = () => undefined,
   send?: SendCopy,
   now: () => Date = () => new Date(),
+  notify: (message: string) => void = () => {},
+  freeBytes: (path: string) => number = (path) => {
+    const fs = statfsSync(path);
+    return fs.bavail * fs.bsize;
+  },
 ): () => Promise<void> {
   const dir = snapshotDir(home);
+  const failures = failureTracker(join(home, 'backup-failures.json'), notify);
   let attempted: string | undefined,
+    low = false,
     busy = false,
     stopped = false,
     running: Promise<void> = Promise.resolve();
@@ -125,19 +136,32 @@ export function startSnapshots(
     if (busy || stopped) return;
     busy = true;
     try {
+      // B-162-T03: below LOW_DISK_BYTES free the snapshot waits (checked each minute) and the owner hears it once per
+      // episode, and once more when the space is back, before SQLite itself runs out of room.
+      const lowNow = freeBytes(home) < LOW_DISK_BYTES;
+      if (lowNow !== low) {
+        low = lowNow;
+        const line = low
+          ? "The disk holding NERV's data is nearly full (under 1 GB free): the nightly snapshot waits until space is freed."
+          : "The disk holding NERV's data has room again: the nightly snapshot runs.";
+        log(line);
+        notify(line);
+      }
       const zone = timeZone(),
         date = snapshotDue(now(), zone, snapshotDates(dir)[0]);
-      if (date && attempted !== date) {
+      if (date && attempted !== date && !low) {
         attempted = date;
         try {
           await takeSnapshot(database(), dir, date);
+          failures.succeeded('snapshot', 'The nightly snapshot');
         } catch (e) {
           log(`Nightly snapshot for ${date} failed (${reason(e)}); next attempt tomorrow.`);
+          failures.failed('snapshot', date, 'The nightly snapshot', reason(e));
         }
       }
       if (stopped) return;
       const config = backup();
-      copyOffHost(dir, config, copied, reported, log);
+      copyOffHost(dir, config, copied, reported, log, failures);
       if (send && !stopped) await sendToPeers(dir, config, send, copied, reported, retryAt, log, everyMs);
     } finally {
       busy = false;
@@ -163,6 +187,7 @@ function copyOffHost(
   copied: Map<string, string>,
   reported: Map<string, string>,
   log: (line: string) => void,
+  failures: ReturnType<typeof failureTracker>,
 ) {
   const newest = snapshotDates(dir)[0];
   if (!config?.publicKey || !newest) return;
@@ -172,11 +197,18 @@ function copyOffHost(
     try {
       writeCopy(join(dir, `nerv-${newest}.sqlite`), newest, target, publicKey, config.keep ?? COPY_KEEP);
       copied.set(target, newest);
+      failures.succeeded(`copy-${i + 1}`, `Off-host copy ${i + 1}`);
     } catch (e) {
       const unavailable = !!e && typeof e === 'object' && 'code' in e && e.code === 'ENOENT';
       if (!unavailable) copied.set(target, newest);
       if (reported.get(target) === newest) return;
       reported.set(target, newest);
+      failures.failed(
+        `copy-${i + 1}`,
+        newest,
+        `Off-host copy ${i + 1}`,
+        unavailable ? 'its folder is not available' : reason(e),
+      );
       log(
         unavailable
           ? `Off-host copy ${i + 1} for ${newest} waits: its folder is not available (disk not connected?).`
@@ -184,6 +216,40 @@ function copyOffHost(
       );
     }
   });
+}
+
+/**
+ * B-161-T02: failed nights in a row per class (the snapshot, each off-host copy), kept in the data home so a restart
+ * between two failed nights still counts two. The second failed night tells the owner once, with the reason only; the
+ * next success after that tells them it works again. One failure only logs.
+ */
+function failureTracker(file: string, notify: (message: string) => void) {
+  type Failures = Record<string, { date: string; nights: number }>;
+  const read = (): Failures => {
+    try {
+      return JSON.parse(readFileSync(file, 'utf8')) as Failures;
+    } catch {
+      return {}; // no failure yet
+    }
+  };
+  const write = (all: Failures) => writeFileSync(file, JSON.stringify(all), { mode: 0o600 });
+  return {
+    failed(kind: string, date: string, label: string, why: string) {
+      const all = read();
+      if (all[kind]?.date === date) return; // the same night again (a restart): counted once
+      const nights = (all[kind]?.nights ?? 0) + 1;
+      write({ ...all, [kind]: { date, nights } });
+      if (nights === 2) notify(`${label} failed two nights in a row (${why}); NERV tries again tomorrow.`);
+    },
+    succeeded(kind: string, label: string) {
+      const all = read();
+      const was = all[kind];
+      if (!was) return;
+      delete all[kind];
+      write(all);
+      if (was.nights >= 2) notify(`${label} works again.`);
+    },
+  };
 }
 
 /** Sends one encrypted copy to an enrolled peer over the Kaji line; rejects with code EREFUSED or EUNREACHABLE. */

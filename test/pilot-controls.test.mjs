@@ -1,7 +1,16 @@
+// @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
+/** @typedef {HTMLInputElement & HTMLSelectElement} Control */
+/**
+ * The first match, typed as the form control the test reads (a missing match stays null, as asserted).
+ * @param {{ querySelector(selector: string): unknown }} root @param {string} selector
+ */
+const $ = (root, selector) => /** @type {Control} */ (root.querySelector(selector));
+/** @param {{ getElementById(id: string): unknown }} doc @param {string} id */
+const byId = (doc, id) => /** @type {Control} */ (doc.getElementById(id));
 const source = readFileSync('web/public/dashboard/live.js', 'utf8');
 test('each pilot card owns an independent labelled model selector, drafts survive redraws and missing models stay explicit', () => {
   const { document } = parseHTML('<html><body><div id="melons"></div></body></html>');
@@ -43,41 +52,40 @@ test('each pilot card owns an independent labelled model selector, drafts surviv
   render();
   assert.equal(document.querySelectorAll('.card').length, 3);
   assert.equal(document.querySelectorAll('.card form').length, 3);
-  const selected = (id) =>
-    document
-      .getElementById('pilot-model-' + id)
-      .querySelector('option[selected]')
-      .getAttribute('value');
+  const selected = (/** @type {string} */ id) =>
+    $(byId(document, 'pilot-model-' + id), 'option[selected]').getAttribute('value');
   assert.equal(selected('generic'), 'first');
   assert.equal(selected('printer'), 'first');
   assert.equal(selected('artist'), 'second');
   assert.ok(
-    [...document.querySelectorAll('.pilot-model-form button')].every((b) => b.disabled),
+    [...document.querySelectorAll('.pilot-model-form button')].every(
+      (b) => /** @type {HTMLButtonElement} */ (b).disabled,
+    ),
     'unchanged cards cannot apply',
   );
-  assert.equal(document.querySelector('label[for="pilot-model-generic"]').textContent, 'Model');
-  assert.equal(document.querySelector('label[for="pilot-model-printer"]').textContent, 'Model');
-  assert.equal(document.getElementById('pilot-model-printer').getAttribute('aria-label'), 'Model for Print Master');
+  assert.equal($(document, 'label[for="pilot-model-generic"]').textContent, 'Model');
+  assert.equal($(document, 'label[for="pilot-model-printer"]').textContent, 'Model');
+  assert.equal(byId(document, 'pilot-model-printer').getAttribute('aria-label'), 'Model for Print Master');
   drafts.set('printer', 'second');
   render();
   assert.equal(selected('printer'), 'second');
   assert.equal(selected('artist'), 'second');
-  assert.equal(document.querySelector('[data-pilot=printer] button').disabled, false);
-  assert.equal(document.querySelector('[data-pilot=artist] button').disabled, true);
+  assert.equal($(document, '[data-pilot=printer] button').disabled, false);
+  assert.equal($(document, '[data-pilot=artist] button').disabled, true);
   drafts.set('printer', 'first');
   render();
   assert.equal(
-    document.querySelector('[data-pilot=printer] button').disabled,
+    $(document, '[data-pilot=printer] button').disabled,
     true,
     'returning to the saved value disables Apply',
   );
   drafts.clear();
   roster[0].model = 'not installed';
   render();
-  assert.match(document.querySelector('#pilot-model-printer option[selected]').textContent, /unavailable locally/);
-  assert.ok(document.querySelector('#pilot-model-printer option[selected]').hasAttribute('disabled'));
+  assert.match($(document, '#pilot-model-printer option[selected]').textContent, /unavailable locally/);
+  assert.ok($(document, '#pilot-model-printer option[selected]').hasAttribute('disabled'));
   assert.equal(
-    document.querySelector('#pilot-model-printer option[value="off"]'),
+    $(document, '#pilot-model-printer option[value="off"]'),
     null,
     'only the generic fallback can be switched off',
   );
@@ -157,13 +165,13 @@ test('F-109-T03: specialist card exposes call name, second name, model and one A
     () => {},
   );
   render();
-  const form = document.querySelector('[data-pilot="printer"]');
+  const form = $(document, '[data-pilot="printer"]');
   assert.ok(form);
   assert.equal(document.querySelectorAll('[data-pilot="printer"] button[type="submit"]').length, 1);
-  const nameInput = document.getElementById('pilot-name-printer');
-  const secondInput = document.getElementById('pilot-second-printer');
-  const modelSelect = document.getElementById('pilot-model-printer');
-  const applyBtn = form.querySelector('button[type="submit"]');
+  const nameInput = byId(document, 'pilot-name-printer');
+  const secondInput = byId(document, 'pilot-second-printer');
+  const modelSelect = byId(document, 'pilot-model-printer');
+  const applyBtn = $(form, 'button[type="submit"]');
   assert.equal(nameInput.value, 'Unit Zero');
   assert.equal(secondInput.value, 'Aria Vance');
   assert.equal(applyBtn.disabled, true);
@@ -186,6 +194,6 @@ test('F-109-T03: specialist card exposes call name, second name, model and one A
       body: { name: 'Unit One', secondName: 'Kai Lin', model: 'second' },
     },
   ]);
-  assert.equal(document.getElementById('pilot-name-printer').value, 'Unit One');
-  assert.equal(document.getElementById('pilot-second-printer').value, 'Kai Lin');
+  assert.equal(byId(document, 'pilot-name-printer').value, 'Unit One');
+  assert.equal(byId(document, 'pilot-second-printer').value, 'Kai Lin');
 });

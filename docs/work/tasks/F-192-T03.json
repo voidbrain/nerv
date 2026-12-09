@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-192-T03",
+  "parent": "F-192",
+  "title": "Misato hands off to the coordinator and shows its reply in chat",
+  "goal": "Misato hands off to the coordinator and shows its reply in chat",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 (option 1): a chat request Misato cannot do (land PRs, fix a conflict, a plan or forecast question, record a follow-up) goes to the coordinator window with the owner's words; chat shows \"passed to the coordinator\" and then its reply; a request needing the owner comes back as a question in Your turn (F-173-T02); nothing runs without the approval cards; a join test across chat, the handoff and the window"
+  ],
+  "dependsOn": [
+    "F-192-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1362,
+      "note": "recorded"
+    }
+  ]
+}
