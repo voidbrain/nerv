@@ -173,10 +173,12 @@ test(
       pids = join(root, 'pids.json'),
       output = join(root, 'report.json');
     let owned = [];
+    // B-259: the runner creates its pid file empty and fills it 300 ms later, as a loaded host can: the test must wait
+    // for the content, not for the file.
     const nativeScript =
-      "const {spawn}=require('node:child_process');const {writeFileSync}=require('node:fs');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});writeFileSync(" +
+      "const {spawn}=require('node:child_process');const {openSync,writeSync}=require('node:fs');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});const fd=openSync(" +
       JSON.stringify(pids) +
-      ',JSON.stringify([process.ppid,process.pid,child.pid]));setInterval(()=>{},1000);';
+      ",'w');setTimeout(()=>writeSync(fd,JSON.stringify([process.ppid,process.pid,child.pid])),300);setInterval(()=>{},1000);";
     const adapter = join(root, 'adapter.mjs');
     writeFileSync(
       adapter,
