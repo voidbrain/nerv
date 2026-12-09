@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-190-T01",
+  "parent": "F-190",
+  "title": "Reconcile to 🦺 Harness 12.5.0, read JSON records, migrate NERV's records",
+  "goal": "Reconcile to 🦺 Harness 12.5.0, read JSON records, migrate NERV's records",
+  "status": "planned",
+  "acceptance": [
+    "F-190-T01: after 🚦 Coordinator:F-041-T01, NERV is on 🦺 Harness 12.5.0 or later; the Summary, task panel, live-index search and check-pr-record read JSON-and-prose records and Markdown records alike (a test with one of each); work-items migrate run on NERV's records; check:fast and npm test pass; the Workshop shows the same records, owner cues and hours before and after."
+  ],
+  "dependsOn": [
+    "coordinator:F-041-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1354,
+      "note": "recorded"
+    }
+  ]
+}

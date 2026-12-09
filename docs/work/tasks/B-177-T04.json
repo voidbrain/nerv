@@ -9,7 +9,7 @@
   "id": "B-177-T04",
   "title": "Reuse the formatters other hot paths build per call",
   "goal": "A failing test counts Intl.DateTimeFormat constructions per call in reminder-time, chronicle, brief, update-scheduler, misato and why; a small formatter cache makes it pass",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test counts Intl.DateTimeFormat constructions per call in reminder-time, chronicle, brief, update-scheduler, misato and why; a small formatter cache makes it pass"
   ],
@@ -42,5 +42,11 @@
   },
   "areas": [
     "multi-node"
+  ],
+  "prs": [
+    {
+      "pr": 1338,
+      "note": "implemented"
+    }
   ]
 }

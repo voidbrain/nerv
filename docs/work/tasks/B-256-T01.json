@@ -21,11 +21,14 @@
   "parent": "B-256",
   "title": "Eight Workshop browser tests that fail on main join the CI suite",
   "goal": "Every browser test runs in CI: the eight left out pass and are listed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-07 doing B-221-T02: never listed in evals/suite.json, so never run in CI, and failing on main: sortable-order, workshop-filters, workshop-list, workshop-notes, workshop-top, workshop-summary-gaps, workshop-summary-launch, workshop-summary-result (first errors: timeouts, a deep-equal and axe findings)",
     "For each: find the cause; fix the code, or update an expectation only where a requirement deliberately changed, naming the step (as B-221-T01 did)",
-    "Each passing file moves into a Workshop browser group and leaves AWAITING_FIX in test/browser-suite-coverage.test.ts; the list ends empty"
+    "Each passing file moves into a Workshop browser group and leaves AWAITING_FIX in test/browser-suite-coverage.test.ts; the list ends empty",
+    "2026-12-09 (Queue A, batch 2): sortable-order split to B-256-T02 (its only finding is the old nerv-draft-bar's Commit button contrast, which F-130-T23, NERV#1302, replaces with Bricks' bx-draft-bar)",
+    "2026-12-09, implemented (Queue A, batch 2): seven files pass and run in CI (browser-workshop-a: workshop-summary-gaps, -launch, -result, workshop-top; browser-workshop-b: workshop-filters, -list, -notes) and left AWAITING_FIX. workshop-notes and the three summary tests already passed on main. Expectations changed only where a requirement deliberately changed, each named in the test: workshop-filters and workshop-top lost the Area filter (F-164-T86); workshop-list gained the Timeline layout (F-170-T02), and its Your turn rows are cards 3 or 4 per line (F-164-T83), so the column check became an order check on each card and the phone check reads the card's lines. No code changed",
+    "2026-12-09: CI (Linux) found workshop-top (it) wraps the header; it stays out of the suite under B-256-T03, with an AWAITING_FIX entry, and the expectation is unchanged"
   ],
   "dependsOn": [
     "B-221-T02"
@@ -33,6 +36,9 @@
   "prs": [
     {
       "pr": 1228
+    },
+    {
+      "pr": 1333
     }
   ],
   "resources": [
@@ -51,10 +57,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed from B-221-T01 (four files, about 2 h). Not a measurement.",
-    "reviewed": "2026-12-07",
-    "agentHours": 4,
+    "estimate": "1.25 h agent",
+    "basis": "Re-estimated 2026-12-09: four files already passed on main; one split to B-256-T02. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.25,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4,
     "ownerHours": 0

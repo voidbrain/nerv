@@ -274,8 +274,9 @@ const CELL_GAP = 8;
 export function kanbanColumn(
   node: Pick<WorkGraphNode, 'id' | 'state' | 'prs' | 'status' | 'claim'>,
   running: ReadonlySet<string>,
+  now: Date = new Date(),
 ): KanbanColumn {
-  const s = stepState(node, running);
+  const s = stepState(node, running, now);
   return s === 'done' || s === 'progress' || s === 'pr' || s === 'verify' ? s : 'planned';
 }
 

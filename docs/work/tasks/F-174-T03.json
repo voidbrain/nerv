@@ -10,7 +10,8 @@
     "A failing test first; windows snap to page edges and to each other within a small distance, resize together along a shared edge, and the layout is saved server-side per device; keyboard moves and resizes too; reduced motion respected"
   ],
   "dependsOn": [
-    "F-174-T02"
+    "F-174-T02",
+    "bricks:F-037-T02"
   ],
   "resources": [
     "src/**",

@@ -289,6 +289,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       { name: 'doctor', about: 'Check this installation' },
+      { name: 'services', about: 'Public status of GitHub, Anthropic, OpenAI, Tailscale and npm' },
       {
         name: 'update-policy',
         args: 'on|off|status',

@@ -1,7 +1,7 @@
 // @ts-check
-// F-164-T62: the Workshop's Project, Lane, Area and Goal filters are type-to-search comboboxes, in Chrome (run
-// `npm run build` first): typing a description (a project's label, an area's scope, a goal's title) finds the option,
-// and picking it filters the graph. Italian and English; axe clean; phone width. Neutral invented data.
+// F-164-T62: the Workshop's Project, Lane and Goal filters are type-to-search comboboxes, in Chrome (run
+// `npm run build` first): typing a description (a project's label, a goal's title) finds the option, and picking it
+// filters the graph (the Area filter went in F-164-T86). Italian and English; axe clean; phone width. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -110,11 +110,13 @@ for (const [language, words] of /** @type {const} */ ([
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-        await until(`!!${box('repo')} && !!${box('lane')} && !!${box('area')} && !!${box('goal')}`, 30000);
+        // F-164-T86 (deliberate): no Area filter; a picked area is a chip on the toolbar line.
+        await until(`!!${box('repo')} && !!${box('lane')} && !!${box('goal')}`, 30000);
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-filter-area"]')`), false);
         // F-169-T10 (deliberate): the filter is named by its placeholder and accessible label, no label line.
         assert.equal(await evaluate(`${box('repo')}.getAttribute('aria-label')`), words.project);
 
-        // A project by its label, an area by its scope, a goal by its title.
+        // A project by its label, a goal by its title.
         await evaluate(type('repo', 'Bravo'));
         await until(`${options}.length === 1`, 5000);
         assert.match((await evaluate(options))[0], /^beta/);
@@ -123,11 +125,6 @@ for (const [language, words] of /** @type {const} */ ([
         await waitFor(() => asked.at(-1)?.repo === 'beta', 'the graph is read for beta');
         await evaluate(type('repo', ''));
         await evaluate(`${box('repo')}.blur()`);
-
-        await evaluate(type('area', 'Guides'));
-        await until(`${options}.length === 1`, 5000);
-        assert.match((await evaluate(options))[0], /^Guides/);
-        await evaluate(`${box('area')}.blur()`);
 
         await evaluate(type('goal', 'fence'));
         await until(`${options}.length === 1`, 5000);
@@ -160,11 +157,10 @@ for (const [language, words] of /** @type {const} */ ([
 }
 
 // B-234 (owner 2026-12-05, a screenshot of the open Area filter: "issues on rich ui selects"): in every filter menu the
-// names read in the body colour (they had Bricks' default text colour, too dark on the panel: axe failed) and an area
-// option shows the area's name (its ID only when the areas list has none). The rows that shrink and overlap when the
+// names read in the body colour (they had Bricks' default text colour, too dark on the panel: axe failed). The rows that shrink and overlap when the
 // menu scrolls, and the description on its own line, are Bricks' listbox (bricks:B-006-T01 in Bricks 0.11.0, adopted in
 // B-234-T02: option rows never overlap and each description starts under its name, at 1280 and 390 px).
-test('the Workshop filter menus: names in the body colour, area names', { timeout: 180000 }, async () => {
+test('the Workshop filter menus: names in the body colour, rows that never overlap', { timeout: 180000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-filters-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-filters-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -248,11 +244,12 @@ test('the Workshop filter menus: names in the body colour, area names', { timeou
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
       ).json();
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-      await until(`!!${box('area')}`, 30000);
+      await until(`!!${box('repo')}`, 30000);
       for (const width of [1280, 390]) {
         if (width === 390)
           await page('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 2, mobile: true });
-        for (const name of ['repo', 'area', 'goal']) {
+        // F-164-T86 (deliberate): the Area filter is gone; the project and goal menus keep these checks.
+        for (const name of ['repo', 'goal']) {
           await evaluate(open(name));
           await until(
             `document.querySelectorAll('[data-testid="wg-filter-${name}"] [role="option"]').length > 2`,
@@ -269,16 +266,10 @@ test('the Workshop filter menus: names in the body colour, area names', { timeou
                 `${name} option ${r.name} at ${width} px overlaps the one above`,
               );
           }
-          // Area options carry no description (their name is the area's title).
-          if (name !== 'area')
-            assert.ok(
-              rows.some((r) => r.described),
-              `${name} menu at ${width} px shows descriptions`,
-            );
-          if (name === 'area') {
-            assert.equal(rows[1].name, 'Invented adoption area, named in words that need a second line here');
-            assert.equal(rows.at(-1).name, 'nameless');
-          }
+          assert.ok(
+            rows.some((r) => r.described),
+            `${name} menu at ${width} px shows descriptions`,
+          );
           await evaluate(AXE_SOURCE);
           // The open menu covers the page under it, so axe reads the menu itself; nothing is accepted.
           assert.deepEqual(

@@ -55,3 +55,40 @@ test('fails when a row has neither a cited test nor a named gap', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('B-163-T01: fails when a gap row cites a closed or archived record', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-threat-map-'));
+  const record = (id, status) =>
+    [
+      `### ${id}`,
+      '',
+      '**Invented**',
+      '',
+      '| Signal | Priority | Status | Effort |',
+      '|:---:|---|---|---|',
+      `| 🔴 | 🔶 P2 | ${status} | 🟡 Medium |`,
+    ].join('\n');
+  try {
+    mkdirSync(join(dir, 'docs/security'), { recursive: true });
+    mkdirSync(join(dir, 'docs/work/records'), { recursive: true });
+    writeFileSync(join(dir, 'docs/work/records/F-901.md'), record('F-901', 'Open'));
+    writeFileSync(join(dir, 'docs/work/records/F-903.md'), record('F-903', 'Closed'));
+    writeFileSync(
+      join(dir, 'docs/security/agentic-threats.md'),
+      [
+        '| Risk | Title | AISVS v1.01 | NERV Control (Source) | Test or Gap |',
+        '|---|---|---|---|---|',
+        '| ASI01 | Goal Hijack | `v1.01-C1.1.1` | `src/foo.ts` | gap, `F-901` |',
+        '| ASI02 | Tool Misuse | `v1.01-C1.1.2` | `src/foo.ts` | gap, `F-902` |',
+        '| ASI03 | Identity | `v1.01-C1.1.3` | `src/foo.ts` | gap, `F-903` |',
+      ].join('\n'),
+    );
+    const result = checkThreatMap({ rootDir: dir });
+    assert.equal(result.ok, false);
+    assert.equal(result.errors.length, 2, result.errors.join('\n'));
+    assert.match(result.errors[0], /ASI02.*F-902.*not an open record/);
+    assert.match(result.errors[1], /ASI03.*F-903.*not an open record/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
