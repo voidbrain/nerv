@@ -4,7 +4,7 @@
   "parent": "F-165",
   "title": "Status reader: public status pages, cached",
   "goal": "NERV knows which outside services report an incident",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-02 in chat",
     "One reader per provider from its public status API (Statuspage JSON where available), a timeout, a 10-minute cache, no credentials; a failing page shows \"unknown\", never an error; tests with recorded fixtures, no network"
