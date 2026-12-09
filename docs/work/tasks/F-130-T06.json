@@ -4,10 +4,11 @@
   "parent": "F-130",
   "title": "Sorties list, filter and Misato plan detail",
   "goal": "The sorties list with filter and paging, and the current-action detail, work in the workspace",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "/api/sorties list, filter and 'more' paging match live.js; the detail shows the plan and current action",
-    "A test across the sorties query and the component"
+    "A test across the sorties query and the component",
+    "2026-12-09, implemented: src/sorties-view.ts ports dashboard.js renderSorties, matchesSearch, sortiesEmpty and renderDetail, and live.js's merge of the newest, older and matching pages, as plain TypeScript (Italian and English). web/src/sorties-panel.ts draws Sorties on /full: the five filters, the search box (the loaded rows at once, then GET /api/sorties?q= after 250 ms; Esc clears), Load older sorties (GET /api/sorties?before=, 50 at a time) and keyed rows that pick a sortie; web/src/sortie-detail.ts shows its plan and current ballot from GET /api/sorties/:id, read again on each feed change. The old Sorties and plan panels link here and the section leaves the 'moving here' list. Tests: test/sorties-view.test.ts joins the real sorties query (newest 20, an older page, a search match and one sortie's detail) to the view; test/sorties-panel.browser.mjs (in the CI browser suite) filters, searches, pages and opens a plan on /full in Italian and English, axe clean in both themes and modes, no sideways scroll at 390 px. Not ported, cheap to add later: the per-action pattern letters, the thinking lines and Cancel of a queued sortie on each row, and Spear on the plan (each needs reads or an action this step does not move; the flow, comms and Spear move with F-130-T07 and F-130-T08). Stacked on F-130-T05 (#1296): land that first."
   ],
   "dependsOn": [
     "F-130-T01",

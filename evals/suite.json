@@ -150,6 +150,7 @@
         "test/running-agents.browser.mjs",
         "test/health-panel.browser.mjs",
         "test/needs-panel.browser.mjs",
+        "test/sorties-panel.browser.mjs",
         "test/agenda-card.browser.mjs",
         "test/dashboard-dates.browser.mjs",
         "test/coding-jobs-card.browser.mjs",

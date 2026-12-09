@@ -1,0 +1,132 @@
+// F-130-T06: the sorties list and Misato's plan of the workspace. The view model against the real sorties query (the
+// join: the newest page, an older page and a search's matches merge into the list the panel shows, and the detail of
+// one sortie becomes its plan), and the filter, search and empty lines as the old page. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+import { toSortie, type FeedSortie, type SortieRow } from '../src/dashboard-view.ts';
+import {
+  inFilter,
+  matchesSearch,
+  mergeSorties,
+  planView,
+  sortiesEmpty,
+  sortiesLine,
+  type FeedSortieDetail,
+} from '../src/sorties-view.ts';
+import { LiveFeed } from '../web/src/live-feed.ts';
+import { Session } from '../web/src/session.ts';
+
+const noTimers = { set: () => null, clear: () => {} };
+const storage = () => {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+  };
+};
+
+test('F-130-T06 join: the sorties query pages, searches and explains a sortie as the panel shows it', async () => {
+  const store = new Store(':memory:');
+  const token = 's'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const origin = `http://127.0.0.1:${address.port}`;
+  const http: typeof fetch = (input, init) => fetch(origin + String(input), init);
+  try {
+    const ids: string[] = [];
+    for (let i = 0; i < 23; i++) {
+      ids.push(store.ledger.openSortie('owner', i === 0 ? 'Neutral kite errand' : `Neutral sortie ${i}`, 'trusted'));
+      await new Promise((done) => setTimeout(done, 2));
+    }
+    store.ledger.close(ids[1]!, 'failed');
+    store.runAction(ids[22]!, {
+      tool: 'reminders.add',
+      args: { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' },
+      stage: 'prototype',
+    });
+    const session = new Session({
+      fetch: http,
+      appStorage: storage,
+      tabStorage: storage,
+      installed: false,
+      userAgent: 'Mozilla/5.0 (Macintosh)',
+    });
+    await session.signIn(token);
+    const feed = new LiveFeed(session, http, noTimers, '2026-11-25T00:00:00.000Z');
+    await feed.refresh();
+    assert.equal(feed.sorties().length, 20, 'the feed reads the newest 20');
+    assert.ok(!feed.sorties().some((s) => s.title === 'Neutral kite errand'));
+
+    // Load older sorties: the page before the oldest shown, merged once, newest first.
+    const oldest = feed.sorties().at(-1)!;
+    const older = (
+      (await session.request(`sorties?limit=50&before=${encodeURIComponent(oldest.created)}`)) as FeedSortie[]
+    ).map(toSortie);
+    assert.equal(older.length, 3);
+    const all = mergeSorties(feed.sorties(), older, feed.sorties());
+    assert.equal(all.length, 23);
+    assert.equal(all[0]!.realId, ids[22]);
+    assert.equal(all.at(-1)!.title, 'Neutral kite errand');
+    assert.equal(sortiesLine(all, all.length, '', 'en'), '22 in flight · 23 shown');
+    assert.deepEqual(
+      all.filter((s) => inFilter(s, 'problem')).map((s) => s.realId),
+      [ids[1]],
+    );
+    assert.deepEqual(
+      all.filter((s) => inFilter(s, 'waiting')).map((s) => s.realId),
+      [ids[22]],
+    );
+
+    // Search: the service finds the match in all history, the box keeps the loaded rows that match.
+    const found = ((await session.request('sorties?limit=50&q=kite')) as FeedSortie[]).map(toSortie);
+    const searched = mergeSorties(feed.sorties(), found).filter((s) => matchesSearch(s, 'KITE errand'));
+    assert.deepEqual(
+      searched.map((s) => s.title),
+      ['Neutral kite errand'],
+    );
+    assert.equal(sortiesLine(all, 1, 'kite', 'it'), '22 in volo · 1 corrispondenza');
+
+    // The detail: the plan and the current action's ballot.
+    const plan = planView((await session.request('sorties/' + ids[22])) as FeedSortieDetail, 'en');
+    assert.deepEqual(
+      plan.actions.map((a) => [a.n, a.tool, a.status]),
+      [[1, 'reminders.add', 'WAITING']],
+    );
+    assert.equal(plan.current?.outcome, 'approval');
+    assert.equal(plan.current?.tone, 'warn');
+    assert.deepEqual(plan.current?.sync, { value: 60, ok: false, formula: 'effect 1 × stage 0.6' });
+    assert.ok(plan.current?.verdicts.some((v) => v.text === 'RULES: Effect class write-local.'));
+    assert.deepEqual(planView((await session.request('sorties/' + ids[3])) as FeedSortieDetail, 'en'), {
+      actions: [],
+      current: null,
+    });
+  } finally {
+    await new Promise((done) => {
+      server.close(() => done(undefined));
+      server.closeAllConnections();
+    });
+    store.close();
+  }
+});
+
+const row = (over: Partial<SortieRow>): SortieRow =>
+  ({ id: 'S-1', realId: 'r1', title: 'Neutral', status: 'done', why: '', created: '', ...over }) as SortieRow;
+
+test('F-130-T06: filters, search words and the empty lines read as on the old page', () => {
+  assert.ok(inFilter(row({ status: 'stood-down' }), 'problem'));
+  assert.ok(!inFilter(row({ status: 'waiting' }), 'active'));
+  assert.ok(inFilter(row({ status: 'waiting' }), 'all'));
+  assert.ok(matchesSearch(row({ id: 'S-1A2B', why: 'Waits for you' }), 's-1a2b waits'));
+  assert.ok(!matchesSearch(row({ title: 'Kite' }), 'kite map'));
+  assert.equal(sortiesEmpty(0, 'all', '', 'en').startsWith('No sorties yet.'), true);
+  assert.equal(
+    sortiesEmpty(3, 'problem', 'kite', 'en'),
+    'No sortie matches “kite” in all history among the failed or stopped ones. Try another word, or press Esc in the box to clear it.',
+  );
+  assert.equal(sortiesEmpty(3, 'done', '', 'it'), 'Nessuna sortita tra quelle fatte adesso.');
+});
