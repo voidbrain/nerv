@@ -494,6 +494,27 @@ test(
           await evaluate(`getComputedStyle(document.querySelector('.wg-node.dim .wg-node-title')).transitionProperty`),
           /color|all/,
         );
+        // B-211-T01 (owner 2026-12-04): a dimmed card dims every part: its number badge and area place take the muted
+        // colour, and its area edge the border colour, not only its title and ID. Colours ease, so wait for them to settle.
+        const dimParts = `(() => {
+          const n = document.querySelector('.wg-node-box.dim');
+          const token = (name) => {
+            const probe = document.createElement('i');
+            probe.style.color = 'var(' + name + ')';
+            n.append(probe);
+            const value = getComputedStyle(probe).color;
+            probe.remove();
+            return value;
+          };
+          const muted = token('--muted');
+          return JSON.stringify({
+            rank: getComputedStyle(n.querySelector('.wg-rank')).color === muted,
+            place: [...n.querySelectorAll('.wg-area-pos')].every((e) => getComputedStyle(e).color === muted),
+            edge: getComputedStyle(n).borderLeftColor === token('--border'),
+          });
+        })()`;
+        await until(`${dimParts} === JSON.stringify({ rank: true, place: true, edge: true })`, 5000).catch(() => {});
+        assert.deepEqual(JSON.parse(await evaluate(dimParts)), { rank: true, place: true, edge: true });
         await evaluate(
           `document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
         );
