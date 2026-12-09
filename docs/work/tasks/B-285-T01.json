@@ -4,9 +4,10 @@
   "parent": "B-285",
   "title": "Failing test, then a failed read no longer closes the connection under the other reads",
   "goal": "Failing test, then a failed read no longer closes the connection under the other reads",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-285-T01: a test committed failing first with two concurrent reads, one failing; the fix closes a connection only when nothing else uses it (or the other read reopens it), so a read fails only for its own reason; the card offers Try again"
+    "B-285-T01: a test committed failing first with two concurrent reads, one failing; the fix closes a connection only when nothing else uses it (or the other read reopens it), so a read fails only for its own reason; the card offers Try again",
+    "2026-12-09, implemented (Queue A batch 8): a read that fails takes its connection out of the tools process's map, so the next read opens a new one, but closes it only once no other read still holds it (src/tools-process.ts hold/release/retire); the other reads answer or fail for their own reason. Test committed failing first: test/tools-process-shared.test.ts (a stand-in index fails one call while a second read is in flight; before the fix the second read got 'MCP server is not connected.'). The Steps card's failed read now has Try again, as the Summary cards have since B-243: test/steps-retry.browser.mjs (Italian and English, axe clean)"
   ],
   "dependsOn": [],
   "resources": [

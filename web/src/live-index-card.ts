@@ -212,6 +212,9 @@ function readSideHidden(): boolean {
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ graphReason() }}</p>
+              <button type="button" class="wg-btn" data-testid="li-graph-retry" (click)="retryGraph()">
+                {{ t().smTryAgain }}
+              </button>
               @if (canRegrant(graphReason())) {
                 <button
                   type="button"
@@ -1181,6 +1184,12 @@ export class LiveIndexCard implements OnInit {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.repos : [];
   });
+
+  /** B-285: Try again on the Steps card whose read failed: shows Loading, then reads it again. */
+  protected retryGraph(): void {
+    this.graphView.set(null);
+    void this.readGraph();
+  }
 
   /** B-243: Try again on a Summary card whose read failed: shows Loading, then reads it again. */
   protected retrySummary(which: 'health' | 'merged' | 'gaps'): void {

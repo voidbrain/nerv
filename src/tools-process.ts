@@ -42,6 +42,25 @@ const forget = (id: string) => {
   clients.delete(id);
   specs.delete(id);
 };
+// B-285: the cards read several tools at once over one connection. A read that fails takes its connection out of use,
+// so the next read opens a new one, but closes it only once no other read still holds it: they fail only for their own
+// reason, never with 'MCP server is not connected.'
+const holders = new Map<McpConnection, number>();
+const retiring = new Set<McpConnection>();
+const hold = (c: McpConnection) => holders.set(c, (holders.get(c) ?? 0) + 1);
+const release = (c: McpConnection) => {
+  const n = (holders.get(c) ?? 1) - 1;
+  if (n > 0) return holders.set(c, n);
+  holders.delete(c);
+  if (retiring.delete(c)) c.close();
+};
+const retire = (id: string, c: McpConnection) => {
+  if (clients.get(id) === c) {
+    clients.delete(id);
+    specs.delete(id);
+  }
+  retiring.add(c);
+};
 /** Every configured server's tools, as `tools.list` returns them. */
 async function listAll() {
   const out: { server: string; tools?: (McpTool & { fingerprint: string })[]; error?: string }[] = [];
@@ -51,10 +70,13 @@ async function listAll() {
       forget(s.id);
       continue;
     }
+    let c: McpConnection | undefined;
     try {
+      c = client(s.id);
+      hold(c);
       out.push({
         server: s.id,
-        tools: (await client(s.id).listTools()).slice(0, 100).map((t) => ({
+        tools: (await c.listTools()).slice(0, 100).map((t) => ({
           name: t.name,
           ...(t.description ? { description: t.description.slice(0, 600) } : {}),
           ...(t.inputSchema ? { inputSchema: t.inputSchema } : {}),
@@ -63,8 +85,10 @@ async function listAll() {
         })),
       });
     } catch (e) {
-      forget(s.id);
+      if (c) retire(s.id, c);
       out.push({ server: s.id, error: e instanceof Error ? e.message : 'Could not list its tools.' });
+    } finally {
+      if (c) release(c);
     }
   }
   return out;
@@ -85,8 +109,10 @@ process.on('message', (value: unknown) => {
     if (method === 'tools.call') {
       const id = params.server as string,
         name = params.tool as string;
+      let c: McpConnection | undefined;
       try {
-        const c = client(id);
+        c = client(id);
+        hold(c);
         const now = (await c.listTools()).find((t) => t.name === name);
         // The call goes only to the tool as it was granted: a changed description means a new grant first.
         if (!now) return { error: `${id} has no tool ${name} any more.` };
@@ -106,8 +132,11 @@ process.on('message', (value: unknown) => {
         const fits = r.structured !== undefined && Buffer.byteLength(JSON.stringify(r.structured)) <= STRUCTURED_BYTES;
         return fits ? { text: r.text, structured: r.structured } : { text: r.text };
       } catch (e) {
-        forget(id);
+        if (c) retire(id, c);
+        else forget(id);
         return { error: e instanceof Error ? e.message : 'The MCP call failed.' };
+      } finally {
+        if (c) release(c);
       }
     }
     throw new Error('Unknown tools method.');
