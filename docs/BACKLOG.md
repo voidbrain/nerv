@@ -470,7 +470,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-135-t01"></a>F-135-T01 — Decide the watcher, the silence limit and the single-base case | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-135-T02](#f-135-t02) | updates-and-reliability | 🤖 | [PR #1313](https://github.com/voidbrain/nerv/pull/1313) |
+| 🟢 Small | <a id="f-135-t01"></a>F-135-T01 — Decide the watcher, the silence limit and the single-base case | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-135-T02](#f-135-t02) | updates-and-reliability | 🤖 | [PR #1313](https://github.com/voidbrain/nerv/pull/1313); [PR #1349](https://github.com/voidbrain/nerv/pull/1349) |
 | 🟡 Medium | <a id="f-135-t02"></a>F-135-T02 — Failing join test, then the standby base tells the owner the main is silent | 3 h | 0 h | 3 h | Planned | [F-135-T01](#f-135-t01) | [F-135-T03](#f-135-t03) | updates-and-reliability | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-135-t03"></a>F-135-T03 — A hung main base stops its heartbeat too | 1.5 h | 0 h | 1.5 h | Planned | [F-135-T02](#f-135-t02) | [F-135-T04](#f-135-t04) | updates-and-reliability | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-135-t04"></a>F-135-T04 — Owner stops the main base and sees the notice on the phone | — | 0 h | 0 h agent + 0.5 h owner | Planned | [F-135-T03](#f-135-t03) | [F-135-T05](#f-135-t05) | updates-and-reliability | ⏳ 🧑‍🔧 | — |
@@ -484,7 +484,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-135-T01: [PR #1313](https://github.com/voidbrain/nerv/pull/1313). Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S1, proposal 1); [#815](https://github.com/voidbrain/nerv/pull/815); [#1313](https://github.com/voidbrain/nerv/pull/1313) |
+| PR / evidence | Steps: F-135-T01: [PR #1313](https://github.com/voidbrain/nerv/pull/1313); [PR #1349](https://github.com/voidbrain/nerv/pull/1349). Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S1, proposal 1); [#815](https://github.com/voidbrain/nerv/pull/815); [#1313](https://github.com/voidbrain/nerv/pull/1313) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
