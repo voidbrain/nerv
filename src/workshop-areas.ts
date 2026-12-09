@@ -101,19 +101,20 @@ export function doneLane<
 /**
  * F-164-T36: each node's place inside its picked area ("repo:area"), in queue order (nodes the order does not name
  * follow by ID, as the cards do); empty without an area. The card keeps its number in the whole queue beside it.
+ * B-208-T01: each place carries its area's count too (`of`), so the card reads "1/13".
  */
 export function areaPositions(
   order: readonly string[],
   nodes: readonly { id: string; repo: string; area: string }[],
   areaRefs: readonly string[],
-): Map<string, number> {
+): Map<string, { n: number; of: number }> {
   const pos = new Map(order.map((id, i) => [id, i]));
-  const out = new Map<string, number>();
+  const out = new Map<string, { n: number; of: number }>();
   // F-164-T39: with several areas picked, each card keeps its place in its own area.
   for (const ref of areaRefs) {
     const mine = nodes.filter((n) => `${n.repo}:${n.area}` === ref);
     mine.sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
-    mine.forEach((n, i) => out.set(n.id, i + 1));
+    mine.forEach((n, i) => out.set(n.id, { n: i + 1, of: mine.length }));
   }
   return out;
 }
