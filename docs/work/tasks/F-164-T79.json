@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Your turn: a step waiting for a date reads \"from 15 Dec\"",
   "goal": "The owner sees when a date-waiting step comes back",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat, on the Your turn tab: \"will show if scheduled?\" (F-164-T75 acceptance: a date wait reads \"from 15 Dec\")",
     "Once the live index serves a node's notBefore (coordinator:F-033-T15), a Waiting step whose date is ahead reads \"from 15 Dec\" / \"dal 15 dic\" in the owner's time zone, beside what else it waits on",
-    "Italian and English; tests committed failing first"
+    "Italian and English; tests committed failing first",
+    "2026-12-08, implemented (queue 2 batch 3), on F-164-T71's branch (its notBefore reading and depDay): a Waiting step on the Your turn tab whose calendar wait is ahead reads \"from 18 Dec\" / \"dal 18 dic\" before what else it waits on (\"from 18 Dec · after Beta F-010-T01\"), in the list and on the cards of the drawn graph; the day comes from the step's notBefore through src/dates.ts. Test committed failing first: test/workshop-turn-from.browser.mjs (Italian and English, axe); test/workshop-turn.browser.mjs still passes"
   ],
   "dependsOn": [
     "F-164-T75",
