@@ -71,6 +71,14 @@ function readStoredReceipt(deps: ManualUpdateDeps, host: ServiceHost, digest: st
   }
 }
 
+function receiptAbsent(deps: ManualUpdateDeps, host: ServiceHost, digest: string): boolean {
+  try {
+    return (deps.readReceipt ?? serviceReceipt)(host, digest).state === 'absent';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Execute a manual update through the reviewed service lifecycle update path (`planService` -> `applyService`),
  * surfacing deterministic refusals and ordered recovery steps without mutating unowned or unsafe state.
@@ -308,6 +316,15 @@ async function stopService(
   } catch (error) {
     // B-270: a failed stop is uncertain; its receipt names the recovery (nerv update --release-stop FENCE).
     const stored = readStoredReceipt(deps, host, plan.digest);
+    // B-270-T01: a journal that holds no receipt for this plan means the stop was refused before it was accepted, so
+    // nothing was stopped. A journal that cannot be read proves nothing: that stays uncertain.
+    if (!stored && receiptAbsent(deps, host, plan.digest))
+      return {
+        outcome: 'refused',
+        planDigest: plan.digest,
+        reasons: [errorMessage(error)],
+        recovery: ['The service was not stopped and keeps running; run nerv update again.'],
+      };
     return {
       outcome: 'uncertain',
       planDigest: plan.digest,
