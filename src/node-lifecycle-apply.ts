@@ -95,6 +95,7 @@ export function processAlive(pid: number): boolean {
     return true;
   } catch (e) {
     if (e instanceof Error && 'code' in e && e.code === 'ESRCH') return false;
+    if (e instanceof Error && 'code' in e && e.code === 'EPERM') return true;
     throw e;
   }
 }
@@ -134,7 +135,8 @@ async function settleDescendants(
         try {
           process.kill(pid, signal);
         } catch (e) {
-          if (!(e instanceof Error) || !('code' in e) || e.code !== 'ESRCH') throw e;
+          // Gone, or not ours to signal (EPERM): it stays planned, and the stop reports it if it is still alive.
+          if (!(e instanceof Error) || !('code' in e) || (e.code !== 'ESRCH' && e.code !== 'EPERM')) throw e;
         }
       }
     for (const until = Date.now() + ms; left().length && Date.now() < until;)
