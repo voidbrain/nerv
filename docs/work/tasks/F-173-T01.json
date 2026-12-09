@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "docs/decisions/threads.md: a thread model (on a step, a record or a PR), messages with author (person, or agent + model + on whose behalf, from the job), waits (an answer before the wait counts; timeouts; what a night run does), PR events (source: GitHub webhook through a tunnel or a gh poll inside NERV only, decided with the owner), privacy (nothing leaves the machine)",
-    "Owner 2026-12-03 (\"all 4 ideas\", from vercel/board)"
+    "Owner 2026-12-03 (\"all 4 ideas\", from vercel/board)",
+    "Owner 2026-12-09 in chat (\"answers already had default? pr events ... poll in this case\"): the three questions take the recommended answers: (1) PR events by a gh poll inside NERV (B), (2) an agent waits 4 hours by day before it parks, and parks at once at night, (3) an answer may go to the cloud agent that asked, only in its own question's thread"
   ],
   "dependsOn": [],
   "resources": [
@@ -51,6 +52,10 @@
     {
       "pr": 1332,
       "note": "implemented"
+    },
+    {
+      "pr": 1377,
+      "note": "owner answers"
     }
   ]
 }
