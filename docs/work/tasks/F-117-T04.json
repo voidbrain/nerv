@@ -4,7 +4,7 @@
   "parent": "F-117",
   "title": "Docs and help for nerv update",
   "goal": "INSTALL and the service guide name nerv update as the way to update a base",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "cli-help lists nerv update and --check",
     "docs/INSTALL.md links the update guide; no backlog IDs in docs"
