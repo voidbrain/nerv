@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 10 | 2 | 43 | 16 |
+| **This week** | 10 | 2 | 44 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 91 | 120 |
+| **Open** | 91 | 121 |
 | **Require Human 🧑** | 29 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 755 h agent + 26.25 h owner across 598 open steps of 91 features and 116 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 756.5 h agent + 26.25 h owner across 599 open steps of 91 features and 117 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7712,6 +7712,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-280-T01: [PR #1317](https://github.com/voidbrain/nerv/pull/1317). [#1317](https://github.com/voidbrain/nerv/pull/1317) |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="b-288"></a>[🐞 B-288](#top)
+
+**On a slow Windows runner the nervous process takes over 30 s on its first database reads, and every later test fails**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-288-T01 — Measure the nervous process's first reads on the Windows runner and fix the cause or the limit (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, NERV#1369 CI, windows job 148446485166 (run 48344057532): 'nervous process not ready; nothing was sent. It sent no READY after 30000 ms; last start-up step: database: first reads'; then resume, root-migration, runtime-exit, runtime-load and runtime tests failed in a row. #1369 changes only a new pure file (src/batch-river.ts) and web UI; main's CI passed four times that afternoon. Not covered by B-280 (Mac load) or B-262 (worker link). |
+| **Reproduce** | Not reproduced locally; seen once on a GitHub Windows runner. The failed jobs were rerun once. |
+| **Check** | B-288-T01: from the windows job logs, say which first reads take the time on a slow runner (timings the start-up already reports), and either make those reads cheaper or give the Windows suite a start-up limit measured from its runs; a test committed failing first if a code cause is found |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-288-t01"></a>B-288-T01 — Measure the nervous process's first reads on the Windows runner and fix the cause or the limit | — | 0 h | 1.5 h | Planned | [PR #1376](https://github.com/voidbrain/nerv/pull/1376) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-288.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-288-T01: [PR #1376](https://github.com/voidbrain/nerv/pull/1376) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
