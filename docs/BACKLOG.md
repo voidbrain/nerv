@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 775 h agent + 26.25 h owner across 610 open steps of 94 features and 120 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 774.5 h agent + 26.25 h owner across 610 open steps of 94 features and 120 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7880,7 +7880,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-292-T01 — One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence (Planned).
 
@@ -7888,15 +7888,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|
 | **Issue** | Owner 2026-12-09 in chat: "Gap review table in summary: fix in column has breaks, explain accept decline has break and are white in simple dark orange; missing and evidence are not weighted; can have a link button or something instead of all link evidence". The table is F-166-T20 (bx-data-table) with F-166-T17's actions and F-164-T98's Explain, in web/src/summary-panel.ts. |
 | **Reproduce** | Summary, Gap review, Simple · Dark · Orange at desktop width: the Fix-in cells and the action buttons wrap mid-label; the buttons render white. |
-| **Check** | B-292-T01: Fix-in and the three actions keep one line each (no break inside a label; the actions wrap as whole buttons at phone width); the buttons take the theme's button tokens in every theme, mode and accent (Simple Dark Orange checked); Missing and Evidence read with weight (Missing as the row's title, Evidence as muted body); a browser test committed failing first; screenshots before and after. B-292-T02: the evidence's links collapse to one link button per row (a menu or the row panel lists them), axe clean, Italian and English |
+| **Check** | B-292-T01: Fix-in and the three actions keep one line each (no break inside a label; the actions wrap as whole buttons at phone width); the buttons take the theme's button tokens in every theme, mode and accent (Simple Dark Orange checked); Missing and Evidence read with weight (Missing as the row's title, Evidence as muted body); a browser test committed failing first; screenshots before and after. B-292-T02: the evidence stays plain text and only the record and step IDs inside it are links (owner: "keep the evidence, just not all link"); axe clean, Italian and English |
 
 **Steps**
 
 | Effort | Step | Estimate | Actual | Remaining | Status | PRs |
 |---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-292-t01"></a>B-292-T01 — One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence | — | 0 h | 1.5 h | Planned | [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded |
-| 🟢 Small | <a id="b-292-t02"></a>B-292-T02 — Evidence links become one link button per row | — | 0 h | 1 h | Planned | [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2.5 h | 0 of 2 completed | |
+| 🟢 Small | <a id="b-292-t02"></a>B-292-T02 — Evidence stays plain text; only the record and step IDs inside it are links | 0.5 h | 0 h | 0.5 h | Planned | [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded; [PR #1383](https://github.com/voidbrain/nerv/pull/1383) owner correction |
+| 🟡 Medium | **Total** | 0.5 h (1 of 2 steps) | 0 h (0 of 2 steps recorded) | 2 h | 0 of 2 completed | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -7905,7 +7905,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-292-T01: [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded · B-292-T02: [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded. — |
+| PR / evidence | Steps: B-292-T01: [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded · B-292-T02: [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded; [PR #1383](https://github.com/voidbrain/nerv/pull/1383) owner correction. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
