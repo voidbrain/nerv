@@ -514,7 +514,6 @@ function readLines(): { dependency: boolean; flow: boolean } {
         <!-- every step the filters leave: the 10-step window pages the list views only -->
         <nerv-timeline [nodes]="filtered()" [allNodes]="graph().nodes" [goal]="graph().goal" />
       } @else if (mode() === 'river') {
-        <!-- F-181-T03: the queues freeze from every step, as the queues themselves do -->
         <nerv-river [nodes]="graph().nodes" (stepOpen)="openTurnCard($event)" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
