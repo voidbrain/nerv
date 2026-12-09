@@ -14,5 +14,7 @@ input[type=checkbox]{display:inline-block;width:auto;margin:0;padding:0;accent-c
 @media (max-width:640px){html.wg-sheet-open nerv-app{visibility:hidden}html.wg-sheet-open .wg-panel{visibility:visible}}
 /* F-166-T15: a date never breaks across lines (its screen-reader text sits beside it, src/dates.ts). */
 time{white-space:nowrap}
+/* F-130-T20: Bricks' sortable list reads the Bricks tokens: map them to the workspace's, where the list sits. */
+bx-sortable-list{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-sortable-item-bg:var(--panel);--bx-sortable-border:var(--border);--bx-sortable-active:var(--accent);--bx-control-bg:var(--panel2);--bx-control-fg:var(--text);--bx-control-border:var(--border)}
 /* F-130-T23: Bricks' draft bar reads the Bricks tokens: map them to the workspace's, where the bar sits. */
 bx-draft-bar{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-control-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent);--bx-on-accent:var(--brand-fg);--bx-danger:var(--warn)}
