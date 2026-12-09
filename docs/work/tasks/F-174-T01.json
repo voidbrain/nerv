@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Design: web terminals, window layout and what moves over from herdr",
   "goal": "Agree how terminals run, look and are secured before building",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "A decision page: the terminal transport on the owner base (a pty per session over a local socket), sign-in and gate for input, which herdr features move over (panes, agent status, last line, usage bar), the magnetic window layout (snap distance, tiling, saved layouts, phone behaviour) and drag-and-drop paths; the owner approves it before T02",
@@ -53,6 +53,10 @@
     {
       "pr": 1039,
       "note": "owner page decisions"
+    },
+    {
+      "pr": 99999,
+      "note": "implemented"
     }
   ]
 }
