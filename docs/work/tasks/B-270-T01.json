@@ -6,7 +6,8 @@
   "goal": "The stop waits for the planned descendants, and a failed stop says how to recover",
   "status": "planned",
   "acceptance": [
-    "B-270-T01: a test with a descendant that exits shortly after the service fails first; the stop waits a bounded time for the planned descendants (sending them SIGTERM, then SIGKILL, as the plan allows) before calling it failed; a stop that still fails says the exact recovery command, and nerv update itself offers to release an uncertain stop once nothing it planned is alive"
+    "B-270-T01: a test with a descendant that exits shortly after the service fails first; the stop waits a bounded time for the planned descendants (sending them SIGTERM, then SIGKILL, as the plan allows) before calling it failed; a stop that still fails says the exact recovery command, and nerv update itself offers to release an uncertain stop once nothing it planned is alive",
+    "2026-12-09 ~16:15, again: the owner's nerv update left fence 299 uncertain at stop:started (update process pid 51511 exited, io.nerv.agent unloaded, NERV down); the next nerv update refused with 'Lifecycle operation is unresolved'. Released by hand as on 2026-12-08 (lifecycle-recovery-check: release). Second occurrence in two days: every manual update now risks a down service until B-270-T01 lands"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,6 +34,10 @@
   "prs": [
     {
       "pr": 1276
+    },
+    {
+      "pr": 1370,
+      "note": "recorded"
     }
   ]
 }
