@@ -43,6 +43,8 @@ test(
     const store = new Store(':memory:');
     store.modelUsage = async (before, limit) => store.usage.page(before, limit);
     store.lilith = { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() };
+    // F-167-T03: signed in, the simple page's language control saves the choice before the page follows it.
+    store.setLanguage = async (language) => ({ language });
     const bat1 = store.batteries.register({
       packNumber: 7,
       series: 'blu',
