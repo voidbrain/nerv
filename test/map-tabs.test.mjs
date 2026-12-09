@@ -1,7 +1,10 @@
+// @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
+/** An element the page always has (a missing one fails the test at its first use). @param {{ getElementById(id: string): unknown }} doc @param {string} id */
+const byId = (doc, id) => /** @type {HTMLInputElement} */ (doc.getElementById(id));
 const src = readFileSync('web/public/dashboard/dashboard.js', 'utf8'),
   html = readFileSync('web/public/dashboard/index.html', 'utf8');
 test('Models and Battery share accessible tabs, preserve content, and support keyboard navigation', () => {
@@ -9,26 +12,26 @@ test('Models and Battery share accessible tabs, preserve content, and support ke
   const start = src.indexOf('function selectResourceTab('),
     end = src.indexOf('const telegramObserved', start);
   const select = new Function('document', src.slice(start, end) + ';return selectResourceTab;')(document);
-  const model = document.getElementById('models-tabpanel'),
-    battery = document.getElementById('p-budget');
-  document.getElementById('models').innerHTML = '<input id="draft" value="unsaved">';
+  const model = byId(document, 'models-tabpanel'),
+    battery = byId(document, 'p-budget');
+  byId(document, 'models').innerHTML = '<input id="draft" value="unsaved">';
   select('battery');
   assert.equal(model.hidden, true);
   assert.equal(battery.hidden, false);
-  assert.equal(document.getElementById('tab-battery').getAttribute('aria-selected'), 'true');
+  assert.equal(byId(document, 'tab-battery').getAttribute('aria-selected'), 'true');
   assert.equal(document.querySelectorAll('section#p-budget').length, 0);
   select('models');
-  assert.equal(document.getElementById('draft').value, 'unsaved');
+  assert.equal(byId(document, 'draft').value, 'unsaved');
   assert.equal(model.hidden, false);
   assert.equal(battery.hidden, true);
   const key = new window.Event('keydown', { bubbles: true, cancelable: true });
   Object.defineProperty(key, 'key', { value: 'ArrowRight' });
-  document.getElementById('tab-models').dispatchEvent(key);
+  byId(document, 'tab-models').dispatchEvent(key);
   assert.equal(battery.hidden, false);
-  assert.equal(document.getElementById('tab-models').tabIndex, -1);
+  assert.equal(byId(document, 'tab-models').tabIndex, -1);
   const home = new window.Event('keydown', { bubbles: true, cancelable: true });
   Object.defineProperty(home, 'key', { value: 'Home' });
-  document.getElementById('tab-battery').dispatchEvent(home);
+  byId(document, 'tab-battery').dispatchEvent(home);
   assert.equal(model.hidden, false);
 });
 test('Telegram map activity follows changed accepted send reports, without replay on initial load or simulated live sync', () => {
@@ -76,7 +79,7 @@ test('Telegram map activity follows changed accepted send reports, without repla
   assert.equal(api.telegramPulses.at(-1).direction, 'inbound');
   assert.equal(api.telegramRoutes([{ ...base, channelFresh: false }]).length, 0);
   assert.equal(api.telegramRoutes([{ ...base, online: false }]).length, 0);
-  assert.match(document.getElementById('topo').getAttribute('aria-label'), /Phone receipt unknown/);
+  assert.match(byId(document, 'topo').getAttribute('aria-label') ?? '', /Phone receipt unknown/);
   const traffic = src.slice(
     src.indexOf('// Mesh traffic:'),
     src.indexOf('setInterval(() => { if (LIVE) return; BASES'),
