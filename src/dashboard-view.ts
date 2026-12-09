@@ -33,6 +33,8 @@ export interface FeedApproval {
     pattern: string;
     reason: string;
     expires: string;
+    sync?: { value: number; inputs: Record<string, unknown> };
+    verdicts?: { seat: string; vote: string; reason: string; confidence?: number; shadow?: boolean }[];
   };
   expires: string;
   decision: string | null;
@@ -58,11 +60,16 @@ export interface SortieRow {
 export interface ApprovalRow {
   id: string;
   sortie: string;
+  /** F-130-T05: the full sortie id, the action's arguments, its Sync Ratio and the MAGI votes, for the card. */
+  sortieId: string;
   tool: string;
+  args: Record<string, unknown>;
   effect: string;
   pattern: string;
   reason: string;
   expires: number;
+  sync: { value: number; inputs: Record<string, unknown> } | null;
+  verdicts: { seat: string; vote: string; reason: string; confidence?: number; shadow?: boolean }[];
 }
 
 export type HealthGlance = 'ok' | 'degraded' | 'issue' | 'unknown';
@@ -102,11 +109,15 @@ export function toApproval(a: FeedApproval): ApprovalRow {
   return {
     id: a.id,
     sortie: shortId(c.sortieId),
+    sortieId: c.sortieId,
     tool: c.tool,
+    args: c.args,
     effect: c.effect,
     pattern: c.pattern,
     reason: c.reason,
     expires: Date.parse(c.expires),
+    sync: c.sync ?? null,
+    verdicts: c.verdicts ?? [],
   };
 }
 

@@ -69,11 +69,15 @@ test('F-130-T01: a sortie and an approval map to the rows the dashboard shows', 
   assert.deepEqual(approval, {
     id: 'ap-1',
     sortie: 'S-FFEE',
+    sortieId: 'ffee0000-0000-4000-8000-000000000002',
     tool: 'reminders.add',
+    args: { title: 'Neutral' },
     effect: 'write',
     pattern: 'reminders.*',
     reason: 'new tool',
     expires: Date.parse('2026-11-25T09:00:00.000Z'),
+    sync: null,
+    verdicts: [],
   });
 });
 

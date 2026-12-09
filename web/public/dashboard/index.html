@@ -410,13 +410,13 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
     <!-- ============ LEFT ============ -->
     <div class="col">
       <section class="panel" id="p-needs" aria-live="polite">
-        <div class="hdr"><span data-l="needs">Misato's apartment · needs you</span><span class="sub" id="needs-count">0</span></div>
+        <div class="hdr"><span data-l="needs">Misato's apartment · needs you</span><span class="sub" id="needs-count">0</span><a class="small" href="/full#needs" id="needs-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad list" id="needs-list"></div>
         <div class="keynote" id="key-note" role="status" aria-live="assertive"></div>
       </section>
 
       <section class="panel" id="p-sorties">
-        <div class="hdr"><span data-l="sorties">Sorties</span><span class="sub" id="sorties-sub"></span></div>
+        <div class="hdr"><span data-l="sorties">Sorties</span><span class="sub" id="sorties-sub"></span><a class="small" href="/full#sorties" id="sorties-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad">
           <div class="filters" role="group" aria-label="Filter sorties">
             <button class="btn sm on" data-f="all">All</button><button class="btn sm" data-f="active">Active</button>
@@ -430,7 +430,7 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
       </section>
 
       <section class="panel" id="p-next">
-        <div class="hdr"><span data-l="next">Coming up · next 24 h</span><span class="sub" id="next-sub">reminders · Hyuga triggers</span></div>
+        <div class="hdr"><span data-l="next">Coming up · next 24 h</span><span class="sub" id="next-sub">reminders · Hyuga triggers</span><a class="small" href="/full#next" id="next-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad"><div class="list" id="next-done"></div><div class="timeline-up list" id="next-list"></div></div>
       </section>
     </div>
@@ -487,7 +487,7 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
       </section>
 
       <section class="panel" id="p-detail">
-        <div class="hdr"><span data-l="detail">Misato plan · current action</span><span class="sub" id="detail-sub"></span></div>
+        <div class="hdr"><span data-l="detail">Misato plan · current action</span><span class="sub" id="detail-sub"></span><a class="small" href="/full#detail" id="detail-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad" id="detail" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"></div>
       </section>
 
@@ -520,7 +520,7 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
       </section>
 
       <section class="panel" id="p-settings">
-        <div class="hdr"><span data-l="settings">Settings</span><span class="sub" id="settings-sub">this base</span></div>
+        <div class="hdr"><span data-l="settings">Settings</span><span class="row" style="gap:6px"><a class="small" href="/full#settings" id="settings-moved" style="color:inherit">Now in the new dashboard</a><span class="sub" id="settings-sub">this base</span></span></div>
         <div class="cols-2" id="settings-cols">
           <div class="pad" id="settings"></div>
           <div>
@@ -532,7 +532,7 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
       </section>
 
       <section class="panel" id="p-models">
-        <div class="hdr"><span>Models &amp; Battery</span></div>
+        <div class="hdr"><span>Models &amp; Battery</span><a class="small" href="/full#usage" id="usage-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad">
           <div class="tabs" role="tablist" aria-label="Models and Battery">
             <button class="btn sm sel" id="tab-models" role="tab" aria-selected="true" aria-controls="models-tabpanel" tabindex="0" data-resource-tab="models">Models</button>
@@ -548,7 +548,7 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
       </section>
 
       <section class="panel" id="p-bases">
-        <div class="hdr"><span data-l="bases">NERV bases · Kaji line</span><span class="sub" id="bases-sub"></span></div>
+        <div class="hdr"><span data-l="bases">NERV bases · Kaji line</span><span class="sub" id="bases-sub"></span><a class="small" href="/full#bases" id="bases-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad">
           <div class="tabs" role="tablist" aria-label="Bases and Chronicle">
             <button class="btn sm sel" id="tab-bases" role="tab" aria-selected="true" aria-controls="bases-tabpanel" tabindex="0" data-base-tab="bases">Bases</button>
@@ -575,23 +575,23 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
 
 
       <section class="panel">
-        <div class="hdr"><span data-l="melons">Marduk Institute · Pilots</span><span class="sub">proto → test → prod</span></div>
+        <div class="hdr"><span data-l="melons">Marduk Institute · Pilots</span><span class="sub">proto → test → prod</span><a class="small" href="/full#pilots" id="pilots-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad thinking-now" id="thinking-now" role="status" aria-live="polite" hidden></div>
         <div class="pad list" id="melons"></div>
       </section>
       <!-- F-021-T05: tools are actions (pilots are agents above, skills are Kaji's watermelons below). -->
       <section class="panel">
-        <div class="hdr"><span>Tools</span><span class="sub">actions · versions · grants</span></div>
+        <div class="hdr"><span>Tools</span><span class="sub">actions · versions · grants</span><a class="small" href="/full#tools" id="tools-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad list" id="tools-list"><div class="muted small">Reading tools…</div></div>
       </section>
       <!-- Kaji's watermelons: the skills, their own box (owner, 2026-11-05); pilots are the Marduk Institute above. -->
       <section class="panel">
-        <div class="hdr"><span data-l="skills">Kaji's watermelons · skills</span><span class="sub" data-l="skillStages">seed → sprout → ripe</span></div>
+        <div class="hdr"><span data-l="skills">Kaji's watermelons · skills</span><span class="sub" data-l="skillStages">seed → sprout → ripe</span><a class="small" href="/full#skills" id="skills-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad list" id="skills"></div>
       </section>
 
       <section class="panel" id="p-lilith">
-        <div class="hdr"><span data-l="lilith">Terminal Dogma · Lilith</span><span class="sub" id="lilith-sub"></span></div>
+        <div class="hdr"><span data-l="lilith">Terminal Dogma · Lilith</span><span class="sub" id="lilith-sub"></span><a class="small" href="/full#lilith" id="lilith-moved" style="color:inherit">Now in the new dashboard</a></div>
         <div class="pad list" id="lilith"></div>
       </section>
     </div>

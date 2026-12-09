@@ -85,7 +85,9 @@ test(
         await until(`document.querySelector('nerv-dashboard [role=status]').textContent.trim() === 'Connected · live'`);
 
         // B-144: mark every row node, then change something the rows do not show (a new reminder). The stream says
-        // refresh, the feed re-reads every page, the Reminders count moves, and no row node is replaced.
+        // refresh, the feed re-reads every page, the strip's Coming up tile names it, and no row node is replaced.
+        // F-130-T05 changed this expectation on purpose: the old page's strip (needs, away, coming up, health)
+        // replaced the first strip, whose Reminders tile counted the pending ones.
         await evaluate(`document.querySelectorAll('nerv-dashboard [data-key]').forEach(n => n.__mark = 1)`);
         const added = await fetch(origin + '/api/reminders', {
           method: 'POST',
@@ -93,8 +95,8 @@ test(
           body: JSON.stringify({ title: 'Neutral reminder', due: '2099-01-01T08:00:00.000Z' }),
         });
         assert.equal(added.status, 201);
-        const remindersStat = `[...document.querySelectorAll('bx-stat')].find(s => s.querySelector('.label')?.textContent === 'Reminders')`;
-        await until(`${remindersStat}?.querySelector('strong')?.textContent === '1'`, 15000);
+        const remindersStat = `document.querySelector('nerv-dashboard [data-tile="next"] bx-stat')`;
+        await until(`${remindersStat}?.textContent.includes('Neutral reminder')`, 15000);
         // F-130-T18: the bricks stat keeps the workspace look (padding, corners, line height of the old stat).
         assert.deepEqual(
           await evaluate(

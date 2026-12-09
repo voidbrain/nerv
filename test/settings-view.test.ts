@@ -1,0 +1,130 @@
+// F-130-T03: the workspace Settings section reads and writes the same API data as the old dashboard's live.js. The
+// join test serves the policy, schedule, devices and pairing APIs from a real server over a throwaway store.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import {
+  DEFAULT_SCHEDULE,
+  deviceLine,
+  pairingRefusal,
+  pairingView,
+  qrPath,
+  settingsModel,
+  settingsWrites,
+} from '../src/settings-view.ts';
+
+test('F-130-T03: the default schedule and the form model match live.js', () => {
+  const live = readFileSync('web/public/dashboard/live.js', 'utf8');
+  const literal = /const DEFAULT_SCHEDULE = (\{[^}]+\});/.exec(live)![1]!;
+  assert.deepEqual(new Function(`return ${literal};`)(), { ...DEFAULT_SCHEDULE });
+  assert.deepEqual(settingsModel(null, null), {
+    enabled: false,
+    mode: 'apply',
+    checkHour: 20,
+    applyHour: 3,
+    quietFrom: 8,
+    quietUntil: 23,
+    briefEnabled: true,
+    briefAt: '08:00',
+    timeZone: 'Europe/Rome',
+  });
+  const model = settingsModel(
+    { policy: { enabled: true, schedule: { mode: 'notify', checkHour: 6 }, channels: ['main'], targets: ['nerv'] } },
+    { brief: 'off', timeZone: 'Europe/London' },
+  );
+  assert.deepEqual(
+    [model.enabled, model.mode, model.checkHour, model.applyHour, model.briefEnabled, model.briefAt, model.timeZone],
+    [true, 'notify', 6, 3, false, '08:00', 'Europe/London'],
+  );
+  // Apply keeps the policy's channels and targets and turns a disabled brief into "off", as live.js sends them.
+  assert.deepEqual(settingsWrites(model, { policy: { channels: ['main'], targets: ['nerv'] } }), {
+    policy: {
+      enabled: true,
+      channels: ['main'],
+      targets: ['nerv'],
+      schedule: { mode: 'notify', checkHour: 6, applyHour: 3, quietFrom: 8, quietUntil: 23 },
+    },
+    schedule: { brief: 'off' },
+  });
+});
+
+test('F-130-T03: device lines, the QR path and the pairing block read as live.js shows them, in English and Italian', () => {
+  const day = Date.UTC(2030, 0, 10, 12);
+  const device = { created: day - 9 * 86_400_000, lastUse: day - 90 * 60_000, expires: day + 80 * 86_400_000 };
+  assert.equal(deviceLine(device, 'en', day), 'paired 1 Jan 2030 · last used 2 h ago · lapses 31 Mar 2030');
+  assert.equal(deviceLine(device, 'it', day), 'associato il 1 gen 2030 · ultimo uso 2 h fa · scade il 31 mar 2030');
+  assert.deepEqual(qrPath(['10', '01']), { size: 10, d: 'M4 4h1v1h-1zM5 5h1v1h-1z' });
+  assert.equal(qrPath(['10', '0']), null);
+  assert.equal(qrPath('10'), null);
+  const code = pairingView(
+    {
+      code: 'ABCD-1234',
+      expiresAt: day,
+      link: 'http://127.0.0.1:4317/#pair=x',
+      qr: ['1'],
+      phoneHint: 'Set phone.url.',
+    },
+    '127.0.0.1',
+    'en',
+  );
+  assert.equal(code.kind, 'code');
+  if (code.kind === 'code') {
+    assert.equal(code.code, 'ABCD-1234');
+    assert.deepEqual(code.hint, {
+      tone: 'warn',
+      text: 'The QR opens 127.0.0.1:4317, which a phone cannot open. Set phone.url.',
+    });
+  }
+  const tailnet = pairingView(
+    { code: 'X', expiresAt: day, link: 'https://mac.example.ts.net/#pair=x', qrError: 'too long' },
+    'localhost',
+    'en',
+  );
+  assert.ok(tailnet.kind === 'code' && tailnet.qrNote === 'No QR: too long' && tailnet.hint?.tone === 'muted');
+  assert.deepEqual(pairingView({ expired: true }, 'x', 'it').kind, 'expired');
+  assert.match(pairingRefusal(403, 'Forbidden', 'en'), /^A paired device cannot pair others/);
+  assert.equal(pairingRefusal(429, 'Too many', 'en'), 'Too many');
+});
+
+test('F-130-T03 join: the policy, schedule, devices and pairing APIs give the form, the device list and the pairing block', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-settings-'));
+  const store = new Store(join(dir, 'nerv.sqlite'));
+  const token = 's'.repeat(32);
+  const server = makeServer(store, token, {
+    sessionFile: join(dir, 'sessions.json'),
+    deviceFile: join(dir, 'devices.json'),
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/`;
+    const call = async (path: string, init: RequestInit = {}) =>
+      (
+        await fetch(base + path, {
+          ...init,
+          headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        })
+      ).json();
+    const model = settingsModel(await call('update/policy'), await call('settings/schedule'));
+    assert.equal(model.briefAt, '08:00');
+    const pairing = pairingView(
+      await call('device/codes', { method: 'POST', body: JSON.stringify({ base: 'https://mac.example.ts.net' }) }),
+      'mac.example.ts.net',
+      'en',
+    );
+    assert.equal(pairing.kind, 'code');
+    if (pairing.kind === 'code') {
+      assert.match(pairing.code, /\S/);
+      assert.ok(pairing.qr, 'the server sends QR rows the view can draw');
+      assert.equal(pairing.hint, null);
+    }
+    assert.deepEqual(await call('devices'), { devices: [] });
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
