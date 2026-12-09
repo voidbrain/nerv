@@ -6,7 +6,8 @@
   "goal": "Fastest delivery: propose an order that ends soonest, as a draft",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-09 (\"can have a reorganize for best overall delivery? till this goal? 1 month or 1 day?\"): measured on the 2026-12-09 graph (810 open steps, 779 agent hours, 111 owner steps), one queue ends Sun 28 Feb in today's order and Fri 29 Jan when every dependency is respected and the longest chains (owner steps on them first) go first. A Fastest order button computes that order, within a goal the owner picks (an area, a record or everything) and keeping the area order unless the owner lets it move; it opens as a draft (F-170-T13) showing the days gained per area; Confirm sends the reorder proposal; tests on a fixed graph"
+    "Owner 2026-12-09 (\"can have a reorganize for best overall delivery? till this goal? 1 month or 1 day?\"): measured on the 2026-12-09 graph (810 open steps, 779 agent hours, 111 owner steps), one queue ends Sun 28 Feb in today's order and Fri 29 Jan when every dependency is respected and the longest chains (owner steps on them first) go first. A Fastest order button computes that order, within a goal the owner picks (an area, a record or everything) and keeping the area order unless the owner lets it move; it opens as a draft (F-170-T13) showing the days gained per area; Confirm sends the reorder proposal; tests on a fixed graph",
+    "Owner 2026-12-09 (\"Fri 29 Jan, what would be areas order to this?\"): none that keeps the priorities: the 29 Jan order mixes all areas by longest chain, so top areas finish near the end (one version 9 Dec -> 29 Jan, live index 11 Dec -> 29 Jan, Workshop 18 Dec -> 4 Feb). The default order stays the area order with blockers pulled forward (🚦 Coordinator:B-020); Fastest order is offered only for a goal the owner picks, never as the default"
   ],
   "dependsOn": [],
   "resources": [
