@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-170-T22",
+  "parent": "F-170",
+  "title": "Timeline and river say their queue count is a plan until the real queues drive it",
+  "goal": "Timeline and river say their queue count is a plan until the real queues drive it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"wait.. timeline not showing actual situation?\": forecastSettings takes queues from the saved setting (default 1, src/forecast.ts), not from the agents running; the measured speed is real, the queue count is not",
+    "Until F-185-T04 makes the running queues the source: the Timeline's settings line and the river's header say \"Planned: N queues (set here, not read from running agents)\" in words; when F-185-T04 lands the count is the running queues and the setting becomes the what-if switch (F-181-T09)",
+    "Italian and English; a browser test committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1401,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
