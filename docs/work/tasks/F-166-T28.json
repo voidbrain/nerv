@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-166-T28",
+  "parent": "F-166",
+  "title": "Summary: one table of the areas with their progress and forecast end",
+  "goal": "Summary: one table of the areas with their progress and forecast end",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: \"do we plan a table with areas, % and estimated ending? i would put in summary\"",
+    "The Summary shows one table of the solution areas in the Workshop order: area, steps done of all (and %), hours left, and the forecast end (low–high) from the same forecast as the Timeline (src/forecast.ts), with the queues the owner set; an area whose end waits on an owner session says so",
+    "A row opens the area in the Workshop; the table reads the live index only; en and it; axe clean; a browser test and a unit test for the per-area end",
+    "Built on Bricks bx-data-table (no new component)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1350
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

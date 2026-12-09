@@ -57,5 +57,8 @@
       "kind": "distinct",
       "why": "F-185-T03 sets the runner of one step; this sets the runner and model of a whole queue"
     }
+  ],
+  "areas": [
+    "workshop-and-planning"
   ]
 }
