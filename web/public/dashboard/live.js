@@ -1300,7 +1300,7 @@
     if (state.settingsDraft) return state.settingsDraft;
     const up = (state.updatePolicy && state.updatePolicy.policy) || { enabled:false };
     const s = Object.assign({}, DEFAULT_SCHEDULE, up.schedule || {});
-    const ss = state.scheduleSettings || { brief:"08:00", timeZone:"Europe/Rome" };
+    const ss = state.scheduleSettings || { brief:"08:00", timeZone:"Europe/Rome", channelFreshSeconds:90 };
     const briefEnabled = ss.brief !== "off";
     return {
       enabled:!!up.enabled,
@@ -1311,7 +1311,8 @@
       quietUntil:s.quietUntil,
       briefEnabled,
       briefAt:briefEnabled ? ss.brief : "08:00",
-      timeZone:ss.timeZone || "Europe/Rome"
+      timeZone:ss.timeZone || "Europe/Rome",
+      channelFreshSeconds:ss.channelFreshSeconds || 90
     };
   }
   window.renderSettings = function () {
@@ -1330,8 +1331,10 @@
       "<span>Apply at</span><span class='field'><input id='set-apply-hour'" + hour("Apply hour (0–23)", m.applyHour) + "<span>:00</span></span>" +
       "<span>Quiet hours</span><span class='field'><span class='nowrap'><input id='set-quiet-from'" + hour("No-apply from (0–23)", m.quietFrom) + " :00 –</span><span class='nowrap'><input id='set-quiet-until'" + hour("No-apply until (0–23)", m.quietUntil) + " :00</span></span>" +
       "<span>Daily brief</span><span class='field'><input type='checkbox' id='set-brief-enabled' aria-label='Daily brief'" + (m.briefEnabled ? " checked" : "") + (busy ? " disabled" : "") + "><input id='set-brief-at' aria-label='Daily brief time (HH:MM)' type='time' value='" + esc(m.briefAt) + "'" + (busy || !m.briefEnabled ? " disabled" : "") + "></span>" +
+      "<span>Time zone</span><span class='field wide'><input id='set-time-zone' aria-label='Time zone (IANA name, such as Europe/Rome)' type='text' spellcheck='false' value='" + esc(m.timeZone) + "'" + (busy ? " disabled" : "") + "></span>" +
+      "<span>Telegram fresh for</span><span class='field'><input id='set-channel-fresh' aria-label='Telegram freshness (30–3600 seconds)' type='number' min='30' max='3600' step='1' value='" + esc(m.channelFreshSeconds) + "'" + (busy ? " disabled" : "") + "><span>s</span></span>" +
       "</div>" +
-      "<div class='tiny muted'>Time zone " + esc(m.timeZone) + " · Sync Ratio 80% · Telegram 90 s</div>" +
+      "<div class='tiny muted'>Sync Ratio 80%</div>" +
       "<div class='row'><button class='btn sm primary' id='btn-save-settings' type='submit'" + (busy ? " disabled" : "") + ">" + (busy ? "Applying…" : "Apply") + "</button>" +
       "<span id='settings-status' role='status' class='tiny " + (msg ? msg.kind : "muted") + "'>" + esc(msg ? msg.text : (state.settingsDraft ? "Unsaved changes" : "")) + "</span></div>" +
       "</form>";
@@ -1358,7 +1361,8 @@
       quietUntil:num("set-quiet-until"),
       briefEnabled,
       briefAt,
-      timeZone:(state.scheduleSettings && state.scheduleSettings.timeZone) || "Europe/Rome"
+      timeZone:document.getElementById("set-time-zone").value.trim(),
+      channelFreshSeconds:num("set-channel-fresh")
     };
   }
   document.addEventListener("toggle", e => { if (e.target && e.target.id === "settings-advanced") state.advancedOpen = e.target.open; }, true);
@@ -1395,10 +1399,10 @@
       });
       const ss = await api("settings/schedule", {
         method:"PUT",
-        body:JSON.stringify({ brief: draft.briefEnabled ? draft.briefAt : "off" })
+        body:JSON.stringify({ brief: draft.briefEnabled ? draft.briefAt : "off", timeZone: draft.timeZone, channelFreshSeconds: draft.channelFreshSeconds })
       });
       state.updatePolicy = Object.assign({}, state.updatePolicy, { policy: r.policy });
-      state.scheduleSettings = { brief: ss.brief, timeZone: ss.timeZone };
+      state.scheduleSettings = { brief: ss.brief, timeZone: ss.timeZone, channelFreshSeconds: ss.channelFreshSeconds };
       state.settingsDraft = null;
       state.settingsMsg = { kind:"ok", text:"Settings saved." };
       renderHealth();

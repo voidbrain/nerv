@@ -24,9 +24,15 @@ import {
   readConfig,
   setHealthThresholds as persistHealthThresholds,
   setLanguage as persistLanguage,
+  setChannelFresh,
   setSchedule,
+  setTimeZone,
+  validateChannelFresh,
   validateLanguage,
+  validateTimeZone,
+  DEFAULT_CHANNEL_FRESH_SECONDS,
   type LanguageCode,
+  type ScheduleSettings,
 } from './config.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
@@ -577,6 +583,7 @@ export class Runtime implements StoreApi {
       bases: () => this.bases(),
       baseHealth: () => this.baseHealth(),
       channelState: () => this.channelState(),
+      channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
       notice: (message) => this.notice(message),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
@@ -1078,6 +1085,7 @@ export class Runtime implements StoreApi {
         this.selfKey = publicKey;
       },
       health: () => this.health(),
+      channelFreshMs: () => this.channelFreshMs(),
     }));
   }
   /** Marks which entry is this base (by its public key) for the dashboard, and optionally holds its signing key. */
@@ -1190,23 +1198,49 @@ export class Runtime implements StoreApi {
     this.memoryHealthThresholds = validateHealthThresholds(thresholds);
     return this.memoryHealthThresholds;
   }
-  private memoryBriefAt?: string;
-  scheduleSettings(): { brief: string; timeZone: string } {
-    const cfg = this.home ? readConfig(this.home) : undefined;
+  private memorySchedule: ScheduleSettings = {
+    brief: '08:00',
+    timeZone: 'Europe/Rome',
+    channelFreshSeconds: DEFAULT_CHANNEL_FRESH_SECONDS,
+  };
+  scheduleSettings(): ScheduleSettings {
+    if (!this.home) return { ...this.memorySchedule };
+    const cfg = readConfig(this.home);
     return {
-      brief: cfg ? (cfg.brief?.at ?? 'off') : (this.memoryBriefAt ?? '08:00'),
-      timeZone: cfg?.timeZone ?? 'Europe/Rome',
+      brief: cfg.brief?.at ?? 'off',
+      timeZone: cfg.timeZone,
+      channelFreshSeconds: cfg.channelFreshSeconds ?? DEFAULT_CHANNEL_FRESH_SECONDS,
     };
   }
-  setBriefSchedule(brief: unknown): { brief: string; timeZone: string } {
-    if (typeof brief !== 'string' || (brief !== 'off' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(brief))) {
+  setScheduleSettings(patch: unknown): ScheduleSettings {
+    const p = patch as Record<string, unknown>;
+    const keys = p && typeof p === 'object' && !Array.isArray(p) ? Object.keys(p) : [];
+    if (!keys.length || keys.some((k) => !['brief', 'timeZone', 'channelFreshSeconds'].includes(k)))
+      throw new Error('Give one or more of brief, timeZone and channelFreshSeconds.');
+    // Every field is checked before any is saved, so a refused request changes nothing.
+    const brief = 'brief' in p ? p.brief : undefined;
+    if (
+      brief !== undefined &&
+      (typeof brief !== 'string' || (brief !== 'off' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(brief)))
+    )
       throw new Error('brief must be HH:MM or off.');
-    }
-    const cfg = this.home ? readConfig(this.home) : undefined;
-    const timeZone = cfg?.timeZone ?? 'Europe/Rome';
-    if (this.home) setSchedule(this.home, { brief });
-    else this.memoryBriefAt = brief;
-    return { brief, timeZone };
+    const timeZone = 'timeZone' in p ? validateTimeZone(p.timeZone) : undefined;
+    const fresh = 'channelFreshSeconds' in p ? validateChannelFresh(p.channelFreshSeconds) : undefined;
+    if (this.home) {
+      if (brief !== undefined) setSchedule(this.home, { brief });
+      if (timeZone !== undefined) setTimeZone(this.home, timeZone);
+      if (fresh !== undefined) setChannelFresh(this.home, fresh);
+    } else
+      this.memorySchedule = {
+        brief: brief ?? this.memorySchedule.brief,
+        timeZone: timeZone ?? this.memorySchedule.timeZone,
+        channelFreshSeconds: fresh ?? this.memorySchedule.channelFreshSeconds,
+      };
+    return this.scheduleSettings();
+  }
+  /** F-110-T04: the Telegram freshness window the doctor, status and bases read, from the saved setting. */
+  channelFreshMs(): number {
+    return this.scheduleSettings().channelFreshSeconds * 1000;
   }
   private memoryLanguage?: LanguageCode;
   languageSettings(): { language: LanguageCode } {
@@ -1300,6 +1334,7 @@ export class Runtime implements StoreApi {
       scheduledHealth: () => this.scheduledHealth(),
       remoteEndpointDegraded: () => this.remoteEndpointDegraded(),
       channelState: () => this.channelState(),
+      channelFreshMs: () => this.channelFreshMs(),
       mcpHealth: () => mcpServerHealth({ home: this.home, toolsProcess: () => this.toolsProcess() }),
     }));
   }

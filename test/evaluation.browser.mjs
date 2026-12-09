@@ -177,6 +177,11 @@ test(
           const ap = document.querySelector('#set-apply-hour');
           ch.value = '21'; ch.dispatchEvent(new Event('input', { bubbles: true }));
           ap.value = '4'; ap.dispatchEvent(new Event('input', { bubbles: true }));
+          // F-110-T04: the time zone and the Telegram freshness window save with the same Apply.
+          const tz = document.querySelector('#set-time-zone');
+          const fresh = document.querySelector('#set-channel-fresh');
+          tz.value = 'Asia/Tokyo'; tz.dispatchEvent(new Event('input', { bubbles: true }));
+          fresh.value = '120'; fresh.dispatchEvent(new Event('input', { bubbles: true }));
           document.querySelector('#btn-save-settings').click();
         }`);
         await until(`document.querySelector('#settings-status')?.textContent.includes('Settings saved.')`);
@@ -185,6 +190,12 @@ test(
         ).json();
         assert.equal(savedPolicy.policy.schedule.checkHour, 21);
         assert.equal(savedPolicy.policy.schedule.applyHour, 4);
+        const savedSchedule = await (
+          await fetch(origin + '/api/settings/schedule', { headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        assert.equal(savedSchedule.timeZone, 'Asia/Tokyo');
+        assert.equal(savedSchedule.channelFreshSeconds, 120);
+        assert.equal(runtime.channelFreshMs(), 120_000, 'the running service reads the saved window');
         assert.deepEqual(
           await evaluate(axeRun('#p-settings')),
           { violations: [], undecided: [] },
