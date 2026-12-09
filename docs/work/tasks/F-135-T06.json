@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-135-T06",
+  "parent": "F-135",
+  "title": "At night the silent-main notice waits for the 07:00 summary",
+  "goal": "At night the silent-main notice waits for the 07:00 summary",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 in chat: the 15-minute limit stays (\"15min is ok\"); at night the notice waits for a 07:00 summary instead of arriving at once (\"wait for a 07:00 summary\"); a main that answers again before 07:00 is still named in the summary, with how long it was silent",
+    "Night hours as the brief's quiet hours; tests committed failing first; Italian and English"
+  ],
+  "dependsOn": [
+    "F-135-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1377,
+      "note": "owner answers"
+    }
+  ]
+}
