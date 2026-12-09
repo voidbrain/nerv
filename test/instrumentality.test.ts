@@ -199,11 +199,23 @@ test('Instrumentality runs once a local day at its time, and a failed digest is 
 // real clock a run crossing Rome midnight is a new local day and rightly tries again, so the daily-run test above pins
 // its clock. This drives that crossing on purpose: two attempts on each day, never more.
 test('B-150: a failed daily run that crosses local midnight tries once more on the new day, not in a loop', async () => {
-  const t = await setup(['{"reply":"ok"}'], 'not json');
+  const t = await setup([], 'not json');
   try {
-    await t.runtime.chat('hello', 'cli');
+    // B-263: a run that starts 30 s before Rome midnight (the exchange is then the real clock's).
+    const exchangeAt = Date.parse('2030-01-14T22:59:30Z');
+    const store = new Store(join(t.home, 'nerv.sqlite'));
+    try {
+      store.ledger.note(
+        store.ledger.openSortie('misato', 'hello', 'trusted'),
+        'misato.request',
+        { text: 'hello' },
+        new Date(exchangeAt),
+      );
+    } finally {
+      store.close();
+    }
     // The next Rome midnight after the exchange (consolidation reads exchanges up to its clock), one second before it.
-    let midnight = Math.ceil((Date.now() + 60_000) / 3_600_000) * 3_600_000;
+    let midnight = Math.ceil((exchangeAt + 60_000) / 3_600_000) * 3_600_000;
     while (localClock(new Date(midnight), 'Europe/Rome').minutes !== 0) midnight += 3_600_000;
     let now = new Date(midnight - 1000);
     t.runtime.startInstrumentality(
