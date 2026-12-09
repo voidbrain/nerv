@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 2 | 34 | 13 |
+| **This week** | 4 | 2 | 35 | 13 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 114 |
+| **Open** | 85 | 115 |
 | **Require Human 🧑** | 27 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 693 h agent + 25.75 h owner across 560 open steps of 85 features and 110 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 693 h agent + 25.75 h owner across 561 open steps of 85 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6883,6 +6883,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
+
+</details>
+
+---
+### <a id="b-279"></a>[🐞 B-279](#top)
+
+**The old Health panel's "Now in the new dashboard" link is default blue on the Eva header**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-279-T01 — The old Health panel's moved link keeps the header's text colour (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-09 fixing NERV#1215 (F-130-T03): in the old dashboard (`/dashboard/`) the panel header links to the new sections draw the browser's default link blue (#0000ee). On the Eva theme's orange header that measures 3.2:1, under the 4.5:1 AA minimum. #1215 fixed the Settings link; the Health link of F-130-T02 (`#health-moved`) has the same markup and is visible in the F-152-T07 screenshots; no test runs axe on `#p-health`. |
+| **Reproduce** | Open `/dashboard/` signed in, Eva theme: axe on `#p-health` reports color-contrast on `#health-moved`. |
+| **Check** | B-279-T01: a failing axe check on `#p-health` in the Eva theme first (test/evaluation.browser.mjs, as for `#p-settings`), then the link takes the header's text colour; axe clean. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-279-t01"></a>B-279-T01 — The old Health panel's moved link keeps the header's text colour | — | 0 h | 0 h | Implemented; verification pending | [PR #1294](https://github.com/voidbrain/nerv/pull/1294) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-279.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-279-T01: [PR #1294](https://github.com/voidbrain/nerv/pull/1294). [#1294](https://github.com/voidbrain/nerv/pull/1294) |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
 
 </details>
 
