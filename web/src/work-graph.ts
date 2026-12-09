@@ -43,7 +43,6 @@ import {
   type WorkGraphNode,
   type WorkGraphNodeState,
 } from '../../src/live-index.ts';
-import { DraftBar } from './draft-bar.ts';
 import { Language } from './language.ts';
 import {
   layoutList,
@@ -82,6 +81,7 @@ import {
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
 import {
+  BxDraftBar,
   BxDisclosure,
   BxIconButton,
   BxWorkGraph,
@@ -198,7 +198,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
 @Component({
   selector: 'nerv-work-graph',
   host: { '[class.fill]': 'fill()' },
-  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet, TimelineView, DraftBar],
+  imports: [StepNote, BxDisclosure, BxIconButton, BxWorkGraph, NgTemplateOutlet, TimelineView, BxDraftBar],
   template: `
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
@@ -301,7 +301,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
             }
           </span>
         }
-        <nerv-draft-bar
+        <bx-draft-bar
           [compact]="true"
           [hasDraft]="!!positionsDraft.draft()"
           [busy]="positionsDraft.busy()"
@@ -318,7 +318,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           commitTestId="wg-pos-bar-commit"
           dropTestId="wg-pos-bar-drop"
           (commit)="positionsDraft.commit()"
-          (drop)="positionsDraft.drop()"
+          (dropDraft)="positionsDraft.drop()"
         />
         <p class="wg-counts" data-testid="wg-counts" aria-live="polite">
           @let c = counts();
