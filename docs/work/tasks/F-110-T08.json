@@ -48,5 +48,12 @@
       "pr": 1295,
       "note": "recorded"
     }
+  ],
+  "relates": [
+    {
+      "step": "F-110-T07",
+      "kind": "distinct",
+      "why": "F-110-T07 is the owner's decision on how a change is guarded; F-110-T08 builds the setting as that decision says"
+    }
   ]
 }
