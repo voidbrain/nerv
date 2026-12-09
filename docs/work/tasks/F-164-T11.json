@@ -9,8 +9,7 @@
     "A structured `proposals` block for every project through a harness release (hand-off to the harness)",
     "Accept and Decline (reason optional) sent as one PR per panel to the owning repository behind the Orange card, the owner's words as evidence; Inspect more only reads",
     "Owner 2026-12-03 (\"record all, dont move. not urgent\"): besides Accept, Decline and Inspect more, Postpone until a date (the item returns in Your turn on that date) and Re-evaluate (reopens the inspection); a finding or proposal without a decision stays visible",
-    "Owner 2026-12-09 (\"questions to answer in a step should be easy to find, clear and doable from inside the details\"): an owner step (🧑 Decision) lists its questions in the task panel, one per line in plain words, each linking to what it decides on (the proposals page or the record) with the recommended answer; the owner answers each one there (Accept, Decline, Postpone), and the answers go to the owning repository as above",
-    "Owner-questions line recorded in PR #1353"
+    "Owner 2026-12-09 (\"questions to answer in a step should be easy to find, clear and doable from inside the details\"): an owner step (🧑 Decision) lists its questions in the task panel, one per line in plain words, each linking to what it decides on (the proposals page or the record) with the recommended answer; the owner answers each one there (Accept, Decline, Postpone), and the answers go to the owning repository as above"
   ],
   "dependsOn": [
     "F-164-T10"
@@ -52,6 +51,10 @@
     {
       "pr": 975,
       "note": "Owner additions 2026-12-03"
+    },
+    {
+      "pr": 1353,
+      "note": "recorded"
     }
   ]
 }
