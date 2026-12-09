@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "B-292-T02",
+  "parent": "B-292",
+  "title": "Evidence links become one link button per row",
+  "goal": "Evidence links become one link button per row",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09: \"can have a link button or something instead of all link evidence\": the evidence keeps its text; its links move behind one link button (a menu listing each link with its label), or into the row panel; keyboard and screen reader reach each link; Italian and English; axe; browser test"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": []
+}
