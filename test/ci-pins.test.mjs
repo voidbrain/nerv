@@ -26,3 +26,14 @@ test('NERV CI, CodeQL and maintenance share the reviewed action release/commit p
   }
   assert.deepEqual([...seen].sort(), Object.keys(pins).sort(), 'the manifest contains only actions the workflows use');
 });
+
+// B-272: on 2026-12-08 and 2026-12-09 GitHub cancelled about one queued macos-15 job in three after 15 minutes without a
+// runner, so ready PRs waited for hours. The macOS job runs on the macos-14 pool instead; NervMenuBar needs Swift 5.9
+// and macOS 14, which that image has.
+test('the native macOS job runs on the macos-14 runner pool (B-272)', () => {
+  const job =
+    readFileSync('.github/workflows/ci.yml', 'utf8')
+      .split(/^ {2}native-macos:$/m)[1]
+      ?.split(/^ {2}\S/m)[0] ?? '';
+  assert.match(job, /^ {4}runs-on: macos-14$/m);
+});

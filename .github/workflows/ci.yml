@@ -265,10 +265,12 @@ jobs:
     needs: plan
     # B-139: skipped (which satisfies the required check) only on a docs-only PR for which the plan selected no native work.
     if: needs.plan.outputs.docs_only != 'true' || needs.plan.outputs.native == 'true'
-    runs-on: macos-15
+    runs-on: macos-14
     # B-139: the cancellations of 2026-11-25 at about 15 minutes with no step run were GitHub failing to acquire a macOS
     # runner ("not acquired by Runner of type hosted even after multiple attempts"), not this limit, which counts only
     # once a runner has the job; raising it would not have saved them.
+    # B-272: the same failure struck about one macos-15 job in three on 2026-12-08 and 2026-12-09, so the job moved to the
+    # macos-14 pool (NervMenuBar needs Swift 5.9 and macOS 14). test/ci-pins.test.mjs keeps it there.
     timeout-minutes: 30
     steps:
       - name: macOS scope
