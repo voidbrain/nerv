@@ -339,7 +339,9 @@ function readSideHidden(): boolean {
           [charts]="charts()"
           [merged]="mergedView()"
           [chain]="chainView()"
+          [areaView]="areasView()"
           (openStep)="openFromSummary($event)"
+          (openArea)="openAreaFromSummary($event)"
           (retry)="retrySummary($event)"
         />
       } @else {
@@ -1112,6 +1114,12 @@ export class LiveIndexCard implements OnInit {
   /** F-169-T10: a step picked on the Summary tab opens in the Steps tab's task panel once the graph is drawn. */
   private readonly pendingOpen = signal('');
   private readonly status = inject(WorkshopStatus);
+  /** F-166-T28: a Summary area row shows that area alone in the Workshop. */
+  protected openAreaFromSummary(ref: string): void {
+    this.pickedAreas.set([ref]);
+    this.switchTab('graph');
+  }
+
   protected openFromSummary(id: string): void {
     this.pendingOpen.set(id);
     this.switchTab('graph');
@@ -1164,6 +1172,7 @@ export class LiveIndexCard implements OnInit {
     if ((next === 'graph' || next === 'summary') && !this.runwayView()) void this.readRunway();
     if (next === 'summary' && !this.graphView()) void this.readGraph();
     if (next === 'summary' && !this.healthView()) void this.readHealth();
+    if (next === 'summary' && !this.areasView()) void this.readAreas();
     if (next === 'summary' && !this.gapsView()) void this.readGaps();
     if (next === 'summary' && !this.mergedView()) void this.readMerged();
   }

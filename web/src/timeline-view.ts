@@ -10,9 +10,7 @@ import {
   type GanttZoom,
 } from '@voidbrain/bricks/components';
 import {
-  ASSUMED_HOURS_PER_DAY,
   forecast,
-  forecastBasis,
   forecastSettings,
   goalLanding,
   isoDay,
@@ -25,7 +23,7 @@ import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift 
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
-import { ForecastStore } from './forecast-store.ts';
+import { basisText, ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 
 /**
@@ -319,18 +317,7 @@ export class TimelineView {
   });
 
   /** B-283: the queues and hours a day the forecast uses, and where the hours come from (Timeline and Calendar). */
-  protected readonly basisText = computed(() => {
-    const s = this.speed();
-    const t = this.t();
-    const b = forecastBasis(s, this.draft());
-    const from =
-      b.source === 'measured'
-        ? `${t.tlMeasured} ${s.hoursPerDay} h, ${t.tlBasisEach}`
-        : b.source === 'assumed'
-          ? `${t.tlAssumed} ${ASSUMED_HOURS_PER_DAY} h`
-          : `${t.tlBasisSet}; ${s.hoursPerDay === null ? `${t.tlAssumed} ${ASSUMED_HOURS_PER_DAY} h` : `${t.tlMeasured} ${s.hoursPerDay} h`}`;
-    return `${t.tlQueues}: ${b.queues} × ${b.hoursPerDay} h = ${b.totalPerDay} h ${t.tlPerDay} (${from})`;
-  });
+  protected readonly basisText = computed(() => basisText(this.speed(), this.draft(), this.t()));
 
   protected readonly speedText = computed(() => {
     const s = this.speed();

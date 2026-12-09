@@ -6,6 +6,7 @@
  * with no estimate makes itself and everything after it on its queue "at least". Plain TypeScript, no I/O.
  */
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import type { WorkshopArea } from './workshop-areas.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -332,6 +333,50 @@ export function forecastBasis(speed: Speed, settings: ForecastSettings): Forecas
         : 'set';
   const totalPerDay = Math.round(settings.queues * settings.hoursPerDay * 10) / 10;
   return { queues: settings.queues, hoursPerDay: settings.hoursPerDay, totalPerDay, source };
+}
+
+/** F-166-T28: an area's row in the Summary: steps done of all, hours left, and when its last open step lands. */
+export interface AreaForecast {
+  ref: string;
+  repo: string;
+  title: string;
+  done: number;
+  total: number;
+  percent: number;
+  hoursLeft: number;
+  /** The latest landing of its open steps, median and 80th percentile; null with nothing open in the forecast. */
+  end: number | null;
+  endHigh: number | null;
+  atLeast: boolean;
+  /** The step that lands last is the owner's: the area's end waits on an owner session. */
+  owner: boolean;
+}
+
+/** F-166-T28: the areas in the given order, each with its forecast end from the same forecast as the Timeline. */
+export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaForecast[] {
+  const byArea = new Map<string, ForecastItem[]>();
+  for (const i of f.items) {
+    const ref = `${i.id.slice(0, i.id.indexOf(':'))}:${i.area}`;
+    byArea.set(ref, [...(byArea.get(ref) ?? []), i]);
+  }
+  return areas.map((a) => {
+    const items = byArea.get(a.ref) ?? [];
+    const lastOne = items.reduce<ForecastItem | null>((m, i) => (m === null || i.endHigh > m.endHigh ? i : m), null);
+    const total = a.done + a.open;
+    return {
+      ref: a.ref,
+      repo: a.repo,
+      title: a.title,
+      done: a.done,
+      total,
+      percent: total ? Math.round((a.done / total) * 100) : 100,
+      hoursLeft: a.hoursLeft,
+      end: items.length ? Math.max(...items.map((i) => i.end)) : null,
+      endHigh: lastOne?.endHigh ?? null,
+      atLeast: items.some((i) => i.atLeast),
+      owner: lastOne?.lane === 'owner',
+    };
+  });
 }
 
 /** F-170-T17: an owner's step's session: its day, and whether the owner kept it (otherwise the forecast proposes it). */

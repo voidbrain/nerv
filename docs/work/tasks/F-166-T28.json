@@ -4,13 +4,14 @@
   "parent": "F-166",
   "title": "Summary: one table of the areas with their progress and forecast end",
   "goal": "Summary: one table of the areas with their progress and forecast end",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"do we plan a table with areas, % and estimated ending? i would put in summary\"",
     "The Summary shows one table of the solution areas in the Workshop order: area, steps done of all (and %), hours left, and the forecast end (low–high) from the same forecast as the Timeline (src/forecast.ts), with the queues the owner set; an area whose end waits on an owner session says so",
     "A row opens the area in the Workshop; the table reads the live index only; en and it; axe clean; a browser test and a unit test for the per-area end",
     "Built on Bricks bx-data-table (no new component)",
-    "Owner 2026-12-09 (\"needs numbers of agents / h/day too?\"): the table states the queues and hours a day it assumes (the measured speed per queue, B-283), changeable in place like the Timeline's settings, so its ends match the Calendar and the Timeline for the same settings"
+    "Owner 2026-12-09 (\"needs numbers of agents / h/day too?\"): the table states the queues and hours a day it assumes (the measured speed per queue, B-283), changeable in place like the Timeline's settings, so its ends match the Calendar and the Timeline for the same settings",
+    "2026-12-09, implemented: the Summary's Areas table (web/src/summary-panel.ts) lists the solution areas in the Workshop order with done / all and %, hours left and the forecast end (low–high) from areaForecast (src/forecast.ts) on the Timeline's forecast and saved settings; \"waits on your session\" when an owner step lands last; queues and hours a day changeable in place (saved as the Timeline's, so the ends match) with the basis line (B-283); a row's area button picks that area alone in the Workshop. Tests: test/forecast.test.ts \"F-166-T28\" (committed failing first), test/workshop-summary-areas.browser.mjs (en, it; axe)."
   ],
   "dependsOn": [],
   "resources": [
