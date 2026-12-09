@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-293-T01",
+  "parent": "B-293",
+  "title": "Blocked band words readable in every theme",
+  "goal": "Blocked band words readable in every theme",
+  "status": "planned",
+  "acceptance": [
+    "B-293-T01: a browser test committed failing first measures the blocker band's text contrast at 4.5:1 or more in every theme and mode; the fix sits where the colour comes from (NERV's --bx-* map in river-view.ts, or bx-river in Bricks, Bricks first); axe clean"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1393,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
