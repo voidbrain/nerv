@@ -10,7 +10,7 @@ import { kanbanColumn } from '../web/src/work-graph-layout.ts';
 const now = new Date('2026-12-07T09:00:00Z');
 const claimed = (expires: string | null) => ({
   id: 'alpha:F-001-T03',
-  state: 'available',
+  state: 'available' as const,
   status: 'planned',
   prs: [],
   claim: { owner: 'agent-a', branch: 'feat/x', since: '2026-12-07T08:00:00Z', expires },
