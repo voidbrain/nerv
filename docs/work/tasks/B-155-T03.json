@@ -45,5 +45,11 @@
   },
   "areas": [
     "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 1331,
+      "note": "15 of 16 files"
+    }
   ]
 }

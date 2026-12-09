@@ -4,7 +4,7 @@
   "parent": "F-144",
   "title": "B: warm the model at service start, after an update and before scheduled briefs",
   "goal": "B: warm the model at service start, after an update and before scheduled briefs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"ollama a+b, c as option in dashboard\".",
     "A warm-up helper loads the role models with no prompt text (POST /api/generate with keep_alive) at service start, after a lifecycle update restart, and about 1 minute before a scheduled brief or reminder that needs the model (reminder engine, src/battery-storage-reminders.ts and the update scheduler path name the moments)",
@@ -46,6 +46,10 @@
     {
       "pr": 826,
       "note": "plan"
+    },
+    {
+      "pr": 1336,
+      "note": "implemented"
     }
   ],
   "areas": [

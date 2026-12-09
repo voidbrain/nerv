@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
 import { LanguageControl } from '../language-control.ts';
@@ -18,8 +18,11 @@ import { BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
+import { CommsPanel } from '../comms-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
 import { SettingsPanel } from '../settings-panel.ts';
+import { CrtOverlay } from '../crt-overlay.ts';
+import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
 /**
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
@@ -30,7 +33,7 @@ const MOVING = [
   'moveApartment',
   'moveSorties',
   'moveFlow',
-  'moveComms',
+  'moveDebrief',
   'moveNext',
   'moveEva',
   'moveBases',
@@ -60,8 +63,10 @@ const ACCENT_KEY = {
     AgendaCard,
     CodingJobsCard,
     LanguageControl,
+    CommsPanel,
     HealthPanel,
     SettingsPanel,
+    CrtOverlay,
     ModelsPanel,
     ModulesPanel,
     UpdatePrompt,
@@ -137,8 +142,37 @@ const ACCENT_KEY = {
             }
           </select></label
         >
+        @if (theme.choice().theme === 'eva') {
+          <button
+            type="button"
+            class="chrome-btn"
+            data-testid="dash-crt"
+            [attr.aria-pressed]="theme.crt()"
+            [title]="t().crtWhat"
+            (click)="theme.setCrt(!theme.crt())"
+          >
+            CRT
+          </button>
+        }
       </div>
+      <p class="clock" data-testid="dash-clock">
+        <b>{{ clock().time }}</b>
+        @if (build(); as b) {
+          <button
+            type="button"
+            class="chrome-btn"
+            data-testid="dash-build"
+            [title]="b.title"
+            [attr.aria-label]="b.label"
+            (click)="copyBuild(b.copy)"
+          >
+            {{ copied() || b.text }}
+          </button>
+        }
+        <span [title]="clock().full">{{ clock().day }}</span>
+      </p>
     </header>
+    <nerv-crt-overlay />
     <main>
       <nerv-update-prompt [t]="t()" />
       <h1 class="sr-only">{{ workshop ? t().wsTitle : t().dashTitle }}</h1>
@@ -197,6 +231,7 @@ const ACCENT_KEY = {
           <nerv-live-index-card />
         }
         <nerv-coding-jobs-card id="coding-jobs" />
+        <nerv-comms-panel />
         <nerv-health-panel />
         <nerv-settings-panel />
         <nerv-models-panel />
@@ -330,6 +365,33 @@ const ACCENT_KEY = {
       gap: 8px 12px;
       margin-bottom: 8px;
     }
+    .chrome-btn {
+      min-height: 24px;
+      padding: 2px 8px;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chrome-btn[aria-pressed='true'] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--brand-fg);
+    }
+    .clock {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-size: 12px;
+    }
+    .clock b {
+      font-variant-numeric: tabular-nums;
+    }
     .theme {
       display: flex;
       flex-wrap: wrap;
@@ -433,6 +495,11 @@ export class DashboardShell {
   protected readonly accents = Object.keys(ACCENTS) as Accent[];
   protected readonly accentKey = ACCENT_KEY;
   protected readonly moving = MOVING;
+  private readonly now = signal(new Date());
+  private readonly timeZone = localTimeZone();
+  protected readonly clock = computed(() => clockLine(this.now(), this.lang.lang(), this.timeZone));
+  protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
+  protected readonly copied = signal('');
   protected readonly health = computed(() => {
     const t = this.t();
     return { ok: t.healthOk, degraded: t.healthDegraded, issue: t.healthIssue, unknown: '—' }[this.feed.health()];
@@ -480,13 +547,24 @@ export class DashboardShell {
     const visibility = () => (document.hidden ? this.feed.pause() : this.feed.resume());
     document.addEventListener('visibilitychange', visibility);
     visibility();
+    const tick = setInterval(() => this.now.set(new Date()), 1000);
     inject(DestroyRef).onDestroy(() => {
+      clearInterval(tick);
       document.removeEventListener('visibilitychange', visibility);
       this.feed.stop();
       this.feed.resume();
     });
   }
 
+  protected async copyBuild(commit: string): Promise<void> {
+    if (!commit) return;
+    const ok = await navigator.clipboard.writeText(commit).then(
+      () => true,
+      () => false,
+    );
+    this.copied.set(copyWord(ok, this.lang.lang()));
+    setTimeout(() => this.copied.set(''), 1200);
+  }
   protected setTheme(value: string) {
     this.theme.set({ theme: value as Theme });
   }

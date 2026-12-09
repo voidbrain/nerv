@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-170-T19",
+  "parent": "F-170",
+  "title": "Forecast counts landing: merge time per batch, and work not yet on main",
+  "goal": "Forecast counts landing: merge time per batch, and work not yet on main",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 (\"was landing time, about 12min, included in agent speed?\"): today it is not. measuredSpeed counts a step on its implemented or closed date, read from main, so a step waiting in an open PR counts only after it merges, and then on its implementation day; the forecast schedules agent hours only. With this step: the forecast adds the measured landing time (from PR ready to merge, per batch PR or merge train) after each batch, and the Summary says how many implemented hours are waiting in open PRs; tests on a fixed graph and PR list"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1357,
+      "note": "recorded"
+    }
+  ]
+}

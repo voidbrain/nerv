@@ -246,7 +246,7 @@ main.grid { display:grid; grid-template-columns:minmax(0,3.2fr) minmax(0,6fr) mi
 .snode .sk { font-size:9px; color:var(--kanji); letter-spacing:.2em; }
 .stime { display:inline-block; font-size:9px; font-variant-numeric:tabular-nums; color:var(--accent); margin-left:4px; font-weight:700; }
 .snode.done .stime, #magi-big.done .stime { color:var(--ok); }
-.snode.on { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,var(--panel2)); box-shadow:0 0 14px var(--glow); }
+.snode.on { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 8%,var(--panel2)); box-shadow:0 0 14px var(--glow); }
 .snode.on .st { color:var(--title); }
 .snode.on, #magi-big.on { outline:1px solid var(--glow); outline-offset:2px; animation:node-busy 3.2s ease-in-out infinite; }
 @keyframes node-busy { 50% { outline-color:transparent; } }
@@ -492,7 +492,7 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
       </section>
 
       <section class="panel" id="p-comms">
-        <div class="hdr"><span data-l="log">Comms · Misato &amp; Maya trace</span>
+        <div class="hdr"><span data-l="log">Comms · Misato &amp; Maya trace</span><a class="small" href="/full#comms" id="comms-moved" style="color:inherit">Chat now in the new dashboard</a>
           <span class="filters" role="group" aria-label="Filter messages"><button class="btn sm on" data-lf="all" style="color:inherit;border-color:currentColor">All</button><button class="btn sm" data-lf="sortie" style="color:inherit;border-color:currentColor">This sortie</button><button class="btn sm" data-lf="chat" style="color:inherit;border-color:currentColor">Chat only</button></span></div>
         <div class="log" id="log" role="log" aria-live="polite"></div>
         <div id="slash-menu" class="slash-menu" role="listbox" aria-label="Slash commands" hidden></div>
