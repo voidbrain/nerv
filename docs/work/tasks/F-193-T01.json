@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "F-193-T01",
+  "parent": "F-193",
+  "title": "Plan validation: pieces, dependencies and the decision's limits (src/orchestration-plan.ts)",
+  "goal": "Plan validation: pieces, dependencies and the decision's limits (src/orchestration-plan.ts)",
+  "status": "planned",
+  "acceptance": [
+    "As docs/decisions/specialist-orchestration.md §1 and §3: a plan of pieces (id, goal, dependsOn, item keys, domain) is validated before anything runs: maxChunksPerRun 8 (ceiling 16), maxDependencyDepth 4 (ceiling 6), no cycles or unknown ids, no nested plans; each failure has its named error (plan_chunk_limit_exceeded, plan_depth_limit_exceeded, invalid_plan_dag)",
+    "Plain TypeScript in src/, unit tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": []
+}

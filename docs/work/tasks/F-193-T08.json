@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-193-T08",
+  "parent": "F-193",
+  "title": "End-to-end: a three-piece request runs, survives a restart and is reviewed; a Gauntlet case",
+  "goal": "End-to-end: a three-piece request runs, survives a restart and is reviewed; a Gauntlet case",
+  "status": "planned",
+  "acceptance": [
+    "An integration test drives a three-piece plan with a dependency through approval, coding, one request_changes round, approval, a service restart mid-run and completion, with no replayed effect",
+    "A multi-step-agent Gauntlet case for the plan Misato drafts (Italian and English inputs)"
+  ],
+  "dependsOn": [
+    "F-193-T05",
+    "F-193-T06",
+    "F-193-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": []
+}

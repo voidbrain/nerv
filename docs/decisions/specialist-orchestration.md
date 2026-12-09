@@ -1,6 +1,6 @@
 # Bounded multi-step specialist orchestration
 
-**Status: proposed, 16 November 2026 (F-048-T04).** Defines the written contract for the 2026-11-07 owner extension to F-048 before any multi-step specialist execution is implemented or claimed. T01–T03 (`src/request-queue.ts`, `src/model-budget.ts`, `src/item-locks.ts`) are implemented; multi-step specialist orchestration is **not yet implemented**.
+**Status: accepted by the owner, 9 December 2026 ("approve design, plan"); proposed 16 November 2026 (F-048-T04). The build is F-193.** Each piece's coder is the pilot of its domain (owner 2026-12-09). Defines the written contract for the 2026-11-07 owner extension to F-048 before any multi-step specialist execution is implemented or claimed. T01–T03 (`src/request-queue.ts`, `src/model-budget.ts`, `src/item-locks.ts`) are implemented; multi-step specialist orchestration is **not yet implemented**.
 
 ## Problem
 
@@ -89,6 +89,6 @@ On restart recovery:
 ## Consequences
 
 - Future implementation slices under `F-048` must enforce the limits, state machine, role separation, and durable handoff tables specified here before claiming multi-step specialist execution.
-- `F-048` remains open with no execution claim until the implementation and regression/integration suite land.
+- No execution claim until F-193 (the build, planned 2026-12-09) lands its implementation and end-to-end suite; F-048 closed with the contract.
 
 Reconsider when: multi-host worker execution (`F-014` / `F-016`) changes chunk placement semantics, or measured model campaigns (`F-006` / `F-078`) show `maxChunksPerRun` or `maxReviewRounds` defaults need tuning.
