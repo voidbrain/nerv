@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 2 | 35 | 13 |
+| **This week** | 4 | 2 | 36 | 13 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 115 |
+| **Open** | 85 | 116 |
 | **Require Human 🧑** | 27 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 693 h agent + 25.75 h owner across 561 open steps of 85 features and 111 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 694 h agent + 25.75 h owner across 562 open steps of 85 features and 112 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6883,6 +6883,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
+
+</details>
+
+---
+### <a id="b-278"></a>[🐞 B-278](#top)
+
+**Windows CI: the thinking feed test misses a begin or end announcement on a slow runner**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-278-T01 — The thinking feed test waits for each announcement (Planned).
+
+| | |
+|---|---|
+| **Issue** | NERV#1281's windows job on 2026-12-08 (about 23:48): test/thinking.test.ts:311 "F-148-T03: a begin and an end are each announced over the dashboard feed and read from GET /api/thinking" failed (2103 pass, 1 fail) while the PR changed only the queue store and its CLI; the rerun passed |
+| **Reproduce** | A loaded Windows runner; the test passes on the rerun and locally |
+| **Check** | B-278-T01: a failing test first that delays the feed or the HTTP read and shows the miss; the test waits for each announcement (an event or a bounded poll) instead of reading once |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-278-t01"></a>B-278-T01 — The thinking feed test waits for each announcement | — | 0 h | 1 h | Planned | [PR #1300](https://github.com/voidbrain/nerv/pull/1300) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-278.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-278-T01: [PR #1300](https://github.com/voidbrain/nerv/pull/1300). — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
 
 </details>
 
