@@ -1,7 +1,9 @@
+// @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { weekOf, recap, parseRecords } from '../tools/backlog-recap.mjs';
 
+/** @param {string} id @param {string} status @param {string} opened @param {string | null} [closed] */
 const r = (id, status, opened, closed = null) => ({
   id,
   kind: id.startsWith('F') ? 'feature' : 'bug',

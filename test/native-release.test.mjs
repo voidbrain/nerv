@@ -1,3 +1,4 @@
+// @ts-check
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, statSync } from 'node:fs';
@@ -8,6 +9,12 @@ import { releaseApp, releaseOptions } from '../native/release-app.mjs';
 const identity = 'a'.repeat(40),
   revision = 'b'.repeat(40),
   id = '12345678-1234-1234-1234-123456789abc';
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {boolean} [submit]
+ * @param {((program: string, args: string[]) => boolean) | null} [fail]
+ * @param {string} [status]
+ */
 function fixture(t, submit = true, fail = null, status = 'Accepted') {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-release-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -72,7 +79,7 @@ test('accepted submission is logged, stapled, validated and assessed before fina
   const final = f.calls.findIndex((c) => c.args.at(-1) === join(f.options.out, 'NERV-macOS.zip'));
   assert.ok(final > f.calls.findIndex((c) => c.program.endsWith('/spctl')));
   assert.ok(f.calls.some((c) => c.program.endsWith('/codesign') && c.args.includes('-R')));
-  assert.equal(JSON.parse(readFileSync(join(f.options.out, 'notary-response.json'))).id, id);
+  assert.equal(JSON.parse(readFileSync(join(f.options.out, 'notary-response.json'), 'utf8')).id, id);
 });
 test('rejected notarization retains evidence and produces no final archive or success receipt', (t) => {
   const f = fixture(t, true, null, 'Invalid');
