@@ -4,7 +4,7 @@
   "parent": "F-139",
   "title": "Write docs/guides/incidents.md",
   "goal": "Five runbooks with copy-paste steps: Mac down, database corrupt, bad update after restore, credential leak, split brain during relocation",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Each step names the machine, the command and the expected result",
     "Each command exists today (checked against the CLI), or the gap is a record"
@@ -38,7 +38,11 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1306
+    }
+  ],
   "areas": [
     "security"
   ]
