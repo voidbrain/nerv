@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-291-T01",
+  "parent": "B-291",
+  "title": "Keep the page's global .panel rules off Bricks' tab panel",
+  "goal": "Keep the page's global .panel rules off Bricks' tab panel",
+  "status": "implemented",
+  "acceptance": [
+    "B-291-T01: test/bases-panel.browser.mjs asserts the tab panel computes no border, no radius and a transparent background (committed failing first); both global .panel rules skip [role=tabpanel]; screenshots before and after; the generic Bricks fix (internal class names that cannot meet a host's global rules) recorded in Bricks"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1381,
+      "note": "fix"
+    }
+  ]
+}
