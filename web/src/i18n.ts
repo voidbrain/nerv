@@ -172,6 +172,7 @@ export const messages = {
     movingHere: 'In arrivo qui',
     movingBefore: 'Queste sezioni funzionano ancora sulla',
     movingAfter: '; ognuna arriva qui con un proprio passo.',
+    crtWhat: 'Effetto CRT del tema Eva: righe, bande e rumore; fermo se riduci il movimento',
     hlTitle: 'Salute',
     hlRunDoctor: 'Esegui doctor',
     hlRunning: 'Doctor in corso…',
@@ -759,7 +760,7 @@ export const messages = {
     wgBlockUnavailable: 'prerequisito non disponibile',
     wgBlockCycle: 'ciclo',
     wgBlockRecord: 'record segnato Bloccato',
-    wgAreaPos: 'n. {n} nell’area',
+    wgAreaPos: 'n. {n} di {of} nell’area',
     wgArrange: 'Riordina',
     wgArrangeWhat: 'Fissa i passi in Adesso, ordina le aree e i loro passi, modifica le aree.',
     wgArrangeHint:
@@ -1044,6 +1045,7 @@ export const messages = {
     movingHere: 'Moving here',
     movingBefore: 'These sections still run on the',
     movingAfter: '; each moves here in its own step.',
+    crtWhat: "The Eva theme's CRT effect: scanlines, bands and noise; still when you reduce motion",
     hlTitle: 'Health',
     hlRunDoctor: 'Run doctor',
     hlRunning: 'Running doctor…',
@@ -1628,7 +1630,7 @@ export const messages = {
     wgBlockUnavailable: 'unavailable prerequisite',
     wgBlockCycle: 'cycle',
     wgBlockRecord: 'record marked Blocked',
-    wgAreaPos: '#{n} in this area',
+    wgAreaPos: '#{n} of {of} in this area',
     wgArrange: 'Arrange',
     wgArrangeWhat: 'Pin steps in Now, order the areas and their steps, and edit areas.',
     wgArrangeHint:
