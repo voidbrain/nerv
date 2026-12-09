@@ -65,6 +65,8 @@ export interface ServiceObservation {
   /** B-135: set when processes run but the doctor did not answer OK; the runtime then stays `unknown`. */
   doctor?: DoctorUnanswered;
   pids: number[];
+  /** B-270-T01: the pid the service manager reports for the service; the process group it leads is the service's own. */
+  servicePid?: number;
   session: boolean;
   clean: boolean;
   legacy: boolean;

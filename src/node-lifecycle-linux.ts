@@ -204,6 +204,7 @@ export function linuxServiceAdapter(
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
         pids,
+        ...(managerPid ? { servicePid: managerPid } : {}),
         session,
         clean: (await git(['status', '--porcelain'])) === '',
         legacy: present(join(dirname(unitPath), 'nodo.service')) || !!legacyManager,

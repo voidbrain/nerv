@@ -214,6 +214,7 @@ export function macServiceAdapter(
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
         pids,
+        ...(managerPid ? { servicePid: managerPid } : {}),
         session,
         clean: (await git(['status', '--porcelain'])) === '',
         legacy: present(join(dirname(current), 'io.nodo.agent.plist')) || !!legacyManager,

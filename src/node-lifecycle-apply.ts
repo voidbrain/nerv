@@ -23,6 +23,7 @@ import { lifecycleRecovery } from './node-lifecycle.ts';
 import {
   area,
   blockers,
+  command,
   definition,
   exclusive,
   expectedDefinition,
@@ -98,10 +99,21 @@ export function processAlive(pid: number): boolean {
   }
 }
 
+/** B-270-T01: a process's group as `ps` prints it; undefined when it cannot be read. */
+async function processGroup(pid: number): Promise<number | undefined> {
+  if (!Number.isInteger(pid) || pid <= 0) return undefined;
+  const r = await command('ps', ['-p', String(pid), '-o', 'pgid=']);
+  const group = Number(r.out.trim());
+  return r.status === 0 && Number.isSafeInteger(group) && group > 0 ? group : undefined;
+}
+
 /**
  * B-270: after the service left its manager, its planned descendants get a bounded time to exit on their own, then
- * SIGTERM, then SIGKILL. A pid is signalled only while its identity is the one recorded before the stop, so a reused
- * pid or one whose identity could not be read is never signalled. Returns the planned pids still alive.
+ * SIGTERM, then SIGKILL. B-270-T01: a signal reaches only the service's own processes, those in the process group the
+ * service leads (launchd and systemd start it as a group leader), never a detached EVA job tree or a foreground root's
+ * children; and only while the pid's identity (start time and arguments) and group are the ones recorded before the
+ * stop, checked immediately before each signal. A pid recorded without an identity is never signalled. Returns the
+ * planned pids still alive.
  */
 const SETTLE: { signal?: NodeJS.Signals; ms: number }[] = [
   { ms: 3000 },
@@ -111,13 +123,14 @@ const SETTLE: { signal?: NodeJS.Signals; ms: number }[] = [
 async function settleDescendants(
   recorded: Map<number, string | undefined>,
   identity: (pid: number) => Promise<string | undefined>,
+  own: (pid: number) => Promise<boolean>,
 ): Promise<number[]> {
   const left = () => [...recorded.keys()].filter(processAlive);
   for (const { signal, ms } of SETTLE) {
     if (signal)
       for (const pid of left()) {
         const known = recorded.get(pid);
-        if (!known || (await identity(pid)) !== known) continue;
+        if (!known || !(await own(pid)) || (await identity(pid)) !== known) continue;
         try {
           process.kill(pid, signal);
         } catch (e) {
@@ -325,15 +338,20 @@ export async function applyService(
     if (p.action === 'stop')
       await step('stop', async () => {
         const current = await inspectOwned(p.before.registration === 'owned');
+        // B-270-T01: the service's own processes are those in the group its manager's pid leads, read before the
+        // stop; Windows has no process groups, so there nothing is signalled and the stop only waits.
         const identity = host.identity ?? processIdentity,
+          service = hostKind(host) === 'windows-service' ? undefined : p.before.servicePid,
+          group = service && (await processGroup(service)) === service ? service : undefined,
+          own = async (pid: number) => group !== undefined && (await processGroup(pid)) === group,
           recorded = new Map<number, string | undefined>();
-        for (const pid of p.before.pids) recorded.set(pid, await identity(pid));
+        for (const pid of p.before.pids) recorded.set(pid, (await own(pid)) ? await identity(pid) : undefined);
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();
           return next.registration === 'absent' && next.runtime === 'stopped' && !next.pids.length;
         });
-        const left = await settleDescendants(recorded, identity);
+        const left = await settleDescendants(recorded, identity, own);
         if (left.length) throw Error(`A selected descendant remains alive (pid ${left.join(', ')}).`);
       });
     if (p.action === 'uninstall')
