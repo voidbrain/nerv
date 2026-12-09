@@ -5897,7 +5897,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-155-t03"></a>B-155-T03 — Type the 15 deferred JavaScript tests | 4 h | 0 h | 0 h | Planned | ci-and-tests | — |
+| 🟢 Small | <a id="b-155-t03"></a>B-155-T03 — Type the 15 deferred JavaScript tests | 4 h | 0 h | 0 h | Planned | ci-and-tests | [PR #1331](https://github.com/voidbrain/nerv/pull/1331) 15 of 16 files |
 | 🟢 Small | **Total** | 5.75 h | 0 h (0 of 3 steps recorded) | 0 h | 2 of 3 completed | | |
 
 <details><summary>Done steps (2)</summary>
@@ -5916,7 +5916,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-155-T01: [PR #812](https://github.com/voidbrain/nerv/pull/812) · B-155-T02: [PR #812](https://github.com/voidbrain/nerv/pull/812). Coordinator report `docs/audits/2026-11-26-dormant-checks.md` (T6); `tsconfig.test-js.json`; `test/typecheck-scope.test.ts`; `package.json` `typecheck`; [#812](https://github.com/voidbrain/nerv/pull/812) |
+| PR / evidence | Steps: B-155-T01: [PR #812](https://github.com/voidbrain/nerv/pull/812) · B-155-T02: [PR #812](https://github.com/voidbrain/nerv/pull/812) · B-155-T03: [PR #1331](https://github.com/voidbrain/nerv/pull/1331) 15 of 16 files. Coordinator report `docs/audits/2026-11-26-dormant-checks.md` (T6); `tsconfig.test-js.json`; `test/typecheck-scope.test.ts`; `package.json` `typecheck`; [#812](https://github.com/voidbrain/nerv/pull/812) |
 | Opened | 2026-11-26 |
 | Verification | Unit: 2026-11-26, local: `test/typecheck-scope.test.ts` fails on main and passes here; `npm run typecheck` clean (11 s); the changed Node tests pass unchanged (28/28). Browser & CI: 2026-11-26, PR #812 run 45806056526 passed all five jobs (B-155-T01 and B-155-T02 closed; B-155-T03 open). |
 | Reviewed | 2026-11-26 |
