@@ -244,8 +244,14 @@ test('idle mode: consolidates after an hour without requests, at most once in 20
       store.close();
     }
     t.runtime.startInstrumentality(() => ({ mode: { when: 'idle' }, timeZone: 'Europe/Rome' }), 50);
-    // Until it happened (a fixed 300 ms failed under a loaded full run), then a settle time for a wrong second one.
-    for (let i = 0; i < 100 && !t.asked.includes('digest'); i++) await wait(50);
+    // B-242: until the run has finished (a fixed 300 ms, then a 5 s poll, failed under a loaded Windows run with no
+    // digest asked yet), then a settle time for a wrong second one.
+    const finished = async () => {
+      const run = (await t.runtime.health()).instrumentality;
+      return !!run && run.status !== 'pending';
+    };
+    while (!(await finished())) await wait(50);
+    assert.equal((await t.runtime.health()).instrumentality?.status, 'completed');
     await wait(300);
     assert.equal(t.asked.filter((a) => a === 'digest').length, 1, 'idle for two hours: one consolidation');
     const again = new Store(join(t.home, 'nerv.sqlite'));
