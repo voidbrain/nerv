@@ -51,5 +51,10 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1368,
+      "note": "batch 6"
+    }
+  ]
 }
