@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "F-130-T29",
+  "parent": "F-130",
+  "title": "EVA cages, pilots, tools and the live thinking state on /full",
+  "goal": "EVA cages with heartbeats, the Marduk pilots, tools and Kaji's watermelons work in the workspace without reloading images on an unchanged poll",
+  "status": "planned",
+  "acceptance": [
+    "/api/eva/instances, /api/pilots and /api/tools match live.js; heartbeats keep animating",
+    "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
+    "The live thinking state survives the move (F-148): the Angular Pilots panel and sorties read GET /api/thinking on each feed refresh, show pilot, role, model, sortie and a browser-counted elapsed time in both voices with a polite live region, and the EVA cage count never includes it (test across the endpoint and the component)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "web/public/dashboard/**",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "api-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Split 2026-12-09 from F-130-T10's 3 h: cages with the heartbeat canvas, pilots, tools and thinking. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2.5
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T10",
+      "kind": "distinct",
+      "why": "split from F-130-T10: T10 kept the skills section; this takes the cages, pilots, tools and thinking"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 1322
+    }
+  ]
+}
