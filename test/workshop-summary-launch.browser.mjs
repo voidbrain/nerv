@@ -16,7 +16,13 @@ import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
 // with textContrast (F-149-T01).
 const CHART_SVG = 'measured by textContrast against the chart background';
-const AXE = axeRun('nerv-live-index-card', { 'bx-donut-chart svg': CHART_SVG, 'bx-stacked-bar-chart svg': CHART_SVG });
+const AXE = axeRun('nerv-live-index-card', {
+  // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
+  '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  'bx-donut-chart svg': CHART_SVG,
+  'bx-stacked-bar-chart svg': CHART_SVG,
+  'bx-sunburst-chart svg': CHART_SVG,
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -30,6 +36,8 @@ for (const [language, words] of /** @type {const} */ ([
       close: 'Close',
       launch: 'Launch',
       proposed: 'Proposed',
+      proposing: 'Proposing…',
+      refused: 'Not proposed: Repository "alpha" is not in codingRepos',
     },
   ],
   [
@@ -42,6 +50,8 @@ for (const [language, words] of /** @type {const} */ ([
       close: 'Chiudi',
       launch: 'Avvia',
       proposed: 'Proposto',
+      proposing: 'Proposta in corso…',
+      refused: 'Non proposto: Repository "alpha" is not in codingRepos',
     },
   ],
 ])) {
@@ -79,6 +89,10 @@ for (const [language, words] of /** @type {const} */ ([
     });
     /** @type {any[]} */
     const acted = [];
+    // B-228: the first proposal waits until the test lets it through; the second is refused by the gate.
+    /** @type {(value?: unknown) => void} */
+    let letThrough = () => {};
+    const held = new Promise((done) => (letThrough = done));
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
@@ -91,6 +105,8 @@ for (const [language, words] of /** @type {const} */ ([
       }),
       act: async (input) => {
         acted.push(input);
+        if (acted.length > 1) throw new Error('Repository "alpha" is not in codingRepos');
+        await held;
         return { status: 'waiting', card: { id: 'c1', tool: input.tool } };
       },
       workshopDoc: (repo, file) =>
@@ -144,8 +160,9 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${choose}.click()`);
         await until(`!!${card('alpha')}`, 10000);
         const alpha = await evaluate(`${card('alpha')}.textContent.replace(/\\s+/g, ' ')`);
-        for (const part of ['🅰️ Alpha', words.kind, '2026-11-27'])
-          assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        for (const part of ['🅰️ Alpha', words.kind]) assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        // F-166-T15 (deliberate, owner 2026-12-05): the next date as NERV writes it, not ISO
+        assert.match(alpha, /\b27 (Nov|nov)/, alpha);
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
           words.overdue,
@@ -155,6 +172,9 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(await evaluate(`${launch}.length`), 2, 'each review with a known procedure has Launch');
         assert.equal(await evaluate(`${launch}[0].textContent.trim()`), words.launch);
         await evaluate(`${launch}[0].click()`);
+        const said = `${card('alpha')}.querySelector('[data-testid="li-summary-launched"]')?.textContent.trim()`;
+        await until(`${said} === ${JSON.stringify(words.proposing)}`, 10000);
+        letThrough();
         await until(
           `${card('alpha')}.querySelector('[data-testid="li-summary-launched"]')?.textContent.includes(${JSON.stringify(words.proposed)})`,
           10000,
@@ -167,6 +187,12 @@ for (const [language, words] of /** @type {const} */ ([
         assert.equal(acted[0].tool, 'coding.start_job');
         assert.equal(acted[0].args.repoId, 'alpha');
         assert.match(acted[0].args.prompt, /docs\/agents\/audit\.md/);
+        // B-228: a refusal says the job was not proposed, with the gate's reason.
+        await evaluate(`${launch}[0].click()`);
+        await until(
+          `[...${card('alpha')}.querySelectorAll('[data-testid="li-summary-launched"]')].some((e) => e.textContent.trim() === ${JSON.stringify(words.refused)})`,
+          10000,
+        );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe after a launch');
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');

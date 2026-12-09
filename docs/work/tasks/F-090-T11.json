@@ -4,10 +4,11 @@
   "parent": "F-090",
   "title": "Job view data: PR status, checks, comments, diff, changed docs and file tree",
   "goal": "The dashboard can show what a job changed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A read API per job: PR number and state, checks, review comments, the diff, changed Markdown rendered as HTML (sanitised), and the worktree file tree; GitHub read through the owner's gh login, read-only",
-    "Tests with a fake gh"
+    "Tests with a fake gh",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #906 (CI run 46778974806); #913 (CI run 46895232608); tests: test/coding-job-view.test.ts"
   ],
   "dependsOn": [
     "F-090-T07"
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

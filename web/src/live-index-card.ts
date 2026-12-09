@@ -1,22 +1,41 @@
-import { BxCombobox, type ChartTone } from '@voidbrain/bricks/components';
+import {
+  BxCombobox,
+  BxDraftBar,
+  BxSortableList,
+  type ChartTone,
+  type SortableItem,
+  type SortableLabels,
+} from '@voidbrain/bricks/components';
 import {
   booleanAttribute,
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
   type OnInit,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { liveIndexCharts } from '../../src/live-index-charts.ts';
-import { chainGaps, type ChainGap, repoMark } from '../../src/workshop-cards.ts';
+import { WorkshopStatus } from './workshop-status.ts';
+import { hoursLeftTree, liveIndexCharts } from '../../src/live-index-charts.ts';
 import {
+  areaTokens,
+  chainGaps,
+  type ChainGap,
+  projectChartTones,
+  refName,
+  repoMark,
+} from '../../src/workshop-cards.ts';
+import {
+  isOwnersStep,
   liveIndexAgeMinutes,
   matchesFound,
   outsideHits,
+  runningStepIds,
   type LiveIndexGraphView,
   type LiveIndexView,
 } from '../../src/live-index.ts';
@@ -39,10 +58,10 @@ import {
   type OrderDraft,
 } from '../../src/workshop-order.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
+import { stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
-import { SortableList, type SortableItem } from './sortable-list.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
@@ -55,8 +74,10 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { LiveIndexSearch, LiveIndexSearchOutside, type SearchFound } from './live-index-search.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
-import { nowLane, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
+import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
+import { areaHereCounts, doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
+import { ForecastStore } from './forecast-store.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -97,67 +118,86 @@ function readSideHidden(): boolean {
     PositionsArranger,
     RunwayPanel,
     SummaryPanel,
+    BxDraftBar,
     LiveIndexSearch,
     LiveIndexSearchOutside,
-    SortableList,
+    BxSortableList,
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
-      <span panel-meta class="meta">
-        @if (ready(); as r) {
-          {{ age() === null ? t().liNoSnapshot : t().liAge + ': ' + age() + ' ' + t().liMinutes }} ·
-          <a [href]="r.screen" target="_blank" rel="noopener">{{ t().liScreen }}</a> ·
-        }
-        <button type="button" (click)="refresh()" [disabled]="reading() || graphReading()">{{ t().refresh }}</button>
-      </span>
+      @if (page()) {
+        <!-- On the Workshop page the tabs sit on the title line; the snapshot line is in the page header. -->
+        <div panel-meta class="view-tabs-wrap">
+          <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="tab() === 'graph'"
+              [attr.aria-selected]="tab() === 'graph'"
+              data-testid="li-tab-graph"
+              (click)="switchTab('graph')"
+            >
+              {{ eva() ? t().wgTabGraphEva : t().wgTabGraph }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="tab() === 'todo'"
+              [attr.aria-selected]="tab() === 'todo'"
+              data-testid="li-tab-todo"
+              (click)="switchTab('todo')"
+            >
+              {{ t().liTabTodo }} ({{ todoTotal() }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="tab() === 'order'"
+              [attr.aria-selected]="tab() === 'order'"
+              data-testid="li-tab-order"
+              (click)="switchTab('order')"
+            >
+              {{ t().liTabOrder }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab-btn"
+              [class.active]="tab() === 'summary'"
+              [attr.aria-selected]="tab() === 'summary'"
+              data-testid="li-tab-summary"
+              (click)="switchTab('summary')"
+            >
+              {{ t().liTabSummary }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <span panel-meta class="meta">
+          @if (ready(); as r) {
+            {{ age() === null ? t().liNoSnapshot : t().liAge + ': ' + age() + ' ' + t().liMinutes }} ·
+            <a [href]="r.screen" target="_blank" rel="noopener">{{ t().liScreen }}</a> ·
+          }
+          <button type="button" (click)="refresh()" [disabled]="reading() || graphReading()">{{ t().refresh }}</button>
+        </span>
+      }
 
       @if (page()) {
-      <nerv-live-index-search [repos]="graphRepos()" (found)="onFound($event)" />
-      <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'graph'"
-          [attr.aria-selected]="tab() === 'graph'"
-          data-testid="li-tab-graph"
-          (click)="switchTab('graph')"
-        >
-          {{ eva() ? t().wgTabGraphEva : t().wgTabGraph }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'todo'"
-          [attr.aria-selected]="tab() === 'todo'"
-          data-testid="li-tab-todo"
-          (click)="switchTab('todo')"
-        >
-          {{ t().liTabTodo }} ({{ todoTotal() }})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'order'"
-          [attr.aria-selected]="tab() === 'order'"
-          data-testid="li-tab-order"
-          (click)="switchTab('order')"
-        >
-          {{ t().liTabOrder }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          [class.active]="tab() === 'summary'"
-          [attr.aria-selected]="tab() === 'summary'"
-          data-testid="li-tab-summary"
-          (click)="switchTab('summary')"
-        >
-          {{ t().liTabSummary }}
-        </button>
+      <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. -->
+      <div class="li-head" [class.li-head-off]="tab() !== 'graph' && tab() !== 'todo'">
+      <nerv-live-index-search [repos]="graphRepos()" [shownCount]="searchShownCount()" (found)="onFound($event)">
+      @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
+          <div class="wg-filters">
+            @let fo = filterOpts();
+            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterRepo }}</span><bx-combobox data-testid="wg-filter-repo" [ariaLabel]="t().wgFilterRepo" [placeholder]="t().wgFilterRepo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
+            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterLane }}</span><bx-combobox data-testid="wg-filter-lane" [ariaLabel]="t().wgFilterLane" [placeholder]="t().wgFilterLane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
+            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterGoal }}</span><bx-combobox data-testid="wg-filter-goal" [ariaLabel]="t().wgFilterGoal" [placeholder]="t().wgFilterGoal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
+          </div>
+      }
+      </nerv-live-index-search>
       </div>
 
       @if (tab() === 'graph' || tab() === 'todo') {
@@ -172,6 +212,17 @@ function readSideHidden(): boolean {
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ graphReason() }}</p>
+              @if (canRegrant(graphReason())) {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="li-grant-again"
+                  [disabled]="regranting()"
+                  (click)="grantAgain()"
+                >
+                  {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+                </button>
+              }
             }
             @case ('not-set-up') {
               <p>{{ t().liNotSetUp }}</p>
@@ -184,32 +235,10 @@ function readSideHidden(): boolean {
             <p class="warn" data-testid="wg-unknown">
               {{ t().liUnknown }}:
               @for (u of gr.unknown; track u.repo; let last = $last) {
-                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
+                <strong>{{ repoMark(graphRepos(), u.repo).name }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
               }
             </p>
           }
-          <div class="wg-filters">
-            @let fo = filterOpts();
-            <label class="wg-field">
-              <span>{{ t().wgFilterRepo }}</span>
-              <bx-combobox data-testid="wg-filter-repo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-            </label>
-            <label class="wg-field">
-              <span>{{ t().wgFilterLane }}</span>
-              <bx-combobox data-testid="wg-filter-lane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-            </label>
-            @if (gr.graph.facets.areas.length) {
-              <label class="wg-field">
-                <span>{{ t().wgFilterArea }}</span>
-                <bx-combobox data-testid="wg-filter-area" [options]="fo.area" [value]="filterArea()" (valueChange)="setFilter('area', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-              </label>
-            }
-            <label class="wg-field">
-              <span>{{ t().wgFilterGoal }}</span>
-              <bx-combobox data-testid="wg-filter-goal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" />
-            </label>
-          </div>
-
           @if (gr.graph.goal; as goal) {
             <p class="wg-goal-box" data-testid="wg-goal-summary">
               <strong>{{ t().wgGoalTime }} ({{ goal.target }}):</strong>
@@ -230,52 +259,6 @@ function readSideHidden(): boolean {
             </p>
           }
 
-          <table class="wg-chain" data-testid="wg-chain">
-            <caption class="wg-sr">{{ t().wgChainCaption }}</caption>
-            <tbody>
-              <tr>
-                <th scope="row">{{ t().wgChainAll }}</th>
-                <td>
-                  {{ gr.graph.totalHours }} {{ t().wgHours }}{{ leftOut() ? ', ' + t().wgNotCounting + ' ' + leftOut() : '' }}
-                </td>
-              </tr>
-              @for (g of chainGapList(); track g.kind) {
-                <tr>
-                  <th scope="row">{{ gapWord(g.kind) }}</th>
-                  <td>
-                    <button
-                      type="button"
-                      class="wg-chain-count"
-                      data-testid="wg-chain-count"
-                      [attr.aria-expanded]="chainOpen() === g.kind"
-                      (click)="chainOpen.set(chainOpen() === g.kind ? '' : g.kind)"
-                    >
-                      {{ g.ids.length }}
-                    </button>
-                    @if (chainOpen() === g.kind) {
-                      <span class="wg-chain-items">
-                        @for (id of g.ids; track id) {
-                          @if (nodeIds().has(id)) {
-                            <button
-                              type="button"
-                              class="wg-chain-count"
-                              data-testid="wg-chain-item"
-                              (click)="workGraph()?.selectNode(id)"
-                            >
-                              {{ id }}
-                            </button>
-                          } @else {
-                            <span data-testid="wg-chain-item">{{ id }}</span>
-                          }
-                        }
-                      </span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-
           <div class="wg-split" [class.side-hidden]="sideHidden()">
             <div class="wg-side">
               <button
@@ -292,42 +275,57 @@ function readSideHidden(): boolean {
               @if (!sideHidden()) {
               <nerv-areas-panel
                 [view]="shownAreasView()"
+                [here]="areaHereCounts()"
+                [repos]="gr.graph.repos"
                 [now]="now()"
-                [selected]="selectedArea()"
-                (pick)="pickArea($event)"
+                [selected]="pickedAreas()"
+                [colours]="areaColours()"
+                [done]="doneSteps()"
+                (pick)="pickArea($event.ref, $event.add)"
+                (hover)="hoverArea.set($event)"
+                (openStep)="workGraph()?.selectNode($event)"
+                (lightStep)="workGraph()?.light($event)"
               />
               <nerv-positions-arranger
                 [nodes]="gr.graph.nodes"
+                [projects]="gr.graph.repos"
                 [areas]="areaList()"
                 [selected]="selectedArea()"
                 (pick)="pickArea($event)"
               />
               <nerv-runway-panel
                 [view]="runwayView()"
+                [repos]="gr.graph.repos"
                 [nodes]="gr.graph.nodes"
                 [sourceProblems]="gr.graph.sourceProblems"
                 (open)="workGraph()?.selectNode($event)"
               />
               }
             </div>
-            <nerv-work-graph
-              [graph]="gr.graph"
-              [skin]="eva() ? 'eva-skill-tree' : 'plain'"
-              [order]="rankedIds()"
-              [area]="selectedArea()"
-              [found]="foundRefs()"
-              [query]="searchFound()?.query ?? ''"
-              [running]="runningSteps()"
-              [fill]="true"
-              [todo]="tab() === 'todo'"
-            />
+            <div class="wg-main">
+              <nerv-work-graph
+                [graph]="gr.graph"
+                [skin]="eva() ? 'eva-skill-tree' : 'plain'"
+                [order]="rankedIds()"
+                [areas]="pickedAreas()"
+                [hoverArea]="hoverArea()"
+                [found]="foundRefs()"
+                [query]="searchFound()?.query ?? ''"
+                [running]="runningSteps()"
+                [jobs]="codingJobs()"
+                [fill]="true"
+                [todo]="tab() === 'todo'"
+                [areaList]="areaList()"
+                (areaOff)="pickArea($event, true)"
+              />
+              <nerv-live-index-search-outside
+                [hits]="outside()"
+                [query]="searchFound()?.query ?? ''"
+                [repos]="gr.graph.repos"
+                [areas]="areaList()"
+              />
+            </div>
           </div>
-          <nerv-live-index-search-outside
-            [hits]="outside()"
-            [query]="searchFound()?.query ?? ''"
-            [repos]="gr.graph.repos"
-            [areas]="areaList()"
-          />
         }
       } @else if (tab() === 'summary') {
         <nerv-summary-panel
@@ -336,7 +334,12 @@ function readSideHidden(): boolean {
           [runway]="runwayView()"
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
+          [areas]="areaList()"
           [charts]="charts()"
+          [merged]="mergedView()"
+          [chain]="chainView()"
+          (openStep)="openFromSummary($event)"
+          (retry)="retrySummary($event)"
         />
       } @else {
         <div role="status" aria-live="polite" data-testid="li-order-status">
@@ -375,7 +378,7 @@ function readSideHidden(): boolean {
                 <ul class="rows" id="li-order-unranked-list">
                   @for (r of unranked(); track r.ref) {
                     <li [attr.data-ref]="r.ref">
-                      <span class="title">{{ r.ref }} <span class="repo">· {{ r.steps }} · {{ r.hours }} h</span></span>
+                      <span class="title">{{ refName(graphRepos(), r.ref) }} <span class="repo">· {{ r.steps }} · {{ r.hours }} h</span></span>
                       <button type="button" class="rank" (click)="rank(r.ref)">
                         {{ t().liOrderRankEnd }}<span class="sr-only"> · {{ r.ref }}</span>
                       </button>
@@ -385,69 +388,43 @@ function readSideHidden(): boolean {
               }
             </div>
           }
-          <nerv-sortable-list
+          <bx-sortable-list
             [items]="orderItems()"
             [label]="t().liOrderListLabel"
-            [reorderLabel]="t().soReorder"
-            [moveUpLabel]="t().soMoveUp"
-            [moveDownLabel]="t().soMoveDown"
-            [instructions]="t().soInstructions"
-            [grabbedText]="t().soGrabbed"
-            [movedText]="t().soMoved"
-            [droppedText]="t().soDropped"
-            [cancelledText]="t().soCancelled"
+            [labels]="sortableLabels()"
             (orderChange)="onOrderChange($event)"
           />
-          <div class="order-actions">
-            @if (draftConflict()) {
-              <button type="button" data-testid="li-order-reapply" (click)="reapply()">
-                {{ t().liOrderReapply }}
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="save"
-                data-testid="li-order-save"
-                [disabled]="saveDisabled()"
-                (click)="saveOrder()"
-              >
-                {{ t().liOrderSave }}
-              </button>
-            }
-            @if (hasDraft()) {
-              <button type="button" data-testid="li-order-drop" (click)="dropDraft()">{{ t().liOrderDrop }}</button>
-            }
-          </div>
-          <!-- What Commit order did, or why it cannot, right beside it (the list can be long). -->
-          <div class="commit-note" role="status" aria-live="polite" data-testid="li-order-commit-note">
-            @if (saveState() === 'saving') {
-              <p class="meta">{{ t().liOrderSaving }}</p>
-            }
-            @if (saveState() === 'waiting') {
-              <p class="meta">{{ t().liOrderWaiting }}</p>
-            }
-            @if (saveState() === 'done') {
-              <p>
-                <a data-testid="li-order-pr" [href]="prUrl()" target="_blank" rel="noopener">{{ t().liOrderPr }}</a>
-              </p>
-            }
-            @if (saveState() === 'error') {
-              @if (saveFailure(); as f) {
-                <p class="warn" role="alert" data-testid="li-order-failed">
-                  {{ t().liOrderSendFailed }} {{ f[lang()].reason }} {{ f[lang()].next }}
-                </p>
-              } @else {
-                <p class="warn">
-                  {{
-                    saveStale() ? t().liOrderStale : saveMessage()
-                  }}
-                </p>
-              }
-            }
-            @if (saveState() === 'idle' && saveDisabled() && !draftConflict()) {
-              <p class="meta">{{ t().liOrderNothing }}</p>
-            }
-          </div>
+          <bx-draft-bar
+            [hasDraft]="hasDraft()"
+            [conflict]="draftConflict()"
+            [commitDisabled]="saveDisabled()"
+            [state]="saveState()"
+            [commitLabel]="t().liOrderSave"
+            [reapplyLabel]="t().liOrderReapply"
+            [dropLabel]="t().liOrderDrop"
+            [savingText]="t().liOrderSaving"
+            [waitingText]="t().liOrderWaiting"
+            [prUrls]="prUrl() ? [prUrl()!] : []"
+            [prLabel]="t().liOrderPr"
+            [errorText]="
+              saveFailure()
+                ? t().liOrderSendFailed + ' ' + saveFailure()![lang()].reason + ' ' + saveFailure()![lang()].next
+                : saveStale()
+                  ? t().liOrderStale
+                  : saveMessage()
+            "
+            [errorAlert]="!!saveFailure()"
+            [idleNote]="saveDisabled() ? t().liOrderNothing : ''"
+            commitTestId="li-order-save"
+            reapplyTestId="li-order-reapply"
+            dropTestId="li-order-drop"
+            noteTestId="li-order-commit-note"
+            prTestId="li-order-pr"
+            [errorTestId]="saveFailure() ? 'li-order-failed' : null"
+            (commit)="saveOrder()"
+            (reapply)="reapply()"
+            (dropDraft)="dropDraft()"
+          />
         }
       }
       } @else {
@@ -460,6 +437,17 @@ function readSideHidden(): boolean {
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ viewReason() }}</p>
+              @if (canRegrant(viewReason())) {
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="li-grant-again"
+                  [disabled]="regranting()"
+                  (click)="grantAgain()"
+                >
+                  {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+                </button>
+              }
             }
             @case ('not-set-up') {
               <p>{{ t().liNotSetUp }}</p>
@@ -472,7 +460,7 @@ function readSideHidden(): boolean {
             <p class="warn">
               {{ t().liUnknown }}:
               @for (u of r.unknown; track u.repo; let last = $last) {
-                <strong>{{ u.repo }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
+                <strong>{{ repoMark(graphRepos(), u.repo).name }}</strong> ({{ u.reason }}){{ last ? '' : ', ' }}
               }
             </p>
           }
@@ -507,9 +495,24 @@ function readSideHidden(): boolean {
         max-height: none;
         min-height: 0;
       }
-      :host(.page) nerv-work-graph {
+      :host(.page) .wg-main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
         min-height: 0;
       }
+      :host(.page) nerv-work-graph {
+        flex: 1 1 0;
+        min-height: 0;
+      }
+      :host(.page) nerv-live-index-search-outside {
+        flex: 0 0 auto;
+        max-height: 35%;
+        overflow-y: auto;
+      }
+    }
+    .wg-main {
+      min-width: 0;
     }
     /* The areas panel beside the Workshop; above it, as a strip, on the phone. */
     .wg-split {
@@ -582,11 +585,24 @@ function readSideHidden(): boolean {
       padding: 2px 8px;
       font-size: 12px;
     }
+    /* The search, its chips and the main tabs share one line on a wide window, and wrap on the phone. */
+    .li-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bx-space-1) var(--bx-space-3);
+      margin-bottom: var(--bx-space-2);
+    }
+    .li-head-off {
+      display: none;
+    }
+    .li-head nerv-live-index-search {
+      flex: 1 1 32rem;
+    }
     .view-tabs {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
+      gap: var(--bx-space-1);
     }
     .tab-btn {
       padding: 4px 10px;
@@ -618,63 +634,49 @@ function readSideHidden(): boolean {
       opacity: 0.5;
       cursor: not-allowed;
     }
+    /* The filters follow the search on its line as compact pickers, each with its name shown inside the box. */
     .wg-filters {
+      flex: 0 1 auto;
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px 12px;
-      margin-bottom: 8px;
-    }
-    .wg-field {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2px;
-      font-size: 12px;
-      color: var(--muted);
+      gap: var(--bx-space-1) var(--bx-space-2);
       min-width: 0;
     }
-    .wg-field bx-combobox {
-      --bx-control-border: var(--border);
+    .wg-filter {
+      flex: 0 1 10rem;
+      min-width: 7rem;
+      display: flex;
+      align-items: center;
+      gap: var(--bx-space-1);
+      padding-inline-start: var(--bx-space-2);
+      border: 1px solid var(--border);
+      border-radius: var(--bx-radius);
+      background: var(--panel2);
+    }
+    .wg-filter:focus-within {
+      border-color: var(--accent);
+    }
+    /* The simple page's global input rule puts 9 px above every field; inside the box the field sits level. */
+    .wg-filter bx-combobox ::ng-deep input {
+      margin-top: 0;
+    }
+    .wg-filter-name {
+      flex: none;
+      color: var(--muted);
+      font-size: 0.85em;
+      white-space: nowrap;
+    }
+    .wg-filters bx-combobox {
+      flex: 1 1 auto;
+      min-width: 0;
+      --bx-control-border: transparent;
       --bx-control-fg: var(--text);
       --bx-control-bg: var(--panel2);
+      --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-listbox-bg: var(--panel2);
       --bx-listbox-border: var(--border);
       --bx-listbox-active: var(--accent);
       font-size: var(--control-font, 13px);
-    }
-    /* The longest chain and what it does not count yet: one small table, each row in words, counts open their list. */
-    .wg-chain {
-      border-collapse: collapse;
-      font-size: 13px;
-      color: var(--text);
-      margin: 4px 0;
-    }
-    .wg-chain th {
-      text-align: start;
-      font-weight: 400;
-      color: var(--muted);
-      padding: 2px 12px 2px 0;
-      vertical-align: top;
-    }
-    .wg-chain td {
-      padding: 2px 0;
-      overflow-wrap: anywhere;
-    }
-    .wg-chain-count {
-      font: inherit;
-      color: var(--accent);
-      background: none;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0 6px;
-      min-height: 24px;
-      cursor: pointer;
-    }
-    .wg-chain-items {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-inline-start: 6px;
     }
     .wg-sr {
       position: absolute;
@@ -683,6 +685,15 @@ function readSideHidden(): boolean {
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+    @media (max-width: 640px) {
+      .wg-filters {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+      }
+      .wg-filter {
+        flex: 1 1 10rem;
+      }
     }
     .wg-goal-box {
       padding: 8px 10px;
@@ -752,10 +763,25 @@ function readSideHidden(): boolean {
 export class LiveIndexCard implements OnInit {
   /** F-164-T30: on the Workshop page the card is the whole Workshop; on the dashboard, a short status and a link. */
   readonly page = input(false, { transform: booleanAttribute });
+  /** F-171-T02: a step to open in the task panel once the graph holds it (the agenda's links). */
+  readonly openStep = input('');
   private readonly session = inject(Session);
   private readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
   protected readonly t = inject(Language).t;
+  protected readonly sortableLabels = computed<SortableLabels>(() => {
+    const t = this.t();
+    return {
+      reorder: t.soReorder,
+      moveUp: t.soMoveUp,
+      moveDown: t.soMoveDown,
+      instructions: t.soInstructions,
+      grabbed: t.soGrabbed,
+      moved: t.soMoved,
+      dropped: t.soDropped,
+      cancelled: t.soCancelled,
+    };
+  });
   protected readonly lang = inject(Language).lang;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly tab = signal<'graph' | 'todo' | 'order' | 'summary'>('graph');
@@ -774,7 +800,7 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T52, F-164-T75: the Your turn tab's count: the owner's steps that can be done now. */
   protected readonly todoTotal = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? v.graph.nodes.filter((n) => n.ownerKind && n.state === 'available').length : 0;
+    return v?.state === 'ready' ? v.graph.nodes.filter((n) => isOwnersStep(n) && n.state === 'available').length : 0;
   });
   protected readonly orderView = signal<SolutionOrderView | null>(null);
   protected readonly orderProblem = signal('');
@@ -800,26 +826,60 @@ export class LiveIndexCard implements OnInit {
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
-  protected readonly filterArea = signal('');
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
   protected readonly runningSteps = signal<string[]>([]);
+  /** F-164-T05: the coding jobs, for the Workshop's "being worked on" markers. */
+  protected readonly codingJobs = signal<CodingJobSummary[]>([]);
   /** F-164-T31: the agent runway per project, read when the Workshop opens. */
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
-  protected readonly selectedArea = signal('');
+  /** F-164-T39: the picked areas (their steps alone show) and the area under the pointer or focus (the rest dim). */
+  protected readonly pickedAreas = signal<string[]>([]);
+  protected readonly hoverArea = signal('');
+  /** The arranger works on one area: the picked one when exactly one is picked. */
+  protected readonly selectedArea = computed(() => (this.pickedAreas().length === 1 ? this.pickedAreas()[0]! : ''));
   /** F-169-T05: what the search box found; it filters the views and the areas in place. */
   protected readonly searchFound = signal<SearchFound | null>(null);
-  protected readonly foundRefs = computed(() => this.searchFound()?.hits.map((h) => h.ref) ?? null);
-  /** The areas panel while searching: the areas found, and those holding a found step or record. */
+  /** F-169-T11: ideas have no card, so they never filter the views; a search that found only ideas leaves them whole. */
+  protected readonly foundRefs = computed(() => {
+    const f = this.searchFound();
+    if (!f) return null;
+    const placed = f.hits.filter((h) => h.kind !== 'idea');
+    return placed.length || !f.hits.length ? placed.map((h) => h.ref) : null;
+  });
+  protected readonly searchShownCount = computed(() => {
+    const refs = this.foundRefs();
+    const g = this.graphView();
+    if (!refs || g?.state !== 'ready') return null;
+    const found = new Set(refs);
+    return g.graph.nodes.filter((n) => n.state !== 'done' && matchesFound(n, found)).length;
+  });
+  /** Open step counts per area in the current view when subsetted by Your turn or active search. */
+  protected readonly areaHereCounts = computed(() => {
+    const g = this.graphView();
+    if (g?.state !== 'ready') return null;
+    const refs = this.foundRefs();
+    return areaHereCounts(g.graph.nodes, {
+      todo: this.tab() === 'todo',
+      found: refs ? new Set(refs) : null,
+      matches: matchesFound,
+    });
+  });
+  /** The areas panel while searching: the areas found, and those holding a found open step or record. */
   protected readonly shownAreasView = computed(() => {
     const v = this.areasView();
     const refs = this.foundRefs();
     const g = this.graphView();
     if (!refs || v?.state !== 'ready') return v;
     const found = new Set(refs);
+    const todo = this.tab() === 'todo';
     const nodes = g?.state === 'ready' ? g.graph.nodes : [];
-    const held = new Set(nodes.filter((n) => matchesFound(n, found)).map((n) => `${n.repo}:${n.area}`));
+    const held = new Set(
+      nodes
+        .filter((n) => n.state !== 'done' && (!todo || isOwnersStep(n)) && matchesFound(n, found))
+        .map((n) => `${n.repo}:${n.area}`),
+    );
     return { ...v, areas: v.areas.filter((a) => found.has(a.ref) || held.has(a.ref)) };
   });
   /** Found items the loaded graph has no card or area for, listed under the views. */
@@ -837,6 +897,19 @@ export class LiveIndexCard implements OnInit {
     const v = this.areasView();
     return v?.state === 'ready' ? v.areas : [];
   });
+  /** F-164-T40: each area's colour token, as the cards' leading edge takes it, for the areas panel's legend. */
+  protected readonly areaColours = computed(() => {
+    const v = this.graphView();
+    return v?.state === 'ready' ? areaTokens(this.rankedIds(), v.graph.nodes) : new Map<string, string>();
+  });
+  /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first, with their project's mark. */
+  protected readonly doneSteps = computed(() => {
+    const v = this.graphView();
+    if (v?.state !== 'ready') return [];
+    const d = new Date();
+    const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    return doneLane(v.graph.nodes, today).map((n) => ({ ...n, mark: repoMark(v.graph.repos, n.repo).mark }));
+  });
   protected readonly now = computed(() => {
     const v = this.graphView();
     return v?.state === 'ready' ? nowLane(v.graph.nodes) : [];
@@ -845,16 +918,15 @@ export class LiveIndexCard implements OnInit {
   /** B-191: the Goal select's options, captured from the last unfiltered graph. The filtered graph shrinks with
    *  each chosen goal, and an option list built from it hides every other goal behind a "None" first. */
   protected readonly goals = signal<{ id: string; title: string }[]>([]);
-  /** F-164-T62: the four filters' options, each with its description as the hint the search matches too. */
+  /** F-164-T62: the three filters' options, each with its description as the hint the search matches too. */
   protected readonly filterOpts = computed(() => {
     const v = this.graphView();
     const g = v?.state === 'ready' ? v.graph : null;
     return filterOptions({
       all: this.t().wgAll,
       noGoal: this.t().wgNoGoal,
-      facets: g?.facets ?? { repos: [], lanes: [], areas: [] },
+      facets: g?.facets ?? { repos: [], lanes: [] },
       repos: g?.repos ?? [],
-      areas: this.areaList(),
       goals: this.goals(),
     });
   });
@@ -876,8 +948,13 @@ export class LiveIndexCard implements OnInit {
     const g = this.graphReady()?.graph.gaps;
     return g ? chainGaps(g) : [];
   });
-  protected readonly chainOpen = signal('');
-  protected readonly nodeIds = computed(() => new Set(this.graphReady()?.graph.nodes.map((n) => n.id) ?? []));
+  /** F-169-T10: the longest chain and its gaps, said on the Summary tab. */
+  protected readonly chainView = computed(() => {
+    const gr = this.graphReady();
+    if (!gr) return null;
+    const gaps = this.chainGapList().map((g) => ({ ...g, words: this.gapWord(g.kind).toLowerCase() }));
+    return { hours: gr.graph.totalHours, gaps };
+  });
   protected gapWord(kind: ChainGap['kind']): string {
     const t = this.t();
     return { noSteps: t.wgGapNoSteps, noEstimate: t.wgGapNoEstimate, dangling: t.wgGapDangling, broken: t.wgGapBroken }[
@@ -893,18 +970,24 @@ export class LiveIndexCard implements OnInit {
     const gr = this.graphReady();
     if (!gr) return null;
     const t = this.t();
-    const word = {
-      done: t.wgStateDone,
-      available: t.wgStateAvailable,
-      locked: t.wgStateLocked,
-      blocked: t.wgStateBlocked,
-    };
+    const word = stepStateWords(t);
     const c = liveIndexCharts(gr.graph.nodes);
+    const tones = projectChartTones(gr.graph.repos);
     return {
       records: c.records.map((r) => ({ label: word[r.state], value: r.value, tone: STATE_TONE[r.state] })),
       // B-212: each project by the name the coordinator serves, not its repository ID.
       repos: c.repos.map((id) => repoMark(gr.graph.repos, id).name),
+      // F-149-T05: each project's icon under its column, its name on hover; one without an icon keeps its name.
+      icons: Object.fromEntries(
+        gr.graph.repos.filter((r) => r.emoji).map((r) => [repoMark(gr.graph.repos, r.id).name, r.emoji as string]),
+      ),
       steps: c.steps.map((s) => ({ name: word[s.state], values: s.values, tone: STATE_TONE[s.state] })),
+      hours: hoursLeftTree(gr.graph.nodes, {
+        solution: t.liChartSolution,
+        project: (id) => repoMark(gr.graph.repos, id).name,
+        area: (repo, id) => this.areaList().find((a) => a.repo === repo && a.id === id)?.title ?? id,
+        tone: (id) => tones.get(id),
+      }),
     };
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));
@@ -920,6 +1003,20 @@ export class LiveIndexCard implements OnInit {
     const v = this.graphView();
     return v && 'reason' in v ? v.reason : '';
   });
+  protected readonly regranting = signal(false);
+  protected canRegrant(reason: string): boolean {
+    return /changed since it was granted/i.test(reason);
+  }
+  protected async grantAgain(): Promise<void> {
+    if (this.regranting()) return;
+    this.regranting.set(true);
+    try {
+      await this.session.request('tools/regrant', { method: 'POST' });
+      void this.refresh();
+    } finally {
+      this.regranting.set(false);
+    }
+  }
   protected readonly graphCommands = computed(() => {
     const v = this.graphView();
     return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
@@ -972,7 +1069,10 @@ export class LiveIndexCard implements OnInit {
     const steps = new Map<string, string[]>();
     for (const r of this.ranked())
       if (r.item)
-        steps.set(r.item, [...(steps.get(r.item) ?? []), `${r.rank}. ${r.id} ${title.get(r.id) ?? ''}`.trim()]);
+        steps.set(r.item, [
+          ...(steps.get(r.item) ?? []),
+          `${r.rank}. ${refName(this.graphRepos(), r.id)} ${title.get(r.id) ?? ''}`.trim(),
+        ]);
     const order = this.order();
     const moved = new Map((this.draft()?.moved ?? []).map((m) => [m.ref, m.because]));
     return order.map((ref) => {
@@ -984,7 +1084,7 @@ export class LiveIndexCard implements OnInit {
           )
         : '';
       const detail = [notes.get(ref) ?? '', why, (steps.get(ref) ?? []).join(' · ')].filter(Boolean).join(' — ');
-      return { id: ref, label: ref, ...(detail ? { detail } : {}) };
+      return { id: ref, label: refName(this.graphRepos(), ref), ...(detail ? { detail } : {}) };
     });
   });
   protected readonly saveDisabled = computed(() => {
@@ -998,7 +1098,35 @@ export class LiveIndexCard implements OnInit {
     );
   });
 
+  /** F-169-T10: a step picked on the Summary tab opens in the Steps tab's task panel once the graph is drawn. */
+  private readonly pendingOpen = signal('');
+  private readonly status = inject(WorkshopStatus);
+  protected openFromSummary(id: string): void {
+    this.pendingOpen.set(id);
+    this.switchTab('graph');
+  }
+
   constructor() {
+    effect(() => {
+      const id = this.pendingOpen();
+      const graph = this.workGraph();
+      // F-171-T02: kept until the graph holds the step, so a link followed before the graph loads still opens it
+      if (id && graph?.selectNode(id)) this.pendingOpen.set('');
+    });
+    effect(() => {
+      const id = this.openStep();
+      if (id) untracked(() => this.openFromSummary(id));
+    });
+    // F-169-T10: on the Workshop page the header shows the snapshot line and Refresh.
+    effect(() => {
+      const age = this.age();
+      const screen = this.ready()?.screen ?? null;
+      const busy = this.reading() || this.graphReading();
+      if (!this.page()) return;
+      this.status.age.set(age);
+      this.status.screen.set(screen);
+      this.status.busy.set(busy);
+    });
     void this.read();
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
@@ -1010,7 +1138,9 @@ export class LiveIndexCard implements OnInit {
 
   /** F-164-T30: the Workshop page opens on the Workshop tab; the dashboard card reads only the index's status. */
   ngOnInit(): void {
-    if (this.page()) this.switchTab('graph');
+    if (!this.page()) return;
+    this.switchTab('graph');
+    this.status.refresh = () => void this.refresh();
   }
 
   protected switchTab(next: 'graph' | 'todo' | 'order' | 'summary'): void {
@@ -1024,6 +1154,7 @@ export class LiveIndexCard implements OnInit {
     if (next === 'summary' && !this.graphView()) void this.readGraph();
     if (next === 'summary' && !this.healthView()) void this.readHealth();
     if (next === 'summary' && !this.gapsView()) void this.readGaps();
+    if (next === 'summary' && !this.mergedView()) void this.readMerged();
   }
 
   /** F-169-T05: a search filters the Workshop views, so an answer shows them. */
@@ -1032,21 +1163,38 @@ export class LiveIndexCard implements OnInit {
     if (found && this.tab() !== 'graph') this.switchTab('graph');
   }
 
-  /** F-164-T36: a click picks an area (its cards keep their numbers, the others dim or hide); the same click clears it. */
-  protected pickArea(ref: string): void {
-    this.selectedArea.update((current) => (current === ref ? '' : ref));
+  /** F-164-T39: a click picks an area (the others hide), the same click clears it; Shift adds or takes it out. */
+  protected pickArea(ref: string, add = false): void {
+    this.pickedAreas.update((current) => pickAreas(current, ref, add));
   }
 
   /** F-166-T02: the Summary tab's project health, read when the tab opens and on Refresh. */
   protected readonly healthView = signal<LiveIndexHealthView | null>(null);
+  private readonly forecastStore = inject(ForecastStore);
   protected readonly graphNodes = computed(() => {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.nodes : [];
   });
+  protected readonly repoMark = repoMark;
+  protected readonly refName = refName;
   protected readonly graphRepos = computed(() => {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.repos : [];
   });
+
+  /** B-243: Try again on a Summary card whose read failed: shows Loading, then reads it again. */
+  protected retrySummary(which: 'health' | 'merged' | 'gaps'): void {
+    if (which === 'health') {
+      this.healthView.set(null);
+      void this.readHealth();
+    } else if (which === 'merged') {
+      this.mergedView.set(null);
+      void this.readMerged();
+    } else {
+      this.gapsView.set(null);
+      void this.readGaps();
+    }
+  }
 
   protected async readHealth(): Promise<void> {
     try {
@@ -1067,6 +1215,17 @@ export class LiveIndexCard implements OnInit {
     }
   }
 
+  /** F-149-T06: merged PRs per week, read with the Summary. */
+  protected readonly mergedView = signal<LiveIndexMergedView | null>(null);
+
+  protected async readMerged(): Promise<void> {
+    try {
+      this.mergedView.set((await this.session.request('live-index/merged')) as LiveIndexMergedView);
+    } catch (e) {
+      this.mergedView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
+    }
+  }
+
   protected async readRunway(): Promise<void> {
     try {
       this.runwayView.set((await this.session.request('live-index/runway')) as LiveIndexRunwayView);
@@ -1079,9 +1238,8 @@ export class LiveIndexCard implements OnInit {
   protected async readRunning(): Promise<void> {
     try {
       const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
-      this.runningSteps.set(
-        r.jobs.filter((j) => j.state === 'running' && j.stepId).map((j) => `${j.repoId}:${j.stepId}`),
-      );
+      this.runningSteps.set([...runningStepIds(r.jobs)]);
+      this.codingJobs.set(r.jobs);
     } catch {
       /* No job list: nothing shows In progress. */
     }
@@ -1095,10 +1253,9 @@ export class LiveIndexCard implements OnInit {
     }
   }
 
-  protected setFilter(kind: 'repo' | 'lane' | 'area' | 'target', val: string): void {
+  protected setFilter(kind: 'repo' | 'lane' | 'target', val: string): void {
     if (kind === 'repo') this.filterRepo.set(val);
     else if (kind === 'lane') this.filterLane.set(val);
-    else if (kind === 'area') this.filterArea.set(val);
     else this.filterTarget.set(val);
     void this.readGraph();
   }
@@ -1111,7 +1268,7 @@ export class LiveIndexCard implements OnInit {
     if (graphTab) await this.readGraph();
     if (graphTab) await this.readAreas();
     if (this.tab() === 'summary')
-      await Promise.all([this.readHealth(), this.readGaps(), this.readGraph(), this.readRunway()]);
+      await Promise.all([this.readHealth(), this.readGaps(), this.readMerged(), this.readGraph(), this.readRunway()]);
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();
@@ -1140,7 +1297,6 @@ export class LiveIndexCard implements OnInit {
       const params = new URLSearchParams();
       if (this.filterRepo()) params.set('repo', this.filterRepo());
       if (this.filterLane()) params.set('lane', this.filterLane());
-      if (this.filterArea()) params.set('area', this.filterArea());
       if (this.filterTarget()) params.set('target', this.filterTarget());
       const qs = params.toString() ? `?${params.toString()}` : '';
       const v = (await this.session.request(`live-index/graph${qs}`)) as LiveIndexGraphView;
@@ -1356,6 +1512,10 @@ export class LiveIndexCard implements OnInit {
     this.orderBaseline.set(refs);
     this.saveState.set('done');
     void this.clearDraft();
+    // F-170-T04 (owner decision 3, 2026-12-07): each committed reorder saves the forecast as a baseline.
+    const g = this.graphView();
+    if (g?.state === 'ready')
+      void this.forecastStore.saveBaseline(g.graph.nodes, g.graph.goal, 'reorder').catch(() => undefined);
   }
 
   private startPolling(): void {

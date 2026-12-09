@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "id": "F-170-T11",
+  "parent": "F-170",
+  "title": "Timeline: the Gantt v2 rows, labels, area colours and Batches rows",
+  "goal": "The Timeline reads like the other Workshop pages: project icon and step id on the left, the title on hover or click, area names and colours, rows by area or by batch",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 (Timeline screenshot): \"full titles on left takes space, items on right has id. use same as other pages, icon for project\"; \"rows can be batches\"; \"timeline per areas is fine\"; \"uses ids and not using colors / stripes defined yet\"",
+    "Owner 2026-12-07: \"\\\"now\\\" items still ids … and should focus to item in page when clicked\": the Now group's rows use icon and short id like the rest; clicking or pressing Enter on a bar (bx-gantt `itemSelect`) selects that step on the page and opens its details, as a click on a card does",
+    "Adopt 🧱 Bricks 0.15.0 (F-029): each item gets the project icon (as the Workshop shows it), the step id as `short`, the title, queue, dates and hours as `detail`; the bar shows a placeholder when the text does not fit",
+    "Rows (owner 2026-12-07: \"a button to view tasks (batches?) or areas\"): a three-way switch in the Timeline's bar, kept like the other view settings. Steps: one row per step. Batches: one row per queue (Q1, Q2 …, Night, You), its steps one after another. Areas: one row per area, using the area's display name and the Workshop's area colour and pattern (`areaOrder`), never the slug",
+    "Owner 2026-12-07: \"(probably just needs to compact all areas)\": in Areas, every area starts folded to one summary bar; the Workshop's Expand all and Collapse all open and close all of them (bx-gantt groups as a model, 🧱 Bricks:F-029-T02); a single area opens with its arrow",
+    "Dates on the page itself go through src/dates.ts; the Gantt's ticks follow the page language",
+    "Browser test in en and it; axe and text contrast",
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
+    "Owner 2026-12-07 (\"list all project-category by priorities … list the closed ones too, orderd by closing order. show foreach … supposed starting date ending date (this is overall what timeline gantt should do. probably completetion % not included.). 2 queues.\"): area rows in the solution area order, the open ones with their forecast start and end (median and high) from the two queues and the owner's sessions, then the closed areas in the order they closed; no completion percentage on the bars",
+    "Owner 2026-12-08 (\"why n 5 starts at 7 when numbr 2 at 9??\"): an area row's start is its first step in the forecast, which runs the Workshop Now pins before area rank, and a step with 0 hours left (implemented, waiting for verification) counts as started. The row shows both: the work start (first step with hours left) and a mark for waiting verification, so a pin or a finished step does not read as the area starting early"
+  ],
+  "dependsOn": [
+    "bricks:F-029-T06",
+    "F-164-T12"
+  ],
+  "resources": [
+    "web/src/timeline-view.ts",
+    "src/forecast.ts",
+    "web/src/i18n.ts",
+    "test/forecast.test.ts",
+    "test/workshop-timeline.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-170.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1225
+    }
+  ]
+}

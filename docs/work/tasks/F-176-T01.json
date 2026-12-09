@@ -4,10 +4,11 @@
   "parent": "F-176",
   "title": "nerv tools: tools sorted by name within each server, servers in a fixed order",
   "goal": "The owner finds a tool by name",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat (\"alphabetical order?\", then \"proposal y\"): `nerv tools` and the dashboard's tool list show NERV's built-ins first, then the other servers by name; within a server, tools sorted by name, so families (batteries.*, coding.*) stay together",
-    "Test committed failing first; Italian and English output unchanged otherwise"
+    "Test committed failing first; Italian and English output unchanged otherwise",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #998 (CI run 47227795308); #1153 (CI run 47613997946); tests: test/mcp.test.ts, test/tool-listing.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

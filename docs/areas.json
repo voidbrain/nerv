@@ -1,6 +1,10 @@
 {
   "areas": [
     {
+      "id": "one-version",
+      "title": "One version: no repeated code, rules or plans"
+    },
+    {
       "id": "backlog-integration",
       "title": "NERV reads and writes the backlogs through the live index"
     },

@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Forecast and timeline view",
   "goal": "The owner sees what lands this week and when a goal is reached",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A Gantt-style timeline and a week view in the Workshop; each item's forecast start and end; goals and milestones as markers; recomputed when the order or speed changes",
     "Owner 2026-12-03: zoom levels week, month, 3 months, 6 months and the whole project (every queued item to the last forecast date), plus per-project and all-projects scope",
@@ -12,10 +12,12 @@
     "Owner 2026-12-03 (\"record all, dont move. not urgent\"): the settings are editable in the calendar with a what-if: new end dates beside the current ones, not saved until confirmed",
     "Owner 2026-12-03 (weekly limit at 27% after 23% of the week; \"we can switch agents, antigravity resets in 4d 16h\", \"we can upgrade plan for a while\", \"we can use local\"): the what-if covers switching providers, a temporary plan upgrade (a higher allowance for chosen weeks) and moving work to local models at night, showing the new end dates and where each provider runs out",
     "Bricks first (F-178): the Gantt-style timeline and the week view are Bricks components (bricks:F-024); NERV feeds them the forecast",
-    "Owner 2026-12-05 in chat: \"timeline, a main tab or a view tab?\" -> a Steps view (owner yes): Timeline is a view in the Steps tab, with the same search, filters, selection and task panel; the side column collapses on its own while it shows and one click brings it back. Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\""
+    "Owner 2026-12-05 in chat: \"timeline, a main tab or a view tab?\" -> a Steps view (owner yes): Timeline is a view in the Steps tab, with the same search, filters, selection and task panel; the side column collapses on its own while it shows and one click brings it back. Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
+    "2026-12-07, implemented (first version, owner asked for the calendar as soon as possible): src/forecast.ts is model B: open steps in the committed order (placement), each agent step on the queue that can start it first and never before its last prerequisite lands, the owner's steps in 30-minute evening sessions (19:00), each landing a range from the median and 80th-percentile ratio of actual to estimated hours, measured from the graph's closed steps (1 and 1.5, said so, with fewer than 5); agent hours per day measured over the last 14 days (4 h assumed, said so, when nothing landed); a step with no estimate makes it and what follows on its queue 'at least'. web/src/timeline-view.ts: a Timeline view in the Steps tab's view picker (same search and filters): bx-gantt, one bar per open step grouped by area in the solution order with the Now lane first, week, month, 3-month, 6-month and whole zoom, area rows collapsible; queues and hours per day as a what-if (the new last landing beside the current one, kept on this device only on Save). Tests: test/forecast.test.ts; test/workshop-timeline.browser.mjs (CI suite, it + en, axe, text contrast); the toolbar test lists the new button. Moved to F-170-T09: the provider what-if (switch provider, temporary plan upgrade, local at night), goal markers, the per-project scope and the side column folding on its own."
   ],
   "dependsOn": [
-    "F-170-T01"
+    "F-170-T01",
+    "F-170-T08"
   ],
   "resources": [
     "src/**",
@@ -40,29 +42,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4.5 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h for step bars and area rows. Re-estimated 2026-12-03: +0.5 h, settings and what-if. Re-estimated 2026-12-03: +0.5 h, provider what-if.",
-    "reviewed": "2026-12-03",
-    "agentHours": 4.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h for step bars and area rows. Re-estimated 2026-12-03: +0.5 h, settings and what-if. Re-estimated 2026-12-03: +0.5 h, provider what-if. First version implemented 2026-12-07 (owner: \"claude should be working to deliver the calendar asap\", \"a first version ?\"); the rest is F-170-T09.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
-    "estimateAgentHours": 4.5
+    "estimateAgentHours": 4.5,
+    "actualAgentHours": 2,
+    "actualSource": "stated"
   },
   "prs": [
     {
-      "pr": 940,
-      "note": "plan"
-    },
-    {
-      "pr": 973,
-      "note": "Step bars and area rows"
-    },
-    {
-      "pr": 975,
-      "note": "Owner additions 2026-12-03"
-    },
-    {
-      "pr": 977,
-      "note": "Capacity per provider"
+      "pr": 1218
     }
   ],
   "areas": [

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-237-T01",
+  "parent": "B-237",
+  "title": "Step panel: text fits the panel, the record rendered, and the panel resizable",
+  "goal": "The step panel reads without sideways scrolling, at the width the owner wants",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, with a screenshot of the step panel: \"details panel scrolls. adapt text to panel and make it resizable. reopen on default size\"",
+    "No sideways scroll at any panel width: long words and paths wrap; the record's Markdown is rendered with the sanitised renderer of src/coding-job-view.ts (tables as tables, no raw pipes or <br />), moved here from F-164-T10 (assumption, cheap to undo)",
+    "\"Open on GitHub\" and \"Record\" are separated from their paths; Depends on, Unlocks, Needs and Waits on it show refs as project icon + project name + ID (🦺 Harness:F-125-T01), never the repository slug",
+    "The panel is resizable by dragging its leading edge (and by keyboard: a focusable handle with arrow keys and an accessible name), between a minimum and most of the window; closing and reopening it returns to the default width",
+    "A failing browser test committed first (scrollWidth equals clientWidth; drag widens; reopen restores the default); Italian and English; axe clean; phone keeps the full-screen panel",
+    "2026-12-06, kept implemented (verify sweep): its acceptance still names work or a wait"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/B-237.md",
+    "docs/work/tasks/F-164-T10.json",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 2,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2,
+    "ownerHours": 0
+  },
+  "dependsOn": [],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

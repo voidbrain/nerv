@@ -44,7 +44,7 @@ test('the Workshop rows hold as many cards as fit at the current zoom', { timeou
   Object.assign(store, {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
-    workshopViews: () => ({ showDone: false, expanded: true, hideOthers: false }),
+    workshopViews: () => ({ showDone: false, expanded: true }),
   });
   const token = 'c'.repeat(32);
   const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -66,7 +66,7 @@ test('the Workshop rows hold as many cards as fit at the current zoom', { timeou
         `(() => { const t = document.querySelector('nerv-work-graph .wg-node[data-node-id$="T01"] .wg-node-title'); return t.scrollHeight - t.clientHeight; })()`,
       );
       assert.ok(cut <= 1, `a typical title is not cut: ${cut} px hidden`);
-      await evaluate(`document.querySelector('[data-testid="wg-zoom-out"]').click()`);
+      await evaluate(`document.querySelector('[data-testid="wg-zoom-out"] button').click()`);
       await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(0.8)'`, 5000);
       await until(`${firstRow} > ${atFull}`, 5000);
       await evaluate(`document.querySelector('[data-testid="wg-zoom-reset"]').click()`);

@@ -4,13 +4,17 @@
   "parent": "F-149",
   "title": "The steps chart shows each project's icon, its name on hover",
   "goal": "No rotated project names",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"new variant, can use just the proj icon so dont need to rotate (proper proj name on hover)\"",
-    "Built in Bricks first (bricks:F-023); here NERV bumps @voidbrain/bricks and passes each project's icon from the index (coordinator:F-033-T11) with its label (B-212); the browser test checks the icons and the names on hover; axe clean"
+    "Built in Bricks first (bricks:F-023); here NERV bumps @voidbrain/bricks and passes each project's icon from the index (coordinator:F-033-T11) with its label (B-212); the browser test checks the icons and the names on hover; axe clean",
+    "2026-12-06, agent (Queue 1, batch 10): not started: the icon axis is not in a Bricks release yet (bricks:F-023-T01 and T02 planned; NERV is on 0.10.0), so this step waits on bricks:F-023-T02",
+    "2026-12-06, implemented on @voidbrain/bricks 0.12.0 (column-chart category icons, bricks:F-023-T01; the dependency was named bricks:F-023-T02 earlier, the release carries it as T01): the Summary's steps chart passes each project's icon from the work graph's repos (coordinator:F-033-T11) by its served name (B-212) as categoryIcons; the icon stands unrotated under its column with the name as its tooltip, a project without an icon keeps its name, the data table keeps the names. The chart draws icons without a colour, so the Summary sets them to --text (a Bricks bug recorded in 🧱 Bricks). test/workshop-summary.browser.mjs extended, committed failing first (en, it, axe and text contrast in every theme); test/work-graph.browser.mjs's axis check reads an icon's name from its title (requirement changed)",
+    "2026-12-06, kept implemented (batch closing sweep): test/workshop-summary.browser.mjs and test/work-graph.browser.mjs are not in the CI browser suite"
   ],
   "dependsOn": [
-    "B-212-T01"
+    "B-212-T01",
+    "bricks:F-023-T02"
   ],
   "resources": [
     "web/src/live-index-card.ts",
@@ -40,7 +44,7 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
+    "reviewed": "2026-12-06",
     "agentHours": 0.5,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5

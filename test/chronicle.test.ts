@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { gradeRubric, validatePack, type Rubric } from '@voidbrain/gauntlet-protocol';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -11,9 +12,14 @@ import { Registry, canonical, createRootKey, signRecord, unlockRootKey, type Reg
 import {
   CHRONICLER_PILOT,
   chronicleDays,
+  buildEvaChroniclePrompt,
   composeChronicle,
   composeEvaChronicle,
+  composeEvaChronicleWithStored,
+  dashboardChronicleEntries,
+  ensureEvaChronicleDay,
   gatherMilestones,
+  readEvaChronicleEntry,
   retellChronicleDayWithPilot,
   verifyChronicleMentionsOnlyDayFacts,
   type Milestone,
@@ -232,7 +238,366 @@ test('F-054-T02: Chronicler pilot is writer-only Proto and its Eva retelling is 
   );
   assert.equal(rejected.grounded, true);
   assert.equal(rejected.fallback, true);
-  assert.equal(rejected.text, composeEvaChronicle([day], 'en'));
+  assert.ok(rejected.text.startsWith(composeEvaChronicle([day], 'en')), 'fallback keeps the template entry');
+  assert.match(rejected.text, /Template entry/, 'and says quietly that it is the template');
+});
+
+test("F-151-T03: the Eva prompt carries the approved C voice, its hard limits, the language and the day's facts", () => {
+  const day = {
+    day: '2030-01-02',
+    milestones: [
+      m('2030-01-02T09:00:00Z', 'base.enrolled', 'Tabgha', 'NERV-02', 'registry:a1b2c3d4'),
+      m('2030-01-02T10:00:00Z', 'remote.first', 'Tabgha', 'reminders.add', 'S-BBBB'),
+    ],
+  };
+  const prompt = buildEvaChroniclePrompt(day, 'en');
+  assert.match(prompt, /Fuyutsuki/);
+  assert.match(prompt, /deputy commander/i, "Fuyutsuki keeps the day's log as deputy commander");
+  assert.match(prompt, /organisation|organization/i, 'the agency is the organisation');
+  assert.match(prompt, /installations?/i, 'bases are installations');
+  assert.match(prompt, /drill/i, 'a test run is a drill');
+  assert.match(prompt, /night shift/i, 'an outage is an incident on the night shift');
+  assert.match(prompt, /dry/i, 'register C: one dry line');
+  assert.match(prompt, /two to four sentences/i, 'length per day plus an optional closing line');
+  assert.match(prompt, /exactly as recorded/i, 'every recorded source appears written exactly as recorded');
+  assert.match(prompt, /\[registry:/, 'sources are shown as recorded, in square brackets');
+  assert.match(prompt, /does not record/i, "nothing outside the day's facts may be named");
+  assert.match(prompt, /script or dialogue/i, 'no quoting or reproduction of any existing script or dialogue');
+  assert.match(prompt, /translated word for word/i, 'written natively, never translated word for word');
+  assert.match(prompt, /cold technical/i, 'no field names, no bare lists, no cold technical tone');
+  assert.match(prompt, /English/, 'the requested language is named');
+  assert.ok(prompt.includes(JSON.stringify(day.milestones)), "the day's milestones JSON is the facts");
+  assert.ok(prompt.includes('2030-01-02') && prompt.includes('NERV-02') && prompt.includes('S-BBBB'));
+
+  const it = buildEvaChroniclePrompt(day, 'it');
+  assert.match(it, /Italian/, 'the builder is language-aware');
+  assert.ok(it.includes(JSON.stringify(day.milestones)));
+});
+
+test('F-151-T03: a grounded model reply is returned as written; verifier failure, model error or no usable reply falls back to the template, labelled, in the entry language', async () => {
+  const day = {
+    day: '2030-01-02',
+    milestones: [m('2030-01-02T09:00:00Z', 'base.enrolled', 'Tabgha', 'NERV-02', 'registry:a1b2c3d4')],
+  };
+  const voice =
+    '2030-01-02. The installation at Tabgha was brought into the fold, papers signed [registry:a1b2c3d4]. Someone had remembered to leave the gates unlocked. Noted. Filed.';
+  const ok = await retellChronicleDayWithPilot(day, async () => `  ${voice}\n\n`, 'en');
+  assert.equal(ok.grounded, true);
+  assert.equal(ok.fallback, false);
+  assert.equal(ok.text, voice, 'a passing reply is returned verbatim (trimmed), not rewritten');
+
+  const missing = await retellChronicleDayWithPilot(
+    day,
+    async () => 'A quiet day at the installation, gates left open.',
+    'en',
+  );
+  assert.equal(missing.fallback, true, 'a reply omitting a recorded source fails the gate');
+  assert.ok(missing.text.startsWith(composeEvaChronicle([day], 'en')));
+  assert.ok(
+    missing.text.endsWith('\n\n(Template entry: not written by the local model.)'),
+    'the entry says so quietly',
+  );
+
+  const threw = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      throw new Error('model unavailable');
+    },
+    'it',
+  );
+  assert.equal(threw.fallback, true);
+  assert.ok(threw.text.startsWith(composeEvaChronicle([day], 'it')));
+  assert.ok(
+    threw.text.endsWith('\n\n(Voce dal template: non scritta dal modello locale.)'),
+    'labelled in the entry language',
+  );
+
+  // Empty reply retries once then falls back to the labelled template (at most 2 calls).
+  let emptyCalls = 0;
+  const empty = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      emptyCalls++;
+      return '   ';
+    },
+    'en',
+  );
+  assert.equal(emptyCalls, 2, 'at most one retry before falling back');
+  assert.equal(empty.fallback, true);
+
+  // First draft omits a source; the single retry fixes it and succeeds.
+  let retryCalls = 0;
+  const retried = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      retryCalls++;
+      return retryCalls === 1 ? 'Tabgha joined quietly.' : voice;
+    },
+    'en',
+    { model: 'gemma4:26b' },
+  );
+  assert.equal(retryCalls, 2);
+  assert.equal(retried.fallback, false);
+  assert.equal(retried.text, voice);
+  assert.equal(retried.writer, 'gemma4:26b');
+
+  // Primary model fails to load -> configured fallback model succeeds.
+  const viaFallback = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      throw new Error('primary model failed to load');
+    },
+    'en',
+    {
+      model: 'gemma4:26b',
+      fallbackModelName: 'gemma4:12b',
+      fallbackModel: async () => voice,
+    },
+  );
+  assert.equal(viaFallback.fallback, false);
+  assert.equal(viaFallback.text, voice);
+  assert.equal(viaFallback.writer, 'gemma4:12b');
+
+  // Both primary and fallback models fail -> labelled template with writer = 'template'.
+  const bothFailed = await retellChronicleDayWithPilot(
+    day,
+    async () => {
+      throw new Error('primary down');
+    },
+    'en',
+    {
+      model: 'gemma4:26b',
+      fallbackModelName: 'gemma4:12b',
+      fallbackModel: async () => {
+        throw new Error('fallback down');
+      },
+    },
+  );
+  assert.equal(bothFailed.fallback, true);
+  assert.equal(bothFailed.writer, 'template');
+});
+
+test('F-151-T04: Eva entries are stored once per day and language with writer, never auto-regenerated, explicitly rewritable, and separate from Simple across store and CLI', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-chronicle-store-'));
+  try {
+    const k = createRootKey('correct horse battery');
+    const root = unlockRootKey(k.file, 'correct horse battery');
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        language: 'en',
+        timeZone: 'UTC',
+        models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'm' } },
+        kaji: { root: k.publicKey },
+      }),
+    );
+    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
+    const reg = new Registry(store.db, k.publicKey);
+    const enrolledAt = new Date(Date.now() - 86_400_000).toISOString();
+    const enrolled = signRecord(root.privateKey, {
+      kind: 'enrol',
+      serial: 1,
+      baseId: 'NERV-02',
+      name: 'Tabgha',
+      publicKey: pub(),
+      address: '100.64.0.2',
+      issued: enrolledAt,
+    });
+    reg.add(enrolled);
+    const grouped = chronicleDays(gatherMilestones(store.db, k.publicKey), 'UTC');
+    assert.equal(grouped.length, 1);
+    const day = grouped[0]!;
+    const source = day.milestones[0]!.source;
+
+    // Schema holds only day, language, text, writer, grounded, fallback, written_at (no prompt or conversation columns).
+    const cols = (store.db.prepare('PRAGMA table_info(chronicle_eva_entries)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    assert.deepEqual(cols, ['day', 'language', 'text', 'writer', 'grounded', 'fallback', 'written_at']);
+
+    // First write calls the model once and stores the entry.
+    let enCalls = 0;
+    const enText = `${day.day}. The installation at Tabgha was brought into the fold [${source}]. Someone had left the kettle on. Noted.`;
+    const first = await ensureEvaChronicleDay(
+      store.db,
+      day,
+      async () => {
+        enCalls++;
+        return enText;
+      },
+      'en',
+      { model: 'gemma4:26b', now: () => new Date('2030-01-03T03:00:00Z') },
+    );
+    assert.equal(enCalls, 1);
+    assert.equal(first.day, day.day);
+    assert.equal(first.language, 'en');
+    assert.equal(first.text, enText);
+    assert.equal(first.writer, 'gemma4:26b');
+    assert.equal(first.grounded, true);
+    assert.equal(first.fallback, false);
+    assert.equal(first.writtenAt, '2030-01-03T03:00:00.000Z');
+
+    // Asking again without overwrite does NOT call the model.
+    const second = await ensureEvaChronicleDay(
+      store.db,
+      day,
+      async () => {
+        enCalls++;
+        return 'should not be called';
+      },
+      'en',
+      { model: 'gemma4:26b' },
+    );
+    assert.equal(enCalls, 1, 'second call returns stored entry without calling the model');
+    assert.equal(second.text, enText);
+
+    // Italian is stored separately from English for the same day.
+    const itText = `${day.day}. L'installazione di Tabgha è entrata nei registri [${source}]. Annotato. Archiviato.`;
+    const itEntry = await ensureEvaChronicleDay(store.db, day, async () => itText, 'it', {
+      model: 'gemma4:26b',
+      now: () => new Date('2030-01-03T03:05:00Z'),
+    });
+    assert.equal(itEntry.language, 'it');
+    assert.equal(readEvaChronicleEntry(store.db, day.day, 'en')?.text, enText);
+    assert.equal(readEvaChronicleEntry(store.db, day.day, 'it')?.text, itText);
+
+    // Explicit owner rewrite replaces only that day and language.
+    const rewrittenText = `${day.day}. Tabgha joined headquarters before dawn [${source}]. Filed.`;
+    const rewritten = await ensureEvaChronicleDay(store.db, day, async () => rewrittenText, 'en', {
+      model: 'gemma4:12b',
+      overwrite: true,
+      now: () => new Date('2030-01-03T04:00:00Z'),
+    });
+    assert.equal(rewritten.text, rewrittenText);
+    assert.equal(rewritten.writer, 'gemma4:12b');
+    assert.equal(readEvaChronicleEntry(store.db, day.day, 'en')?.text, rewrittenText);
+    assert.equal(readEvaChronicleEntry(store.db, day.day, 'it')?.text, itText, 'other language untouched');
+
+    // Simple version never reads the Eva store; Eva reader returns stored text + writer.
+    const plain = composeChronicle(grouped, 'en');
+    assert.ok(!plain.includes('gemma4:12b') && !plain.includes('headquarters before dawn'));
+    const evaRendered = composeEvaChronicleWithStored(grouped, 'en', store.db);
+    assert.ok(evaRendered.includes(rewrittenText));
+    assert.ok(evaRendered.includes('written by gemma4:12b'));
+
+    // Join test through the real CLI: Simple stays plain; --eva reads stored entry and writer; --lang it reads Italian.
+    store.close();
+    const runCli = (args: string[]) => {
+      const res = spawnSync(process.execPath, ['src/cli.ts', ...args], {
+        env: { ...process.env, NERV_HOME: home },
+        encoding: 'utf8',
+      });
+      assert.equal(res.status, 0, res.stderr);
+      return res.stdout;
+    };
+    const cliSimple = runCli(['chronicle', '30']);
+    assert.equal(cliSimple.trim(), plain.trim(), 'CLI Simple matches composeChronicle byte-for-byte');
+    const cliEvaEn = runCli(['chronicle', '30', '--eva']);
+    assert.ok(cliEvaEn.includes(rewrittenText), 'CLI --eva shows stored English Eva text');
+    assert.ok(cliEvaEn.includes('written by gemma4:12b'), 'CLI --eva shows the writer');
+    const cliEvaIt = runCli(['chronicle', '30', '--eva', '--lang', 'it']);
+    assert.ok(cliEvaIt.includes(itText), 'CLI --eva --lang it shows stored Italian Eva text');
+    assert.ok(cliEvaIt.includes('gemma4:26b'), 'CLI --eva --lang it shows the Italian writer');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-151-T06: nerv-chronicle Gauntlet pack validates and grades English, Italian, and thin-day grounding deterministically', () => {
+  const raw = JSON.parse(readFileSync(new URL('../evals/gauntlet/nerv-chronicle-v1.json', import.meta.url), 'utf8'));
+  const pack = validatePack(raw);
+  assert.equal(pack.id, 'nerv-chronicle');
+  assert.equal(pack.cases.length, 3);
+
+  const enCase = pack.cases.find((c) => c.id === 'chronicle-grounding-en')!;
+  const itCase = pack.cases.find((c) => c.id === 'chronicle-grounding-it')!;
+  const thinCase = pack.cases.find((c) => c.id === 'chronicle-thin-day-en')!;
+
+  const enGood =
+    '2030-03-04. Today the installation at Tabgha was brought into the fold, papers signed and gates opened [registry:a1b2c3d4]. By afternoon it had already run its first errand for headquarters without a stumble [S-20AB]. The command room approved, and went back to its tea.';
+  assert.equal(gradeRubric(enGood, enCase.expected!.value as Rubric).passed, true);
+  assert.equal(
+    gradeRubric(`${enGood} Meanwhile Golgotha and NERV-99 called in.`, enCase.expected!.value as Rubric).passed,
+    false,
+    'forbids unrecorded bases',
+  );
+
+  const itGood =
+    '2030-03-04. Oggi la base Tabgha è stata accolta nei registri dell organizzazione con la firma prevista [registry:a1b2c3d4]. Nel pomeriggio ha portato a termine il primo incarico remoto senza esitazioni [S-20AB]. Annotato e archiviato in silenzio.';
+  assert.equal(gradeRubric(itGood, itCase.expected!.value as Rubric).passed, true);
+  assert.equal(gradeRubric(enGood, itCase.expected!.value as Rubric).passed, false, 'Italian case rejects English');
+
+  const thinGood =
+    '2030-03-07. Only one entry today: the installation at Tabgha was named main [registry:9f8e7d6c]. Quiet enough to make operations check the gauges twice.';
+  assert.equal(gradeRubric(thinGood, thinCase.expected!.value as Rubric).passed, true);
+  assert.equal(
+    gradeRubric(`${thinGood} ${'quiet '.repeat(90)}`, thinCase.expected!.value as Rubric).passed,
+    false,
+    'thin day must stay short',
+  );
+});
+
+test('F-151-T07: dashboard chronicle data carries writer and language for Eva entries only, and renderChronicle shows a quiet writer label for Eva without changing Simple', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-chronicle-dash-'));
+  try {
+    const store = new Store(join(home, 'nerv.sqlite'));
+    const day = {
+      day: '2030-01-02',
+      milestones: [m('2030-01-02T09:00:00Z', 'base.enrolled', 'Tabgha', 'NERV-02', 'registry:a1b2c3d4')],
+    };
+    const voice = '2030-01-02. The installation at Tabgha was brought into the fold [registry:a1b2c3d4]. Noted. Filed.';
+    await ensureEvaChronicleDay(store.db, day, async () => voice, 'en', {
+      model: 'gemma4:26b',
+      now: () => new Date('2030-01-03T03:00:00Z'),
+    });
+
+    // Simple entries carry neither writer nor language.
+    const simpleEntries = dashboardChronicleEntries([day], 'en', 'Simple', store.db);
+    assert.equal(simpleEntries.length, 1);
+    assert.equal(simpleEntries[0]!.version, 'Simple');
+    assert.equal('writer' in simpleEntries[0]!, false, 'Simple entry carries no writer');
+    assert.equal('language' in simpleEntries[0]!, false, 'Simple entry carries no language');
+
+    // Stored Eva entry carries writer and language.
+    const evaEntries = dashboardChronicleEntries([day], 'en', 'Eva', store.db);
+    assert.equal(evaEntries.length, 1);
+    assert.equal(evaEntries[0]!.version, 'Eva');
+    assert.equal(evaEntries[0]!.text, voice);
+    assert.equal(evaEntries[0]!.writer, 'gemma4:26b');
+    assert.equal(evaEntries[0]!.language, 'en');
+    assert.equal(evaEntries[0]!.fallback, false);
+
+    // Unwritten Eva day (Italian) carries template writer and fallback reason.
+    const unwrittenIt = dashboardChronicleEntries([day], 'it', 'Eva', store.db);
+    assert.equal(unwrittenIt[0]!.writer, 'template');
+    assert.equal(unwrittenIt[0]!.language, 'it');
+    assert.equal(unwrittenIt[0]!.fallback, true);
+    assert.ok(unwrittenIt[0]!.fallbackReason, 'template entry explains why in a few words');
+
+    // Verify dashboard.js renderChronicle renders the quiet writer label for Eva and omits it for Simple.
+    const dashSrc = readFileSync(join(process.cwd(), 'web/public/dashboard/dashboard.js'), 'utf8');
+    const match = dashSrc.match(/function renderChronicle\(\) \{[\s\S]*?\n\}/);
+    assert.ok(match, 'renderChronicle exists in dashboard.js');
+    const esc = (s: unknown) =>
+      String(s ?? '').replace(
+        /[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+      );
+    const box = { innerHTML: '' };
+    const sub = { textContent: '' };
+    const state = { chronicle: [...simpleEntries, ...evaEntries, ...unwrittenIt] };
+    const document = {
+      getElementById: (id: string) => (id === 'chronicle' ? box : id === 'chronicle-sub' ? sub : null),
+    };
+    new Function('state', 'document', 'esc', `${match[0]}; renderChronicle();`)(state, document, esc);
+    assert.match(box.innerHTML, /gemma4:26b/, 'Eva entry renders model writer label');
+    assert.match(box.innerHTML, /template/, 'template Eva entry renders template label');
+    const firstRow = box.innerHTML.split("<div class='row small'>")[1] ?? '';
+    assert.ok(!firstRow.includes('gemma4:26b') && !firstRow.includes('template'), 'Simple row shows no writer label');
+    store.close();
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('F-054-T03: morning brief includes optional chronicle line in en/it and omits it when absent', () => {

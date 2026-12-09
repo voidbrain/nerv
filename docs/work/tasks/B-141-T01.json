@@ -8,7 +8,8 @@
   "acceptance": [
     "A committed test asserts the status classes and tokens, the two-column Settings markup and its phone breakpoint",
     "New shared classes are in docs/STYLE-GUIDE.md",
-    "Owner visual check on the dashboard and the phone"
+    "Owner visual check on the dashboard and the phone",
+    "2026-12-06, kept implemented (verify sweep): needs a visual check"
   ],
   "dependsOn": [],
   "resources": [

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "id": "F-164-T93",
+  "parent": "F-164",
+  "title": "Pause, Stop and Resume for each queue and agent, wherever the flows show",
+  "goal": "You can pause or stop any queue or agent from the page you are on: the Timeline and its calendar, the batch river, the Workshop graph and the agents panel",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 in chat: \"also a stop / pause? in the flows pages (calendar? river? graph?)\"",
+    "Pause: the agent finishes its current step and takes no more. Stop: the agent stops now; the step goes back to Ready with its work kept on its branch. Resume: the queue takes its next ready step. A paused or stopped night run does not start that night",
+    "The same three buttons (icon buttons with names) on each queue row of the Timeline (Batches rows) and its calendar's night lane, on the batch river (F-181), on a running card in the Workshop graph, and in the agents panel (F-174-T07); Stop asks once to confirm",
+    "Every page shows the same state at once (one source: the queues' state in NERV's store)",
+    "Browser test: pause from the Timeline, see Paused in the panel and the graph; stop from the panel; en and it, axe",
+    "Owner 2026-12-09 in chat (\"header yes, longinus no\"): the header also has one \"Pause all agents\" button (with Resume all), the same Pause for every queue at once; the Spear of Longinus stays the emergency stop of one Misato sortie and does not stop coding agents"
+  ],
+  "dependsOn": [
+    "F-164-T12",
+    "F-164-T92"
+  ],
+  "prs": [
+    {
+      "pr": 1227
+    }
+  ],
+  "resources": [
+    "web/src/timeline-view.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "test/queues-controls.browser.mjs",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  }
+}

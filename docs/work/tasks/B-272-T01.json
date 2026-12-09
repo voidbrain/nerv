@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-272-T01",
+  "parent": "B-272",
+  "title": "Find what cancels the queued macOS job and stop it blocking ready PRs",
+  "goal": "Find what cancels the queued macOS job and stop it blocking ready PRs",
+  "status": "planned",
+  "acceptance": [
+    "B-272-T01: find what cancels the queued job (runner availability, an account limit, a timeout) with evidence from the job API; then fix the cause, or record why native-macos stays required and how a lander retries it, so a ready PR is not blocked by a job that never ran",
+    "2026-12-08 night: the cause matches B-139 (ci.yml note at native-macos): GitHub fails to acquire a hosted macOS runner and cancels the job at about 15 minutes, \"not acquired by Runner of type hosted even after multiple attempts\"; it struck about one macOS job in three that evening. merge-when-green reruns it once (project-harness B-134) and then stops every PR in its list; what is left here is how a ready PR stops being blocked by it (more than one rerun of a job that never ran, or the lander moving on to the next PR)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1.5
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 1283
+    }
+  ],
+  "relates": [
+    {
+      "step": "project-harness:B-134-T01",
+      "kind": "distinct",
+      "why": "B-134 makes merge-when-green rerun such a job once; this finds why the cancellations recur and stops a second one blocking a ready PR"
+    }
+  ]
+}

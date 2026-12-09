@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "B-244-T01",
+  "parent": "B-244",
+  "title": "Keep record table label column readable in the step panel",
+  "goal": "Record document tables in the Workshop step panel never squeeze their first label column into one letter per line",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-06 in chat (First NERV batch, item 3b): record document Issue / Reproduce / Check tables in the details panel squeeze the label column to 1 letter per line",
+    "A browser test committed failing first reproduces the squeezed label column at desktop (1440 px) and phone (390 px) widths",
+    "The fix keeps the first column on one readable line while the content column wraps cleanly with zero sideways scroll",
+    "2026-12-07, implemented: first-column th/td in .wg-doc-body tables use width: 1%; white-space: nowrap; and renderMarkdown omits empty thead rows so real record tables pass axe (empty-table-header). Test: test/workshop-step-panel.browser.mjs (committed failing first, passes untouched after fix, EN + IT, desktop + 390 px phone, axe clean)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "src/coding-job-view.ts",
+    "test/workshop-step-panel.browser.mjs",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/B-244.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-07.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1214,
+      "note": "implemented"
+    },
+    {
+      "pr": 1233,
+      "note": "closed"
+    }
+  ]
+}

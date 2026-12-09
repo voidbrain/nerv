@@ -15,10 +15,14 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { parseAreaEditRequest } from '../src/area-edit.ts';
 import { proposeAreaEditFromOrigin } from '../src/solution-order-job.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { makeFakeSolution, writeSolutionHome } from './fixtures/solution-order.ts';
 
 const AXE = axeRun('nerv-live-index-card');
+// On the phone axe cannot place the dialog's explanation over the page behind the modal; textContrast measures it.
+const AXE_PHONE_DIALOG = axeRun('nerv-live-index-card', {
+  '[data-testid="wg-area-dialog"] .meta': 'measured by textContrast in the same step',
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 const lane = `[...document.querySelectorAll('[data-testid="wg-arrange-lane"] li[data-item-id]')].map(li => li.dataset.itemId)`;
 const click = (sel) => `document.querySelector('${sel}')?.click()`;
@@ -152,11 +156,33 @@ test(
         );
         assert.deepEqual(JSON.parse(moved).areas, ['docs']);
 
-        // A new title for the picked area: one PR in the project.
+        // F-164-T43 (deliberate): no always-on form; each area has an Edit button opening a dialog.
+        assert.equal(
+          await evaluate(`!!document.querySelector('[data-testid="wg-area-title"]')`),
+          false,
+          'no always-on form',
+        );
+        const edit = (ref) => click(`[data-testid="wg-area-edit"][data-area="${ref}"]`);
+        const dialogOpen = `!!document.querySelector('[data-testid="wg-area-dialog"] dialog')?.open`;
+        await evaluate(edit('alpha:docs'));
+        await until(dialogOpen, 10000);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-area-dialog"] dialog').textContent`),
+          /Move its steps to/,
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-area-dialog"] dialog').textContent`),
+          /open steps/,
+          'removing says in words where the open steps go',
+        );
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the edit dialog open');
+
+        // A new title for the area: one PR in the project.
         await evaluate(
           `(() => { const i = document.querySelector('[data-testid="wg-area-title"]'); i.value = 'Documentation'; })()`,
         );
         await evaluate(click('[data-testid="wg-area-rename"]'));
+        await until(`!(${dialogOpen})`, 10000);
         await until(`/approval card/.test(${note})`, 30000);
         const renamed = await approve();
         await until(`!!document.querySelector('[data-testid="wg-arrange-note"] a')`, 30000);
@@ -166,12 +192,28 @@ test(
         );
 
         // Removing Core, which still holds an open step, is refused by the job before any card.
-        await evaluate(pick('alpha:core'));
-        await until(`!!document.querySelector('[data-testid="wg-area-remove"]')`, 10000);
+        await evaluate(edit('alpha:core'));
+        await until(`${dialogOpen} && !!document.querySelector('[data-testid="wg-area-remove"]')`, 10000);
         await evaluate(click('[data-testid="wg-area-remove"]'));
         await until(`/core still holds open steps: F-001-T01/.test(${note})`, 30000);
         assert.equal(store.ledger.pendingApprovals().length, 0);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe after a refused edit');
+        // The phone: the dialog fits the screen.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+        await evaluate(edit('alpha:core'));
+        await until(dialogOpen, 10000);
+        assert.ok(
+          await evaluate(
+            `document.querySelector('[data-testid="wg-area-dialog"] dialog').getBoundingClientRect().width <= 390`,
+          ),
+        );
+        assert.deepEqual(await evaluate(AXE_PHONE_DIALOG), NO_FINDINGS, 'axe with the dialog on the phone');
+        assert.deepEqual(await evaluate(textContrast('[data-testid="wg-area-dialog"] .meta')), [], 'its explanation');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

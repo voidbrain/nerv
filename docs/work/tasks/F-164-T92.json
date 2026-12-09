@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "id": "F-164-T92",
+  "parent": "F-164",
+  "title": "A queue that cannot run: start errors, quotas and limits, said plainly and handled",
+  "goal": "When an agent cannot start or must stop (missing tool, sign-in, quota, rate limit, crash), its queue says why, waits or retries sensibly, and tells you only when you are needed",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-07 in chat: \"handle eventual errors / cant start for agents problems /quotas, etc\"",
+    "Each queue has a state: Running, Waiting (for a prerequisite or its start time), Paused, Stuck (with the reason in plain words) or Idle",
+    "Cannot start (runner missing, signed out, bad config): the queue is Stuck, its step goes back to Ready untouched, and your inbox gets one message with the fix to paste",
+    "Quota or rate limit: the queue waits until the provider's reset (read from the usage data behind the header's usage bar, F-170-T06) and then resumes on its own; if another runner with room is allowed for that queue, it offers the switch instead of switching silently",
+    "Crash or timeout mid-step: the work so far stays on its branch, the step is retried once in a fresh session, and a second failure makes the queue Stuck with the log's last lines",
+    "Night runs follow the same rules; nothing retries in a loop",
+    "Tests: unit tests for each case (fake runner); a join test from runner error to queue state to inbox message",
+    "2026-12-08 (queue 2): queues do not start agents yet (F-185-T04, after F-185-T01's queue state), so a queue has no run to fail; this step waits on F-185-T04"
+  ],
+  "dependsOn": [
+    "F-164-T12",
+    "F-185-T04"
+  ],
+  "prs": [
+    {
+      "pr": 1227
+    },
+    {
+      "pr": 1269
+    }
+  ],
+  "resources": [
+    "src/work-queues.ts",
+    "test/work-queues.test.ts",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0
+  }
+}

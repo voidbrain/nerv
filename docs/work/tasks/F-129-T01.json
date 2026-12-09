@@ -4,11 +4,12 @@
   "parent": "F-129",
   "title": "List a sortie's model rounds with role, model and duration",
   "goal": "The sortie read returns each consultant and Misato round in order with its model and duration",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A test: a sortie with a consult, three steps and a reply returns four or five rounds in event order with role, model (when recorded) and durationMs",
     "misato.step and misato.reply events record the model that answered, when they do not yet",
-    "Event schema and payload caps unchanged or versioned as src/events.ts requires"
+    "Event schema and payload caps unchanged or versioned as src/events.ts requires",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #1160 (CI run 47618512248); tests: test/model-rounds.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-25: one ledger query over existing events, the model on step events and tests. Not a measurement.",
-    "reviewed": "2026-11-25",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: one ledger query over existing events, the model on step events and tests. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

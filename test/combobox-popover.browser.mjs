@@ -41,7 +41,6 @@ const BELOW = [
   'nerv-models-panel [data-role="casper"]',
   'nerv-models-panel [data-role="consultant"]',
   'nerv-models-panel [data-pilot="printer"]',
-  'nerv-language-panel',
   'nerv-modules-panel',
 ];
 const key = (sel, k) =>
@@ -110,9 +109,20 @@ test(
         await until(`!!document.querySelector('${MISATO} input[role="combobox"]')`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
 
-        // Everything below the Misato select, before the popup opens.
-        const before = [];
-        for (const sel of BELOW) before.push(await evaluate(rect(sel)));
+        // Everything below the Misato select, before the popup opens, once the page has settled: B-253, a panel above
+        // the Models panel that renders late moved every row between the reads on a loaded CI runner.
+        const read = async () => {
+          const out = [];
+          for (const sel of BELOW) out.push(await evaluate(rect(sel)));
+          return out;
+        };
+        let before = await read();
+        for (let tries = 0; tries < 20; tries++) {
+          await new Promise((done) => setTimeout(done, 300));
+          const again = await read();
+          if (JSON.stringify(again) === JSON.stringify(before)) break;
+          before = again;
+        }
         assert.ok(
           before.every((r) => r !== null),
           'the elements below exist',
@@ -144,8 +154,11 @@ test(
         );
 
         // It paints above the following content it overlaps.
+        // elementFromPoint sees only the viewport: bring the open popup on screen first (the sections above the
+        // models panel grow as the old dashboard moves to /full, F-130).
         const paints = await evaluate(`(() => {
           const popup = document.querySelector('${MISATO} .popup');
+          popup.scrollIntoView({ block: 'center' });
           const p = popup.getBoundingClientRect();
           const b = document.querySelector('nerv-models-panel [data-role="casper"] input').getBoundingClientRect();
           const y = b.top + b.height / 2;

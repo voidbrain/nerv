@@ -22,6 +22,7 @@ import {
   complete,
   describe,
   forRole,
+  keepAliveOf,
   ModelError,
   MODEL_TIMEOUT_MS,
   selectRoute,
@@ -33,6 +34,8 @@ import {
 } from './model.ts';
 import { RouteWatch, describeChange, type RouteChange } from './route-health.ts';
 import { ModelBudget, ModelBusyError, routeConcurrency } from './model-budget.ts';
+import { FirstTokenSeries, wasLoaded } from './first-token.ts';
+import { warmModel, type WarmOutcome } from './model-warmup.ts';
 import { casperAsk, parseCasper, type CasperInput } from './casper.ts';
 import {
   consultantAsk,
@@ -71,6 +74,10 @@ let personas: PersonaConfig = defaultPersonas;
 let configError: string | undefined;
 let loaded = false;
 const modelBudget = new ModelBudget();
+const firstTokens = new FirstTokenSeries();
+/** F-144-T05: when each local model last answered here, to tell a cold call from a warm one. */
+const lastLocalUse = new Map<string, number>();
+let warming: Promise<WarmOutcome> | undefined;
 const thinking = new ThinkingRegistry();
 /** Every change goes to the service at once; the service keeps the list for the dashboard (a new brain starts empty). */
 function announceThinking(): void {
@@ -142,8 +149,17 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
   const who = thinkingFor.getStore();
   const mark = who ? thinking.begin({ ...who, model: (modelName ?? '').slice(0, 100) }) : undefined;
   if (mark) announceThinking();
+  // F-144-T05: a local call's time to first token, cold or warm by whether the model should still be loaded.
+  const warm =
+    route === 'local' && m.local && modelName
+      ? wasLoaded(lastLocalUse.get(modelName), keepAliveOf(m.local), Date.now())
+      : undefined;
+  const started = performance.now();
   try {
     const reply = await complete(ask, m, key, {
+      ...(warm !== undefined && modelName
+        ? { onFirstToken: () => firstTokens.record(modelName, warm, performance.now() - started) }
+        : {}),
       timeoutMs: MODEL_TIMEOUT_MS - 5000,
       observe: (o) => {
         const active = accounting.getStore();
@@ -151,6 +167,7 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
       },
     });
     note(watch.record(route, true));
+    if (route === 'local' && modelName) lastLocalUse.set(modelName, Date.now());
     return reply;
   } catch (e) {
     if (e instanceof ModelError) note(watch.record(route, false, e.message));
@@ -221,8 +238,17 @@ process.on('message', (value: unknown) => {
           pid: process.pid,
           models: configError ? { error: configError } : describe(models, !!key),
           routes: watch.snapshot(),
+          firstToken: firstTokens.summary(),
           agentLoop: 'not implemented',
         };
+      if (method === 'model.warm') {
+        // F-144-T03: one warm-up at a time; a second request while one runs gets the same outcome.
+        warming ??= warmModel(models.local && { ...models.local, keepAlive: keepAliveOf(models.local) }, (model) => {
+          const budget = modelBudget.snapshot();
+          return !!budget.active[model] || !!budget.queued[model];
+        }).finally(() => (warming = undefined));
+        return { outcome: await warming };
+      }
       if (method === 'models.reload') {
         const result = load();
         configured();

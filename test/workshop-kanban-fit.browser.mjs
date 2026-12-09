@@ -44,7 +44,7 @@ test(
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
-      workshopViews: () => ({ showDone: false, expanded: true, hideOthers: false }),
+      workshopViews: () => ({ showDone: false, expanded: true }),
     });
     const token = 'c'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -57,7 +57,7 @@ test(
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]').length === 10`, 30000);
-        await evaluate(`document.querySelector('[data-testid="wg-layout-matrix"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wg-layout-matrix"] button').click()`);
         await until(`!!document.querySelector('[data-testid="wg-matrix-cols"]')`, 10000);
         await evaluate(
           `(() => { const s = document.querySelector('[data-testid="wg-matrix-cols"]'); s.value = 'kanban'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,

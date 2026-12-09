@@ -25,7 +25,11 @@ function systemRun(program, args) {
   if (result.error || result.status !== 0) throw Error(`${program} failed or timed out. Retain this output directory and reconcile any submission before retrying.`);
   return result.stdout;
 }
-/** No upload occurs without --submit. A failed/uncertain run retains evidence and never retries. */
+/**
+ * No upload occurs without --submit. A failed/uncertain run retains evidence and never retries.
+ * @param {ReturnType<typeof releaseOptions>} options
+ * @param {(program: string, args: string[]) => string} [run]
+ */
 export function releaseApp(options, run = systemRun) {
   if (existsSync(options.out)) throw Error('Output already exists; retain it for reconciliation and choose a new directory.');
   mkdirSync(options.out, { mode: 0o700 });

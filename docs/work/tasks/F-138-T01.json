@@ -4,7 +4,7 @@
   "parent": "F-138",
   "title": "nerv credentials list: name, place, last rotation; never a value",
   "goal": "One command lists every credential NERV holds with where it lives and when it was last rotated",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A test shows every configured credential kind listed and no value, prefix or hash printed",
     "Rotation through the existing commands updates the date"
@@ -39,7 +39,11 @@
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1305
+    }
+  ],
   "areas": [
     "security"
   ]

@@ -1,0 +1,141 @@
+// F-170-T06: the header's usage rings read the work-usage store's allowance snapshots (project-harness:F-048): the
+// newest per provider, each window's share used, the even-pace share and a tone; and GET /api/usage serves them.
+// Neutral invented snapshots in a throwaway folder; no real store is read.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { readAllowances, readSnapshot, usageView } from '../src/usage-allowance.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+
+const NOW = Date.parse('2026-12-06T12:00:00.000Z');
+const snap = (provider: string, observedAt: string, buckets: unknown[]) => ({
+  version: 1,
+  source: 'test',
+  eventId: 'e1',
+  provider,
+  observedAt,
+  buckets,
+});
+const session = { bucket: 'five_hour', usedPercent: 60, windowMinutes: 300, resetsAt: '2026-12-06T14:30:00.000Z' };
+const week = { bucket: 'seven_day', usedPercent: 27, windowMinutes: 10080, resetsAt: '2026-12-09T00:00:00.000Z' };
+
+function storeWith(files: Record<string, unknown>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-usage-'));
+  mkdirSync(join(dir, 'allowances'));
+  for (const [name, value] of Object.entries(files))
+    writeFileSync(join(dir, 'allowances', name), typeof value === 'string' ? value : JSON.stringify(value));
+  return dir;
+}
+const key = (c: string) => c.repeat(64) + '.json';
+
+describe('F-170-T06 allowance snapshots', () => {
+  it('reads a version-1 snapshot and refuses anything else', () => {
+    assert.deepEqual(readSnapshot(snap('claude', '2026-12-06T11:00:00.000Z', [session]))?.buckets, [session]);
+    assert.equal(readSnapshot(snap('claude', 'yesterday', [session])), null);
+    assert.equal(readSnapshot(snap('claude', '2026-12-06T11:00:00.000Z', [])), null);
+    assert.equal(readSnapshot(snap('claude', '2026-12-06T11:00:00.000Z', [{ ...session, usedPercent: 120 }])), null);
+    assert.equal(readSnapshot({ ...snap('claude', '2026-12-06T11:00:00.000Z', [session]), version: 2 }), null);
+  });
+
+  it('keeps the newest snapshot per provider and skips unreadable files', () => {
+    const dir = storeWith({
+      [key('a')]: snap('claude', '2026-12-06T10:00:00.000Z', [{ ...session, usedPercent: 10 }]),
+      [key('b')]: snap('claude', '2026-12-06T11:00:00.000Z', [session, week]),
+      [key('c')]: snap('codex', '2026-12-05T11:00:00.000Z', [
+        { bucket: 'default:secondary', usedPercent: 5, windowMinutes: 43200, resetsAt: null },
+      ]),
+      [key('d')]: '{not json',
+      'notes.txt': 'ignored',
+    });
+    try {
+      const got = readAllowances(dir);
+      assert.deepEqual(
+        got.map((s) => [s.provider, s.observedAt]),
+        [
+          ['claude', '2026-12-06T11:00:00.000Z'],
+          ['codex', '2026-12-05T11:00:00.000Z'],
+        ],
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('gives each window its letter, the even pace and a tone', () => {
+    const view = usageView(
+      [
+        { provider: 'claude', observedAt: '2026-12-06T11:00:00.000Z', buckets: [session, week] },
+        {
+          provider: 'codex',
+          observedAt: '2026-12-05T12:00:00.000Z',
+          buckets: [{ bucket: 'default:secondary', usedPercent: 5, windowMinutes: 43200, resetsAt: null }],
+        },
+      ],
+      NOW,
+    );
+    assert.equal(view.state, 'ready');
+    if (view.state !== 'ready') return;
+    const [claude, codex] = view.providers;
+    assert.equal(claude.ageMinutes, 60);
+    // 2.5 h left of 5 h: half the session is gone, so the pace is 50%; 60% used is 10 points over: warn.
+    assert.deepEqual(
+      claude.windows.map((w) => [w.letter, w.usedPercent, w.expectedPercent, w.tone]),
+      [
+        ['S', 60, 50, 'warn'],
+        ['W', 27, 64, 'ok'],
+      ],
+    );
+    // No reset known: no pace, so no tone beyond ok; a month is M.
+    assert.deepEqual(
+      codex.windows.map((w) => [w.letter, w.expectedPercent, w.tone]),
+      [['M', null, 'ok']],
+    );
+    assert.equal(codex.ageMinutes, 1440);
+    const over = usageView(
+      [{ provider: 'claude', observedAt: '2026-12-06T11:00:00.000Z', buckets: [{ ...session, usedPercent: 61 }] }],
+      NOW,
+    );
+    assert.equal(over.state === 'ready' && over.providers[0].windows[0].tone, 'danger');
+  });
+
+  it('GET /api/usage serves the rings from the configured store, or says why not', async () => {
+    const dir = storeWith({ [key('b')]: snap('claude', '2026-12-06T11:00:00.000Z', [session, week]) });
+    const home = mkdtempSync(join(tmpdir(), 'nerv-usage-home-'));
+    const store = new Store(':memory:', undefined, { home });
+    const token = 'u'.repeat(32);
+    const ask = async (usageStore: string) => {
+      const server = makeServer(store, token, { usageStore });
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+      const port = (server.address() as { port: number }).port;
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/api/usage`, {
+          headers: { authorization: 'Bearer ' + token },
+        });
+        return [res.status, await res.json()] as const;
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+      }
+    };
+    try {
+      const [status, body] = await ask(dir);
+      assert.equal(status, 200);
+      assert.equal(body.state, 'ready');
+      assert.deepEqual(
+        body.providers[0].windows.map((w: { letter: string }) => w.letter),
+        ['S', 'W'],
+      );
+      const [, missing] = await ask(join(dir, 'nowhere'));
+      assert.equal(missing.state, 'unavailable');
+    } finally {
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});

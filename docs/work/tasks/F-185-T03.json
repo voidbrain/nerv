@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-185-T03",
+  "parent": "F-185",
+  "title": "Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK",
+  "goal": "Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK",
+  "status": "planned",
+  "acceptance": [
+    "Card menu and Misato set the runner; a proposal names its evidence (F-155 measured pilots) and waits for the owner's OK; the choice writes the harness runner field (F-113) through a PR, never a NERV-only copy",
+    "2026-12-08 (queue 2 batch 2): skipped, waits: (1) the proposal from evidence reads the pilot table the owner has not confirmed yet (F-155-T05, 🧑); (2) no NERV job yet writes a task JSON field (`runner`) in its owning repository through a PR behind the Orange card, as the reorder job does for the order file; that job is part of this step and needs its design (which repository's worktree, one PR per change or batched like the reorder)"
+  ],
+  "dependsOn": [
+    "F-164-T12",
+    "F-155-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1258
+    },
+    {
+      "pr": 1282,
+      "note": "wait recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

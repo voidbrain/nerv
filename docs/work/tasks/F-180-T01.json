@@ -4,11 +4,12 @@
   "parent": "F-180",
   "title": "Design: two more periodic reviews: outside improvements and suitable models",
   "goal": "The reviews the owner misses are defined before they are built",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"missing something? like the \"find interesting improvements, check others...\", \"find suitable models\"? any else?\"",
     "docs/decisions/more-reviews.md: (1) Improvements from outside: what it reads (release notes of the tools and frameworks in use, comparable projects the owner names, Gauntlet results), how often, and that its result is proposals for the owner, never changes; (2) Suitable models: new local and cloud models that fit NERV's roles and Gauntlet packs, measured with F-155's pilot tests before any proposal; for each: owner of the procedure (Harness template for all projects, or NERV only), the result document, and how it shows in Summary (F-166-T09, T10); other candidates named with a yes or no: dependency updates (F-106 in Harness), security alerts (live index), cost per month",
-    "Owner 2026-12-05 in chat: \"other unique procedures to list?\", \"any other project specific?\": the design reads each project's own procedure index and lists every periodic procedure, shared or project-only (for example NERV Gauntlet packs, night-run review, device checks; Harness template release and behaviour runs; Coordinator live-index health; Bricks consumer checks), marking which run per project and which once per solution"
+    "Owner 2026-12-05 in chat: \"other unique procedures to list?\", \"any other project specific?\": the design reads each project's own procedure index and lists every periodic procedure, shared or project-only (for example NERV Gauntlet packs, night-run review, device checks; Harness template release and behaviour runs; Coordinator live-index health; Bricks consumer checks), marking which run per project and which once per solution",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "resources": [
     "src/**",

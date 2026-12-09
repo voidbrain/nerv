@@ -1,3 +1,4 @@
+import { dateTimeFormat } from './dates.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { Registry, canonical } from './kaji.ts';
@@ -61,9 +62,7 @@ const KINDS = new Set<MilestoneKind>([
 ]);
 /** The owner's local calendar date of an instant. */
 export function localDay(at: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
-    new Date(at),
-  );
+  return dateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
 }
 /**
  * Groups milestones by the owner's local day, newest day first and each day in the order things happened. A day with
@@ -181,27 +180,311 @@ export function composeEvaChronicle(days: ChronicleDay[], language: 'it' | 'en')
 }
 
 /**
- * Retells one day's milestones using the writer-only Proto Chronicler pilot,
- * checking that the output names only the day's facts and falling back to the grounded entry otherwise.
+ * Builds the prompt for the approved Eva voice (register C: warm, immersive in-world narration with one dry line,
+ * docs/design/chronicle-eva-voice.md). Pure builder so tests can assert on it; the model gets only the day's facts.
+ */
+export function buildEvaChroniclePrompt(day: ChronicleDay, language: 'it' | 'en'): string {
+  const languageName = language === 'it' ? 'Italian' : 'English';
+  return [
+    `You are ${CHRONICLER_PILOT.name}, deputy commander keeping the day's log for the chronicle ` +
+      `(writer-only pilot ${CHRONICLER_PILOT.id}, stage ${CHRONICLER_PILOT.stage}, tools: none).`,
+    `Retell the day ${day.day} in ${languageName}, written natively in that language, never translated word for word.`,
+    'Voice (approved, register C: warm, immersive in-world narration with one dry line): the agency is the ' +
+      'organisation, its bases are installations, a test run is a drill, an outage is an incident on the night ' +
+      'shift. The entry reads like a story from inside the organisation, never like a technical report: no field ' +
+      'names, no bare lists, no cold technical tone. Dry wit is welcome; pathos comes from small human touches and ' +
+      'the weight of keeping the place running, never from exclamation.',
+    'Length: two to four sentences for the day, plus an optional closing line.',
+    'Hard limits:',
+    '- Every recorded source of the day must appear, written exactly as recorded (for example [registry:a1b2c3d4] ' +
+      'or [S-20AB]).',
+    '- Nothing may be named that the day does not record: no base, pilot, sortie, number or cause outside these facts.',
+    '- Original wording only: never quote or reproduce any existing script or dialogue.',
+    `Facts recorded for ${day.day} (milestones JSON):`,
+    JSON.stringify(day.milestones),
+  ].join('\n');
+}
+/** The quiet final line marking a fallback entry as the template, per language. */
+const TEMPLATE_NOTE = {
+  en: '(Template entry: not written by the local model.)',
+  it: '(Voce dal template: non scritta dal modello locale.)',
+} as const;
+
+export interface ChronicleRetellOptions {
+  /** Optional secondary model caller tried when the primary model throws (for example when it fails to load). */
+  fallbackModel?: (prompt: string) => Promise<string>;
+  /** Name of the primary writer model, returned as `writer` when it succeeds. */
+  model?: string;
+  /** Name of the fallback writer model, returned as `writer` when it succeeds. */
+  fallbackModelName?: string;
+}
+
+/**
+ * Retells one day's milestones using the writer-only Proto Chronicler pilot with the approved voice,
+ * checking that the output names only the day's facts. Retries at most once on a failed check (or tries
+ * the configured fallback model once when the primary model fails to load), falling back — labelled as
+ * the template — when no grounded reply is produced.
  */
 export async function retellChronicleDayWithPilot(
   day: ChronicleDay,
   askModel: (prompt: string) => Promise<string>,
   language: 'it' | 'en' = 'en',
-): Promise<{ text: string; grounded: boolean; fallback: boolean }> {
-  const prompt = [
-    `You are ${CHRONICLER_PILOT.name} (${CHRONICLER_PILOT.id}, stage=${CHRONICLER_PILOT.stage}, writer-only, tools=none).`,
-    `Retell ONLY these recorded facts for ${day.day} in ${language === 'it' ? 'Italian' : 'English'} without inventing any fact, base, pilot, or source:`,
-    JSON.stringify(day.milestones),
-  ].join('\n');
-  try {
-    const reply = await askModel(prompt);
+  options?: ChronicleRetellOptions,
+): Promise<{ text: string; grounded: boolean; fallback: boolean; writer?: string }> {
+  const prompt = buildEvaChroniclePrompt(day, language);
+  const accept = (reply: string, writer?: string) => {
     const check = verifyChronicleMentionsOnlyDayFacts(reply, day);
-    if (check.ok) return { text: reply.trim(), grounded: true, fallback: false };
+    return check.ok
+      ? { result: { text: reply.trim(), grounded: true, fallback: false, ...(writer ? { writer } : {}) } }
+      : { reason: check.reason ?? 'grounding check failed' };
+  };
+
+  let firstFailure: string | undefined;
+  let primaryThrew = false;
+  try {
+    const attempt1 = accept(await askModel(prompt), options?.model);
+    if (attempt1.result) return attempt1.result;
+    firstFailure = attempt1.reason;
   } catch {
-    // Fall back to deterministic grounded Eva entry on model error.
+    primaryThrew = true;
   }
-  return { text: composeEvaChronicle([day], language), grounded: true, fallback: true };
+
+  if (primaryThrew && options?.fallbackModel) {
+    try {
+      const attempt2 = accept(await options.fallbackModel(prompt), options.fallbackModelName);
+      if (attempt2.result) return attempt2.result;
+    } catch {
+      // Fall back to deterministic grounded Eva entry when the fallback model also fails.
+    }
+  } else if (!primaryThrew) {
+    const retryPrompt = [
+      prompt,
+      `Your previous draft failed verification (${firstFailure ?? 'grounding check failed'}). ` +
+        'Rewrite it staying strictly within the recorded facts above and citing every recorded source exactly as written.',
+    ].join('\n\n');
+    try {
+      const attempt2 = accept(await askModel(retryPrompt), options?.model);
+      if (attempt2.result) return attempt2.result;
+    } catch {
+      // Fall back to deterministic grounded Eva entry on model error.
+    }
+  }
+
+  return {
+    text: `${composeEvaChronicle([day], language)}\n\n${TEMPLATE_NOTE[language]}`,
+    grounded: true,
+    fallback: true,
+    ...(options?.model || options?.fallbackModelName ? { writer: 'template' } : {}),
+  };
+}
+
+/**
+ * Stores one written Eva chronicle entry per (day, language) with its writer and verification flags.
+ * Prompt text and conversation content are never stored here; the Simple chronicle never reads this table.
+ */
+export const CHRONICLE_EVA_SCHEMA = `
+ CREATE TABLE IF NOT EXISTS chronicle_eva_entries(
+   day TEXT NOT NULL,
+   language TEXT NOT NULL,
+   text TEXT NOT NULL,
+   writer TEXT NOT NULL,
+   grounded INTEGER NOT NULL,
+   fallback INTEGER NOT NULL,
+   written_at TEXT NOT NULL,
+   PRIMARY KEY (day, language)
+ );
+ CREATE INDEX IF NOT EXISTS chronicle_eva_entries_day ON chronicle_eva_entries(day DESC, language);`;
+
+export interface StoredEvaEntry {
+  day: string;
+  language: 'it' | 'en';
+  text: string;
+  writer: string;
+  grounded: boolean;
+  fallback: boolean;
+  writtenAt: string;
+}
+
+const hasEvaChronicleTable = (db: DatabaseSync) =>
+  !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chronicle_eva_entries'").get();
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Reads the stored Eva chronicle entry for one day and language, if one has been written. */
+export function readEvaChronicleEntry(
+  db: DatabaseSync,
+  day: string,
+  language: 'it' | 'en',
+): StoredEvaEntry | undefined {
+  if (!hasEvaChronicleTable(db) || !DAY_PATTERN.test(day)) return undefined;
+  const row = db
+    .prepare(
+      'SELECT day, language, text, writer, grounded, fallback, written_at FROM chronicle_eva_entries WHERE day=? AND language=?',
+    )
+    .get(day, language) as
+    | {
+        day: string;
+        language: 'it' | 'en';
+        text: string;
+        writer: string;
+        grounded: number;
+        fallback: number;
+        written_at: string;
+      }
+    | undefined;
+  if (!row) return undefined;
+  return {
+    day: row.day,
+    language: row.language,
+    text: row.text,
+    writer: row.writer,
+    grounded: row.grounded !== 0,
+    fallback: row.fallback !== 0,
+    writtenAt: row.written_at,
+  };
+}
+
+/**
+ * Stores an Eva chronicle entry for one day and language. Existing entries are kept unchanged unless
+ * `overwrite: true` is passed explicitly.
+ */
+export function saveEvaChronicleEntry(
+  db: DatabaseSync,
+  entry: StoredEvaEntry,
+  options?: { overwrite?: boolean },
+): StoredEvaEntry {
+  if (!DAY_PATTERN.test(entry.day)) throw new Error(`Invalid chronicle day: ${entry.day}`);
+  if (entry.language !== 'it' && entry.language !== 'en') {
+    throw new Error(`Invalid chronicle language: ${String(entry.language)}`);
+  }
+  if (!entry.text.trim()) throw new Error('Chronicle entry text is required.');
+  if (!entry.writer.trim()) throw new Error('Chronicle entry writer is required.');
+  const writtenAt = new Date(Date.parse(entry.writtenAt)).toISOString();
+  const verb = options?.overwrite ? 'INSERT OR REPLACE' : 'INSERT OR IGNORE';
+  db.prepare(
+    `${verb} INTO chronicle_eva_entries(day, language, text, writer, grounded, fallback, written_at) VALUES(?,?,?,?,?,?,?)`,
+  ).run(
+    entry.day,
+    entry.language,
+    entry.text.trim(),
+    entry.writer.trim(),
+    entry.grounded ? 1 : 0,
+    entry.fallback ? 1 : 0,
+    writtenAt,
+  );
+  return readEvaChronicleEntry(db, entry.day, entry.language) ?? { ...entry, writtenAt };
+}
+
+/**
+ * Returns the stored Eva entry for a day and language without calling the model; when absent (or when
+ * `overwrite: true` is explicitly requested), writes it through the Chronicler pilot and persists it.
+ */
+export async function ensureEvaChronicleDay(
+  db: DatabaseSync,
+  day: ChronicleDay,
+  askModel: (prompt: string) => Promise<string>,
+  language: 'it' | 'en' = 'en',
+  options?: ChronicleRetellOptions & { overwrite?: boolean; now?: () => Date },
+): Promise<StoredEvaEntry> {
+  if (!options?.overwrite) {
+    const existing = readEvaChronicleEntry(db, day.day, language);
+    if (existing) return existing;
+  }
+  const result = await retellChronicleDayWithPilot(day, askModel, language, options);
+  const writer = result.writer ?? (result.fallback ? 'template' : 'model');
+  const writtenAt = (options?.now?.() ?? new Date()).toISOString();
+  return saveEvaChronicleEntry(
+    db,
+    {
+      day: day.day,
+      language,
+      text: result.text,
+      writer,
+      grounded: result.grounded,
+      fallback: result.fallback,
+      writtenAt,
+    },
+    { overwrite: options?.overwrite ?? false },
+  );
+}
+
+const formatWriterLine = (entry: StoredEvaEntry) =>
+  entry.fallback ? '' : entry.language === 'it' ? `\nscritto da ${entry.writer}` : `\nwritten by ${entry.writer}`;
+
+/**
+ * Composes the Eva chronicle for the given days, substituting any stored per-day Eva entry (with its writer)
+ * and falling back to the deterministic Eva template for days not yet written. Never writes to the database.
+ */
+export function composeEvaChronicleWithStored(days: ChronicleDay[], language: 'it' | 'en', db: DatabaseSync): string {
+  const header = language === 'it' ? 'Registro di Comando — Fuyutsuki' : 'Command Log — Fuyutsuki';
+  if (!days.length) return composeEvaChronicle(days, language);
+  const sections = days.map((d) => {
+    const stored = readEvaChronicleEntry(db, d.day, language);
+    if (stored) return `${stored.text}${formatWriterLine(stored)}`;
+    const fallback = composeEvaChronicle([d], language);
+    return fallback.startsWith(`${header}\n\n`) ? fallback.slice(header.length + 2) : fallback;
+  });
+  return [header, ...sections].join('\n\n');
+}
+
+export interface DashboardChronicleEntry {
+  day: string;
+  version: 'Simple' | 'Eva';
+  text: string;
+  sources: string[];
+  writer?: string;
+  language?: 'it' | 'en';
+  fallback?: boolean;
+  fallbackReason?: string;
+}
+
+/**
+ * Builds the chronicle rows the dashboard renders. Simple entries never carry writer or language;
+ * Eva entries carry writer, language and fallback metadata when using the template.
+ */
+export function dashboardChronicleEntries(
+  days: ChronicleDay[],
+  language: 'it' | 'en',
+  version: 'Simple' | 'Eva',
+  db?: DatabaseSync,
+): DashboardChronicleEntry[] {
+  const evaHeader = language === 'it' ? 'Registro di Comando — Fuyutsuki' : 'Command Log — Fuyutsuki';
+  return days.map((d) => {
+    const sources = d.milestones.map((m) => m.source);
+    if (version === 'Simple') {
+      return {
+        day: d.day,
+        version: 'Simple',
+        text: composeChronicle([d], language),
+        sources,
+      };
+    }
+    const stored = db ? readEvaChronicleEntry(db, d.day, language) : undefined;
+    if (stored) {
+      return {
+        day: d.day,
+        version: 'Eva',
+        text: stored.text,
+        sources,
+        writer: stored.writer,
+        language: stored.language,
+        fallback: stored.fallback,
+        ...(stored.fallback ? { fallbackReason: 'model unavailable or check failed' } : {}),
+      };
+    }
+    const raw = composeEvaChronicle([d], language);
+    const text = raw.startsWith(`${evaHeader}\n\n`) ? raw.slice(evaHeader.length + 2) : raw;
+    return {
+      day: d.day,
+      version: 'Eva',
+      text,
+      sources,
+      writer: 'template',
+      language,
+      fallback: true,
+      fallbackReason: 'not written yet',
+    };
+  });
 }
 const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
 /**

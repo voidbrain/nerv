@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-166-T19",
+  "parent": "F-166",
+  "title": "Dates on the old dashboard as NERV writes them",
+  "goal": "The old dashboard reads dates like every other page",
+  "status": "implemented",
+  "acceptance": [
+    "Found 2026-12-05 by F-166-T15: web/public/dashboard/dashboard.js and live.js are plain scripts outside web/src and still format dates themselves (toLocaleString, toLocaleDateString, an ISO day on the clock)",
+    "Each date there reads as src/dates.ts writes it (\"25 Nov\", the year only when not this year, full date and time on hover), through a served copy or a build of the formatter, never a second implementation; or the step closes when F-130 retires those pages",
+    "Italian and English; browser test; axe",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+  ],
+  "resources": [
+    "web/public/dashboard/**",
+    "src/dates.ts",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-05",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [
+    "F-166-T15"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

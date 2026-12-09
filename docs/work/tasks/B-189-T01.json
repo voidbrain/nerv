@@ -8,7 +8,9 @@
   "acceptance": [
     "A join test committed first fails without the fix: a fake coordinator serving the ~1.6 MB structured answer through the real tools process and GET /api/live-index/graph returns state ready with all 841 nodes and the cross-repo edges, not 'work_graph sent no structured answer'",
     "A browser test committed first fails without the fix: the Workshop renders 841 nodes, passes axe and falls back to the text list at 320 px with no horizontal overflow",
-    "Only the tools reply bound is raised (MAX_TOOL_REPLY_BYTES = 4 MiB); requests, the browser/worker WebSockets and the brain/nervous replies keep MAX_FRAME_BYTES (65536); the coordinator is untouched and both tests pass without edit"
+    "Only the tools reply bound is raised (MAX_TOOL_REPLY_BYTES = 4 MiB); requests, the browser/worker WebSockets and the brain/nervous replies keep MAX_FRAME_BYTES (65536); the coordinator is untouched and both tests pass without edit",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-08: its test (test/work-graph.test.ts, the ~1.6 MB answer) failed once in a full local npm test run on the F-164-T94 branch and passed alone and on the next full run; the failure text was not kept. Before closing: check its CI history for a flake"
   ],
   "resources": [
     "src/rpc.ts",

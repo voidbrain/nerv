@@ -4,13 +4,15 @@
   "parent": "F-164",
   "title": "Done in the side column: the steps finished recently",
   "goal": "The owner sees what was finished without turning Show done on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat, on the Workshop side column: \"will i have a \\\"done\\\" in the session area?\"; \"active tasks \\\"now\\\" final name will be? running?\"; \"hover on items here should activate in graph area, clicking should open details, what doing actually possibly\"",
     "Below the Now lane, a Done section lists the steps closed or implemented in the last 7 days, newest first, each with its project icon, ID, title and day; implemented steps read \"to verify\" (F-164-T59); a click opens the task panel, hover lights the card when it is shown",
     "Collapsed by default with its count; the setting is remembered like the other side column sections (F-164-T42)",
     "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first",
-    "2026-12-05, blocked before code: the work graph serves no day a step was closed or implemented (no field in 🚦 Coordinator work_graph nodes, and no Coordinator record plans one), so \"the last 7 days\", \"newest first\" and \"its day\" cannot be built; the same field F-164-T71 needs. Next: a Coordinator record serves a closing day per node, then this step is unblocked"
+    "2026-12-05, blocked before code: the work graph serves no day a step was closed or implemented (no field in 🚦 Coordinator work_graph nodes, and no Coordinator record plans one), so \"the last 7 days\", \"newest first\" and \"its day\" cannot be built; the same field F-164-T71 needs. Next: a Coordinator record serves a closing day per node, then this step is unblocked",
+    "2026-12-05, unblocked: coordinator:F-033-T28 serves implementedOn and closedOn, and coordinator:F-033-T29 (coordinator#267) serves the steps closed in the last 7 days as done nodes. Implemented (queue 1 batch 5): the window is today and the 6 days before on this device, as the index counts them; the section folds with bx-disclosure and its open state is kept under nerv.workshop.sections, which F-164-T69 extends to the other sections.",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [
     "coordinator:F-033-T28"

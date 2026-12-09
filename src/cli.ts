@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
@@ -72,6 +73,9 @@ import {
   chronicleDays,
   composeChronicle,
   composeEvaChronicle,
+  composeEvaChronicleWithStored,
+  dashboardChronicleEntries,
+  ensureEvaChronicleDay,
   gatherMilestones,
   retellChronicleDayWithPilot,
 } from './chronicle.ts';
@@ -92,7 +96,7 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { service } from './service.ts';
+import { rotateServiceLogs, service } from './service.ts';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
 import { serviceMove } from './install-move-cli.ts';
@@ -465,10 +469,29 @@ try {
         );
         break;
       case 'chronicle': {
-        // F-054: the Simple or Eva chronicle, from recorded milestones only; DAYS limits it to the last N days (default 30).
+        // The Simple or Eva chronicle, from recorded milestones only; DAYS limits it to the last N days (default 30).
         const eva = args.includes('--eva');
         const pilotRetell = args.includes('--pilot');
-        const dayArg = args.find((a) => a !== '--eva' && a !== '--pilot');
+        const asJson = args.includes('--json');
+        const langIdx = args.indexOf('--lang');
+        const langFlag = langIdx >= 0 ? args[langIdx + 1] : undefined;
+        if (langIdx >= 0 && langFlag !== 'it' && langFlag !== 'en')
+          throw new Error('Usage: chronicle [DAYS] [--eva] [--lang it|en] [--rewrite YYYY-MM-DD]');
+        const language: 'it' | 'en' = langFlag === 'it' || langFlag === 'en' ? langFlag : config.language;
+        const rewriteIdx = args.indexOf('--rewrite');
+        const rewriteDay = rewriteIdx >= 0 ? args[rewriteIdx + 1] : undefined;
+        if (rewriteIdx >= 0 && (!eva || !rewriteDay || !/^\d{4}-\d{2}-\d{2}$/.test(rewriteDay)))
+          throw new Error('Usage: chronicle [DAYS] --eva --rewrite YYYY-MM-DD [--lang it|en]');
+        const skipIdx = new Set<number>();
+        if (langIdx >= 0) {
+          skipIdx.add(langIdx);
+          skipIdx.add(langIdx + 1);
+        }
+        if (rewriteIdx >= 0) {
+          skipIdx.add(rewriteIdx);
+          skipIdx.add(rewriteIdx + 1);
+        }
+        const dayArg = args.find((a, i) => !skipIdx.has(i) && a !== '--eva' && a !== '--pilot' && a !== '--json');
         const days = dayArg === undefined ? 30 : Number(dayArg);
         if (!Number.isSafeInteger(days) || days < 1 || days > 3660)
           throw new Error('Usage: chronicle [DAYS] [--eva] (1–3660)');
@@ -477,15 +500,32 @@ try {
           config.timeZone,
           new Date(Date.now() - days * 86_400_000),
         );
-        if (eva && pilotRetell && grouped.length) {
+        if (asJson) {
+          console.log(
+            JSON.stringify(dashboardChronicleEntries(grouped, language, eva ? 'Eva' : 'Simple', local().db), null, 2),
+          );
+        } else if (eva && rewriteDay) {
+          const target = grouped.find((d) => d.day === rewriteDay);
+          if (!target) throw new Error(`No recorded milestones for ${rewriteDay}.`);
+          const entry = await ensureEvaChronicleDay(
+            local().db,
+            target,
+            async () => composeEvaChronicle([target], language),
+            language,
+            { overwrite: true, model: 'template' },
+          );
+          console.log(entry.text);
+        } else if (eva && pilotRetell && grouped.length) {
           const retold = await Promise.all(
             grouped.map((d) =>
-              retellChronicleDayWithPilot(d, async () => composeEvaChronicle([d], config.language), config.language),
+              retellChronicleDayWithPilot(d, async () => composeEvaChronicle([d], language), language),
             ),
           );
           console.log(retold.map((r) => r.text).join('\n\n'));
+        } else if (eva) {
+          console.log(composeEvaChronicleWithStored(grouped, language, local().db));
         } else {
-          console.log((eva ? composeEvaChronicle : composeChronicle)(grouped, config.language));
+          console.log(composeChronicle(grouped, language));
         }
         break;
       }
@@ -530,20 +570,34 @@ try {
       case 'spear':
         console.log(JSON.stringify(local().spear(args[0] ?? '', args[1] ?? 'cli'), null, 2));
         break;
+      case 'services': {
+        // F-165-T01: the public status of outside services (GitHub, Anthropic, …), read-only, no credentials.
+        for (const s of await createStatusReader().read())
+          console.log(`${s.name.padEnd(10)} ${s.state.padEnd(8)} ${s.description ?? 'no answer from its status page'}`);
+        break;
+      }
       case 'doctor': {
         let runningBuild: BuildInfo = buildInfo();
         // B-148: MCP servers are started by the service, with its PATH, so only the service can say whether they start.
         let mcp: unknown = 'not checked: the service is not running here';
         // F-092-T05: Accessibility is granted to the service's node, so only the service can say whether it holds it.
         let desktopControl: unknown = 'not checked: the service is not running here';
+        // F-144-T05: the local model's time to first token, cold and warm, lives in the running service's brain.
+        let firstToken: unknown = 'not checked: the service is not running here';
         try {
           const res = await fetch(`http://127.0.0.1:${config.port}/api/doctor`, {
             headers: { authorization: `Bearer ${readToken(home)}` },
             signal: AbortSignal.timeout(5000),
           });
           if (res.ok) {
-            const live = (await res.json()) as { build?: BuildInfo; mcp?: unknown; desktopControl?: unknown };
+            const live = (await res.json()) as {
+              build?: BuildInfo;
+              mcp?: unknown;
+              desktopControl?: unknown;
+              firstToken?: unknown;
+            };
             if (live.build) runningBuild = live.build;
+            if (live.firstToken !== undefined) firstToken = live.firstToken;
             if (live.mcp !== undefined) mcp = live.mcp;
             if (live.desktopControl !== undefined) desktopControl = live.desktopControl;
           }
@@ -564,6 +618,7 @@ try {
               ...local().doctor(),
               mcp,
               desktopControl,
+              firstToken,
               update: await checkUpdateAvailability({ offline: true }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
@@ -632,6 +687,18 @@ try {
         }, sentBefore);
         runtime.startWatch();
         runtime.startRouteLog();
+        // B-162-T02: the service logs rotate in place past LOG_MAX_BYTES: at start and every hour.
+        const rotate = () => {
+          try {
+            rotateServiceLogs(home);
+          } catch (error) {
+            console.error(`Log rotation: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        };
+        rotate();
+        setInterval(rotate, 3_600_000).unref();
+        // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
+        void runtime.warmModel('service start');
         // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers.
         startSnapshots(
           home,
@@ -645,6 +712,14 @@ try {
             kaji
               ? kaji.sendBackup(peer, date, copy)
               : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
+          undefined,
+          // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
+          (message) =>
+            void runtime
+              .notice(message)
+              .catch((error) =>
+                console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
+              ),
         );
         runtime.startInstrumentality(() => {
           const c = live();

@@ -4,11 +4,12 @@
   "parent": "F-161",
   "title": "Settings panel: role and pilot models with the filterable select",
   "goal": "The owner sets each role's and pilot's model from the dashboard",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; one select per role (Misato, Casper, Consultant) and per pilot, using bricks bx-combobox (bricks:F-018-T02) with groups by category, type-to-filter and a sort switch (A to Z, strongest first)",
     "A change goes through the same validation as `nerv models set` and `nerv pilots`; a model Ollama does not have is refused with a plain message",
-    "A test across the panel and the API (the join); Italian and English labels"
+    "A test across the panel and the API (the join); Italian and English labels",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #895 (CI run 46384759706); #898 (CI run 46662778650); tests: test/model-catalogue.test.ts, test/models-panel.browser.mjs"
   ],
   "dependsOn": [
     "F-161-T01"
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-11-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-11-30",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-30 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

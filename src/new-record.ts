@@ -7,7 +7,11 @@
 export interface NewRecordRequest {
   repo: string;
   title: string;
+  /** F-166-T17: an accepted Gap review proposal: its key (src/gap-decisions.ts) and evidence, for the record. */
+  gap?: { key: string; evidence: string };
 }
+
+import { GAP_KEY } from './gap-decisions.ts';
 
 const REPO = /^[a-z][a-z0-9-]{0,39}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -15,14 +19,33 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 /** A request checked: a project ID and a one-line title of 3 to 120 characters, spaces collapsed, no table pipe. */
 export function parseNewRecordRequest(value: unknown): NewRecordRequest {
   const v = value as Record<string, unknown> | null;
-  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !['repo', 'title'].includes(k)))
-    throw new Error('A new record takes repo and title.');
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Array.isArray(v) ||
+    Object.keys(v).some((k) => !['repo', 'title', 'gap'].includes(k))
+  )
+    throw new Error('A new record takes repo, title and, from the Gap review, gap.');
   if (typeof v.repo !== 'string' || !REPO.test(v.repo)) throw new Error('repo is a project ID.');
   if (typeof v.title !== 'string' || CONTROL.test(v.title)) throw new Error('title is one line of text.');
   const title = v.title.trim().replace(/\s+/g, ' ');
   if (title.length < 3 || title.length > 120) throw new Error('title is 3 to 120 characters.');
   if (title.includes('|')) throw new Error('title cannot contain |.');
-  return { repo: v.repo, title };
+  if (v.gap === undefined) return { repo: v.repo, title };
+  const g = v.gap as Record<string, unknown> | null;
+  if (
+    !g ||
+    typeof g !== 'object' ||
+    Array.isArray(g) ||
+    Object.keys(g).some((k) => k !== 'key' && k !== 'evidence') ||
+    typeof g.key !== 'string' ||
+    !GAP_KEY.test(g.key) ||
+    typeof g.evidence !== 'string' ||
+    !g.evidence.trim() ||
+    g.evidence.length > 2000
+  )
+    throw new Error('gap is a Gap review proposal: its key and evidence.');
+  return { repo: v.repo, title, gap: { key: g.key, evidence: g.evidence.trim().replace(/\s+/g, ' ') } };
 }
 
 /**
@@ -39,8 +62,19 @@ export function nextRecordId(files: readonly string[], texts: readonly string[])
   return `F-${String(max + 1).padStart(3, '0')}`;
 }
 
-/** The record and its first step, as the harness generator writes them (P3, no human action, 1 h). */
-export function draftRecord(id: string, title: string, date: string): { record: string; step: string } {
+/**
+ * The record and its first step, as the harness generator writes them (P3, no human action, 1 h). F-166-T17: from an
+ * accepted Gap review proposal, the Issue cites its evidence.
+ */
+export function draftRecord(
+  id: string,
+  title: string,
+  date: string,
+  evidence?: string,
+): { record: string; step: string } {
+  const issue = evidence
+    ? `Owner ${date} accepted a NERV Gap review proposal: "${title}". Evidence: ${evidence.replaceAll('|', '/')}`
+    : `Owner ${date} in the NERV Workshop: "${title}" (a search found no open work with these words).`;
   const check = 'The record says what done looks like and its steps, each with an estimate.';
   const record = `### ${id}
 
@@ -54,14 +88,14 @@ export function draftRecord(id: string, title: string, date: string): { record: 
 
 | | |
 |---|---|
-| **Issue** | Owner ${date} in the NERV Workshop: "${title}" (a search found no open work with these words). |
-| **Reproduce** | Not yet written: drafted from the Workshop search. |
+| **Issue** | ${issue} |
+| **Reproduce** | Not yet written: drafted from the ${evidence ? 'Gap review' : 'Workshop search'}. |
 | **Check** | ${check} |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** ${date}: drafted from the NERV Workshop search; first step ${id}-T01 plans it.
+**Next action / closure evidence:** ${date}: drafted from the NERV ${evidence ? 'Gap review' : 'Workshop search'}; first step ${id}-T01 plans it.
 
 **Estimates:** Estimated ${date} at agent speed; not a measurement.
 

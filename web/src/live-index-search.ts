@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
-import { BxInput, BxSelect } from '@voidbrain/bricks/components';
+import { BxDialog, BxInput, BxSelect } from '@voidbrain/bricks/components';
 import {
   isIdQuery,
   SEARCH_FIELDS,
@@ -10,8 +10,10 @@ import {
 } from '../../src/live-index.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
+import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
+import { underDialog } from './summary-panel.ts';
 
 /** Waits this long after the last key before asking the index. */
 const TYPE_PAUSE_MS = 300;
@@ -33,10 +35,10 @@ export interface SearchFound {
   imports: [BxInput, BxSelect],
   template: `
     <div class="search" role="search" data-testid="li-search">
-      <label for="li-search-input">{{ t().liSearch }}</label>
       <bx-input
         inputId="li-search-input"
         type="search"
+        [ariaLabel]="t().liSearch"
         [placeholder]="t().liSearchHint"
         [value]="query()"
         (valueChange)="onQuery($event)"
@@ -68,6 +70,8 @@ export interface SearchFound {
           </button>
         }
       </div>
+      <!-- The page's filters follow the chips on the same line. -->
+      <ng-content />
       <div role="status" aria-live="polite" class="meta" data-testid="li-search-status">
         @if (busy()) {
           {{ t().liSearching }}
@@ -77,7 +81,11 @@ export interface SearchFound {
           } @else if (!v.hits.length) {
             {{ t().liSearchNone }}
           } @else {
-            {{ t().liSearchFound.replace('{n}', '' + v.hits.length) }}
+            {{
+              shownCount() !== null && shownCount()! > v.hits.length
+                ? t().liSearchFoundExpanded.replace('{n}', '' + v.hits.length).replace('{m}', '' + shownCount())
+                : t().liSearchFound.replace('{n}', '' + v.hits.length)
+            }}
             @if (v.truncated) {
               {{ t().liSearchMore }}
             }
@@ -135,11 +143,26 @@ export interface SearchFound {
         --bx-font-size-md: var(--control-font);
       }
     }
+    /* One line on a wide window: the box takes the free width, the chips and the status follow; on the
+       phone they wrap. */
+    /* A row gap wider than the focus ring, so the focused box never meets the chips wrapped under it. */
     .search {
-      display: grid;
-      gap: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: calc(var(--bx-focus-width) + var(--bx-focus-offset) + 2px) var(--bx-space-2);
       min-width: 0;
-      margin-bottom: 8px;
+    }
+    bx-input {
+      flex: 3 1 16rem;
+      min-width: 0;
+    }
+    /* The simple page's global input rule puts 9 px above every field; on this line the field sits level. */
+    bx-input ::ng-deep input {
+      margin-top: 0;
+    }
+    .new-record {
+      flex-basis: 100%;
     }
     label,
     .meta {
@@ -151,6 +174,8 @@ export interface SearchFound {
     }
     /* One line that keeps its height whether it says anything or not, so the views below never move. */
     .meta {
+      flex: 1 1 10rem;
+      min-width: 0;
       min-height: 1.4em;
       overflow: hidden;
       white-space: nowrap;
@@ -210,6 +235,7 @@ export class LiveIndexSearch {
   readonly found = output<SearchFound | null>();
   /** F-169-T07: the projects a new record can go to, from the graph the card read. */
   readonly repos = input<readonly RepoName[]>([]);
+  readonly shownCount = input<number | null>(null);
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
@@ -279,7 +305,7 @@ export class LiveIndexSearch {
 
   protected kindLabel(k: string): string {
     const t = this.t();
-    return k === 'records' ? t.liSearchRecords : k === 'steps' ? t.liSearchSteps : t.liSearchAreas;
+    return { records: t.liSearchRecords, steps: t.liSearchSteps, areas: t.liSearchAreas }[k] ?? t.liSearchIdeas;
   }
 
   protected fieldLabel(f: string): string {
@@ -334,6 +360,7 @@ export class LiveIndexSearch {
  */
 @Component({
   selector: 'nerv-live-index-search-outside',
+  imports: [BxDialog],
   template: `
     @if (hits().length) {
       <section class="outside" data-testid="li-search-outside" aria-labelledby="li-search-outside-h">
@@ -372,6 +399,14 @@ export class LiveIndexSearch {
                   }
                 </span>
               }
+              @if (h.kind === 'idea') {
+                @if (h.records?.length) {
+                  <span class="facts">{{ t().liSearchNames }}: {{ h.records.join(', ') }}</span>
+                }
+                <button type="button" class="open-idea" data-testid="li-search-open-idea" (click)="openIdea(h, $event)">
+                  {{ t().liSearchOpenIdea }}
+                </button>
+              }
               <span class="facts">
                 @if (h.area && h.kind !== 'area') {
                   <span>{{ areaTitle(h) }}</span>
@@ -388,6 +423,21 @@ export class LiveIndexSearch {
         </ul>
       </section>
     }
+    <!-- An idea opens here, read from its project's checkout. -->
+    <bx-dialog [open]="!!idea()" [heading]="idea()?.title ?? ''" (closed)="idea.set(null)">
+      @if (idea(); as d) {
+        <section class="doc" data-testid="li-search-idea" [attr.aria-label]="d.title">
+          @if (d.html) {
+            <div class="doc-body" [innerHTML]="d.html"></div>
+          } @else {
+            <p class="note" role="status">{{ d.note }}</p>
+          }
+        </section>
+      }
+      <button bx-dialog-actions type="button" class="open-idea" data-testid="li-search-idea-close" (click)="idea.set(null)">
+        {{ t().smCloseResult }}
+      </button>
+    </bx-dialog>
   `,
   styles: `
     :host {
@@ -405,6 +455,32 @@ export class LiveIndexSearch {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
       gap: 4px;
+    }
+    .open-idea {
+      justify-self: start;
+      font: inherit;
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 6px;
+      min-height: 24px;
+      cursor: pointer;
+    }
+    /* An idea reads in a large dialog over the page, as a Summary result does; it scrolls inside. */
+    bx-dialog {
+      --bx-dialog-width: 1200px;
+      --bx-dialog-bg: var(--panel);
+      --bx-dialog-fg: var(--text);
+      --bx-dialog-border: var(--border);
+      --bx-dialog-backdrop: color-mix(in srgb, var(--bg) 70%, transparent);
+    }
+    .doc-body {
+      max-height: 70vh;
+      overflow: auto;
+      color: var(--text);
+      font-size: 0.9rem;
     }
     li {
       display: grid;
@@ -453,11 +529,36 @@ export class LiveIndexSearchOutside {
   readonly query = input('');
   /** The projects' icons and names, and the areas' titles, from the graph the card read. */
   readonly repos = input<readonly RepoName[]>([]);
+  readonly shownCount = input<number | null>(null);
   readonly areas = input<readonly WorkshopArea[]>([]);
 
   protected readonly t = inject(Language).t;
   protected readonly repoMark = repoMark;
   private readonly idQuery = computed(() => isIdQuery(this.query()));
+  private readonly session = inject(Session);
+  /** F-169-T11: the idea open in the dialog, its rendered file or why it is not there. */
+  protected readonly idea = signal<{ ref: string; title: string; html: string; note: string } | null>(null);
+
+  protected async openIdea(h: SearchHit, event: Event): Promise<void> {
+    // The dialog returns focus to what had it when it opened; Safari does not focus a clicked button by itself.
+    (event.currentTarget as HTMLElement).focus();
+    const [repo, path] = h.ref.split(':') as [string, string];
+    const file = `docs/${path}`;
+    const t = this.t();
+    this.idea.set({ ref: h.ref, title: h.title, html: '', note: t.wgDocLoading });
+    let shown: { html: string; note: string };
+    try {
+      const r = (await this.session.request(`live-index/doc?${new URLSearchParams({ repo, file }).toString()}`)) as
+        { state: 'ready'; html: string } | { state: 'missing'; reason: string };
+      shown =
+        r.state === 'ready'
+          ? { html: underDialog(r.html), note: '' }
+          : { html: '', note: `${t.wgDocMissing} ${r.reason}` };
+    } catch (e) {
+      shown = { html: '', note: `${t.wgDocMissing} ${e instanceof Error ? e.message : ''}` };
+    }
+    if (this.idea()?.ref === h.ref) this.idea.set({ ref: h.ref, title: h.title, ...shown });
+  }
 
   protected marks(text: string): { text: string; mark: boolean }[] {
     return this.idQuery() ? [{ text, mark: false }] : searchMarks(text, this.query());
@@ -465,7 +566,7 @@ export class LiveIndexSearchOutside {
 
   protected kindWord(h: SearchHit): string {
     const t = this.t();
-    return h.kind === 'step' ? t.liSearchStep : h.kind === 'area' ? t.liSearchArea : t.liSearchRecord;
+    return { step: t.liSearchStep, area: t.liSearchArea, idea: t.liSearchIdea, record: t.liSearchRecord }[h.kind];
   }
 
   protected areaTitle(h: SearchHit): string {
@@ -474,13 +575,6 @@ export class LiveIndexSearchOutside {
   }
 
   protected stateWord(state: NonNullable<SearchHit['state']>): string {
-    const t = this.t();
-    return {
-      ready: t.liSearchReady,
-      'to verify': t.liSearchToVerify,
-      waiting: t.liSearchWaiting,
-      blocked: t.liSearchBlocked,
-      done: t.liSearchDone,
-    }[state];
+    return stepStateWord(state, stepStateWords(this.t()));
   }
 }

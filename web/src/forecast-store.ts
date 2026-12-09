@@ -1,0 +1,93 @@
+import { Service, inject, signal } from '@angular/core';
+import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
+import { forecast, forecastSettings, measuredSpeed, type ForecastSettings } from '../../src/forecast.ts';
+import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import { Session } from './session.ts';
+
+/** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
+const LEGACY_KEY = 'nerv.workshop.forecast';
+
+function legacy(): Partial<ForecastSettings> {
+  try {
+    const v = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? '{}') as Partial<ForecastSettings>;
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, the night queue, kept sessions),
+ * shared by the Timeline and Your turn, so a session kept or moved in one shows in the other at once, and kept in
+ * NERV's SQLite (`/api/live-index/forecast-settings`), so every device and the service read one calendar.
+ */
+@Service()
+export class ForecastStore {
+  private readonly session = inject(Session);
+  readonly saved = signal<Partial<ForecastSettings>>({});
+  /** The last save did not reach the service: the change holds on this page only. */
+  readonly unsaved = signal(false);
+  /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
+  readonly baselinesSaved = signal(0);
+
+  constructor() {
+    void this.load();
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
+      const old = legacy();
+      if (!Object.keys(stored).length && Object.keys(old).length) await this.put(old);
+      else this.saved.set(stored);
+      localStorage.removeItem(LEGACY_KEY);
+    } catch {
+      /* not read: the forecast uses its measured defaults until a save */
+    }
+  }
+
+  private async put(next: Partial<ForecastSettings>): Promise<void> {
+    this.saved.set(next);
+    try {
+      this.saved.set(
+        (await this.session.request('live-index/forecast-settings', {
+          method: 'PUT',
+          body: JSON.stringify(next),
+        })) as Partial<ForecastSettings>,
+      );
+      this.unsaved.set(false);
+    } catch {
+      this.unsaved.set(true);
+    }
+  }
+
+  keep(next: Partial<ForecastSettings>): void {
+    void this.put(next);
+  }
+
+  /** The owner places these steps' session on a day (YYYY-MM-DD). */
+  confirm(ids: readonly string[], day: string): void {
+    const confirmed = { ...(this.saved().confirmed ?? {}) };
+    for (const id of ids) confirmed[id] = day;
+    this.keep({ ...this.saved(), confirmed });
+  }
+
+  /**
+   * F-170-T04: saves today's forecast of every open step as a baseline in NERV's SQLite, by hand or on a committed
+   * reorder (one automatic baseline a day).
+   */
+  async saveBaseline(
+    nodes: readonly WorkGraphNode[],
+    goal: WorkGraphGoal | null,
+    reason: BaselineReason,
+  ): Promise<void> {
+    const now = Date.now();
+    const speed = measuredSpeed(nodes, now);
+    const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
+    await this.session.request('live-index/baselines', {
+      method: 'POST',
+      body: JSON.stringify({ reason, items: baselineItems(f, nodes, goal) }),
+    });
+    this.baselinesSaved.update((n) => n + 1);
+  }
+}

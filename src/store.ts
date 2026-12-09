@@ -1,6 +1,10 @@
+import { QueueStore } from './queue-store.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
+import { GapDecisionStore } from './gap-decisions.ts';
+import { BaselineStore } from './forecast-baseline.ts';
+import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
@@ -83,6 +87,7 @@ import { PHOTOS_SCHEMA, PhotoStore } from './photos.ts';
 import { createCookingStoreSlice, type CookingStoreSlice } from './packs.ts';
 import { REGISTRY_SCHEMA, Registry } from './kaji.ts';
 import { MILESTONE_SCHEMA } from './milestones.ts';
+import { CHRONICLE_EVA_SCHEMA } from './chronicle.ts';
 import { RESUME_INTENT_SCHEMA, ResumeIntentStore } from './resume-intent.ts';
 import { SESSION_LIMIT_SCHEMA, SessionLimitResumes } from './session-limit-resume.ts';
 import { defaultPolicy, type Ballot, type Policy } from './policy.ts';
@@ -341,6 +346,7 @@ export class Store {
     this.db.exec(REGISTRY_SCHEMA);
     // F-054-T04, additive: milestones recorded from now on (first online, outages and recoveries, promotions).
     this.db.exec(MILESTONE_SCHEMA);
+    this.db.exec(CHRONICLE_EVA_SCHEMA);
     // F-036 slice 3b, additive: actions queued for other bases, and actions other bases asked of this one (by their id, so a
     // resend after a crash returns the first result instead of running twice).
     this.db.exec(
@@ -833,9 +839,15 @@ export class Store {
     return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
-  runAction(sortieId: string, proposal: Proposal, worker?: WorkerLease, agency?: AgencySnapshot): ActResult {
+  runAction(
+    sortieId: string,
+    proposal: Proposal,
+    worker?: WorkerLease,
+    agency?: AgencySnapshot,
+    agenda?: unknown,
+  ): ActResult {
     if (!worker) this.assertActiveCoordinator();
-    return this.sortiesController.runAction(sortieId, proposal, worker, agency);
+    return this.sortiesController.runAction(sortieId, proposal, worker, agency, agenda);
   }
   /**
    * Scheduler tick: stands down approvals past their TTL, then closes the sorties nothing will finish any more (B-026):
@@ -1066,6 +1078,12 @@ export class Store {
     this.workshopViewStore ??= new WorkshopViewStore(this.db);
     return this.workshopViewStore;
   }
+  private queueStore?: QueueStore;
+  /** F-185-T01: each queue's closed batch, in this database. */
+  queues(): QueueStore {
+    this.queueStore ??= new QueueStore(this.db);
+    return this.queueStore;
+  }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
@@ -1087,6 +1105,24 @@ export class Store {
   stepNotes(): StepNoteStore {
     this.stepNoteStore ??= new StepNoteStore(this.db);
     return this.stepNoteStore;
+  }
+  private gapDecisionStore?: GapDecisionStore;
+  /** F-166-T17: the owner's decisions on Gap review proposals, in this database. */
+  gapDecisions(): GapDecisionStore {
+    this.gapDecisionStore ??= new GapDecisionStore(this.db);
+    return this.gapDecisionStore;
+  }
+  private forecastSettingsStore?: ForecastSettingsStore;
+  /** F-170-T10: the forecast settings the owner saved, in this database. */
+  forecastSettings(): ForecastSettingsStore {
+    this.forecastSettingsStore ??= new ForecastSettingsStore(this.db);
+    return this.forecastSettingsStore;
+  }
+  private baselineStore?: BaselineStore;
+  /** F-170-T04: the forecast's saved baselines, in this database. */
+  baselines(): BaselineStore {
+    this.baselineStore ??= new BaselineStore(this.db);
+    return this.baselineStore;
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, in this database. */

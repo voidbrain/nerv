@@ -182,6 +182,8 @@ process.on('message', (value: unknown) => {
         return store.showList(params.list as string);
       case 'lists.toggle':
         return store.toggleListItem(params.itemId as string);
+      case 'lists.setDone':
+        return store.listsToggle(params.itemId as string, params.done as boolean | undefined);
       case 'reminders.add':
         try {
           return store.add(params.title as string, params.due as string, new Date(), {
@@ -340,6 +342,7 @@ process.on('message', (value: unknown) => {
             params.reply as string,
             new Date(),
             typeof params.durationMs === 'number' ? params.durationMs : undefined,
+            typeof params.model === 'string' ? params.model : undefined,
           );
         return params.status ? store.ledger.close(id, params.status as 'done' | 'failed') : false;
       }
@@ -554,6 +557,7 @@ process.on('message', (value: unknown) => {
                 proposal,
                 params.worker as unknown as WorkerLease | undefined,
                 params.agency as AgencySnapshot | undefined,
+                params.agenda,
               ),
             ),
           );

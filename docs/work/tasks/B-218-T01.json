@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-04 in chat: \"cards with 2 rows of desc elements position different from cards with 1 row. fix\"",
     "Failing browser test first (test/work-graph.browser.mjs): with a one-line and a two-line title, the top line sits the same distance from every card's top and the meta line from its bottom",
-    "Built 2026-12-04: the card stacks from the top (justify-content: flex-start) instead of centring"
+    "Built 2026-12-04: the card stacks from the top (justify-content: flex-start) instead of centring",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "web/src/work-graph.ts",

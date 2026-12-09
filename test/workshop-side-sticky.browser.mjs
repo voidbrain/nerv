@@ -4,6 +4,9 @@
 // height the header and toolbar leave, at 1440x900 and 1440x1000; on the phone the side column keeps its place above
 // the steps in one scrolling column. In Chrome (run `npm run build` first). Neutral invented data.
 // F-164-T68 (deliberate, owner 2026-12-05, "whole page not scrollable"): the wide page no longer scrolls.
+// B-235 (owner 2026-12-05, "page scrollable, on \"simple view\" background"): in every theme and mode the page is
+// exactly the window's height: visually hidden text (position: absolute) out of view inside a panel had the page
+// itself as its box, so it stretched the page below the Workshop.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -63,7 +66,7 @@ test(
         areas: Array.from({ length: 30 }, (_, i) => area(i + 1, `a${i + 1}`)),
       }),
       workshopViews: () => ({
-        get: () => ({ showDone: false, expanded: true, hideOthers: false }),
+        get: () => ({ showDone: false, expanded: true }),
         save: (v) => v,
       }),
     });
@@ -100,6 +103,34 @@ test(
           assert.ok(wide.view <= wide.h + 1 && wide.view >= wide.h - 48, `the steps view fills to the bottom: ${said}`);
           assert.equal(wide.viewScrolls, true, `forty steps scroll inside the view: ${said}`);
         }
+        // B-235: every theme and mode, a roomy and a small window: the page is the window's height, nothing below it.
+        for (const theme of ['simple', 'eva']) {
+          for (const mode of ['dark', 'light']) {
+            await evaluate(
+              `localStorage.setItem('nerv.workspace.theme', JSON.stringify({ theme: '${theme}', mode: '${mode}', accent: 'orange' }))`,
+            );
+            await page('Page.reload', {});
+            await until(`!!document.querySelector('.wg-node-box') && !!${side}`, 30000);
+            for (const [width, height] of [
+              [1440, 900],
+              [800, 600],
+            ]) {
+              await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+              await until(`innerHeight === ${height} && !!document.querySelector('.wg-node-box')`, 5000);
+              assert.equal(
+                await evaluate(`document.documentElement.scrollHeight`),
+                height,
+                `${theme} · ${mode} at ${width}x${height}: the page is the window's height`,
+              );
+            }
+          }
+        }
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
         await evaluate(AXE_SOURCE);
         // Text out of view inside the column's own scroll is undecided for axe; textContrast measures it instead.
         assert.deepEqual(

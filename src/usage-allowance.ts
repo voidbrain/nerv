@@ -1,0 +1,122 @@
+/**
+ * F-170-T06: each agent provider's remaining allowance for the header's ring meters. The snapshots are the ones the
+ * harness work-usage store keeps (project-harness:F-048: `allowances/<hash>.json`, one per observation, version 1); this
+ * reads the newest per provider and turns each window into what a ring shows: the share used, the share an even pace
+ * would have used by now, and a tone. Plain TypeScript, no framework.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export interface AllowanceBucket {
+  bucket: string;
+  usedPercent: number;
+  windowMinutes: number | null;
+  resetsAt: string | null;
+}
+export interface AllowanceSnapshot {
+  provider: string;
+  observedAt: string;
+  buckets: AllowanceBucket[];
+}
+export type UsageTone = 'ok' | 'warn' | 'danger';
+export interface UsageWindow {
+  bucket: string;
+  /** S for the 5-hour session, W for the week, M for a month, else the bucket's first letter. */
+  letter: string;
+  windowMinutes: number | null;
+  usedPercent: number;
+  /** The share an even pace has used by now; null when the window or its reset is unknown. */
+  expectedPercent: number | null;
+  /** ok at or under the pace, warn up to 10 points over it, danger beyond (assumption, cheap to change). */
+  tone: UsageTone;
+  resetsAt: string | null;
+}
+export interface UsageProvider {
+  provider: string;
+  observedAt: string;
+  ageMinutes: number;
+  windows: UsageWindow[];
+}
+export type UsageView = { state: 'ready'; providers: UsageProvider[] } | { state: 'unavailable'; reason: string };
+
+const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
+const isStamp = (v: unknown): v is string => typeof v === 'string' && STAMP.test(v) && Number.isFinite(Date.parse(v));
+
+/** A version-1 allowance snapshot as the work-usage store writes it, or null when it is not one. */
+export function readSnapshot(value: unknown): AllowanceSnapshot | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (v.version !== 1 || typeof v.provider !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(v.provider)) return null;
+  if (!isStamp(v.observedAt) || !Array.isArray(v.buckets) || !v.buckets.length) return null;
+  const buckets: AllowanceBucket[] = [];
+  for (const b of v.buckets as unknown[]) {
+    const x = (b ?? {}) as Record<string, unknown>;
+    const used = x.usedPercent;
+    const minutes = x.windowMinutes;
+    if (typeof x.bucket !== 'string' || !x.bucket || x.bucket.length > 64) return null;
+    if (typeof used !== 'number' || !Number.isFinite(used) || used < 0 || used > 100) return null;
+    if (minutes !== null && (!Number.isSafeInteger(minutes) || (minutes as number) <= 0)) return null;
+    if (x.resetsAt !== null && !isStamp(x.resetsAt)) return null;
+    buckets.push({
+      bucket: x.bucket,
+      usedPercent: used,
+      windowMinutes: minutes as number | null,
+      resetsAt: x.resetsAt as string | null,
+    });
+  }
+  return { provider: v.provider, observedAt: v.observedAt, buckets };
+}
+
+/** The newest snapshot per provider in the store's `allowances` folder; unreadable files are skipped. */
+export function readAllowances(store: string): AllowanceSnapshot[] {
+  const dir = join(store, 'allowances');
+  const newest = new Map<string, AllowanceSnapshot>();
+  for (const name of readdirSync(dir)) {
+    if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
+    let snap: AllowanceSnapshot | null;
+    try {
+      snap = readSnapshot(JSON.parse(readFileSync(join(dir, name), 'utf8')));
+    } catch {
+      continue;
+    }
+    const seen = snap && newest.get(snap.provider);
+    if (snap && (!seen || Date.parse(snap.observedAt) > Date.parse(seen.observedAt))) newest.set(snap.provider, snap);
+  }
+  return [...newest.values()].sort((a, b) => a.provider.localeCompare(b.provider));
+}
+
+const letterOf = (b: AllowanceBucket): string => {
+  if (b.windowMinutes === 300) return 'S';
+  if (b.windowMinutes === 10080) return 'W';
+  if (b.windowMinutes !== null && b.windowMinutes >= 40320 && b.windowMinutes <= 44640) return 'M';
+  return (/[a-z]/i.exec(b.bucket)?.[0] ?? '?').toUpperCase();
+};
+
+/** What each ring shows at `now` (ms). */
+export function usageView(snapshots: AllowanceSnapshot[], now: number): UsageView {
+  return {
+    state: 'ready',
+    providers: snapshots.map((s) => ({
+      provider: s.provider,
+      observedAt: s.observedAt,
+      ageMinutes: Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000)),
+      windows: s.buckets.map((b) => {
+        let expected: number | null = null;
+        if (b.windowMinutes !== null && b.resetsAt !== null) {
+          const left = (Date.parse(b.resetsAt) - now) / 60000;
+          expected = Math.round(Math.min(100, Math.max(0, (1 - left / b.windowMinutes) * 100)));
+        }
+        const over = expected === null ? 0 : b.usedPercent - expected;
+        return {
+          bucket: b.bucket,
+          letter: letterOf(b),
+          windowMinutes: b.windowMinutes,
+          usedPercent: b.usedPercent,
+          expectedPercent: expected,
+          tone: over <= 0 ? 'ok' : over <= 10 ? 'warn' : 'danger',
+          resetsAt: b.resetsAt,
+        };
+      }),
+    })),
+  };
+}

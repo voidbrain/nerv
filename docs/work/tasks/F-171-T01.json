@@ -4,10 +4,12 @@
   "parent": "F-171",
   "title": "Agenda data: today's to-dos, done, in progress, next",
   "goal": "One answer for \"what about today\"",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners",
-    "Built from the live index (work_stats, waiting_on_me, merged PRs today), NERV's jobs and nights, and the forecast when F-170 exists; a read tool for Misato; tests with invented data"
+    "Built from the live index (work_stats, waiting_on_me, merged PRs today), NERV's jobs and nights, and the forecast when F-170 exists; a read tool for Misato; tests with invented data",
+    "2026-12-06: the read tool for Misato split to F-171-T04 (Misato's executors cannot reach the live index's tools process yet); nights and the forecast join when they exist (no night-run data in NERV yet; F-170 not built)",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [],
   "resources": [

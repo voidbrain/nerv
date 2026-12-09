@@ -116,9 +116,13 @@ function highlight(text, q) {
   const needle = esc(n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return t.replace(new RegExp(needle, "gi"), m => "<mark>" + m + "</mark>");
 }
 function esc(v) { return String(v).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+// Dates as NERV writes them everywhere (src/dates.ts, served as dates.js): "25 Nov 14:30", the year only when it is
+// not this year, the whole date and time on hover.
+function nervWhen(t) { const f = window.nervDates.formatDate(new Date(t).toISOString(), "en"); return (f.short + " " + f.time).trim(); }
+function nervWhenHtml(t) { const iso = new Date(t).toISOString(), f = window.nervDates.formatDate(iso, "en"); return "<time datetime='" + iso + "' title='" + esc(f.full) + "'>" + esc((f.short + " " + f.time).trim()) + "</time>"; }
 function hhmm(t) { const d = new Date(t); return d.toTimeString().slice(0, 5); }
 /* B-002: a time with its day when it is not today (browser local time): 14:05 · yesterday 14:05 · 3 Nov 14:05 · 3 Nov 2025 14:05. */
-function dayTime(t, now) { const d = new Date(t), n = new Date(now === undefined ? Date.now() : now), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1); const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); if (same(d, n)) return hhmm(t); if (same(d, y)) return "yesterday " + hhmm(t); return d.toLocaleDateString("en-GB", d.getFullYear() === n.getFullYear() ? { day:"numeric", month:"short" } : { day:"numeric", month:"short", year:"numeric" }) + " " + hhmm(t); }
+function dayTime(t, now) { const d = new Date(t), n = new Date(now === undefined ? Date.now() : now), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1); const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); if (same(d, n)) return hhmm(t); if (same(d, y)) return "yesterday " + hhmm(t); const f = window.nervDates.formatDate(d.toISOString(), "en", { now: n }); return f.short + " " + f.time; }
 function ago(t) { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h"; }
 function L() { return state.theme === "eva" ? LABELS.eva : LABELS.neutral; }
 function isEvaFull() { return state.theme === "eva"; }
@@ -851,8 +855,9 @@ function renderDetail(s) {
   const box = document.getElementById("detail");
   if (!s) { box.innerHTML = "<div class='muted'>No sortie selected. Pick one in Sorties, or ask Misato below to start one.</div>"; document.getElementById("detail-sub").textContent = ""; return; }
   document.getElementById("detail-sub").textContent = "pilot " + s.pilot + " · " + pilotStage(s.pilot) + " stage · editable by you";
-  const plan = "<div class='plan'><div class='small muted' style='margin-bottom:4px'>PLAN (Misato proposes one action at a time)</div><ol>" + s.actions.map((a, i) =>
-    "<li><span class='ix'>" + (i + 1) + "</span><span><b>" + esc(a.tool) + "</b><br/><span class='tiny muted'>" + esc(JSON.stringify(a.args)) + "</span></span><span>" + actionBadge(a) + (a.durationMs != null ? " <span class='tiny muted'>· " + formatDurationMs(a.durationMs) + "</span>" : "") + "</span></li>").join("") + "</ol>" +
+  const actionRows = s.actions.map((a, i) => ({ id:a.id, html:
+    "<li><span class='ix'>" + (i + 1) + "</span><span><b>" + esc(a.tool) + "</b><br/><span class='tiny muted'>" + esc(JSON.stringify(a.args)) + "</span></span><span>" + actionBadge(a) + (a.durationMs != null ? " <span class='tiny muted'>· " + formatDurationMs(a.durationMs) + "</span>" : "") + "</span></li>" }));
+  const plan = "<div class='plan'><div class='small muted' style='margin-bottom:4px'>PLAN (Misato proposes one action at a time)</div><ol>" + withRounds(actionRows, s.rounds).join("") + "</ol>" +
     "<div class='row' style='margin-top:6px'><button class='btn sm danger' data-spear='" + s.id + "'>Spear this sortie</button><span class='tiny muted'>battery $" + s.spent.toFixed(3) + " / $" + s.battery.toFixed(2) + "</span></div></div>";
   const a = s.actions[Math.min(s.current, s.actions.length - 1)]; const b = a && a.ballot;
   const advice = s.advisor ? "<div class='tiny muted' style='margin-bottom:4px'>Advised by " + esc(s.advisor) + " before Misato planned (advice only, no vote)</div>" : "";
@@ -866,6 +871,19 @@ function renderDetail(s) {
     "<div class='tiny muted' style='margin-top:2px'>" + esc(syncFormula(b)) + "</div>" +
     "<div class='verdicts'>" + b.verdicts.map(v => { const tag = v.seat.startsWith("extra:") ? (v.shadow ? " (peer · shadow)" : " (peer · veto-only)") : (v.shadow ? " (shadow)" : ""); return "<span class='vchip " + v.vote + (v.shadow ? " shadow" : "") + "'>" + esc(seatName(v.seat) + tag) + ": " + esc(v.reason) + (v.durationMs != null ? " · " + formatDurationMs(v.durationMs) : "") + "</span>"; }).join("") + "</div></div>";
   box.innerHTML = advice + timingsHtml + plan + act;
+}
+// F-129-T02: each model round (who thought, the model when recorded, how long) as a row among the actions, in event
+// order. A round's event is written when its step is recorded, after the action it proposed, so a round that names its
+// action goes just before it; the rounds without one keep their place in the rounds' order (a consult first, a reply last).
+function withRounds(actionRows, rounds) {
+  const html = r => "<li class='round'><span class='ix'></span><span class='tiny muted'>" + (r.role === "consultant" ? "Consultant" : "Misato") + " thinking" + (r.model ? " · " + esc(r.model) : "") + " · " + formatDurationMs(r.durationMs) + "</span><span></span></li>";
+  const pending = [...(rounds || [])]; const out = [];
+  for (const a of actionRows) {
+    const at = pending.findIndex(r => r.actionId === a.id);
+    if (at >= 0) out.push(...pending.splice(0, at + 1).map(html));
+    out.push(a.html);
+  }
+  return out.concat(pending.map(html));
 }
 function actionBadge(a) {
   const m = { planned:"b-muted", proposed:"b-info", waiting:"b-warn", done:"b-ok", rejected:"b-danger", "stood-down":"b-muted", failed:"b-danger" };
@@ -1056,8 +1074,15 @@ function renderChronicle() {
   const sub = document.getElementById("chronicle-sub");
   const days = Array.isArray(state.chronicle) ? state.chronicle : [];
   if (sub) sub.textContent = days.length ? days.length + " day(s) recorded" : "No milestones recorded yet.";
+  const writerLabel = d => {
+    if (d.version !== "Eva" || !d.writer) return "";
+    const label = d.fallback || d.writer === "template"
+      ? "template" + (d.fallbackReason ? " (" + d.fallbackReason + ")" : "")
+      : "written by " + d.writer;
+    return "<div class='tiny muted'>" + esc(label) + "</div>";
+  };
   box.innerHTML = days.length
-    ? days.map(d => "<div class='row small'><div><strong>" + esc(d.day) + "</strong>" + (d.version ? " <span class='tiny muted'>" + esc(d.version) + "</span>" : "") + "<div>" + esc(d.text) + "</div>" + (Array.isArray(d.sources) && d.sources.length ? "<div class='tiny muted'>" + d.sources.map(esc).join(" · ") + "</div>" : "") + "</div></div>").join("")
+    ? days.map(d => "<div class='row small'><div><strong>" + esc(d.day) + "</strong>" + (d.version ? " <span class='tiny muted'>" + esc(d.version) + "</span>" : "") + "<div>" + esc(d.text) + "</div>" + (Array.isArray(d.sources) && d.sources.length ? "<div class='tiny muted'>" + d.sources.map(esc).join(" · ") + "</div>" : "") + writerLabel(d) + "</div></div>").join("")
     : "<div class='tiny muted'>Entries appear here from recorded registry, pilot, and route milestones.</div>";
 }
 function renderSettings() {
@@ -1333,7 +1358,7 @@ function frame(now) {
 }
 setInterval(() => {
   const d = new Date(); document.getElementById("clock").textContent = d.toTimeString().slice(0, 8);
-  document.getElementById("clock-date").textContent = d.toISOString().slice(0, 10) + " · " + Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const day = window.nervDates.formatDate(d.toISOString(), "en"), clockDate = document.getElementById("clock-date"); clockDate.textContent = day.short + " · " + Intl.DateTimeFormat().resolvedOptions().timeZone; clockDate.title = day.full;
   if (!LIVE) state.approvals.filter(a => a.expires <= Date.now()).forEach(a => decide(a.id, "expired"));
   renderNeeds(); renderQuestions();
 }, 1000);

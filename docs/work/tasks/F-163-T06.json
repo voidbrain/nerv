@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-163-T06",
+  "parent": "F-163",
+  "title": "Owner: approve how the phone finds the other bases",
+  "goal": "F-163-T01 builds what the owner chose",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-06 (F-163-T05): docs/decisions/base-addresses.md asks (1) approve option A: each base announces its dashboard address over the Kaji line? (2) when the phone's base is off, switch to the first reachable base by itself, or only offer the switch?",
+    "The owner answers in chat; the agent records the answers in the decision and marks it decided"
+  ],
+  "dependsOn": [
+    "F-163-T05"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-163.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-decision"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "Recorded in docs/decisions/base-addresses.md"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Two questions. Estimated 2026-12-06. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision",
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [],
+  "ownerLink": "docs/decisions/base-addresses.md"
+}

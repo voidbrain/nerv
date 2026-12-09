@@ -17,10 +17,13 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { parsePositionsRequest } from '../src/workshop-positions.ts';
 import { proposePositionsFromOrigin, showPositionsFromOrigin } from '../src/solution-order-job.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { makeFakeCoordinator, writeSolutionHome } from './fixtures/solution-order.ts';
 
 const AXE = axeRun('nerv-live-index-card');
+// On the phone the side column scrolls inside the page, and axe cannot place the sections' muted line that says what each
+// lists when the scroll box clips it; textContrast measures those lines in the same step.
+const AXE_PHONE = axeRun('nerv-live-index-card', { '.wg-side .what': 'measured by textContrast in the same step' });
 const NO_FINDINGS = { violations: [], undecided: [] };
 const PR_URL = 'https://github.com/example/solution/pull/9';
 const lane = `[...document.querySelectorAll('[data-testid="wg-arrange-lane"] li[data-item-id]')].map(li => li.dataset.itemId)`;
@@ -120,7 +123,10 @@ test(
           await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-graph"]'));
           await until(`!!document.querySelector('[data-testid="wg-arrange"] .toggle')`, 30000);
-          await evaluate(click('[data-testid="wg-arrange"] .toggle'));
+          // F-164-T42: Arrange is kept as it was left on this device: open it only when it is folded.
+          await evaluate(
+            `document.querySelector('[data-testid="wg-arrange"] .toggle[aria-expanded="false"]')?.click()`,
+          );
           await until(
             `document.querySelectorAll('[data-testid="wg-arrange-areas"] li[data-item-id]').length === 3`,
             30000,
@@ -160,7 +166,7 @@ test(
         assert.ok(await evaluate(`!!document.querySelector('[data-testid="wg-arrange-draft"]')`));
 
         // Commit positions waits on the Orange card; approving opens one PR with both files and drops the draft.
-        await evaluate(click('[data-testid="wg-pos-commit"]'));
+        await evaluate(click('[data-testid="wg-pos-commit"] button'));
         await until(
           `/approval card/.test(document.querySelector('[data-testid="wg-arrange-note"]')?.textContent ?? '')`,
           30000,
@@ -190,7 +196,12 @@ test(
         await new Promise((done) => setTimeout(done, 120));
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
         await evaluate(AXE_SOURCE); // the reload above dropped it
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'phone axe in arrange mode');
+        assert.deepEqual(await evaluate(AXE_PHONE), NO_FINDINGS, 'phone axe in arrange mode');
+        assert.deepEqual(
+          await evaluate(textContrast('.wg-side .what')),
+          [],
+          'the sections say what they list, legibly',
+        );
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

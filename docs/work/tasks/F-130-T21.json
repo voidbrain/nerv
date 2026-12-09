@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "Swap NERV's work graph for bricks' bx-work-graph",
   "goal": "The live index graph renders its cards through bx-work-graph from @voidbrain/bricks 0.9.0; NERV keeps only the bar (show done, stack, expand) and the detail panel around it",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Queue-order layout, the tail stack, show done, collapse and expand, the critical path total, the detail panel and the Eva skin behave as before, or what bricks lacks is a bricks record and NERV keeps that part",
     "NERV's own card layout code and its tests are removed with no dead code",
-    "Browser tests and axe pass in Simple and Eva, dark and light, Italian and English, at 320 px"
+    "Browser tests and axe pass in Simple and Eva, dark and light, Italian and English, at 320 px",
+    "2026-12-07, closed as superseded by F-164-T48 (the same swap of NERV's graph for bricks bx-work-graph, with the layouts; found by the F-184-T01 inventory); nothing was built under this step"
   ],
   "dependsOn": [
     "F-130-T18"
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
+    "estimate": "0 remaining (superseded)",
     "basis": "Estimated 2026-12-03: bricks 0.9.0 ships the queue-order card graph NERV's copy mirrors. Not a measurement.",
     "reviewed": "2026-12-03",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

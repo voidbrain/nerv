@@ -68,8 +68,28 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
   });
   const store = new Store(':memory:', undefined, { home });
   Object.assign(store, {
-    liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-    liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+    // B-245: the graph answers late, as it can in CI; the page must wait for the counts, not read them once.
+    liveIndexGraph: async () => {
+      await new Promise((done) => setTimeout(done, 1000));
+      return { state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph };
+    },
+    liveIndexAreas: () => ({
+      state: 'ready',
+      problems: [],
+      areas: [
+        {
+          rank: 1,
+          ref: 'alpha:core',
+          repo: 'alpha',
+          id: 'core',
+          title: 'Garden core',
+          known: true,
+          done: 0,
+          open: 2,
+          hoursLeft: 4,
+        },
+      ],
+    }),
     liveIndexRecord: (ref) => ({
       state: 'ready',
       html: `<p>Record ${ref}</p>`,
@@ -91,11 +111,13 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
       const todoTab = `document.querySelector('[data-testid="li-tab-todo"]')`;
       await until(`!!${todoTab}`, 30000);
       // The tab's count is Now's: two of the four open owner steps can be done now.
-      assert.equal(await evaluate(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim()`), 'Your turn (2)');
+      await until(`${todoTab}.textContent.replace(/\\s+/g, ' ').trim() === 'Your turn (2)'`, 10000);
       await evaluate(`${todoTab}.click()`);
       await until(`!!document.querySelector('[data-testid="wg-turn-now"]')`, 10000);
       const head = (id) => `document.querySelector('[data-testid="${id}"]').textContent.replace(/\\s+/g, ' ').trim()`;
-      assert.equal(await evaluate(head('wg-turn-now')), 'Now (2)');
+      // F-164-T97: Now is a disclosure open by default, foldable and remembered on the device.
+      assert.match(await evaluate(head('wg-turn-now')), /^Now \(2\)/);
+      assert.equal(await evaluate(`document.querySelector('[data-testid="wg-turn-now"] details').open`), true);
       // Most urgent first: the critical path, then the least slack.
       const now = await evaluate(
         `[...document.querySelectorAll('[data-testid="wg-turn-now-list"] [data-testid="wg-list-row"]')].map((r) => r.textContent.replace(/\\s+/g, ' ').trim())`,
@@ -113,8 +135,51 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
         await evaluate(`document.querySelector('[data-testid="wg-turn-waiting"]').textContent`),
         /Try the new lamp[\s\S]*after Beta F-010-T01/,
       );
+      // B-233 (owner 2026-12-05: "remaining estimate not readable", "area still id"): the hours whole, on the row's
+      // first line at desktop width; the area by its name, the ID only when the areas list has no name for it.
+      const rowParts = `(() => {
+        const rows = [...document.querySelectorAll('[data-testid="wg-turn-now-list"] [data-testid="wg-list-row"]')];
+        return rows.map((r) => {
+          const hours = r.querySelector('.wg-node-meta');
+          const id = r.querySelector('.wg-node-id');
+          return {
+            hours: hours.textContent.trim(),
+            whole: hours.scrollWidth <= hours.clientWidth,
+            firstLine: Math.abs(hours.getBoundingClientRect().top - id.getBoundingClientRect().top) < 8,
+            area: r.querySelector('.wg-list-area').textContent.trim(),
+          };
+        });
+      })()`;
+      assert.deepEqual(await evaluate(rowParts), [
+        { hours: '0.5 h', whole: true, firstLine: true, area: 'Garden core' },
+        { hours: '1 h', whole: true, firstLine: true, area: 'Garden core' },
+      ]);
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on Your turn');
+      // The phone: the hours still whole.
+      await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+      await until(`innerWidth === 390`, 10000);
+      assert.deepEqual(
+        (await evaluate(rowParts)).map((r) => [r.hours, r.whole]),
+        [
+          ['0.5 h', true],
+          ['1 h', true],
+        ],
+      );
+      // Beta's area has no name in the areas list: its ID stands in.
+      await evaluate(`document.querySelector('[data-testid="wg-turn-blocked"] summary').click()`);
+      assert.equal(
+        await evaluate(`document.querySelector('[data-testid="wg-turn-blocked"] .wg-list-area').textContent.trim()`),
+        'core',
+      );
+      // F-164-T97: folding Now is remembered across reload.
+      await evaluate(`document.querySelector('[data-testid="wg-turn-now"] summary').click()`);
+      await until(`document.querySelector('[data-testid="wg-turn-now"] details').open === false`, 5000);
+      await page('Page.reload', {});
+      await until(`!!document.querySelector('[data-testid="li-tab-todo"]')`, 30000);
+      await evaluate(`document.querySelector('[data-testid="li-tab-todo"]').click()`);
+      await until(`!!document.querySelector('[data-testid="wg-turn-now"] details')`, 10000);
+      assert.equal(await evaluate(`document.querySelector('[data-testid="wg-turn-now"] details').open`), false);
       assert.deepEqual(errors, [], 'no page errors');
     });
   } finally {

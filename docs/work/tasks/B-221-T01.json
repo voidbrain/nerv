@@ -4,11 +4,13 @@
   "parent": "B-221",
   "title": "Fix the three failing Workshop browser tests on main",
   "goal": "The Workshop browser tests pass again",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The failures are already committed tests failing on main (test/workshop-page, workshop-layouts, work-graph browser tests): find each cause; fix the code, or update an expectation only where a requirement deliberately changed (F-166-T02 added the Summary tab), naming it",
     "The three tests pass on the owner's Mac and in CI",
-    "2026-12-05: B-189 in test/work-graph.browser.mjs (Simple dark axe on the 841-node graph) also fails on plain main on the Mac: \"background color could not be determined because it partially overlaps other elements\" on the title of card iota:F-831-T01 after the scroll to the end; passes in CI"
+    "2026-12-05: B-189 in test/work-graph.browser.mjs (Simple dark axe on the 841-node graph) also fails on plain main on the Mac: \"background color could not be determined because it partially overlaps other elements\" on the title of card iota:F-831-T01 after the scroll to the end; passes in CI",
+    "2026-12-07, implemented (owner reorder: B-221 first). Each cause, every one a deliberate change the tests had not followed (expectations updated, each naming its step): workshop-page expected the tabs Steps, Order, Charts; Your turn became a tab (F-164-T52) and Summary replaced Charts (F-166-T13). workshop-layouts expected 4 Kanban columns; F-164-T59 added To verify. work-graph expected rows by dependency depth; F-164-T53 (\"Pack rows\", owner) packs rows in queue order, so it now checks the pinned step reads first and the first row has no holes; its Goal picker clicked options before they rendered (now waits). Contrast axe could not decide: text on striped cards (repeating gradient; test/fixtures/axe.mjs textContrast now also measures each stripe colour), a card's hours line whose own ⏱ span axe reads as covering it, and record text running past the bottom of the phone screen; each accepted in axe by name and measured with textContrast instead. All four files pass locally, and the other textContrast users still pass",
+    "2026-12-08, verified: on the owner's Mac (main 25333d25, after npm run build) workshop-page 1/1, workshop-layouts 1/1, work-graph 2/2 pass; CI green on main (run 48077285058); the one later flake, workshop-page Expand all, was B-261 (fixed, #1253)"
   ],
   "resources": [
     "web/src/**",
@@ -30,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-08.",
     "reviewed": "2026-12-05",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
     "ownerHours": 0
@@ -43,7 +45,14 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1228
+    },
+    {
+      "pr": 1257
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]

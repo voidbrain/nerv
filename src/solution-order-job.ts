@@ -100,7 +100,7 @@ export function proposeSolutionOrder(
 /** The coordinator's manifest and order file as `origin/<branch>` has them after a fetch: what a proposal must match. */
 function orderFileOf(manifestText: string): string {
   const manifest = JSON.parse(manifestText) as { order?: unknown };
-  const orderFile = typeof manifest.order === 'string' && manifest.order ? manifest.order : 'docs/solution-order.md';
+  const orderFile = typeof manifest.order === 'string' && manifest.order ? manifest.order : 'docs/solution-order.json';
   if (isAbsolute(orderFile) || relative('/c', resolve('/c', orderFile)).startsWith('..'))
     throw new Error('the solution manifest names an order file outside the checkout.');
   return orderFile;
@@ -650,7 +650,7 @@ export function openNewRecordPr(
     git(['-C', local, 'worktree', 'add', '-b', branch, worktreePath, `origin/${baseBranch}`]);
     const id = nextIdIn(worktreePath, records, tasks);
     const title = newRecordTitle(id, options.title);
-    const draft = draftRecord(id, options.title, new Date().toISOString().slice(0, 10));
+    const draft = draftRecord(id, options.title, new Date().toISOString().slice(0, 10), options.gap?.evidence);
     const files = [`${records}/${id}.md`, `${tasks}/${id}-T01.json`];
     for (const [f, text] of [
       [files[0]!, draft.record],
@@ -667,7 +667,7 @@ export function openNewRecordPr(
         branch,
         baseBranch,
         title,
-        body: `A new record drafted from the NERV Workshop search (it found no open work with these words), approved by the owner.\nFiles: ${files.join(', ')}`,
+        body: `${options.gap ? 'A new record drafted from a NERV Gap review proposal' : 'A new record drafted from the NERV Workshop search (it found no open work with these words)'}, approved by the owner.\nFiles: ${files.join(', ')}`,
       },
       options.opener,
     );

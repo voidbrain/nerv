@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-171-T04",
+  "parent": "F-171",
+  "title": "Misato reads the agenda: a read tool for \"cosa c'è oggi?\"",
+  "goal": "The owner asks Misato what is on today and gets the agenda",
+  "status": "closed",
+  "acceptance": [
+    "Split 2026-12-06 from F-171-T01 (queue 1 batch 9): the agenda data and GET /api/agenda landed there; Misato's executors run in another process than the tools process that reads the live index, so a read tool needs that path first",
+    "A read tool (for example work.agenda) returns F-171-T01's agenda to Misato, Pattern Green, with its result shape checked; Misato answers \"cosa c'è oggi?\" / \"what's on today?\" from the result in the owner's language; Italian and English planner cases; tests with invented data",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-06, closed: 🤖 Gauntlet nerv-planner 1.5.0 agenda cases pass on the owner's model (Misato, gemma4:26b, digest 48eb98ec778c, profile gemma4-26b, 2048 output tokens): agenda-today-it (report bc16d5b8-8235-4e46-9d80-0c3237cc7256) and agenda-today-en (report 97a46b81-fb91-4ecd-9b93-70fddfa57eca); an earlier Italian pass with a 4096-token profile, report b734d9f7. The reports stay in local Gauntlet evidence (not in Git)"
+  ],
+  "dependsOn": [
+    "F-171-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-171.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

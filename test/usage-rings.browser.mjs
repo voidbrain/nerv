@@ -1,0 +1,101 @@
+// @ts-check
+// F-170-T06: the header shows each provider's allowance windows as Bricks ring meters (letter inside, share used,
+// even-pace tick, tone), each named in words, with the snapshot's age; Italian and English, axe clean, and no
+// sideways scroll at 390 px. In Chrome (run `npm run build` first). Neutral invented snapshots in a throwaway store.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+
+const WORDS = {
+  en: { week: /^Claude week: 27% used, \d+% expected by now, resets /, rings: 'Agent usage' },
+  it: { week: /^Claude settimana: 27% usato, \d+% previsto a questo punto, si azzera /, rings: 'Uso degli agenti' },
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`the header shows a ring per allowance window, named in words (${language})`, { timeout: 180000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-usage-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-usage-home-'));
+    const usage = mkdtempSync(join(tmpdir(), 'nerv-usage-store-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    mkdirSync(join(usage, 'allowances'));
+    const now = Date.now();
+    const at = (minutes) => new Date(now + minutes * 60000).toISOString();
+    writeFileSync(
+      join(usage, 'allowances', 'a'.repeat(64) + '.json'),
+      JSON.stringify({
+        version: 1,
+        source: 'test',
+        eventId: 'e1',
+        provider: 'claude',
+        observedAt: at(-5),
+        buckets: [
+          { bucket: 'five_hour', usedPercent: 90, windowMinutes: 300, resetsAt: at(150) },
+          { bucket: 'seven_day', usedPercent: 27, windowMinutes: 10080, resetsAt: at(3 * 1440) },
+        ],
+      }),
+    );
+    const store = new Store(':memory:', undefined, { home });
+    const token = 'r'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', usageStore: usage });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const rings = `[...document.querySelectorAll('[data-testid="usage-rings"] bx-ring-meter')]`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        await until(`${rings}.length === 2`, 30000);
+        const w = WORDS[language];
+        await until(
+          `document.querySelector('[data-testid="usage-rings"]').getAttribute('aria-label') === ${JSON.stringify(w.rings)}`,
+          10000,
+        );
+        assert.deepEqual(await evaluate(`${rings}.map((r) => r.textContent.trim().charAt(0))`), ['S', 'W']);
+        // Each ring is named in words: which window, the share used, the even pace and the reset.
+        const names = await evaluate(
+          `${rings}.map((r) => r.querySelector('[aria-label]')?.getAttribute('aria-label') ?? r.getAttribute('aria-label') ?? '')`,
+        );
+        assert.match(names[1], w.week);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="usage-provider"] .age').textContent`),
+          /5 min/,
+        );
+        await evaluate(AXE_SOURCE);
+        // axe cannot decide a one-letter text; the letters' contrast is measured instead.
+        assert.deepEqual(
+          await evaluate(axeRun('nerv-usage-rings', { 'bx-ring-meter': 'measured by textContrast below' })),
+          { violations: [], undecided: [] },
+          'axe',
+        );
+        assert.deepEqual(await evaluate(textContrast('nerv-usage-rings bx-ring-meter .text')), [], 'letters readable');
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await new Promise((done) => setTimeout(done, 300));
+        assert.ok(
+          await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+          'no sideways scroll at 390 px',
+        );
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      for (const d of [root, home, usage]) rmSync(d, { recursive: true, force: true });
+    }
+  });
+}

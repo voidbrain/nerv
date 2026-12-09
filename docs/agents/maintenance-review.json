@@ -1,45 +1,45 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-03T14:08:44.742Z",
+  "reviewed": "2026-12-07T20:47:08.697Z",
   "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
-    "AGENTS.md": "a29a4567826c5f5635cc75bf2ff7c019b8b71eaae6a24ee42180c4fc390dc137",
-    "docs/BACKLOG-RULES.md": "f726f0fcb6a3a5dff9add74362af412427a13ee40549318d39102fdb041caf85",
-    "docs/agents/architecture-review.md": "5d967314854912b1a5f1446aeab309763b14f9856bceb3c82df5c6c25c166526",
+    "AGENTS.md": "80e4fdd3199d2d3146cf6ab1bc34b8861d6dd7f543addcc581a0fe85d5018bb0",
+    "docs/BACKLOG-RULES.md": "d6e1a5a2f6c9c7c8121e1d3b71bf3aec4106abf1715034c54d6b481279f7f2f2",
+    "docs/agents/architecture-review.md": "510f31a98b5d3baf8ea2a86609588c81d67b55c49918f70e9aeb05c9d9b9af5b",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
-    "docs/agents/audit.md": "e58480c21e8afe9a825df4726fa93b8a7f841557f4267f1fc2c61ac3dac8f642",
-    "docs/agents/behaviour-checks.md": "2ec3364eef6de16a31516a9c11740872caf9ccce5267fb373be6b59d96f1119b",
+    "docs/agents/audit.md": "078f5d00d46626d9ab4008b542dced6cfff1ebb061e559c85b2866f0f52b1d89",
+    "docs/agents/behaviour-checks.md": "83e85b2aac7707839d4577dcca5394f41091222ccd6e2f36a2d779b74581b2ec",
     "docs/agents/change-impact.md": "dc1c473e274f76bd70a87ff57bbc53fc75dc75a35d121cf67baf163a2fd2e975",
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
-    "docs/agents/maintenance.md": "32c077eeab35a9bbe769ea4afa93454ca15631b398794b0bc423591e62f0cbe9",
-    "docs/agents/mcp.md": "06efbb58a50f9236506ca0afa9a79bb1d42c12ca380a29ed0254bf0a537f860d",
+    "docs/agents/maintenance.md": "610dc91d22a60d9f7c0131f0f360101ef75667ae21be7d714ef0a50a6cb0b26b",
+    "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work.md": "a3ca9a484304bfd175b628d1d6112355847f100ca25da723b8d5088e0bdf52c0",
-    "docs/agents/procedures.md": "87005b2c20ae21d25ae91d49b1f066ddadab70c4b6ea0f03de88d7c2d6648cc7",
+    "docs/agents/parallel-work.md": "2cc423d45c9e0d75c16ee450b3bcce6a50a7bf130b0dfa83b91a35446b1c3f2b",
+    "docs/agents/procedures.md": "97bd21552f434c4557de4ac23cda28d9c11d09699e7da93430c2e6dde8b70891",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "20edef109354858933477c5284ff91a16179a3aad85346fd1bb44b4e80bdb195",
     "docs/agents/skills-discovery.md": "ad322a2b93f2dc1b8f27d0b052248d57c050ca852077589ba889447577357057",
     "docs/agents/skills.md": "7da9fc43bd0886b06580cc15b9a45e47d097c6fa7fca627bf7ed0f0202a409a1",
-    "docs/agents/solution-profile.md": "7ac865182577d6e145d0757dbc2f73ad096bb3f21578148ec48bda840791fdb8",
-    "docs/agents/task-context.md": "c689f02b9571ff747a4866d71690bb01afd7e6654dea640a1ce1c66e7c0fa204",
+    "docs/agents/solution-profile.md": "a817895f48345e60103937226c2702bbbd07aeac08193e45f03d8a9d1e832015",
+    "docs/agents/task-context.md": "ef77c0b5f751e848cb7046cd9a19207eec608e60b1ec5a0028251398b54fb8d5",
     "docs/agents/work-usage-launch.md": "3225858b8b840322d2bb073f30659c376826eea3d1f772df8582fb37eef74465",
     "docs/agents/work-usage.md": "9a4c574e6cd2b0af3ddd1cb5a70560dc84c962c991d42567b7829b9a25cae3be",
     "docs/backlog/closure.md": "621d7de170f1cf91b1fdbcbe5024f298a1c72f8fb754af8bae3a1c282d5a3ce1",
-    "docs/backlog/documentation.md": "8f892b4dc7a8b7e630ae107fe211033398717bacaa1ae407f323fd0d04543a3d",
+    "docs/backlog/documentation.md": "fdcf09f3fa8fe177b01a2dae3039fa8176d0a03dd997bf50576b3f76e681dde5",
     "docs/backlog/estimates.md": "464a51ccad0db3958a2afa36caa2ffd79e780c49fe66cab01d1a7d0793411912",
     "docs/backlog/evaluations.md": "7540bf69b6b5d40dc09dc9ce82138218525733c5f602945bdaa58d5c3a743f37",
     "docs/backlog/feature-plans.md": "f2377140ce4f2f38b449516498dd5ff6ba58ca04287aa92381a1029f7416f85b",
-    "docs/backlog/human-action.md": "8c1e2e47da82dae9b6b533988d73d10bbeaa06e0c613fbd4e6d0e58e939c66ae",
-    "docs/backlog/ledger-header.md": "933a71e153faf8ab36f52f416de956b38338dc5f1dfe0851244136ede3b61c4c",
-    "docs/backlog/ordering.md": "d8ce4bc274180852634c5cc33517346653c35c60aac4db669525358c74c43db2",
+    "docs/backlog/human-action.md": "b260512f54a80f0cda65e7b3ff9a45d3b8005de8653071d62b285bd57637c68a",
+    "docs/backlog/ledger-header.md": "fd567f899c50abc9980af3351d5f475db62df57c52299e2d2021dd08b7d48996",
+    "docs/backlog/ordering.md": "35ec769581d2b76853238f098133b7300ae9260cab518b3915aa5b451cf20c42",
     "docs/backlog/outcomes.md": "c6f1d8e4ac3afd85e6d90ac7cef8ae39fba765b13c821522fb005edd2b5b88e4",
-    "docs/backlog/ownership.md": "d2d39a4e2a56fb7a18c5cce2fe5490282a9c89c947574746bacd71f1040c457f",
-    "docs/backlog/records.md": "d7b02554622b29436241c941b42fcefb7b0ec1a104fb5eceb2ad9dadfc14b814",
-    "docs/backlog/review.md": "ef87c07f91c8bf43b56d200dc3ab5d32326fcc35d13733e99a0da2cf5c094d2a",
-    "docs/backlog/steps.md": "21fc9c5c872bb16ada649253b3317482e1531c14f116babfae4d87b29b7ee2a8",
-    "tools/task-claims.mjs": "f22fa98ed34d2914b3c5572353f8352a2a84a77b81e30316575f4b7d7aa17272",
+    "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
+    "docs/backlog/records.md": "311b2779cd8abe76562ce41e89082c859720884f2fc52231a065780c1786b08c",
+    "docs/backlog/review.md": "31e5355b18733bd5b4dac6c3428cc3aceab03026b9ac306f955c29630dba9046",
+    "docs/backlog/steps.md": "b4ad75fae5f709254813e8a3b743c9c4c4d558df6683f1b4389472942663b86c",
+    "tools/task-claims.mjs": "2aeed0d73651c8dbe23376b5f71a9ce20d2c4d70e4b6c98f540d35caa74c3276",
     "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
-    "tools/work-items.mjs": "d19386997ae311e68b2044638be16878763cbfa2e8cd21ec28d3b1b130300595",
+    "tools/work-items.mjs": "fcf621027efba25080486883d7ddb8f27e77435e5f27ad765fe5236c0643fd48",
     "tools/work-usage.mjs": "780c9ca35d2057e6ac86ca1f6168a8e315622919215dc317ae6238e875bcf023"
   },
   "measurements": {
@@ -96,21 +96,22 @@
   },
   "outcomes": [
     {
-      "kind": "tool",
-      "disposition": "implemented",
-      "evidence": "Owner 2026-12-03 (coordinator:F-035-T05): the roadmap became docs/areas.json; tools/roadmap-status.mjs, its test, scripts, CI step and impact row removed in this change",
-      "target": "docs/archive/roadmap-2026.md"
-    },
-    {
       "kind": "rule",
       "disposition": "implemented",
-      "evidence": "BACKLOG-RULES project line now names docs/areas.json instead of the roadmap placement rule",
-      "target": "docs/BACKLOG-RULES.md"
+      "target": "AGENTS.md",
+      "evidence": "Reconciled AGENTS.md, BACKLOG-RULES, docs/backlog pages, pull-requests.md and angular.md from project-harness v10.27.0 to v12.2.0 by three-way merge; two conflicts resolved keeping NERV project lines (F-184-T12)"
+    },
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": "tools/overlap.mjs",
+      "evidence": "New copied tools overlap.mjs, new.mjs, dependency-audit.mjs and 25 updated copied files from v12.2.0; check:overlap and deps:audit run in CI. NERV keeps its own check-source-sizes, check-pr-record, check-conflict-markers, install-deps, test-timing-reporter and lcov-summary (the template took them from NERV in 11.1.0)"
     },
     {
       "kind": "none",
       "disposition": "no-change",
-      "evidence": "Copied harness docs (backlog/documentation.md, backlog/ordering.md) and tools/check-freshness.mjs still name docs/ROADMAP.md; they are template files, changed in the template (project-harness:F-107-T05) and reconciled here, not edited in this project"
+      "target": "none",
+      "evidence": "tools/axe-routes.mjs skipped: it drives the Playwright suite; NERV's browser tests use their own CDP driver and test/fixtures/axe.mjs"
     }
   ]
 }

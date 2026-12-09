@@ -127,11 +127,11 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'tools',
-        args: '[add|remove|grant|revoke]',
+        args: '[add|remove|grant|revoke|regrant]',
         about: 'MCP servers and owner grants',
         usage: [
           'tools | tools add ID COMMAND [ARGS…] | tools remove ID',
-          'tools grant SERVER/TOOL [--effect read] [--eva 00|01|02|03] | tools revoke SERVER/TOOL',
+          'tools grant SERVER/TOOL [--effect read] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant',
         ],
       },
       {
@@ -139,6 +139,15 @@ export const HELP_GROUPS: HelpGroup[] = [
         args: '[on|off NAME]',
         about: 'Turn a module (an MCP server or a built-in pack) off and on, keeping its grants',
         usage: ['modules | modules on NAME | modules off NAME'],
+      },
+      {
+        name: 'queue',
+        args: 'N [freeze STEP… | done STEP | skip STEP | open STEP] [--json]',
+        about: "A queue's closed batch: agents read it and write their progress back",
+        usage: [
+          'queue N [--json] | queue N freeze STEP…',
+          'queue N done STEP [--pr N] [--note TEXT] | queue N skip STEP --note TEXT | queue N open STEP',
+        ],
       },
       { name: 'seats', args: '[check | key SEAT-ID]', about: 'MAGI seats and their keys' },
       {
@@ -280,6 +289,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       { name: 'doctor', about: 'Check this installation' },
+      { name: 'services', about: 'Public status of GitHub, Anthropic, OpenAI, Tailscale and npm' },
       {
         name: 'update-policy',
         args: 'on|off|status',
@@ -316,7 +326,11 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       { name: 'key', args: 'init [--out PATH]', about: 'Create the root key' },
       { name: 'root-migration', args: 'plan|apply|status', about: 'Move to a replacement root key' },
-      { name: 'credentials', args: 'rotate admin|telegram|cloud', about: 'Rotate a secret' },
+      {
+        name: 'credentials',
+        args: 'list | rotate admin|telegram|cloud',
+        about: 'List secrets (never a value) or rotate one',
+      },
       { name: 'telegram', args: 'token | link [CHAT_ID]', about: 'Connect the Telegram bot' },
       {
         name: 'gmail',

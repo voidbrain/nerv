@@ -1,18 +1,31 @@
-import { Component, inject, input, output } from '@angular/core';
-import type { LiveIndexAreasView, NowNode } from '../../src/workshop-areas.ts';
+import { NgTemplateOutlet } from '@angular/common';
+import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import { Component, inject, input, output, signal } from '@angular/core';
+import { BxDisclosure } from '@voidbrain/bricks/components';
+import {
+  splitFinishedAreas,
+  type LiveIndexAreasView,
+  type NowNode,
+  type WorkshopArea,
+} from '../../src/workshop-areas.ts';
 import { Language } from './language.ts';
+import { formatDate, type FormattedDate } from '../../src/dates.ts';
+import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.ts';
 
 /**
  * F-164-T25: the Workshop's areas panel. The Now lane (pinned steps in order, each with its home area) above the
- * solution's areas in order with their progress and problems; a click or Enter on an area asks the card to pick it (F-164-T36: the
- * others dim or hide), again to clear it. Beside the graph on the Mac, a strip above it on the phone. Data only from the
+ * solution's areas in order with their progress and problems. F-164-T39: hovering or focusing an area asks the card to
+ * dim the others' steps; a click or Enter picks it (the others hide), again clears it; Shift adds it to the pick. Beside the graph on the Mac, a strip above it on the phone. Data only from the
  * live index (coordinator:F-035); the card owns the pick.
  */
 @Component({
   selector: 'nerv-areas-panel',
+  imports: [BxDisclosure, NgTemplateOutlet],
   template: `
     <section class="areas" data-testid="wg-areas" [attr.aria-label]="t().wgAreas">
-      <h3 class="head">{{ t().wgNow }}</h3>
+      <div data-testid="wg-sec-now">
+      <bx-disclosure [summary]="t().wgNow + ' (' + now().length + ')'" [open]="opened().now" (openChange)="setOpen('now', $event)">
+      <p class="what">{{ t().wgNowWhat }}</p>
       <ol class="now" data-testid="wg-now">
         @for (n of now(); track n.id) {
           <li>
@@ -23,7 +36,43 @@ import { Language } from './language.ts';
           <li class="empty">{{ t().wgNowEmpty }}</li>
         }
       </ol>
-      <h3 class="head">{{ t().wgAreas }}</h3>
+      </bx-disclosure>
+      </div>
+      <div class="done" data-testid="wg-done">
+        <bx-disclosure [summary]="t().wgDone + ' (' + done().length + ')'" [open]="opened().done" (openChange)="setOpen('done', $event)">
+          <p class="what">{{ t().wgDoneWhat }}</p>
+          <ol class="done-list" [attr.aria-label]="t().wgDone">
+            @for (d of done(); track d.id) {
+              <li data-testid="wg-done-item">
+                <button
+                  type="button"
+                  class="done-item"
+                  (click)="openStep.emit(d.id)"
+                  (mouseenter)="lightStep.emit(d.id)"
+                  (mouseleave)="lightStep.emit('')"
+                  (focus)="lightStep.emit(d.id)"
+                  (blur)="lightStep.emit('')"
+                >
+                  <span class="line">
+                    <span class="mark">{{ d.mark }}</span>
+                    <span class="id">{{ d.id }}</span>
+                    <span class="day"><time [attr.datetime]="d.day" [title]="day(d.day).full"><span class="bx-sr-only">{{ day(d.day).full }}</span><span aria-hidden="true">{{ day(d.day).short }}</span></time></span>
+                    @if (d.verify) {
+                      <span class="verify">{{ t().wgVerify }}</span>
+                    }
+                  </span>
+                  <span class="done-title">{{ d.title }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li class="empty">{{ t().wgDoneEmpty }}</li>
+            }
+          </ol>
+        </bx-disclosure>
+      </div>
+      <div data-testid="wg-sec-areas">
+      <bx-disclosure [summary]="t().wgAreas" [open]="opened().areas" (openChange)="setOpen('areas', $event)">
+      <p class="what">{{ t().wgAreasWhat }}</p>
       @switch (view()?.state) {
         @case (undefined) {
           <p class="meta">{{ t().wgLoading }}</p>
@@ -37,26 +86,54 @@ import { Language } from './language.ts';
         }
       }
       @if (ready(); as r) {
-        <ol class="list">
-          @for (a of r.areas; track a.ref) {
-            <li>
-              <button
-                type="button"
-                class="area"
-                [attr.data-area]="a.ref"
-                [attr.aria-pressed]="a.ref === selected()"
-                [class.unknown]="!a.known"
-                (click)="pick.emit(a.ref)"
+        @let split = splitAreas(r.areas);
+        <ng-template #areaItem let-a>
+          <li>
+            <button
+              type="button"
+              class="area"
+              [attr.data-area]="a.ref"
+              [attr.aria-pressed]="selected().includes(a.ref)"
+              [class.unknown]="!a.known"
+              (click)="pick.emit({ ref: a.ref, add: $event.shiftKey })"
+              (mouseenter)="hover.emit(a.ref)"
+              (mouseleave)="hover.emit('')"
+              (focus)="hover.emit(a.ref)"
+              (blur)="hover.emit('')"
+            >
+              <span class="title">
+                @if (colours().get(a.id); as c) {
+                  <span class="swatch" data-testid="wg-area-swatch" aria-hidden="true" [style.background]="'var(' + c + ')'"></span>
+                }
+                {{ a.title }}</span
               >
-                <span class="title">{{ a.title }}</span>
-                <span class="repo">{{ a.repo }}</span>
-                <span class="progress">
-                  {{ t().wgAreaDone }} {{ a.done }} · {{ t().wgAreaOpen }} {{ a.open }} · {{ a.hoursLeft }} h
-                </span>
-              </button>
-            </li>
+              <span class="repo">{{ projectName(a.repo) }}</span>
+              <span class="progress">
+                {{ t().wgAreaDone }} {{ a.done }} · {{ t().wgAreaOpen }} {{ a.open }}@if (here(); as h) { · {{ h.get(a.ref) ?? 0 }} {{ t().wgAreaHere }}} · {{ a.hoursLeft }} h
+              </span>
+            </button>
+          </li>
+        </ng-template>
+        <ol class="list">
+          @for (a of split.active; track a.ref) {
+            <ng-container *ngTemplateOutlet="areaItem; context: { $implicit: a }" />
           }
         </ol>
+        @if (split.finished.length) {
+          <div class="finished" data-testid="wg-finished-areas">
+            <bx-disclosure
+              [summary]="t().wgFinishedAreas + ' (' + split.finished.length + ')'"
+              [open]="opened().finishedAreas"
+              (openChange)="setOpen('finishedAreas', $event)"
+            >
+              <ol class="list">
+                @for (a of split.finished; track a.ref) {
+                  <ng-container *ngTemplateOutlet="areaItem; context: { $implicit: a }" />
+                }
+              </ol>
+            </bx-disclosure>
+          </div>
+        }
         @if (r.problems.length) {
           <ul class="problems">
             @for (p of r.problems; track p) {
@@ -65,6 +142,8 @@ import { Language } from './language.ts';
           </ul>
         }
       }
+      </bx-disclosure>
+      </div>
     </section>
   `,
   styles: `
@@ -72,8 +151,10 @@ import { Language } from './language.ts';
       display: block;
       min-width: 0;
     }
+    /* One track no wider than the column, so the phone's Now strip scrolls inside it, never the page. */
     .areas {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 6px;
       min-width: 0;
     }
@@ -116,6 +197,53 @@ import { Language } from './language.ts';
       color: var(--muted);
       font-size: 0.85rem;
     }
+    bx-disclosure {
+      --bx-disclosure-fg: var(--muted);
+      --bx-disclosure-indent: 0;
+    }
+    .what {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .done-list {
+      margin-block-start: 4px;
+    }
+    .done-item {
+      display: grid;
+      gap: 2px;
+      inline-size: 100%;
+      padding: 4px 6px;
+      text-align: start;
+      font: inherit;
+      font-size: 0.85rem;
+      color: var(--text);
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .done-item:hover,
+    .done-item:focus-visible {
+      border-color: var(--accent);
+    }
+    .line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+    .day {
+      color: var(--muted);
+    }
+    .verify {
+      color: var(--warn);
+    }
+    .done-title {
+      overflow-wrap: anywhere;
+    }
+    .done-list .empty {
+      color: var(--muted);
+    }
     .area {
       display: grid;
       gap: 2px;
@@ -144,6 +272,16 @@ import { Language } from './language.ts';
     .title {
       font-weight: 600;
     }
+    .swatch {
+      display: inline-block;
+      inline-size: 10px;
+      block-size: 10px;
+      margin-inline-end: 6px;
+      border-radius: 2px;
+    }
+    .finished {
+      margin-block-start: 6px;
+    }
     .warn {
       color: var(--warn);
       font-size: 0.85rem;
@@ -165,12 +303,46 @@ import { Language } from './language.ts';
 })
 export class AreasPanel {
   readonly view = input<LiveIndexAreasView | null>(null);
+  /** F-168-T01: the projects' display names (the work graph's repos). */
+  readonly repos = input<readonly RepoName[]>([]);
+  protected projectName(id: string): string {
+    return repoMark(this.repos(), id).name;
+  }
+  /** Per-area open step counts in the current view when subsetted (Your turn or active search); null otherwise. */
+  readonly here = input<ReadonlyMap<string, number> | null>(null);
   readonly now = input<readonly (NowNode & { home: string })[]>([]);
-  /** The picked area ("repo:area"), or ''. */
-  readonly selected = input('');
-  readonly pick = output<string>();
+  /** The picked areas ("repo:area"). */
+  readonly selected = input<readonly string[]>([]);
+  readonly pick = output<{ ref: string; add: boolean }>();
+  /** F-164-T39: the area under the pointer or focus, '' when none: the card dims the others' steps. */
+  readonly hover = output<string>();
+  /** F-164-T40: each area's colour token (by area ID), the same the cards' leading edge uses: the cards' legend. */
+  readonly colours = input<ReadonlyMap<string, string>>(new Map());
+  /** F-164-T66: the steps finished in the last 7 days, newest first, each with its project's mark. */
+  readonly done = input<readonly { id: string; title: string; day: string; verify: boolean; mark: string }[]>([]);
+  readonly openStep = output<string>();
+  readonly lightStep = output<string>();
+  /** F-164-T69: Now, Done and Areas fold, each choice kept on this device (Done folded by default). */
+  protected readonly opened = signal({
+    now: sectionOpen('now'),
+    done: sectionOpen('done'),
+    areas: sectionOpen('areas'),
+    finishedAreas: sectionOpen('finishedAreas'),
+  });
+  protected setOpen(section: Extract<SideSection, 'now' | 'done' | 'areas' | 'finishedAreas'>, open: boolean): void {
+    this.opened.update((o) => ({ ...o, [section]: open }));
+    setSectionOpen(section, open);
+  }
+  protected splitAreas(areas: readonly WorkshopArea[]): { active: WorkshopArea[]; finished: WorkshopArea[] } {
+    return splitFinishedAreas(areas);
+  }
 
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  /** F-166-T15: a date as NERV writes it. */
+  protected day(value: string): FormattedDate {
+    return formatDate(value, this.language.lang());
+  }
   protected ready(): Extract<LiveIndexAreasView, { state: 'ready' }> | null {
     const v = this.view();
     return v?.state === 'ready' ? v : null;

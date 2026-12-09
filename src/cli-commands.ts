@@ -1,3 +1,4 @@
+import { queueBatchText } from './queue-store.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import {
   GMAIL_NOT_CONNECTED,
@@ -60,6 +61,7 @@ import { join, resolve } from 'node:path';
 import { formatQueuedMessage } from './request-queue.ts';
 import { requestLanguage } from './misato.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 
 import { OWNER_SOURCE, Store } from './store.ts';
 import { argsHash } from './ledger.ts';
@@ -82,6 +84,7 @@ import {
   writeSeatKey,
   readToken,
   rotateCredential,
+  credentialList,
   setBase,
   setLanguage,
   setting,
@@ -101,6 +104,7 @@ import {
   type McpTool,
 } from './mcp.ts';
 import { listModules, setModuleOn, type ServerListing } from './modules.ts';
+import { formatRegrantLines, parseServerTool, regrantChangedTools } from './tools-regrant.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { effects, patternOf, defaultPolicy, type Effect } from './policy.ts';
 import { TelegramApi, diagnoseNoStart, startChats, telegramBase } from './telegram.ts';
@@ -259,6 +263,40 @@ export async function tryRunCliCommand(
       if (report.failures.length > 0) process.exitCode = 1;
     } else {
       throw new Error('Usage: voice parse <transcript> [it|en] | voice eval <corpus.json>');
+    }
+  } else if (command === 'queue') {
+    // F-185-T01: agents read their batch and write progress back, instead of editing a queue file.
+    const usage = 'Usage: queue N [--json] | queue N freeze STEP… | queue N done|skip|open STEP [--pr N] [--note TEXT]';
+    const json = args.includes('--json');
+    const rest = args.filter((a) => a !== '--json');
+    const flag = (name: string) => {
+      const i = rest.indexOf('--' + name);
+      if (i < 0) return null;
+      const v = rest[i + 1];
+      if (v === undefined) throw new Error(usage);
+      rest.splice(i, 2);
+      return v;
+    };
+    const pr = flag('pr');
+    const note = flag('note');
+    const [n, sub, ...steps] = rest;
+    if (!n || !/^\d+$/.test(n)) throw new Error(usage);
+    const queue = Number(n);
+    const store = new Store(databasePath(home), readScrolls(home), { home });
+    try {
+      const q = store.queues();
+      if (sub === 'freeze') q.freeze(queue, steps);
+      else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1)
+        q.progress(queue, steps[0]!, {
+          state: sub === 'skip' ? 'skipped' : sub,
+          pr: pr === null ? null : Number(pr),
+          note,
+        });
+      else if (sub !== undefined || pr !== null || note !== null) throw new Error(usage);
+      const b = q.current(queue);
+      console.log(json ? JSON.stringify(b, null, 2) : queueBatchText(b, queue));
+    } finally {
+      store.close();
     }
   } else if (command === 'batteries') {
     const sub = args[0] ?? 'list';
@@ -554,8 +592,13 @@ export async function tryRunCliCommand(
       );
     }
   } else if (command === 'credentials') {
+    if (args[0] === 'list') {
+      for (const c of credentialList(home, webPushCreated(databasePath(home))))
+        console.log(`${c.name.padEnd(9)} ${c.place}  ${c.when}`);
+      return true;
+    }
     if (args[0] !== 'rotate' || !['admin', 'telegram', 'cloud'].includes(args[1] ?? ''))
-      throw new Error('Usage: credentials rotate admin|telegram|cloud');
+      throw new Error('Usage: credentials list | credentials rotate admin|telegram|cloud');
     const kind = args[1] as 'admin' | 'telegram' | 'cloud';
     if (kind === 'admin') {
       if (setting('TOKEN')) throw new Error('Unset NERV_TOKEN before rotating the file-backed admin credential.');
@@ -854,7 +897,7 @@ export async function tryRunCliCommand(
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] | tools revoke SERVER/TOOL`;
+    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant`;
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);
       if (!s) throw new Error(`No MCP server ${id}: nerv tools add ${id} COMMAND …`);
@@ -868,14 +911,16 @@ export async function tryRunCliCommand(
     };
     if (!sub) {
       console.log(`NERV · ${builtinToolDescriptors.length} built-in tool(s)`);
-      for (const descriptor of builtinToolDescriptors)
+      // F-176-T01: NERV's own first, then the servers by name; tools by name within each.
+      const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+      for (const descriptor of [...builtinToolDescriptors].sort(byName))
         console.log(`   ${descriptor.name} · ${descriptor.effect} · version ${descriptor.version}`);
       if (!tools.mcp.length) {
         console.log(
           'No MCP servers yet. Add one, for example: nerv tools add files npx -y @modelcontextprotocol/server-filesystem ~/NERV-files',
         );
       }
-      for (const s of tools.mcp) {
+      for (const s of [...tools.mcp].sort((a, b) => a.id.localeCompare(b.id))) {
         if (s.off) {
           const kept = tools.grants.filter((g) => g.server === s.id).length;
           console.log(`${s.id} · ${serverLabel(s)} · off, not asked: nerv modules on ${s.id} · ${kept} grant(s) kept`);
@@ -891,7 +936,7 @@ export async function tryRunCliCommand(
           continue;
         }
         console.log(`${s.id} · ${serverLabel(s)} · ${list.length} tool(s)`);
-        for (const t of list) {
+        for (const t of [...list].sort(byName)) {
           const g = tools.grants.find((x) => x.server === s.id && x.tool === t.name);
           const fp = toolFingerprint(t);
           const state = !g
@@ -937,9 +982,24 @@ export async function tryRunCliCommand(
         grants: tools.grants.filter((g) => g.server !== target),
       });
       console.log(`MCP server ${target} removed, with its grants.`);
+    } else if (sub === 'regrant') {
+      if (target) throw new Error(usage);
+      const res = await regrantChangedTools({
+        home,
+        listTools: async (srv) => {
+          const c = connectMcp(srv);
+          try {
+            return await c.listTools();
+          } finally {
+            c.close();
+          }
+        },
+      });
+      for (const line of formatRegrantLines(res)) console.log(line);
     } else if (sub === 'grant' || sub === 'revoke') {
-      const [server, tool] = (target ?? '').split('/');
-      if (!server || !tool) throw new Error(usage);
+      const parsed = parseServerTool(target);
+      if (!parsed) throw new Error(usage);
+      const { server, tool } = parsed;
       if (sub === 'revoke') {
         saveTools(home, { ...tools, grants: tools.grants.filter((g) => !(g.server === server && g.tool === tool)) });
         console.log(`${toolName(server, tool)} revoked: Misato no longer sees it.`);
@@ -1363,4 +1423,18 @@ export async function tryRunCliCommand(
     return false;
   }
   return true;
+}
+
+/** F-138-T01: when the Web Push key was created, read without opening the store (which would create the key). */
+function webPushCreated(path: string): string | null {
+  if (!existsSync(path)) return null;
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const row = db.prepare("SELECT created FROM push_vapid WHERE id='vapid'").get() as { created: string } | undefined;
+    return row?.created ?? null;
+  } catch {
+    return null; // a database from before push keys has no push_vapid table
+  } finally {
+    db.close();
+  }
 }

@@ -160,7 +160,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const items = existsSync(resolve(home, '.harness.json'))
       ? JSON.parse(readFileSync(resolve(home, '.harness.json'), 'utf8')).workItems
       : undefined;
-    if (items?.enabled && items.views === 'built') (await import('./work-items.mjs')).buildView(home);
+    // F-123-T02: live views are checked against a fresh local build too
+    if (items?.enabled && ['built', 'live'].includes(items.views)) (await import('./work-items.mjs')).buildView(home);
     console.log(
       JSON.stringify(maintenance(fileURLToPath(new URL('..', import.meta.url)), process.argv.slice(2)), null, 2),
     );

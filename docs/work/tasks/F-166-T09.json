@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat: \"find skills, save tokens.. something more explicit\"",
     "Each review kind gets a plain name and one line on what it looks for, e.g. Token: \"Save tokens: where agent sessions spend more than they need\"; Skills: \"Find skills: repeated work worth a shared skill\"; Audit, Maintenance, Architecture likewise; Italian and English",
-    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean",
+    "2026-12-06, kept implemented (verify sweep): needs a visual check"
   ],
   "resources": [
     "src/**",

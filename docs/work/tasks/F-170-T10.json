@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-170-T10",
+  "parent": "F-170",
+  "title": "Calendar: copy-paste steps per session, steps in and out of nights, Not scheduled filter, shared store",
+  "goal": "The rest of the owner sessions and night slots after the first version (F-170-T03)",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-170-T03 on 2026-12-07 so the first version could land at once (owner: \"claude should be working to deliver the calendar asap\"); the owner's words are in F-170-T03's acceptance",
+    "Each session lists its steps' copy-paste commands and chat text, from each step's human action",
+    "The owner moves one step into or out of a night slot; a step that needs a human session is never placed in a night slot",
+    "Not scheduled is also a filter in the Workshop's List view (owner steps), with their hours",
+    "Kept sessions and night settings live in NERV's SQLite (operational state), so every device and the forecast on the service see the same calendar",
+    "Italian and English weekdays once bricks:B-010 is released; axe",
+    "2026-12-08, partly built (stays planned): kept sessions, queues, hours a day and the night setting live in NERV's SQLite (src/forecast-settings-store.ts, GET/PUT /api/live-index/forecast-settings; settings left in a browser by an older page move there once), and Not scheduled is a filter of the List view with its hours. Tests: test/forecast-settings-store.test.ts (committed failing first), test/workshop-turn-sessions.browser.mjs and test/workshop-timeline.browser.mjs (en and it, axe). Still to do: each session's copy-paste commands (one record read per owner step through /api/live-index/record) and moving a step into or out of a night, which waits on 🧱 bricks:F-029-T08 and bricks:F-029-T10 with 𖣂 NERV F-170-T15; weekdays wait on bricks:B-010"
+  ],
+  "dependsOn": [
+    "F-170-T03",
+    "F-170-T09",
+    "bricks:F-029-T08"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h",
+    "basis": "Estimated 2026-12-07: the parts of F-170-T03 left after the first version. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1280,
+      "note": "part: settings in SQLite, Not scheduled filter"
+    }
+  ]
+}

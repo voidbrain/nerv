@@ -1,4 +1,16 @@
-import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readlinkSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  truncateSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
@@ -20,6 +32,23 @@ const EPHEMERAL_NODE_RE = /(^|[\\/])fnm_multishells([\\/]|$)/i;
  * Resolves per-shell Node shims/junctions (such as fnm_multishells) to their
  * permanent executable path, or refuses if the path remains ephemeral.
  */
+/** B-162-T02: a service log is rotated past this size; the newest LOG_KEEP rotated files are kept. */
+export const LOG_MAX_BYTES = 10 * 1024 * 1024;
+export const LOG_KEEP = 2;
+/**
+ * B-162-T02: rotates service.log and service-error.log past `maxBytes`. launchd (and the Windows task's redirect)
+ * keep the file open, so it is copied to `.1` and truncated in place rather than renamed; older copies shift up and
+ * the oldest past `keep` is dropped. Lines written between the copy and the truncate are lost: at most a moment's.
+ */
+export function rotateServiceLogs(home: string, maxBytes = LOG_MAX_BYTES, keep = LOG_KEEP): void {
+  for (const name of ['service.log', 'service-error.log']) {
+    const file = join(home, name);
+    if (!existsSync(file) || statSync(file).size <= maxBytes) continue;
+    for (let n = keep - 1; n >= 1; n--) if (existsSync(`${file}.${n}`)) renameSync(`${file}.${n}`, `${file}.${n + 1}`);
+    copyFileSync(file, `${file}.1`);
+    truncateSync(file, 0);
+  }
+}
 export function resolveStableNodeExecutable(node: string): string {
   for (const value of [node]) if (/[\r\n\0]/.test(value)) throw new Error('Invalid service path.');
   let current = node;

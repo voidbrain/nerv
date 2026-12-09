@@ -4,10 +4,11 @@
   "parent": "F-124",
   "title": "An approval answered in Telegram or the app clears the other",
   "goal": "Answering an approval in either place withdraws or marks it answered in the other",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "An approval answered in Telegram shows answered in the app and the reverse",
-    "A late answer in the other channel is refused as already answered, not applied twice"
+    "A late answer in the other channel is refused as already answered, not applied twice",
+    "2026-12-09, implemented (Queue A, batch 5): most of it already held through B-042 (a decision in the app removes the Telegram card's buttons, test/telegram-reconcile.test.ts; a second answer never runs the tool again), and the app reads the one store, so a Telegram answer shows there. Added, test first (test/telegram.test.ts, \"through every process\"): a late answer is refused as already answered, \"Already answered.\" on the button and \"Already answered: approved; nothing ran again.\" in the chat, instead of a new \"Decision: approve\". Telegram reads whether the approval was still pending before it applies the tap (src/telegram.ts); the decision API is unchanged. A live check on the phone with both channels stays To verify"
   ],
   "dependsOn": [
     "F-124-T01"
@@ -46,5 +47,10 @@
   },
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 1347
+    }
   ]
 }

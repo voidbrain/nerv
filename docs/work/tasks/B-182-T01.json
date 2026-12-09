@@ -8,7 +8,8 @@
   "acceptance": [
     "Covers 320, 375, 390 and 430 px",
     "/ signed out, signed in and editing; /full in every Theme · Mode; /dashboard/ dark and light",
-    "It is not edited to pass in B-182-T02"
+    "It is not edited to pass in B-182-T02",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "dependsOn": [],
   "resources": [

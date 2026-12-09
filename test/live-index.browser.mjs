@@ -19,6 +19,11 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
+// At phone width the Your turn list scrolls inside its view and axe cannot place the session day's background there
+// ("partially obscured"); the same text is measured at every desktop width and theme above.
+const AXE_PHONE = axeRun('nerv-live-index-card', {
+  '[data-testid="wg-turn-session"] time': 'measured at desktop widths',
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SELECT = { lang: 0, theme: 1, mode: 2 };
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
@@ -116,6 +121,8 @@ test(
     );
     const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
     const store = Object.assign(new Store(':memory:'), {
+      // F-167-T01: the header's language select saves NERV's language; this service keeps it in memory.
+      setLanguage: async (language) => ({ language }),
       liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
     });
@@ -138,12 +145,17 @@ test(
 
         // Plain voice: the snapshot's age, the index screen, the unreadable project, the owner's steps in the List.
         assert.equal(await evaluate(text('h2')), 'Work across projects');
+        // F-169-T10 (deliberate): on the Workshop page the snapshot line and Refresh sit in the page header.
         assert.match(
-          await evaluate(text('[panel-meta]')),
-          /^Snapshot age: 1[23] min · Open the index screen \(on this machine\) · Refresh$/,
+          await evaluate(`document.querySelector('.ws-status').textContent.replace(/\\s+/g, ' ').trim()`),
+          /^Snapshot: 1[23] min · Index screen$/,
         );
         assert.equal(
-          await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] a').href`),
+          await evaluate(`document.querySelector('[data-testid="ws-refresh"]').getAttribute('aria-label')`),
+          'Refresh',
+        );
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="ws-screen"]').href`),
           url.replace(/mcp$/, ''),
         );
         assert.match(
@@ -179,14 +191,14 @@ test(
           true,
           'no horizontal scroll at 320 px',
         );
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe at phone width');
+        assert.deepEqual(await evaluate(AXE_PHONE), NO_FINDINGS, 'axe at phone width');
 
         // The index stops: Refresh says it is not running and shows no list, never "nothing waits".
         await new Promise((done) => {
           index.close(done);
           index.closeAllConnections();
         });
-        await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button').click()`);
+        await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
         await until(`${rows} === 0`, 30000);
         assert.match(
           await evaluate(shown('[data-testid="wg-status"]')),

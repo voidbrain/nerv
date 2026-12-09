@@ -52,7 +52,7 @@ for (const language of ['en', 'it']) {
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
-      workshopViews: () => ({ showDone: false, expanded: true, hideOthers: false }),
+      workshopViews: () => ({ showDone: false, expanded: true }),
     });
     const token = 'c'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -112,7 +112,7 @@ for (const language of ['en', 'it']) {
           'axe on striped and plain cards',
         );
         // the switch: shown by default, hides the steps to verify, remembered after a reload
-        const sw = `document.querySelector('[data-testid="wg-hide-verify"]')`;
+        const sw = `document.querySelector('[data-testid="wg-hide-verify"] button')`;
         assert.equal(await evaluate(`${sw}.getAttribute('aria-checked')`), 'false');
         await evaluate(`${sw}.click()`);
         await until(`${cards}.length === 2 && !${card(1)}`, 5000);

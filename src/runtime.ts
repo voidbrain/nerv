@@ -24,9 +24,15 @@ import {
   readConfig,
   setHealthThresholds as persistHealthThresholds,
   setLanguage as persistLanguage,
+  setChannelFresh,
   setSchedule,
+  setTimeZone,
+  validateChannelFresh,
   validateLanguage,
+  validateTimeZone,
+  DEFAULT_CHANNEL_FRESH_SECONDS,
   type LanguageCode,
+  type ScheduleSettings,
 } from './config.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
@@ -43,7 +49,7 @@ import {
   type WorkerInferRequest,
 } from './model.ts';
 import type { Effect, Stage } from './policy.ts';
-import type { RoleTimingStats, SortieTiming } from './timing.ts';
+import type { ModelRound, RoleTimingStats, SortieTiming } from './timing.ts';
 import type {
   PilotRegistry,
   CombinationEvidenceRef,
@@ -68,15 +74,23 @@ import {
   readLiveIndexOrder,
   readLiveIndexAreas,
   readLiveIndexRunway,
+  readLiveIndexMerged,
   readLiveIndexHealth,
   readLiveIndexGaps,
   readLiveIndexRecord,
   liveIndexRecordDocument,
   readLiveIndexSearch,
   readModules,
+  readAgenda,
+  readQueuePreview,
+  type AgendaView,
+  type QueuePreviewView,
   type ExternalToolsCache,
 } from './runtime-tools.ts';
+import { localClock } from './brief.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
+import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
+import { connect as connectMcp } from './mcp.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
@@ -131,10 +145,13 @@ import type { BaseEntry, SignedRecord } from './kaji.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
+import { GapDecisionStore } from './gap-decisions.ts';
+import { BaselineStore } from './forecast-baseline.ts';
+import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
-import { ExplainCache, explainStep, type ExplainAnswer } from './step-explain.ts';
+import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
@@ -289,6 +306,14 @@ export class Runtime implements StoreApi {
       import('./lists.ts').ListStore['toggleItemById']
     >;
   }
+  async listsShow(name: string) {
+    return this.showList(name);
+  }
+  async listsToggle(itemId: string, done?: boolean) {
+    return (await this.nervous.call('lists.setDone', done === undefined ? { itemId } : { itemId, done })) as ReturnType<
+      import('./store.ts').Store['listsToggle']
+    >;
+  }
   async pushPublicKey() {
     return (await this.nervous.call('push.key')) as string;
   }
@@ -431,7 +456,7 @@ export class Runtime implements StoreApi {
   }
   async sortie(id: string) {
     return (await this.nervous.call('sorties.get', { id })) as
-      (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[] }) | null;
+      (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | null;
   }
   async events(sortieId: string, after = 0, limit = 50) {
     return (await this.nervous.call('events.page', { sortieId, after, limit })) as SortieEvent[];
@@ -471,6 +496,7 @@ export class Runtime implements StoreApi {
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
       externalTools: (force) => this.externalTools(force),
       toolsProcess: () => this.toolsProcess(),
+      agenda: () => this.agenda(),
     }));
   }
   useExtraSeat(spec: ExtraSeatSpec): () => void {
@@ -557,6 +583,7 @@ export class Runtime implements StoreApi {
       bases: () => this.bases(),
       baseHealth: () => this.baseHealth(),
       channelState: () => this.channelState(),
+      channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
       notice: (message) => this.notice(message),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
@@ -586,8 +613,15 @@ export class Runtime implements StoreApi {
     return this.chatController.note(sortieId, kind, payload);
   }
   /** Records a step, cutting an oversized result so the event stays within its bound. */
-  private async record(sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number) {
-    return this.chatController.record(sortieId, steps, step, actionId, durationMs);
+  private async record(
+    sortieId: string,
+    steps: Step[],
+    step: Step,
+    actionId?: string,
+    durationMs?: number,
+    model?: string,
+  ) {
+    return this.chatController.record(sortieId, steps, step, actionId, durationMs, model);
   }
   /**
    * Misato's loop: plan one action, gate it, show Misato the outcome, repeat until Misato replies or the step limit is
@@ -601,7 +635,8 @@ export class Runtime implements StoreApi {
       modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
       reminderPage: (offset, limit) => this.reminderPage(offset, limit),
       note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
-      record: (sortieId, steps, step, actionId, durationMs) => this.record(sortieId, steps, step, actionId, durationMs),
+      record: (sortieId, steps, step, actionId, durationMs, model) =>
+        this.record(sortieId, steps, step, actionId, durationMs, model),
       baseNames: () => this.baseNames(),
       revokedBases: () => this.revokedBases(),
       pilots: () => this.pilots?.() ?? [],
@@ -700,6 +735,22 @@ export class Runtime implements StoreApi {
     setModuleOn(this.home, id, on);
     return this.modules();
   }
+  async regrantTools(): Promise<RegrantResult> {
+    if (!this.home) throw new Error('No NERV home: tool grants live in its config.json.');
+    const res = await regrantChangedTools({
+      home: this.home,
+      listTools: async (srv) => {
+        const c = connectMcp(srv);
+        try {
+          return await c.listTools();
+        } finally {
+          c.close();
+        }
+      },
+    });
+    this.externalCache = undefined;
+    return res;
+  }
   liveIndex(): Promise<LiveIndexView> {
     return readLiveIndex({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
@@ -719,6 +770,20 @@ export class Runtime implements StoreApi {
 
   liveIndexRunway(): Promise<LiveIndexRunwayView> {
     return readLiveIndexRunway({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+  /** F-149-T06: merged PRs per week and project, from the live index. */
+  liveIndexMerged(): Promise<import('./workshop-merged.ts').LiveIndexMergedView> {
+    return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+  /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
+  /** F-164-T12: the batches `count` queues would freeze now. */
+  queuePreview(count: number): Promise<QueuePreviewView> {
+    return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
+  }
+  async agenda(): Promise<AgendaView> {
+    const jobs = await this.codingJobList().catch(() => []);
+    const day = localClock(new Date(), this.scheduleSettings().timeZone).date;
+    return readAgenda({ home: this.home, toolsProcess: () => this.toolsProcess() }, { day, jobs });
   }
   liveIndexHealth(): Promise<import('./workshop-health.ts').LiveIndexHealthView> {
     return readLiveIndexHealth({ home: this.home, toolsProcess: () => this.toolsProcess() });
@@ -966,6 +1031,7 @@ export class Runtime implements StoreApi {
         nervous: this.nervous,
         storeApi: this,
         modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
+        warmModel: (moment) => this.warmModel(moment),
         gate: (sortieId, action, intent) => this.gate(sortieId, action, intent),
         note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
         loop: (sortieId, request, steps, earlier, options) => this.loop(sortieId, request, steps, earlier, options),
@@ -1020,6 +1086,7 @@ export class Runtime implements StoreApi {
         this.selfKey = publicKey;
       },
       health: () => this.health(),
+      channelFreshMs: () => this.channelFreshMs(),
     }));
   }
   /** Marks which entry is this base (by its public key) for the dashboard, and optionally holds its signing key. */
@@ -1132,23 +1199,49 @@ export class Runtime implements StoreApi {
     this.memoryHealthThresholds = validateHealthThresholds(thresholds);
     return this.memoryHealthThresholds;
   }
-  private memoryBriefAt?: string;
-  scheduleSettings(): { brief: string; timeZone: string } {
-    const cfg = this.home ? readConfig(this.home) : undefined;
+  private memorySchedule: ScheduleSettings = {
+    brief: '08:00',
+    timeZone: 'Europe/Rome',
+    channelFreshSeconds: DEFAULT_CHANNEL_FRESH_SECONDS,
+  };
+  scheduleSettings(): ScheduleSettings {
+    if (!this.home) return { ...this.memorySchedule };
+    const cfg = readConfig(this.home);
     return {
-      brief: cfg ? (cfg.brief?.at ?? 'off') : (this.memoryBriefAt ?? '08:00'),
-      timeZone: cfg?.timeZone ?? 'Europe/Rome',
+      brief: cfg.brief?.at ?? 'off',
+      timeZone: cfg.timeZone,
+      channelFreshSeconds: cfg.channelFreshSeconds ?? DEFAULT_CHANNEL_FRESH_SECONDS,
     };
   }
-  setBriefSchedule(brief: unknown): { brief: string; timeZone: string } {
-    if (typeof brief !== 'string' || (brief !== 'off' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(brief))) {
+  setScheduleSettings(patch: unknown): ScheduleSettings {
+    const p = patch as Record<string, unknown>;
+    const keys = p && typeof p === 'object' && !Array.isArray(p) ? Object.keys(p) : [];
+    if (!keys.length || keys.some((k) => !['brief', 'timeZone', 'channelFreshSeconds'].includes(k)))
+      throw new Error('Give one or more of brief, timeZone and channelFreshSeconds.');
+    // Every field is checked before any is saved, so a refused request changes nothing.
+    const brief = 'brief' in p ? p.brief : undefined;
+    if (
+      brief !== undefined &&
+      (typeof brief !== 'string' || (brief !== 'off' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(brief)))
+    )
       throw new Error('brief must be HH:MM or off.');
-    }
-    const cfg = this.home ? readConfig(this.home) : undefined;
-    const timeZone = cfg?.timeZone ?? 'Europe/Rome';
-    if (this.home) setSchedule(this.home, { brief });
-    else this.memoryBriefAt = brief;
-    return { brief, timeZone };
+    const timeZone = 'timeZone' in p ? validateTimeZone(p.timeZone) : undefined;
+    const fresh = 'channelFreshSeconds' in p ? validateChannelFresh(p.channelFreshSeconds) : undefined;
+    if (this.home) {
+      if (brief !== undefined) setSchedule(this.home, { brief });
+      if (timeZone !== undefined) setTimeZone(this.home, timeZone);
+      if (fresh !== undefined) setChannelFresh(this.home, fresh);
+    } else
+      this.memorySchedule = {
+        brief: brief ?? this.memorySchedule.brief,
+        timeZone: timeZone ?? this.memorySchedule.timeZone,
+        channelFreshSeconds: fresh ?? this.memorySchedule.channelFreshSeconds,
+      };
+    return this.scheduleSettings();
+  }
+  /** F-110-T04: the Telegram freshness window the doctor, status and bases read, from the saved setting. */
+  channelFreshMs(): number {
+    return this.scheduleSettings().channelFreshSeconds * 1000;
   }
   private memoryLanguage?: LanguageCode;
   languageSettings(): { language: LanguageCode } {
@@ -1189,6 +1282,16 @@ export class Runtime implements StoreApi {
       )) as Fact | null,
     history: async (id: string) => (await this.nervous.call('memory.history', { id })) as unknown[],
   };
+  /** F-144-T03: the brain loads the local model now (skipped when resident or busy); the outcome goes to the log only,
+   and a failure never reaches the caller. */
+  async warmModel(moment: string): Promise<void> {
+    try {
+      const { outcome } = (await this.brain.call('model.warm', {}, 200_000)) as { outcome: string };
+      console.error(`Local model warm-up (${moment}): ${outcome}.`);
+    } catch {
+      console.error(`Local model warm-up (${moment}): the brain did not answer.`);
+    }
+  }
   /**
    * Hyuga's brief (F-003, F-028), written into the inbox once a local day at its time, so every channel delivers it from
    * there (Telegram, the menu-bar app, the dashboard) and none sends it twice. The schedule is read on every tick, so a
@@ -1242,6 +1345,7 @@ export class Runtime implements StoreApi {
       scheduledHealth: () => this.scheduledHealth(),
       remoteEndpointDegraded: () => this.remoteEndpointDegraded(),
       channelState: () => this.channelState(),
+      channelFreshMs: () => this.channelFreshMs(),
       mcpHealth: () => mcpServerHealth({ home: this.home, toolsProcess: () => this.toolsProcess() }),
     }));
   }
@@ -1399,24 +1503,27 @@ export class Runtime implements StoreApi {
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
   private readonly explainCache = new ExplainCache();
+  private explainSources() {
+    const options = { home: this.home, toolsProcess: () => this.toolsProcess() };
+    return {
+      record: async (ref: string) => {
+        const doc = await liveIndexRecordDocument(options, ref);
+        return 'reason' in doc ? null : doc.text;
+      },
+      procedure: (repo: string, file: string) => {
+        const text = workshopDocText(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
+        return typeof text === 'string' ? text : null;
+      },
+      ask: (ask: Parameters<Runtime['ask']>[0]) => this.ask(ask),
+    };
+  }
   /** F-169-T06: Explain reads the step, its record and its procedure, and asks the local model only. */
   explainStep(input: unknown): Promise<ExplainAnswer> {
-    const options = { home: this.home, toolsProcess: () => this.toolsProcess() };
-    return explainStep(
-      {
-        record: async (ref) => {
-          const doc = await liveIndexRecordDocument(options, ref);
-          return 'reason' in doc ? null : doc.text;
-        },
-        procedure: (repo, file) => {
-          const text = workshopDocText(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
-          return typeof text === 'string' ? text : null;
-        },
-        ask: (ask) => this.ask(ask),
-      },
-      input,
-      this.explainCache,
-    );
+    return explainStep(this.explainSources(), input, this.explainCache);
+  }
+  /** Explains a Gap review record from its Markdown, asking the local model only. */
+  explainGap(input: unknown): Promise<ExplainAnswer> {
+    return explainGap(this.explainSources(), input, this.explainCache);
   }
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
     return readWorkshopDoc(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
@@ -1445,6 +1552,27 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.stepNoteStore ??= new StepNoteStore(this.healthDb!);
     return this.stepNoteStore;
+  }
+  private gapDecisionStore?: GapDecisionStore;
+  /** F-166-T17: the owner's decisions on Gap review proposals, on the same connection as the order draft. */
+  gapDecisions(): GapDecisionStore {
+    this.orderDrafts();
+    this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!);
+    return this.gapDecisionStore;
+  }
+  private forecastSettingsStore?: ForecastSettingsStore;
+  /** F-170-T10: the forecast settings the owner saved, on the same connection as the order draft. */
+  forecastSettings(): ForecastSettingsStore {
+    this.orderDrafts();
+    this.forecastSettingsStore ??= new ForecastSettingsStore(this.healthDb!);
+    return this.forecastSettingsStore;
+  }
+  private baselineStore?: BaselineStore;
+  /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */
+  baselines(): BaselineStore {
+    this.orderDrafts();
+    this.baselineStore ??= new BaselineStore(this.healthDb!);
+    return this.baselineStore;
   }
   private reviewMarkStore?: ReviewMarkStore;
   /** F-166-T10: the owner's marks on review results, on the same connection as the order draft. */

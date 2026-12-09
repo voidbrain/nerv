@@ -166,3 +166,91 @@ export function positionsAfterLane(positions: Positions, areaRef: string, lane: 
   }
   return { now, areas };
 }
+
+/**
+ * F-164-T41: a card's Move earlier (-1) or Move later (+1): one place inside Now when the step is pinned, else inside
+ * its area's open steps (as the lane orders them). Null when it cannot move: at either end, done or unknown.
+ */
+export function positionsAfterMove(
+  positions: Positions,
+  nodes: readonly LaneNode[],
+  id: string,
+  by: -1 | 1,
+): Positions | null {
+  const swap = (list: readonly string[]): string[] | null => {
+    const i = list.indexOf(id);
+    const j = i + by;
+    if (i === -1 || j < 0 || j >= list.length) return null;
+    const out = [...list];
+    [out[i], out[j]] = [out[j]!, out[i]!];
+    return out;
+  };
+  if (positions.now.includes(id)) {
+    const now = swap(positions.now);
+    return now && { ...positions, now };
+  }
+  const n = nodes.find((x) => x.id === id);
+  if (!n || n.state === 'done') return null;
+  const ref = `${n.repo}:${n.area}`;
+  const area = swap(laneOf(positions, nodes, ref).slice(positions.now.length + 1));
+  return area && { ...positions, areas: { ...positions.areas, [ref]: area } };
+}
+
+/** F-164-T41: Pin to Now adds the step at the end of Now; Unpin takes it out. Its place in its area is kept. */
+export function positionsAfterPin(positions: Positions, id: string, pin: boolean): Positions {
+  if (pin === positions.now.includes(id)) return positions;
+  return { ...positions, now: pin ? [...positions.now, id] : positions.now.filter((r) => r !== id) };
+}
+
+/**
+ * F-164-T41: the views' numbers follow a positions draft at once, before the coordinator places it: the open Now pins
+ * first, in their order; then each area's other steps take the places its steps hold in the order, in the draft's
+ * order for that area (a local approximation of the coordinator's placement until the PR merges).
+ */
+export function orderAfterPositions(
+  order: readonly string[],
+  nodes: readonly LaneNode[],
+  positions: Positions,
+): string[] {
+  const open = new Set(nodes.filter((n) => n.state !== 'done').map((n) => n.id));
+  const now = positions.now.filter((id) => open.has(id) && order.includes(id));
+  const rest = order.filter((id) => !now.includes(id));
+  const areaOf = new Map(nodes.map((n) => [n.id, `${n.repo}:${n.area}`]));
+  const out = [...rest];
+  for (const ref of new Set(rest.filter((id) => open.has(id)).map((id) => areaOf.get(id)!))) {
+    const slots = rest.flatMap((id, i) => (open.has(id) && areaOf.get(id) === ref ? [i] : []));
+    const placed = laneOf(positions, nodes, ref)
+      .slice(positions.now.length + 1)
+      .filter((id) => rest.includes(id));
+    slots.forEach((slot, k) => (out[slot] = placed[k]!));
+  }
+  return [...now, ...out];
+}
+
+/**
+ * F-164-T04: "Prioritise these": the picked steps go first in Now, in the order picked, each after its unfinished
+ * prerequisites (depth first, so a step never comes before one it depends on); a done or unknown step is skipped and
+ * the other pins follow. `added` names the prerequisites pulled in that were not picked. Places in areas are kept.
+ */
+export function positionsAfterPrioritise(
+  positions: Positions,
+  nodes: readonly (LaneNode & { dependsOn: readonly string[] })[],
+  picked: readonly string[],
+): { positions: Positions; added: string[] } {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const visit = (id: string) => {
+    const n = byId.get(id);
+    if (!n || n.state === 'done' || seen.has(id)) return;
+    seen.add(id);
+    for (const p of n.dependsOn) visit(p);
+    out.push(id);
+  };
+  for (const id of picked) visit(id);
+  if (!out.length) return { positions, added: [] };
+  return {
+    positions: { ...positions, now: [...out, ...positions.now.filter((id) => !out.includes(id))] },
+    added: out.filter((id) => !picked.includes(id)),
+  };
+}

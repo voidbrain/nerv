@@ -1,4 +1,5 @@
 import { Component, computed, input, output, signal } from '@angular/core';
+import { formatDate as formatDay, type FormattedDate } from '../../src/dates.ts';
 
 export interface BatteryCardItem {
   id: string;
@@ -126,14 +127,14 @@ export interface BatteryCardsLabels {
               <p class="battery-res">
                 <span>{{ t().batteriesLastResistance }}: </span>
                 @if (b.lastResistance; as res) {
-                  <span>{{ res.valuesMohm.join(', ') }} mΩ ({{ formatDate(res.recordedAt) }})</span>
+                  <span>{{ res.valuesMohm.join(', ') }} mΩ (<time [attr.datetime]="res.recordedAt" [title]="formatDate(res.recordedAt).full"><span class="bx-sr-only">{{ formatDate(res.recordedAt).full }}</span><span aria-hidden="true">{{ formatDate(res.recordedAt).short }}</span></time>)</span>
                 } @else {
                   <span>{{ t().batteriesNoResistance }}</span>
                 }
               </p>
               @if (b.resistanceDueAt) {
                 <p class="battery-due">
-                  {{ t().batteriesResistanceDue }}: {{ formatDate(b.resistanceDueAt) }}
+                  {{ t().batteriesResistanceDue }}: <time [attr.datetime]="b.resistanceDueAt" [title]="formatDate(b.resistanceDueAt).full"><span class="bx-sr-only">{{ formatDate(b.resistanceDueAt).full }}</span><span aria-hidden="true">{{ formatDate(b.resistanceDueAt).short }}</span></time>
                   @if (b.resistanceOverdue) {
                     <strong> · {{ t().batteriesOverdue }}</strong>
                   }
@@ -232,7 +233,8 @@ export class BatteryCards {
     return labels.batteriesStored;
   }
 
-  formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(this.language() === 'it' ? 'it-IT' : 'en-GB');
+  /** F-166-T15: a date as NERV writes it. */
+  formatDate(iso: string): FormattedDate {
+    return formatDay(iso, this.language());
   }
 }

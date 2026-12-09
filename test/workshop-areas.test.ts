@@ -2,7 +2,14 @@
 // F-164-T36: the place inside the picked area.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { areaPositions, nowLane, readSolutionAreasAnswer } from '../src/workshop-areas.ts';
+import {
+  areaHereCounts,
+  areaPositions,
+  nowLane,
+  pickAreas,
+  readSolutionAreasAnswer,
+  splitFinishedAreas,
+} from '../src/workshop-areas.ts';
 
 describe('F-164-T25 solution_areas answer', () => {
   it('reads areas in rank order and the problems; an unknown area shows its id as the title', () => {
@@ -63,6 +70,20 @@ describe('F-164-T25 Now lane and area filter', () => {
   });
 });
 
+describe('B-223 a step to verify leaves the Now lane', () => {
+  it('leaves out a pinned step that is implemented and waits to be verified', () => {
+    const base = { repo: 'alpha', title: 'Invented', area: 'core', pinned: true, state: 'available' };
+    const lane = nowLane([
+      { ...base, id: 'alpha:F-001-T01', placement: 1, status: 'implemented' },
+      { ...base, id: 'alpha:F-001-T02', placement: 2, status: 'planned' },
+    ]);
+    assert.deepEqual(
+      lane.map((n) => n.id),
+      ['alpha:F-001-T02'],
+    );
+  });
+});
+
 describe('F-164-T25 work_graph nodes carry pinned and placement (coordinator:F-035-T06)', () => {
   it('reads them, and defaults an older index to unpinned with no placement', async () => {
     const { readWorkGraphAnswer } = await import('../src/live-index.ts');
@@ -92,19 +113,101 @@ describe('F-164-T36 the place inside the picked area', () => {
     n('alpha:F-005', 'api'),
   ];
 
+  // B-208-T01 (owner 2026-12-04, deliberate change: "maybe can use 1/13"): each place also carries its area's count.
   it('numbers the area nodes in queue order; nodes the order does not name follow by ID', () => {
-    const at = areaPositions(['alpha:F-003', 'alpha:F-002', 'beta:F-004', 'alpha:F-001'], nodes, 'alpha:api');
+    const at = areaPositions(['alpha:F-003', 'alpha:F-002', 'beta:F-004', 'alpha:F-001'], nodes, ['alpha:api']);
     assert.deepEqual(
       [...at],
       [
-        ['alpha:F-003', 1],
-        ['alpha:F-001', 2],
-        ['alpha:F-005', 3],
+        ['alpha:F-003', { n: 1, of: 3 }],
+        ['alpha:F-001', { n: 2, of: 3 }],
+        ['alpha:F-005', { n: 3, of: 3 }],
       ],
     );
   });
 
   it('is empty without an area', () => {
-    assert.equal(areaPositions(['alpha:F-001'], nodes, '').size, 0);
+    assert.equal(areaPositions(['alpha:F-001'], nodes, []).size, 0);
+  });
+
+  // F-164-T39 (owner 2026-12-04, "shift click areas will multiselect"): with several areas picked, each card keeps its
+  // place in its own area.
+  it('numbers each picked area on its own', () => {
+    const at = areaPositions(['alpha:F-003', 'alpha:F-002', 'beta:F-004', 'alpha:F-001'], nodes, [
+      'alpha:api',
+      'alpha:ui',
+    ]);
+    assert.deepEqual([...at].sort(), [
+      ['alpha:F-001', { n: 2, of: 3 }],
+      ['alpha:F-002', { n: 1, of: 1 }],
+      ['alpha:F-003', { n: 1, of: 3 }],
+      ['alpha:F-005', { n: 3, of: 3 }],
+    ]);
+  });
+});
+
+// F-164-T39 (owner 2026-12-04): a click picks one area (again: none); Shift adds an area to the pick or takes it out.
+describe('F-164-T39 picking areas', () => {
+  it('picks one area with a click, and clears it with the same click', () => {
+    assert.deepEqual(pickAreas([], 'alpha:api', false), ['alpha:api']);
+    assert.deepEqual(pickAreas(['alpha:api'], 'alpha:api', false), []);
+    assert.deepEqual(pickAreas(['alpha:api', 'beta:ui'], 'alpha:api', false), ['alpha:api']);
+    assert.deepEqual(pickAreas(['alpha:api'], 'beta:ui', false), ['beta:ui']);
+  });
+
+  it('adds or takes out an area with Shift', () => {
+    assert.deepEqual(pickAreas(['alpha:api'], 'beta:ui', true), ['alpha:api', 'beta:ui']);
+    assert.deepEqual(pickAreas(['alpha:api', 'beta:ui'], 'alpha:api', true), ['beta:ui']);
+    assert.deepEqual(pickAreas([], 'beta:ui', true), ['beta:ui']);
+  });
+});
+
+describe('B-254 view-aware area counts and F-164-T96 finished areas split', () => {
+  it('returns null when unfiltered, and counts open steps in Your turn or search', () => {
+    const nodes = [
+      { id: 'alpha:F-001-T01', repo: 'alpha', area: 'core', state: 'available', ownerKind: 'decision' },
+      { id: 'alpha:F-001-T02', repo: 'alpha', area: 'core', state: 'available', ownerKind: null },
+      { id: 'alpha:F-001-T03', repo: 'alpha', area: 'core', state: 'done', ownerKind: 'decision' },
+      { id: 'alpha:F-002-T01', repo: 'alpha', area: 'other', state: 'locked', ownerKind: null },
+    ];
+    const matches = (n: { id: string }, found: ReadonlySet<string>) => found.has(n.id);
+    assert.equal(areaHereCounts(nodes, { todo: false, found: null, matches }), null);
+    assert.deepEqual([...(areaHereCounts(nodes, { todo: true, found: null, matches }) ?? [])], [['alpha:core', 1]]);
+    assert.deepEqual(
+      [
+        ...(areaHereCounts(nodes, { todo: false, found: new Set(['alpha:F-001-T02', 'alpha:F-001-T03']), matches }) ??
+          []),
+      ],
+      [['alpha:core', 1]],
+    );
+  });
+
+  it('moves areas with 0 open steps to finished and brings them back when open > 0', () => {
+    const mk = (id: string, open: number) => ({
+      rank: 1,
+      ref: `alpha:${id}`,
+      repo: 'alpha',
+      id,
+      title: id,
+      known: true,
+      done: 5,
+      open,
+      hoursLeft: open * 2,
+    });
+    const first = splitFinishedAreas([mk('core', 3), mk('speed', 0), mk('docs', 1)]);
+    assert.deepEqual(
+      first.active.map((a) => a.id),
+      ['core', 'docs'],
+    );
+    assert.deepEqual(
+      first.finished.map((a) => a.id),
+      ['speed'],
+    );
+    const reopened = splitFinishedAreas([mk('core', 3), mk('speed', 1), mk('docs', 1)]);
+    assert.deepEqual(
+      reopened.active.map((a) => a.id),
+      ['core', 'speed', 'docs'],
+    );
+    assert.deepEqual(reopened.finished, []);
   });
 });

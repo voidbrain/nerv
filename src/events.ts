@@ -44,7 +44,8 @@ export interface EventPayloads {
   'approval.edit': { approvalId: string; source: string };
   'approval.expired': { approvalId: string; source: 'ttl' };
   'spear': { reason: string; revoked: number; stoodDown: number; happenedCount: number; happened: Happened[] };
-  'misato.reply': { text: string; durationMs?: number };
+  /** F-129-T01: `model` is the model that answered, when the round was timed. */
+  'misato.reply': { text: string; durationMs?: number; model?: string };
   'misato.asked': {
     text: string;
     conversation: string;
@@ -57,7 +58,7 @@ export interface EventPayloads {
   'misato.request': { text: string; conversation?: string };
   /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
   'misato.context.error': { conversation: string; error: string };
-  'misato.step': { step: Step; actionId?: string; durationMs?: number };
+  'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string };
   'misato.waiting': { approvalIds: string[] };
   /** F-025: a consultant's advice before Misato planned (no vote); kept with the sortie for the trace. */
   'misato.consult': {

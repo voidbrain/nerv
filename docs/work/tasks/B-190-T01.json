@@ -4,11 +4,12 @@
   "parent": "B-190",
   "title": "Mount the update prompt on the full dashboard shell, failing browser test first",
   "goal": "An installed /full PWA sees the new-build Reload prompt and picks up new builds without a manual restart",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; theme tokens only",
     "A browser test committed first fails without the fix: on /full, when a new build is ready the nerv-update-prompt appears and Reload swaps to the new build (the same contract web/src/nodo.ts already exercises on /)",
-    "web/src/dashboard/shell.ts mounts nerv-update-prompt like web/src/nodo.ts; the prompt's behaviour, wording and tokens are unchanged; npm run test:browser passes"
+    "web/src/dashboard/shell.ts mounts nerv-update-prompt like web/src/nodo.ts; the prompt's behaviour, wording and tokens are unchanged; npm run test:browser passes",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #1159 (CI run 47617686721); tests: test/pwa.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed: one component mount on the shell and a browser test. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed: one component mount on the shell and a browser test. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0,

@@ -188,3 +188,59 @@ test(
     }
   },
 );
+
+test(
+  'B-190: the full dashboard shows the update prompt and Reload swaps to the new build',
+  { timeout: 180000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-pwa-full-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const store = new Store(':memory:');
+    const server = makeServer(store, 'q'.repeat(32), { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    try {
+      await browser(async ({ page, evaluate, errors }) => {
+        const until = async (expression, ms = 30000) => {
+          const end = Date.now() + ms;
+          for (;;) {
+            if (await evaluate(expression).catch(() => false)) return;
+            assert.ok(Date.now() < end, 'Browser condition timed out: ' + expression);
+            await new Promise((d) => setTimeout(d, 100));
+          }
+        };
+        const prompt = `(document.querySelector('nerv-update-prompt [role=status]')?.textContent.trim())`;
+        const build = `(document.querySelector('meta[name=nerv-test-build]')?.content ?? null)`;
+        await page('Page.navigate', { url: origin + '/full' });
+        await until(`!!document.querySelector('nerv-sign-in')`);
+        await until(`navigator.serviceWorker.getRegistration().then(r=>!!r?.active)`);
+        await page('Page.reload');
+        await until(`!!navigator.serviceWorker.controller && !!document.querySelector('nerv-sign-in')`);
+        await until(
+          `fetch('ngsw/state').then(r=>r.text()).then(s=>/Driver state: NORMAL/.test(s)&&/Latest manifest hash: [0-9a-f]{40}/.test(s))`,
+        );
+        await evaluate(`window.nervSameDocument = true`);
+        publish(root, 2);
+        await evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);
+        await until(`(${prompt} ?? '').includes('A new version of NERV Agency is ready')`);
+        assert.equal(await evaluate(`window.nervSameDocument === true`), true, 'no silent reload');
+        await evaluate(
+          `[...document.querySelectorAll('nerv-update-prompt button')].find(b=>b.textContent.trim()==='Reload').click()`,
+        );
+        await until(
+          `window.nervSameDocument === undefined && ${build} === '2' && !!document.querySelector('nerv-sign-in')`,
+        );
+        assert.equal(await evaluate(`location.pathname`), '/full', 'the reload stays on the full dashboard');
+        assert.equal(await evaluate(`${prompt}`), '', 'no prompt after the reload');
+        assert.deepEqual(errors, [], 'no uncaught page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);

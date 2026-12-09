@@ -4,6 +4,7 @@
 // project runs first, those only some run after, marked), a solution-wide table, and a chosen project's reviews with
 // last and next run, an overdue one said in words; Italian and English; axe clean; phone width. Neutral invented data.
 // F-166-T07 (deliberate, owner 2026-12-05): one comparative table replaces the card per project.
+// F-166-T16: the solution-wide table takes the same marks and in-place panel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -13,12 +14,20 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, svgStill, textContrast } from './fixtures/axe.mjs';
 
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
 // with textContrast (F-149-T01).
 const CHART_SVG = 'measured by textContrast against the chart background';
-const AXE = axeRun('nerv-live-index-card', { 'bx-donut-chart svg': CHART_SVG, 'bx-stacked-bar-chart svg': CHART_SVG });
+const AXE = axeRun('nerv-live-index-card', {
+  // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
+  '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  '[data-testid="li-summary-solution"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+
+  'bx-donut-chart svg': CHART_SVG,
+  'bx-stacked-bar-chart svg': CHART_SVG,
+  'bx-sunburst-chart svg': CHART_SVG,
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -31,11 +40,21 @@ for (const [language, words] of /** @type {const} */ ([
       open: 'Open steps',
       kind: 'Keep the rules working',
       audit: 'Health check',
+      lastAudit: 'Last audit',
       help: "Whether the project's rules and checks still catch what they should",
       gap: 'Gap review',
       behind: 'behind',
       noBricks: 'none',
       gapHelp: 'What one project lacks that the others have',
+      models: 'Suitable models',
+      notServed: 'not served yet',
+      dec2: /\b2 Dec\b/,
+      dec5: /\b5 Dec\b/,
+      december: /December/,
+      week: 'Week of',
+      hoursLeft: 'Hours left by project, area and record',
+      solutionWord: 'Solution',
+      back: 'Back:',
     },
   ],
   [
@@ -46,11 +65,21 @@ for (const [language, words] of /** @type {const} */ ([
       open: 'Passi aperti',
       kind: 'Regole in ordine',
       audit: 'Controllo generale',
+      lastAudit: 'Ultimo audit',
       help: 'Se regole e controlli del progetto colgono ancora ciò che devono',
       gap: 'Revisione delle lacune',
       behind: 'indietro',
       noBricks: 'nessuna',
       gapHelp: 'Cosa manca a un progetto che gli altri hanno',
+      models: 'Modelli adatti',
+      notServed: 'non ancora fornito',
+      dec2: /\b2 dic\b/,
+      dec5: /\b5 dic\b/,
+      december: /dicembre/,
+      week: 'Settimana del',
+      hoursLeft: 'Ore rimaste per progetto, area e scheda',
+      solutionWord: 'Soluzione',
+      back: 'Indietro:',
     },
   ],
 ])) {
@@ -90,6 +119,12 @@ for (const [language, words] of /** @type {const} */ ([
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+      // F-149-T06: merged PRs per week from work_stats.
+      liveIndexMerged: () => ({
+        state: 'ready',
+        weeks: ['2026-11-23', '2026-11-30'],
+        repos: [{ repo: 'alpha', values: [2, 3] }],
+      }),
       liveIndexRunway: () => ({
         state: 'ready',
         runway: [{ repo: 'alpha', agentHours: 3.5, atLeast: true, unestimated: [], blocks: [], unblockOwnerHours: 1 }],
@@ -145,7 +180,10 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
         const table = `document.querySelector('[data-testid="li-summary-projects"]')`;
         await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
-        const heads = await evaluate(`[...${table}.querySelectorAll('th')].map((h) => h.textContent.trim())`);
+        // The visible label of each header (its hint is read on hover, focus and by screen readers).
+        const heads = await evaluate(
+          `[...${table}.querySelectorAll('th')].map((h) => [...h.querySelectorAll('button, .hint-head')].map((b) => b.textContent.trim()).join('') || h.textContent.trim())`,
+        );
         assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
         const shared = heads.indexOf(words.audit);
         const some = heads.findIndex((h) => h.endsWith('*'));
@@ -153,8 +191,42 @@ for (const [language, words] of /** @type {const} */ ([
         const row = (repo) =>
           `[...${table}.querySelectorAll('tbody tr')].find((r) => r.textContent.includes(${JSON.stringify(repo)}))`;
         const alpha = await evaluate(`${row('Alpha')}.textContent.replace(/\\s+/g, ' ')`);
-        for (const part of ['🅰️ Alpha', '3.5 h', '11.1.0', '2026-12-02', words.overdue])
+        for (const part of ['Alpha', '3.5 h', '11.1.0', words.overdue])
           assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        // F-166-T14 (owner 2026-12-05, "too dense"): the project is its icon, named on hover and for screen readers;
+        // each procedure a mark (✓ • ✗ ?) with its word for screen readers; Last audit and Health check are one column;
+        // every header explains itself on hover and focus; a legend says what the marks mean.
+        assert.equal(
+          await evaluate(`${row('Alpha')}.querySelector('td [title]')?.getAttribute('title')`),
+          'Alpha',
+          'the project icon is named on hover',
+        );
+        assert.equal(
+          heads.filter((h) => h === words.audit || h === words.lastAudit).length,
+          1,
+          `one audit column: ${heads}`,
+        );
+        const marks = await evaluate(
+          `[...${row('Alpha')}.querySelectorAll('button[data-state]')].map((b) => b.dataset.state)`,
+        );
+        assert.ok(
+          marks.includes('overdue') && marks.every((m) => ['fine', 'due', 'overdue', 'unknown'].includes(m)),
+          `marks: ${marks}`,
+        );
+        assert.equal(
+          await evaluate(`[...${table}.querySelectorAll('th')].filter((h) => !h.querySelector('[title]')).length`),
+          0,
+          'every header has a hint',
+        );
+        assert.ok(
+          (await evaluate(`document.querySelector('[data-testid="li-summary-legend"]')?.textContent ?? ''`)).includes(
+            '✓',
+          ),
+          'a legend line',
+        );
+        // F-166-T15 (owner 2026-12-05, "format dates (everywhere)"): days read as NERV writes them, never ISO
+        assert.match(alpha, words.dec2, `the last audit as a day: ${alpha}`);
+        assert.doesNotMatch(alpha, /\d{4}-\d{2}-\d{2}/, `no ISO date: ${alpha}`);
         assert.match(await evaluate(`${row('Beta')}.textContent`), /–/, 'a procedure a project does not run reads –');
         // F-166-T11: the Bricks version beside the harness version, marked when behind the newest release
         assert.ok(heads.includes('Bricks'), `a Bricks column: ${heads}`);
@@ -163,8 +235,25 @@ for (const [language, words] of /** @type {const} */ ([
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
-        assert.ok(solution.includes(words.gap) && solution.includes('2026-12-05'), solution);
-        assert.ok(solution.includes(words.gapHelp), `the solution table says what each check looks for: ${solution}`);
+        assert.ok(solution.includes(words.gap), solution);
+        assert.doesNotMatch(solution, /\d{4}-\d{2}-\d{2}/, `no ISO date: ${solution}`);
+        // F-166-T16 (deliberate, owner 2026-12-05 summary-v2): the solution-wide checks take the Projects table's marks
+        // and panel; what each looks for moves into its panel, and a check not served yet reads ? with its words.
+        const sol = `document.querySelector('[data-testid="li-summary-solution"]')`;
+        const solMark = (kind) =>
+          `[...${sol}.querySelectorAll('tbody tr')].find((r) => r.textContent.includes(${JSON.stringify(kind)}))?.querySelector('button[data-state]')`;
+        assert.equal(await evaluate(`${solMark(words.gap)}?.dataset.state`), 'due', 'the gap review is due');
+        assert.match(await evaluate(`${solMark(words.gap)}.title`), words.dec5, 'its last run on hover');
+        assert.deepEqual(
+          await evaluate(`[${solMark(words.models)}?.dataset.state, ${solMark(words.models)}?.title]`),
+          ['unknown', words.notServed],
+          'a check not served yet reads ? with "not served yet" on hover',
+        );
+        assert.equal(
+          await evaluate(`[...${sol}.querySelectorAll('th')].filter((h) => !h.querySelector('[title]')).length`),
+          0,
+          'every solution header has a hint',
+        );
         // F-166-T13: no Charts tab; the Summary shows the charts after the two tables
         assert.equal(
           await evaluate(`!!document.querySelector('[data-testid="li-tab-charts"]')`),
@@ -182,13 +271,141 @@ for (const [language, words] of /** @type {const} */ ([
           true,
           'the charts follow the solution-wide table',
         );
-        // choosing a project opens its reviews below the tables
-        await evaluate(`${row('Alpha')}.querySelector('button').click()`);
+        // F-149-T05 (owner 2026-12-04: "can use just the proj icon so dont need to rotate (proper proj name on hover)"):
+        // the steps chart draws a project's icon unrotated under its column, its name on hover; a project without an
+        // icon keeps its name; the table keeps the names.
+        const steps = `document.querySelector('[data-testid="li-charts"] > bx-stacked-bar-chart')`;
+        await until(`!!${steps}?.querySelector('svg')`, 10000);
+        assert.deepEqual(
+          await evaluate(
+            `[...${steps}.querySelectorAll('svg text.icon')].map((t) => [t.firstChild.textContent.trim(), t.querySelector('title')?.textContent, t.getAttribute('transform')])`,
+          ),
+          [['🅰️', 'Alpha', null]],
+        );
+        assert.ok(
+          (
+            await evaluate(`[...${steps}.querySelectorAll('svg text:not(.icon)')].map((t) => t.textContent).join(' ')`)
+          ).includes('Beta'),
+          'a project with no icon keeps its name',
+        );
+        assert.match(
+          await evaluate(`${steps}.querySelector('table').textContent`),
+          /Alpha[\s\S]*Beta|Beta[\s\S]*Alpha/,
+        );
+        // F-149-T06: merged PRs per week, a bricks chart with its data table; the old "not served yet" note is gone.
+        const prs = `document.querySelector('[data-testid="li-charts"] [data-testid="li-chart-prs"]')`;
+        await until(`!!${prs}?.querySelector('svg')`, 10000);
+        const prRows = await evaluate(
+          `[...${prs}.querySelectorAll('table tbody tr')].map(r => [...r.children].map(c => c.textContent.trim()).join('|'))`,
+        );
+        assert.ok(
+          prRows.some((r) => r.startsWith(`${words.week} 23`) && r.endsWith('|2')),
+          prRows.join(' / '),
+        );
+        assert.ok(
+          prRows.some((r) => r.startsWith(`${words.week} 30`) && r.endsWith('|3')),
+          prRows.join(' / '),
+        );
+        assert.ok((await evaluate(`${prs}.textContent`)).includes('Alpha'), 'each project by its name');
+        // F-149-T04: hours left as a sunburst, solution → project → area → record, with its data table; a click
+        // zooms into a project and the centre goes back; axe and SVG text contrast in dark and light.
+        const sun = `document.querySelector('[data-testid="li-charts"] bx-sunburst-chart')`;
+        await until(`!!${sun}?.querySelector('svg')`, 10000);
+        assert.ok((await evaluate(`${sun}.textContent`)).includes(words.hoursLeft), 'the sunburst is named');
+        assert.equal(await evaluate(`${sun}.querySelector('.centre-label').textContent.trim()`), words.solutionWord);
+        const sunTable = await evaluate(
+          `[...${sun}.querySelectorAll('table tbody tr')].map(r => [...r.children].map(c => c.textContent.trim()).join('|')).join(' / ')`,
+        );
+        assert.match(sunTable, /Alpha/, `the table lists the project: ${sunTable}`);
+        assert.match(sunTable, /F-001/, `and its record: ${sunTable}`);
+        assert.doesNotMatch(sunTable, /Beta/, 'a project with nothing left is not drawn');
+        await evaluate(
+          `[...${sun}.querySelectorAll('g.datum')].find(g => g.getAttribute('aria-label').startsWith('Alpha')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
+        );
+        await until(`${sun}.querySelector('.centre-label')?.textContent.trim() === 'Alpha'`, 5000);
+        assert.ok(
+          (await evaluate(`${sun}.querySelector('g.centre').getAttribute('aria-label')`)).startsWith(words.back),
+          'zoomed in, the centre names the way back',
+        );
+        await evaluate(`${sun}.querySelector('g.centre').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+        await until(
+          `${sun}.querySelector('.centre-label')?.textContent.trim() === ${JSON.stringify(words.solutionWord)}`,
+          5000,
+        );
+        // Metric (Steps/Hours) and Breakdown (Status/Type of job/Areas) switches update the charts cleanly.
+        await evaluate(`document.querySelector('[data-testid="li-metric-hours"]').click()`);
+        await until(
+          `document.querySelector('[data-testid="li-metric-hours"]').getAttribute('aria-pressed') === 'true'`,
+          5000,
+        );
+        await evaluate(`document.querySelector('[data-testid="li-breakdown-area"]').click()`);
+        await until(
+          `document.querySelector('[data-testid="li-breakdown-area"]').getAttribute('aria-pressed') === 'true'`,
+          5000,
+        );
+        await evaluate(`document.querySelector('[data-testid="li-breakdown-category"]').click()`);
+        await until(
+          `document.querySelector('[data-testid="li-breakdown-category"]').getAttribute('aria-pressed') === 'true'`,
+          5000,
+        );
+        await evaluate(`document.querySelector('[data-testid="li-metric-steps"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="li-breakdown-status"]').click()`);
+        await evaluate(AXE_SOURCE);
+        const pick = (index, value) =>
+          evaluate(
+            `(() => { const s = document.querySelectorAll('nerv-dashboard select')[${index}]; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`,
+          );
+        for (const theme of ['eva', 'simple']) {
+          for (const mode of ['light', 'dark']) {
+            await pick(1, theme);
+            await pick(2, mode);
+            await new Promise((done) => setTimeout(done, 150));
+            assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe on the Summary charts · ${theme} ${mode}`);
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="li-charts"]')),
+              [],
+              `chart text contrast · ${theme} ${mode}`,
+            );
+            // Colours ease after a theme switch: measured once they settle (up to 2 s).
+            await until(`${textContrast('[data-testid="li-summary-projects"]')}.length === 0`, 2000).catch(() => {});
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="li-summary-projects"]')),
+              [],
+              `project table contrast, marks included · ${theme} ${mode}`,
+            );
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="li-summary-solution"]')),
+              [],
+              `solution table contrast, marks included · ${theme} ${mode}`,
+            );
+          }
+        }
+        // F-166-T14: a mark opens the project's reviews in a panel in place under its row; Escape closes it and focus
+        // returns to the mark. No list below the tables any more.
+        assert.equal(await evaluate(`!!${card('alpha')}`), false, 'nothing below the table until a mark is opened');
+        await evaluate(`${row('Alpha')}.querySelector('button[data-state]').click()`);
         await until(`!!${card('alpha')}`, 10000);
+        assert.equal(
+          await evaluate(`${card('alpha')}.closest('tr')?.previousElementSibling === ${row('Alpha')}`),
+          true,
+          'the panel opens in place under its row',
+        );
         const reviews = await evaluate(`${card('alpha')}.textContent`);
         assert.ok(
           reviews.includes(words.kind) && reviews.includes(words.help),
           `name and what it looks for: ${reviews}`,
+        );
+        assert.doesNotMatch(
+          await evaluate(
+            `[...${card('alpha')}.querySelectorAll('[aria-hidden="true"]')].map((e) => e.textContent).join(' ')`,
+          ),
+          /\d{4}-\d{2}-\d{2}/,
+          'the reviews show no ISO date',
+        );
+        assert.match(
+          await evaluate(`${card('alpha')}.querySelector('time')?.getAttribute('title') ?? ''`),
+          words.december,
+          'the full date on hover',
         );
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
@@ -197,6 +414,43 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
+        // Escape closes the panel and focus returns to the mark that opened it.
+        await evaluate(
+          `${card('alpha')}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+        );
+        await until(`!${card('alpha')}`, 5000);
+        assert.equal(
+          await evaluate(`document.activeElement?.hasAttribute('data-state')`),
+          true,
+          'focus back on the mark',
+        );
+        // F-166-T16: a solution-wide mark opens the same panel in place: what the check looks for, its last run and
+        // result; Escape closes it and focus returns to the mark.
+        const check = `document.querySelector('[data-testid="li-summary-check"][data-kind="gap-review"]')`;
+        await evaluate(`${solMark(words.gap)}.click()`);
+        await until(`!!${check}`, 10000);
+        assert.equal(
+          await evaluate(
+            `${check}.closest('tr')?.previousElementSibling?.textContent.includes(${JSON.stringify(words.gap)})`,
+          ),
+          true,
+          'the panel opens in place under its row',
+        );
+        const said = await evaluate(`${check}.textContent.replace(/\\s+/g, ' ')`);
+        assert.ok(said.includes(words.gapHelp) && said.includes('2'), said);
+        assert.match(
+          await evaluate(`${check}.querySelector('time [aria-hidden="true"]')?.textContent ?? ''`),
+          words.dec5,
+        );
+        assert.match(await evaluate(`${check}.querySelector('time')?.getAttribute('title') ?? ''`), words.december);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the solution panel open');
+        await evaluate(`${check}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+        await until(`!${check}`, 5000);
+        assert.equal(
+          await evaluate(`document.activeElement === ${solMark(words.gap)}`),
+          true,
+          'focus back on the mark',
+        );
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,

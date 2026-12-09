@@ -4,10 +4,11 @@
   "parent": "B-225",
   "title": "The focused search box no longer covers its scope chips",
   "goal": "The chips stay readable and clickable while typing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"when i select search, it overlaps chips\"",
-    "With the search box focused (its focus ring and any popover), the scope chips below or beside it stay fully visible and clickable; a failing browser test committed first (the chips' boxes do not intersect the focused box and elementFromPoint on each chip returns the chip); Italian and English; axe clean"
+    "With the search box focused (its focus ring and any popover), the scope chips below or beside it stay fully visible and clickable; a failing browser test committed first (the chips' boxes do not intersect the focused box and elementFromPoint on each chip returns the chip); Italian and English; axe clean",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/**",

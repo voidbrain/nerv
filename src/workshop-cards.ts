@@ -1,4 +1,6 @@
-import type { WorkGraphGaps } from './live-index.ts';
+import { isOwnersStep, type WorkGraphGaps } from './live-index.ts';
+import { toVerify } from './step-state.ts';
+export { toVerify };
 /**
  * F-164-T34: how a Workshop card names its repository: the manifest's icon (🚦), else its label, served by the live
  * index (coordinator:F-033-T11, `repos` on the work_graph answer); the label is the name read aloud. F-164-T35: when a
@@ -25,10 +27,20 @@ export function readRepoNames(value: unknown): RepoName[] {
     }));
 }
 
-/** The mark a card shows for a repository (its icon, else its label, else its id) and the name read aloud. */
+/**
+ * The mark a card shows for a repository (its icon, else its label, else its id) and the name read aloud. F-168-T01:
+ * `name` is the project's display name everywhere a project is named (NERV, Coordinator, FPVBuddy): the index's label
+ * for it (coordinator:F-033-T11, from each repository's manifest), an unknown id as given.
+ */
 export function repoMark(repos: readonly RepoName[], id: string): { mark: string; name: string } {
   const r = repos.find((x) => x.id === id);
   return { mark: r?.emoji ?? r?.label ?? id, name: r?.label ?? id };
+}
+
+/** F-168-T01: a ref ("nerv:F-001") with its project's display name ("NERV:F-001"); one with no project as given. */
+export function refName(repos: readonly RepoName[], ref: string): string {
+  const at = ref.indexOf(':');
+  return at < 0 ? ref : `${repoMark(repos, ref.slice(0, at)).name}${ref.slice(at)}`;
 }
 
 /**
@@ -62,11 +74,6 @@ export function slackOf(node: {
   return node.slack === null ? null : { critical: false, hours: node.slack };
 }
 
-/** F-164-T59: implemented and not done: the work is finished and only waits for verification and closing. */
-export function toVerify(node: { state: string; status?: string }): boolean {
-  return node.state !== 'done' && node.status?.toLowerCase() === 'implemented';
-}
-
 /** F-164-T64: a kind of gap the longest chain does not count yet, with what it counts (records or steps). */
 export interface ChainGap {
   kind: 'noSteps' | 'noEstimate' | 'dangling' | 'broken';
@@ -87,10 +94,82 @@ export function chainGaps(gaps: WorkGraphGaps): ChainGap[] {
 /** F-164-T61: where a prerequisite or a dependent stands, for the task panel; unknown when the graph does not hold it. */
 export type DepStatus = 'done' | 'verify' | 'owner' | 'ready' | 'waiting' | 'blocked' | 'unknown';
 
-export function depStatus(node: { state: string; status?: string; ownerKind: string | null } | undefined): DepStatus {
+export function depStatus(
+  node:
+    | {
+        state: string;
+        status?: string;
+        ownerKind?: string | null;
+        category?: string | null;
+        lane?: string | null;
+        agentHours?: number | null;
+        ownerHours?: number | null;
+      }
+    | undefined,
+): DepStatus {
   if (!node) return 'unknown';
   if (node.state === 'done') return 'done';
   if (toVerify(node)) return 'verify';
-  if (node.ownerKind) return 'owner';
+  if (isOwnersStep(node)) return 'owner';
   return node.state === 'available' ? 'ready' : node.state === 'blocked' ? 'blocked' : 'waiting';
+}
+
+/**
+ * F-164-T71: the day the task panel writes beside a step: the day its calendar wait ends while that is after `today`
+ * and the step is open, or the day a finished step closed; null when there is neither.
+ */
+export function depDay(
+  node: { state: string; notBefore?: string | null; closedOn?: string | null } | undefined,
+  today: string,
+): { kind: 'until' | 'closed'; day: string } | null {
+  if (!node) return null;
+  if (node.state === 'done') return node.closedOn ? { kind: 'closed', day: node.closedOn } : null;
+  return node.notBefore && node.notBefore > today ? { kind: 'until', day: node.notBefore } : null;
+}
+
+/** F-164-T40: the theme tokens the areas take in turn (the cards' leading edge and the areas panel's legend). */
+export const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'] as const;
+
+/** Chart tone names matching `@voidbrain/bricks` `ChartTone`, one per project colour token. */
+export type ProjectChartTone = 'orange' | 'blue' | 'violet' | 'danger' | 'info' | 'ok' | 'warn';
+
+/**
+ * Each project's colour token, kept here for every per-project view (treemap, sunburst, merged PRs chart):
+ * NERV keeps orange (`--orange`); the other projects take the remaining palette tokens in turn, in the order
+ * the index lists them, so NERV never shares orange with another project.
+ */
+export const PROJECT_TOKENS: Readonly<Record<string, string>> = { nerv: '--orange' };
+
+const PROJECT_TOKEN_TONE: Readonly<Record<string, ProjectChartTone>> = {
+  '--orange': 'orange',
+  '--blue': 'blue',
+  '--eva01': 'violet',
+  '--danger': 'danger',
+  '--info': 'info',
+  '--ok': 'ok',
+  '--warn': 'warn',
+};
+
+const PROJECT_PALETTE = ['--blue', '--eva01', '--danger', '--info', '--ok', '--warn', '--orange'] as const;
+
+export function projectTokens(repos: readonly { id: string }[]): Map<string, string> {
+  const reserved = new Set(Object.values(PROJECT_TOKENS));
+  const free = PROJECT_PALETTE.filter((t) => !reserved.has(t));
+  let next = 0;
+  return new Map(repos.map((r) => [r.id, PROJECT_TOKENS[r.id] ?? free[next++ % free.length]!]));
+}
+
+/** The Bricks `ChartTone` for each project, derived from `projectTokens` so every chart uses the same colour. */
+export function projectChartTones(repos: readonly { id: string }[]): Map<string, ProjectChartTone> {
+  return new Map([...projectTokens(repos)].map(([id, token]) => [id, PROJECT_TOKEN_TONE[token] ?? 'blue']));
+}
+
+/** F-164-T40: each area's token, in the order the areas first appear in the queue (`order`, node IDs). */
+export function areaTokens(
+  order: readonly string[],
+  nodes: readonly { id: string; areas: readonly string[] }[],
+): Map<string, string> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const seen = [...new Set(order.flatMap((id) => byId.get(id)?.areas ?? []))];
+  return new Map(seen.map((a, i) => [a, AREA_TOKENS[i % AREA_TOKENS.length]!]));
 }

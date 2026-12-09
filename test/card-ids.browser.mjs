@@ -122,7 +122,8 @@ test(
         // the slack ("can wait 10 h") or "critical path".
         assert.equal(
           await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-starts').textContent.trim()`),
-          '· ≥6.5 h before it',
+          // B-236 (deliberate): on a line of its own, so no leading separator.
+          '≥6.5 h before it',
         );
         assert.equal(
           await evaluate(
@@ -154,8 +155,31 @@ test(
           await evaluate(`document.querySelector('[data-testid="wg-starts"]').textContent`),
           /Starts after at least 6\.5 h of unfinished work/,
         );
-        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
+        // F-164-T37: the forecast day it can start (F-170's forecast, weekends counted), in the panel and the tooltip.
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-starts"]').textContent.replace(/\\s+/g, ' ')`),
+          /Forecast start/,
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="wg-starts"] time')?.getAttribute('datetime') ?? ''`),
+          /^\d{4}-\d{2}-\d{2}$/,
+        );
+        assert.match(
+          await evaluate(`${card('gamma-project:F-104-T12')}.getAttribute('title') ?? ''`),
+          /Forecast start \d/,
+        );
+        assert.match(await evaluate(`${card('coordinator:F-035-T03')}.getAttribute('title') ?? ''`), /Can start now/);
         await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the panel open');
+        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
+        // F-164-T37: a Ready step reads "can start now".
+        await evaluate(`${card('coordinator:F-035-T03')}.click()`);
+        await until(`!!document.querySelector('[data-testid="wg-starts"]')`, 10000);
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="wg-starts"]').textContent.trim()`),
+          'Can start now',
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the cards');
 
         // Keyboard focus shows the whole title, as hover does.

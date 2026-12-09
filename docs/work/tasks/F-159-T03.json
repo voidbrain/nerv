@@ -8,7 +8,8 @@
   "acceptance": [
     "Failing tests first: GET /api/modules and PUT /api/modules/NAME; the panel lists rows with on/off, reachable and tools and switches them",
     "Off hides the live index card (its polling stops) and the FPV battery cards; on brings them back",
-    "Plain and Eva voices, Italian and English, no backlog IDs; var(--…) tokens only; axe clean; readable at phone width; a browser join test across config, the tools process, offered tools and the dashboard"
+    "Plain and Eva voices, Italian and English, no backlog IDs; var(--…) tokens only; axe clean; readable at phone width; a browser join test across config, the tools process, offered tools and the dashboard",
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "F-159-T02"

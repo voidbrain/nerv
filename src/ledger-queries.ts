@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Ballot, Verdict } from './policy.ts';
 import { explainSortie, type WhyRecord } from './why.ts';
-import { computeRoleTimingStats, type RoleTimingStats, type SortieTiming } from './timing.ts';
+import { computeRoleTimingStats, type ModelRound, type RoleTimingStats, type SortieTiming } from './timing.ts';
 import { type SortieEvent } from './events.ts';
 import type { ActionDetail, SortieSummary } from './ledger.ts';
 
@@ -115,7 +115,9 @@ export class LedgerQueries {
     return rows.map((r) => this.summarize(r));
   }
   /** One sortie with its actions: tool, arguments, ballot and what became of each. */
-  sortie(id: string): (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[] }) | undefined {
+  sortie(
+    id: string,
+  ): (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | undefined {
     if (typeof id !== 'string' || !id || id.length > 100) throw new Error('Invalid sortie.');
     const row = this.host.db
       .prepare('SELECT id,source,title,trust,status,created,closed FROM sorties WHERE id=?')
@@ -177,12 +179,38 @@ export class LedgerQueries {
       };
     });
     const timings = this.collectTimings(id);
-    return { ...this.summarize(row), detail, ...(timings.length ? { timings } : {}) };
+    const rounds = this.modelRounds(id);
+    return {
+      ...this.summarize(row),
+      detail,
+      ...(timings.length ? { timings } : {}),
+      ...(rounds.length ? { rounds } : {}),
+    };
   }
   seatDisplayName(seat: string): string {
     return seat
       .replace(/^extra:/i, '')
       .replace(/(^|[^\p{L}])(\p{L})/gu, (_, b: string, c: string) => b + c.toUpperCase());
+  }
+  /** F-129-T01: each timed model round of a sortie, in event order. */
+  modelRounds(sortieId: string): ModelRound[] {
+    const rows = this.host.db
+      .prepare(
+        "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('misato.consult','misato.step','misato.reply','misato.asked') ORDER BY sequence",
+      )
+      .all(sortieId) as { kind: string; payload: string }[];
+    return rows.flatMap((r) => {
+      const p = JSON.parse(r.payload) as { durationMs?: unknown; model?: unknown; actionId?: unknown };
+      if (typeof p.durationMs !== 'number') return [];
+      return [
+        {
+          role: r.kind === 'misato.consult' ? 'consultant' : 'misato',
+          ...(typeof p.model === 'string' && p.model ? { model: p.model } : {}),
+          durationMs: p.durationMs,
+          ...(typeof p.actionId === 'string' && p.actionId ? { actionId: p.actionId } : {}),
+        } as ModelRound,
+      ];
+    });
   }
   collectTimings(sortieId: string): SortieTiming[] {
     const rows = this.host.db

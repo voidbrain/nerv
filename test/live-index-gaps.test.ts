@@ -12,7 +12,8 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexGaps } from '../src/runtime-tools.ts';
-import { readGapAnswer } from '../src/workshop-gaps.ts';
+import { gapKey, readGapAnswer } from '../src/workshop-gaps.ts';
+import { gapProject, gapRecordParts, gapRecordRef } from '../src/workshop-gap-view.ts';
 
 const TOOL = {
   name: 'gap_review',
@@ -65,8 +66,9 @@ describe('F-166-T05 gap_review answers are read only in the contract shape', () 
   it('reads each proposal with the repository its proposal names, and refuses malformed answers', () => {
     assert.deepEqual(readGapAnswer({ version: 1, gaps: GAPS, notServed: NOT_SERVED }), {
       gaps: [
-        { ...GAPS[0], owner: 'beta' },
-        { ...GAPS[1], owner: 'gamma' },
+        // F-166-T17 (deliberate, owner 2026-12-05): each proposal carries its key for the owner's Accept or Decline
+        { ...GAPS[0], owner: 'beta', key: gapKey(GAPS[0]) },
+        { ...GAPS[1], owner: 'gamma', key: gapKey(GAPS[1]) },
       ],
       notServed: NOT_SERVED,
     });
@@ -84,6 +86,32 @@ describe('F-166-T05 gap_review answers are read only in the contract shape', () 
       { version: 1, gaps: GAPS, notServed: [7] },
     ])
       assert.throws(() => readGapAnswer(bad), Error);
+  });
+
+  it('resolves project icon/label from where or owner and extracts clickable record IDs', () => {
+    const repos = [
+      { id: 'nerv', emoji: '𖣂', label: 'NERV' },
+      { id: 'bricks', emoji: '🧱', label: 'Bricks' },
+    ];
+    assert.deepEqual(gapProject({ where: 'F-021', owner: 'bricks' }, repos), {
+      id: 'bricks',
+      emoji: '🧱',
+      label: 'Bricks',
+    });
+    assert.deepEqual(gapProject({ where: 'Bricks:F-022', owner: 'bricks' }, repos), {
+      id: 'bricks',
+      emoji: '🧱',
+      label: 'Bricks',
+    });
+    assert.deepEqual(gapRecordParts('add the next step to F-021, or close it', 'bricks'), [
+      { text: 'add the next step to ', ref: null },
+      { text: 'F-021', ref: 'bricks:F-021' },
+      { text: ', or close it', ref: null },
+    ]);
+    assert.equal(
+      gapRecordRef({ where: 'F-021', proposal: 'bricks: add step to F-021', evidence: 'F-021 open' }, 'bricks'),
+      'bricks:F-021',
+    );
   });
 });
 

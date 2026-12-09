@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Each failure is named in the record; a code cause gets a failing-first test",
-    "The next five CI runs pass without reruns"
+    "The next five CI runs pass without reruns",
+    "2026-12-06, kept implemented (verify sweep): live: \"the next five CI runs pass without reruns\" is evidence over time, not one PR"
   ],
   "dependsOn": [],
   "resources": [

@@ -15,6 +15,7 @@ import {
 } from './solution-order-job.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
+import type { GapDecisionStore } from './gap-decisions.ts';
 import { parseAreaEditRequest } from './area-edit.ts';
 import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
@@ -66,6 +67,8 @@ export interface AgencySnapshot {
 export interface ReminderBackend {
   /** F-169-T04: the owner's notes, so a committed note leaves the draft. */
   stepNotes?(): StepNoteStore;
+  /** F-166-T17: the owner's decisions on Gap review proposals. */
+  gapDecisions?(): GapDecisionStore;
   pendingReminders(limit?: number): Reminder[];
   add(title: string, due: string, now?: Date, options?: ReminderInput): Reminder & { existing?: true };
   update(
@@ -137,6 +140,8 @@ export const builtinTools: Tool[] = [
   { name: 'sorties.explain', effect: 'read' },
   { name: 'approvals.list', effect: 'read' },
   { name: 'agency.status', effect: 'read' },
+  // F-171-T04: the agenda of the day; the service reads it from the live index and passes it with the action.
+  { name: 'work.agenda', effect: 'read' },
   // F-113-T02: one subject's full tool docs for the planner; reads the static catalogue only.
   { name: 'tools.read', effect: 'read' },
   // Only the brief and Instrumentality schedules: local, reversible by setting the previous values back.
@@ -281,6 +286,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'sorties.explain': 'agency',
   'approvals.list': 'agency',
   'agency.status': 'agency',
+  'work.agenda': 'agency',
   'tools.read': 'agency',
   'settings.schedule': 'agency',
   'kaji.run': 'agency',
@@ -497,6 +503,13 @@ const rawToolDocs: ToolDoc[] = [
     args: '{"base"?: base id or name}',
   },
   {
+    name: 'work.agenda',
+    effect: 'read',
+    about:
+      "Reads the owner's agenda of the day across the projects: the owner's to-dos (owner steps whose turn it is, with hours and the text to paste), what landed today (steps closed or implemented, PRs merged per project), what is in progress (running coding jobs, steps with an open PR) and the next step of each project. Name a project by its label.",
+    args: 'none, {}',
+  },
+  {
     name: 'tools.read',
     effect: 'read',
     about: "Returns the full docs (arguments and results) of one subject's tools, so you can call them correctly.",
@@ -653,8 +666,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'solution.new_record_pr',
     effect: 'write-external',
     about:
-      'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere, behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record ID; never merges.',
-    args: '{"repo": string, "title": string}',
+      'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere or from a Gap review proposal the owner accepted, behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record ID; never merges.',
+    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}}',
   },
   {
     name: 'coding.start_job',
@@ -717,6 +730,10 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
   'sorties.explain': { kind: 'object', required: {} },
   'approvals.list': { kind: 'object', required: { approvals: 'array', questions: 'array' } },
   'agency.status': { kind: 'object', required: { health: 'object' } },
+  'work.agenda': {
+    kind: 'object',
+    required: { day: 'string', todo: 'array', done: 'array', running: 'array', inReview: 'array', next: 'array' },
+  },
   'tools.read': { kind: 'object', required: { subject: 'string', tools: 'array' } },
   'lists.show': { kind: 'object', required: {} },
   'gmail.search': { kind: 'object', required: { tainted: 'boolean', query: 'string', messages: 'array' } },
@@ -899,6 +916,8 @@ export interface ExecuteContext {
   sortieId?: string;
   tainted?: boolean;
   agency?: AgencySnapshot;
+  /** F-171-T04: the agenda the service read for work.agenda (GET /api/agenda's answer). */
+  agenda?: unknown;
   ownerApproved?: boolean;
 }
 export function hasExecutor(tool: string): boolean {
@@ -1014,6 +1033,10 @@ function executeRaw(
           ...(d.returns ? { returns: d.returns } : {}),
         })),
       };
+    }
+    case 'work.agenda': {
+      only(args, []);
+      return agendaResult(context.agenda);
     }
     case 'agency.status': {
       only(args, ['base']);
@@ -1552,12 +1575,13 @@ function executeRaw(
       }
       return out;
     }
-    case 'solution.new_record_pr':
-      return openNewRecordPr({
-        checkout: solutionCheckout(backend),
-        ...parseNewRecordRequest(args),
-        opener: backend.codingPrOpener,
-      });
+    case 'solution.new_record_pr': {
+      const request = parseNewRecordRequest(args);
+      const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
+      // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
+      if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
+      return out;
+    }
     case 'coding.stop_job': {
       only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
@@ -1684,4 +1708,25 @@ function executeRaw(
     default:
       throw new Error('No executor for this tool.');
   }
+}
+
+/** F-171-T04: the agenda for Misato, its projects by label; why not, when the service could not read it. */
+function agendaResult(view: unknown): unknown {
+  const v = view as
+    | { state: 'ready'; agenda: Record<string, unknown>; repos?: { id: string; label: string }[]; commands?: string[] }
+    | { state: string; reason?: string; commands?: string[] }
+    | undefined;
+  if (!v || typeof v !== 'object') throw new Error('The agenda is not available here.');
+  if (v.state !== 'ready' || !('agenda' in v))
+    throw new Error(
+      `The agenda cannot be read now: ${('reason' in v && v.reason) || v.commands?.join(', ') || v.state}`.slice(
+        0,
+        300,
+      ),
+    );
+  return {
+    ...v.agenda,
+    projects: (v.repos ?? []).map((r) => ({ id: r.id, label: r.label })),
+    ...(v.commands?.length ? { toEnable: v.commands } : {}),
+  };
 }

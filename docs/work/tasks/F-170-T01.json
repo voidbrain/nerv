@@ -4,13 +4,15 @@
   "parent": "F-170",
   "title": "Design: forecast model, speed, owner sessions, baseline",
   "goal": "A forecast the owner can trust and adjust",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners",
     "docs/decisions/forecast.md: inputs (queue order, estimates, dependencies, number of queues, speed per queue from measured history in coordinator work_stats and records' actual hours), owner check sessions (when the owner is available, how owner steps are batched into a session), what a baseline is and when it is saved, uncertainty shown as a range",
     "Owner 2026-12-03 (\"record all, dont move. not urgent\"): forecast settings: agents in parallel (default 1–2, economy mode), a speed multiplier per agent or queue (measured by default, owner override), night slots on or off; dependencies, owner checks and the landing queue still bound the gain",
     "Owner 2026-12-03 (weekly limit at 27% after 23% of the week; \"we can switch agents, antigravity resets in 4d 16h\", \"we can upgrade plan for a while\", \"we can use local\"): capacity per provider (Claude, Antigravity, other subscriptions, local models): each with its allowance (% used, reset time, from the usage snapshots of harness F-048 or typed by the owner), its measured % per agent-hour (planning and building apart) and its speed; local models have no allowance but their own speed; the forecast assigns queued work to providers within their allowance, and marks when one runs out before its reset",
-    "Provider allowances come from the same source as the usage bar (F-170-T06): each provider's own windows (weekly, monthly, 5-hour, credits)"
+    "Provider allowances come from the same source as the usage bar (F-170-T06): each provider's own windows (weekly, monthly, 5-hour, credits)",
+    "2026-12-06, implemented: docs/decisions/forecast.md lists the inputs (all already served), three model options (A serial, B queues × providers list scheduling, C Monte Carlo) and recommends B with a range from the calibration spread; owner check sessions, the baseline (saved when a plan is approved, in SQLite), the settings and the honesty rules; three plain questions for the owner, recorded as F-170-T08, which F-170-T02 now waits on",
+    "2026-12-06, closed (batch closing sweep): the acceptance is automated and #1199 merged on green CI; main CI run 47675451731 green; the decision note is the deliverable; the owner questions are F-170-T08"
   ],
   "dependsOn": [
     "F-170-T06"
@@ -38,12 +40,14 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, settings. Re-estimated 2026-12-03: +0.5 h, capacity per provider.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, settings. Re-estimated 2026-12-03: +0.5 h, capacity per provider. Closed 2026-12-06.",
     "reviewed": "2026-12-03",
-    "agentHours": 2.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
-    "estimateAgentHours": 2.5
+    "estimateAgentHours": 2.5,
+    "actualAgentHours": 0.5,
+    "actualSource": "stated"
   },
   "prs": [
     {

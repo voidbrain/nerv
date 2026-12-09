@@ -217,6 +217,15 @@ export const methodSchemas = {
     properties: { itemId: { type: 'string', minLength: 1, maxLength: 80 } },
     additionalProperties: false,
   },
+  'lists.setDone': {
+    type: 'object',
+    required: ['itemId'],
+    properties: {
+      itemId: { type: 'string', minLength: 1, maxLength: 80 },
+      done: { type: 'boolean' },
+    },
+    additionalProperties: false,
+  },
   'reminders.add': {
     type: 'object',
     required: ['title', 'due'],
@@ -456,6 +465,8 @@ export const methodSchemas = {
       tool: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$' },
       args: { type: 'object', maxProperties: 50 },
       fingerprint: { type: 'string', pattern: '^[0-9a-f]{16}$' },
+      effect: { type: 'string', minLength: 1, maxLength: 32 },
+      eva: { type: 'string', enum: ['00', '01', '02', '03'] },
     },
     additionalProperties: false,
   },
@@ -581,6 +592,7 @@ export const methodSchemas = {
       status: { enum: ['done', 'failed'] },
       reply: { type: 'string', minLength: 1, maxLength: 4000 },
       durationMs: { type: 'number', minimum: 0 },
+      model: { type: 'string', minLength: 1, maxLength: 200 },
     },
     additionalProperties: false,
   },
@@ -1023,6 +1035,7 @@ export const methodSchemas = {
         },
       },
       agency: { type: 'object' },
+      agenda: { type: 'object' },
     },
     additionalProperties: false,
   },
@@ -1064,6 +1077,7 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'models.reload': empty,
+  'model.warm': empty,
   'inbox.page': {
     type: 'object',
     properties: {

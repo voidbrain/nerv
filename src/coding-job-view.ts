@@ -154,15 +154,24 @@ function inline(escaped: string): string {
 /**
  * A small Markdown subset rendered to HTML. Every input character is escaped first, so raw HTML, scripts and event
  * handlers stay text; a link keeps its target only when it is http(s), mailto, an anchor or a relative path.
+ * B-237: pipe tables render as tables, a `<br />` as a line break, and a `<details>` section as its summary and text.
  */
 export function renderMarkdown(source: string): string {
   const out: string[] = [];
   const src = source.replace(/\r\n?/g, '\n').split('\n');
   let para: string[] = [];
   let list: string[] = [];
+  const text = (s: string) => inline(escapeHtml(s)).replace(/&lt;br\s*\/?&gt;/g, '<br>');
+  const cells = (row: string) =>
+    row
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => text(c.trim()));
   const flush = () => {
-    if (para.length) out.push(`<p>${inline(escapeHtml(para.join(' ')))}</p>`);
-    if (list.length) out.push(`<ul>${list.map((l) => `<li>${inline(escapeHtml(l))}</li>`).join('')}</ul>`);
+    if (para.length) out.push(`<p>${text(para.join(' '))}</p>`);
+    if (list.length) out.push(`<ul>${list.map((l) => `<li>${text(l)}</li>`).join('')}</ul>`);
     para = [];
     list = [];
   };
@@ -175,11 +184,38 @@ export function renderMarkdown(source: string): string {
       out.push(`<pre><code>${escapeHtml(code.join('\n'))}</code></pre>`);
       continue;
     }
+    if (/^\s*<\/?details>\s*$/.test(line)) {
+      flush();
+      continue;
+    }
+    const summary = /^\s*<summary>(.*)<\/summary>\s*$/.exec(line);
+    if (summary) {
+      flush();
+      out.push(`<p><strong>${text(summary[1])}</strong></p>`);
+      continue;
+    }
+    if (line.trim().startsWith('|') && /^\s*\|?\s*:?-{3,}/.test(src[i + 1] ?? '')) {
+      flush();
+      const head = cells(line);
+      const body: string[] = [];
+      for (i += 2; i < src.length && src[i].trim().startsWith('|'); i++)
+        body.push(
+          `<tr>${cells(src[i])
+            .map((c) => `<td>${c}</td>`)
+            .join('')}</tr>`,
+        );
+      i--;
+      const thead = head.some((c) => c.trim())
+        ? `<thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead>`
+        : '';
+      out.push(`<table>${thead}<tbody>${body.join('')}</tbody></table>`);
+      continue;
+    }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
     const item = /^\s*[-*]\s+(.*)$/.exec(line);
     if (heading) {
       flush();
-      out.push(`<h${heading[1].length}>${inline(escapeHtml(heading[2]))}</h${heading[1].length}>`);
+      out.push(`<h${heading[1].length}>${text(heading[2])}</h${heading[1].length}>`);
     } else if (item) {
       if (para.length) flush();
       list.push(item[1]);

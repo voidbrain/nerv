@@ -1,3 +1,4 @@
+// @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -39,13 +40,18 @@ test(
           );
         });
     });
-    await new Promise((done) => model.listen(0, '127.0.0.1', done));
+    await new Promise((done) => model.listen(0, '127.0.0.1', () => done(undefined)));
     const home = mkdtempSync(join(tmpdir(), 'nerv-evaluation-')),
       token = 'e'.repeat(32);
     writeFileSync(
       join(home, 'config.json'),
       JSON.stringify({
-        models: { local: { model: 'fixture-model', baseUrl: `http://127.0.0.1:${model.address().port}/v1` } },
+        models: {
+          local: {
+            model: 'fixture-model',
+            baseUrl: `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (model.address()).port}/v1`,
+          },
+        },
       }),
     );
     writeFileSync(join(home, 'scrolls.json'), JSON.stringify({ blue: ['reminders.add'] }));
@@ -61,7 +67,7 @@ test(
           stage: 'prototype',
           parent: 'generic',
         }),
-      [],
+      /** @type {import('../src/pilots.ts').Pilot[]} */ ([]),
     );
     const runtime = new Runtime(join(home, 'db'), undefined, home);
     let server;
@@ -69,6 +75,7 @@ test(
       await runtime.ready();
       runtime.setPilots(() => fixturePilots);
       runtime.startResumer(100);
+      /** @type {import('../src/update-policy.ts').AutoUpdatePolicy} */
       let browserPolicy = { enabled: false, channels: [], targets: [] };
       server = makeServer(runtime, token, {
         webRoot: resolve('dist/web/browser'),
@@ -78,8 +85,8 @@ test(
           return p;
         },
       });
-      await new Promise((done) => server.listen(0, '127.0.0.1', done));
-      const origin = `http://127.0.0.1:${server.address().port}`;
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const code = await (
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
       ).json();
@@ -125,7 +132,8 @@ test(
           'tools panel accessibility',
         );
         // F-049-T09: EVA panel shows live instances per class, per machine, empty classes say so, and passes axe.
-        let releaseEva;
+        /** @type {(value?: unknown) => void} */
+        let releaseEva = () => {};
         const heldEva = runtime.evaPool.run(
           { jobId: 'eva-browser-job', evaClass: 'eva-01', pilot: 'mail-brief', sortieId: 'S-TEST' },
           () => new Promise((r) => (releaseEva = r)),
@@ -177,6 +185,11 @@ test(
           const ap = document.querySelector('#set-apply-hour');
           ch.value = '21'; ch.dispatchEvent(new Event('input', { bubbles: true }));
           ap.value = '4'; ap.dispatchEvent(new Event('input', { bubbles: true }));
+          // F-110-T04: the time zone and the Telegram freshness window save with the same Apply.
+          const tz = document.querySelector('#set-time-zone');
+          const fresh = document.querySelector('#set-channel-fresh');
+          tz.value = 'Asia/Tokyo'; tz.dispatchEvent(new Event('input', { bubbles: true }));
+          fresh.value = '120'; fresh.dispatchEvent(new Event('input', { bubbles: true }));
           document.querySelector('#btn-save-settings').click();
         }`);
         await until(`document.querySelector('#settings-status')?.textContent.includes('Settings saved.')`);
@@ -185,10 +198,30 @@ test(
         ).json();
         assert.equal(savedPolicy.policy.schedule.checkHour, 21);
         assert.equal(savedPolicy.policy.schedule.applyHour, 4);
+        const savedSchedule = await (
+          await fetch(origin + '/api/settings/schedule', { headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        assert.equal(savedSchedule.timeZone, 'Asia/Tokyo');
+        assert.equal(savedSchedule.channelFreshSeconds, 120);
+        assert.equal(runtime.channelFreshMs(), 120_000, 'the running service reads the saved window');
         assert.deepEqual(
           await evaluate(axeRun('#p-settings')),
           { violations: [], undecided: [] },
           'settings panel accessibility',
+        );
+        // B-279: the old Health panel's link to the new section keeps AA contrast on the Eva header.
+        await until(`!!document.querySelector('#health-moved')`);
+        assert.deepEqual(
+          await evaluate(axeRun('#p-health .hdr')),
+          { violations: [], undecided: [] },
+          'health panel header accessibility',
+        );
+        // F-130-T08: the old Comms panel links to the chat on /full, with AA contrast on its header too.
+        await until(`!!document.querySelector('#comms-moved')`);
+        assert.deepEqual(
+          await evaluate(axeRun('#p-comms .hdr')),
+          { violations: [], undecided: [] },
+          'comms panel header accessibility',
         );
         plans.push(
           '{"action":{"tool":"reminders.add","args":{"title":"Stretch","due":"2031-01-01T09:00:00Z"}}}',
@@ -283,8 +316,8 @@ test(
       language: 'en',
       timeZone: 'Europe/Rome',
     });
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const admin = { authorization: 'Bearer ' + token };
     const mint = async () =>
       (await (await fetch(origin + '/api/device/codes', { method: 'POST', headers: admin })).json()).code;
@@ -410,8 +443,8 @@ test(
       language: 'en',
       timeZone: 'Europe/Rome',
     });
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const admin = { authorization: 'Bearer ' + token };
     const mint = async () =>
       (await (await fetch(origin + '/api/device/codes', { method: 'POST', headers: admin })).json()).code;
@@ -496,8 +529,8 @@ test(
     });
     const seen = [];
     server.on('request', (req) => seen.push({ url: req.url, referer: req.headers.referer ?? '' }));
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const admin = { authorization: 'Bearer ' + token };
     const mintQr = async () =>
       (
@@ -611,8 +644,8 @@ test(
       qrEncoder,
       phoneBase: async () => 'https://base.tailnet-fixture.ts.net',
     });
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const admin = { authorization: 'Bearer ' + token };
     const banner = `document.querySelector('.banner').textContent`;
     try {
@@ -661,8 +694,8 @@ test(
       language: 'en',
       timeZone: 'Europe/Rome',
     });
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const admin = { authorization: 'Bearer ' + token };
     const mint = async () =>
       (await (await fetch(origin + '/api/device/codes', { method: 'POST', headers: admin })).json()).code;

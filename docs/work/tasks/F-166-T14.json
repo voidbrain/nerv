@@ -4,13 +4,15 @@
   "parent": "F-166",
   "title": "Projects table: icons, state marks and a panel in place with dates and actions",
   "goal": "The table reads at a glance and acts where you click",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"too dense. you can use just icons for projects, name on hover. avoid Yo/ur/s\"; \"a green check if ... done and in time, x if due. details on hover (on click?)\"; \"a tooltip on columns to explain?\"; \"i need to click on project on table to go down to repeat part of the info to have next date and view and launch\"",
     "As summary-v2: the project as its icon (name on hover and for screen readers); numbers stay numbers; each procedure cell a mark ✓ fine, • due, ✗ overdue, ? unknown (with its word for screen readers, never colour alone); every header explains on hover and focus what it checks and how often; a legend line; no word broken; fits 1440 px; Last audit and Audit are one column",
     "A click (or Enter) on a mark or a project opens a panel in place under the row: last and next dates (F-166-T15), the result summary, Launch, Open result and the findings with their decisions (F-166-T18); Escape closes it and focus returns. The per-project list below the table is removed with its code and tests",
     "Bricks first for the table and the panel (bx-data-table, bx-disclosure or a Bricks popover; record a bricks step if one is missing); Italian and English; axe; tests committed failing first",
-    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")"
+    "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")",
+    "2026-12-05: bx-data-table holds only text cells (no header hints, icon or mark cells, actions or row panel); recorded as 🧱 Bricks:F-006-T15 (bricks#111), which this step waits on",
+    "2026-12-08, implemented: the Projects table on bx-data-table's cells and row panel. Each project shows as its icon (name on hover and for screen readers); numbers stay numbers. Each procedure is a mark (✓ fine, • due, ✗ overdue, ? unknown; a review never run is due), with its word and date for screen readers. Every header has a hint: what it checks, and for a review how often. A legend line explains the marks. Last audit folds into Health check when a project runs it. A mark opens the project's reviews in place under its row (last and next dates, Launch, Open result, the result mark and effect), with the clicked review highlighted; Escape closes it and focus returns to the mark. The list below the tables is removed with its code (chosen, chosenRow, smChoose). Italian and English. The marks use the workspace tokens (the ✓ was Bricks' light green in dark themes, 2.79:1). Tests: workshop-summary.browser.mjs changed first (icon, marks, one audit column, hints, legend, panel in place, Escape and focus, table contrast in every theme); the Summary tests accept the mark glyphs in axe, measured by textContrast. Not here: a click on the project icon opens the panel (bx-data-table makes only a text first cell a button), recorded as 🧱 Bricks F-006-T16 (bricks#169) and 𖣂 NERV F-166-T23; Bricks B-011 (hints widen the page on a phone) is worked around with ::ng-deep .scroll { position: relative }"
   ],
   "resources": [
     "src/**",
@@ -30,22 +32,27 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 2.5,
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5,
     "ownerHours": 0
   },
   "dependsOn": [
-    "F-166-T15"
+    "F-166-T15",
+    "bricks:F-006-T15"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1261
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]

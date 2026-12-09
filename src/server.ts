@@ -18,7 +18,8 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { NativeAuth } from './native-auth.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
-import { resolve, sep, extname } from 'node:path';
+import { join, resolve, sep, extname } from 'node:path';
+import { homedir } from 'node:os';
 import type { StoreApi } from './runtime.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
@@ -43,6 +44,9 @@ import { readConfig } from './config.ts';
 import { COMMAND_CATALOG } from './chat-command.ts';
 import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
+import { applyGapDecisions } from './gap-decisions.ts';
+import { readAllowances, usageView } from './usage-allowance.ts';
+import { readReviewTokens } from './review-tokens.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -118,11 +122,18 @@ export function makeServer(
     phoneBase?: PhoneBase;
     /** Health sampling interval (F-103-T01 default 60 s); tests shorten it. */
     healthSampleIntervalMs?: number;
+    /** F-170-T06: the harness work-usage store whose allowance snapshots feed the header's usage rings. */
+    usageStore?: string;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
   // Read now, when the service starts: the dashboard shows the code running, not what the checkout holds later.
   const build = buildInfo();
+  /** The harness work-usage store: allowance snapshots (F-170-T06) and review jobs' token counts (F-166-T21). */
+  const usageStore = () =>
+    options.usageStore ??
+    process.env.NERV_WORK_USAGE_STORE ??
+    join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
   const loginCodes = new Map<string, number>();
   const codeTtl = options.loginCodeTtlMs ?? LOGIN_CODE_TTL_MS;
   // Login codes are bound to the admin token that minted them: a rotated token ends the pending ones (review of #700).
@@ -576,6 +587,16 @@ export function makeServer(
             Number(url.searchParams.get('limit') ?? 50),
           ),
         );
+      } else if (req.method === 'POST' && path === '/api/tools/regrant') {
+        if (!store.regrantTools) {
+          reply(404, { error: 'Tool regrant unavailable.' });
+          return;
+        }
+        try {
+          reply(200, await store.regrantTools());
+        } catch (e) {
+          reply(400, { error: e instanceof Error ? e.message : 'Could not regrant tools.' });
+        }
       } else if (req.method === 'GET' && path === '/api/modules') {
         // F-159: one switch per MCP server and built-in pack; off keeps grants and data.
         if (url.search) throw new Error('Unknown modules query.');
@@ -643,6 +664,14 @@ export function makeServer(
           return;
         }
         reply(200, await store.liveIndexHealth());
+      } else if (req.method === 'GET' && path === '/api/live-index/merged') {
+        // F-149-T06: the Summary's merged PRs, through the index's work_stats read grant.
+        if (url.search) throw new Error('Unknown merged PRs query.');
+        if (!store.liveIndexMerged) {
+          reply(404, { error: 'Merged PRs unavailable.' });
+          return;
+        }
+        reply(200, await store.liveIndexMerged());
       } else if (req.method === 'GET' && path === '/api/live-index/gaps') {
         // F-166-T05: the Summary tab's Gap review, through the index's gap_review read grant.
         if (url.search) throw new Error('Unknown gaps query.');
@@ -650,7 +679,74 @@ export function makeServer(
           reply(404, { error: 'Gap review unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexGaps());
+        const view = await store.liveIndexGaps();
+        // F-166-T17: as the owner left it: declined proposals gone, accepted ones with their PR.
+        reply(200, store.gapDecisions ? applyGapDecisions(view, store.gapDecisions().list()) : view);
+      } else if (path === '/api/live-index/gap-decisions') {
+        // F-166-T17: Decline hides a Gap review proposal while its evidence is unchanged; Accept goes through
+        // solution.new_record_pr, which keeps the PR.
+        if (url.search) throw new Error('Unknown gap decisions query.');
+        if (!store.gapDecisions) {
+          reply(404, { error: 'Gap decisions unavailable.' });
+          return;
+        }
+        const decisions = store.gapDecisions();
+        if (req.method === 'GET') reply(200, { decisions: decisions.list() });
+        else if (req.method === 'PUT') reply(200, { decision: decisions.decline(await body(req, 4000)) });
+        else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/forecast-settings') {
+        // F-170-T10: queues, hours a day, the night queue and kept sessions, shared by every device.
+        if (url.search) throw new Error('Unknown forecast settings query.');
+        if (!store.forecastSettings) {
+          reply(404, { error: 'Forecast settings unavailable.' });
+          return;
+        }
+        if (req.method === 'GET') reply(200, store.forecastSettings().get());
+        else if (req.method === 'PUT') reply(200, store.forecastSettings().save(await body(req, 200000)));
+        else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/baselines') {
+        // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
+        if (!store.baselines) {
+          reply(404, { error: 'Baselines unavailable.' });
+          return;
+        }
+        const baselines = store.baselines();
+        const id = url.searchParams.get('id');
+        if ([...url.searchParams.keys()].some((k) => k !== 'id')) throw new Error('Unknown baselines query.');
+        if (req.method === 'GET' && id !== null) {
+          if (!/^\d{1,9}$/.test(id)) throw new Error('id names a baseline.');
+          reply(200, { baseline: baselines.get(Number(id)) });
+        } else if (req.method === 'GET') reply(200, { baselines: baselines.list() });
+        else if (req.method === 'POST' && id === null)
+          reply(200, { baseline: baselines.save(await body(req, 400000)) });
+        else reply(405, { error: 'Method not allowed.' });
+      } else if (req.method === 'GET' && path === '/api/usage') {
+        // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
+        if (url.search) throw new Error('Unknown usage query.');
+        let snapshots;
+        try {
+          snapshots = readAllowances(usageStore());
+        } catch {
+          reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
+          return;
+        }
+        reply(200, usageView(snapshots, Date.now()));
+      } else if (req.method === 'GET' && path === '/api/queues') {
+        // F-164-T12: each queue's closed batch and its next step, a preview.
+        if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');
+        if (!store.queuePreview) {
+          reply(404, { error: 'Queues unavailable.' });
+          return;
+        }
+        reply(200, await store.queuePreview(Number(url.searchParams.get('count') ?? 1)));
+      } else if (req.method === 'GET' && path === '/api/agenda') {
+        // F-171-T01: the agenda of the day.
+        if (url.search) throw new Error('Unknown agenda query.');
+        if (!store.agenda) {
+          reply(404, { error: 'Agenda unavailable.' });
+          return;
+        }
+        reply(200, await store.agenda());
       } else if (req.method === 'GET' && path === '/api/live-index/runway') {
         if (!store.liveIndexRunway) {
           reply(404, { error: 'Runway unavailable.' });
@@ -741,6 +837,12 @@ export function makeServer(
           return;
         }
         reply(200, await store.explainStep(await body(req, 2000)));
+      } else if (req.method === 'POST' && path === '/api/live-index/gap-explain') {
+        if (!store.explainGap) {
+          reply(404, { error: 'Explain unavailable.' });
+          return;
+        }
+        reply(200, await store.explainGap(await body(req, 2000)));
       } else if (req.method === 'POST' && path === '/api/live-index/notes/propose') {
         // F-169-T04: checks the notes against each repository's origin; the gated PRs write them.
         if (!store.proposeNotes) {
@@ -793,7 +895,8 @@ export function makeServer(
           return;
         }
         const marks = store.reviewMarks();
-        if (req.method === 'GET') reply(200, { marks: marks.list() });
+        // F-166-T21: with the counted review jobs of the private work-usage store, for the tokens measure.
+        if (req.method === 'GET') reply(200, { marks: marks.list(), tokens: readReviewTokens(usageStore()) });
         else if (req.method === 'PUT') reply(200, { mark: marks.save(await body(req, 4000)) });
         else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/positions/draft') {
@@ -1157,16 +1260,18 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/settings/schedule') {
         reply(
           200,
-          store.scheduleSettings ? await store.scheduleSettings() : { brief: '08:00', timeZone: 'Europe/Rome' },
+          store.scheduleSettings
+            ? await store.scheduleSettings()
+            : { brief: '08:00', timeZone: 'Europe/Rome', channelFreshSeconds: 90 },
         );
       } else if (req.method === 'PUT' && path === '/api/settings/schedule') {
-        if (!store.setBriefSchedule) {
+        if (!store.setScheduleSettings) {
           reply(503, { error: 'Schedule settings unavailable.' });
           return;
         }
         const b = await body(req);
         try {
-          const schedule = await store.setBriefSchedule(b.brief);
+          const schedule = await store.setScheduleSettings(b);
           reply(200, { ok: true, ...schedule });
         } catch (e) {
           reply(400, { error: (e as Error).message });

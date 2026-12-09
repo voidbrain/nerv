@@ -4,12 +4,14 @@
   "parent": "F-164",
   "title": "Edit an area from an Edit button and a dialog",
   "goal": "Area edits are not an always-on form",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner feedback 2026-12-04 in chat, on the live Workshop (\"edit areas as a always on form? so how to i point it t an area to edit? why not a button edit, dialog, delete inside too?\", \"'Move its steps to?' what about that?\")",
     "Each area has an Edit button; its dialog renames it and removes it; removing asks where its open steps go (\"Move its steps to\", the other areas of the same project) and says so in words; the always-on form is removed",
     "The edit still runs the Coordinator area-edit job behind one Orange card (F-164-T27); Italian and English; axe clean; phone width; tests committed failing first",
-    "Owner 2026-12-04 (Bricks first, F-178): the dialog is bx-dialog (F-178-T04)"
+    "Owner 2026-12-04 (Bricks first, F-178): the dialog is bx-dialog (F-178-T04)",
+    "2026-12-05 (queue 1 batch 5): every area in the arranger has an Edit button opening a bx-dialog (rename, remove with \"Move its steps to\" and a sentence saying where the open steps go); the always-on rename and remove form is gone; adding an area keeps its own form. On the phone the dialog explanation is measured with textContrast, which axe cannot place over the page behind the modal.",
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
   ],
   "dependsOn": [
     "F-164-T27"

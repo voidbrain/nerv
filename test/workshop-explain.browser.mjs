@@ -49,7 +49,7 @@ for (const language of ['en', 'it']) {
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
         liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
-        workshopViews: () => ({ showDone: false, expanded: true, hideOthers: false }),
+        workshopViews: () => ({ showDone: false, expanded: true }),
         explainStep: async (input) => {
           asked.push(input);
           return fail

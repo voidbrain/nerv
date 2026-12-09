@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-234-T02",
+  "parent": "B-234",
+  "title": "Filter menus: adopt the Bricks listbox fix, rows never overlap, description on its own line",
+  "goal": "Every filter menu reads cleanly, however long the names",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, with a screenshot of the open Area filter: \"issues on rich ui selects\"",
+    "With the Bricks release carrying bricks:B-006-T01 adopted, in every Workshop filter menu (Project, Lane, Area, Goal) each option shows its name, then its description on the next line; rows grow with wrapped text and never overlap, at desktop and phone width",
+    "Extend test/workshop-filters.browser.mjs: option boxes do not overlap and each description starts below its name (fails on Bricks 0.10.0); remove the test's accepted axe overlap for bricks:B-006-T01; axe clean",
+    "2026-12-06, implemented: @voidbrain/bricks 0.10.0 → 0.11.0 (bricks#117, published 2026-12-06 with bricks:B-006-T01, the listbox fix, and bricks:F-017-T08, work graph lines NERV does not use yet). test/workshop-filters.browser.mjs, committed failing first on 0.10.0: in the Project, Area and Goal menus at 1280 and 390 px option rows never overlap and each description starts under its name (the Project and Goal menus show descriptions; area options carry none), and axe on each open menu runs with nothing accepted (the bricks:B-006-T01 acceptance is gone). The unit tests and every browser test ran on the new version (results in the PR)",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/B-234.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-06 at agent speed: a dependency bump and a test. Not a measurement.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5,
+    "ownerHours": 0
+  },
+  "dependsOn": [
+    "B-234-T01",
+    "bricks:B-006-T01"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

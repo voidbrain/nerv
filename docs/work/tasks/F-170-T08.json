@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-170-T08",
+  "parent": "F-170",
+  "title": "Owner: choose the forecast model, the default session and when a baseline is saved",
+  "goal": "F-170-T02 to T04 build what the owner chose",
+  "status": "closed",
+  "acceptance": [
+    "Found 2026-12-06 (F-170-T01): docs/decisions/forecast.md asks three questions: (1) model B with date ranges, or A (simpler) or C (Monte Carlo)? (2) the default owner session: one 30-minute session each evening, every day? (3) a baseline saved on each committed reorder, or only on Save baseline?",
+    "The owner answers in chat; the agent records the answers in docs/decisions/forecast.md and marks it decided",
+    "2026-12-07, closed: owner answered in chat — (1) B (queues × providers list scheduling with ranges), (2) 30 min evening + weekly batching yes, (3) automatic baseline. Recorded in docs/decisions/forecast.md; F-170-T02 and F-170-T03 unblocked."
+  ],
+  "dependsOn": [
+    "F-170-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-decision"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "Recorded in docs/decisions/forecast.md"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Three questions. Estimated 2026-12-06. Not a measurement. Closed 2026-12-07: owner decided.",
+    "reviewed": "2026-12-07",
+    "ownerHours": 0,
+    "agentHours": 0,
+    "ownerKind": "decision",
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 1212,
+      "note": "owner decision recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "ownerLink": "docs/decisions/forecast.md"
+}

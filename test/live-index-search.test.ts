@@ -97,6 +97,27 @@ describe('F-169-T01 search answers are read only in the contract shape', () => {
       assert.throws(() => readSearchAnswer(bad), Error);
   });
 
+  it('F-169-T11: reads idea hits (coordinator:F-036-T03) with the records they name; refuses a malformed one', () => {
+    const idea = {
+      ref: 'gamma:ideas/solar-glider.md',
+      kind: 'idea',
+      title: 'Invented solar glider',
+      snippet: 'A sailplane that rides on sunlight.',
+      records: ['F-027-T02', 'beta:F-020'],
+      area: null,
+      remainingHours: null,
+      state: null,
+    };
+    assert.deepEqual(readSearchAnswer({ version: 1, hits: [idea], truncated: false, skipped: [] }).hits, [idea]);
+    for (const bad of [
+      { ...idea, ref: 'gamma:ideas/../secrets.md' },
+      { ...idea, ref: 'gamma:F-001' },
+      { ...idea, records: ['not an id'] },
+      { ...idea, records: 'F-027-T02' },
+    ])
+      assert.throws(() => readSearchAnswer({ version: 1, hits: [bad], truncated: false, skipped: [] }), Error);
+  });
+
   it('F-169-T05: reads area hits, and an older index without area, hours or state as unknown', () => {
     const area = {
       ref: 'beta:garden-work',
@@ -120,6 +141,31 @@ describe('F-169-T01 search answers are read only in the contract shape', () => {
   });
 });
 
+describe('F-169-T12 the marks follow the index: word starts and quoted phrases', () => {
+  it('marks a word only where a word of the text starts', () => {
+    assert.deepEqual(searchMarks('Showing the wings', 'wing'), [
+      { text: 'Showing the ', mark: false },
+      { text: 'wing', mark: true },
+      { text: 's', mark: false },
+    ]);
+    assert.deepEqual(searchMarks('showing', 'wing'), [{ text: 'showing', mark: false }]);
+  });
+
+  it('marks a quoted phrase only where its words stand together in order', () => {
+    assert.deepEqual(searchMarks('Paint the shed, then the gate', '"the gate"'), [
+      { text: 'Paint the shed, then ', mark: false },
+      { text: 'the gate', mark: true },
+    ]);
+    assert.deepEqual(searchMarks('gate the', '"the gate"'), [{ text: 'gate the', mark: false }]);
+    // a phrase and a loose word together
+    assert.deepEqual(searchMarks('Paint the shed, then the gate', 'paint "the gate"'), [
+      { text: 'Paint', mark: true },
+      { text: ' the shed, then ', mark: false },
+      { text: 'the gate', mark: true },
+    ]);
+  });
+});
+
 describe('F-169-T05 the query words are marked, and a list of IDs is a list', () => {
   it('marks every word of the query, ignoring case, in order of the text', () => {
     assert.deepEqual(searchMarks('Paint the shed, then the gate', 'shed PAINT'), [
@@ -134,6 +180,10 @@ describe('F-169-T05 the query words are marked, and a list of IDs is a list', ()
       { text: 'a.b (', mark: false },
       { text: 'c', mark: true },
       { text: ')', mark: false },
+    ]);
+    assert.deepEqual(searchMarks('floating from F-033-T30', 'f-033-t30'), [
+      { text: 'floating from ', mark: false },
+      { text: 'F-033-T30', mark: true },
     ]);
     assert.deepEqual(searchMarks('', 'x'), []);
   });
@@ -217,7 +267,8 @@ describe('F-169-T01 the join: the search box reads every repository through sear
       // F-169-T05: scope chips narrow the search; all of a list is the same as none (an older index has no lists)
       CALLS.length = 0;
       assert.equal((await get('q=paint&kinds=records,areas&fields=title')).status, 200);
-      assert.equal((await get('q=paint&kinds=records,steps,areas&fields=id,title,description')).status, 200);
+      // F-169-T11 (deliberate): ideas are a kind too, so all four are the whole list
+      assert.equal((await get('q=paint&kinds=records,steps,areas,ideas&fields=id,title,description')).status, 200);
       assert.deepEqual(CALLS, [{ query: 'paint', kinds: ['records', 'areas'], fields: ['title'] }, { query: 'paint' }]);
       assert.equal((await get('q=paint&kinds=files')).status, 400);
       assert.equal((await get('q=paint&fields=title,title')).status, 400);

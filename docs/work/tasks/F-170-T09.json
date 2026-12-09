@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-170-T09",
+  "parent": "F-170",
+  "title": "Timeline: provider what-if, goal markers, project scope, side column",
+  "goal": "The rest of the forecast timeline after the first version (F-170-T02)",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-170-T02 on 2026-12-07 so the first version could land at once (owner: \"claude should be working to deliver the calendar asap\"); the owner's words for each point are in F-170-T02's acceptance",
+    "The what-if covers switching providers, a temporary plan upgrade (a higher allowance for chosen weeks) and moving work to local models at night, from the usage snapshots behind the header's usage bar; a provider with no snapshot reads 'allowance unknown'",
+    "Goals and milestones as markers (bx-gantt markers) at their forecast landing; each collapsed area shows its forecast end as a marker",
+    "Scope: one project or all projects; the side column folds on its own while the Timeline shows and one click brings it back (docs/decisions/workshop-v2.md)",
+    "Italian and English, axe; the forecast tests cover the provider what-if",
+    "2026-12-08, partly built (stays planned): the goal as a bx-gantt goal marker at its forecast landing (goalLanding in src/forecast.ts). Tests: test/forecast.test.ts (goalLanding, committed failing first) and test/workshop-timeline-goal.browser.mjs (en and it, axe). Not built, an owner question: folding the side column by itself while the Timeline shows moves every toolbar control by the column's width, against F-164-T70 (\"changing the view never moves a control\", test/workshop-toolbar.browser.mjs). Which wins: fold and let the toolbar move, keep the column, or first move the toolbar above both columns as the 2026-12-05 page layout draws it? Scope needs no new code: the Workshop's Project filter (F-164-T62) narrows the graph the Timeline reads, all projects when empty. Waits on 🧱 bricks:F-029-T09 (a folded area's end as a marker; bx-gantt has chart-wide markers only, bricks#177) and on the owner for the provider what-if: the usage snapshots give each provider's allowance as a share used, never hours, so the forecast cannot say where a provider runs out until the owner says how a share converts to agent hours (for example: the agent hours landed in the last 7 days divided by the week's share used)",
+    "Owner 2026-12-08 in chat (\"2 ok\"): the provider what-if converts a share of the allowance to agent hours as the agent hours landed in the last 7 days divided by the week's share used",
+    "Owner 2026-12-08 in chat (\"3a\"): on the Timeline the side column folds, and the toolbar may move with it; an exception the owner chose to F-164-T70 (\"changing the view never moves a control\"), for this view only"
+  ],
+  "dependsOn": [
+    "F-170-T02",
+    "bricks:F-029-T09",
+    "F-170-T04"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-161.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h",
+    "basis": "Estimated 2026-12-07: the parts of F-170-T02 left after the first version. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1279,
+      "note": "part: goal marker, side column fold"
+    }
+  ]
+}

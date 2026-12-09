@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-185-T06",
+  "parent": "F-185",
+  "title": "Every view shows and filters by queue",
+  "goal": "Every view shows and filters by queue",
+  "status": "planned",
+  "acceptance": [
+    "A queue mark (runner icon and name) on cards, tree and list rows; Matrix rows by queue and by lane (agent, night, owner); a queue filter in every view; a Timeline row per queue (F-170-T02); drawn by the Bricks graph component",
+    "2026-12-09 (Queue A, batch 1): waits on 🧱 bricks:F-017-T16 (Bricks first). Bricks shows the queue as bare text on full cards only, has no runner icon, and its Matrix groups by area, project or queue, not by lane; F-017-T16 adds the runner-icon queue mark on cards, tree and list rows and Matrix rows by lane"
+  ],
+  "dependsOn": [
+    "F-164-T12",
+    "bricks:F-017-T16"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1258
+    },
+    {
+      "pr": 1307
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -4,11 +4,13 @@
   "parent": "F-164",
   "title": "Step panel with the linked Markdown rendered inside NERV",
   "goal": "The owner reads a step and its documents without leaving NERV",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Side panel on the Mac, full screen on the phone; Open on GitHub",
     "Linked Markdown (record, task docs, decisions, evaluations) rendered with the sanitised renderer of src/coding-job-view.ts, each with Open externally; files served by path from the coordinator at the indexed commit, refused outside the repository",
-    "Owner 2026-12-04 (\"1y\"): a step opens as fields from its JSON (record_document already returns it): status, hours, needs and waits, PRs, the acceptance list as a checklist; a record's Markdown is rendered, never shown as plain text"
+    "Owner 2026-12-04 (\"1y\"): a step opens as fields from its JSON (record_document already returns it): status, hours, needs and waits, PRs, the acceptance list as a checklist; a record's Markdown is rendered, never shown as plain text",
+    "2026-12-05: rendering a record's Markdown moved to B-237-T01 (owner screenshot of raw Markdown scrolling sideways); this step keeps the rest",
+    "2026-12-08, implemented: the task panel lists the step's PRs as links to GitHub with their state (open, merged, closed), and its acceptance list as a checklist, ticked once the step is done (src/live-index.ts acceptanceOf and pullUrl; record answer carries acceptance). Side panel, phone sheet, Open on GitHub, linked Markdown and record rendering already existed (F-164-T14, T23, B-237-T01). Tests: test/step-fields.test.ts and test/workshop-step-fields.browser.mjs (in evals/suite.json), the unit test ran failing before the helpers existed"
   ],
   "dependsOn": [
     "F-164-T03"
@@ -36,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-04: +0.5 h for the step fields.",
-    "reviewed": "2026-12-04",
-    "agentHours": 2.5,
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2.5
   },
@@ -50,6 +52,9 @@
     {
       "pr": 998,
       "note": "recorded"
+    },
+    {
+      "pr": 1271
     }
   ]
 }

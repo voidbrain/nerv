@@ -2,6 +2,7 @@
 // unit tests for the shared reading/validation and the job/PR logic, and the join across the card's HTTP calls
 // (read order -> propose -> gated action -> approval -> PR link in the events) with a fake coordinator checkout.
 // Neutral invented data.
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,6 +33,7 @@ import {
   fakeLiveIndexOrder,
   makeFakeCoordinator,
   ORDER_TEXT,
+  orderJson,
   remoteHasBranch,
   writeSolutionHome,
 } from './fixtures/solution-order.ts';
@@ -246,10 +248,11 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
   it('commits the proposed content in a temp worktree, pushes, opens the PR and removes the worktree', () => {
     const fake = makeFakeCoordinator();
     roots.push(fake.root);
-    const nextContent = ORDER_TEXT.replace(
-      '1. alpha:F-001 — first note\n2. beta:F-002',
-      '1. beta:F-002\n2. alpha:F-001 — first note',
-    );
+    const nextContent = orderJson([
+      { ref: 'beta:F-002' },
+      { ref: 'alpha:F-001', note: 'first note' },
+      { ref: 'alpha:F-003', note: 'third note' },
+    ]);
     const result = openReorderPr({
       checkout: fake.checkout,
       refs: MOVED,
@@ -274,12 +277,36 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
     // The pushed branch carries exactly the proposed content (the local branch is gone; the remote ref remains).
     const pushed = execFileSync(
       'git',
-      ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.md`],
+      ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.json`],
       {
         encoding: 'utf8',
       },
     );
     assert.equal(pushed, nextContent);
+  });
+
+  it('F-164-T16: reads and writes docs/solution-order.json when the manifest names no order file, notes kept', () => {
+    const fake = makeFakeCoordinator({ named: false });
+    roots.push(fake.root);
+    const result = openReorderPr({
+      checkout: fake.checkout,
+      refs: MOVED,
+      base: createHash('sha256').update(ORDER_TEXT).digest('hex'),
+      deps: {},
+      opener: () => 'https://github.com/example/solution/pull/9',
+    });
+    const pushed = execFileSync(
+      'git',
+      ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.json`],
+      {
+        encoding: 'utf8',
+      },
+    );
+    assert.deepEqual(JSON.parse(pushed).items, [
+      { ref: 'beta:F-002' },
+      { ref: 'alpha:F-001', note: 'first note' },
+      { ref: 'alpha:F-003', note: 'third note' },
+    ]);
   });
 
   it('checks the proposal against origin as it is now, not the checkout (F-164-T15)', () => {
@@ -290,7 +317,7 @@ describe('F-150 openReorderPr: a temp worktree, a PR, and nothing left behind', 
     const run = (args: string[]) => {
       const dir = args[args.indexOf('--checkout') + 1]!;
       // A Windows worktree checks out CRLF; the job parses items, so only the line endings may differ.
-      seen.push(readFileSync(join(dir, 'docs/solution-order.md'), 'utf8').replace(/\r\n/g, '\n'));
+      seen.push(readFileSync(join(dir, 'docs/solution-order.json'), 'utf8').replace(/\r\n/g, '\n'));
       return JSON.stringify({ ok: false, message: STALE_ORDER_MESSAGE });
     };
     // The live index served the old order; origin moved meanwhile: both paths refuse it as stale.
@@ -418,7 +445,7 @@ describe('F-150 the join: card HTTP calls -> reorder job -> Orange gate -> PR li
       assert.equal(ok.status, 200);
       assert.equal(ok.data.ok, true);
       assert.match(String(ok.data.title), /beta:F-002 2→1/);
-      assert.match(String(ok.data.content), /1\. beta:F-002/);
+      assert.equal(JSON.parse(String(ok.data.content)).items[0].ref, 'beta:F-002');
 
       const stale = await call('POST', '/api/live-index/order/propose', {
         refs: MOVED,
@@ -713,12 +740,12 @@ describe('B-197-T02 records ranked with "Add to the end" go to the coordinator j
       assert.deepEqual(result.moves, [{ ref: 'alpha:F-009', from: null, to: 4 }]);
       const pushed = execFileSync(
         'git',
-        ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.md`],
+        ['-C', fake.checkout, 'show', `origin/${result.branch}:docs/solution-order.json`],
         {
           encoding: 'utf8',
         },
       );
-      assert.match(pushed, /4\. alpha:F-009\n/);
+      assert.equal(JSON.parse(pushed).items[3].ref, 'alpha:F-009');
       assert.equal(readFileSync(fake.orderFile, 'utf8'), ORDER_TEXT);
     } finally {
       await new Promise<void>((done) => {

@@ -4,11 +4,12 @@
   "parent": "B-227",
   "title": "The Workshop counters read as white chips in the dark theme",
   "goal": "Counters in the theme's colours",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"why white, why there, why a whole line\" (screenshots: \"638 steps · 822.3 h · 275 to verify\" and \"shown 638 · …\" as white boxes on their own line in the dark theme)",
     "The counters use the theme's tokens (var(--…)) in light and dark: muted text, no light box; \"shown\" only when it differs from the total; their place is F-164-T70's toolbar",
-    "A failing browser test first: the counters' background is not lighter than the page in the dark theme; axe"
+    "A failing browser test first: the counters' background is not lighter than the page in the dark theme; axe",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/**",

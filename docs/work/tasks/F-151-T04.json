@@ -4,7 +4,7 @@
   "parent": "F-151",
   "title": "Store each Eva entry once per day with its writer",
   "goal": "A written Eva entry is kept per day with the writer (model name or template), language and time, and is not regenerated",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test (committed first): after a day is written, reading the chronicle returns the stored text and its writer; asking again does not call the model; the Italian and English entries are stored separately",
     "The stored record holds day, language, text, writer (model id or template), grounded, fallback and written-at; no prompt text and no conversation content",

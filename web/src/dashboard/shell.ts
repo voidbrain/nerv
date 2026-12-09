@@ -1,31 +1,39 @@
-import { Component, computed, DestroyRef, effect, inject, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
-import { LanguagePanel } from '../language-panel.ts';
+import { LanguageControl } from '../language-control.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
+import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
 import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
+import { WorkshopStatus } from '../workshop-status.ts';
+import { UsageRings } from '../usage-rings.ts';
+import { RunningAgents } from '../running-agents.ts';
 import { BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
+import { UpdatePrompt } from '../update-prompt';
+import { CommsPanel } from '../comms-panel.ts';
+import { HealthPanel } from '../health-panel.ts';
+import { CrtOverlay } from '../crt-overlay.ts';
+import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
 /**
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
 const MOVING = [
-  'moveHealth',
   'moveSettings',
   'movePush',
   'moveApartment',
   'moveSorties',
   'moveFlow',
-  'moveComms',
+  'moveDebrief',
   'moveNext',
   'moveEva',
   'moveBases',
@@ -46,7 +54,24 @@ const ACCENT_KEY = {
  */
 @Component({
   selector: 'nerv-dashboard',
-  imports: [RouterLink, SignIn, Panel, BxStat, LiveIndexCard, CodingJobsCard, LanguagePanel, ModelsPanel, ModulesPanel],
+  imports: [
+    RouterLink,
+    SignIn,
+    Panel,
+    BxStat,
+    LiveIndexCard,
+    AgendaCard,
+    CodingJobsCard,
+    LanguageControl,
+    CommsPanel,
+    HealthPanel,
+    CrtOverlay,
+    ModelsPanel,
+    ModulesPanel,
+    UpdatePrompt,
+    UsageRings,
+    RunningAgents,
+  ],
   host: {
     class: 'dash',
     '[class.ws]': 'workshop',
@@ -57,18 +82,43 @@ const ACCENT_KEY = {
     <header class="dash-head">
       <a class="dash-brand" routerLink="/">NERV <span>{{ workshop ? t().wsBrand : t().dashBrand }}</span></a>
       <p class="feed" role="status">{{ feedLabel() }}</p>
+      @if (workshop && session.token()) {
+        <!-- The Workshop's snapshot age, index screen and Refresh on the header line. -->
+        <p class="feed ws-status">
+          @if (status.screen(); as screen) {
+            <span data-testid="ws-age">{{
+              status.age() === null ? t().liNoSnapshot : t().wsAge + ': ' + status.age() + ' ' + t().liMinutes
+            }}</span>
+            ·
+            <a [href]="screen" target="_blank" rel="noopener" data-testid="ws-screen" [title]="t().liScreen">{{
+              t().wsScreen
+            }}</a>
+          }
+          <button
+            type="button"
+            class="ws-refresh"
+            data-testid="ws-refresh"
+            [attr.aria-label]="t().refresh"
+            [title]="t().refresh"
+            [disabled]="status.busy()"
+            (click)="status.refresh()"
+          >
+          </button>
+        </p>
+      }
+      @if (session.token()) {
+        <nerv-usage-rings />
+        <nerv-running-agents />
+      }
       <nav [attr.aria-label]="t().dashViews">
+        @if (workshop) {
+          <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+        }
         <a routerLink="/">{{ t().simpleView }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
       </nav>
       <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
-        <label
-          >Lingua / Language
-          <select #langSel [value]="lang.lang()" (change)="lang.set(langSel.value)">
-            <option value="it">Italiano</option>
-            <option value="en">English</option>
-          </select></label
-        >
+        <nerv-language-control />
         <label
           >{{ t().themeLabel }}
           <select #themeSel [value]="theme.choice().theme" (change)="setTheme(themeSel.value)">
@@ -91,9 +141,39 @@ const ACCENT_KEY = {
             }
           </select></label
         >
+        @if (theme.choice().theme === 'eva') {
+          <button
+            type="button"
+            class="chrome-btn"
+            data-testid="dash-crt"
+            [attr.aria-pressed]="theme.crt()"
+            [title]="t().crtWhat"
+            (click)="theme.setCrt(!theme.crt())"
+          >
+            CRT
+          </button>
+        }
       </div>
+      <p class="clock" data-testid="dash-clock">
+        <b>{{ clock().time }}</b>
+        @if (build(); as b) {
+          <button
+            type="button"
+            class="chrome-btn"
+            data-testid="dash-build"
+            [title]="b.title"
+            [attr.aria-label]="b.label"
+            (click)="copyBuild(b.copy)"
+          >
+            {{ copied() || b.text }}
+          </button>
+        }
+        <span [title]="clock().full">{{ clock().day }}</span>
+      </p>
     </header>
+    <nerv-crt-overlay />
     <main>
+      <nerv-update-prompt [t]="t()" />
       <h1 class="sr-only">{{ workshop ? t().wsTitle : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
@@ -101,11 +181,10 @@ const ACCENT_KEY = {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        <p class="ws-bar"><a routerLink="/full" data-testid="ws-back">{{ t().wsBack }}</a></p>
         @if (!modules.loaded()) {
           <p class="meta" role="status">{{ t().modLoading }}</p>
         } @else if (modules.shown('coordinator')) {
-          <nerv-live-index-card page />
+          <nerv-live-index-card page [openStep]="openStep" />
         } @else {
           <p class="meta">{{ t().wsOff }}</p>
         }
@@ -147,11 +226,13 @@ const ACCENT_KEY = {
         </div>
         <!-- The card exists only while its module is on, so off also stops its polling. -->
         @if (modules.shown('coordinator')) {
+          <nerv-agenda-card />
           <nerv-live-index-card />
         }
-        <nerv-coding-jobs-card />
+        <nerv-coding-jobs-card id="coding-jobs" />
+        <nerv-comms-panel />
+        <nerv-health-panel />
         <nerv-models-panel />
-        <nerv-language-panel />
         <nerv-modules-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
           <p class="meta">
@@ -176,9 +257,11 @@ const ACCENT_KEY = {
       padding: 16px;
     }
     /* On a wide screen the Workshop page is the window's height and never scrolls; its card takes the
-       height the header leaves, and its panels scroll inside themselves. The phone keeps one scrolling column. */
+       height the header leaves, and its panels scroll inside themselves. The phone keeps one scrolling column.
+       Positioned, so visually hidden text out of view in a panel is clipped here instead of stretching the page. */
     @media (min-width: 641px) {
       :host(.ws) {
+        position: relative;
         box-sizing: border-box;
         height: 100vh;
         height: 100dvh;
@@ -241,18 +324,71 @@ const ACCENT_KEY = {
       margin: 0;
       font-size: 13px;
     }
+    /* The simple page's global nav rule puts 65 px above every nav; the header's sits on its line. */
     nav {
       display: flex;
       gap: 12px;
+      margin: 0;
     }
     nav a {
       color: inherit;
     }
-    .ws-bar {
-      margin: 0 0 12px;
+    /* The Workshop's snapshot line and its Refresh icon button sit on the header line. */
+    .ws-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
-    .ws-bar a {
-      color: var(--accent);
+    .ws-status a {
+      color: inherit;
+    }
+    .ws-refresh {
+      padding: 2px 8px;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font-size: 14px;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    /* The glyphs are drawn, not read: the button and the link are named in words. */
+    .ws-refresh::before {
+      content: '↻' / '';
+    }
+    .ws-back::before {
+      content: '← ' / '';
+    }
+    :host(.ws) .dash-head {
+      gap: 8px 12px;
+      margin-bottom: 8px;
+    }
+    .chrome-btn {
+      min-height: 24px;
+      padding: 2px 8px;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chrome-btn[aria-pressed='true'] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--brand-fg);
+    }
+    .clock {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-size: 12px;
+    }
+    .clock b {
+      font-variant-numeric: tabular-nums;
     }
     .theme {
       display: flex;
@@ -343,16 +479,25 @@ const ACCENT_KEY = {
 })
 export class DashboardShell {
   /** F-164-T30: /workshop shows only the Workshop, in this same shell (sign-in, language, theme). */
-  protected readonly workshop = inject(ActivatedRoute).snapshot.data['workshop'] === true;
+  private readonly route = inject(ActivatedRoute);
+  protected readonly workshop = this.route.snapshot.data['workshop'] === true;
+  /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
+  protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   protected readonly session = inject(Session);
   protected readonly feed = inject(LiveFeed);
   protected readonly modules = inject(Modules);
   protected readonly theme = inject(ThemeService);
+  protected readonly status = inject(WorkshopStatus);
   protected readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly accents = Object.keys(ACCENTS) as Accent[];
   protected readonly accentKey = ACCENT_KEY;
   protected readonly moving = MOVING;
+  private readonly now = signal(new Date());
+  private readonly timeZone = localTimeZone();
+  protected readonly clock = computed(() => clockLine(this.now(), this.lang.lang(), this.timeZone));
+  protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
+  protected readonly copied = signal('');
   protected readonly health = computed(() => {
     const t = this.t();
     return { ok: t.healthOk, degraded: t.healthDegraded, issue: t.healthIssue, unknown: '—' }[this.feed.health()];
@@ -394,19 +539,30 @@ export class DashboardShell {
     });
     effect(() => {
       const language = this.feed.language();
-      untracked(() => this.lang.adopt(language));
+      if (language) untracked(() => this.lang.set(language));
     });
     // A hidden page reads nothing; it reads and reconnects when it is visible again.
     const visibility = () => (document.hidden ? this.feed.pause() : this.feed.resume());
     document.addEventListener('visibilitychange', visibility);
     visibility();
+    const tick = setInterval(() => this.now.set(new Date()), 1000);
     inject(DestroyRef).onDestroy(() => {
+      clearInterval(tick);
       document.removeEventListener('visibilitychange', visibility);
       this.feed.stop();
       this.feed.resume();
     });
   }
 
+  protected async copyBuild(commit: string): Promise<void> {
+    if (!commit) return;
+    const ok = await navigator.clipboard.writeText(commit).then(
+      () => true,
+      () => false,
+    );
+    this.copied.set(copyWord(ok, this.lang.lang()));
+    setTimeout(() => this.copied.set(''), 1200);
+  }
   protected setTheme(value: string) {
     this.theme.set({ theme: value as Theme });
   }

@@ -28,6 +28,14 @@ const source = (repo: string, file: string) => ({
   url: `https://github.com/example/${repo}/blob/abc1234/${file}`,
 });
 const DOCS: Record<string, unknown> = {
+  // F-169-T13: a record with a Next action line, for the status recap.
+  'beta:F-003': {
+    kind: 'record',
+    format: 'markdown',
+    text: '# Beta next\n\n**Next action / closure evidence:** 2026-12-06: F-003-T02 waits on the paint. 2026-12-05: older.\n',
+    truncated: false,
+    source: source('beta', 'docs/work/records/F-003.md'),
+  },
   'beta:F-002': {
     kind: 'record',
     format: 'markdown',
@@ -196,6 +204,20 @@ describe('F-164-T14 the join: the task panel reads any repository through record
       assert.equal((await get('ref=beta:F-002-T04')).data.ownerLink, null);
       assert.equal((await get('ref=beta:F-002-T01')).data.ownerLink, null);
       assert.equal((await get('ref=beta:F-002')).data.ownerLink, null);
+    } finally {
+      await close();
+    }
+  });
+
+  it("F-169-T13: passes on a record's latest next action for the status recap; none for a step", async () => {
+    const { get, close } = await setup(true);
+    try {
+      assert.deepEqual((await get('ref=beta:F-003')).data.nextAction, {
+        day: '2026-12-06',
+        text: 'F-003-T02 waits on the paint.',
+      });
+      assert.equal((await get('ref=beta:F-002')).data.nextAction, null);
+      assert.equal((await get('ref=beta:F-002-T01')).data.nextAction, null);
     } finally {
       await close();
     }

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-130-T23",
+  "parent": "F-130",
+  "title": "Swap nerv-draft-bar for bricks' bx-draft-bar",
+  "goal": "The work graph toolbar, the arrange positions panel and the solution order render the draft bar through bx-draft-bar from @voidbrain/bricks (0.16.0), and web/src/draft-bar.ts and its tests are removed",
+  "status": "implemented",
+  "acceptance": [
+    "Found by coordinator:F-013-T02 (domain map review, 2026-12-08): bricks:F-032-T01 moved NERV's nerv-draft-bar into bricks as bx-draft-bar, released in 0.16.0, and says NERV replacing its own bar is a NERV step; none existed",
+    "Each use swaps the selector and binds dropDraft where it bound drop; labels and test ids stay inputs; Simple and Eva look as before, or the owner accepts the visible change",
+    "web/src/draft-bar.ts and its own tests are removed with no dead code; the browser tests and axe pass on the three draft surfaces",
+    "2026-12-09, implemented (Queue A, batch 1): the Workshop toolbar, Arrange and the Order tab use Bricks' bx-draft-bar (0.16.0); (drop) became (dropDraft); labels and test ids stay inputs. web/src/draft-bar.ts is removed. web/src/styles.css maps the Bricks tokens on bx-draft-bar to the workspace's (text, muted, border, panel2, accent, warn): without it the PR link failed axe contrast on the phone in Eva. Bricks puts a test id on the bx-button host, so the browser tests click its inner button (selector change only). Passing locally: positions-arrange, workshop-move, workshop-prioritise and angular browser tests, check:fast, npm test. test/sortable-order.browser.mjs still fails locally, as it does on main (it is outside the suite: B-256-T01). To verify (owner): the buttons now draw as Bricks buttons (sm, primary Commit), and errors show with a side line instead of warn-coloured text; Simple and Eva on the Workshop, Arrange and Order tab, accept or ask for changes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1284,
+      "note": "recorded in"
+    },
+    {
+      "pr": 1302
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

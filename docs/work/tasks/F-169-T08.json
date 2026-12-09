@@ -4,11 +4,12 @@
   "parent": "F-169",
   "title": "The search box shows only on the tabs it acts on",
   "goal": "No control that does nothing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"is search useful in summary?\": no: it filters Steps (and Your turn); in Charts and Summary it does nothing",
     "The search box and its scope chips show on Steps and Your turn only; a query is kept when the owner comes back; or, if the owner prefers, Summary filters its projects by the query (decide in the PR, cheap to change)",
-    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/**",

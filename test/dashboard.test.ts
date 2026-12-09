@@ -103,7 +103,8 @@ test('the shipped dashboard loads no remote script or font and has no inline scr
   assert.doesNotMatch(html, /https?:\/\/(?!127\.0\.0\.1)[^"' ]+\.(js|css)|fonts\.googleapis|cdn\./);
   assert.deepEqual(
     [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]),
-    ['dashboard.js', 'live.js'],
+    // dates.js: NERV's one date formatter, built from src/dates.ts (F-166-T19)
+    ['dates.js', 'dashboard.js', 'live.js'],
   );
   assert.doesNotMatch(readFileSync('web/public/dashboard/dashboard.js', 'utf8'), /\bd3\./);
 });
@@ -277,10 +278,11 @@ test('sortie times carry their day when not today, in browser local time; live m
   const { readFileSync } = await import('node:fs');
   const src = readFileSync('web/public/dashboard/dashboard.js', 'utf8');
   const fn = (name: string) => new RegExp(`^function ${name}\\(.*\\}$`, 'm').exec(src)![0];
-  const dayTime = new Function(`${fn('hhmm')}\n${fn('dayTime')}\nreturn dayTime;`)() as (
-    t: number,
-    now: number,
-  ) => string;
+  // the old dashboard formats the date part with NERV's one formatter (src/dates.ts, served as dates.js)
+  const { formatDate } = await import('../src/dates.ts');
+  const dayTime = new Function('window', `${fn('hhmm')}\n${fn('dayTime')}\nreturn dayTime;`)({
+    nervDates: { formatDate },
+  }) as (t: number, now: number) => string;
   const now = new Date(2026, 10, 5, 15, 30).getTime(),
     at = (y: number, m: number, d: number, h: number, mi: number) => new Date(y, m, d, h, mi).getTime();
   assert.equal(dayTime(at(2026, 10, 5, 9, 7), now), '09:07');
@@ -352,6 +354,27 @@ test('every theme, mode and colour reaches WCAG AA where text sits; Eva · Dark 
         need('brand-fg', 'accent');
         need('on-danger', 'danger');
         for (const c of ['eva00', 'eva01', 'eva02', 'eva03']) need(c, 'panel2');
+        // B-219: a running Sortie node tints panel2 with the accent; its Hebrew name (kanji), labels (muted) and
+        // title sit on that tint. The share is read from the stylesheet, so a change to it is measured here.
+        const tint = Number(
+          /\.snode\.on \{[^}]*color-mix\(in srgb,var\(--accent\) (\d+)%,var\(--panel2\)\)/.exec(html)![1],
+        );
+        const [acc, pan] = [p.accent!, p.panel2!].map((h) =>
+          [1, 3, 5].map((i) => parseInt(full(h).slice(i, i + 2), 16)),
+        );
+        const on =
+          '#' +
+          acc!
+            .map((v, i) =>
+              Math.round((v * tint + pan![i]! * (100 - tint)) / 100)
+                .toString(16)
+                .padStart(2, '0'),
+            )
+            .join('');
+        for (const fg of ['kanji', 'muted', 'title', 'text']) {
+          const r = ratio(p[fg]!, on);
+          if (!(r >= 4.5)) fails.push(`${at}: ${fg} on a running node ${r.toFixed(2)}`);
+        }
       }
   assert.deepEqual(fails, [], 'every pair a text or the focus ring sits on');
   const root = Object.fromEntries(
@@ -1186,11 +1209,14 @@ test('B-044: completed advice marks the Advise → Misato route passed without c
   );
 });
 
-test('F-043: Coming up (when) formats all-day, at, from-to, from and until reminders', () => {
+test('F-043: Coming up (when) formats all-day, at, from-to, from and until reminders', async () => {
   const src = readFileSync('web/public/dashboard/live.js', 'utf8');
   const start = src.indexOf('const pad =');
   const end = src.indexOf('const until =');
-  const when = new Function(`${src.slice(start, end)}\nreturn when;`)() as (r: unknown) => string;
+  const { formatDate } = await import('../src/dates.ts');
+  const when = new Function('window', `${src.slice(start, end)}\nreturn when;`)({ nervDates: { formatDate } }) as (
+    r: unknown,
+  ) => string;
   const now = new Date();
   const iso = (h: number, min = 0, dayOffset = 0) =>
     new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, h, min, 0).toISOString();

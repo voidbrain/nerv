@@ -4,7 +4,7 @@
   "parent": "F-171",
   "title": "Agenda view on the dashboard and the phone",
   "goal": "The owner starts the day from one screen",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A card or page with the four sections, links into the task panel, owner steps with their copy-paste text; Italian and English; capitalized project names"
   ],
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-06 (closing sweep).",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

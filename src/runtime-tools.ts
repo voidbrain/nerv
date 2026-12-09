@@ -2,8 +2,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
+import { formatChangedGrantError } from './tools-regrant.ts';
+import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
+import { pasteTexts } from './live-index.ts';
+import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
+import { nextActionOf } from './step-recap.ts';
+import type { CodingJobSummary } from './coding-job-output.ts';
+import type { RepoName } from './workshop-cards.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
 import { readRunwayAnswer, type LiveIndexRunwayView } from './workshop-runway.ts';
+import { readMergedAnswer, type LiveIndexMergedView } from './workshop-merged.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from './workshop-health.ts';
 import { readGapAnswer, type LiveIndexGapsView } from './workshop-gaps.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
@@ -14,6 +22,7 @@ import {
   readSearchAnswer,
   SEARCH_FIELDS,
   SEARCH_KINDS,
+  acceptanceOf,
   ownerLinkOf,
   readWorkGraphAnswer,
   type LiveIndexRecordView,
@@ -123,7 +132,7 @@ export async function loadExternalTools(options: {
       continue;
     }
     if (t.fingerprint !== g.fingerprint) {
-      value.suspended.push({ name, why: 'its description changed since it was granted: grant it again' });
+      value.suspended.push({ name, why: formatChangedGrantError(g.server, g.tool, g.effect, g.eva) });
       continue;
     }
     value.byName.set(name, { server: g.server, tool: g.tool, fingerprint: g.fingerprint, eva: g.eva });
@@ -276,7 +285,11 @@ export async function readLiveIndex(options: {
     const g = grants.find((x) => x.tool === tool)!;
     const out = (await options
       .toolsProcess()
-      .call('tools.call', { server: LIVE_INDEX_SERVER, tool, args, fingerprint: g.fingerprint }, 20_000)
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool, args, fingerprint: g.fingerprint, effect: g.effect, eva: g.eva },
+        20_000,
+      )
       .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
       error?: string;
       structured?: unknown;
@@ -327,7 +340,14 @@ export async function readLiveIndexGraph(
       .toolsProcess()
       .call(
         'tools.call',
-        { server: LIVE_INDEX_SERVER, tool: 'work_graph', args, fingerprint: grant.fingerprint },
+        {
+          server: LIVE_INDEX_SERVER,
+          tool: 'work_graph',
+          args,
+          fingerprint: grant.fingerprint,
+          effect: grant.effect,
+          eva: grant.eva,
+        },
         20_000,
       )
       .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
@@ -343,6 +363,99 @@ export async function readLiveIndexGraph(
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
     return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
   }
+}
+
+/** F-164-T12: one queue's closed batch and the step it starts next. */
+export interface QueuePreview {
+  queue: number;
+  batch: { id: string; title: string }[];
+  next: string | null;
+  waiting: QueueWait[];
+}
+/** F-164-T12: the batches `count` queues would freeze now, or why the work graph cannot be read. */
+export type QueuePreviewView =
+  { state: 'ready'; snapshot: string | null; queues: QueuePreview[] } | Exclude<LiveIndexGraphView, { state: 'ready' }>;
+
+/**
+ * F-164-T12: each of `count` queues freezes its batch from `work_graph` in turn (the next ten ready agent steps no
+ * earlier queue holds) and names the step it starts next. A preview: nothing is stored or started (F-185-T01, T04).
+ */
+export async function readQueuePreview(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  count: number,
+): Promise<QueuePreviewView> {
+  if (!Number.isInteger(count) || count < 1 || count > 8) throw new Error('Queues: a whole number from 1 to 8.');
+  const view = await readLiveIndexGraph(options);
+  if (view.state !== 'ready') return view;
+  const nodes = view.graph.nodes;
+  const batches = new Map<number, string[]>();
+  const taken = new Set<string>();
+  for (let q = 1; q <= count; q++) {
+    const batch = freezeBatch(nodes, { taken });
+    batch.forEach((id) => taken.add(id));
+    batches.set(q, batch);
+  }
+  const title = new Map(nodes.map((n) => [n.id, n.title]));
+  const queues = [...batches].map(([queue, batch]) => {
+    const next = nextInQueue(queue, nodes, { batches, running: new Map() });
+    return {
+      queue,
+      batch: batch.map((id) => ({ id, title: title.get(id) ?? id })),
+      next: next.step,
+      waiting: next.waiting,
+    };
+  });
+  return { state: 'ready', snapshot: view.snapshot, queues };
+}
+
+/** F-171-T01: the agenda of the day, or why the work graph it is built from cannot be read. */
+export type AgendaView =
+  | { state: 'ready'; agenda: Agenda; snapshot: string | null; commands: string[]; repos: RepoName[] }
+  | Exclude<LiveIndexGraphView, { state: 'ready' }>;
+
+/**
+ * F-171-T01: the agenda from `work_graph` and NERV's coding jobs, with today's merged PRs from `work_stats` when it is
+ * granted as a read (else they are unknown, and `commands` says how to grant it).
+ */
+export async function readAgenda(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  input: { day: string; jobs: readonly CodingJobSummary[] },
+): Promise<AgendaView> {
+  const view = await readLiveIndexGraph(options);
+  if (view.state !== 'ready') return view;
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const grant = (tools?.grants ?? []).find(
+    (g) => g.server === LIVE_INDEX_SERVER && g.tool === 'work_stats' && g.effect === 'read',
+  );
+  let merged: { repo: string; count: number }[] | null = null;
+  if (grant) {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'work_stats', args: { days: 2 }, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch(() => ({}))) as { structured?: unknown };
+    try {
+      merged = mergedOn(out.structured, input.day);
+    } catch {
+      merged = null;
+    }
+  }
+  const agenda = buildAgenda({ day: input.day, nodes: view.graph.nodes, merged, jobs: input.jobs });
+  // F-171-T02: each owner to-do's text to paste, from its task JSON; none when record_document is not granted
+  for (const s of agenda.todo.slice(0, 10)) {
+    const doc = await liveIndexRecordDocument(options, s.id);
+    if (!('reason' in doc) && doc.format === 'json') s.paste = pasteTexts(doc.text);
+  }
+  return {
+    state: 'ready',
+    agenda,
+    repos: view.graph.repos,
+    snapshot: view.snapshot,
+    commands: grant ? [] : [`nerv tools grant ${LIVE_INDEX_SERVER}/work_stats`],
+  };
 }
 
 const RECORD_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
@@ -397,6 +510,8 @@ export async function readLiveIndexRecord(
     html: renderMarkdown(markdown),
     truncated: doc.truncated,
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
+    nextAction: doc.format === 'markdown' ? nextActionOf(doc.text) : null,
+    acceptance: doc.format === 'json' ? acceptanceOf(doc.text) : [],
   };
 }
 
@@ -538,6 +653,52 @@ export async function readLiveIndexRunway(options: {
     return {
       state: 'failed',
       reason: (e instanceof Error ? e.message : 'The runway could not be read.').slice(0, 300),
+    };
+  }
+}
+
+/** F-149-T06: merged PRs per week and project (coordinator `work_stats`), through a read grant. */
+export async function readLiveIndexMerged(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+}): Promise<LiveIndexMergedView> {
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'work_stats');
+  if (server?.off) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is switched off in NERV's tools` };
+  if (!server || !grant)
+    return {
+      state: 'not-set-up',
+      commands: [
+        ...(server ? [] : [`nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL}`]),
+        `nerv tools grant ${LIVE_INDEX_SERVER}/work_stats`,
+      ],
+    };
+  if (!isHttpServer(server)) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is not registered by its URL` };
+  if (grant.effect !== 'read')
+    return {
+      state: 'failed',
+      reason: `work_stats is granted as ${grant.effect}; merged PRs are read only through a read grant (nerv tools revoke, then nerv tools grant)`,
+    };
+  try {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'work_stats', args: {}, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+      error?: string;
+      structured?: unknown;
+    };
+    if (out.error) throw new Error(out.error);
+    if (out.structured === undefined) throw new Error('work_stats sent no structured answer');
+    return { state: 'ready', ...readMergedAnswer(out.structured) };
+  } catch (e) {
+    return {
+      state: 'failed',
+      reason: (e instanceof Error ? e.message : 'Merged PRs could not be read.').slice(0, 300),
     };
   }
 }

@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner direction 2026-11-27 (chat, PR #889): coding agents run \"all in NERV\"; stages 1 and 2 first, web terminals later; planned after Claude's weekly reset (done 2026-12-02).",
     "docs/decisions/coding-jobs.md: the three adapters and their exact command lines (`claude -p` with JSON output, `codex exec`, `opencode run` on a local Ollama model); they use the owner's existing CLI logins, NERV stores no keys; the job prompt comes from a backlog step (task JSON) or the owner's words; the agent works only in the job's fresh worktree (F-084), never pushes (push and PR stay `coding.push_pr`, Orange); environment scrubbed to an allowlist; wall-clock and token limits; cancel; how cost and tokens are read back; gate class of starting a job (owner approval card before start) and of a local-model job; what is logged in the ledger",
-    "Reviewed against docs/agents/areas.md (Local core) and the MAGI gate; a change of gate class goes to the owner"
+    "Reviewed against docs/agents/areas.md (Local core) and the MAGI gate; a change of gate class goes to the owner",
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [],
   "resources": [

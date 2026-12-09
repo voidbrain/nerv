@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-05 in chat: \"also a status for checked, to check? (sort of if i accepted / declined results, it is checked) is it planned?\": not planned before",
     "Each review with a result shows To check until the owner marks it Accepted or Declined (with an optional note); the mark is stored in NERV per result document and date, so a newer run is To check again; Summary counts the results to check",
-    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean"
+    "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean",
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
   ],
   "resources": [
     "src/**",

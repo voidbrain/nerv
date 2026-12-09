@@ -4,7 +4,7 @@
   "parent": "F-141",
   "title": "Measure the bundle and set warning and error budgets",
   "goal": "angular.json carries budgets from measured sizes; CI fails a build over the error budget",
-  "status": "ready",
+  "status": "closed",
   "acceptance": [
     "Measured sizes and the margin are recorded in F-141",
     "npm run build passes at today's size"
@@ -30,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-11-26: the report sizes it at 0.5 h. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: the report sizes it at 0.5 h. Not a measurement. Closed 2026-12-06 (closing sweep).",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

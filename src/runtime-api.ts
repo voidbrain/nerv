@@ -1,4 +1,5 @@
 import type { CodingJobView } from './coding-job-view.ts';
+import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
 import type { HealthSampleStore } from './health-samples.ts';
 import type { HistoryPage } from './history.ts';
@@ -166,6 +167,8 @@ export interface StoreApi {
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
   /** F-159: turn one module on or off, keeping its grants and data; the modules as they are now. */
   setModule?(id: string, on: boolean): Promise<import('./modules.ts').ModuleRow[]>;
+  /** Regrant MCP tools whose description changed since their grant, keeping effect and EVA. */
+  regrantTools?(): Promise<import('./tools-regrant.ts').RegrantResult>;
   /** F-147: the coordinator's live index, read through its granted MCP read tools. */
   liveIndex?(): Promise<import('./live-index.ts').LiveIndexView>;
   /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */
@@ -178,10 +181,16 @@ export interface StoreApi {
   liveIndexSearch?(query: unknown, scope?: unknown): Promise<import('./live-index.ts').LiveIndexSearchView>;
   /** F-164-T25: the solution's areas in order with progress, read through the `solution_areas` read grant. */
   liveIndexAreas?(): Promise<import('./workshop-areas.ts').LiveIndexAreasView>;
+  /** F-171-T01: the agenda of the day, from the live index and NERV's coding jobs. */
+  agenda?(): Promise<import('./runtime-tools.ts').AgendaView>;
+  /** F-164-T12: the batches `count` queues would freeze now, from the live index (nothing stored or started). */
+  queuePreview?(count: number): Promise<import('./runtime-tools.ts').QueuePreviewView>;
   /** F-164-T31: the agent runway per repository, read through the `runway` read grant. */
   liveIndexRunway?(): Promise<import('./workshop-runway.ts').LiveIndexRunwayView>;
   /** F-166-T02: each repository's harness version, audit and reviews, through the `project_health` read grant. */
   liveIndexHealth?(): Promise<import('./workshop-health.ts').LiveIndexHealthView>;
+  /** F-149-T06: merged PRs per week and project, through the `work_stats` read grant. */
+  liveIndexMerged?(): Promise<import('./workshop-merged.ts').LiveIndexMergedView>;
   /** F-166-T05: the Gap review proposals, through the `gap_review` read grant. */
   liveIndexGaps?(): Promise<import('./workshop-gaps.ts').LiveIndexGapsView>;
   /** F-150: the coordinator's solution order, read by the reorder job on the configured checkout. */
@@ -197,8 +206,15 @@ export interface StoreApi {
   /** F-169-T02: the owner's notes on steps. */
   stepNotes?(): import('./step-notes.ts').StepNoteStore;
   reviewMarks?(): import('./review-marks.ts').ReviewMarkStore;
+  gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
+  /** F-170-T04: the forecast's saved baselines. */
+  baselines?(): import('./forecast-baseline.ts').BaselineStore;
+  /** F-170-T10: the forecast settings the owner saved. */
+  forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
+  /** Plain words on a Gap review record, from the local model. */
+  explainGap?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
   proposeNotes?(input: unknown): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }>;
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
@@ -373,8 +389,9 @@ export interface StoreApi {
   /** B-111: where the serving process records its own health samples when it has no `db` of its own (a Runtime). */
   healthSampleStore?(): HealthSampleStore;
   setHealthThresholds?(thresholds: unknown): HealthThresholds | Promise<HealthThresholds>;
-  scheduleSettings?(): { brief: string; timeZone: string } | Promise<{ brief: string; timeZone: string }>;
-  setBriefSchedule?(brief: unknown): { brief: string; timeZone: string } | Promise<{ brief: string; timeZone: string }>;
+  scheduleSettings?(): ScheduleSettings | Promise<ScheduleSettings>;
+  /** F-110-T04: brief time, time zone and Telegram freshness; every given field is checked before any is saved. */
+  setScheduleSettings?(patch: unknown): ScheduleSettings | Promise<ScheduleSettings>;
   languageSettings?(): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   setLanguage?(language: unknown): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   genericPilot?(): Pilot | Promise<Pilot>;

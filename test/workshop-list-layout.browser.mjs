@@ -12,11 +12,14 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 // The step in an open PR is a striped card; its text contrast on both stripes is measured in workshop-verify.
 const AXE_ROWS = axeRun('nerv-live-index-card', {
   '.wg-node-box.waiting': 'striped card, measured in workshop-verify.browser.mjs',
+  // B-221: on Linux at phone width axe cannot read the background behind a row's state word (the row's own
+  // highlight overlaps it); textContrast measures the rows below.
+  '.wg-row-state': 'measured with textContrast below',
 });
 const NO_FINDINGS = { violations: [], undecided: [] };
 
@@ -83,12 +86,14 @@ for (const [language, words] of /** @type {const} */ ([
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!document.querySelector('[data-testid="wg-layout-list"]')`, 30000);
+          await until(`!!document.querySelector('[data-testid="wg-layout-list"] button')`, 30000);
           assert.equal(
-            await evaluate(`document.querySelector('[data-testid="wg-layout-list"]').textContent.trim()`),
+            await evaluate(
+              `document.querySelector('[data-testid="wg-layout-list"] button').getAttribute('aria-label')`,
+            ),
             words.list,
           );
-          await evaluate(`document.querySelector('[data-testid="wg-layout-list"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="wg-layout-list"] button').click()`);
           await until(`${rows}.length === 3`, 10000);
 
           // Top down in rank order, one left edge; each row says its state in words.
@@ -112,12 +117,18 @@ for (const [language, words] of /** @type {const} */ ([
             /F-001-T01[\s\S]*Invented step alpha:F-001-T01/,
           );
 
-          // The dependency on the side, no flow lines; the flow switch is gone, the dependency switch stays.
+          // The dependency on the side, no flow lines; the flow switch is disabled in place (F-164-T70: requirement changed,
+          // it was removed), the dependency switch stays.
           assert.equal(await evaluate(`${stage}.dataset.lines`), '1 dependency · 0 flow');
-          assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-lines-flow"]')`), false);
-          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+          assert.equal(
+            await evaluate(
+              `document.querySelector('[data-testid="wg-lines-flow"] button').getAttribute('aria-disabled')`,
+            ),
+            'true',
+          );
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(`${stage}.dataset.lines === '0 dependency · 0 flow'`, 5000);
-          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(`${stage}.dataset.lines === '1 dependency · 0 flow'`, 5000);
 
           // Hover lights the row's line; a click opens the task panel.
@@ -145,6 +156,11 @@ for (const [language, words] of /** @type {const} */ ([
           });
           await until(`document.documentElement.scrollWidth <= 391`, 10000);
           assert.deepEqual(await evaluate(AXE_ROWS), NO_FINDINGS, 'axe on the phone');
+          assert.deepEqual(
+            await evaluate(textContrast('nerv-live-index-card .wg-row-state')),
+            [],
+            'row state contrast on the phone',
+          );
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

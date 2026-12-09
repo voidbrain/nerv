@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-260-T01",
+  "parent": "B-260",
+  "title": "dashboard-dates reads the clock title across a minute boundary",
+  "goal": "test/dashboard-dates.browser.mjs passes whatever second it runs at",
+  "status": "closed",
+  "acceptance": [
+    "Failing evidence: NERV#1248 CI validate 2026-12-07 21:19, \"Monday, 7 December 2026 at 21:17\" against \"at 21:18\": the page rendered the minute before the test formatted it; timing only, not reproducible on demand",
+    "The test formats the time just before and just after reading the page and accepts either"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/dashboard-dates.browser.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-08.",
+    "reviewed": "2026-12-07",
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 1249
+    }
+  ]
+}

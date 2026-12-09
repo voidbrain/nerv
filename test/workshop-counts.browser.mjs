@@ -1,6 +1,7 @@
 // @ts-check
 // F-164-T49: the counter line in the Workshop toolbar follows a filter, an area pick and a selection, in Italian and
-// English. In Chrome (run `npm run build` first). Neutral invented data.
+// English. B-227: in the dark theme the counters are muted text on the page, never light boxes, and "shown" appears only
+// when it differs from the total. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -91,17 +92,34 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`(${line}).includes(${JSON.stringify(w.all)})`, 30000);
           const verifyCount = async () => (await evaluate(line)).split(w.verify).length - 1;
-          assert.equal(await verifyCount(), 2, 'to verify apart, in the total and in what is shown');
-          assert.ok((await evaluate(line)).includes(w.shown));
+          // B-227 (requirement changed: "shown" repeated the total): with no filter only the total shows.
+          assert.equal(await verifyCount(), 1, 'to verify apart, in the total');
+          assert.ok(!(await evaluate(line)).includes(w.shown), 'no "shown" while it equals the total');
+          // B-227: in the dark theme (the default) no counter is drawn lighter than the page behind it.
+          const lighter = await evaluate(`(() => {
+            const lum = (c) => {
+              const m = c.match(/[\\d.]+/g);
+              if (!m || (m.length > 3 && Number(m[3]) === 0)) return null;
+              return 0.2126 * Number(m[0]) + 0.7152 * Number(m[1]) + 0.0722 * Number(m[2]);
+            };
+            const counts = document.querySelector('[data-testid="wg-counts"]');
+            let page = null;
+            for (let a = counts.parentElement; a && page === null; a = a.parentElement)
+              page = lum(getComputedStyle(a).backgroundColor);
+            if (page === null) page = lum(getComputedStyle(document.body).backgroundColor) ?? 0;
+            return [counts, ...counts.querySelectorAll('*')]
+              .map((e) => lum(getComputedStyle(e).backgroundColor))
+              .filter((l) => l !== null && l > page + 8).length;
+          })()`);
+          assert.equal(lighter, 0, 'no counter is a light box on the dark page');
 
-          // A filter: hiding the steps to verify leaves the open work as it was.
-          await evaluate(`document.querySelector('[data-testid="wg-hide-verify"]').click()`);
-          await until(`(${line}).split(${JSON.stringify(w.verify)}).length === 2`, 5000);
-          assert.ok((await evaluate(line)).includes(w.shown), 'the open work shown is unchanged');
+          // A filter: hiding the steps to verify leaves the open work as it was, now shown apart from the total.
+          await evaluate(`document.querySelector('[data-testid="wg-hide-verify"] button').click()`);
+          await until(`(${line}).includes(${JSON.stringify(w.shown)})`, 5000);
+          assert.equal(await verifyCount(), 1, 'to verify only in the total');
 
-          // An area pick with the others hidden: only that area's steps are shown.
+          // An area pick: only that area's steps are shown (F-164-T39: a click hides the others).
           await evaluate(`document.querySelector('button.area[data-area="alpha:core"]').click()`);
-          await evaluate(`document.querySelector('[data-testid="wg-hide-others"]')?.click()`);
           await until(`(${line}).includes(${JSON.stringify(w.area)})`, 5000);
           assert.ok((await evaluate(line)).includes(w.all), 'the total stays');
 

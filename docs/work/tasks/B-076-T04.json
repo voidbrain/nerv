@@ -4,10 +4,11 @@
   "id": "B-076-T04",
   "title": "F-013 runtime-load test: delivery budget from measured work, not a fixed wall clock",
   "goal": "test/runtime-load.test.ts:11 stops failing on loaded Windows runners without weakening what it proves",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing evidence: Windows CI on #913, #920 and #931 (2026-12-02); not reproducible on a fast Mac, stated in the record",
-    "The delivery wait and lag budget scale with the slowest measured CLI round trip (never under 5 s); the test still proves delivery while Brain is blocked and CLI processes write, and after Brain is killed"
+    "The delivery wait and lag budget scale with the slowest measured CLI round trip (never under 5 s); the test still proves delivery while Brain is blocked and CLI processes write, and after Brain is killed",
+    "2026-12-06, closed (verify sweep): the acceptance is automated and its PRs merged on green CI: #937 (CI run 46994178096); tests: test/runtime-load.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed: read the CI evidence, one test change, the record. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: read the CI evidence, one test change, the record. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-06",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

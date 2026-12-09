@@ -748,3 +748,39 @@ Each PR names itself in its step's `prs` (the draft's "no record" lines read onl
 ## 2026-12-05 — main `01357c9`
 
 Reconciled in the F-164-T73 PR. PRs #1065–#1100 (35) merged with no failing check; #1065 is named in F-164-T12's step. Implemented steps stay open for their checks; harness 12.0.0 not reconciled here.
+
+## 2026-12-06 — main `aab2155`
+
+Reconciled in the B-227-T01 PR. PRs #1102–#1145 (43) merged with no failing check, each named in its records (F-164, F-166, F-169, F-178, B-221, B-223–B-225, B-233–B-240). Implemented steps stay open for their checks; harness 12.0.0 not reconciled here.
+
+## 2026-12-08 — main `f142056`
+
+Reconciled in #1254. PRs #1146–#1253 (106) merged with no failing check, each named in a record or a step's prs. Implemented steps stay open for their checks; harness 12.2.2 adopted (F-184-T12, F-184-T02).
+
+Records: F-004, F-005, F-083, F-089, F-090, F-093, F-101, F-102, F-120, F-126, F-129, F-130, F-133, F-141, F-146, F-149, F-151–F-156, F-159, F-161, F-163, F-164, F-166–F-171, F-173–F-176, F-180–F-184; B-076, B-108, B-149, B-178–B-180, B-184, B-190, B-195, B-201, B-204, B-206, B-215, B-219, B-221, B-227–B-231, B-234, B-240–B-264. #1218, #1221, #1225–#1229, #1233, #1240, #1243 and #1253 are named only in step files (`prs`), which `npm run reconcile:draft` does not read (project-harness:B-144).
+
+## 2026-12-09 — merge train #1355
+
+Merge train #1355 (owner 2026-12-09: "merge train ok"): records-only PRs #1293, #1307, #1321, #1339, #1340, #1342, #1343, #1348, #1353 and #1354, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-09 — merge train #1358
+
+Merge train #1358 (owner 2026-12-09: "merge train ok"): #1310, #1316, #1333, #1345, #1346, #1357, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+## 2026-12-09 — merge train #1356
+
+Merge train #1356 (owner 2026-12-09: "merge train ok"): #1329, #1338, #1341, #1344, #1312, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-09 — merge train #1360
+
+Merge train #1360 (owner 2026-12-09: "merge train ok"): #1347, #1291, #1292, #1295, #1305, #1359, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+## 2026-12-09 — merge train #1361
+
+Merge train #1361 (owner 2026-12-09: "merge train ok"): #1308, #1302, #1319, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-09 — merge train #1363
+
+Merge train #1363 (owner 2026-12-09: "merge train ok"): #1362, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-09 — merge train #1364
+
+Merge train #1364 (owner 2026-12-09: "merge train ok"): #1309, #1315, #1311, #1337, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

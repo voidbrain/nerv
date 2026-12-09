@@ -2,19 +2,28 @@
   "version": 1,
   "id": "F-164-T12",
   "parent": "F-164",
-  "title": "Assignment, parallel queues, Parked and \"I'm on it\"",
-  "goal": "Work runs in parallel without the owner splitting it by project",
-  "status": "planned",
+  "title": "The one queue model: src/queues.ts",
+  "goal": "One module owns the queues, their closed batches and the rules that decide what starts next",
+  "status": "closed",
   "acceptance": [
     "Assign to claude, codex, gemini or opencode-local; otherwise a runner proposed from evidence that waits for the owner's OK",
     "N queues (one setting); never two jobs in one repository except docs-only steps; a step waiting on a prerequisite in another queue shows it and its queue takes the next ready step; Add to new queue and Move to queue N; Parked excluded from queues and prioritising, dependents shown blocked, unpark returns as not ranked; queues and Parked in the coordinator's order file through the reorder PR",
     "Operational state (running, claims seen, I'm on it, queue progress, drafts, view settings) in NERV's SQLite, never a source of truth; reorder, prioritise, park and queue moves saved instantly as a draft shown \"not yet committed\" that survives reloads, committed as one reorder PR behind the Orange card on Commit order or after a quiet period; a draft the base no longer matches shows as conflicting",
     "Owner 2026-12-04 in chat: \"how do i see 2 queues (say 2 agents, or claude and gemini) on the matrix, tree and other visualizations?\": every view shows a step's queue: a queue mark (runner icon and name) on cards, tree and list rows; the Matrix gains rows by queue and by lane (agent, night, owner); every view filters by queue; the timeline (F-170-T02) has a row per queue; drawn by the Bricks graph component (bricks:F-017-T10, T11)",
     "Owner 2026-12-05 in chat: \"closed batches that refill\": each queue runs a closed batch, its next 10 ready steps in Workshop order frozen when the batch starts and shown as a list (\"next is X, then Y\"); when the batch is done the next batch is generated from the order at once; owner decisions and new bugs join the next batch unless the owner says now; each queue shows a completion donut (done hours over the batch's total) and an estimated finish time",
-    "Owner 2026-12-05: \"(clear instructions at batch end?)\", read both ways: at batch end the queue writes a short report (what landed with PRs, what failed, what waits on the owner, the next batch's list), and the next batch starts in a fresh agent context with only a short brief (its 10 steps and the rules), never the previous batch's conversation"
+    "Owner 2026-12-05: \"(clear instructions at batch end?)\", read both ways: at batch end the queue writes a short report (what landed with PRs, what failed, what waits on the owner, the next batch's list), and the next batch starts in a fresh agent context with only a short brief (its 10 steps and the rules), never the previous batch's conversation",
+    "Owner 2026-12-06 in chat, after asking that every agent batch end with a closing sweep: \"also in nerv queues flows?\": every NERV queue (and night run) ends its batch with a closing sweep step that NERV adds on its own: each step the batch implemented closes when its acceptance is automated and its PR merged on green CI (the PR and the CI run as evidence, its test not flaky in CI history); a step that needs a live, visual or owner check stays To verify with the reason; the batch report lists both",
+    "Owner 2026-12-07 on the Timeline: \"when i change queues numbers and save, what happens? will agents consider this, start new agent on queues adding, stops when finished?\": the Timeline's Queues in parallel and this step's N queues are one setting. Until this step it is a what-if on one device only. With it, saving a higher number adds a queue, which starts an agent when it has a ready batch; a queue stops its agent when its batch ends and nothing is ready, and a lower number drains the extra queue after its current step. Starting agents spends usage, so the owner confirms this behaviour before it is built (decision in this step)",
+    "Owner 2026-12-07 in chat, decision (\"Do you want queues … yes.\"): queues start and stop agents on their own, as above. Errors, quotas and agents that cannot start are F-164-T92; Stop and Pause are F-164-T93; the agents panel in the header is F-174-T07",
+    "2026-12-07 (owner \"approve all\" on docs/entities.json): this step is the one queue model: one src module owns the queues, their closed batches, assignment and run state, and the Timeline, river, side column, agents panel and nights read it; assignment writes the 🦺 Harness runner field (F-113), never a NERV-only copy. F-164-T63, F-164-T81, F-170-T11, F-170-T13, F-170-T15, F-126-T13 and F-173-T06 build on it. Its re-plan is shown to the owner before code (a material change of F-164's plan)",
+    "Owner 2026-12-07 (\"ok\"): agents read their batch from NERV (CLI or MCP) and write progress and owner questions back, as the 2026-12-02 decision says (queue contents in git through the coordinator's order files, progress in NERV's SQLite, holders in the 🦺 Harness claims branch); rules stay in each repository's AGENTS.md, not in the queue; the hand-edited ~/nerv-nights queue files (antigravity-queue.md today) are retired",
+    "2026-12-08, re-planned (owner adopted the split in chat: about 24 h, not 4 h): this step is the model only: src/queues.ts, plain TypeScript with tests, N queues, a closed batch per queue (its next 10 ready, agent-ready steps in Workshop order, frozen when it starts), never two jobs in one repository except docs-only steps, a step waiting on another queue's open prerequisite shows that queue and its queue takes the next ready step, Parked excluded. The rest moved to F-185: state and agent I/O (T01), order file and Parked (T02), assignment (T03), agents started and stopped by the queue count (T04), closing sweep and batch report (T05), views (T06), retiring the queue files (T07)",
+    "2026-12-08, implemented: src/queues.ts. freezeBatch takes the next 10 steps an agent can start (agentCanStart), in the committed order (placement, then id), leaving out other queues' batches and parked steps. nextInQueue starts the first batch step not done or parked, with its prerequisites done and its repository free (two docs-only steps may share one), and lists a step waiting on another queue's open step or a parked one with that queue. A read-only preview joins it to the live index: GET /api/queues?count=N (1 to 8) freezes each queue's batch from work_graph and names its next step; nothing is stored or started. Tests failing first: test/queues.test.ts (4) and test/queues-join.test.ts (route through the tools process). docs/entities.json queue-batch names the module. Not here, by the split: storage and agent I/O (F-185-T01), the order file (F-185-T02), assignment (F-185-T03), starting agents (F-185-T04)",
+    "2026-12-09, closed (night closing sweep): PRs #1258, #1259 merged; main CI run 48108848109 green; acceptance automated, no flake on its tests in the night runs"
   ],
   "dependsOn": [
-    "F-164-T04"
+    "F-164-T04",
+    "F-184-T07"
   ],
   "resources": [
     "src/**",
@@ -39,12 +48,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 4,
+    "estimate": "0 remaining",
+    "basis": "Re-planned 2026-12-08 at agent speed (split into F-164-T12 and F-185). Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
     "baselineAgentHours": 4,
-    "estimateAgentHours": 4
+    "estimateAgentHours": 3
   },
   "areas": [
     "workshop-and-planning"
@@ -53,6 +62,15 @@
     {
       "pr": 1065,
       "note": "closed batches (owner)"
+    },
+    {
+      "pr": 1258
+    },
+    {
+      "pr": 1259
+    },
+    {
+      "pr": 1303
     }
   ]
 }

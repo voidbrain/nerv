@@ -83,12 +83,24 @@ describe('F-164-T29 matrix', () => {
     );
     assert.deepEqual(
       m.heads.filter((h) => h.kind === 'col').map((h) => h.key),
-      ['available', 'locked', 'blocked', 'done'],
+      // B-230 added the To verify column to the columns by State (deliberate: owner 2026-12-05).
+      ['available', 'verify', 'locked', 'blocked', 'done'],
     );
     const two = layoutMatrix([A1, { ...A2, state: 'available' as const }], [], ORDER, 'area', 'state', RUNNING);
     const [p, q] = two.nodes;
     assert.equal(p!.x, q!.x);
     assert.ok(q!.y >= p!.y + p!.height);
+  });
+});
+
+describe('B-230 columns by State', () => {
+  it('puts an implemented step (to verify) in the To verify column, never Available', () => {
+    const V = node('alpha:F-001-T03', { status: 'implemented' });
+    const m = layoutMatrix([A1, V], [], ['alpha:F-001-T01', 'alpha:F-001-T03'], 'area', 'state', RUNNING);
+    const col = (key: string) => m.heads.find((h) => h.kind === 'col' && h.key === key)!;
+    const at = (id: string) => m.nodes.find((p) => p.node.id === id)!;
+    assert.equal(at('alpha:F-001-T03').x, col('verify').x);
+    assert.equal(at('alpha:F-001-T01').x, col('available').x);
   });
 });
 
@@ -150,5 +162,67 @@ describe('F-164-T74 treemap colours', () => {
     assert.equal(treemapColourKey('area', { kind: 'area', key: 'alpha:docs' }, ['alpha']), 'docs');
     assert.equal(treemapColourKey('area', { kind: 'record', key: 'alpha:F-001' }, ['alpha', 'alpha:core']), 'core');
     assert.equal(treemapColourKey('area', A3, ['alpha', 'alpha:docs', 'alpha:F-002']), 'docs');
+  });
+});
+
+describe('F-164-T84 treemap size', () => {
+  it('sizes boxes by hours left by default, or one per step', () => {
+    const area = (l: ReturnType<typeof layoutTreemap>, key: string) => {
+      const h = l.heads.find((x) => x.key === key)!;
+      return h.width * h.height;
+    };
+    // alpha: three steps, 2 + 2 + 0.25 h (one done); beta: one step of 4 h
+    const byHours = layoutTreemap(NODES, 400, 300, []);
+    assert.ok(area(byHours, 'beta') < area(byHours, 'alpha'));
+    const bySteps = layoutTreemap(NODES, 400, 300, [], 'steps');
+    assert.equal(Math.round(area(bySteps, 'alpha') / area(bySteps, 'beta')), 3);
+  });
+});
+
+// F-164-T06: a column or lane folds into one block per cell with its counts and hours (agent, owner) and owner checks.
+describe('F-164-T06 collapsed columns and lanes', () => {
+  const O1 = node('alpha:F-003-T01', { state: 'available', agentHours: 0, ownerHours: 1, ownerKind: 'decision' });
+  const W = [
+    node('alpha:F-001-T01', { agentHours: 2, ownerHours: 0 }),
+    node('alpha:F-001-T02', { state: 'locked', agentHours: 3, ownerHours: 0.5 }),
+    O1,
+    node('beta:F-010-T01', { state: 'locked', agentHours: 4, ownerHours: 0 }),
+  ];
+  const order = W.map((n) => n.id);
+
+  it('a collapsed column places no card and a recap per lane, narrower than the others', () => {
+    const open = layoutMatrix(W, [], order, 'area', 'state', new Set());
+    const m = layoutMatrix(W, [], order, 'area', 'state', new Set(), Infinity, {
+      cols: new Set(['locked']),
+      rows: new Set(),
+    });
+    assert.ok(!m.nodes.some((p) => p.node.state === 'locked'), 'no locked card');
+    const col = (l: typeof m, k: string) => l.heads.find((h) => h.kind === 'col' && h.key === k)!;
+    assert.ok(col(m, 'locked').width < col(open, 'locked').width, 'narrower');
+    assert.deepEqual(
+      m.recaps.map((r) => [r.row, r.col, r.steps, r.agentHours, r.ownerHours, r.ownerChecks]),
+      [
+        ['alpha:core', 'locked', 1, 3, 0.5, 0],
+        ['beta:core', 'locked', 1, 4, 0, 0],
+      ],
+    );
+    assert.deepEqual(open.recaps, [], 'nothing collapsed, no recap');
+  });
+
+  it('a collapsed lane places no card and a recap per column that has steps, one card high', () => {
+    const m = layoutMatrix(W, [], order, 'area', 'state', new Set(), Infinity, {
+      cols: new Set(),
+      rows: new Set(['alpha:core']),
+    });
+    assert.ok(!m.nodes.some((p) => p.node.repo === 'alpha'), 'no card of the lane');
+    assert.deepEqual(
+      m.recaps.map((r) => [r.row, r.col, r.steps, r.agentHours, r.ownerHours, r.ownerChecks]),
+      [
+        ['alpha:core', 'available', 2, 2, 1, 1],
+        ['alpha:core', 'locked', 1, 3, 0.5, 0],
+      ],
+    );
+    const lane = m.heads.find((h) => h.kind === 'row' && h.key === 'alpha:core')!;
+    assert.ok(lane.height <= m.recaps[0]!.height, 'one block high');
   });
 });

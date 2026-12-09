@@ -2,10 +2,9 @@
 // No shared worktree/FETCH_HEAD, force push, model execution or permission grant.
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { resolve, join } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { settings, taskCatalog, resource, overlaps, TASK, waitsOn } from './work-items.mjs';
+import { settings, taskCatalog, resource, overlaps, TASK, waitsOn, recordText } from './work-items.mjs';
 const REF = 'refs/heads/harness/claims-v1';
 const HASH = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
 function git(root, args, input) {
@@ -244,7 +243,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         waitsOn(task).some((d) => !['verified', 'closed'].includes(catalog.tasks.find((t) => t.id === d)?.status))
       )
         throw Error('Task is not ready or prerequisites remain');
-      const parent = readFileSync(join(root, config.records, task.parent + '.md'), 'utf8');
+      // F-125-T03: a record kept as JSON is read in its rendered Markdown form, its hold and verification included.
+      const parent = recordText(root, config, task.parent + '.md', catalog.tasks);
       if (/Human action required: (?:Procedure|Decision|Both|Yes)\*\*|\| (?:Blocked|Closed|Verified) \|/.test(parent))
         throw Error('Parent needs human/prerequisite/status review before claiming');
       if (values.profile) {

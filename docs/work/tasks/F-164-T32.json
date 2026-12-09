@@ -9,7 +9,8 @@
     "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\")",
     "A switch next to the views chooses what hover and focus highlight: Chain (the step, what it needs and what waits on it, at any depth; today's behaviour), Area (every step in the same area) or Record (the other steps of the same record); the choice is remembered",
     "Keyboard focus does the same as hover; Italian and English; axe clean; tests committed failing first",
-    "Built 2026-12-04: the switch sits in the Workshop's top bar beside Graph and Tree (moved there by F-164-T33, so it works in both) and is kept in this browser; Area lights the steps of the same project's area, Record the other steps of the same record, and a dependency line between two lit steps; the needed and waits tags show only in Chain"
+    "Built 2026-12-04: the switch sits in the Workshop's top bar beside Graph and Tree (moved there by F-164-T33, so it works in both) and is kept in this browser; Area lights the steps of the same project's area, Record the other steps of the same record, and a dependency line between two lit steps; the needed and waits tags show only in Chain",
+    "2026-12-06, kept implemented (verify sweep): its acceptance still names work or a wait"
   ],
   "dependsOn": [
     "F-164-T19"

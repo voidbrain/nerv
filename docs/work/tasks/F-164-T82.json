@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-164-T82",
+  "parent": "F-164",
+  "title": "Your turn as cards, like the step cards, with dependency lines where they help",
+  "goal": "The owner sees which of their steps wait on which, the same way as the agent steps",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-05 in chat, on Your turn: \"since here (Your turn) steps are not always mandatory, can be cards like tasks, dependency arrows if needed\"",
+    "Now, Waiting and Blocked (F-164-T75) show owner steps as the same cards as the Workshop views (area zone, project icon, ID, kind, title, hours and slack); a step that waits on another draws the dependency line between their cards; groups and counts stay",
+    "Built from the Bricks card and graph components (record a Bricks step if one is missing); Italian and English; axe; phone width; failing tests first",
+    "Assumption (cheap to undo): \"not always mandatory\" means the cards can show that a step may wait (its slack); nothing is hidden",
+    "2026-12-06, queue 1 batch 7: not started. Bricks 0.10.0's bx-work-graph has English-only text (Graph, Text list, Select, More actions for) and always draws a checkbox and a ⋯ button on each card, so Your turn cannot be built from it in Italian or without dead controls; bricks:F-017-T07 (planned: translatable text, optional card controls) and its release come first",
+    "2026-12-06, implemented on bricks 0.12.0 (bx-work-graph with translatable words and optional card controls, bricks:F-017-T07): Now's steps can wait on nothing unfinished, so it stays F-164-T83's grid; Waiting, and Blocked when its steps wait on unfinished steps, are drawn by bx-work-graph: first each unfinished step they wait on that is not in the group (owner or agent, shown dimmed for its line), then the group's cards, one line per dependency; a card holds the project icon and name, the step ID, the title on up to two lines, kind · area · why on a muted line, and bricks' own state, hours and slack line; no checkbox and no ⋯; a click opens the task panel. A group whose steps wait on nothing stays a grid; groups and counts stay (the dimmed cards are not counted). Assumption (cheap to undo): a line to a step outside the group is drawn by showing that step dimmed in the group rather than across groups. Tests committed failing first: test/workshop-turn-lines.test.ts; test/workshop-turn-lines.browser.mjs (Italian and English, axe, 390 px with no sideways scroll; in the CI browser suite); test/workshop-turn.browser.mjs and test/workshop-turn-cards.browser.mjs unchanged and passing",
+    "2026-12-06, closed (batch closing sweep): the acceptance is automated and #1197 merged on green CI; main CI run 47680364544 green; tests: test/workshop-turn-lines.test.ts, test/workshop-turn-lines.browser.mjs (in the CI browser suite)"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-06.",
+    "reviewed": "2026-12-05",
+    "agentHours": 0,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3,
+    "ownerHours": 0,
+    "actualAgentHours": 1.5,
+    "actualSource": "stated"
+  },
+  "dependsOn": [
+    "B-233-T01",
+    "bricks:F-017-T07"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -3,6 +3,8 @@
  * (`solution_areas`, coordinator:F-035-T02) and each work-graph node's `pinned` and `placement`
  * (coordinator:F-035-T06); NERV reads them, lists the Now lane and numbers the picked area's nodes. No framework, no I/O.
  */
+import { isOwnersStep } from './live-index.ts';
+import { toVerify } from './step-state.ts';
 
 export interface WorkshopArea {
   rank: number;
@@ -63,27 +65,104 @@ export interface NowNode {
   area: string;
   pinned: boolean;
   placement: number | null;
+  state?: string;
+  status?: string;
 }
 
-/** The Now lane: pinned nodes in placement order, each with its home area ("repo:area"). */
+/**
+ * The Now lane: pinned nodes in placement order, each with its home area ("repo:area"). B-223: a step that only waits
+ * to be verified is not active work, so it leaves the lane.
+ */
 export function nowLane(nodes: readonly NowNode[]): (NowNode & { home: string })[] {
   return nodes
-    .filter((n) => n.pinned)
+    .filter((n) => n.pinned && !toVerify({ state: n.state ?? '', status: n.status }))
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id))
     .map((n) => ({ ...n, home: `${n.repo}:${n.area}` }));
 }
 
 /**
- * F-164-T36: each node's place inside the picked area ("repo:area"), in queue order (nodes the order does not name
+ * F-164-T66: the Done section: the steps closed or implemented on `today` or the 6 days before (the index's 7 days,
+ * coordinator:F-033-T29), newest first; an implemented one waits to be verified.
+ */
+export function doneLane<
+  T extends { id: string; kind: string; status: string; implementedOn: string | null; closedOn: string | null },
+>(nodes: readonly T[], today: string): (T & { day: string; verify: boolean })[] {
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - 6 * 86400000).toISOString().slice(0, 10);
+  return nodes
+    .filter((n) => n.kind === 'step')
+    .map((n) => {
+      const verify = n.status.toLowerCase() === 'implemented';
+      return { ...n, day: (verify ? n.implementedOn : n.closedOn) ?? '', verify };
+    })
+    .filter((n) => n.day >= since && n.day <= today)
+    .sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id));
+}
+
+/**
+ * F-164-T36: each node's place inside its picked area ("repo:area"), in queue order (nodes the order does not name
  * follow by ID, as the cards do); empty without an area. The card keeps its number in the whole queue beside it.
+ * B-208-T01: each place carries its area's count too (`of`), so the card reads "1/13".
  */
 export function areaPositions(
   order: readonly string[],
   nodes: readonly { id: string; repo: string; area: string }[],
-  areaRef: string,
-): Map<string, number> {
+  areaRefs: readonly string[],
+): Map<string, { n: number; of: number }> {
   const pos = new Map(order.map((id, i) => [id, i]));
-  const mine = areaRef ? nodes.filter((n) => `${n.repo}:${n.area}` === areaRef) : [];
-  mine.sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
-  return new Map(mine.map((n, i) => [n.id, i + 1]));
+  const out = new Map<string, { n: number; of: number }>();
+  // F-164-T39: with several areas picked, each card keeps its place in its own area.
+  for (const ref of areaRefs) {
+    const mine = nodes.filter((n) => `${n.repo}:${n.area}` === ref);
+    mine.sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id));
+    mine.forEach((n, i) => out.set(n.id, { n: i + 1, of: mine.length }));
+  }
+  return out;
+}
+
+/**
+ * F-164-T39 (owner 2026-12-04): a click picks one area, and the same click on the only picked area clears the pick;
+ * with Shift (`add`) the area joins the pick or leaves it.
+ */
+export function pickAreas(current: readonly string[], ref: string, add: boolean): string[] {
+  if (add) return current.includes(ref) ? current.filter((r) => r !== ref) : [...current, ref];
+  return current.length === 1 && current[0] === ref ? [] : [ref];
+}
+
+/** Counts open steps in the current view per area ("repo:area"); null when the view is not subsetted. */
+export function areaHereCounts<
+  T extends {
+    repo: string;
+    area: string;
+    state: string;
+    ownerKind?: string | null;
+    category?: string | null;
+    lane?: string | null;
+    agentHours?: number | null;
+    ownerHours?: number | null;
+  },
+>(
+  nodes: readonly T[],
+  opts: { todo: boolean; found: ReadonlySet<string> | null; matches: (node: T, found: ReadonlySet<string>) => boolean },
+): Map<string, number> | null {
+  if (!opts.todo && !opts.found) return null;
+  const counts = new Map<string, number>();
+  for (const n of nodes) {
+    if (n.state === 'done') continue;
+    if (opts.todo && !isOwnersStep(n)) continue;
+    if (opts.found && !opts.matches(n, opts.found)) continue;
+    const ref = `${n.repo}:${n.area}`;
+    counts.set(ref, (counts.get(ref) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Splits areas into active (open > 0) and finished (open === 0), keeping rank order in both groups. */
+export function splitFinishedAreas(areas: readonly WorkshopArea[]): {
+  active: WorkshopArea[];
+  finished: WorkshopArea[];
+} {
+  const active: WorkshopArea[] = [];
+  const finished: WorkshopArea[] = [];
+  for (const a of areas) (a.open > 0 ? active : finished).push(a);
+  return { active, finished };
 }

@@ -3,7 +3,7 @@ import { helpText, readCommand, statusText, type StatusBase } from './chat-comma
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
 import { ownerLanguage, readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
-import { ONLINE_MS, type BaseHealth, type RegistryPort } from './kaji-link.ts';
+import { type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
 import type { ProcessClient } from './process-client.ts';
@@ -39,6 +39,8 @@ export interface RuntimeChatHost {
   bases(): Promise<StatusBase[]>;
   baseHealth(): Promise<BaseHealth>;
   channelState(): ChannelState;
+  /** F-110-T04: the Telegram freshness window, from the saved setting. */
+  channelFreshMs(): number;
   /** F-102-T02: "aspetta"/"wait" postpones an announced automatic update; undefined when nothing is scheduled. */
   updatePostpone?(text: string): { postponed: boolean; reply?: string } | undefined;
   /** Delivers a proactive notice line (e.g. an expired cooking timer) into the owner's inbox. */
@@ -118,7 +120,7 @@ export class RuntimeChat {
               online: true,
               health,
               channel,
-              channelFresh: channelIsFresh(channel, Date.now(), ONLINE_MS),
+              channelFresh: channelIsFresh(channel, Date.now(), this.host.channelFreshMs()),
             },
           ];
         }
@@ -473,13 +475,14 @@ export class RuntimeChat {
   }
 
   /** Records a step, cutting an oversized result so the event stays within its bound. */
-  async record(sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number) {
+  async record(sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number, model?: string) {
     const fitted = JSON.stringify(step).length > 12000 ? { ...step, result: { truncated: true } } : step;
     steps.push(fitted);
     await this.note(sortieId, 'misato.step', {
       step: fitted,
       ...(actionId ? { actionId } : {}),
       ...(durationMs !== undefined ? { durationMs } : {}),
+      ...(model ? { model: model.slice(0, 200) } : {}),
     });
   }
 }

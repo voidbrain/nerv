@@ -131,7 +131,7 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       await until(`!!${card('beta:F-010-T01')} && /Hall wiring/.test(${areasText})`, 30000);
       assert.equal(
-        await evaluate(`document.querySelector('label[for="li-search-input"]').textContent.trim()`),
+        await evaluate(`document.querySelector('#li-search-input').getAttribute('aria-label')`),
         'Search across projects',
       );
       const top = await evaluate(graphTop);
@@ -168,8 +168,9 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
       await evaluate(type(''));
       await until(`!!${card('beta:F-010-T01')} && /Hall wiring/.test(${areasText}) && ${outside}.length === 0`, 5000);
 
-      // Scope chips narrow the search: records only, titles only; the last chip of a group stays on.
-      for (const k of ['kind-steps', 'kind-areas', 'field-id', 'field-description'])
+      // Scope chips narrow the search: records only, titles only; the last chip of a group stays on. F-169-T11
+      // (deliberate): Ideas is a kind chip too.
+      for (const k of ['kind-steps', 'kind-areas', 'kind-ideas', 'field-id', 'field-description'])
         await evaluate(`document.querySelector('[data-testid="li-search-${k}"]').click()`);
       assert.equal(
         await evaluate(`document.querySelector('[data-testid="li-search-kind-records"]').getAttribute('aria-pressed')`),
@@ -179,7 +180,7 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
       await evaluate(type('paint'));
       await until(`/2 found/.test(${status})`, 10000);
       assert.deepEqual(asked.at(-1), ['paint', { kinds: ['records'], fields: ['title'] }]);
-      for (const k of ['kind-steps', 'kind-areas', 'field-id', 'field-description'])
+      for (const k of ['kind-steps', 'kind-areas', 'kind-ideas', 'field-id', 'field-description'])
         await evaluate(`document.querySelector('[data-testid="li-search-${k}"]').click()`);
 
       // A list of IDs shows each of those items, with no words marked.
@@ -210,3 +211,184 @@ test('the Workshop search filters the views and areas in place', { timeout: 1800
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test(
+  'Workshop search status, outside-graph layout, card move buttons, and zoom steps',
+  { timeout: 180000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-wgbugs-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-wgbugs-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const step = (id, extra = {}) => ({
+      id,
+      repo: id.split(':')[0],
+      stepId: id.split(':')[1],
+      parent: id.split(':')[1].slice(0, 5),
+      kind: 'step',
+      title: `Invented step ${id}`,
+      state: 'available',
+      areas: ['core'],
+      area: 'core',
+      remainingHours: 2,
+      dependsOn: [],
+      source: { file: `docs/work/tasks/${id.split(':')[1]}.json`, url: null },
+      ...extra,
+    });
+    const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+      version: 1,
+      nodes: [
+        step('alpha:F-001-T01', {
+          title: 'First invented step with long time line',
+          earliestStart: 16.5,
+          earliestStartAtLeast: true,
+          slack: 120.25,
+        }),
+        step('alpha:F-001-T02', { title: 'Second invented step' }),
+        step('alpha:F-001-T03', { title: 'Third invented step' }),
+      ],
+      edges: [],
+      repos: [
+        { id: 'alpha', emoji: '🪴', label: 'Alpha' },
+        { id: 'gamma', emoji: '🧪', label: 'Gamma' },
+      ],
+    });
+    const store = new Store(':memory:', undefined, { home });
+    Object.assign(store, {
+      liveIndexGraph: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      liveIndexAreas: () => ({
+        state: 'ready',
+        problems: [],
+        areas: [
+          {
+            rank: 1,
+            ref: 'alpha:core',
+            repo: 'alpha',
+            id: 'core',
+            title: 'Core',
+            known: true,
+            done: 0,
+            open: 3,
+            hoursLeft: 6,
+          },
+        ],
+      }),
+      liveIndexOrder: () => ({ state: 'ready', order: ['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-001-T03'] }),
+      liveIndexSearch: () => ({
+        state: 'ready',
+        hits: [
+          {
+            ref: 'alpha:F-001',
+            kind: 'record',
+            title: 'Alpha record',
+            snippet: 'record match',
+            area: 'core',
+            remainingHours: 6,
+            state: 'ready',
+          },
+          {
+            ref: 'gamma:B-009-T01',
+            kind: 'step',
+            title: 'Outside hit',
+            snippet: 'outside match',
+            area: 'misc',
+            remainingHours: 1,
+            state: 'ready',
+          },
+        ],
+        truncated: false,
+        skipped: [],
+      }),
+    });
+    const token = 'z'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        await until(`document.querySelectorAll('nerv-work-graph .wg-node-box').length === 3`, 30000);
+
+        // B-247: move buttons stay above hovered card (z-index) and never overlap the card's time line.
+        const moveCheck = await evaluate(`(() => {
+        const card = document.querySelector('nerv-work-graph .wg-node-box[data-node-id="alpha:F-001-T01"]');
+        const move = document.querySelector('nerv-work-graph [data-testid="wg-move"]');
+        const times = card.querySelector('.wg-slack').getBoundingClientRect();
+        const mr = move.getBoundingClientRect();
+        const overlap = !(mr.right <= times.left || mr.left >= times.right || mr.bottom <= times.top || mr.top >= times.bottom);
+        const moveZ = Number(getComputedStyle(move).zIndex) || 0;
+        card.focus();
+        const focusZ = Number(getComputedStyle(card).zIndex) || 0;
+        return { overlap, moveZ, focusZ };
+      })()`);
+        assert.equal(
+          moveCheck.overlap,
+          false,
+          `move buttons must not overlap card time line (${JSON.stringify(moveCheck)})`,
+        );
+        assert.ok(
+          moveCheck.moveZ > moveCheck.focusZ,
+          `move buttons z-index (${moveCheck.moveZ}) must stay above focused/hovered card (${moveCheck.focusZ})`,
+        );
+
+        // B-251: zoom steps stay on clean round percentages and return to 100% cleanly.
+        const zoomOut = `document.querySelector('[data-testid="wg-zoom-out"] button').click()`;
+        const zoomIn = `document.querySelector('[data-testid="wg-zoom-in"] button').click()`;
+        const zoomText = `document.querySelector('[data-testid="wg-zoom-reset"]').textContent.trim()`;
+        const seenOut = [];
+        for (let i = 0; i < 4; i++) {
+          await evaluate(zoomOut);
+          seenOut.push(await evaluate(zoomText));
+        }
+        assert.deepEqual(seenOut, ['80%', '65%', '50%', '50%'], `clean zoom out steps (${seenOut.join(', ')})`);
+        const seenIn = [];
+        for (let i = 0; i < 3; i++) {
+          await evaluate(zoomIn);
+          seenIn.push(await evaluate(zoomText));
+        }
+        assert.equal(seenIn.at(-1), '100%', `zoom in returns cleanly to 100% (${seenIn.join(', ')})`);
+
+        // B-249 & B-250: search status explains expanded steps and outside hits never overlap left sidebar.
+        await evaluate(`(() => {
+        const i = document.querySelector('#li-search-input');
+        i.value = 'alpha';
+        i.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+        await until(`document.querySelectorAll('[data-testid="li-search-hit"]').length === 1`, 10000);
+        const statusText = await evaluate(
+          `document.querySelector('[data-testid="li-search-status"]').textContent.replace(/\\s+/g, ' ').trim()`,
+        );
+        assert.match(statusText, /2 found.*3 steps/i, `search status explains expanded steps (${statusText})`);
+        const layout = await evaluate(`(() => {
+        const side = document.querySelector('.wg-side').getBoundingClientRect();
+        const out = document.querySelector('[data-testid="li-search-outside"]').getBoundingClientRect();
+        return { sideRight: Math.round(side.right), outLeft: Math.round(out.left) };
+      })()`);
+        assert.ok(
+          layout.outLeft >= layout.sideRight - 1,
+          `outside hits (${layout.outLeft}) must not overlap left sidebar (${layout.sideRight})`,
+        );
+
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe clean');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);

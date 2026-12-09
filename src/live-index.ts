@@ -55,6 +55,96 @@ export function liveIndexAgeMinutes(snapshot: string | null, now: number): numbe
 
 export type WorkGraphNodeState = 'done' | 'available' | 'locked' | 'blocked';
 
+/** F-164-T03: the step categories of project-harness 12.1.0 (F-127). */
+export const STEP_CATEGORIES = [
+  'code',
+  'docs',
+  'research',
+  'evaluation',
+  'owner-check',
+  'night-run',
+  'purchase',
+  'hardware',
+] as const;
+export type StepCategory = (typeof STEP_CATEGORIES)[number];
+const OWNER_CATEGORIES: ReadonlySet<string> = new Set(['owner-check', 'purchase', 'hardware']);
+export interface StepClaim {
+  owner: string;
+  branch: string | null;
+  since: string | null;
+  expires: string | null;
+}
+
+/** The owner's step: an owner kind, an owner category (owner-check, purchase, hardware), owner lane, or owner-only hours. */
+export function isOwnersStep(n: {
+  ownerKind?: string | null;
+  category?: string | null;
+  lane?: string | null;
+  agentHours?: number | null;
+  ownerHours?: number | null;
+}): boolean {
+  return (
+    Boolean(n.ownerKind) ||
+    (Boolean(n.category) && OWNER_CATEGORIES.has(n.category!)) ||
+    n.lane === 'owner' ||
+    ((n.agentHours ?? 0) === 0 && (n.ownerHours ?? 0) > 0)
+  );
+}
+
+/** F-164-T03: an agent can start it now: as the coordinator says, else available and not the owner's. */
+export function agentCanStart(n: Pick<WorkGraphNode, 'agentReady' | 'state' | 'ownerKind' | 'category'>): boolean {
+  return n.agentReady ?? (n.state === 'available' && !isOwnersStep(n));
+}
+
+/** B-265: a claim counts while its lease has not expired (a claim with no expiry always counts). */
+export function liveClaim(claim: StepClaim | null, now: Date): boolean {
+  return !!claim && (claim.expires === null || Date.parse(claim.expires) > now.getTime());
+}
+
+/** F-164-T03: someone is on it: a NERV coding job runs it ("repo:STEP" ids), a live claim, or an open PR. */
+export function inProgress(
+  n: Pick<WorkGraphNode, 'id' | 'claim' | 'prs'>,
+  running: ReadonlySet<string>,
+  now: Date = new Date(),
+): boolean {
+  return running.has(n.id) || liveClaim(n.claim, now) || n.prs.some((p) => p.state === 'open');
+}
+
+/** Step IDs ("repo:STEP") currently being run by an active coding job. */
+export function runningStepIds(
+  jobs: readonly { state: string; repoId: string; stepId?: string | null }[],
+): Set<string> {
+  return new Set(jobs.filter((j) => j.state === 'running' && j.stepId).map((j) => `${j.repoId}:${j.stepId}`));
+}
+
+/** An owner step's text to paste: each code span of its task JSON's acceptance, once, in order. */
+export function pasteTexts(json: string): string[] {
+  let acceptance: unknown;
+  try {
+    acceptance = (JSON.parse(json) as { acceptance?: unknown }).acceptance;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(acceptance)) return [];
+  const spans = acceptance
+    .filter((a): a is string => typeof a === 'string')
+    .flatMap((a) => [...a.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!.trim()))
+    .filter((t) => t && t.length <= 400);
+  return [...new Set(spans)].slice(0, 10);
+}
+
+function claimOf(raw: unknown): StepClaim | null {
+  const c = raw as Record<string, unknown> | null;
+  if (!c || typeof c !== 'object' || typeof c.owner !== 'string' || !c.owner) return null;
+  const opt = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null);
+  return {
+    owner: c.owner.slice(0, 80),
+    branch: opt(c.branch, 150),
+    since: opt(c.since, 40),
+    expires: opt(c.expires, 40),
+  };
+}
+
 export interface WorkGraphNode {
   id: string;
   repo: string;
@@ -67,6 +157,8 @@ export interface WorkGraphNode {
   areas: string[];
   /** F-035 (coordinator): the first area tag, misc when untagged, and its place in the solution area order. */
   area: string;
+  /** F-184-T06 (coordinator:F-038-T01): the solution macro-area its first area maps to; null when unmapped or from an older index. */
+  macroArea?: string | null;
   areaRank: number | null;
   /** F-035-T06 (coordinator): pinned in the Now lane, and the node's place: Now, then area by area, then the rest. */
   pinned: boolean;
@@ -87,8 +179,19 @@ export interface WorkGraphNode {
   /** F-164-T35 (coordinator:F-033-T12): unfinished hours on the longest chain of prerequisites; at least, when one has no estimate. */
   earliestStart: number | null;
   earliestStartAtLeast: boolean;
+  /** F-164-T66 (coordinator:F-033-T28): the day the step first read implemented and closed; null when unknown. */
+  implementedOn: string | null;
+  closedOn: string | null;
+  /** F-164-T71 (coordinator:F-033-T15): the day a calendar wait ends; null when the step has none. */
+  notBefore: string | null;
   /** F-164-T29 (coordinator:F-033-T13): the PRs the step or record lists; none from an older index. */
   prs: { number: number; state: string | null; ci: string | null }[];
+  /** F-164-T03 (coordinator:F-033-T30): the step's kind of work (project-harness F-127); null when unset or unknown. */
+  category: StepCategory | null;
+  /** F-164-T03: an agent can start it now, as the coordinator says; null from an older index (see agentCanStart). */
+  agentReady: boolean | null;
+  /** F-164-T03: the active claim on the step, from the project's claims branch; null when none. */
+  claim: StepClaim | null;
   onCriticalPath: boolean;
   dependsOn: string[];
   unlocks: string[];
@@ -172,6 +275,9 @@ const nodeState = (v: unknown): WorkGraphNodeState =>
   v === 'done' || v === 'available' || v === 'locked' || v === 'blocked' ? v : 'locked';
 
 /** F-160-T01: parses and validates a coordinator `work_graph` structured answer (contract version 1). */
+/** A `YYYY-MM-DD` day, else null. */
+const dayOrNull = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+
 export function readWorkGraphAnswer(value: unknown): {
   snapshot: string | null;
   unknown: { repo: string; reason: string }[];
@@ -205,8 +311,12 @@ export function readWorkGraphAnswer(value: unknown): {
           title: text(n.title, 300),
           lane: text(n.lane, 40) || 'agent',
           runner: typeof n.runner === 'string' ? text(n.runner, 40) : null,
+          category: (STEP_CATEGORIES as readonly unknown[]).includes(n.category) ? (n.category as StepCategory) : null,
+          agentReady: typeof n.agentReady === 'boolean' ? n.agentReady : null,
+          claim: claimOf(n.claim),
           areas: strList(n.areas, 40),
           area: text(n.area, 40) || 'misc',
+          macroArea: typeof n.macroArea === 'string' && n.macroArea ? text(n.macroArea, 40) : null,
           areaRank: numOrNull(n.areaRank),
           pinned: n.pinned === true,
           block: readStepBlock(n.block),
@@ -229,6 +339,9 @@ export function readWorkGraphAnswer(value: unknown): {
           slack: numOrNull(n.slack),
           earliestStart: numOrNull(n.earliestStart),
           earliestStartAtLeast: n.earliestStartAtLeast === true,
+          implementedOn: dayOrNull(n.implementedOn),
+          closedOn: dayOrNull(n.closedOn),
+          notBefore: dayOrNull(n.notBefore),
           prs: (Array.isArray(n.prs) ? (n.prs as Record<string, unknown>[]) : [])
             .filter((p) => p && typeof p.number === 'number' && Number.isInteger(p.number) && p.number > 0)
             .slice(0, 20)
@@ -317,6 +430,10 @@ export type LiveIndexRecordView =
       truncated: boolean;
       /** F-164-T23: an owner step's procedure (its task's ownerLink), a docs/ Markdown path of the same repository. */
       ownerLink: string | null;
+      /** F-169-T13: a record's latest next action, for the panel's status recap; null for a step or none. */
+      nextAction: { day: string | null; text: string } | null;
+      /** F-164-T10: a step's acceptance list, for the panel's checklist; empty for a record. */
+      acceptance?: string[];
     }
   | { state: 'missing'; reason: string };
 
@@ -330,6 +447,27 @@ export function ownerLinkOf(json: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** F-164-T10: a step JSON's acceptance list as text lines (at most 40, each at most 2,000 characters); else none. */
+export function acceptanceOf(json: string): string[] {
+  try {
+    const list = (JSON.parse(json) as { acceptance?: unknown }).acceptance;
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((a): a is string => typeof a === 'string')
+      .map((a) => a.trim().slice(0, 2000))
+      .filter((a) => a)
+      .slice(0, 40);
+  } catch {
+    return [];
+  }
+}
+
+/** F-164-T10: a PR's page from a step's GitHub source URL (https://github.com/<owner>/<repo>/blob/…); else null. */
+export function pullUrl(source: string | null, pr: number): string | null {
+  const m = source ? /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/blob\//.exec(source) : null;
+  return m && Number.isSafeInteger(pr) && pr > 0 ? `https://github.com/${m[1]}/${m[2]}/pull/${pr}` : null;
 }
 
 /** F-164-T14: parses a `record_document` structured answer; null when the repository has no such ID. */
@@ -360,10 +498,12 @@ export type SearchState = (typeof SEARCH_STATES)[number];
 /**
  * F-169-T01: one hit of the coordinator's `search` (coordinator:F-036): an open record or step, by its text.
  * F-169-T05: or an area; with the area, remaining hours and state the index gives (null from an older index).
+ * F-169-T11: or an idea (coordinator:F-036-T03), repo:ideas/<file>, with the records it names and no area, hours or state.
  */
 export interface SearchHit {
   ref: string;
-  kind: 'record' | 'step' | 'area';
+  kind: 'record' | 'step' | 'area' | 'idea';
+  records?: string[];
   title: string;
   snippet: string;
   area: string | null;
@@ -376,7 +516,7 @@ export type LiveIndexSearchView =
   { state: 'ready'; hits: SearchHit[]; truncated: boolean; skipped: string[] } | { state: 'missing'; reason: string };
 
 /** F-169-T05: the scope chips: which kinds of item, and which of their fields, a search reads. */
-export const SEARCH_KINDS = ['records', 'steps', 'areas'] as const;
+export const SEARCH_KINDS = ['records', 'steps', 'areas', 'ideas'] as const;
 export const SEARCH_FIELDS = ['id', 'title', 'description'] as const;
 export interface SearchScope {
   kinds?: (typeof SEARCH_KINDS)[number][];
@@ -386,6 +526,9 @@ export interface SearchScope {
 const SEARCH_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
 const AREA_LABEL = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const AREA_REF = /^[a-z][a-z0-9-]{0,39}:[a-z0-9][a-z0-9-]{0,39}$/;
+const IDEA_REF = /^[a-z][a-z0-9-]{0,39}:ideas\/[A-Za-z0-9][A-Za-z0-9_-]{0,99}\.md$/;
+const NAMED_REF = /^(?:[a-z][a-z0-9-]{0,39}:)?[BF]-\d+(?:-T\d+)?$/;
+const HIT_REF = { record: SEARCH_REF, step: SEARCH_REF, area: AREA_REF, idea: IDEA_REF } as const;
 
 /** F-169-T01: parses a `search` structured answer; refuses any hit that is not repo:ID with text fields. */
 export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated: boolean; skipped: string[] } {
@@ -398,8 +541,12 @@ export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated
     if (
       !x ||
       typeof x.ref !== 'string' ||
-      !(x.kind === 'area' ? AREA_REF : SEARCH_REF).test(x.ref) ||
-      (x.kind !== 'record' && x.kind !== 'step' && x.kind !== 'area') ||
+      !(x.kind === 'record' || x.kind === 'step' || x.kind === 'area' || x.kind === 'idea') ||
+      !HIT_REF[x.kind].test(x.ref) ||
+      !(
+        x.records === undefined ||
+        (Array.isArray(x.records) && x.records.every((r) => typeof r === 'string' && NAMED_REF.test(r)))
+      ) ||
       typeof x.title !== 'string' ||
       typeof x.snippet !== 'string' ||
       !(x.area == null || (typeof x.area === 'string' && AREA_LABEL.test(x.area))) ||
@@ -410,6 +557,7 @@ export function readSearchAnswer(value: unknown): { hits: SearchHit[]; truncated
     return {
       ref: x.ref,
       kind: x.kind,
+      ...(x.kind === 'idea' ? { records: ((x.records as string[] | undefined) ?? []).slice(0, 20) } : {}),
       title: x.title.slice(0, 300),
       snippet: x.snippet.slice(0, 300),
       area: (x.area as string | null | undefined) ?? null,
@@ -429,20 +577,26 @@ export function isIdQuery(query: string): boolean {
 
 /** F-169-T05: a text in parts, each word of the query (letters or digits, any case) marked where it occurs. */
 export function searchMarks(text: string, query: string): { text: string; mark: boolean }[] {
-  const words = [
-    ...new Set(
-      query
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter(Boolean),
-    ),
-  ];
+  // F-169-T12: as the index matches (coordinator:B-015-T01): a word where a word of the text starts, a "quoted phrase"
+  // only where its words stand together in order.
+  const split = (q: string) =>
+    q
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}-]+/u)
+      .map((w) => w.replace(/^-+|-+$/g, ''))
+      .filter(Boolean);
+  const phrases = [...query.matchAll(/"([^"]*)"/g)].map((m) => split(m[1]!)).filter((p) => p.length);
+  const loose = split(query.replace(/"[^"]*"/g, ' ')).map((w) => [w]);
+  const words = [...new Map([...phrases, ...loose].map((p) => [p.join(' '), p])).values()];
   if (!text) return [];
   if (!words.length) return [{ text, mark: false }];
-  const escaped = words.sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const patterns = words
+    .sort((a, b) => b.join(' ').length - a.join(' ').length)
+    .map((p) => '(?<![\\p{L}\\p{N}])' + p.map(escape).join('[^\\p{L}\\p{N}]+'));
   const out: { text: string; mark: boolean }[] = [];
   let last = 0;
-  for (const m of text.matchAll(new RegExp(escaped.join('|'), 'giu'))) {
+  for (const m of text.matchAll(new RegExp(patterns.join('|'), 'giu'))) {
     if (m.index > last) out.push({ text: text.slice(last, m.index), mark: false });
     out.push({ text: m[0], mark: true });
     last = m.index + m[0].length;

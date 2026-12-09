@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Owner requests 2026-12-02 in chat (Workshop v2 list in the record)",
-    "docs/decisions/workshop-v2.md: how a step's category is derived (owner step, capabilities, resources, night run) and when an explicit field is needed; areas from the harness `areas` field mapped to each project's roadmap, with a misc area so every step is mapped; what \"prioritise these\" means on a dependency graph (an order among ready steps, never against dependencies) and that it uses the existing reorder PR behind the Orange card; where \"in progress\" comes from (open PRs, task claims, running coding jobs); matrix and tree views and collapse rules; what the coordinator must serve and what NERV computes; mock-ups for Mac and phone"
+    "docs/decisions/workshop-v2.md: how a step's category is derived (owner step, capabilities, resources, night run) and when an explicit field is needed; areas from the harness `areas` field mapped to each project's roadmap, with a misc area so every step is mapped; what \"prioritise these\" means on a dependency graph (an order among ready steps, never against dependencies) and that it uses the existing reorder PR behind the Orange card; where \"in progress\" comes from (open PRs, task claims, running coding jobs); matrix and tree views and collapse rules; what the coordinator must serve and what NERV computes; mock-ups for Mac and phone",
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [],
   "resources": [

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-265-T01",
+  "parent": "B-265",
+  "title": "Ignore an expired claim in inProgress",
+  "goal": "Ignore an expired claim in inProgress",
+  "status": "implemented",
+  "acceptance": [
+    "B-265-T01: a failing test first; inProgress takes the time and ignores an expired lease, the same rule as the marker; the Kanban and the marker agree"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 0.5
+  },
+  "prs": [
+    {
+      "pr": 1263
+    },
+    {
+      "pr": 1341,
+      "note": "implemented"
+    }
+  ]
+}

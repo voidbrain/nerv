@@ -9,10 +9,13 @@
     "Owner 2026-12-03 (\"save autorun idea for later (yolo to pre-enable tools?)\"): recorded for later; the owner decides when it is designed",
     "Idea: an autorun switch per agent or queue (hours, providers, budget from F-170-T06); a \"yolo\" profile pre-grants chosen tools for the run so it does not stop on Green or Orange cards it was given in advance",
     "Boundary to keep: Blue actions and anything outside the pre-granted set still reach the owner, every action still passes the gate at the executor, and the ledger names the profile that allowed it",
-    "Design first (a decision page), then steps"
+    "Design first (a decision page), then steps",
+    "Same closing sweep at the end of the run as F-164-T12 (owner 2026-12-06: \"also in nerv queues flows?\")",
+    "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy"
   ],
   "dependsOn": [
-    "F-173-T02"
+    "F-173-T02",
+    "F-164-T12"
   ],
   "resources": [
     "src/**",

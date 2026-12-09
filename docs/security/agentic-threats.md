@@ -15,7 +15,7 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 | ASI05 | Unexpected Code Execution (RCE) | `v1.01-C9.3.1`, `v1.01-C10.3.1` | `src/tools-process.ts`, `src/brain-process.ts` | `test/isolation.test.ts` (OS sandbox: gap, `F-049`) |
 | ASI06 | Memory & Context Poisoning | `v1.01-C5.2.1`, `v1.01-C10.2.2` | `src/memory.ts`, `src/misato.ts` | `test/memory.test.ts`, `test/provenance.test.ts` |
 | ASI07 | Insecure Inter-Agent Communication | `v1.01-C8.3.1`, `v1.01-C10.1.1` | `src/kaji-link.ts`, `src/kaji-auth.ts` | `test/kaji-link.test.ts` |
-| ASI08 | Cascading Failures | `v1.01-C10.4.1` | `src/watch.ts` (partial watchdog) | gap, `F-064` |
+| ASI08 | Cascading Failures | `v1.01-C10.4.1` | `src/watch.ts` (partial watchdog), `src/incident-circuits.ts` | `test/incident-circuits.test.ts` (a watcher outside the main base: gap, `F-135`) |
 | ASI09 | Human-Agent Trust Exploitation | `v1.01-C9.4.1`, `v1.01-C10.2.3` | `src/ledger.ts`, `src/casper.ts` | `test/gate.test.ts`, `test/dummy-plug.test.ts` |
 | ASI10 | Rogue Agents | `v1.01-C9.1.2`, `v1.01-C10.4.2` | `src/pilots.ts`, `src/policy.ts` | `test/pilots.test.ts`, `test/isolation.test.ts` |
 
@@ -28,11 +28,11 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 | LLM03 | Supply Chain | `v1.01-C12.1.1` | `src/upgrade-contract.ts`, `src/skills.ts` | `test/ci-pins.test.mjs`, `test/skills.test.ts` |
 | LLM04 | Data & Model Poisoning | `v1.01-C5.2.1` | `src/memory.ts` (tainted provenance) | `test/memory.test.ts`, `test/provenance.test.ts` |
 | LLM05 | Improper Output Handling | `v1.01-C5.1.2`, `v1.01-C9.1.1` | `src/misato.ts`, `src/executors.ts` | `test/misato.test.ts`, `test/gate.test.ts` |
-| LLM06 | Excessive Agency / Unbounded Consumption | `v1.01-C9.2.1`, `v1.01-C10.4.3` | `src/policy.ts`, `src/model-budget.ts` | `test/gate.test.ts`, `test/model-usage.test.ts` (hard circuit: gap, `F-063`) |
+| LLM06 | Excessive Agency / Unbounded Consumption | `v1.01-C9.2.1`, `v1.01-C10.4.3` | `src/policy.ts`, `src/model-budget.ts` | `test/gate.test.ts`, `test/model-usage.test.ts` (hard spend limit: gap, `F-140`) |
 | LLM07 | System Prompt Leakage | `v1.01-C5.3.2` | `src/misato.ts`, `src/brain-process.ts` | `test/consultant.test.ts` |
-| LLM08 | Vector & Embedding Weaknesses / Hidden Context | `v1.01-C5.2.2`, `v1.01-C10.2.2` | `src/mcp.ts`, `src/memory.ts` | `test/mcp.test.ts`, `test/provenance.test.ts` (MCP prompt taint: gap, `F-065`; owner-accepted exception: `allowTainted` read grants on local servers and `.ts.net` url servers, trusted by the name ending alone, [decision](../decisions/tainted-mcp-reads.md)) |
+| LLM08 | Vector & Embedding Weaknesses / Hidden Context | `v1.01-C5.2.2`, `v1.01-C10.2.2` | `src/mcp.ts`, `src/memory.ts` | `test/mcp.test.ts`, `test/provenance.test.ts` (every external reader tainted: gap, `B-163`; owner-accepted exception: `allowTainted` read grants on local servers and `.ts.net` url servers, trusted by the name ending alone, [decision](../decisions/tainted-mcp-reads.md)) |
 | LLM09 | Misinformation / Embedding Drift | `v1.01-C5.2.3` | N/A (no vector embeddings; Lilith uses deterministic SQLite FTS5 in `src/memory.ts`) | `test/memory.test.ts` |
-| LLM10 | Unbounded Consumption (Inference) | `v1.01-C10.4.3` | `src/model-budget.ts`, `src/model-usage.ts` | `test/model-usage.test.ts` (global budget caps: gap, `F-063`) |
+| LLM10 | Unbounded Consumption (Inference) | `v1.01-C10.4.3` | `src/model-budget.ts`, `src/model-usage.ts` | `test/model-usage.test.ts` (global budget caps: gap, `F-140`) |
 
 ## OWASP MCP Top 10 (Beta) (MCP01–MCP10)
 

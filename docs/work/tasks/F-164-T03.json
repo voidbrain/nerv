@@ -4,15 +4,19 @@
   "parent": "F-164",
   "title": "Data: category, area and in-progress per step, from the coordinator",
   "goal": "Every step in work_graph carries category, area (misc when unmapped) and an in-progress flag",
-  "status": "planned",
+  "status": "verified",
   "acceptance": [
     "Category is an explicit step field added through the harness first (🦺, like `areas`), pre-filled once by a migration where an agent proposes unclear values and the owner confirms; then served by the coordinator; readiness never shows owner checks, evaluations, night runs, purchases or hardware as agent-ready",
     "One order (rank) per step served by the coordinator from the solution order (not-ranked records first, steps in dependency order, prerequisites pulled ahead), queues and Parked sections; area from each project's roadmap milestones, misc otherwise; in progress from open PRs, claims, running coding jobs and the owner's \"I'm on it\"",
     "A hand-off to the coordinator (and the harness) for the fields they serve, by their own agents; NERV reads them with a fallback when absent; tests with an invented graph",
-    "2026-12-05, checked before code: already served are area and areaRank per node (🚦 Coordinator F-035), the solution order NERV ranks by, open PRs per node (Coordinator F-033-T13) and NERV's running coding jobs. Served nowhere and planned nowhere: the step category field (no 🦺 Harness record), its one-time migration with the owner's confirmation, and category and claims in the Coordinator's work_graph. NERV reads category only once the Harness defines its values, so NERV's part waits. Split per repository, as the estimate says: Harness (category field and migration), Coordinator (serve category and claims), then NERV (read with a fallback, readiness by category); the first two are recorded by sessions of those repositories"
+    "2026-12-05, checked before code: already served are area and areaRank per node (🚦 Coordinator F-035), the solution order NERV ranks by, open PRs per node (Coordinator F-033-T13) and NERV's running coding jobs. Served nowhere and planned nowhere: the step category field (no 🦺 Harness record), its one-time migration with the owner's confirmation, and category and claims in the Coordinator's work_graph. NERV reads category only once the Harness defines its values, so NERV's part waits. Split per repository, as the estimate says: Harness (category field and migration), Coordinator (serve category and claims), then NERV (read with a fallback, readiness by category); the first two are recorded by sessions of those repositories",
+    "2026-12-06, checked again (queue batch): still blocked. 🦺 Harness project-harness:F-127-T01 (optional category field) and F-127-T02 (migration proposing a category per open step) are planned; 🚦 Coordinator coordinator:F-033-T30 (work_graph serves category and who works on each node, after project-harness:F-127-T01) is planned. NERV's part waits on coordinator:F-033-T30, now named in dependsOn",
+    "2026-12-07, implemented (NERV's part): work_graph nodes read `category` (the eight of project-harness 12.1.0; anything else null), `agentReady` and `claim` (owner, branch, since, expires) from coordinator:F-033-T30, with fallbacks for an older index. src/live-index.ts gives isOwnersStep (an owner kind, or owner-check, purchase, hardware), agentCanStart (the coordinator's agentReady, else available and not the owner's) and inProgress (a running NERV job, a claim or an open PR). The agenda's to-dos and per-project next step use them, so a night run or evaluation is never an agent's next step and an owner check with no owner kind is a to-do; the Kanban puts a claimed step In progress. Area was already served (coordinator F-035); the owner's \"I'm on it\" is F-164-T12. Test: test/step-category.test.ts, committed failing first, with an invented graph",
+    "2026-12-08, verified across the join: a copy of the live index (snapshot 2026-12-08T13:59Z) with one claim added, through coordinator work_graph and NERV readWorkGraphAnswer: the node carries claim (owner, branch, since, expires), agentReady and macroArea; 8 steps carry category (the rest have none yet). The live index has no claim today"
   ],
   "dependsOn": [
-    "F-164-T02"
+    "F-164-T02",
+    "coordinator:F-033-T30"
   ],
   "resources": [
     "src/**",
@@ -40,7 +44,7 @@
     "estimate": "6 h agent + owner confirmation",
     "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-03: three repositories (harness field and release, a category migration with owner confirmation, coordinator serving, NERV reading); to be split per repository before work.",
     "reviewed": "2026-12-05",
-    "agentHours": 6,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 6
   },
@@ -48,6 +52,12 @@
     {
       "pr": 925,
       "note": "plan"
+    },
+    {
+      "pr": 1232
+    },
+    {
+      "pr": 1257
     }
   ],
   "areas": [

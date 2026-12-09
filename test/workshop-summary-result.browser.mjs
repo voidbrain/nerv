@@ -18,7 +18,13 @@ import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
 // with textContrast (F-149-T01).
 const CHART_SVG = 'measured by textContrast against the chart background';
-const AXE = axeRun('nerv-live-index-card', { 'bx-donut-chart svg': CHART_SVG, 'bx-stacked-bar-chart svg': CHART_SVG });
+const AXE = axeRun('nerv-live-index-card', {
+  // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
+  '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  'bx-donut-chart svg': CHART_SVG,
+  'bx-stacked-bar-chart svg': CHART_SVG,
+  'bx-sunburst-chart svg': CHART_SVG,
+});
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
@@ -146,8 +152,9 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${choose}.click()`);
         await until(`!!${card('alpha')}`, 10000);
         const alpha = await evaluate(`${card('alpha')}.textContent.replace(/\\s+/g, ' ')`);
-        for (const part of ['🅰️ Alpha', words.kind, '2026-11-27'])
-          assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        for (const part of ['🅰️ Alpha', words.kind]) assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
+        // F-166-T15 (deliberate, owner 2026-12-05): the next date as NERV writes it, not ISO
+        assert.match(alpha, /\b27 (Nov|nov)/, alpha);
         assert.equal(
           await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
           words.overdue,

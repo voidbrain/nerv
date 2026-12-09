@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-166-T20",
+  "parent": "F-166",
+  "title": "The Gap review table on Bricks' bx-data-table",
+  "goal": "The Gap review uses the same table as the rest of the Summary",
+  "status": "implemented",
+  "acceptance": [
+    "F-166-T17 built the Gap review as a plain table, since bx-data-table held only text cells; once 🧱 Bricks:F-006-T15 is released it moves onto bx-data-table (icon, link and action cells), keeping the filter, Accept, Decline with a reason, the PR link and its tests",
+    "Italian and English; axe; phone width",
+    "2026-12-08, implemented: NERV moves to 🧱 Bricks 0.16.0; the Gap review is a bx-data-table (link cells for the evidence and the PR, an actions cell for Explain, Accept and Decline) with a row panel holding the record IDs, Explain's answer and Decline's reason; the filter and the decisions are unchanged. Tests: test/workshop-summary-gaps.browser.mjs and test/workshop-gap-project.browser.mjs follow the new structure (the requirement changed on purpose in this step), Italian and English, axe with the panel open, phone width"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-08",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "dependsOn": [
+    "F-166-T17",
+    "bricks:F-006-T15"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "prs": [
+    {
+      "pr": 1272
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-259-T01",
+  "parent": "B-259",
+  "title": "Under load, one Gauntlet test reads a JSON file another test is still writing",
+  "goal": "test/gauntlet.test.mjs passes at --test-timeout=10000 on a loaded host, as B-153 promised",
+  "status": "implemented",
+  "acceptance": [
+    "A test that fails first: the read of the file the overrun test writes is made while the write is in progress (or the timing is forced), and the test fails with \"Unexpected end of JSON input\"",
+    "Each Gauntlet test reads and writes in a folder of its own, or writes atomically (temporary file and rename), so an overrun test never leaves another a half-written file",
+    "B-165 passes in npm test with other jobs running on the machine"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/gauntlet.test.mjs",
+    "tools/gauntlet.mjs",
+    "test/gauntlet-ledger.test.mjs"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-07",
+    "agentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 1324
+    }
+  ]
+}

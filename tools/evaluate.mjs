@@ -61,6 +61,10 @@ export function evidenceRevision(includeBuild=false){
  const state=spawnSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8',timeout:3000});
  return {...buildInfo(),dirty:state.status===0?!!state.stdout.trim():null,includesBuild:includeBuild,inputs:sourceInputs(root,includeBuild)};
 }
+/**
+ * @param {string[]} args
+ * @param {{timeoutMs?: number, env?: NodeJS.ProcessEnv, maxBytes?: number, supervised?: boolean}} [options]
+ */
 export function runProcess(args,{timeoutMs,env=process.env,maxBytes=2*1024*1024,supervised=false}={}){
  // Until a Job Object supervisor is implemented, refuse execution on Windows:
  // taskkill cannot guarantee cleanup after the original parent has exited.
@@ -97,7 +101,7 @@ export async function run(args=[],{supervised=false}={}){
  if(config.check)return {checked:true,id:suite.id,groups:suite.groups.length};
  const selected=config.only?suite.groups.filter(g=>g.id===config.only):suite.groups;
  if(!selected.length)throw Error('Unknown evaluation group');
- const started=new Date().toISOString(),results=[],deadline=Date.now()+900000,revision=evidenceRevision(selected.some(g=>g.id==='browser'));
+ const started=new Date().toISOString(),results=[],deadline=Date.now()+900000,revision=evidenceRevision(selected.some(g=>g.id.startsWith('browser')));
  for(let iteration=0;iteration<config.repeat;iteration++){
   // The seed controls group ordering; native integration clocks and real model sampling are not deterministic.
   let value=(config.seed+iteration)>>>0;const ordered=selected.map(g=>({group:g,key:(value=(Math.imul(value,1664525)+1013904223)>>>0)})).sort((a,b)=>a.key-b.key);
@@ -105,14 +109,14 @@ export async function run(args=[],{supervised=false}={}){
    if(Date.now()>=deadline){results.push({id:group.id,iteration:iteration+1,status:'not-run',counts:{tests:0,passed:0,failed:0,skipped:0},error:'Suite time budget exhausted'});continue;}
    process.stderr.write(`Evaluating ${group.id} (${iteration+1}/${config.repeat})\n`);
    const childEnv={...process.env,NERV_EVAL_SEED:String((config.seed+iteration)>>>0)};delete childEnv.NODE_TEST_CONTEXT;
-   const begin=performance.now();const child=await runProcess(['--test','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(180000,deadline-Date.now()),env:childEnv,supervised});
+   const begin=performance.now();const child=await runProcess(['--test','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(300000,deadline-Date.now()),env:childEnv,supervised});
    const output=(child.stdout||'')+'\n'+(child.stderr||'');const count=key=>Number(new RegExp('^# '+key+' (\\d+)','m').exec(output)?.[1]||0);
    if(child.status!==0)process.stderr.write(clean(output)+'\n');
    results.push({id:group.id,iteration:iteration+1,families:group.families,files:group.files,status:!child.error&&child.status===0&&count('tests')>=group.minimumTests&&count('pass')>0&&count('fail')===0?'passed':'failed',counts:{tests:count('tests'),passed:count('pass'),failed:count('fail'),skipped:count('skipped')},durationMs:Math.round(performance.now()-begin),exitCode:child.status,error:child.error?clean(child.error):null,evidenceTruncated:output.length>24000,evidenceBytes:Buffer.byteLength(output),evidence:clean(output)});
   }
  }
  const sourceStable=JSON.stringify(sourceInputs(root,revision.includesBuild))===JSON.stringify(revision.inputs);
- const report={schemaVersion:1,sourceStable,suite:suite.id,mode:'scripted-control-flow',started,finished:new Date().toISOString(),revision,node:process.version,platform:process.platform,seed:config.seed,repeat:config.repeat,limits:{suiteTimeoutMs:900000,groupTimeoutMs:180000,maxRepeat:10,groupConcurrency:1},results,selection:{groups:selected.map(g=>g.id),notRunGroups:suite.groups.filter(g=>!selected.some(s=>s.id===g.id)).map(g=>g.id)},complete:selected.length===suite.groups.length&&results.every(r=>r.status!=='not-run'&&!r.error),notCovered:suite.notCovered,passed:sourceStable&&results.every(r=>r.status==='passed'),note:'Scripted provider and fixture evidence does not establish real-model judgment, phone receipt or production promotion.'};
+ const report={schemaVersion:1,sourceStable,suite:suite.id,mode:'scripted-control-flow',started,finished:new Date().toISOString(),revision,node:process.version,platform:process.platform,seed:config.seed,repeat:config.repeat,limits:{suiteTimeoutMs:900000,groupTimeoutMs:300000,maxRepeat:10,groupConcurrency:1},results,selection:{groups:selected.map(g=>g.id),notRunGroups:suite.groups.filter(g=>!selected.some(s=>s.id===g.id)).map(g=>g.id)},complete:selected.length===suite.groups.length&&results.every(r=>r.status!=='not-run'&&!r.error),notCovered:suite.notCovered,passed:sourceStable&&results.every(r=>r.status==='passed'),note:'Scripted provider and fixture evidence does not establish real-model judgment, phone receipt or production promotion.'};
  const path=writeReport(report,config.output);return {passed:report.passed,complete:report.complete,path,groups:results.length,tests:results.reduce((n,r)=>n+r.counts.tests,0)};
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

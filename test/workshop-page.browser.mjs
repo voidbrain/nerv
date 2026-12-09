@@ -106,15 +106,22 @@ test(
         assert.equal(await evaluate(`document.title`), 'NERV · Workshop');
         assert.deepEqual(
           await evaluate(`[...document.querySelectorAll('[role="tab"]')].map((b) => b.textContent.trim())`),
-          ['Steps', 'Order', 'Charts'],
+          // B-221: Your turn became its own tab (F-164-T52) and Summary replaced Charts (F-166-T13), both deliberately.
+          ['Steps', 'Your turn (0)', 'Order', 'Summary'],
         );
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="ws-back"][href="/full"]')`), true);
         assert.equal(await evaluate(`!!document.querySelector('nerv-coding-jobs-card')`), false, 'only the Workshop');
 
         // The graph, every step shown, fills the window and scrolls inside; the page does not.
-        await evaluate(`document.querySelector('[data-testid="wg-view-graph"]').click()`);
-        await evaluate(`document.querySelector('[data-testid="wg-expand-all"]').click()`);
-        await until(`document.querySelectorAll('.wg-node-box').length >= 20`, 10000);
+        // B-261: the view switch renders after the tabs; wait for it before pressing it.
+        await until(`!!document.querySelector('[data-testid="wg-view-graph"] button')`, 30000);
+        await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
+        // B-221: on CI the view switch could land after the click and fold the steps again; Expand all only ever
+        // expands, so it is pressed again while waiting.
+        await until(
+          `(document.querySelector('[data-testid="wg-expand-all"] button')?.click(), document.querySelectorAll('.wg-node-box').length >= 20)`,
+          10000,
+        );
         assert.deepEqual(await evaluate(view), { wide: true, fits: true, scrolls: true, pageStill: true });
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Workshop page');
@@ -129,7 +136,9 @@ test(
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: origin + '/workshop#code=' + (await code()) });
         await until(`!!document.querySelector('[data-testid="wg-view"]')`, 30000);
-        await evaluate(`document.querySelector('[data-testid="wg-view-graph"]').click()`);
+        // B-261: the view switch renders after the tabs; wait for it before pressing it.
+        await until(`!!document.querySelector('[data-testid="wg-view-graph"] button')`, 30000);
+        await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
         await until(`document.querySelectorAll('.wg-node-box').length >= 20`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-view"]').scrollIntoView({ block: 'start' })`);
         const phone = await evaluate(view);
