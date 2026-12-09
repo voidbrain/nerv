@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, closeSearch } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
@@ -102,7 +102,7 @@ for (const [language, words] of /** @type {const} */ ([
           words.chips,
         );
         await evaluate(
-          `(() => { const i = document.querySelector('#li-search-input'); i.value = 'sailplane'; i.dispatchEvent(new Event('input')); })()`,
+          `(() => { const i = document.querySelector('[data-testid="li-search"] input[role="combobox"]'); i.value = 'sailplane'; i.dispatchEvent(new Event('input')); })()`,
         );
         await until(`!!${hit}`, 10000);
         const text = await evaluate(`${hit}.textContent.replace(/\\s+/g, ' ').trim()`);
@@ -146,6 +146,7 @@ for (const [language, words] of /** @type {const} */ ([
         for (let i = 0; i < 50 && !(asked.at(-1) && !(/** @type {string[]} */ (asked.at(-1)).includes('ideas'))); i++)
           await new Promise((r) => setTimeout(r, 100));
         assert.deepEqual(asked.at(-1), ['records', 'steps', 'areas']);
+        await closeSearch(evaluate, until);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe');
         assert.deepEqual(errors, [], 'no page errors');
       });

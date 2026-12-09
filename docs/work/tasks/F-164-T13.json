@@ -11,11 +11,13 @@
     "A change the repositories cannot take yet (a field the harness or coordinator does not serve) is refused with a plain reason in Italian and English; tests with an invented graph, axe clean in Simple and Eva, dark and light, 320 px",
     "Owner 2026-12-03 in chat (\"i would add a multiple click selection (ctrl click or a multiselect mode?) showing the totals hours maybe useful. i the calendar too? slack hours is useful.. but what about XX hours before this?\", then \"yes\"): Ctrl-click (Cmd-click on the Mac) adds or removes one card from the selection; with a selection, a bar shows the count, agent hours, owner hours and the forecast finish date from the capacity forecast (F-170), weekends counted",
     "Owner 2026-12-04 in chat: \"shift click areas will multiselect tasks?\": with one or more areas picked (F-164-T39), Select their steps puts every open step of those areas into the selection, with the total hours shown, ready for a bulk action",
-    "2026-12-08 (queue 2): the lasso and Ctrl/Cmd-click and Shift-click need bx-work-graph support (it emits only a checkbox toggle, and a click on empty stage clears focus); Bricks first: recorded 🧱 Bricks F-017-T15 (bricks#173), which this step waits on"
+    "2026-12-08 (queue 2): the lasso and Ctrl/Cmd-click and Shift-click need bx-work-graph support (it emits only a checkbox toggle, and a click on empty stage clears focus); Bricks first: recorded 🧱 Bricks F-017-T15 (bricks#173), which this step waits on",
+    "2026-12-09 (Queue B batch 6), skipped: bricks:F-017-T15 shipped in 0.18.0, but the Workshop's Graph, Kanban, Tree and List are still drawn by NERV's own stage in web/src/work-graph.ts (the Prioritise checkbox is a NERV label over each card), not by bx-work-graph, so its lasso, Ctrl/Cmd-click and Shift-click outputs do not reach the Workshop; F-164-T48 moves the Workshop to bx-work-graph and moves the Prioritise checkbox to the card's own selection, so this step now depends on it. The bulk actions on queue and Parked also build on Queue A's F-185 queue state (F-185-T02 Parked). Nothing changed in code"
   ],
   "dependsOn": [
     "F-164-T04",
-    "bricks:F-017-T15"
+    "bricks:F-017-T15",
+    "F-164-T48"
   ],
   "resources": [
     "src/**",
@@ -59,6 +61,10 @@
     },
     {
       "pr": 1269
+    },
+    {
+      "pr": 1369,
+      "note": "batch 6"
     }
   ],
   "areas": [

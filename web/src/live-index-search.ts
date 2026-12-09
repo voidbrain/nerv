@@ -1,5 +1,5 @@
-import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
-import { BxDialog, BxInput, BxSelect } from '@voidbrain/bricks/components';
+import { Component, computed, DestroyRef, inject, input, model, output, signal } from '@angular/core';
+import { BxDialog, BxInput, BxSearchPopover, BxSelect, type SearchResultRef } from '@voidbrain/bricks/components';
 import {
   isIdQuery,
   SEARCH_FIELDS,
@@ -32,16 +32,28 @@ export interface SearchFound {
  */
 @Component({
   selector: 'nerv-live-index-search',
-  imports: [BxInput, BxSelect],
+  imports: [BxInput, BxSearchPopover, BxSelect],
   template: `
     <div class="search" role="search" data-testid="li-search">
-      <bx-input
-        inputId="li-search-input"
-        type="search"
+      <bx-search-popover
+        [kinds]="popKinds()"
+        [results]="results()"
+        [query]="query()"
+        (queryChange)="onQuery($event)"
+        [fields]="popFields()"
+        [fieldsOn]="fieldOn()"
+        (fieldsOnChange)="setFields($event)"
+        [projects]="popProjects()"
+        [projectsOn]="projectsOn()"
+        (projectsOnChange)="setProjects($event)"
         [ariaLabel]="t().liSearch"
         [placeholder]="t().liSearchHint"
-        [value]="query()"
-        (valueChange)="onQuery($event)"
+        [listboxLabel]="t().liSearchResults"
+        [fieldsLabel]="t().liSearchFields"
+        [projectsLabel]="t().liSearchProjects"
+        [moreLabel]="t().liSearchMoreRow"
+        [emptyText]="busy() ? t().liSearching : t().liSearchNone"
+        (resultOpen)="openResult($event)"
       />
       <div class="chips" role="group" [attr.aria-label]="t().liSearchScope">
         @for (k of kinds; track k) {
@@ -54,19 +66,6 @@ export interface SearchFound {
             (click)="toggle(kindOn, k)"
           >
             {{ kindLabel(k) }}
-          </button>
-        }
-        <span class="sep" aria-hidden="true">·</span>
-        @for (f of fields; track f) {
-          <button
-            type="button"
-            class="chip"
-            [attr.data-testid]="'li-search-field-' + f"
-            [attr.aria-pressed]="fieldOn().includes(f)"
-            [disabled]="fieldOn().length === 1 && fieldOn().includes(f)"
-            (click)="toggle(fieldOn, f)"
-          >
-            {{ fieldLabel(f) }}
           </button>
         }
       </div>
@@ -135,7 +134,13 @@ export interface SearchFound {
       --bx-control-border: var(--border);
       --bx-control-fg: var(--text);
       --bx-control-bg: var(--bg);
+      --bx-text: var(--text);
       --bx-text-muted: var(--muted);
+      --bx-listbox-bg: var(--panel2);
+      --bx-listbox-border: var(--border);
+      --bx-listbox-active: var(--accent);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
     }
     /* A phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {
@@ -153,12 +158,12 @@ export interface SearchFound {
       gap: calc(var(--bx-focus-width) + var(--bx-focus-offset) + 2px) var(--bx-space-2);
       min-width: 0;
     }
-    bx-input {
+    bx-search-popover {
       flex: 3 1 16rem;
       min-width: 0;
     }
     /* The simple page's global input rule puts 9 px above every field; on this line the field sits level. */
-    bx-input ::ng-deep input {
+    bx-search-popover ::ng-deep input {
       margin-top: 0;
     }
     .new-record {
@@ -203,9 +208,6 @@ export interface SearchFound {
       color: var(--text);
       background: var(--panel2);
     }
-    .sep {
-      color: var(--muted);
-    }
     .new-record,
     .new-form {
       display: grid;
@@ -236,6 +238,10 @@ export class LiveIndexSearch {
   /** F-169-T07: the projects a new record can go to, from the graph the card read. */
   readonly repos = input<readonly RepoName[]>([]);
   readonly shownCount = input<number | null>(null);
+  /** F-169-T14: the projects the Workshop leaves out; the popover's project toggles and the views share it. */
+  readonly reposOff = model<readonly string[]>([]);
+  /** F-169-T14: a result picked in the popover, for the card to open on its page. */
+  readonly opened = output<SearchHit>();
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
@@ -243,7 +249,6 @@ export class LiveIndexSearch {
   protected readonly busy = signal(false);
   protected readonly view = signal<LiveIndexSearchView | null>(null);
   protected readonly kinds = SEARCH_KINDS;
-  protected readonly fields = SEARCH_FIELDS;
   protected readonly kindOn = signal<string[]>([...SEARCH_KINDS]);
   protected readonly fieldOn = signal<string[]>([...SEARCH_FIELDS]);
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -301,6 +306,63 @@ export class LiveIndexSearch {
     } catch (e) {
       this.draftState.set(`${t.liNewRecordFailed} ${e instanceof Error ? e.message : ''}`);
     }
+  }
+
+  /** F-169-T14: the popover's rows, one per kind, in the chips' order. */
+  protected readonly popKinds = computed(() => {
+    const t = this.t();
+    return [
+      { id: 'record', label: t.liSearchRecords },
+      { id: 'step', label: t.liSearchSteps },
+      { id: 'area', label: t.liSearchAreas },
+      { id: 'idea', label: t.liSearchIdeas },
+    ];
+  });
+  protected readonly popFields = computed(() => SEARCH_FIELDS.map((f) => ({ id: f, label: this.fieldLabel(f) })));
+  protected readonly popProjects = computed(() =>
+    this.repos().map((r) => ({ id: r.id, label: r.label, ...(r.emoji ? { icon: r.emoji } : {}) })),
+  );
+  protected readonly projectsOn = computed(() =>
+    this.repos()
+      .map((r) => r.id)
+      .filter((id) => !this.reposOff().includes(id)),
+  );
+  /** What the index found in the projects left on, with the project's icon before the ID. */
+  private readonly shownHits = computed(() => {
+    const v = this.view();
+    const off = this.reposOff();
+    return v?.state === 'ready' ? v.hits.filter((h) => !off.includes(h.ref.split(':')[0]!)) : [];
+  });
+  protected readonly results = computed(() =>
+    this.shownHits().map((h) => {
+      const r = this.repos().find((x) => x.id === h.ref.split(':')[0]);
+      return {
+        kind: h.kind,
+        id: h.ref,
+        title: h.title,
+        ...(r?.emoji ? { icon: r.emoji } : {}),
+        ...(h.snippet !== h.title ? { detail: h.snippet } : {}),
+      };
+    }),
+  );
+
+  protected openResult(ref: SearchResultRef): void {
+    const hit = this.shownHits().find((h) => h.kind === ref.kind && h.ref === ref.id);
+    if (hit) this.opened.emit(hit);
+  }
+
+  /** The last field stays on: turning it off sends the same list back, so the toggle shows pressed again. */
+  protected setFields(on: readonly string[]): void {
+    this.fieldOn.set(on.length ? [...on] : [...this.fieldOn()]);
+    if (on.length) this.onQuery(this.query());
+  }
+
+  protected setProjects(on: readonly string[]): void {
+    this.reposOff.set(
+      this.repos()
+        .map((r) => r.id)
+        .filter((id) => !on.includes(id)),
+    );
   }
 
   protected kindLabel(k: string): string {
@@ -539,9 +601,10 @@ export class LiveIndexSearchOutside {
   /** F-169-T11: the idea open in the dialog, its rendered file or why it is not there. */
   protected readonly idea = signal<{ ref: string; title: string; html: string; note: string } | null>(null);
 
-  protected async openIdea(h: SearchHit, event: Event): Promise<void> {
+  /** Opens an idea in the dialog; F-169-T14: the search popover opens one here too, with no click event. */
+  async openIdea(h: SearchHit, event?: Event): Promise<void> {
     // The dialog returns focus to what had it when it opened; Safari does not focus a clicked button by itself.
-    (event.currentTarget as HTMLElement).focus();
+    (event?.currentTarget as HTMLElement | undefined)?.focus();
     const [repo, path] = h.ref.split(':') as [string, string];
     const file = `docs/${path}`;
     const t = this.t();

@@ -26,3 +26,14 @@ export async function browser(work){
   rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
  }
 }
+
+/**
+ * F-169-T14: the Workshop search popover covers the views; close it (Escape in the box) before a page's axe pass.
+ * @param {(expression: string) => Promise<unknown>} evaluate
+ * @param {(expression: string, ms: number) => Promise<unknown>} until
+ */
+export async function closeSearch(evaluate, until) {
+  const box = `document.querySelector('[data-testid="li-search"] input[role="combobox"]')`;
+  await evaluate(`${box}?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await until(`${box}?.getAttribute('aria-expanded') !== 'true'`, 5000);
+}

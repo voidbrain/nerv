@@ -32,10 +32,13 @@ import {
 } from '../../src/workshop-cards.ts';
 import {
   isOwnersStep,
+  inProjects,
   liveIndexAgeMinutes,
   matchesFound,
   outsideHits,
+  recordStep,
   runningStepIds,
+  type SearchHit,
   type LiveIndexGraphView,
   type LiveIndexView,
 } from '../../src/live-index.ts';
@@ -188,7 +191,7 @@ function readSideHidden(): boolean {
       @if (page()) {
       <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. -->
       <div class="li-head" [class.li-head-off]="tab() !== 'graph' && tab() !== 'todo'">
-      <nerv-live-index-search [repos]="graphRepos()" [shownCount]="searchShownCount()" (found)="onFound($event)">
+      <nerv-live-index-search [repos]="graphRepos()" [shownCount]="searchShownCount()" [(reposOff)]="reposOff" (found)="onFound($event)" (opened)="openHit($event)">
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
           <div class="wg-filters">
             @let fo = filterOpts();
@@ -212,6 +215,9 @@ function readSideHidden(): boolean {
             }
             @case ('failed') {
               <p class="warn">{{ t().liFailed }} {{ graphReason() }}</p>
+              <button type="button" class="wg-btn" data-testid="li-graph-retry" (click)="retryGraph()">
+                {{ t().smTryAgain }}
+              </button>
               @if (canRegrant(graphReason())) {
                 <button
                   type="button"
@@ -230,7 +236,7 @@ function readSideHidden(): boolean {
             }
           }
         </div>
-        @if (graphReady(); as gr) {
+        @if (shownGraph(); as gr) {
           @if (gr.unknown.length) {
             <p class="warn" data-testid="wg-unknown">
               {{ t().liUnknown }}:
@@ -841,6 +847,15 @@ export class LiveIndexCard implements OnInit {
   protected readonly selectedArea = computed(() => (this.pickedAreas().length === 1 ? this.pickedAreas()[0]! : ''));
   /** F-169-T05: what the search box found; it filters the views and the areas in place. */
   protected readonly searchFound = signal<SearchFound | null>(null);
+  /** F-169-T14: the projects the search popover's toggles leave out, of the views and the results alike. */
+  protected readonly reposOff = signal<readonly string[]>([]);
+  private readonly searchOutside = viewChild(LiveIndexSearchOutside);
+  /** The graph the Workshop views draw: the loaded one without the projects turned off. */
+  protected readonly shownGraph = computed(() => {
+    const gr = this.graphReady();
+    const off = this.reposOff();
+    return gr && off.length ? { ...gr, graph: { ...gr.graph, nodes: inProjects(gr.graph.nodes, off) } } : gr;
+  });
   /** F-169-T11: ideas have no card, so they never filter the views; a search that found only ideas leaves them whole. */
   protected readonly foundRefs = computed(() => {
     const f = this.searchFound();
@@ -871,7 +886,9 @@ export class LiveIndexCard implements OnInit {
     const v = this.areasView();
     const refs = this.foundRefs();
     const g = this.graphView();
-    if (!refs || v?.state !== 'ready') return v;
+    if (v?.state !== 'ready') return v;
+    const shown = { ...v, areas: inProjects(v.areas, this.reposOff()) };
+    if (!refs) return shown;
     const found = new Set(refs);
     const todo = this.tab() === 'todo';
     const nodes = g?.state === 'ready' ? g.graph.nodes : [];
@@ -880,15 +897,16 @@ export class LiveIndexCard implements OnInit {
         .filter((n) => n.state !== 'done' && (!todo || isOwnersStep(n)) && matchesFound(n, found))
         .map((n) => `${n.repo}:${n.area}`),
     );
-    return { ...v, areas: v.areas.filter((a) => found.has(a.ref) || held.has(a.ref)) };
+    return { ...shown, areas: shown.areas.filter((a) => found.has(a.ref) || held.has(a.ref)) };
   });
   /** Found items the loaded graph has no card or area for, listed under the views. */
   protected readonly outside = computed(() => {
     const f = this.searchFound();
     const g = this.graphView();
     if (!f) return [];
+    const off = this.reposOff();
     return outsideHits(
-      f.hits,
+      f.hits.filter((h) => !off.includes(h.ref.split(':')[0]!)),
       g?.state === 'ready' ? g.graph.nodes : [],
       this.areaList().map((a) => a.ref),
     );
@@ -1164,6 +1182,18 @@ export class LiveIndexCard implements OnInit {
   }
 
   /** F-164-T39: a click picks an area (the others hide), the same click clears it; Shift adds or takes it out. */
+  /** F-169-T14: a result picked in the search popover opens on its page: a step or a record's step in its panel, an
+   *  area picked alone, an idea in its dialog. */
+  protected openHit(h: SearchHit): void {
+    const g = this.shownGraph();
+    if (h.kind === 'step') this.workGraph()?.selectNode(h.ref);
+    else if (h.kind === 'record') {
+      const id = g ? recordStep(g.graph.nodes, h.ref) : null;
+      if (id) this.workGraph()?.selectNode(id);
+    } else if (h.kind === 'area') this.pickedAreas.set([h.ref]);
+    else void this.searchOutside()?.openIdea(h);
+  }
+
   protected pickArea(ref: string, add = false): void {
     this.pickedAreas.update((current) => pickAreas(current, ref, add));
   }
@@ -1181,6 +1211,12 @@ export class LiveIndexCard implements OnInit {
     const g = this.graphView();
     return g?.state === 'ready' ? g.graph.repos : [];
   });
+
+  /** B-285: Try again on the Steps card whose read failed: shows Loading, then reads it again. */
+  protected retryGraph(): void {
+    this.graphView.set(null);
+    void this.readGraph();
+  }
 
   /** B-243: Try again on a Summary card whose read failed: shows Loading, then reads it again. */
   protected retrySummary(which: 'health' | 'merged' | 'gaps'): void {
