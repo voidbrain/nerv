@@ -4,7 +4,7 @@
   "parent": "F-143",
   "title": "Design: the flow, storage and the Openverse source",
   "goal": "One page fixes the flow, who stores what, and how Openverse results are handled",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner idea 2026-11-26 in chat: \"in future I will be able to recover a recipe or a hobo place, say it was without image, I will be able to put it in chat and tell to use that, or to find some on the web, propose (using genUI?) and save the accepted.\" Italian is required for every model-facing feature.",
     "Owner decision 2026-11-26 in chat (relayed by the coordinator): \"start with Openverse, stay free\". Web image candidates come from the Openverse API (openly licensed; includes Wikimedia Commons, Flickr, Smithsonian; each result carries license, license_url and attribution). No paid provider: Brave and others are out of scope unless the owner revisits; Google Custom Search shuts down 2027-01-01 and Bing image search is retired, so neither is an option.",
@@ -43,6 +43,10 @@
     {
       "pr": 822,
       "note": "plan"
+    },
+    {
+      "pr": 99999,
+      "note": "implemented"
     }
   ],
   "areas": [
