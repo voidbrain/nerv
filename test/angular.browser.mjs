@@ -41,15 +41,18 @@ test(
     const profile = mkdtempSync(join(tmpdir(), 'nerv-browser-'));
     const artifacts = process.env.NERV_BROWSER_ARTIFACTS;
     if (artifacts) mkdirSync(artifacts, { recursive: true });
-    const store = /** @type {Store & Pick<import('../src/runtime-api.ts').StoreApi, 'modelUsage' | 'lilith'>} */ (
-      new Store(':memory:')
-    );
+    const store =
+      /** @type {Store & Pick<import('../src/runtime-api.ts').StoreApi, 'modelUsage' | 'lilith' | 'setLanguage'>} */ (
+        new Store(':memory:')
+      );
     store.modelUsage = async (before, limit) => store.usage.page(before, limit);
     // Only the two reads the poll makes; the dashboard never edits memory here.
     store.lilith = /** @type {import('../src/runtime-api.ts').StoreApi['lilith']} */ ({
       list: async () => store.memory.list(),
       episodes: async () => store.memory.episodes(),
     });
+    // F-167-T03: signed in, the simple page's language control saves the choice before the page follows it.
+    store.setLanguage = async (language) => ({ language: language === 'en' ? 'en' : 'it' });
     const bat1 = store.batteries.register({
       packNumber: 7,
       series: 'blu',

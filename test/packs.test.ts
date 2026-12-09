@@ -202,6 +202,7 @@ describe('F-114-T01: pack manifest, registry, CoreServices interface, and config
       bases: async () => [],
       baseHealth: async () => ({ state: 'online', reasons: [] }),
       channelState: () => ({ mode: 'local', checkedAt: new Date().toISOString() }),
+      channelFreshMs: () => 90_000,
       kaji: {} as never,
       requestQueue: {} as never,
       operatorDirectoryState: {} as never,

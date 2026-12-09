@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-110-T04",
   "parent": "F-110",
-  "title": "Brief time, time zone, Sync Ratio threshold and Telegram freshness window through the same interface",
-  "goal": "Each of the four is saved, validated and used live",
-  "status": "planned",
+  "title": "Brief time, time zone and Telegram freshness window through the same interface",
+  "goal": "Each is saved, validated and used live",
+  "status": "implemented",
   "acceptance": [
-    "Regression test per setting"
+    "Regression test per setting",
+    "2026-12-09 (Queue A, Queue 2 batch 3): implemented. The brief time already saved through PUT /api/settings/schedule (F-110-T03); the same route now takes timeZone (an IANA name) and channelFreshSeconds (the Telegram route check's freshness window, 30 to 3600 s, default 90), checks every given field before saving any, and keeps a field left out. The doctor, the chat status and the bases list read the window from the setting at each call (no restart). The dashboard's Settings panel gains the two fields beside the brief time and saves them with the same Apply. Tests: test/schedule-settings.test.ts committed failing first (config setters with invalid input, the route and the running service across the join) and test/evaluation.browser.mjs (the panel saves both). Split: the Sync Ratio threshold moved to F-110-T08, after the owner question in F-110-T07: it lives in scrolls.json, the gate's file that stops startup when invalid or writable by others, and lowering it lets more actions run without an approval card"
   ],
   "dependsOn": [
     "F-110-T03"
@@ -32,7 +33,7 @@
   "effort": {
     "size": "small",
     "estimate": "1.5 h",
-    "basis": "Re-estimated 2026-11-19 after the owner chose all four (was 1 h). Not a measurement.",
+    "basis": "Re-estimated 2026-11-19 after the owner chose all four (was 1 h). Not a measurement. 2026-12-09: the Sync Ratio threshold moved to F-110-T08 (owner question F-110-T07 first).",
     "reviewed": "2026-11-19",
     "agentHours": 1.5,
     "baselineAgentHours": 1,
@@ -40,5 +41,10 @@
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1295
+    }
   ]
 }

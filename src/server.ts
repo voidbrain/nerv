@@ -1260,16 +1260,18 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/settings/schedule') {
         reply(
           200,
-          store.scheduleSettings ? await store.scheduleSettings() : { brief: '08:00', timeZone: 'Europe/Rome' },
+          store.scheduleSettings
+            ? await store.scheduleSettings()
+            : { brief: '08:00', timeZone: 'Europe/Rome', channelFreshSeconds: 90 },
         );
       } else if (req.method === 'PUT' && path === '/api/settings/schedule') {
-        if (!store.setBriefSchedule) {
+        if (!store.setScheduleSettings) {
           reply(503, { error: 'Schedule settings unavailable.' });
           return;
         }
         const b = await body(req);
         try {
-          const schedule = await store.setBriefSchedule(b.brief);
+          const schedule = await store.setScheduleSettings(b);
           reply(200, { ok: true, ...schedule });
         } catch (e) {
           reply(400, { error: (e as Error).message });

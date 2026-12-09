@@ -234,6 +234,10 @@ test('through every process: Aoba answers only the owner, sends cards with butto
     await until(() => tg.calls.filter((c) => c.method === 'answerCallbackQuery').length >= 2);
     await wait(200);
     assert.equal((await runtime.list()).length, 1, 'a second tap never runs the tool again');
+    // F-124-T02: a late answer (here a second tap; the same path as a tap after the app answered) is refused as
+    // already answered, never reported as a new decision.
+    assert.equal(tg.calls.filter((c) => c.method === 'answerCallbackQuery').at(-1)!.body.text, 'Already answered.');
+    await until(() => tg.sent().some((m) => /^Already answered: approved; nothing ran again\./.test(m.text)));
     assert.ok(
       tg.calls.some((c) => c.method === 'editMessageReplyMarkup'),
       'buttons are removed after a decision',
