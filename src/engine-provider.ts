@@ -62,6 +62,8 @@ export interface EngineCompleteOptions {
   fetch?: typeof fetch;
   apiKey?: string;
   observe?: (observation: UsageObservation) => void;
+  /** F-144-T05: called once, when the first part of the reply arrives. */
+  onFirstToken?: () => void;
   routeLabel?: string;
   route?: RouteName;
 }
@@ -257,9 +259,13 @@ export async function completeOpenAICompatible(
     try {
       parts = /text\/event-stream/i.test(response.headers.get('content-type') ?? '')
         ? await readEventStream(response, label, () => {
+            if (!answering) options.onFirstToken?.();
             answering = true;
           })
-        : await readWholeReply(response, label);
+        : await readWholeReply(response, label).then((whole) => {
+            options.onFirstToken?.();
+            return whole;
+          });
     } catch (e) {
       if (e instanceof ModelError) throw e;
       throw limit.signal.aborted || (e instanceof Error && e.name === 'TimeoutError')
@@ -373,6 +379,7 @@ export async function completeOllamaNative(
           } catch {
             throw new ModelError(`${label} returned invalid JSON.`);
           }
+          if (!answering) options.onFirstToken?.();
           answering = true;
           if (typeof event.model === 'string') model = event.model;
           if (typeof event.message?.content === 'string') text = (text ?? '') + event.message.content;

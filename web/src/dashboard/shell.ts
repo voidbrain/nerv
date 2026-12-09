@@ -18,6 +18,7 @@ import { BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
+import { CommsPanel } from '../comms-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
@@ -32,7 +33,7 @@ const MOVING = [
   'moveApartment',
   'moveSorties',
   'moveFlow',
-  'moveComms',
+  'moveDebrief',
   'moveNext',
   'moveEva',
   'moveBases',
@@ -62,6 +63,7 @@ const ACCENT_KEY = {
     AgendaCard,
     CodingJobsCard,
     LanguageControl,
+    CommsPanel,
     HealthPanel,
     CrtOverlay,
     ModelsPanel,
@@ -228,6 +230,7 @@ const ACCENT_KEY = {
           <nerv-live-index-card />
         }
         <nerv-coding-jobs-card id="coding-jobs" />
+        <nerv-comms-panel />
         <nerv-health-panel />
         <nerv-models-panel />
         <nerv-modules-panel />
