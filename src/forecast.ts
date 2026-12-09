@@ -313,6 +313,27 @@ export function forecastSettings(speed: Speed, saved: Partial<ForecastSettings>)
   return { queues: 1, hoursPerDay: speed.hoursPerDay ?? ASSUMED_HOURS_PER_DAY, ...saved };
 }
 
+/** B-283: what the forecast assumes: its queues, the agent hours a day each, their total, and where the hours come from. */
+export interface ForecastBasis {
+  queues: number;
+  hoursPerDay: number;
+  totalPerDay: number;
+  /** measured: the last 14 days of all queues together; assumed: nothing measured; set: saved by the owner. */
+  source: 'measured' | 'assumed' | 'set';
+}
+
+/** B-283 (owner 2026-12-09): each queue runs at the full measured speed; the forecast says so with its numbers. */
+export function forecastBasis(speed: Speed, settings: ForecastSettings): ForecastBasis {
+  const source =
+    settings.hoursPerDay === speed.hoursPerDay
+      ? 'measured'
+      : speed.hoursPerDay === null && settings.hoursPerDay === ASSUMED_HOURS_PER_DAY
+        ? 'assumed'
+        : 'set';
+  const totalPerDay = Math.round(settings.queues * settings.hoursPerDay * 10) / 10;
+  return { queues: settings.queues, hoursPerDay: settings.hoursPerDay, totalPerDay, source };
+}
+
 /** F-170-T17: an owner's step's session: its day, and whether the owner kept it (otherwise the forecast proposes it). */
 export interface OwnerSession {
   day: string;
