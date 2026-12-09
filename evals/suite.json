@@ -142,6 +142,7 @@
         "test/models-panel.browser.mjs",
         "test/combobox-popover.browser.mjs",
         "test/language-control.browser.mjs",
+        "test/simple-page-language.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/adoption-effect.browser.mjs",
