@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-193-T09",
+  "parent": "F-193",
+  "title": "Owner: one real multi-piece request",
+  "goal": "Owner: one real multi-piece request",
+  "status": "planned",
+  "acceptance": [
+    "Paste in chat: \"Misato, in tre parti: controlla quali promemoria di domani si sovrappongono, riassumi le note di oggi sulla stampante e proponi un orario per la manutenzione\"",
+    "Expected: one plan card with three pieces, each with its pilot; after Approve, each piece shows its review in the sortie detail and Misato answers with the three results; nothing runs before Approve"
+  ],
+  "dependsOn": [
+    "F-193-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.5
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1371,
+      "note": "planned"
+    }
+  ]
+}

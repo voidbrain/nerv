@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-193-T02",
+  "parent": "F-193",
+  "title": "Durable runs: the orchestration tables, piece states and restart recovery",
+  "goal": "Durable runs: the orchestration tables, piece states and restart recovery",
+  "status": "planned",
+  "acceptance": [
+    "As the decision §4–§5: orchestration_runs, orchestration_chunks and orchestration_handoffs in NERV's SQLite; every transition and handoff written before it advances; only the decision's state moves are allowed",
+    "Restart recovery as §5: terminal pieces stay; a review re-runs from the saved coder handoff; a piece stopped mid-change becomes blocked (interrupted_during_mutation) if a mutating call started, else queued; never replays an effect",
+    "Unit tests failing first; a migration test"
+  ],
+  "dependsOn": [
+    "F-193-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1371,
+      "note": "planned"
+    }
+  ]
+}
