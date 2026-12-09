@@ -2,13 +2,14 @@
   "version": 1,
   "id": "F-130-T29",
   "parent": "F-130",
-  "title": "EVA cages, pilots, tools and the live thinking state on /full",
+  "title": "Pilots, who is thinking, and the tools on /full",
   "goal": "EVA cages with heartbeats, the Marduk pilots, tools and Kaji's watermelons work in the workspace without reloading images on an unchanged poll",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "/api/eva/instances, /api/pilots and /api/tools match live.js; heartbeats keep animating",
-    "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
-    "The live thinking state survives the move (F-148): the Angular Pilots panel and sorties read GET /api/thinking on each feed refresh, show pilot, role, model, sortie and a browser-counted elapsed time in both voices with a polite live region, and the EVA cage count never includes it (test across the endpoint and the component)"
+    "/api/pilots and /api/tools match live.js",
+    "The live thinking state survives the move (F-148): the Angular Pilots panel and sorties read GET /api/thinking on each feed refresh, show pilot, role, model, sortie and a browser-counted elapsed time in both voices with a polite live region, and the EVA cage count never includes it (test across the endpoint and the component)",
+    "2026-12-09 (Queue A, batch 2): split. The EVA cages with their heartbeats and B-144's check (two polls with the same state keep the cage images and canvases), and editing a pilot's call name and second name, move to F-130-T31; pilot models already change in the Models panel (F-161-T02)",
+    "2026-12-09, implemented (Queue A, batch 2): nerv-pilots-panel (web/src/pilots-panel.ts) on /full reads GET /api/pilots and /api/thinking every 10 s: who is thinking now (pilot, role and model in both voices, sortie code, a time the browser counts once a second only while something thinks, in a polite live region; never an EVA job), the generic pilot, and the specialists under Proto, Test, Prod and Retired (bx-tabs with counts; bx-badge stage, THINKING while it thinks). nerv-tools-panel (web/src/tools-panel.ts) reads GET /api/tools: granted MCP tools, suspended ones with why and Grant again (POST /api/tools/regrant) when a tool changed, NERV's own folded (bx-disclosure). The old page links to both. Rows and words (it and en) in src/pilots-view.ts. Tests: test/pilots-view.test.ts; test/pilots-panel.browser.mjs across the handlers and the components (counted time, THINKING, Grant again, axe, 390 px), in evals/suite.json. To verify (owner): both on /full while a pilot thinks"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,24 +38,27 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Split 2026-12-09 from F-130-T10's 3 h: cages with the heartbeat canvas, pilots, tools and thinking. Not a measurement.",
+    "estimate": "1.5 h agent",
+    "basis": "Split 2026-12-09: pilots, thinking and tools from the 2.5 h estimate. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 2.5
+    "agentHours": 1.5
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1322
+    },
+    {
+      "pr": 1328
+    }
   ],
   "relates": [
     {
       "step": "F-130-T10",
       "kind": "distinct",
       "why": "split from F-130-T10: T10 kept the skills section; this takes the cages, pilots, tools and thinking"
-    }
-  ],
-  "prs": [
-    {
-      "pr": 1322
     }
   ]
 }

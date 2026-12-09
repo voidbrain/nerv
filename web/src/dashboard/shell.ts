@@ -24,6 +24,8 @@ import { SettingsPanel } from '../settings-panel.ts';
 import { PushPanel } from '../push-panel.ts';
 import { SkillsPanel } from '../skills-panel.ts';
 import { LilithPanel } from '../lilith-panel.ts';
+import { PilotsPanel } from '../pilots-panel.ts';
+import { ToolsPanel } from '../tools-panel.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
@@ -62,6 +64,8 @@ const ACCENT_KEY = {
     SettingsPanel,
     PushPanel,
     SkillsPanel,
+    PilotsPanel,
+    ToolsPanel,
     CrtOverlay,
     ModelsPanel,
     ModulesPanel,
@@ -234,6 +238,8 @@ const ACCENT_KEY = {
         <nerv-push-panel />
         <nerv-models-panel />
         <nerv-modules-panel />
+        <nerv-pilots-panel />
+        <nerv-tools-panel />
         <nerv-skills-panel />
         <nerv-lilith-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
