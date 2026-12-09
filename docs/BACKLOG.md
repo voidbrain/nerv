@@ -8190,7 +8190,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🟣 Very large | 14.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-173-T01 — Design: threads, waits, PR events and agent identity, local only (Planned).
+💻 **→** Next: F-173-T01 — Design: threads, waits, PR events and agent identity, local only (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8202,7 +8202,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-173-t01"></a>F-173-T01 — Design: threads, waits, PR events and agent identity, local only | 1 h | 0 h | 1 h | Planned | — | [F-173-T02](#f-173-t02), [F-173-T03](#f-173-t03), [F-173-T04](#f-173-t04), [F-173-T05](#f-173-t05) | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
+| 🟢 Small | <a id="f-173-t01"></a>F-173-T01 — Design: threads, waits, PR events and agent identity, local only | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-173-T02](#f-173-t02), [F-173-T03](#f-173-t03), [F-173-T04](#f-173-t04), [F-173-T05](#f-173-t05) | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1332](https://github.com/voidbrain/nerv/pull/1332) implemented |
 | 🔴 Large | <a id="f-173-t02"></a>F-173-T02 — An agent asks and waits: a question on its step, answered in the inbox | 4.5 h | 0 h | 4.5 h | Planned | [F-173-T01](#f-173-t01) | [F-173-T05](#f-173-t05), [F-173-T06](#f-173-t06) | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions |
 | 🟡 Medium | <a id="f-173-t03"></a>F-173-T03 — PR threads: checks and reviews arrive as events with state labels | 2.5 h | 0 h | 2.5 h | Planned | [F-173-T01](#f-173-t01) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
 | 🟡 Medium | <a id="f-173-t04"></a>F-173-T04 — Agent identity everywhere: agent, model and on whose behalf | 1.5 h | 0 h | 1.5 h | Planned | [F-173-T01](#f-173-t01) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned |
@@ -8217,7 +8217,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-173-T01: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T02: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions · F-173-T03: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T04: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T05: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T06: [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions. Plan: [#979](https://github.com/voidbrain/nerv/pull/979); [#1172](https://github.com/voidbrain/nerv/pull/1172) |
+| PR / evidence | Steps: F-173-T01: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1332](https://github.com/voidbrain/nerv/pull/1332) implemented · F-173-T02: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions · F-173-T03: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T04: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T05: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned · F-173-T06: [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions. Plan: [#979](https://github.com/voidbrain/nerv/pull/979); [#1172](https://github.com/voidbrain/nerv/pull/1172) |
 | Opened | 2026-12-03 |
 | Verification | Pending |
 | Reviewed | 2026-12-03 |

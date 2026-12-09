@@ -4,7 +4,7 @@
   "parent": "F-173",
   "title": "Design: threads, waits, PR events and agent identity, local only",
   "goal": "One design for the four ideas on NERV's SQLite and inbox",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/decisions/threads.md: a thread model (on a step, a record or a PR), messages with author (person, or agent + model + on whose behalf, from the job), waits (an answer before the wait counts; timeouts; what a night run does), PR events (source: GitHub webhook through a tunnel or a gh poll inside NERV only, decided with the owner), privacy (nothing leaves the machine)",
     "Owner 2026-12-03 (\"all 4 ideas\", from vercel/board)"
@@ -47,6 +47,10 @@
     {
       "pr": 979,
       "note": "Planned"
+    },
+    {
+      "pr": 1332,
+      "note": "implemented"
     }
   ]
 }
