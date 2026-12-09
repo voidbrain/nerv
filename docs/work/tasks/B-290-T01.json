@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-290-T01",
+  "parent": "B-290",
+  "title": "Compare identities, not pid numbers, when releasing an unresolved stop",
+  "goal": "Compare identities, not pid numbers, when releasing an unresolved stop",
+  "status": "planned",
+  "acceptance": [
+    "B-290-T01: release compares each planned pid's identity (start time and arguments, as the receipt records) and treats a pid with another identity as gone; a test committed failing first; the decision doc's release paragraph says so"
+  ],
+  "dependsOn": [
+    "B-270-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1378,
+      "note": "recorded"
+    }
+  ]
+}
