@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-199-T01",
+  "parent": "F-199",
+  "title": "Summary Trends: speed, estimate accuracy, lead time and CI health per week, with the solution's events as marks",
+  "goal": "Summary Trends: speed, estimate accuracy, lead time and CI health per week, with the solution's events as marks",
+  "status": "planned",
+  "acceptance": [
+    "F-199-T01 trend charts with event marks, F-199-T02 cost and ROI figures, F-199-T03 audits over time; drawn by Bricks bx-line-chart markers (no new component); Italian and English; axe; browser tests committed failing first",
+    "A Trends section in the Summary (a sibling of its charts, with the same Open/All row placement as F-166-T29): four bx-line-chart charts per week from Coordinator trend_stats (coordinator:F-043-T01): speed (steps closed and agent hours closed), estimate accuracy (actual against baseline, the 0.67 to 1.5 band drawn as the target band), lead time (median open-to-merge hours) and CI health (failed share and reruns)",
+    "Every chart carries the solution's events as vertical markers (coordinator:F-043-T02), each named in words in the chart's marker list and its readout, filterable by kind (rule, format, process, release, tool); a project filter and a 4, 12 or 26 week range",
+    "A week with no data is a gap, never zero; each chart says its source and its last refresh"
+  ],
+  "dependsOn": [
+    "coordinator:F-043-T01",
+    "coordinator:F-043-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

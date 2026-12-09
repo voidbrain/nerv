@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-199-T02",
+  "parent": "F-199",
+  "title": "KPI and ROI figures: agent hours delivered per owner hour, tokens and cost per closed step, this week against the last four",
+  "goal": "KPI and ROI figures: agent hours delivered per owner hour, tokens and cost per closed step, this week against the last four",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09: \"roi, kpi\". Assumed, cheap to change: ROI is agent hours delivered (baseline of steps closed) per owner hour spent (owner steps and sessions closed), and tokens and money per closed step and per agent hour; KPI tiles (bx-stat) for this week against the median of the last four, with the change in words",
+    "Tokens come from the work-usage store once F-166-T27 records NERV's coding jobs, and money from F-157's spend once the API key is on; until then each figure says which data it lacks instead of showing a number",
+    "Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [
+    "F-166-T27",
+    "F-199-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

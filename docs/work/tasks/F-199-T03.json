@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-199-T03",
+  "parent": "F-199",
+  "title": "Audits over time: findings per audit and repository, by class, and each audit that went due unplanned",
+  "goal": "Audits over time: findings per audit and repository, by class, and each audit that went due unplanned",
+  "status": "planned",
+  "acceptance": [
+    "From coordinator:F-043-T03: a stacked bar chart per repository and audit date of findings by class, the areas checked under each, and a marker where an enforced audit went due before a report landed (Bricks, 2026-12-09)",
+    "Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [
+    "F-199-T01",
+    "coordinator:F-043-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
