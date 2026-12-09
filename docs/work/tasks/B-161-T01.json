@@ -4,7 +4,7 @@
   "parent": "B-161",
   "title": "Failing test: two failed nightly snapshots produce no owner notice",
   "goal": "A committed test fails on main: snapshot and off-host copy failures on two consecutive nights leave no owner notice",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Test committed before the fix and failing on main for both the snapshot and the off-host copy"
   ],

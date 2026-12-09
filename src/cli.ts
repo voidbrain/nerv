@@ -684,6 +684,14 @@ try {
             kaji
               ? kaji.sendBackup(peer, date, copy)
               : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
+          undefined,
+          // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
+          (message) =>
+            void runtime
+              .notice(message)
+              .catch((error) =>
+                console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
+              ),
         );
         runtime.startInstrumentality(() => {
           const c = live();

@@ -4,7 +4,7 @@
   "parent": "B-161",
   "title": "Repeat-failure tracker: snapshot and off-host copy failures become one owner notice",
   "goal": "The second consecutive failure of a class sends one owner notice; the next success sends one recovery notice",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-161-T01 passes unchanged",
     "The tracker is durable across restarts (a restart between two failed nights still counts two)",
