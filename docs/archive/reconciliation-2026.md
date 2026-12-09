@@ -758,3 +758,7 @@ Reconciled in the B-227-T01 PR. PRs #1102–#1145 (43) merged with no failing ch
 Reconciled in #1254. PRs #1146–#1253 (106) merged with no failing check, each named in a record or a step's prs. Implemented steps stay open for their checks; harness 12.2.2 adopted (F-184-T12, F-184-T02).
 
 Records: F-004, F-005, F-083, F-089, F-090, F-093, F-101, F-102, F-120, F-126, F-129, F-130, F-133, F-141, F-146, F-149, F-151–F-156, F-159, F-161, F-163, F-164, F-166–F-171, F-173–F-176, F-180–F-184; B-076, B-108, B-149, B-178–B-180, B-184, B-190, B-195, B-201, B-204, B-206, B-215, B-219, B-221, B-227–B-231, B-234, B-240–B-264. #1218, #1221, #1225–#1229, #1233, #1240, #1243 and #1253 are named only in step files (`prs`), which `npm run reconcile:draft` does not read (project-harness:B-144).
+
+## 2026-12-09 — merge train #1355
+
+Merge train #1355 (owner 2026-12-09: "merge train ok"): records-only PRs #1293, #1307, #1321, #1339, #1340, #1342, #1343, #1348, #1353 and #1354, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
