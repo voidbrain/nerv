@@ -22,6 +22,7 @@ import {
   complete,
   describe,
   forRole,
+  keepAliveOf,
   ModelError,
   MODEL_TIMEOUT_MS,
   selectRoute,
@@ -33,6 +34,7 @@ import {
 } from './model.ts';
 import { RouteWatch, describeChange, type RouteChange } from './route-health.ts';
 import { ModelBudget, ModelBusyError, routeConcurrency } from './model-budget.ts';
+import { warmModel, type WarmOutcome } from './model-warmup.ts';
 import { casperAsk, parseCasper, type CasperInput } from './casper.ts';
 import {
   consultantAsk,
@@ -71,6 +73,7 @@ let personas: PersonaConfig = defaultPersonas;
 let configError: string | undefined;
 let loaded = false;
 const modelBudget = new ModelBudget();
+let warming: Promise<WarmOutcome> | undefined;
 const thinking = new ThinkingRegistry();
 /** Every change goes to the service at once; the service keeps the list for the dashboard (a new brain starts empty). */
 function announceThinking(): void {
@@ -223,6 +226,14 @@ process.on('message', (value: unknown) => {
           routes: watch.snapshot(),
           agentLoop: 'not implemented',
         };
+      if (method === 'model.warm') {
+        // F-144-T03: one warm-up at a time; a second request while one runs gets the same outcome.
+        warming ??= warmModel(models.local && { ...models.local, keepAlive: keepAliveOf(models.local) }, (model) => {
+          const budget = modelBudget.snapshot();
+          return !!budget.active[model] || !!budget.queued[model];
+        }).finally(() => (warming = undefined));
+        return { outcome: await warming };
+      }
       if (method === 'models.reload') {
         const result = load();
         configured();
