@@ -47,6 +47,11 @@
     "baselineAgentHours": 4,
     "estimateAgentHours": 4
   },
+  "prs": [
+    {
+      "pr": 1296
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]
