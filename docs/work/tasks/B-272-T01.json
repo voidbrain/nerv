@@ -35,6 +35,10 @@
   "prs": [
     {
       "pr": 1283
+    },
+    {
+      "pr": 1391,
+      "note": "macos-14 pool"
     }
   ],
   "relates": [
