@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Add to new queue, Move to queue N, Park and Unpark save instantly as the draft and commit with the batched reorder PR behind the Orange card; parked steps leave every queue and prioritising, dependents show 'waits on X, parked', unpark returns as not ranked; the order-file format is coordinator:F-040-T01 (coordinator#292)",
-    "Owner 2026-12-08 in chat, choice A (\"a\"): queues and parked live in the Coordinator's docs/solution-positions.json beside now and areas, written by the same batched reorder PR behind the Orange card; the old docs/solution-order.json retires and NERV stops writing it (coordinator:F-040-T03 moves them; coordinator:F-040-T02 superseded)"
+    "Owner 2026-12-08 in chat, choice A (\"a\"): queues and parked live in the Coordinator's docs/solution-positions.json beside now and areas, written by the same batched reorder PR behind the Orange card; the old docs/solution-order.json retires and NERV stops writing it (coordinator:F-040-T03 moves them; coordinator:F-040-T02 superseded)",
+    "Owner 2026-12-09 in chat: \"can pause/stop/remove from a queue?\": Park (remove from the queue) and Move to queue N are also on each step in the batch river's panel; Pause, Stop and Resume of a queue or its agent are F-164-T93's"
   ],
   "dependsOn": [
     "F-164-T12",
@@ -39,6 +40,10 @@
   "prs": [
     {
       "pr": 1258
+    },
+    {
+      "pr": 1397,
+      "note": "recorded"
     }
   ],
   "areas": [
