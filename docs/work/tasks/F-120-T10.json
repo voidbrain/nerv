@@ -4,7 +4,7 @@
   "parent": "F-120",
   "title": "A Gauntlet line on every open model-facing record",
   "goal": "The closure rule F-120 asks for is applied to the open records",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"ok to all\" (accepts proposal from coordinator:F-016, docs/reviews/2026-11-shared-assets/gauntlet-nerv.md); same message: \"nerv and all modules will need to work with Italian\".",
     "The Check of F-082, F-083, F-086, F-089, F-093, F-094, F-121 and F-132 names its case, with Italian and English phrasings (F-083 also maps to estimation-v1)",
