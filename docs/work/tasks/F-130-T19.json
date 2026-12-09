@@ -9,11 +9,13 @@
     "Chat surfaces (the four surface cards: lists, documents, cooking, photos producers) render through bricks' bx-surface in the workspace; web/src/surface-renderer.ts and the surface catalogue in shared/surface.ts are removed with their state, helpers and tests (no dead code)",
     "Backend producers (src/lists.ts, src/documents.ts, src/cooking-pack.ts, src/cooking-session.ts) emit data that validates against bricks' surface schemas; a join test sends each surface kind from the producer through the API into bx-surface; POST /api/lists/toggle keeps working",
     "A surface type bricks lacks is raised as a bricks proposal, not kept as a NERV copy",
-    "Owner decision 2026-11-26 (chat): \"accept all 17 proposals\" of the cross-project audit (coordinator docs/audits/2026-11-26-cross-project.md), proposal 13; for it the owner accepted the recommendation \"use bricks' surface cards in F-130\" (bricks:F-002-T02 ships the four surfaces with their schemas)."
+    "Owner decision 2026-11-26 (chat): \"accept all 17 proposals\" of the cross-project audit (coordinator docs/audits/2026-11-26-cross-project.md), proposal 13; for it the owner accepted the recommendation \"use bricks' surface cards in F-130\" (bricks:F-002-T02 ships the four surfaces with their schemas).",
+    "2026-12-09 (queue B batch 7): skipped, Bricks first: the producers in src/ (plain TypeScript, no framework imports) must validate against bricks' schemas, which Bricks 0.18.0 publishes only inside @voidbrain/bricks/surfaces, a bundle that imports Angular; waits for bricks:F-036-T01 (a framework-free surface contract entry point), already recorded and planned. Then the web renders through bx-surface and shared/surface.ts and web/src/surface-renderer.ts go"
   ],
   "dependsOn": [
     "F-130-T18",
-    "F-130-T08"
+    "F-130-T08",
+    "bricks:F-036-T01"
   ],
   "resources": [
     "shared/surface.ts",
