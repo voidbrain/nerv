@@ -168,14 +168,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who |
-|---|---|---|---|---|---|---|---|---|:---:|
-| 🟡 Medium | <a id="f-137-t01"></a>F-137-T01 — Inventory of personal content per table, with proposed retention limits | 1.5 h | 0 h | 1.5 h | Ready | — | [F-137-T02](#f-137-t02) | security | 🤖 |
-| 🟢 Small | <a id="f-137-t02"></a>F-137-T02 — Owner decides the retention limits | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-137-T01](#f-137-t01) | [F-137-T03](#f-137-t03) | security | ⏳ 🤔 |
-| 🟡 Medium | <a id="f-137-t03"></a>F-137-T03 — Prune each table to its agreed limit | 2.5 h | 0 h | 2.5 h | Planned | [F-137-T02](#f-137-t02) | [F-137-T04](#f-137-t04) | security | ⏳ 🤖 |
-| 🟡 Medium | <a id="f-137-t04"></a>F-137-T04 — "nerv forget" removes matching rows and names the backup lag | 2 h | 0 h | 2 h | Planned | [F-137-T03](#f-137-t03) | [F-137-T05](#f-137-t05) | security | ⏳ 🤖 |
-| 🟢 Small | <a id="f-137-t05"></a>F-137-T05 — Privacy guide: what is kept, for how long, and what forget means | 0.5 h | 0 h | 0.5 h | Planned | [F-137-T04](#f-137-t04) | — | security | ⏳ 🤖 |
-| 🔴 Large | **Total** | 6.5 h (4 of 5 steps) | 0 h (0 of 5 steps recorded) | 6.5 h agent + 0.25 h owner | 0 of 5 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-137-t01"></a>F-137-T01 — Inventory of personal content per table, with proposed retention limits | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-137-T02](#f-137-t02) | security | 🤖 | [PR #1304](https://github.com/voidbrain/nerv/pull/1304) |
+| 🟢 Small | <a id="f-137-t02"></a>F-137-T02 — Owner decides the retention limits | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-137-T01](#f-137-t01) | [F-137-T03](#f-137-t03) | security | ⏳ 🤔 | — |
+| 🟡 Medium | <a id="f-137-t03"></a>F-137-T03 — Prune each table to its agreed limit | 2.5 h | 0 h | 2.5 h | Planned | [F-137-T02](#f-137-t02) | [F-137-T04](#f-137-t04) | security | ⏳ 🤖 | — |
+| 🟡 Medium | <a id="f-137-t04"></a>F-137-T04 — "nerv forget" removes matching rows and names the backup lag | 2 h | 0 h | 2 h | Planned | [F-137-T03](#f-137-t03) | [F-137-T05](#f-137-t05) | security | ⏳ 🤖 | — |
+| 🟢 Small | <a id="f-137-t05"></a>F-137-T05 — Privacy guide: what is kept, for how long, and what forget means | 0.5 h | 0 h | 0.5 h | Planned | [F-137-T04](#f-137-t04) | — | security | ⏳ 🤖 | — |
+| 🔴 Large | **Total** | 6.5 h (4 of 5 steps) | 0 h (0 of 5 steps recorded) | 6.5 h agent + 0.25 h owner | 0 of 5 completed | | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -184,7 +184,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S4, proposal 5); `src/health-samples.ts:41,82`; [#815](https://github.com/voidbrain/nerv/pull/815) |
+| PR / evidence | Steps: F-137-T01: [PR #1304](https://github.com/voidbrain/nerv/pull/1304). Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S4, proposal 5); `src/health-samples.ts:41,82`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1304](https://github.com/voidbrain/nerv/pull/1304) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
