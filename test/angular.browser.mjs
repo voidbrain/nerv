@@ -1,3 +1,4 @@
+// @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -40,9 +41,15 @@ test(
     const profile = mkdtempSync(join(tmpdir(), 'nerv-browser-'));
     const artifacts = process.env.NERV_BROWSER_ARTIFACTS;
     if (artifacts) mkdirSync(artifacts, { recursive: true });
-    const store = new Store(':memory:');
+    const store = /** @type {Store & Pick<import('../src/runtime-api.ts').StoreApi, 'modelUsage' | 'lilith'>} */ (
+      new Store(':memory:')
+    );
     store.modelUsage = async (before, limit) => store.usage.page(before, limit);
-    store.lilith = { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() };
+    // Only the two reads the poll makes; the dashboard never edits memory here.
+    store.lilith = /** @type {import('../src/runtime-api.ts').StoreApi['lilith']} */ ({
+      list: async () => store.memory.list(),
+      episodes: async () => store.memory.episodes(),
+    });
     const bat1 = store.batteries.register({
       packNumber: 7,
       series: 'blu',
@@ -73,8 +80,8 @@ test(
       language: 'en',
       timeZone: 'Europe/Rome',
     });
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const child = spawn(
       chrome,
       [
@@ -119,7 +126,7 @@ test(
         ws.once('error', fail);
       });
       ws.on('message', (raw) => {
-        const m = JSON.parse(raw);
+        const m = JSON.parse(String(raw));
         if (m.id) {
           const p = pending.get(m.id);
           if (p) {
@@ -423,14 +430,14 @@ test(
         await until(
           `document.querySelector('[role=alert]')?.textContent===${JSON.stringify(lang === 'it' ? 'Impossibile annullare il promemoria.' : 'Could not cancel the reminder.')}`,
         );
-        assert.equal(store.list().find((r) => r.id === added.id).cancelled, null);
+        assert.equal(store.list().find((r) => r.id === added.id)?.cancelled, null);
         await audit(lang + '-cancel-failed');
         await evaluate('window.restoreCoreFetch()');
         await cancel();
         await until(
           `[...document.querySelectorAll('article.reminder')].some(e=>e.querySelector('strong').textContent===${JSON.stringify(title)}&&e.querySelector('small').textContent===${JSON.stringify(lang === 'it' ? 'Annullato' : 'Cancelled')}&&e.querySelector('button')===null)`,
         );
-        assert.ok(store.list().find((r) => r.id === added.id).cancelled, 'browser cancellation reaches storage');
+        assert.ok(store.list().find((r) => r.id === added.id)?.cancelled, 'browser cancellation reaches storage');
         await audit(lang + '-cancelled');
 
         // F-004-T02: edit reminder flow (inline form, validation, keep-as-is, error handling, successful patch, axe).
@@ -478,7 +485,7 @@ test(
           `{const input=document.querySelector('.rem-edit input[type=text]');input.value='';input.dispatchEvent(new Event('input'));document.querySelector('.rem-edit .save-btn').click();}`,
         );
         await until(`document.querySelector('[role=alert]')?.textContent===${JSON.stringify(saveError)}`);
-        assert.equal(store.list().find((r) => r.id === target.id).title, editTargetTitle, 'blank edit title rejected');
+        assert.equal(store.list().find((r) => r.id === target.id)?.title, editTargetTitle, 'blank edit title rejected');
 
         // Failed PATCH (e.g. 500) shows editError
         await evaluate(
@@ -491,7 +498,7 @@ test(
         const editError = lang === 'it' ? 'Impossibile aggiornare il promemoria.' : 'Could not update the reminder.';
         await until(`document.querySelector('[role=alert]')?.textContent===${JSON.stringify(editError)}`);
         assert.equal(
-          store.list().find((r) => r.id === target.id).title,
+          store.list().find((r) => r.id === target.id)?.title,
           editTargetTitle,
           'failed PATCH does not update storage',
         );
@@ -504,7 +511,7 @@ test(
           `[...document.querySelectorAll('article.reminder strong')].some(e=>e.textContent===${JSON.stringify(updatedTitle)})`,
         );
         assert.equal(
-          store.list().find((r) => r.id === target.id).title,
+          store.list().find((r) => r.id === target.id)?.title,
           updatedTitle,
           'storage reflects updated title',
         );
@@ -581,7 +588,7 @@ test(
         await audit(lang + '-local-inbox');
       }
       for (const r of [kindAllDay, kindFromTo, kindFrom, kindUntil]) store.cancel(r.id);
-      assert.ok(store.list().find((r) => r.id === delivered.id).delivered);
+      assert.ok(store.list().find((r) => r.id === delivered.id)?.delivered);
 
       // Real paged UI -> HTTP -> SQLite traversal, including controls and focus in both languages.
       for (let n = 0; n < 25; n++) {
@@ -806,6 +813,7 @@ test(
       assert.equal(store.listPushSubscriptions().length, 0, 'subscription removed from sqlite');
 
       // F-019: shipped /dashboard accounting, keyboard pager, mobile layout and actual change notifications.
+      /** @type {import('../src/model-usage.ts').Price} */
       const price = {
         route: 'cloud',
         model: 'actual-model',
@@ -839,6 +847,7 @@ test(
       store.memory.add('accounting-lilith fact', 'owner');
       const listAdded = store.lists.addItems('shopping', ['milk', 'pasta']);
       const listView = store.lists.show('shopping');
+      assert.ok(listView, 'the shopping list exists');
       const { toChecklistSurface } = await import('../src/lists.ts');
       const listTime = new Date(Date.now() - 5000);
       const listSortie = store.ledger.openSortie('misato', 'Show shopping list', 'trusted', listTime);
@@ -1195,7 +1204,7 @@ test(
       pending.clear();
       ws?.terminate();
       if (child.exitCode === null) {
-        await new Promise((done) => {
+        await new Promise((/** @type {(value?: unknown) => void} */ done) => {
           const timer = setTimeout(() => child.kill('SIGKILL'), 2000);
           child.once('exit', () => {
             clearTimeout(timer);

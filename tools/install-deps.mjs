@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 /**
  * Refuses dependency installation if `<cwd>/node_modules` is a symbolic link,
  * then runs `npm ci` with any forwarded arguments.
+ * @param {{cwd?: string, args?: string[], runner?: (program: string, args: string[], options: {cwd: string}) => {status: number | null, error?: Error}}} [options]
  */
 export function installDependencies({ cwd = process.cwd(), args = [], runner } = {}) {
   const modulesPath = join(cwd, 'node_modules');
