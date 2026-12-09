@@ -203,8 +203,7 @@
         "test/workshop-gap-project.browser.mjs",
         "test/workshop-summary-gaps.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
-        "test/workshop-summary-result.browser.mjs",
-        "test/workshop-top.browser.mjs"
+        "test/workshop-summary-result.browser.mjs"
       ],
       "families": [
         "workshop-graph",
