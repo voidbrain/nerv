@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import {
   BxCalendar,
   BxGantt,
@@ -17,7 +17,10 @@ import {
   ownerSessions,
   type ForecastSettings,
 } from '../../src/forecast.ts';
-import type { WorkGraphNode } from '../../src/live-index.ts';
+import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
+import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
@@ -30,7 +33,7 @@ import { Language } from './language.ts';
  */
 @Component({
   selector: 'nerv-timeline',
-  imports: [BxGantt, BxCalendar],
+  imports: [BxGantt, BxCalendar, BxDataTable],
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar">
@@ -116,6 +119,32 @@ import { Language } from './language.ts';
           <li class="meta">{{ t().tlAllScheduled }}</li>
         }
       </ul>
+      </details>
+      <details class="tl-sec" data-testid="tl-sec-baseline" open>
+        <summary class="tl-h">{{ t().tlPva }}</summary>
+        <p class="tl-bar">
+          <button type="button" class="btn" data-testid="tl-save-baseline" (click)="saveBaseline()">
+            {{ t().tlSaveBaseline }}
+          </button>
+          @if (baselines().length) {
+            <label
+              >{{ t().tlBaseline }}
+              <select data-testid="tl-baseline" [value]="'' + (chosen() ?? '')" (change)="choose($event)">
+                @for (b of baselines(); track b.id) {
+                  <option [value]="'' + b.id">{{ baselineName(b) }}</option>
+                }
+              </select></label
+            >
+          }
+          <span class="meta" role="status" data-testid="tl-baseline-note">{{ baselineNote() }}</span>
+        </p>
+        @if (pva(); as p) {
+          <bx-data-table data-testid="tl-pva-goal" [label]="t().tlPvaByGoal" [columns]="groupColumns(t().tlPvaGoal)" [rows]="groupRows(p.byGoal, true)" />
+          <bx-data-table data-testid="tl-pva-repo" [label]="t().tlPvaByRepo" [columns]="groupColumns(t().tlPvaRepo)" [rows]="groupRows(p.byRepo, false)" />
+          <bx-data-table data-testid="tl-pva-steps" [label]="t().tlPvaBySteps" [columns]="stepColumns()" [rows]="stepRows()" />
+        } @else if (!baselines().length) {
+          <p class="meta">{{ t().tlNoBaseline }}</p>
+        }
       </details>
       <p class="meta small">{{ t().tlLegend }}</p>
     </div>
@@ -212,6 +241,18 @@ import { Language } from './language.ts';
     .btn:focus-visible {
       border-color: var(--accent);
     }
+    /* Plan versus actual on the workspace tokens, as the Summary's tables. */
+    bx-data-table {
+      display: block;
+      position: relative;
+      margin-bottom: 8px;
+      --bx-data-table-bg: var(--panel2);
+      --bx-data-table-fg: var(--text);
+      --bx-data-table-border: var(--border);
+      --bx-data-table-header-fg: var(--muted);
+      --bx-data-table-sort: var(--accent);
+      --bx-data-table-padding: 4px 8px;
+    }
   `,
 })
 export class TimelineView {
@@ -219,6 +260,8 @@ export class TimelineView {
   readonly nodes = input.required<readonly WorkGraphNode[]>();
   /** Every node of the graph: the speed is measured on all of them. */
   readonly allNodes = input.required<readonly WorkGraphNode[]>();
+  /** F-170-T04: the graph's goal, so a baseline and plan versus actual can group by it. */
+  readonly goal = input<WorkGraphGoal | null>(null);
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly zoom = signal<GanttZoom>('month');
@@ -364,5 +407,124 @@ export class TimelineView {
 
   protected reset(): void {
     this.edits.set({});
+  }
+
+  /** F-170-T04: the saved baselines, newest first, the chosen one (the newest by default) and its comparison. */
+  private readonly session = inject(Session);
+  protected readonly baselines = signal<BaselineSummary[]>([]);
+  protected readonly chosen = signal<number | null>(null);
+  private readonly baseline = signal<Baseline | null>(null);
+  protected readonly baselineNote = signal('');
+  protected readonly pva = computed(() => {
+    const b = this.baseline();
+    return b ? planVersusActual(b, this.allNodes()) : null;
+  });
+
+  constructor() {
+    effect(() => {
+      this.store.baselinesSaved();
+      void this.readBaselines();
+    });
+  }
+
+  private async readBaselines(): Promise<void> {
+    try {
+      const r = (await this.session.request('live-index/baselines')) as { baselines: BaselineSummary[] };
+      this.baselines.set(r.baselines);
+      const keep = r.baselines.some((b) => b.id === this.chosen());
+      await this.readBaseline(keep ? this.chosen() : (r.baselines[0]?.id ?? null));
+    } catch {
+      this.baselineNote.set(this.t().tlBaselineUnread);
+    }
+  }
+
+  private async readBaseline(id: number | null): Promise<void> {
+    this.chosen.set(id);
+    if (id === null) return this.baseline.set(null);
+    const r = (await this.session.request(`live-index/baselines?id=${id}`)) as { baseline: Baseline | null };
+    if (this.chosen() === id) this.baseline.set(r.baseline);
+  }
+
+  protected choose(e: Event): void {
+    void this.readBaseline(Number((e.target as HTMLSelectElement).value)).catch(() =>
+      this.baselineNote.set(this.t().tlBaselineUnread),
+    );
+  }
+
+  protected async saveBaseline(): Promise<void> {
+    this.baselineNote.set('');
+    try {
+      this.chosen.set(null);
+      await this.store.saveBaseline(this.allNodes(), this.goal(), 'manual');
+      this.baselineNote.set(this.t().tlBaselineSaved);
+    } catch {
+      this.baselineNote.set(this.t().tlBaselineFailed);
+    }
+  }
+
+  protected baselineName(b: BaselineSummary): string {
+    const when = formatDate(b.saved, this.lang.lang() === 'it' ? 'it' : 'en');
+    return `${when.short} ${when.time} · ${b.reason === 'reorder' ? this.t().tlBaselineReorder : this.t().tlBaselineManual}`;
+  }
+
+  protected groupColumns(first: string): TableColumn[] {
+    const t = this.t();
+    return [
+      { id: 'key', label: first },
+      { id: 'steps', label: t.tlPvaSteps },
+      { id: 'landed', label: t.tlPvaLanded },
+      { id: 'late', label: t.tlPvaLate },
+      { id: 'worst', label: t.tlPvaWorst },
+      { id: 'planned', label: t.tlPvaPlannedH },
+      { id: 'actual', label: t.tlPvaActualH },
+    ];
+  }
+
+  protected groupRows(groups: readonly GroupDrift[], goal: boolean): TableRow[] {
+    return groups.map((g) => ({
+      id: g.key || '-',
+      cells: {
+        key: g.key || (goal ? this.t().tlPvaOutside : '–'),
+        steps: String(g.steps),
+        landed: String(g.landed),
+        late: String(g.late),
+        worst: this.drift(g.worstDays),
+        planned: String(Math.round(g.plannedHours * 10) / 10),
+        actual: String(Math.round(g.actualHours * 10) / 10),
+      },
+    }));
+  }
+
+  protected readonly stepColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'id', label: t.tlPvaStep },
+      { id: 'planned', label: t.tlPvaPlanned },
+      { id: 'actual', label: t.tlPvaActual },
+      { id: 'drift', label: t.tlPvaDrift },
+      { id: 'plannedH', label: t.tlPvaPlannedH },
+      { id: 'actualH', label: t.tlPvaActualH },
+    ];
+  });
+
+  protected readonly stepRows = computed((): TableRow[] =>
+    (this.pva()?.steps ?? []).map((s) => ({
+      id: s.id,
+      cells: {
+        id: s.id,
+        planned: this.dayText(s.planned),
+        actual: s.actual ? this.dayText(s.actual) : this.t().tlPvaNotYet,
+        drift: this.drift(s.driftDays),
+        plannedH: s.plannedHours === null ? '–' : String(s.plannedHours),
+        actualH: s.actualHours === null ? '–' : String(s.actualHours),
+      },
+    })),
+  );
+
+  /** Days late or early in words, never a colour alone. */
+  private drift(days: number | null): string {
+    const t = this.t();
+    if (days === null) return '–';
+    return days > 0 ? `${days} ${t.tlPvaLateDays}` : days < 0 ? `${-days} ${t.tlPvaEarlyDays}` : t.tlPvaOnTime;
   }
 }

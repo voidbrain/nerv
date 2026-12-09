@@ -1,5 +1,8 @@
-import { Service, signal } from '@angular/core';
-import type { ForecastSettings } from '../../src/forecast.ts';
+import { Service, inject, signal } from '@angular/core';
+import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
+import { forecast, forecastSettings, measuredSpeed, type ForecastSettings } from '../../src/forecast.ts';
+import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import { Session } from './session.ts';
 
 const KEY = 'nerv.workshop.forecast';
 
@@ -18,7 +21,10 @@ function saved(): Partial<ForecastSettings> {
  */
 @Service()
 export class ForecastStore {
+  private readonly session = inject(Session);
   readonly saved = signal(saved());
+  /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
+  readonly baselinesSaved = signal(0);
 
   keep(next: Partial<ForecastSettings>): void {
     try {
@@ -34,5 +40,24 @@ export class ForecastStore {
     const confirmed = { ...(this.saved().confirmed ?? {}) };
     for (const id of ids) confirmed[id] = day;
     this.keep({ ...this.saved(), confirmed });
+  }
+
+  /**
+   * F-170-T04: saves today's forecast of every open step as a baseline in NERV's SQLite, by hand or on a committed
+   * reorder (one automatic baseline a day).
+   */
+  async saveBaseline(
+    nodes: readonly WorkGraphNode[],
+    goal: WorkGraphGoal | null,
+    reason: BaselineReason,
+  ): Promise<void> {
+    const now = Date.now();
+    const speed = measuredSpeed(nodes, now);
+    const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
+    await this.session.request('live-index/baselines', {
+      method: 'POST',
+      body: JSON.stringify({ reason, items: baselineItems(f, nodes, goal) }),
+    });
+    this.baselinesSaved.update((n) => n + 1);
   }
 }
