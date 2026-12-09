@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 11 | 2 | 46 | 16 |
+| **This week** | 12 | 2 | 47 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 92 | 123 |
+| **Open** | 93 | 124 |
 | **Require Human 🧑** | 29 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 764.5 h agent + 26.25 h owner across 604 open steps of 92 features and 119 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 770 h agent + 26.25 h owner across 607 open steps of 93 features and 120 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7834,6 +7834,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-292"></a>[🐞 B-292](#top)
+
+**Gap review table: the Fix-in column and the Explain, Accept and Decline buttons break across lines; the buttons are white in Simple Dark Orange; Missing and Evidence carry no weight; evidence is a row of links**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-292-T01 — One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "Gap review table in summary: fix in column has breaks, explain accept decline has break and are white in simple dark orange; missing and evidence are not weighted; can have a link button or something instead of all link evidence". The table is F-166-T20 (bx-data-table) with F-166-T17's actions and F-164-T98's Explain, in web/src/summary-panel.ts. |
+| **Reproduce** | Summary, Gap review, Simple · Dark · Orange at desktop width: the Fix-in cells and the action buttons wrap mid-label; the buttons render white. |
+| **Check** | B-292-T01: Fix-in and the three actions keep one line each (no break inside a label; the actions wrap as whole buttons at phone width); the buttons take the theme's button tokens in every theme, mode and accent (Simple Dark Orange checked); Missing and Evidence read with weight (Missing as the row's title, Evidence as muted body); a browser test committed failing first; screenshots before and after. B-292-T02: the evidence's links collapse to one link button per row (a menu or the row panel lists them), axe clean, Italian and English |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-292-t01"></a>B-292-T01 — One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence | — | 0 h | 1.5 h | Planned | [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded |
+| 🟢 Small | <a id="b-292-t02"></a>B-292-T02 — Evidence links become one link button per row | — | 0 h | 1 h | Planned | [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2.5 h | 0 of 2 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-292.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-292-T01: [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded · B-292-T02: [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
 ### <a id="f-109"></a>[✨ F-109](#top)
 
 **Pilots as persona cards with editable names and one Apply**
@@ -8213,6 +8252,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-194-T01: [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded; [PR #1379](https://github.com/voidbrain/nerv/pull/1379) mono as a colour. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="f-195"></a>[✨ F-195](#top)
+
+**Closing sweep: Open records whose every step is implemented**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-195-T01 — Verify and close the 53 NERV records whose steps are all implemented (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "what to do with all is Open with no open step?". The Gap review's 'No next step' rows are Open records whose steps are all implemented (merged, not yet verified and closed): 2026-12-09 on main, 53 in NERV (B-076 … F-182), 2 in Coordinator (B-018, B-020) and 7 in Bricks (B-010, B-011, F-011, F-030, F-032, F-034, F-035). The rule (coordinator src/gap-review.mjs) counts implemented as done, so these rows mean 'verify and close', not 'add a step'. |
+| **Reproduce** | Summary, Gap review, filter No next step: the rows above. |
+| **Check** | F-195-T01: each NERV record above is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes, or a missing piece becomes a step on it; an owner check stays the owner's; Coordinator and Bricks records are listed for their own sweeps in their repositories |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-195-t01"></a>F-195-T01 — Verify and close the 53 NERV records whose steps are all implemented | — | 0 h | 3 h | Planned | [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-195.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-195-T01: [PR #1380](https://github.com/voidbrain/nerv/pull/1380) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
