@@ -4,9 +4,10 @@
   "parent": "F-094",
   "title": "Report and recovery",
   "goal": "The owner learns what happened and nothing is left half-done silently",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Report of each step; a failed step leaves the original file untouched and says where it stopped"
+    "Report of each step; a failed step leaves the original file untouched and says where it stopped",
+    "2026-12-09, implemented (Queue A, batch 5): tests first (test/app-workflow.test.ts, F-094-T03: a report line per step, done, stopped with its reason, or not run; after a stop each opened original is named untouched or not by its bytes' digest; a save as onto the file the plan opened is refused before any app is touched). src/app-workflow.ts: AppWorkflowResult.report and originals; AppWorkflowFs.digest; nerv app-workflow prints them in its JSON. A live run on the Mac stays To verify"
   ],
   "dependsOn": [
     "F-094-T02"
