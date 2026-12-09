@@ -58,7 +58,7 @@ test('B-161-T01: two failed nightly snapshots produce one owner notice, the firs
   try {
     await f.night('2030-01-15');
     assert.match(f.lines.join('\n'), /Nightly snapshot for 2030-01-15 failed/);
-    assert.deepEqual(f.notices, [], 'one failure only logs');
+    assert.equal(f.notices.length, 0, 'one failure only logs');
     await f.night('2030-01-16');
     assert.equal(f.notices.length, 1, `one notice after the second failed night; log:\n${f.lines.join('\n')}`);
     assert.match(f.notices[0]!, /snapshot/i);
@@ -76,11 +76,41 @@ test('B-161-T01: two failed nightly off-host copies produce one owner notice, th
   try {
     await f.night('2030-01-15');
     assert.match(f.lines.join('\n'), /Off-host copy 1 for 2030-01-15/);
-    assert.deepEqual(f.notices, [], 'one failure only logs');
+    assert.equal(f.notices.length, 0, 'one failure only logs');
     await f.night('2030-01-16');
     assert.equal(f.notices.length, 1, `one notice after the second failed night; log:\n${f.lines.join('\n')}`);
     assert.match(f.notices[0]!, /off-host copy 1/i);
     assert.ok(!f.notices[0]!.includes(f.root), 'the notice carries the reason, never a path');
+  } finally {
+    f.done();
+  }
+});
+
+test('B-161-T02: after a notice, the next good night tells the owner the copy works again, once', async () => {
+  const f = nights(
+    (root) => join(root, 'home', 'nerv.sqlite'),
+    (root) => [join(root, 'disk')],
+  );
+  try {
+    await f.night('2030-01-15');
+    await f.night('2030-01-16');
+    assert.equal(f.notices.length, 1);
+    mkdirSync(join(f.root, 'disk')); // the disk is connected again
+    const stop = startSnapshots(
+      join(f.root, 'home'),
+      () => join(f.root, 'home', 'nerv.sqlite'),
+      () => 'UTC',
+      (l) => f.lines.push(l),
+      5,
+      () => ({ publicKey: key.publicKey, copies: [join(f.root, 'disk')] }),
+      undefined,
+      () => new Date('2030-01-17T12:00:00Z'),
+      (message: string) => f.notices.push(message),
+    );
+    await until(() => f.notices.length === 2);
+    await new Promise((r) => setTimeout(r, 50)); // a few more ticks: no further notice
+    await stop();
+    assert.deepEqual(f.notices.slice(1), ['Off-host copy 1 works again.']);
   } finally {
     f.done();
   }
