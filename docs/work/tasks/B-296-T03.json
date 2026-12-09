@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-296-T03",
+  "parent": "B-296",
+  "title": "Rename Your turn's Now to Ready for you (Pronto per te)",
+  "goal": "Rename Your turn's Now to Ready for you (Pronto per te)",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09: \"now not the best section title\": three things are called Now (this group, the Timeline's Now, the Workshop's Now pins). Assumption, cheap to change: \"Ready for you (N)\" / \"Pronto per te (N)\"; the saved open state keeps its key; the Timeline's Now and the Now pins keep their word",
+    "i18n en and it; STYLE-GUIDE Your turn groups updated; browser test reads the new summary"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
