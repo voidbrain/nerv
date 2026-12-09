@@ -148,6 +148,7 @@ import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
+import { QueueStore } from './queue-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1566,6 +1567,13 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.forecastSettingsStore ??= new ForecastSettingsStore(this.healthDb!);
     return this.forecastSettingsStore;
+  }
+  private queueStore?: QueueStore;
+  /** B-283-T02: the queues that ran (from `nerv queue`, in the same database), for the forecast's speed per queue. */
+  queuesRan(): number {
+    this.orderDrafts();
+    this.queueStore ??= new QueueStore(this.healthDb!);
+    return this.queueStore.queuesRan();
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */

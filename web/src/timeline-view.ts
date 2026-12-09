@@ -272,7 +272,7 @@ export class TimelineView {
   protected readonly zoom = signal<GanttZoom>('month');
   private readonly now = Date.now();
 
-  protected readonly speed = computed(() => measuredSpeed(this.allNodes(), this.now));
+  protected readonly speed = computed(() => measuredSpeed(this.allNodes(), this.now, this.store.queuesRan()));
   /** F-170-T17: the saved settings, shared with Your turn. */
   protected readonly store = inject(ForecastStore);
   protected readonly settings = computed(() => forecastSettings(this.speed(), this.store.saved()));

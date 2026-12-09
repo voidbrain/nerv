@@ -1084,6 +1084,10 @@ export class Store {
     this.queueStore ??= new QueueStore(this.db);
     return this.queueStore;
   }
+  /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
+  queuesRan(): number {
+    return this.queues().queuesRan();
+  }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
