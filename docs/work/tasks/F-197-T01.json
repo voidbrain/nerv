@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-197-T01",
+  "parent": "F-197",
+  "title": "Tree: all open work as project › area › record › step, goals as a filter",
+  "goal": "Tree: all open work as project › area › record › step, goals as a filter",
+  "status": "planned",
+  "acceptance": [
+    "F-197-T01: the Tree lists all open work as project › area › record › step, folded by default with counts and hours left on folded rows; the goal picker becomes one filter beside project and area; the critical path stays marked on its rows; done subtrees fold to \"✓ n done\"; aria-expanded rows; Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1389,
+      "note": "recorded"
+    }
+  ]
+}
