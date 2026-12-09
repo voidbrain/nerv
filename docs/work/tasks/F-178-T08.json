@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-178-T08",
+  "parent": "F-178",
+  "title": "One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame",
+  "goal": "One panel shell: NERV's panels on a Bricks panel part, not the local nerv-panel frame",
+  "status": "planned",
+  "acceptance": [
+    "From F-178-T06: the 20 panels share one Bricks shell (title line, count line, actions, body, folded state), so a panel looks and behaves the same on every page; a Bricks step first if no part fits (Bricks first)",
+    "Browser tests; axe; en and it; the style guide names the shell"
+  ],
+  "dependsOn": [
+    "F-178-T06"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
