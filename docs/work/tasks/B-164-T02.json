@@ -4,7 +4,7 @@
   "parent": "B-164",
   "title": "Redact any secret the canary test finds",
   "goal": "Every leaking path logs a fixed reason instead of the raw message",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-164-T01 passes unchanged"
   ],
