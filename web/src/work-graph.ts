@@ -383,6 +383,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
             {{ t().wgListKind }}
             <select class="wg-btn" data-testid="wg-list-kind" [value]="listKind()" (change)="onListKind($event)">
               <option value="">{{ t().wgListAllKinds }}</option>
+              <option value="not-scheduled">{{ t().wgTurnUnscheduled }} · {{ unscheduledHours() }} {{ t().wgHours }}</option>
               @for (k of listKinds(); track k) {
                 <option [value]="k">{{ kindWord(k) }}</option>
               }
@@ -3077,7 +3078,11 @@ export class WorkGraphView {
     return this.areaList().find((a) => a.repo === n.repo && a.id === n.area)?.title ?? n.area ?? '';
   }
   protected readonly turn = computed(() => {
-    const keep = (n: WorkGraphNode) => !this.hidden(n) && (!this.listKind() || n.ownerKind === this.listKind());
+    const kind = this.listKind();
+    const sessions = this.turnSessions();
+    // F-170-T10: Not scheduled is a filter too: the owner's steps whose session is only proposed.
+    const keep = (n: WorkGraphNode) =>
+      !this.hidden(n) && (!kind || (kind === 'not-scheduled' ? !sessions.get(n.id)?.kept : n.ownerKind === kind));
     const t = yourTurn(this.graph().nodes, this.order());
     return { now: t.now.filter(keep), waiting: t.waiting.filter((w) => keep(w.node)), blocked: t.blocked.filter(keep) };
   });
@@ -3117,6 +3122,14 @@ export class WorkGraphView {
     const speed = measuredSpeed(this.graph().nodes, this.forecastNow);
     const settings = forecastSettings(speed, this.forecastStore.saved());
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
+  });
+  /** F-170-T10: the hours of the owner's open steps with no kept session, for the Not scheduled filter. */
+  protected readonly unscheduledHours = computed(() => {
+    const sessions = this.turnSessions();
+    const hours = this.openOwnerSteps()
+      .filter((n) => sessions.has(n.id) && !sessions.get(n.id)!.kept)
+      .reduce((sum, n) => sum + (n.ownerHours ?? 0), 0);
+    return Math.round(hours * 10) / 10;
   });
   protected readonly sessionTime = `${String(SESSION_HOUR).padStart(2, '0')}:00`;
   protected keepSession(id: string, day: string): void {

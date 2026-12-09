@@ -313,6 +313,14 @@ export function ownerSessions(
   return out;
 }
 
+/** F-170-T09: when the goal lands: the high end of its last open step's landing; null without a goal or its steps. */
+export function goalLanding(f: Forecast, goal: { openSteps: readonly string[] } | null): number | null {
+  if (!goal) return null;
+  const inGoal = new Set(goal.openSteps);
+  const ends = f.items.filter((i) => inGoal.has(i.id)).map((i) => i.endHigh);
+  return ends.length ? Math.max(...ends) : null;
+}
+
 /** A local calendar day as YYYY-MM-DD (the Gantt's day cells). */
 export function isoDay(t: number): string {
   const d = new Date(t);
