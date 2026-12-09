@@ -1,0 +1,123 @@
+# Web terminals, the Coding page and what moves over from herdr (F-174-T01)
+
+Status: **proposed, the owner decides** (2026-12-09). Owner direction 2026-12-03 ("part of the porting of herdr, with
+windows with magnetic borders"; "drag and drop in future terminal in browser for path") and 2026-12-04 (live coding
+gets its own page). This is stage 3 of [coding jobs](coding-jobs.md), which left web terminals out of scope. Nothing
+here is built yet. F-174-T02 starts only after the owner's answers below.
+
+## 1. The Coding page
+
+NERV's pages become Home (`/`), Dashboard (`/full`), Workshop (`/workshop`) and **Coding (`/coding`)**. Blueprints,
+FPVBuddy and Grover get no page: chat cards link to each project's own app (coordinator `docs/DOMAINS.md`).
+
+| On `/coding` | From |
+|---|---|
+| The coding job list (running, waiting, finished) and its start, stop and follow-up cards | the Dashboard's Coding jobs card (F-090-T12) |
+| The job view: live output, PR state, checks, review comments, diff, changed Markdown, worktree tree | coding-jobs.md stage 2 |
+| Terminal windows (section 2) and their layout (section 4) | new, replaces herdr panes |
+| Agent status, last report line and the usage bar on each agent window (F-174-T05, F-170-T06) | herdr's pane header |
+| Later: folder tree and code viewer, git graph, language servers (F-174-T07 to T09) | the owner's 2026-12-04 editor choice |
+
+The Dashboard keeps one line per running job (agent, step, state) that links to `/coding`; the full card moves.
+
+## 2. Transport: a pty per session, on the owner's base only
+
+- **Terminal host.** A child process of the service (`nerv terminal-host`) owns every pty. The service talks to it over
+  a Unix socket in NERV's data folder (mode 0600). A crash in the host ends the terminals, never the service
+  ([runtime boundaries](runtime-boundaries.md): process isolation for risky code). A service restart or `nerv update`
+  ends every terminal; the page says so and offers to reopen them in the same folders.
+- **The pty itself.** Node has no pty. Options, for the owner (question 1):
+
+  | Option | For | Against |
+  |---|---|---|
+  | **A. `node-pty` in the terminal host (recommended)** | Real resize (full-screen programs such as Claude Code and `vim` need it), exit codes, used by VS Code | A native dependency: built or fetched at `npm ci`, again on each Node upgrade; a failed build disables terminals only (the host does not start; doctor says why) |
+  | B. `/usr/bin/script` as the pty wrapper | No new dependency | No resize; its arguments differ on macOS and Linux; full-screen programs draw wrong |
+  | C. tmux control mode | Sessions survive a service restart | tmux is not installed on NERV-01; a second program to install and update |
+
+- **The shell.** The owner's login shell (`$SHELL -l`) as the owner's user, in a folder chosen from: an allowlisted
+  repository's worktree, a coding job's worktree ("open in a terminal" on the job view), or the home folder. The
+  primary checkouts and `~/.nerv-app` are offered read-only in the list (opening one there shows the AGENTS.md
+  warning) and never used as a default. The environment is the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
+  the agents' own config variables); NERV's own secrets and variables are never passed.
+- **Limits.** At most 8 terminals per base. A terminal ends when its shell exits or the owner closes it; there is no
+  idle kill (an agent may run for hours). Each keeps the last 256 KB of output in memory only, so a reload or a second
+  device redraws it; nothing of a terminal's output is written to disk.
+
+## 3. Sign-in, the gate and the ledger
+
+- **Local only.** Terminals open only on the base serving the page. No terminal is opened, relayed or listed over the
+  Kaji line or from another base; a remote worker's shell is out of scope.
+- **Sign-in.** The same session as `/full`. A browser cannot send an `Authorization` header on a WebSocket, and
+  browser socket tickets do not exist yet (`src/socket.ts`). So: the signed-in page asks
+  `POST /api/terminals/:id/ticket` (bearer session) for a single-use ticket that lives 30 seconds, then opens
+  `GET /terminal?ticket=…` as a WebSocket. The upgrade checks the ticket (constant-time, then deletes it) and that
+  `Origin` is this base's own dashboard origin; anything else gets a 401 before the socket opens.
+- **The gate.** Opening a terminal is an owner action, `terminal.open`, through `Ledger.propose` and
+  `Ledger.authorize` like every other. Question 2 is how it is approved: (a) the signed-in owner's click is the
+  approval, as for the other dashboard owner actions (recommended); (b) an approval card each time. Keystrokes are the
+  owner's own input on an open terminal and are not gated one by one; a terminal is never opened by a model, a pilot
+  or a scheduled job.
+- **Ledger.** `terminal.open` and `terminal.close` with the folder, the device, start and end, exit code and the byte
+  counts in and out. Never what was typed or shown.
+- **Redaction.** F-174-T02's acceptance asks for output "redacted as in the job view". Redacting the live byte stream
+  breaks full-screen programs (escape sequences, a secret split across redraws) and hides from the owner what their
+  own shell printed. Proposed (question 3): the live window is not redacted; everything a terminal shows elsewhere
+  (the last line on a window header, the Dashboard line, any summary) goes through `redactOutput`
+  (`src/coding-job-output.ts`), as the job view does.
+
+## 4. Windows with magnetic borders
+
+- **Free windows** on `/coding` at a width of 720 px and more. A window moves by its title bar and resizes from its
+  edges and corners; the smallest window is 320 × 200 px.
+- **Snap.** An edge within 12 px of a page edge or another window's edge snaps to it. Two windows that share an edge
+  resize together when it is dragged (the herdr split). Windows never overlap after a snap; a drop that would overlap
+  moves to the nearest free place.
+- **Tiling.** Three presets on the toolbar: one, two side by side, two by two. They fill the page and snap.
+- **Keyboard.** A focused window moves with Alt+arrows (16 px) and resizes with Alt+Shift+arrows; Alt+1…4 picks a
+  preset. Escape returns focus from the terminal to the window frame. Every control has an accessible name.
+- **Saved layouts.** Per device (the paired device's id), in NERV's SQLite: each window's folder and rectangle as
+  fractions of the page, saved a second after the last change and restored on load. Terminals that ended are restored
+  as closed windows with a Reopen button, never reopened by themselves.
+- **Phone** (below 720 px): no free windows; one terminal at full width with a tab per terminal. The phone never
+  changes the desktop's saved layout.
+- **Reduced motion:** no snap animation.
+- **Bricks first.** The browser terminal (a wrapper of a terminal emulator such as xterm.js, its tokens from the
+  style guide) and the magnetic window layout are new Bricks components, recorded as 🧱 bricks:F-037-T01 (`bx-terminal`) and
+  bricks:F-037-T02 (`bx-window-layout`) and built there before F-174-T02 and F-174-T03. NERV keeps the socket, the data and the page.
+
+## 5. Drag a file for its path
+
+A browser never gives a page the absolute path of a file dropped from Finder: it sees only the name, size and date.
+So, by source:
+
+- **From NERV** (a blueprint file, an upload, a worktree file in the tree view): the drag carries NERV's own path in a
+  private data type, and the drop pastes it quoted. No question.
+- **From the Mac** (question 4): (a) the base looks for the dropped file by name, size and modification time in the
+  terminal's folder, the allowlisted repositories, Desktop and Downloads; one match pastes its quoted path, several
+  offer a choice, none says so (recommended; works when the browser runs on the base itself); (b) the file is
+  uploaded to NERV's uploads folder and the stored path is pasted (works from any device, but F-174-T04 says nothing
+  is uploaded by the drop itself, so this would be a separate button).
+
+The drop never presses Enter: it pastes, quoted for the owner's shell, and the owner runs it.
+
+## 6. What moves over from herdr
+
+| herdr | In NERV |
+|---|---|
+| Panes and splits | Terminal windows with magnetic borders (section 4, F-174-T03) |
+| An agent's status and last line on its pane | Agent window header: status and last report line, redacted (F-174-T05) |
+| The usage bar | The header usage bar (F-170-T06) on the page and per agent window (F-174-T05) |
+| The Coordinator panel (coordinator:F-026-T06) | Superseded by F-174-T05 and the agents panel (F-174-T07) |
+| Saved workspace | Saved layouts per device (section 4) |
+
+herdr is retired after the owner's check (F-174-T06: two terminals side by side, a dropped path, the layout back after
+a reload).
+
+## Open questions for the owner
+
+1. The pty: `node-pty` in a separate terminal host process (A, recommended), `script` (B) or tmux (C)?
+2. Opening a terminal: is the signed-in click the approval (recommended), or a card each time?
+3. Redaction: leave the live terminal unredacted and redact everything shown elsewhere (recommended), or redact the
+   live stream too and accept broken full-screen programs?
+4. A file dropped from the Mac: find it on the base by name, size and date (recommended), or upload it on a separate
+   button?

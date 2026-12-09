@@ -2,7 +2,7 @@
  * One step state and one set of words for every page (Graph, Kanban, List, search, recap, Summary, agenda).
  * Plain TypeScript, no framework, browser-safe.
  */
-import { inProgress, type WorkGraphNode } from './live-index.ts';
+import { inProgress, liveClaim, type WorkGraphNode } from './live-index.ts';
 
 export type StepState = 'done' | 'progress' | 'pr' | 'verify' | 'available' | 'locked' | 'blocked';
 
@@ -41,9 +41,10 @@ export function toVerify(node: { state: string; status?: string }): boolean {
 export function stepState(
   node: Pick<WorkGraphNode, 'id' | 'state' | 'status' | 'claim' | 'prs'>,
   running: ReadonlySet<string> = EMPTY_RUNNING,
+  now: Date = new Date(),
 ): StepState {
   if (node.state === 'done') return 'done';
-  if (inProgress(node, running)) return running.has(node.id) || node.claim !== null ? 'progress' : 'pr';
+  if (inProgress(node, running, now)) return running.has(node.id) || liveClaim(node.claim, now) ? 'progress' : 'pr';
   if (toVerify(node)) return 'verify';
   return node.state;
 }

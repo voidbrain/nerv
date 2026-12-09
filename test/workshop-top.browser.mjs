@@ -2,7 +2,7 @@
 // F-169-T10 (owner 2026-12-05, a screenshot of the Workshop top: "Refresh can go in the header", "search and filters
 // can go one line", "chart cannot start mid page"): the page header is one line with the snapshot age, the index
 // screen link, Refresh (an icon button with a name) and Back to the dashboard; the tabs sit on the panel's title line;
-// the search and the Project, Lane, Area and Goal filters share one line, each filter named by its placeholder and
+// the search and the Project, Lane and Goal filters (the Area filter went in F-164-T86) share one line, each filter named by its placeholder and
 // label; the longest-chain line is gone from the top, so at 1440 px the steps view starts in the window's top
 // quarter. At 390 px nothing scrolls sideways. Italian and English; axe clean. In Chrome (run `npm run build` first).
 // Neutral invented data.
@@ -21,11 +21,8 @@ const AXE = axeRun('nerv-dashboard');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { refresh: 'Refresh', project: 'Project', goal: 'Goal', names: ['Project', 'Lane', 'Area', 'Goal'] }],
-  [
-    'it',
-    { refresh: 'Aggiorna', project: 'Progetto', goal: 'Obiettivo', names: ['Progetto', 'Corsia', 'Area', 'Obiettivo'] },
-  ],
+  ['en', { refresh: 'Refresh', project: 'Project', goal: 'Goal', names: ['Project', 'Lane', 'Goal'] }],
+  ['it', { refresh: 'Aggiorna', project: 'Progetto', goal: 'Obiettivo', names: ['Progetto', 'Corsia', 'Obiettivo'] }],
 ])) {
   test(`the Workshop top takes few lines (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-top-web-'));
@@ -109,12 +106,13 @@ for (const [language, words] of /** @type {const} */ ([
           bar: false,
         });
 
-        // The tabs on the panel's title line; the search and the four filters on one line, named.
+        // The tabs on the panel's title line; the search and the three filters on one line, named (F-164-T86, deliberate:
+        // no Area filter).
         assert.equal(await evaluate(`!!document.querySelector('.panel-head [data-testid="li-tab-graph"]')`), true);
         const line = await evaluate(`(() => {
           const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
           const search = mid(document.querySelector('nerv-live-index-search input'));
-          const boxes = ['repo', 'lane', 'area', 'goal'].map((f) => document.querySelector('[data-testid="wg-filter-' + f + '"] input'));
+          const boxes = ['repo', 'lane', 'goal'].map((f) => document.querySelector('[data-testid="wg-filter-' + f + '"] input'));
           return {
             sameLine: boxes.every((b) => Math.abs(mid(b) - search) < 8),
             names: boxes.map((b) => [b.getAttribute('placeholder'), b.getAttribute('aria-label')]),
@@ -122,10 +120,10 @@ for (const [language, words] of /** @type {const} */ ([
         })()`);
         assert.equal(line.sameLine, true, 'search and filters share one line');
         assert.deepEqual(line.names[0], [words.project, words.project]);
-        assert.deepEqual(line.names[3], [words.goal, words.goal]);
+        assert.deepEqual(line.names[2], [words.goal, words.goal]);
         // B-241 (owner 2026-12-06, four pickers reading "All", "All", "All", "None (full graph)": "all, all, all. all
         // what?"): each filter shows its name beside its value, as visible text, not only as a placeholder or label.
-        const shown = await evaluate(`['repo', 'lane', 'area', 'goal'].map((f) => {
+        const shown = await evaluate(`['repo', 'lane', 'goal'].map((f) => {
           const box = document.querySelector('[data-testid="wg-filter-' + f + '"]').closest('.wg-filters > *');
           const name = [...box.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim() && !e.closest('[role="listbox"]'));
           const r = name?.getBoundingClientRect();

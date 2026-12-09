@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "capabilities": [
+    "bounded-edit",
+    "regression-design"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run build",
+    "npm run check:fast",
+    "node --test test/workshop-page.browser.mjs test/workshop-layouts.browser.mjs test/work-graph.browser.mjs",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "id": "B-256-T03",
+  "parent": "B-256",
+  "title": "The Workshop header keeps one line in Italian on Linux at 1440 px; workshop-top joins the CI suite",
+  "goal": "Every browser test runs in CI: the eight left out pass and are listed",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-09 on NERV#1333 (CI browser-extended, Linux): `the Workshop top takes few lines (it)` fails with oneLine false; English passes. Measured locally at 1440 px (macOS fonts): the header children take about 1 290 px of 1 408 in Italian (brand 117, feed 125, status 192, the Dashboard / Vista semplice / Vecchia dashboard links 309, language, theme and mode controls 548), so Linux's wider fonts wrap it. The links and controls joined the header after F-169-T10 set the one-line rule",
+    "A test that fails first: workshop-top (it) fails on Linux CI as it is (the evidence above); the fix makes the header fit one line at 1440 px in both languages (a shorter group, or the controls folded), without changing the test's expectation",
+    "workshop-top.browser.mjs goes back into a browser group in evals/suite.json and leaves AWAITING_FIX; CI green"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/workshop-top.browser.mjs",
+    "web/src"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed: one header layout change and a rerun. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "prs": [],
+  "relates": [
+    {
+      "step": "B-256-T01",
+      "kind": "distinct",
+      "why": "T01 lists the passing tests in CI; T03 fixes the header layout one of them found on Linux"
+    },
+    {
+      "step": "B-256-T02",
+      "kind": "distinct",
+      "why": "T02 waits on the Bricks draft bar for sortable-order; T03 is the Workshop header width"
+    }
+  ]
+}

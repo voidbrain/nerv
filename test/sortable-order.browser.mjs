@@ -32,7 +32,7 @@ const SELECT = { lang: 0, theme: 1, mode: 2 };
 const PR_URL = 'https://github.com/example/solution/pull/7';
 
 const text = (sel) => `document.querySelector('nerv-live-index-card ${sel}')?.textContent.replace(/\\s+/g, ' ').trim()`;
-const rows = () => `[...document.querySelectorAll('nerv-sortable-list li[data-item-id]')].map(li => li.dataset.itemId)`;
+const rows = () => `[...document.querySelectorAll('bx-sortable-list li[data-item-id]')].map(li => li.dataset.itemId)`;
 const click = (sel) => `document.querySelector('nerv-live-index-card ${sel}')?.click()`;
 const key = (sel, k) =>
   `document.querySelector('nerv-live-index-card ${sel}')?.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true }))`;
@@ -106,96 +106,90 @@ test(
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-order"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-order"]'));
-          await until(`document.querySelectorAll('nerv-sortable-list li[data-item-id]').length === 3`, 30000);
+          await until(`document.querySelectorAll('bx-sortable-list li[data-item-id]').length === 3`, 30000);
         };
         await open();
         assert.deepEqual(await evaluate(rows()), ['alpha:F-001', 'beta:F-002', 'alpha:F-003']);
         assert.match(
-          await evaluate(`document.querySelector('nerv-sortable-list li .detail')?.textContent`),
+          await evaluate(`document.querySelector('bx-sortable-list li .detail')?.textContent`),
           /^first note — \d+\. alpha:F-001/,
         );
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), true);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button').disabled`), true);
         // B-197 (b): a disabled Commit order says why.
         assert.match(await evaluate(text('[data-testid="li-order-commit-note"]')), /Nothing to commit/);
 
         // B-197 (c): a pointer drag moves the rows it passes out of the way live, before the drop.
         const rowBox = (id) =>
           evaluate(
-            `JSON.stringify(document.querySelector('nerv-sortable-list li[data-item-id="${id}"] .handle').getBoundingClientRect())`,
+            `JSON.stringify(document.querySelector('bx-sortable-list li[data-item-id="${id}"] .handle').getBoundingClientRect())`,
           ).then((j) => JSON.parse(j));
         const h1 = await rowBox('alpha:F-001');
         const midBeta = (await rowBox('beta:F-002')).top + 30;
         const ptr = (type, y) =>
-          `document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: 7, button: 0, clientX: ${h1.left + 4}, clientY: ${y} }))`;
+          `document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .handle').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: 7, button: 0, clientX: ${h1.left + 4}, clientY: ${y} }))`;
         const betaTop = (await rowBox('beta:F-002')).top;
         await evaluate(
-          `(() => { const h = document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle'); h.setPointerCapture = () => {}; })()`,
+          `(() => { const h = document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .handle'); h.setPointerCapture = () => {}; })()`,
         );
         await evaluate(ptr('pointerdown', h1.top + 4));
         await evaluate(ptr('pointermove', midBeta + 20));
         await until(
-          `document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]').style.transform.startsWith('translateY(-')`,
+          `document.querySelector('bx-sortable-list li[data-item-id="beta:F-002"]').style.transform.startsWith('translateY(-')`,
           5000,
         );
         // The passed row slid up to open the gap (after its short transition).
         await until(
-          `document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"] .handle').getBoundingClientRect().top < ${betaTop} - 10`,
+          `document.querySelector('bx-sortable-list li[data-item-id="beta:F-002"] .handle').getBoundingClientRect().top < ${betaTop} - 10`,
           5000,
         );
         await evaluate(ptr('pointercancel', midBeta + 20));
-        await until(
-          `!document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]').style.transform`,
-          5000,
-        );
+        await until(`!document.querySelector('bx-sortable-list li[data-item-id="beta:F-002"]').style.transform`, 5000);
         assert.deepEqual(await evaluate(rows()), ['alpha:F-001', 'beta:F-002', 'alpha:F-003']);
 
         // B-206 (owner 2026-12-04, "object behind blinks"): quick moves inside one slot, while the passed row is still
         // sliding, must not flip the gap back and forth; a placeholder the size of the dragged row marks the landing.
         const liBox = (id) =>
           evaluate(
-            `JSON.stringify(document.querySelector('nerv-sortable-list li[data-item-id="${id}"]').getBoundingClientRect())`,
+            `JSON.stringify(document.querySelector('bx-sortable-list li[data-item-id="${id}"]').getBoundingClientRect())`,
           ).then((j) => JSON.parse(j));
         const dragged = await liBox('alpha:F-001');
         const beta = await liBox('beta:F-002');
         const justPast = beta.top + beta.height / 2 + 3;
         await evaluate(
-          `(() => { window.__b206 = 0; new MutationObserver((m) => { window.__b206 += m.length; }).observe(document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]'), { attributes: true, attributeFilter: ['style'] }); })()`,
+          `(() => { window.__b206 = 0; new MutationObserver((m) => { window.__b206 += m.length; }).observe(document.querySelector('bx-sortable-list li[data-item-id="beta:F-002"]'), { attributes: true, attributeFilter: ['style'] }); })()`,
         );
         await evaluate(ptr('pointerdown', h1.top + 4));
         for (let i = 0; i < 8; i++) await evaluate(ptr('pointermove', justPast + (i % 2)));
         await new Promise((r) => setTimeout(r, 300));
         assert.equal(await evaluate('window.__b206'), 1, 'the passed row moves once, never back and forth');
         const holder = await evaluate(
-          `(() => { const p = document.querySelector('nerv-sortable-list .placeholder'); if (!p) return null; const r = p.getBoundingClientRect(); return { top: r.top, height: r.height }; })()`,
+          `(() => { const p = document.querySelector('bx-sortable-list .placeholder'); if (!p) return null; const r = p.getBoundingClientRect(); return { top: r.top, height: r.height }; })()`,
         );
         assert.ok(holder, 'a placeholder marks where the row lands');
         assert.ok(Math.abs(holder.height - dragged.height) <= 1, 'the placeholder has the dragged row height');
         assert.ok(Math.abs(holder.top - (beta.top + beta.height - dragged.height)) <= 2, 'it sits in the landing slot');
         await evaluate(ptr('pointercancel', justPast));
-        await until(`!document.querySelector('nerv-sortable-list .placeholder')`, 5000);
-        await until(
-          `!document.querySelector('nerv-sortable-list li[data-item-id="beta:F-002"]').style.transform`,
-          5000,
-        );
+        await until(`!document.querySelector('bx-sortable-list .placeholder')`, 5000);
+        await until(`!document.querySelector('bx-sortable-list li[data-item-id="beta:F-002"]').style.transform`, 5000);
 
         // Keyboard grab: Space grabs, ArrowDown moves, Space drops; the live region announces every step.
-        await evaluate(key('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle', ' '));
+        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .handle', ' '));
         await until(
-          `document.querySelector('nerv-sortable-list [role="status"]')?.textContent.includes('grabbed')`,
+          `document.querySelector('bx-sortable-list [role="status"]')?.textContent.includes('grabbed')`,
           5000,
         );
-        await evaluate(key('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle', 'ArrowDown'));
+        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .handle', 'ArrowDown'));
         await until(
-          `document.querySelector('nerv-sortable-list [role="status"]')?.textContent.includes('position 2 of 3')`,
+          `document.querySelector('bx-sortable-list [role="status"]')?.textContent.includes('position 2 of 3')`,
           5000,
         );
-        await evaluate(key('nerv-sortable-list li[data-item-id="alpha:F-001"] .handle', ' '));
+        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .handle', ' '));
         await until(
-          `document.querySelector('nerv-sortable-list [role="status"]')?.textContent.includes('dropped')`,
+          `document.querySelector('bx-sortable-list [role="status"]')?.textContent.includes('dropped')`,
           5000,
         );
         assert.deepEqual(await evaluate(rows()), ['beta:F-002', 'alpha:F-001', 'alpha:F-003']);
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), false);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button').disabled`), false);
 
         // B-194: a pointer drag keeps the dragged row under the pointer and shows where it will drop; then a touch drag.
         // The dragged step has no prerequisite, so the always-valid order (F-164) keeps exactly the dropped position.
@@ -203,7 +197,7 @@ test(
           evaluate(
             `(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: r.top, bottom: r.bottom }; })()`,
           );
-        const item = (id) => `nerv-sortable-list li[data-item-id="${id}"]`;
+        const item = (id) => `bx-sortable-list li[data-item-id="${id}"]`;
         const inRow = (id, y) =>
           `(() => { const r = document.querySelector('${item(id)}').getBoundingClientRect(); return r.top <= ${y} && r.bottom >= ${y}; })()`;
         // The keyboard move above saved a draft; its note appears above the list. Wait for it so the list does not move
@@ -242,10 +236,10 @@ test(
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['beta:F-002','alpha:F-001','alpha:F-003'])`, 5000);
 
         // B-197 (a): Commit order and Drop the draft sit on one line, aligned.
-        await until(`!!document.querySelector('[data-testid="li-order-drop"]')`, 5000);
+        await until(`!!document.querySelector('[data-testid="li-order-drop"] button')`, 5000);
         assert.equal(
           await evaluate(
-            `Math.abs(document.querySelector('[data-testid="li-order-save"]').getBoundingClientRect().top - document.querySelector('[data-testid="li-order-drop"]').getBoundingClientRect().top) < 1`,
+            `Math.abs(document.querySelector('[data-testid="li-order-save"] button').getBoundingClientRect().top - document.querySelector('[data-testid="li-order-drop"] button').getBoundingClientRect().top) < 1`,
           ),
           true,
         );
@@ -268,7 +262,7 @@ test(
 
         // Commit order: propose, wait for the owner's card, then the PR link appears once approved; the draft is gone.
         // B-197 (b): the outcome is said right beside the button, never only far above the list.
-        await evaluate(click('[data-testid="li-order-save"]'));
+        await evaluate(click('[data-testid="li-order-save"] button'));
         await until(
           `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('approval card')`,
           30000,
@@ -290,11 +284,11 @@ test(
         );
 
         // A move ahead of a prerequisite moves the prerequisite ahead too, and says why.
-        const handle = 'nerv-sortable-list li[data-item-id="alpha:F-003"] .handle';
+        const handle = 'bx-sortable-list li[data-item-id="alpha:F-003"] .handle';
         for (const k of [' ', 'ArrowUp', 'ArrowUp', ' ']) await evaluate(key(handle, k));
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','alpha:F-003','beta:F-002'])`, 5000);
         await until(
-          `document.querySelector('nerv-sortable-list li[data-item-id="alpha:F-001"] .detail')?.textContent.includes('moved ahead because alpha:F-003 needs it')`,
+          `document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .detail')?.textContent.includes('moved ahead because alpha:F-003 needs it')`,
           5000,
         );
 
@@ -310,13 +304,13 @@ test(
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         await evaluate(`document.querySelector('nerv-live-index-card [panel-meta] button')?.click()`);
         await until(`!!document.querySelector('[data-testid="li-order-conflict"]')`, 30000);
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]')`), null);
-        await evaluate(click('[data-testid="li-order-reapply"]'));
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button')`), null);
+        await evaluate(click('[data-testid="li-order-reapply"] button'));
         await until(`!document.querySelector('[data-testid="li-order-conflict"]')`, 5000);
-        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"]').disabled`), false);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button').disabled`), false);
 
         // Drop the draft: the list is the committed order again.
-        await evaluate(click('[data-testid="li-order-drop"]'));
+        await evaluate(click('[data-testid="li-order-drop"] button'));
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','beta:F-002','alpha:F-003'])`, 5000);
         await until(`!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.equal(store.orderDrafts().get(), null);
@@ -330,7 +324,7 @@ test(
         assert.equal(await evaluate(`document.querySelectorAll('[data-testid="li-order-unranked"] li').length`), 0);
         assert.equal(
           await evaluate(
-            `document.querySelector('[data-testid="li-order-unranked"]').compareDocumentPosition(document.querySelector('nerv-sortable-list')) & Node.DOCUMENT_POSITION_FOLLOWING`,
+            `document.querySelector('[data-testid="li-order-unranked"]').compareDocumentPosition(document.querySelector('bx-sortable-list')) & Node.DOCUMENT_POSITION_FOLLOWING`,
           ),
           4,
         );
@@ -347,7 +341,7 @@ test(
         await until(`!document.querySelector('[data-testid="li-order-unranked"]')`, 5000);
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.ok(store.orderDrafts().get()?.refs.includes('alpha:F-009'));
-        await evaluate(click('[data-testid="li-order-drop"]'));
+        await evaluate(click('[data-testid="li-order-drop"] button'));
         await until(`!JSON.stringify(${rows()}).includes('alpha:F-009')`, 5000);
 
         // Italian voice.
@@ -356,7 +350,7 @@ test(
         );
         await new Promise((done) => setTimeout(done, 100));
         assert.equal(await evaluate(text('[data-testid="li-tab-order"]')), 'Ordine');
-        assert.equal(await evaluate(text('[data-testid="li-order-save"]')), 'Conferma ordine');
+        assert.equal(await evaluate(text('[data-testid="li-order-save"] button')), 'Conferma ordine');
         // F-164: the Order tab's new text in Italian: the folded unranked line, its rank action, the reason a disabled
         // Commit order gives, and (B-197-T02) the approval card a newly ranked record now goes to.
         assert.match(
@@ -372,8 +366,8 @@ test(
         await evaluate(click('[data-testid="li-order-unranked"] li .rank'));
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
         assert.match(await evaluate(text('[data-testid="li-order-draft"]')), /^Bozza salvata, non ancora confermata/);
-        assert.equal(await evaluate(text('[data-testid="li-order-drop"]')), 'Scarta la bozza');
-        await evaluate(click('[data-testid="li-order-save"]'));
+        assert.equal(await evaluate(text('[data-testid="li-order-drop"] button')), 'Scarta la bozza');
+        await evaluate(click('[data-testid="li-order-save"] button'));
         await until(
           `document.querySelector('[data-testid="li-order-commit-note"]')?.textContent.includes('scheda di approvazione')`,
           30000,

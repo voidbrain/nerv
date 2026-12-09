@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --use-system-ca
+import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
@@ -95,7 +96,7 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { service } from './service.ts';
+import { rotateServiceLogs, service } from './service.ts';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
 import { serviceMove } from './install-move-cli.ts';
@@ -569,20 +570,34 @@ try {
       case 'spear':
         console.log(JSON.stringify(local().spear(args[0] ?? '', args[1] ?? 'cli'), null, 2));
         break;
+      case 'services': {
+        // F-165-T01: the public status of outside services (GitHub, Anthropic, …), read-only, no credentials.
+        for (const s of await createStatusReader().read())
+          console.log(`${s.name.padEnd(10)} ${s.state.padEnd(8)} ${s.description ?? 'no answer from its status page'}`);
+        break;
+      }
       case 'doctor': {
         let runningBuild: BuildInfo = buildInfo();
         // B-148: MCP servers are started by the service, with its PATH, so only the service can say whether they start.
         let mcp: unknown = 'not checked: the service is not running here';
         // F-092-T05: Accessibility is granted to the service's node, so only the service can say whether it holds it.
         let desktopControl: unknown = 'not checked: the service is not running here';
+        // F-144-T05: the local model's time to first token, cold and warm, lives in the running service's brain.
+        let firstToken: unknown = 'not checked: the service is not running here';
         try {
           const res = await fetch(`http://127.0.0.1:${config.port}/api/doctor`, {
             headers: { authorization: `Bearer ${readToken(home)}` },
             signal: AbortSignal.timeout(5000),
           });
           if (res.ok) {
-            const live = (await res.json()) as { build?: BuildInfo; mcp?: unknown; desktopControl?: unknown };
+            const live = (await res.json()) as {
+              build?: BuildInfo;
+              mcp?: unknown;
+              desktopControl?: unknown;
+              firstToken?: unknown;
+            };
             if (live.build) runningBuild = live.build;
+            if (live.firstToken !== undefined) firstToken = live.firstToken;
             if (live.mcp !== undefined) mcp = live.mcp;
             if (live.desktopControl !== undefined) desktopControl = live.desktopControl;
           }
@@ -603,6 +618,7 @@ try {
               ...local().doctor(),
               mcp,
               desktopControl,
+              firstToken,
               update: await checkUpdateAvailability({ offline: true }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
@@ -671,6 +687,18 @@ try {
         }, sentBefore);
         runtime.startWatch();
         runtime.startRouteLog();
+        // B-162-T02: the service logs rotate in place past LOG_MAX_BYTES: at start and every hour.
+        const rotate = () => {
+          try {
+            rotateServiceLogs(home);
+          } catch (error) {
+            console.error(`Log rotation: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        };
+        rotate();
+        setInterval(rotate, 3_600_000).unref();
+        // F-144-T03: load the local model now, so the first reply after a start or an update does not wait for it.
+        void runtime.warmModel('service start');
         // F-062-T02/T03/T06: one verified snapshot each night (owner's time zone), then encrypted copies to folders and peers.
         startSnapshots(
           home,
@@ -684,6 +712,14 @@ try {
             kaji
               ? kaji.sendBackup(peer, date, copy)
               : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
+          undefined,
+          // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
+          (message) =>
+            void runtime
+              .notice(message)
+              .catch((error) =>
+                console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
+              ),
         );
         runtime.startInstrumentality(() => {
           const c = live();

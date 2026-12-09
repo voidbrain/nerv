@@ -19,6 +19,12 @@ test(
       req
         .on('data', (c) => (raw += c))
         .on('end', () => {
+          // F-144-T03: serve warms the local model at start (GET /api/ps, then a load); only chat calls count here.
+          if (req.method !== 'POST' || !req.url?.endsWith('/chat/completions')) {
+            res.statusCode = 404;
+            res.end();
+            return;
+          }
           JSON.parse(raw);
           calls++;
           res.setHeader('content-type', 'application/json');

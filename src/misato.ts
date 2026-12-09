@@ -1,3 +1,4 @@
+import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';
 import type { AppliedSkill } from './skills.ts';
 import type { Ask, RouteName } from './model.ts';
@@ -261,32 +262,30 @@ function localize(value: unknown, timeZone: string): unknown {
     out[k] = localize(v, timeZone);
     if (k === 'due' && typeof v === 'string' && Number.isFinite(Date.parse(v))) {
       const kind = typeof raw.kind === 'string' ? raw.kind : 'at';
-      const dateLabel = new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'full' }).format(new Date(v));
+      const dateLabel = dateTimeFormat('en-GB', { timeZone, dateStyle: 'full' }).format(new Date(v));
       if (kind === 'all-day') {
         out.dueLocal = `${dateLabel}, all day`;
       } else if (kind === 'from-to' && typeof raw.end === 'string' && Number.isFinite(Date.parse(raw.end))) {
-        const startT = new Intl.DateTimeFormat('en-GB', { timeZone, timeStyle: 'short' }).format(new Date(v));
-        const endT = new Intl.DateTimeFormat('en-GB', { timeZone, timeStyle: 'short' }).format(new Date(raw.end));
+        const startT = dateTimeFormat('en-GB', { timeZone, timeStyle: 'short' }).format(new Date(v));
+        const endT = dateTimeFormat('en-GB', { timeZone, timeStyle: 'short' }).format(new Date(raw.end));
         out.dueLocal = `${dateLabel}, ${startT}–${endT}`;
       } else if (kind === 'from') {
-        const startT = new Intl.DateTimeFormat('en-GB', { timeZone, timeStyle: 'short' }).format(new Date(v));
+        const startT = dateTimeFormat('en-GB', { timeZone, timeStyle: 'short' }).format(new Date(v));
         out.dueLocal = `${dateLabel}, from ${startT}`;
       } else if (kind === 'until') {
         const endIso = typeof raw.end === 'string' && Number.isFinite(Date.parse(raw.end)) ? raw.end : v;
-        const endDate = new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'full' }).format(new Date(endIso));
-        const endT = new Intl.DateTimeFormat('en-GB', { timeZone, timeStyle: 'short' }).format(new Date(endIso));
+        const endDate = dateTimeFormat('en-GB', { timeZone, dateStyle: 'full' }).format(new Date(endIso));
+        const endT = dateTimeFormat('en-GB', { timeZone, timeStyle: 'short' }).format(new Date(endIso));
         out.dueLocal = `${endDate}, until ${endT}`;
       } else {
-        out.dueLocal = new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'full', timeStyle: 'short' }).format(
-          new Date(v),
-        );
+        out.dueLocal = dateTimeFormat('en-GB', { timeZone, dateStyle: 'full', timeStyle: 'short' }).format(new Date(v));
       }
     } else if (
       (k === 'decided' || k === 'expires' || k === 'lastSeen') &&
       typeof v === 'string' &&
       Number.isFinite(Date.parse(v))
     ) {
-      out[`${k}Local`] = new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'full', timeStyle: 'short' }).format(
+      out[`${k}Local`] = dateTimeFormat('en-GB', { timeZone, dateStyle: 'full', timeStyle: 'short' }).format(
         new Date(v),
       );
     }
