@@ -4,7 +4,7 @@
   "parent": "F-128",
   "title": "Measure a coding job's instruction load and refuse a route that cannot hold it",
   "goal": "Before each step NERV counts the instruction load and task prompt and refuses a route whose context cannot hold it with headroom",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing-first test: a coding job on a route with a context window below instructionTokens + taskTokens + 16,384 (or below 32,768) is refused at admission with the measured numbers in the reason, and nothing runs",
     "The load counts AGENTS.md, CLAUDE.md, the procedure files the step triggers and the task prompt, with the route token counter or characters / 4 when it has none",
