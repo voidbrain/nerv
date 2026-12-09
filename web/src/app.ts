@@ -75,10 +75,19 @@ export function appConfig(code: string | null): ApplicationConfig {
             inject(Session),
             (input, init) => fetch(input, init),
             { set: (run, ms) => setTimeout(run, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
-            // The debrief counts what happened since this page opened.
-            new Date().toISOString(),
+            // F-130-T05: "while you were away" counts from the last visit, as the old dashboard does.
+            lastVisit(),
           ),
       },
     ],
   };
+}
+
+/**
+ * The last visit: the mark the old dashboard's Seen button saves on this device (the debrief moves in F-130-T08), else
+ * 12 hours ago, as live.js reads it.
+ */
+function lastVisit(): string {
+  const saved = Number(browserStorage('localStorage')?.getItem('nerv.dashboard.lastVisit'));
+  return new Date(Number.isFinite(saved) && saved > 0 ? saved : Date.now() - 12 * 3_600_000).toISOString();
 }
