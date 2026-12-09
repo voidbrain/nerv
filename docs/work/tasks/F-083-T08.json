@@ -6,7 +6,8 @@
   "goal": "The cooking session works by voice",
   "status": "planned",
   "acceptance": [
-    "Uses F-007 push-to-talk and spoken replies"
+    "Uses F-007 push-to-talk and spoken replies",
+    "Owner 2026-12-09 in chat (\"drop tap\"): hands-free cooking drops the confirmation tap of push to talk; NERV acts on what it hears"
   ],
   "dependsOn": [
     "F-083-T07",

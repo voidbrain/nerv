@@ -6,7 +6,8 @@
   "goal": "The owner picks a limit per table from F-137-T01's options",
   "status": "planned",
   "acceptance": [
-    "The decision is recorded with its date and words"
+    "The decision is recorded with its date and words",
+    "Owner 2026-12-09 in chat (\"retentiion a\"): option A for every table in docs/design/personal-content-inventory.md"
   ],
   "dependsOn": [
     "F-137-T01"
