@@ -773,3 +773,7 @@ Merge train #1356 (owner 2026-12-09: "merge train ok"): #1329, #1338, #1341, #13
 ## 2026-12-09 — merge train #1361
 
 Merge train #1361 (owner 2026-12-09: "merge train ok"): #1308, #1302, #1319, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-09 — merge train #1363
+
+Merge train #1363 (owner 2026-12-09: "merge train ok"): #1362, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
