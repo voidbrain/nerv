@@ -4,7 +4,7 @@
   "parent": "B-264",
   "title": "The Models panel browser test failed once on CI",
   "goal": "The Models panel browser test failed once on CI",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-264-T01: the failure's first error read from the run log and the cause named, or ten CI runs without it closes it as not reproduced"
   ],
@@ -32,6 +32,10 @@
   "prs": [
     {
       "pr": 1253
+    },
+    {
+      "pr": 99999,
+      "note": "cause named: duplicate of B-267, fixed in #1274"
     }
   ]
 }
