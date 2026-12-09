@@ -69,7 +69,7 @@ for (const [how, fake] of FAILURES) {
   test(`B-164-T01: a cloud route key (OpenAI-compatible) never reaches the log on ${how}`, async () => {
     const out = await written(() =>
       completeOpenAICompatible(
-        { prompt: 'Invented question' },
+        { prompt: 'Invented question', privacy: 'any' },
         { baseUrl: 'https://cloud.invalid/v1', model: 'invented-model', apiKey: CANARY },
         { timeoutMs: 5000, fetch: fake, route: 'cloud', routeLabel: 'Cloud route' },
       ),
@@ -81,7 +81,7 @@ for (const [how, fake] of FAILURES) {
     const out = await withGlobalFetch(fake, () =>
       written(() =>
         completeAnthropicCompatible(
-          { prompt: 'Invented question' },
+          { prompt: 'Invented question', privacy: 'any' },
           { model: 'invented-model', baseUrl: 'https://cloud.invalid' },
           CANARY,
           { timeoutMs: 5000 },
