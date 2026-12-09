@@ -20,6 +20,7 @@ import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashbo
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
+import { SettingsPanel } from '../settings-panel.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
@@ -28,7 +29,6 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
 const MOVING = [
-  'moveSettings',
   'movePush',
   'moveApartment',
   'moveSorties',
@@ -65,6 +65,7 @@ const ACCENT_KEY = {
     LanguageControl,
     CommsPanel,
     HealthPanel,
+    SettingsPanel,
     CrtOverlay,
     ModelsPanel,
     ModulesPanel,
@@ -232,6 +233,7 @@ const ACCENT_KEY = {
         <nerv-coding-jobs-card id="coding-jobs" />
         <nerv-comms-panel />
         <nerv-health-panel />
+        <nerv-settings-panel />
         <nerv-models-panel />
         <nerv-modules-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
