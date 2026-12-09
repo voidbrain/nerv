@@ -43,7 +43,12 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1375,
+      "note": "batch 8"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
