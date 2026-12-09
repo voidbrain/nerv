@@ -763,6 +763,9 @@ Records: F-004, F-005, F-083, F-089, F-090, F-093, F-101, F-102, F-120, F-126, F
 
 Merge train #1355 (owner 2026-12-09: "merge train ok"): records-only PRs #1293, #1307, #1321, #1339, #1340, #1342, #1343, #1348, #1353 and #1354, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
+## 2026-12-09 — merge train #1358
+
+Merge train #1358 (owner 2026-12-09: "merge train ok"): #1310, #1316, #1333, #1345, #1346, #1357, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 ## 2026-12-09 — merge train #1356
 
 Merge train #1356 (owner 2026-12-09: "merge train ok"): #1329, #1338, #1341, #1344, #1312, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

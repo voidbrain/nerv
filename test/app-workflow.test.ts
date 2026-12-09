@@ -259,3 +259,87 @@ describe('F-094-T02 app workflow: open app and file, save as, step by step', () 
     assert.throws(() => parseAppWorkflowPlan({ steps: [] }), /1 to 10 steps/);
   });
 });
+
+describe('F-094-T03 app workflow: report and recovery', () => {
+  it('reports each step: done, where it stopped and why, and what never ran', async () => {
+    const ws = workspace();
+    const plan = planFor(ws);
+    const res = await runAppWorkflow(
+      fakeApp('SampleEditor', { saveAs: { frontmostApp: 'SampleEditor', dialog: 'Replace?' } }).driver,
+      {
+        plan,
+        approval: approve(plan),
+        allowedFolders: [ws.allowed],
+        confirmOverwrite: never,
+      },
+    );
+    assert.deepEqual(
+      res.report.map((r) => [r.index, r.outcome]),
+      [
+        [0, 'done'],
+        [1, 'done'],
+        [2, 'stopped'],
+      ],
+    );
+    assert.match(res.report[2].reason!, /unplanned dialog "Replace\?"/);
+    // The original the plan opened is checked after the stop and named untouched.
+    assert.deepEqual(res.originals, [{ path: ws.source, untouched: true }]);
+    assert.equal(readFileSync(ws.source, 'utf8'), 'sample notes');
+  });
+
+  it('a stop before later steps lists them as not run', async () => {
+    const ws = workspace();
+    rmSync(ws.source);
+    const plan = planFor(ws);
+    const res = await runAppWorkflow(fakeApp().driver, {
+      plan,
+      approval: approve(plan),
+      allowedFolders: [ws.allowed],
+      confirmOverwrite: never,
+    });
+    assert.deepEqual(
+      res.report.map((r) => r.outcome),
+      ['done', 'stopped', 'not-run'],
+    );
+  });
+
+  it('a save as onto the file the plan opened is refused before any app is touched', async () => {
+    const ws = workspace();
+    const app = fakeApp();
+    const plan: AppWorkflowPlan = {
+      steps: [
+        { kind: 'open-file', app: app.app, path: ws.source },
+        { kind: 'save-as', app: app.app, path: ws.source },
+      ],
+    };
+    await assert.rejects(
+      runAppWorkflow(app.driver, {
+        plan,
+        approval: approve(plan),
+        allowedFolders: [ws.allowed],
+        confirmOverwrite: () => true,
+      }),
+      /would replace the original/,
+    );
+    assert.deepEqual(app.calls, []);
+    assert.equal(readFileSync(ws.source, 'utf8'), 'sample notes');
+  });
+
+  it('an original changed during a stopped run is named, never reported untouched', async () => {
+    const ws = workspace();
+    const { driver } = fakeApp();
+    const plan = planFor(ws);
+    const res = await runAppWorkflow(
+      {
+        ...driver,
+        async saveAs(name) {
+          writeFileSync(ws.source, 'changed by the app');
+          return { frontmostApp: name, dialog: 'Error' };
+        },
+      },
+      { plan, approval: approve(plan), allowedFolders: [ws.allowed], confirmOverwrite: never },
+    );
+    assert.equal(res.status, 'stopped');
+    assert.deepEqual(res.originals, [{ path: ws.source, untouched: false }]);
+  });
+});
