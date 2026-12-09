@@ -12,7 +12,15 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexSearch } from '../src/runtime-tools.ts';
-import { isIdQuery, matchesFound, outsideHits, readSearchAnswer, searchMarks } from '../src/live-index.ts';
+import {
+  inProjects,
+  isIdQuery,
+  matchesFound,
+  outsideHits,
+  readSearchAnswer,
+  recordStep,
+  searchMarks,
+} from '../src/live-index.ts';
 
 const TOOL = {
   name: 'search',
@@ -333,5 +341,25 @@ describe('F-169-T05 the search filters the Workshop in place', () => {
       ).map((h) => h.ref),
       ['gamma:B-004-T01', 'gamma:B-001'],
     );
+  });
+});
+
+describe('F-169-T14 the search popover opens a record on its step and leaves projects out', () => {
+  const nodes = [
+    { id: 'alpha:F-001-T01', repo: 'alpha', parent: 'F-001', state: 'done' },
+    { id: 'alpha:F-001-T02', repo: 'alpha', parent: 'F-001', state: 'ready' },
+    { id: 'beta:F-001-T01', repo: 'beta', parent: 'F-001', state: 'done' },
+  ];
+  it('a record opens its first open step, else its first step, else none', () => {
+    assert.equal(recordStep(nodes, 'alpha:F-001'), 'alpha:F-001-T02');
+    assert.equal(recordStep(nodes, 'beta:F-001'), 'beta:F-001-T01');
+    assert.equal(recordStep(nodes, 'gamma:F-001'), null);
+  });
+  it('the toggles leave the turned-off projects out, and nothing when none is off', () => {
+    assert.deepEqual(
+      inProjects(nodes, ['alpha']).map((n) => n.id),
+      ['beta:F-001-T01'],
+    );
+    assert.equal(inProjects(nodes, []).length, 3);
   });
 });

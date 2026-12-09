@@ -12,10 +12,10 @@ import {
   rmSync,
   statSync,
   statfsSync,
-  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { briefDue } from './brief.ts';
+import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { copyDates, encryptBackup, writeCopy, COPY_KEEP, type BackupConfig } from './offhost.ts';
 
 /**
@@ -123,7 +123,7 @@ export function startSnapshots(
   },
 ): () => Promise<void> {
   const dir = snapshotDir(home);
-  const failures = failureTracker(join(home, 'backup-failures.json'), notify);
+  const failures = failureTracker(join(home, FAILURES_FILE), notify);
   let attempted: string | undefined,
     low = false,
     busy = false,
@@ -187,7 +187,7 @@ function copyOffHost(
   copied: Map<string, string>,
   reported: Map<string, string>,
   log: (line: string) => void,
-  failures: ReturnType<typeof failureTracker>,
+  failures: FailureTracker,
 ) {
   const newest = snapshotDates(dir)[0];
   if (!config?.publicKey || !newest) return;
@@ -216,40 +216,6 @@ function copyOffHost(
       );
     }
   });
-}
-
-/**
- * B-161-T02: failed nights in a row per class (the snapshot, each off-host copy), kept in the data home so a restart
- * between two failed nights still counts two. The second failed night tells the owner once, with the reason only; the
- * next success after that tells them it works again. One failure only logs.
- */
-function failureTracker(file: string, notify: (message: string) => void) {
-  type Failures = Record<string, { date: string; nights: number }>;
-  const read = (): Failures => {
-    try {
-      return JSON.parse(readFileSync(file, 'utf8')) as Failures;
-    } catch {
-      return {}; // no failure yet
-    }
-  };
-  const write = (all: Failures) => writeFileSync(file, JSON.stringify(all), { mode: 0o600 });
-  return {
-    failed(kind: string, date: string, label: string, why: string) {
-      const all = read();
-      if (all[kind]?.date === date) return; // the same night again (a restart): counted once
-      const nights = (all[kind]?.nights ?? 0) + 1;
-      write({ ...all, [kind]: { date, nights } });
-      if (nights === 2) notify(`${label} failed two nights in a row (${why}); NERV tries again tomorrow.`);
-    },
-    succeeded(kind: string, label: string) {
-      const all = read();
-      const was = all[kind];
-      if (!was) return;
-      delete all[kind];
-      write(all);
-      if (was.nights >= 2) notify(`${label} works again.`);
-    },
-  };
 }
 
 /** Sends one encrypted copy to an enrolled peer over the Kaji line; rejects with code EREFUSED or EUNREACHABLE. */

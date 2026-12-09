@@ -9,12 +9,16 @@ import {
 } from './push.ts';
 import type { Reminder } from './store.ts';
 import type { DeliveryChannels } from './delivery-state.ts';
+import type { FailureTracker } from './failure-tracker.ts';
 
+const PUSH_LABEL = 'Push delivery to the phone';
 export interface StorePushHost {
   readonly db: DatabaseSync;
   readonly deliveries: DeliveryChannels;
   getPushFetch(): typeof fetch;
   getPushSubject(): string | undefined;
+  /** B-161-T03: the repeat-failure tracker of the data home; none without one. */
+  readonly failures?: FailureTracker;
 }
 
 /**
@@ -215,6 +219,12 @@ export class StorePush {
         new Date(),
         accepted ? undefined : lastReason,
       );
+      if (accepted) this.host.failures?.succeeded('push', PUSH_LABEL);
+      else
+        this.host.failures?.failed('push', deliveryId, PUSH_LABEL, lastReason, {
+          inARow: 'twice in a row',
+          next: 'Telegram delivers meanwhile.',
+        });
     }
   }
 
