@@ -1,10 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serviceFixture } from './mac-service-fixture.ts';
-import { applyService, planService, serviceReceipt, type ServiceReceipt } from '../src/node-lifecycle-execution.ts';
+import {
+  applyService,
+  planService,
+  processIdentity,
+  serviceReceipt,
+  type ServiceReceipt,
+} from '../src/node-lifecycle-execution.ts';
 import { nervUpdate } from '../src/nerv-update.ts';
 
 // B-270: a descendant still exiting when the service leaves launchd made the stop fail at once, left the operation
@@ -16,6 +22,41 @@ const B = 'b'.repeat(40);
 const child = (code: string): ChildProcess => spawn(process.execPath, ['-e', code], { stdio: 'ignore' });
 const exited = (c: ChildProcess) =>
   new Promise<NodeJS.Signals | null>((done) => c.once('exit', (_code, signal) => done(signal)));
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const end = (pids: number[]) => {
+  for (const pid of pids)
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      /* already gone */
+    }
+};
+/** A child that writes `mark` when it gets SIGTERM, then exits (`exit`) or keeps running. */
+const onTerm = (mark: string, exit: boolean, life = 'setInterval(() => {}, 1000)') =>
+  `process.on('SIGTERM', () => { require('node:fs').writeFileSync(${JSON.stringify(mark)}, 'term');${exit ? ' process.exit(0);' : ''} }); ${life}`;
+
+/**
+ * A process tree like a service's: a detached root (its own process group, as launchd starts a service) whose children
+ * share its group, unless `detached` gives one its own group (as an EVA job's sandbox gets).
+ */
+async function tree(children: { code: string; detached?: boolean }[]): Promise<{ root: number; pids: number[] }> {
+  const script =
+    "const { spawn } = require('node:child_process');" +
+    `const pids = ${JSON.stringify(children)}.map((c) => spawn(process.execPath, ['-e', c.code], { stdio: 'ignore', detached: !!c.detached }).pid);` +
+    "process.stdout.write(JSON.stringify(pids) + '\\n'); setInterval(() => {}, 1000);";
+  const root = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  const line = await new Promise<string>((done) => root.stdout!.once('data', (d) => done(String(d))));
+  root.stdout!.destroy();
+  root.unref();
+  return { root: root.pid!, pids: JSON.parse(line) as number[] };
+}
 
 async function running(f: ReturnType<typeof serviceFixture>) {
   const install = await planService(f.host, 'install');
@@ -23,26 +64,78 @@ async function running(f: ReturnType<typeof serviceFixture>) {
 }
 
 test(
-  'B-270: the stop waits for a descendant exiting just after the service and ends one that stays with SIGTERM',
+  'B-270: the stop waits for a descendant exiting just after the service, ends one that stays with SIGTERM and one that ignores it with SIGKILL',
   supported,
   async () => {
     const f = serviceFixture();
-    const late = child('setTimeout(() => {}, 700)');
-    const stays = child('setInterval(() => {}, 1000)');
+    const mark = (name: string) => join(f.directory, name);
+    const s = await tree([
+      { code: onTerm(mark('late'), true, 'setTimeout(() => {}, 700)') },
+      { code: onTerm(mark('stays'), true) },
+      { code: onTerm(mark('hard'), false) },
+    ]);
+    const [late, stays, hard] = s.pids as [number, number, number];
     try {
       await running(f);
-      f.setPids([late.pid!, stays.pid!]);
+      f.setPids([s.root, late, stays, hard], s.root);
       const stop = await planService(f.host, 'stop');
       assert.deepEqual(stop.blockers, []);
-      assert.deepEqual(stop.before.pids, [late.pid, stays.pid]);
-      const lateExit = exited(late),
-        staysExit = exited(stays);
+      assert.deepEqual(stop.before.pids, [s.root, late, stays, hard]);
       assert.equal((await applyService(f.host, stop, stop.digest)).state, 'completed');
-      assert.equal(await lateExit, null, 'the late descendant exited on its own');
-      assert.equal(await staysExit, 'SIGTERM', 'the descendant that stayed got SIGTERM');
+      assert.equal(existsSync(mark('late')), false, 'the late descendant exited on its own, without a signal');
+      assert.equal(readFileSync(mark('stays'), 'utf8'), 'term', 'the descendant that stayed got SIGTERM');
+      assert.equal(readFileSync(mark('hard'), 'utf8'), 'term', 'the descendant that ignored SIGTERM got it first');
+      assert.ok(![late, stays, hard].some(alive), 'SIGKILL ended the one that ignored SIGTERM');
     } finally {
-      late.kill('SIGKILL');
-      stays.kill('SIGKILL');
+      end([s.root, ...s.pids]);
+      f.close();
+    }
+  },
+);
+
+test(
+  "B-270-T01: signals reach only the service's own processes, each still the one recorded before the stop",
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const mark = (name: string) => join(f.directory, name);
+    const s = await tree([
+      { code: onTerm(mark('own'), true) },
+      // An EVA job's sandbox: detached, so it has its own process group; running agent work is never killed.
+      { code: onTerm(mark('eva'), false), detached: true },
+      // A pid whose process changed between the record and the signal (pid reuse).
+      { code: onTerm(mark('reused'), false) },
+    ]);
+    // A foreground root that is not the service (a test's `node src/cli.ts serve`) and its child.
+    const foreground = await tree([{ code: onTerm(mark('foreground'), false) }]);
+    const [own, eva, reused] = s.pids as [number, number, number];
+    const fgChild = foreground.pids[0]!;
+    try {
+      await running(f);
+      f.setPids([s.root, own, eva, reused, fgChild], s.root);
+      let reads = 0;
+      f.host.identity = async (pid) =>
+        pid === reused ? (reads++ ? 'another process' : 'the recorded process') : processIdentity(pid);
+      const stop = await planService(f.host, 'stop');
+      assert.deepEqual(stop.blockers, []);
+      await assert.rejects(applyService(f.host, stop, stop.digest), (e: Error) => {
+        assert.match(e.message, /A selected descendant remains alive/);
+        for (const pid of [eva, reused, fgChild]) assert.match(e.message, new RegExp(`\\b${pid}\\b`));
+        assert.doesNotMatch(e.message, new RegExp(`\\b${own}\\b`));
+        return true;
+      });
+      assert.equal(readFileSync(mark('own'), 'utf8'), 'term', "the service's own descendant got SIGTERM");
+      for (const [name, pid] of [
+        ['eva', eva],
+        ['reused', reused],
+        ['foreground', fgChild],
+      ] as const) {
+        assert.equal(existsSync(mark(name)), false, `${name} (pid ${pid}) was never signalled`);
+        assert.ok(alive(pid), `${name} (pid ${pid}) still runs`);
+      }
+      assert.equal((serviceReceipt(f.host, stop.digest) as ServiceReceipt).state, 'uncertain');
+    } finally {
+      end([s.root, ...s.pids, foreground.root, ...foreground.pids]);
       f.close();
     }
   },

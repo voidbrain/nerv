@@ -59,6 +59,8 @@ export function serviceFixture(directory = realpathSync(mkdtempSync(join(tmpdir(
   let reader: UpgradeReader = () => {};
   let readerContract: UpgradeContractBounds | undefined;
   let healthOverride: ((plan: ServicePlan) => Promise<ServiceHealthCheck> | ServiceHealthCheck) | undefined;
+  const tree = (): { pids: number[]; service?: number } =>
+    existsSync(servicePids) ? JSON.parse(readFileSync(servicePids, 'utf8')) : { pids: [] };
   const host: ServiceHost = {
     context,
     inspect: async () => {
@@ -92,7 +94,8 @@ export function serviceFixture(directory = realpathSync(mkdtempSync(join(tmpdir(
         definition: kind,
         registration: running ? 'owned' : 'absent',
         runtime: running ? 'owned' : 'stopped',
-        pids: running && existsSync(servicePids) ? (JSON.parse(readFileSync(servicePids, 'utf8')) as number[]) : [],
+        pids: running ? tree().pids : [],
+        ...(running && tree().service ? { servicePid: tree().service } : {}),
         ...controls,
       };
     },
@@ -113,7 +116,17 @@ export function serviceFixture(directory = realpathSync(mkdtempSync(join(tmpdir(
       calls.push(step);
       await beforeCommand?.(step, plan);
       if (step === 'register') writeFileSync(manager, JSON.stringify(true));
-      if (step === 'unregister') writeFileSync(manager, JSON.stringify(false));
+      if (step === 'unregister') {
+        writeFileSync(manager, JSON.stringify(false));
+        // Like launchd's bootout, the manager ends the service's own process; its children are left to the stop.
+        const { service } = tree();
+        if (service)
+          try {
+            process.kill(service, 'SIGTERM');
+          } catch {
+            /* already gone */
+          }
+      }
       if (step === 'checkout') writeFileSync(revision, plan.nextRevision!);
     },
     rehearse: (_plan, backup) => rehearseUpgrade(backup, reader, readerContract),
@@ -178,8 +191,12 @@ export function serviceFixture(directory = realpathSync(mkdtempSync(join(tmpdir(
       healthOverride = f;
     },
     setManager: (on: boolean) => writeFileSync(manager, JSON.stringify(on)),
-    /** The processes the running service shows (its tree); they leave the tree when it is unregistered (B-270). */
-    setPids: (pids: number[]) => writeFileSync(servicePids, JSON.stringify(pids)),
+    /**
+     * The processes the running service shows (its tree); they leave the tree when it is unregistered (B-270). `service`
+     * is the pid the manager reports for the service, which unregistering ends.
+     */
+    setPids: (pids: number[], service?: number) =>
+      writeFileSync(servicePids, JSON.stringify({ pids, ...(service ? { service } : {}) })),
     close: () => rmSync(directory, { recursive: true, force: true }),
   };
 }
