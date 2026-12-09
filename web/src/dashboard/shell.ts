@@ -23,6 +23,7 @@ import { HealthPanel } from '../health-panel.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { PushPanel } from '../push-panel.ts';
 import { SkillsPanel } from '../skills-panel.ts';
+import { LilithPanel } from '../lilith-panel.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
@@ -64,6 +65,7 @@ const ACCENT_KEY = {
     CrtOverlay,
     ModelsPanel,
     ModulesPanel,
+    LilithPanel,
     UpdatePrompt,
     UsageRings,
     RunningAgents,
@@ -233,6 +235,7 @@ const ACCENT_KEY = {
         <nerv-models-panel />
         <nerv-modules-panel />
         <nerv-skills-panel />
+        <nerv-lilith-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
           <p class="meta">
             {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}

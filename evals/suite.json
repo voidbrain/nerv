@@ -153,6 +153,7 @@
         "test/push-panel.browser.mjs",
         "test/health-panel.browser.mjs",
         "test/skills-panel.browser.mjs",
+        "test/lilith-panel.browser.mjs",
         "test/comms-panel.browser.mjs",
         "test/header-chrome.browser.mjs",
         "test/agenda-card.browser.mjs",
