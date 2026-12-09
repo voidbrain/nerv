@@ -39,5 +39,11 @@
   "category": "code",
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1369,
+      "note": "batch 6"
+    }
   ]
 }
