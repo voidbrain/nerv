@@ -211,6 +211,8 @@ export interface StoreApi {
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
+  /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
+  queuesRan?(): number;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** Plain words on a Gap review record, from the local model. */

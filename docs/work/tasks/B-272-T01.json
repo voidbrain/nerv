@@ -4,10 +4,12 @@
   "parent": "B-272",
   "title": "Find what cancels the queued macOS job and stop it blocking ready PRs",
   "goal": "Find what cancels the queued macOS job and stop it blocking ready PRs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-272-T01: find what cancels the queued job (runner availability, an account limit, a timeout) with evidence from the job API; then fix the cause, or record why native-macos stays required and how a lander retries it, so a ready PR is not blocked by a job that never ran",
-    "2026-12-08 night: the cause matches B-139 (ci.yml note at native-macos): GitHub fails to acquire a hosted macOS runner and cancels the job at about 15 minutes, \"not acquired by Runner of type hosted even after multiple attempts\"; it struck about one macOS job in three that evening. merge-when-green reruns it once (project-harness B-134) and then stops every PR in its list; what is left here is how a ready PR stops being blocked by it (more than one rerun of a job that never ran, or the lander moving on to the next PR)"
+    "2026-12-08 night: the cause matches B-139 (ci.yml note at native-macos): GitHub fails to acquire a hosted macOS runner and cancels the job at about 15 minutes, \"not acquired by Runner of type hosted even after multiple attempts\"; it struck about one macOS job in three that evening. merge-when-green reruns it once (project-harness B-134) and then stops every PR in its list; what is left here is how a ready PR stops being blocked by it (more than one rerun of a job that never ran, or the lander moving on to the next PR)",
+    "2026-12-09 evening, owner chose option A in chat (\"a\"): the job API showed native-macos on PR #1384 (job created 18:40:53, completed 18:55:55, cancelled, runner empty) and on #1373 and #1381 the same way, while another macos-15 job got a runner at 19:01; the job moved to runs-on: macos-14 (NervMenuBar needs Swift 5.9 and macOS 14), guarded by test/ci-pins.test.mjs. Verified only when the macOS job runs on that pool in CI; if the cancellations follow it there, the next step is option B (macOS checks after merge and nightly, a branch-protection change for the owner)",
+    "2026-12-09 19:26: macos-14 is retired: train #1392's native-macos job was cancelled in one second with the annotation \"The configuration 'macos-14-arm64-us-default' is not supported\"; the job moves to macos-26 (still within the owner's option A, another image), and the test's expectation changes with it because the requirement changed (the image no longer exists), not to make it pass"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +36,10 @@
   "prs": [
     {
       "pr": 1283
+    },
+    {
+      "pr": 1391,
+      "note": "macos-14 pool"
     }
   ],
   "relates": [

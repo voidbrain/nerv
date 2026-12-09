@@ -108,6 +108,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await new Promise((d) => setTimeout(d, 100));
         assert.equal(store.forecastSettings().get().queues, 2);
         assert.ok((await evaluate(summary)).length > 0);
+        // B-283: the settings line and the Calendar state the queues and the hours a day the forecast uses.
+        for (const id of ['tl-speed', 'tl-cal-basis'])
+          await until(`document.querySelector('[data-testid="${id}"]').innerText.includes(': 2 × 4 h = 8 h')`, 5000);
 
         // F-170-T03: the owner's step waits under Not scheduled with its proposed session until kept.
         const list = `document.querySelector('[data-testid="tl-unscheduled"]').innerText`;

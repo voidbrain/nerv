@@ -21,8 +21,10 @@ import { WINDOWS_TASK, windowsLauncher } from './service.ts';
 import { lifecycleRecovery } from './node-lifecycle.ts';
 
 import {
+  agentJobsRunning,
   area,
   blockers,
+  command,
   definition,
   exclusive,
   expectedDefinition,
@@ -37,6 +39,7 @@ import {
   planOf,
   present,
   handlerIdentity,
+  processIdentity,
   resource,
   safe,
   stored,
@@ -79,6 +82,70 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
         'Release the held operation with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
         'Inspect and apply a fresh plan after resolving the reported failure.',
       ];
+
+/** B-270: a failed stop names the one command that checks nothing it planned is alive and releases it. */
+const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
+  `When none of the processes this stop planned is alive (pid ${p.before.pids.join(', ') || 'none'}), run nerv update --release-stop ${fence}: it checks them and the stopped service, releases this stop and updates NERV if origin/main is ahead.`,
+  'Or release it by hand with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
+];
+
+/** False only when no process has this pid; a pid the handler may not signal still counts as alive. */
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 'ESRCH') return false;
+    if (e instanceof Error && 'code' in e && e.code === 'EPERM') return true;
+    throw e;
+  }
+}
+
+/** B-270-T01: a process's group as `ps` prints it; undefined when it cannot be read. */
+async function processGroup(pid: number): Promise<number | undefined> {
+  if (!Number.isInteger(pid) || pid <= 0) return undefined;
+  const r = await command('ps', ['-p', String(pid), '-o', 'pgid=']);
+  const group = Number(r.out.trim());
+  return r.status === 0 && Number.isSafeInteger(group) && group > 0 ? group : undefined;
+}
+
+/**
+ * B-270: after the service left its manager, its planned descendants get a bounded time to exit on their own, then
+ * SIGTERM, then SIGKILL. B-270-T01: a signal reaches only the service's own processes, those in the process group the
+ * service leads (launchd and systemd start it as a group leader), never a detached EVA job tree or a foreground root's
+ * children; and only while the pid's identity (start time and arguments) and group are the ones recorded before the
+ * stop, checked immediately before each signal. A pid recorded without an identity is never signalled. Returns the
+ * planned pids still alive.
+ */
+const SETTLE: { signal?: NodeJS.Signals; ms: number }[] = [
+  { ms: 3000 },
+  { signal: 'SIGTERM', ms: 3000 },
+  { signal: 'SIGKILL', ms: 1000 },
+];
+async function settleDescendants(
+  recorded: Map<number, string | undefined>,
+  identity: (pid: number) => Promise<string | undefined>,
+  own: (pid: number) => Promise<boolean>,
+): Promise<number[]> {
+  const left = () => [...recorded.keys()].filter(processAlive);
+  for (const { signal, ms } of SETTLE) {
+    if (signal)
+      for (const pid of left()) {
+        const known = recorded.get(pid);
+        if (!known || !(await own(pid)) || (await identity(pid)) !== known) continue;
+        try {
+          process.kill(pid, signal);
+        } catch (e) {
+          // Gone, or not ours to signal (EPERM): it stays planned, and the stop reports it if it is still alive.
+          if (!(e instanceof Error) || !('code' in e) || (e.code !== 'ESRCH' && e.code !== 'EPERM')) throw e;
+        }
+      }
+    for (const until = Date.now() + ms; left().length && Date.now() < until;)
+      await new Promise((done) => setTimeout(done, 100));
+    if (!left().length) return [];
+  }
+  return left();
+}
 
 const BACKUP_EXTRA_FILES = [
   'config.json',
@@ -271,23 +338,43 @@ export async function applyService(
         }
         exclusive(defPath, expectedDefinition(host.context, hostKind(host)));
       });
+    // B-270-T01: a coding-agent job started after acceptance refuses the stop before anything is stopped: on Linux,
+    // systemd ends the unit's whole cgroup, detached job trees included, and on macOS the job would lose its runner.
+    let jobsRunning: string[] = [];
     if (p.action === 'stop')
       await step('stop', async () => {
         const current = await inspectOwned(p.before.registration === 'owned');
+        if (current.agentJobs?.length) {
+          jobsRunning = current.agentJobs;
+          return;
+        }
+        // B-270-T01: the service's own processes are those in the group its manager's pid leads, read before the
+        // stop; Windows has no process groups, so there nothing is signalled and the stop only waits.
+        const identity = host.identity ?? processIdentity,
+          service = hostKind(host) === 'windows-service' ? undefined : p.before.servicePid,
+          group = service && (await processGroup(service)) === service ? service : undefined,
+          own = async (pid: number) => group !== undefined && (await processGroup(pid)) === group,
+          recorded = new Map<number, string | undefined>();
+        for (const pid of p.before.pids) recorded.set(pid, (await own(pid)) ? await identity(pid) : undefined);
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();
           return next.registration === 'absent' && next.runtime === 'stopped' && !next.pids.length;
         });
-        for (const pid of p.before.pids) {
-          try {
-            process.kill(pid, 0);
-            throw Error('A selected descendant remains alive.');
-          } catch (e) {
-            if (!(e instanceof Error) || !('code' in e) || e.code !== 'ESRCH') throw e;
-          }
-        }
+        const left = await settleDescendants(recorded, identity, own);
+        if (left.length) throw Error(`A selected descendant remains alive (pid ${left.join(', ')}).`);
       });
+    // A refusal found in the step is a determinate end: nothing was stopped, so the claim is released.
+    if (jobsRunning.length) {
+      journalTransaction(db, () => {
+        owns();
+        receipt!.state = 'refused';
+        receipt!.recovery = [agentJobsRunning(jobsRunning)];
+        save();
+        db!.prepare('DELETE FROM resource WHERE id=1 AND fence=? AND nonce=?').run(receipt!.fence, receipt!.nonce);
+      });
+      return receipt!;
+    }
     if (p.action === 'uninstall')
       await step('remove-definition', async () => {
         const current = await inspectOwned(false);
@@ -422,6 +509,7 @@ export async function applyService(
           receipt!.state = 'uncertain';
           if (['install', 'start', 'update'].includes(p.action))
             receipt!.recovery = manualRecoverySteps(p, receipt!.rehearsal?.result?.forwardOnly === true);
+          if (p.action === 'stop') receipt!.recovery = stopRecoverySteps(p, receipt!.fence);
           save();
         });
       } catch {}
