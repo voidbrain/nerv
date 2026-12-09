@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 2 | 36 | 13 |
+| **This week** | 5 | 2 | 36 | 13 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 85 | 116 |
+| **Open** | 86 | 116 |
 | **Require Human 🧑** | 27 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 694 h agent + 25.75 h owner across 562 open steps of 85 features and 112 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 695 h agent + 25.75 h owner across 563 open steps of 86 features and 112 other records. 175 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3716,12 +3716,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who |
-|---|---|---|---|---|---|---|---|---|:---:|
-| 🟡 Medium | <a id="f-139-t01"></a>F-139-T01 — Write docs/guides/incidents.md | 3 h | 0 h | 3 h | Ready | — | [F-139-T02](#f-139-t02) | security | 🤖 |
-| 🟢 Small | <a id="f-139-t02"></a>F-139-T02 — Owner tries each runbook once | — | 0 h | 0 h agent + 1.5 h owner | Planned | [F-139-T01](#f-139-t01) | [F-139-T03](#f-139-t03) | security | ⏳ 🧑‍🔧 |
-| 🟢 Small | <a id="f-139-t03"></a>F-139-T03 — Record the trials in an acceptance page | 0.25 h | 0 h | 0.25 h | Planned | [F-139-T02](#f-139-t02) | — | security | ⏳ 🤖 |
-| 🟡 Medium | **Total** | 3.25 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 3.25 h agent + 1.5 h owner | 0 of 3 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-139-t01"></a>F-139-T01 — Write docs/guides/incidents.md | 3 h | 0 h | 3 h | Implemented; verification pending | — | [F-139-T02](#f-139-t02) | security | 🤖 | [PR #1306](https://github.com/voidbrain/nerv/pull/1306) |
+| 🟢 Small | <a id="f-139-t02"></a>F-139-T02 — Owner tries each runbook once | — | 0 h | 0 h agent + 1.5 h owner | Planned | [F-139-T01](#f-139-t01) | [F-139-T03](#f-139-t03) | security | ⏳ 🧑‍🔧 | — |
+| 🟢 Small | <a id="f-139-t03"></a>F-139-T03 — Record the trials in an acceptance page | 0.25 h | 0 h | 0.25 h | Planned | [F-139-T02](#f-139-t02) | — | security | ⏳ 🤖 | — |
+| 🟡 Medium | **Total** | 3.25 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 3.25 h agent + 1.5 h owner | 0 of 3 completed | | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3730,7 +3730,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S9, M11, proposal 12); `docs/INSTALL.md:40-45`; [#815](https://github.com/voidbrain/nerv/pull/815) |
+| PR / evidence | Steps: F-139-T01: [PR #1306](https://github.com/voidbrain/nerv/pull/1306). Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S9, M11, proposal 12); `docs/INSTALL.md:40-45`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1306](https://github.com/voidbrain/nerv/pull/1306) |
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
@@ -7101,6 +7101,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
+
+</details>
+
+---
+### <a id="f-188"></a>[✨ F-188](#top)
+
+**Show each base's coordinator epoch and fence**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-188-T01 — kaji main and doctor print the coordinator epoch and fence (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-09 writing docs/guides/incidents.md (F-139-T01): when two bases both act as main, the owner cannot see which one holds the later coordinator epoch: nerv kaji main and kaji list print the named main only, and doctor shows no epoch, although the store keeps it (coordinator_state, readCoordinatorFencingState). |
+| **Reproduce** | On a base with a coordinator state run nerv kaji list, nerv kaji main and nerv doctor: none prints the coordinator epoch or fence |
+| **Check** | F-188-T01: nerv kaji main (and doctor) print this base's coordinator epoch and fence and the newest epoch seen in the registry; the incidents guide's split-brain step compares them; a test with an invented coordinator state, failing first |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-188-t01"></a>F-188-T01 — kaji main and doctor print the coordinator epoch and fence | — | 0 h | 1 h | Planned |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-188.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1306](https://github.com/voidbrain/nerv/pull/1306) |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
 
 </details>
 
