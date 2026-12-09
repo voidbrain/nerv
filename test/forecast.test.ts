@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   ASSUMED_HOURS_PER_DAY,
   forecast,
+  forecastBasis,
   forecastSettings,
   goalLanding,
   isoDay,
@@ -241,4 +242,22 @@ test('F-170-T09: the goal lands when its last open step lands (high end); none w
   assert.equal(goalLanding(f, { openSteps: ['alpha:A', 'alpha:B'] }), end('alpha:B'));
   assert.equal(goalLanding(f, { openSteps: ['alpha:Z'] }), null);
   assert.equal(goalLanding(f, null), null);
+});
+
+test('B-283: the forecast states the queues and the hours a day it assumes, each queue at the full measured speed', () => {
+  const measured = { ...flat, hoursPerDay: 18.9 };
+  assert.deepEqual(forecastBasis(measured, forecastSettings(measured, { queues: 2 })), {
+    queues: 2,
+    hoursPerDay: 18.9,
+    totalPerDay: 37.8,
+    source: 'measured',
+  });
+  assert.deepEqual(forecastBasis(flat, forecastSettings(flat, {})), {
+    queues: 1,
+    hoursPerDay: ASSUMED_HOURS_PER_DAY,
+    totalPerDay: ASSUMED_HOURS_PER_DAY,
+    source: 'assumed',
+  });
+  assert.equal(forecastBasis(measured, forecastSettings(measured, { queues: 3, hoursPerDay: 6 })).source, 'set');
+  assert.equal(forecastBasis(measured, forecastSettings(measured, { queues: 3, hoursPerDay: 6 })).totalPerDay, 18);
 });
