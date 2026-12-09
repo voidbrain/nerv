@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-286-T01",
+  "parent": "B-286",
+  "title": "Failing test, then the stop's evidence check ignores the service's own changing children",
+  "goal": "Failing test, then the stop's evidence check ignores the service's own changing children",
+  "status": "planned",
+  "acceptance": [
+    "B-286-T01: a test committed failing first where a child process appears or ends between preview and apply; the stop still refuses a changed handler, service registration or plan, but no longer refuses for the service's own changing children; the decision (docs/decisions/node-lifecycle.md) states what the evidence must match; design review before landing"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1374,
+      "note": "recorded"
+    }
+  ]
+}
