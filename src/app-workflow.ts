@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 /** One step of an app workflow (F-094): open an app, open a file in it, save it under another name. */
@@ -31,9 +31,15 @@ export interface AppWorkflowDriver {
 export interface AppWorkflowFs {
   exists(path: string): boolean;
   realpath(path: string): string;
+  /** F-094-T03: a digest of the file's bytes, to tell whether an original changed during the run. */
+  digest(path: string): string;
 }
 
-const nodeFs: AppWorkflowFs = { exists: existsSync, realpath: (p) => realpathSync(p) };
+const nodeFs: AppWorkflowFs = {
+  exists: existsSync,
+  realpath: (p) => realpathSync(p),
+  digest: (p) => createHash('sha256').update(readFileSync(p)).digest('hex'),
+};
 
 export interface RunAppWorkflowRequest {
   readonly plan: AppWorkflowPlan;
@@ -51,11 +57,22 @@ export interface AppWorkflowStepResult {
   readonly readback: AppStepReadback;
 }
 
+/** F-094-T03: one line of the report per planned step. */
+export interface AppWorkflowReportLine {
+  readonly index: number;
+  readonly step: AppWorkflowStep;
+  readonly outcome: 'done' | 'stopped' | 'not-run';
+  readonly reason?: string;
+}
+
 export interface AppWorkflowResult {
   readonly status: 'completed' | 'stopped';
   readonly completed: readonly AppWorkflowStepResult[];
   readonly stoppedAt?: number;
   readonly reason?: string;
+  readonly report: readonly AppWorkflowReportLine[];
+  /** F-094-T03, after a stop: each file the plan opened, and whether its bytes are as they were before the run. */
+  readonly originals?: readonly { readonly path: string; readonly untouched: boolean }[];
 }
 
 const APP_NAME = /^[\p{L}\p{N} ._()+&-]{1,80}$/u;
@@ -106,7 +123,9 @@ function readbackMismatch(step: AppWorkflowStep, path: string | undefined, rb: A
  * F-094-T02: runs a planned app workflow step by step after one owner approval for the whole plan.
  * Each step is read back before the next; a readback that does not match the plan (another app in
  * front, an unexpected dialog, another document) stops the workflow. Save as never replaces an
- * existing file unless the owner confirms that path.
+ * existing file unless the owner confirms that path, and never the original the plan opened (F-094-T03).
+ * The result reports every step (done, stopped with its reason, not run) and, after a stop, whether
+ * each original is untouched.
  */
 export async function runAppWorkflow(
   driver: AppWorkflowDriver,
@@ -125,6 +144,14 @@ export async function runAppWorkflow(
   const paths = plan.steps.map((s) =>
     s.kind === 'open-app' ? undefined : allowedPath(s.path, request.allowedFolders, fs),
   );
+  // F-094-T03: the originals the plan opens are never a save-as target, and their bytes are recorded before any step.
+  const opened = [...new Set(plan.steps.flatMap((s, i) => (s.kind === 'open-file' ? [paths[i]!] : [])))];
+  plan.steps.forEach((s, i) => {
+    if (s.kind === 'save-as' && opened.includes(paths[i]!)) {
+      throw new Error(`Save as would replace the original ${s.path}; nothing was run.`);
+    }
+  });
+  const before = new Map(opened.filter((p) => fs.exists(p)).map((p) => [p, fs.digest(p)]));
 
   const completed: AppWorkflowStepResult[] = [];
   const stop = (index: number, reason: string): AppWorkflowResult => ({
@@ -132,6 +159,17 @@ export async function runAppWorkflow(
     completed,
     stoppedAt: index,
     reason,
+    report: plan.steps.map((step, i) =>
+      i < index
+        ? { index: i, step, outcome: 'done' }
+        : i === index
+          ? { index: i, step, outcome: 'stopped', reason }
+          : { index: i, step, outcome: 'not-run' },
+    ),
+    originals: [...before].map(([path, digest]) => ({
+      path,
+      untouched: fs.exists(path) && fs.digest(path) === digest,
+    })),
   });
   for (const [index, step] of plan.steps.entries()) {
     const path = paths[index];
@@ -155,7 +193,11 @@ export async function runAppWorkflow(
     if (step.kind === 'save-as' && !fs.exists(path!)) return stop(index, `saved file not found: ${step.path}`);
     completed.push({ index, step, readback });
   }
-  return { status: 'completed', completed };
+  return {
+    status: 'completed',
+    completed,
+    report: plan.steps.map((step, index) => ({ index, step, outcome: 'done' })),
+  };
 }
 
 /** config.json `appWorkflow`: the folders the owner allows app workflows to open from and save to. */
