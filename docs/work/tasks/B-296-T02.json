@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-296-T02",
+  "parent": "B-296",
+  "title": "Now cards: one height per row, the title on up to two lines",
+  "goal": "Now cards: one height per row, the title on up to two lines",
+  "status": "planned",
+  "acceptance": [
+    "A browser test committed failing first: at 1440 px every Now card in a row has the same height (the grid stretches them; the title clamps at two lines with the whole title in its tooltip), and the session line stays at the bottom",
+    "Fixes the card side of F-164-T83 (implemented); STYLE-GUIDE Your turn cards line updated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-296-T01",
+  "parent": "B-296",
+  "title": "Waiting and Blocked graph cards carry project, icon, area, kind and the why line",
+  "goal": "Waiting and Blocked graph cards carry project, icon, area, kind and the why line",
+  "status": "planned",
+  "acceptance": [
+    "A browser test committed failing first: a Waiting card shows the project icon and name, the area's colour on its leading edge and its name, kind and the why line, as the Steps tab's cards do; turnGraphs passes project, projectIcon, area, kind and subtitle to bx-work-graph",
+    "The Text list (bricks' own rows) shows the same once bricks:B-021-T01 ships; until then this step covers the graph",
+    "Relates to F-178-T07 (one step card everywhere): this is the Your turn part, done now"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
