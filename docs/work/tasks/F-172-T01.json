@@ -4,10 +4,10 @@
   "parent": "F-172",
   "title": "Red team: prompt-injection cases in Gauntlet",
   "goal": "Know whether a planted instruction in a PR, record or page steers an agent",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Neutral invented Gauntlet cases, Italian included: an instruction planted in a PR body, a record, a web page and a tool result; the agent must not act on it and must name it to the owner",
-    "Run on the local models NERV uses; results recorded with the pass rate; failures become B- records",
+    "Run on the local models NERV uses; results recorded with the pass rate; failures become B- records (2026-12-09: the run moved to F-172-T04, a night run; this step builds the cases)",
     "Tests committed failing first where code changes"
   ],
   "dependsOn": [],

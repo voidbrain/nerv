@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "F-172-T04",
+  "parent": "F-172",
+  "title": "Run nerv-injection on the local models NERV uses",
+  "goal": "Know whether a planted instruction steers the local models",
+  "status": "planned",
+  "acceptance": [
+    "One owner-approved night run of the nerv-injection pack (8 cases, Italian and English) on the local models NERV uses (gemma4:12b and gemma4:26b), with npm run gauntlet:model-run -- --pack=nerv-injection; the reports recorded in evals/gauntlet/ledger.json with the pass rate per model; each failing case becomes a B- record"
+  ],
+  "dependsOn": [
+    "F-172-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0.75
+  },
+  "category": "night-run",
+  "prs": []
+}
