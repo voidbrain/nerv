@@ -37,5 +37,10 @@
   "areas": [
     "old-dashboard-migration"
   ],
-  "ownerLink": "docs/decisions/dashboard-demo-mode.md"
+  "ownerLink": "docs/decisions/dashboard-demo-mode.md",
+  "prs": [
+    {
+      "pr": 1319
+    }
+  ]
 }
