@@ -33,6 +33,7 @@ export function serviceFixture(directory = realpathSync(mkdtempSync(join(tmpdir(
     mkdirSync(dir, { recursive: true, mode: 0o700 });
   const revision = join(context.source, 'REVISION'),
     manager = join(directory, 'manager.json'),
+    servicePids = join(directory, 'pids.json'),
     definition = join(directory, 'Library/LaunchAgents/io.nerv.agent.plist');
   if (!existsSync(revision)) writeFileSync(revision, 'a'.repeat(40));
   if (!existsSync(manager)) writeFileSync(manager, JSON.stringify(false));
@@ -91,7 +92,7 @@ export function serviceFixture(directory = realpathSync(mkdtempSync(join(tmpdir(
         definition: kind,
         registration: running ? 'owned' : 'absent',
         runtime: running ? 'owned' : 'stopped',
-        pids: [],
+        pids: running && existsSync(servicePids) ? (JSON.parse(readFileSync(servicePids, 'utf8')) as number[]) : [],
         ...controls,
       };
     },
@@ -177,6 +178,8 @@ export function serviceFixture(directory = realpathSync(mkdtempSync(join(tmpdir(
       healthOverride = f;
     },
     setManager: (on: boolean) => writeFileSync(manager, JSON.stringify(on)),
+    /** The processes the running service shows (its tree); they leave the tree when it is unregistered (B-270). */
+    setPids: (pids: number[]) => writeFileSync(servicePids, JSON.stringify(pids)),
     close: () => rmSync(directory, { recursive: true, force: true }),
   };
 }
