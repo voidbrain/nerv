@@ -4,10 +4,11 @@
   "parent": "F-151",
   "title": "Draft Fuyutsuki's voice and sample entries",
   "goal": "A voice description and sample entries (Italian and English) ready for the owner's taste check",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Agent writes the voice description in its own words and four sample entries (Italian and English) showing a range: straight immersive and light humour in docs/design/chronicle-eva-voice.md: immersive in-world narration, warm and allowed to be funny, never a cold technical log; a darker undertone optional; only invented recorded facts with their sources; no quotation or reproduction of any existing script or dialogue",
-    "No code changes in this step; the owner's approval is the next step"
+    "No code changes in this step; the owner's approval is the next step",
+    "2026-12-09, reconciled (Queue A, batch 4): already done. docs/design/chronicle-eva-voice.md holds the voice in the agent's own words and the sample entries (Italian and English, straight immersive to light humour) from NERV#858; the owner approved the voice in F-151-T02 (verified 2026-12-03), and T03-T07 build on it. Nothing left in this step; F-151-T08 (owner check on NERV-01) is next"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-26: one page of voice rules and three short samples. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: one page of voice rules and three short samples. Not a measurement. 2026-12-09: done in NERV#858 (voice and samples), approved in F-151-T02; 0 h remain. The actual time was not recorded.",
+    "reviewed": "2026-12-09",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
