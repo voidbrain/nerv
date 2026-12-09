@@ -28,6 +28,8 @@ import {
   type ServiceContext,
 } from '../src/node-lifecycle-execution.ts';
 import { renderService } from '../src/service.ts';
+import { EvaJobs } from '../src/eva-jobs.ts';
+import { nervUpdate } from '../src/nerv-update.ts';
 
 const supported = { skip: process.platform === 'win32' || process.getuid?.() === 0 };
 
@@ -505,6 +507,53 @@ test(
       env.setDoctorHangs(false);
       assert.deepEqual((await planService(env.host, 'stop')).blockers, []);
     } finally {
+      await env.close();
+    }
+  },
+);
+
+test(
+  'B-270-T01: a running coding-agent (EVA) job refuses the stop and nerv update, naming the job and how to retry',
+  supported,
+  async () => {
+    const env = await makeLinuxEnv();
+    const db = new DatabaseSync(join(env.context.home, 'nerv.sqlite'));
+    try {
+      const installPlan = await planService(env.host, 'install');
+      assert.equal((await applyService(env.host, installPlan, installPlan.digest)).state, 'completed');
+      const jobs = new EvaJobs(db);
+      jobs.begin({ id: 'job-neutral-1', sortieId: 'S-NEUTRAL', key: 'worktree:neutral', hash: 'neutral' });
+
+      const stopPlan = await planService(env.host, 'stop');
+      const refusal = stopPlan.blockers.find((b) => b.includes('job-neutral-1'));
+      assert.ok(refusal, JSON.stringify(stopPlan.blockers));
+      assert.match(refusal, /nerv eva jobs/);
+      assert.match(refusal, /nerv update/);
+
+      // nerv update refuses before stopping anything: the service stays registered and running.
+      const head = execFileSync('git', ['-C', env.context.source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+      const git = async (args: string[]) => {
+        const ok = (out = '') => ({ status: 0, out, err: '' });
+        if (args[0] === 'rev-parse') return ok(head);
+        if (args[0] === 'ls-remote') return ok(`${'b'.repeat(40)}\trefs/heads/main`);
+        if (args[0] === 'cat-file' || args[0] === 'fetch') return ok();
+        if (args[0] === 'merge-base') return { status: 1, out: '', err: 'no' };
+        if (args[0] === 'rev-list') return ok('1');
+        throw Error('unexpected git ' + args.join(' '));
+      };
+      const report = await nervUpdate({ host: env.host, git }, { check: false });
+      assert.equal(report.ok, false);
+      const text = report.lines.join('\n');
+      assert.match(text, /Outcome: refused/);
+      assert.match(text, /job-neutral-1/);
+      assert.match(text, /Nothing was stopped/);
+      assert.ok(!env.systemctlCalls.some((a) => a.includes('disable')), 'nothing was stopped');
+      assert.equal((await env.host.inspect()).registration, 'owned');
+
+      jobs.finish('job-neutral-1', 'completed');
+      assert.deepEqual((await planService(env.host, 'stop')).blockers, [], 'once the job ended, the stop is allowed');
+    } finally {
+      db.close();
       await env.close();
     }
   },
