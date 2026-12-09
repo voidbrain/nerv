@@ -28,6 +28,8 @@ import { PilotsPanel } from '../pilots-panel.ts';
 import { ToolsPanel } from '../tools-panel.ts';
 import { BasesPanel } from '../bases-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
+import { SortiesPanel } from '../sorties-panel.ts';
+import { SortieDetail } from '../sortie-detail.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
@@ -36,7 +38,7 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = ['moveSorties', 'moveFlow', 'moveDebrief', 'moveNext', 'moveEva', 'moveBases'] as const;
+const MOVING = ['moveFlow', 'moveDebrief', 'moveNext', 'moveEva', 'moveBases'] as const;
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel'> = {
   needs: 'needsYou',
@@ -77,6 +79,8 @@ const ACCENT_KEY = {
     PilotsPanel,
     ToolsPanel,
     NeedsPanel,
+    SortiesPanel,
+    SortieDetail,
     CrtOverlay,
     ModelsPanel,
     ModulesPanel,
@@ -220,21 +224,10 @@ const ACCENT_KEY = {
           }
         </section>
         <div class="cols">
-          <nerv-panel [heading]="t().sortiesTitle" headingId="dash-sorties">
-            <span panel-meta class="meta">{{ feed.sorties().length }} {{ t().sortiesLatest }}</span>
-            <ul class="rows">
-              @for (s of feed.sorties(); track s.realId) {
-                <li [attr.data-key]="s.realId">
-                  <span class="sid">{{ s.id }}</span><span class="title">{{ s.title }}</span
-                  ><span class="state" [attr.data-state]="s.status">{{ s.status }}</span>
-                </li>
-              } @empty {
-                <li class="empty">{{ t().noSorties }}</li>
-              }
-            </ul>
-          </nerv-panel>
+          <nerv-sorties-panel [(selected)]="picked" />
           <nerv-needs-panel />
         </div>
+        <nerv-sortie-detail [sortie]="picked()" />
         <!-- The card exists only while its module is on, so off also stops its polling. -->
         @if (modules.shown('coordinator')) {
           <nerv-agenda-card />
@@ -461,31 +454,14 @@ const ACCENT_KEY = {
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 16px;
     }
-    .rows,
     .moving {
       list-style: none;
       margin: 0;
       padding: 0;
     }
-    .rows li {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      gap: 8px;
-      padding: 6px 0;
-      border-top: 1px solid var(--border);
-      font-size: 14px;
-    }
-    .rows li.empty {
-      display: block;
-      color: var(--muted);
-    }
-    .sid,
     .meta {
       color: var(--muted);
       font-size: 12px;
-    }
-    .title {
-      overflow-wrap: anywhere;
     }
     .moving li {
       padding: 2px 0;
@@ -529,6 +505,8 @@ export class DashboardShell {
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
   protected readonly copied = signal('');
   protected readonly TILE_LABEL = TILE_LABEL;
+  /** F-130-T06: the sortie whose plan the detail shows. */
+  protected readonly picked = signal<string | null>(null);
   /** F-130-T05: the at-a-glance strip, as the old page's (live.js renderQuestions). */
   protected readonly tiles = computed(() => {
     const h = this.feed.history();
