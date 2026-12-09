@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "B-283-T02",
+  "parent": "B-283",
+  "title": "Split the measured speed between the queues that ran",
+  "goal": "Split the measured speed between the queues that ran",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-09 (\"B-283: yes, split\"): the speed per queue is the measured total divided by the average number of queues that ran in the 14-day window, not the full total per queue; the forecast for N queues is that times N. The queues that ran come from NERV's queue history (nerv queue); days before it from the evening queue file's history, kept as a dated constant. A failing test first; forecastBasis states the total, the queues that ran and the speed per queue, and the Timeline, Calendar and Summary say it"
+  ],
+  "dependsOn": [
+    "B-283-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": []
+}
