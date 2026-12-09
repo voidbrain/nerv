@@ -583,10 +583,24 @@ test(
         assert.deepEqual(
           JSON.parse(
             await evaluate(
-              `JSON.stringify(Object.fromEntries([...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => [n.dataset.nodeId, n.querySelector('.wg-area-pos')?.textContent.trim()])))`,
+              `JSON.stringify(Object.fromEntries([...document.querySelectorAll('nerv-work-graph .wg-node')].map((n) => [n.dataset.nodeId, n.querySelector('.wg-area-pos [aria-hidden="true"]')?.textContent.trim()])))`,
             ),
           ),
-          { 'alpha:F-001-T02': '#1 in this area', 'alpha:F-001-T01': '#2 in this area' },
+          { 'alpha:F-001-T02': '1/2', 'alpha:F-001-T01': '2/2' },
+        );
+        // B-208-T01 (owner 2026-12-04, "pushes 3.5h out of borders"): the place reads "1/2", its full words for screen
+        // readers and in the title, and the card's top line, hours included, stays inside the card.
+        assert.deepEqual(
+          JSON.parse(
+            await evaluate(`(() => {
+              const n = document.querySelector('nerv-work-graph .wg-node[data-node-id="alpha:F-001-T02"]');
+              const box = n.getBoundingClientRect();
+              const meta = n.querySelector('.wg-node-meta').getBoundingClientRect();
+              const pos = n.querySelector('.wg-area-pos');
+              return JSON.stringify({ title: pos.getAttribute('title'), sr: pos.querySelector('.wg-sr')?.textContent.trim(), fits: meta.right <= box.right });
+            })()`),
+          ),
+          { title: '#1 of 2 in this area', sr: '#1 of 2 in this area', fits: true },
         );
         assert.equal(
           await evaluate(
