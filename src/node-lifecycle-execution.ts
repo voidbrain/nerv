@@ -69,6 +69,8 @@ export interface ServiceObservation {
   clean: boolean;
   legacy: boolean;
   pending: boolean;
+  /** B-270-T01: running coding-agent (EVA) jobs, set only when there are some. */
+  agentJobs?: string[];
   built: boolean;
   prerequisites?: ServicePrerequisites;
 }
@@ -262,6 +264,16 @@ export function journal(c: ServiceContext, write = false): DatabaseSync | undefi
 export function liveDatabase(path: string, readOnly = true): DatabaseSync {
   return new DatabaseSync(path, { readOnly, timeout: 5000 });
 }
+/**
+ * B-270-T01: the coding-agent (EVA) jobs still running, by id. An update never stops running agent work (owner
+ * 2026-12-09, "Wait for the jobs"), so a stop, update or uninstall is refused while any is listed.
+ */
+export function runningAgentJobs(db: DatabaseSync): string[] {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get()) return [];
+  return (
+    db.prepare("SELECT id FROM eva_jobs WHERE state='running' ORDER BY started LIMIT 10").all() as { id: string }[]
+  ).map((r) => r.id);
+}
 
 function transientJournalError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
@@ -377,6 +389,10 @@ export function blockers(action: Action, o: ServiceObservation, next?: string): 
   if (!o.clean) out.push('The source checkout must be clean.');
   if (o.legacy) out.push('Legacy service ownership requires a separate review.');
   if (o.pending) out.push('Reconcile pending or uncertain work first.');
+  if (o.agentJobs?.length && ['stop', 'update', 'uninstall'].includes(action))
+    out.push(
+      `Coding-agent (EVA) jobs are running: ${o.agentJobs.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`,
+    );
   if (!o.built && action !== 'uninstall') out.push('Build the selected source first.');
   if (o.definition === 'foreign' || o.registration === 'foreign') out.push(OWNERSHIP_UNKNOWN);
   else if (o.runtime === 'unknown')

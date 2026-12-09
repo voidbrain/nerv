@@ -52,6 +52,7 @@ import {
   type ServiceHost,
   type ServiceObservation,
   liveDatabase,
+  runningAgentJobs,
 } from './node-lifecycle-execution.ts';
 import { serviceSource } from './install-source.ts';
 
@@ -190,6 +191,7 @@ export function macServiceAdapter(
       }
       safe(databasePath(context.home), context.uid);
       const db = liveDatabase(databasePath(context.home));
+      let agentJobs: string[];
       let pending: boolean, schema: number;
       try {
         schema = Number(db.prepare('PRAGMA user_version').get()!.user_version);
@@ -199,6 +201,7 @@ export function macServiceAdapter(
             .get() ||
           !!db.prepare('SELECT 1 FROM kaji_outbox WHERE done IS NULL LIMIT 1').get() ||
           !!db.prepare("SELECT 1 FROM worker_legacy_outbox WHERE state='pending' LIMIT 1").get();
+        agentJobs = runningAgentJobs(db);
       } finally {
         db.close();
       }
@@ -215,6 +218,7 @@ export function macServiceAdapter(
         clean: (await git(['status', '--porcelain'])) === '',
         legacy: present(join(dirname(current), 'io.nodo.agent.plist')) || !!legacyManager,
         pending,
+        ...(agentJobs.length ? { agentJobs } : {}),
         built: existsSync(join(context.source, 'dist/web/browser/index.html')),
         prerequisites,
       };
