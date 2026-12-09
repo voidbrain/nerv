@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 786 h agent + 26 h owner across 621 open steps of 96 features and 122 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 789 h agent + 26 h owner across 622 open steps of 96 features and 122 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4720,7 +4720,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 11 h | `bricks:F-033-T02`, `bricks:F-033-T03`, `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01` | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 14 h | `bricks:F-033-T02`, `bricks:F-033-T03`, `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01`, `bricks:F-033-T05` | — | 🤖 | — | — |
 
 💻 **→** Next: F-181-T07 — Batch river: the gene stacks, the running step marked, real done counts (Planned).
 
@@ -4735,11 +4735,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="f-181-t03"></a>F-181-T03 — The batch river page in the Workshop | 4 h | 0 h | 4 h | Implemented; verification pending | `bricks:F-033-T02` | [F-181-T05](#f-181-t05), [F-181-T06](#f-181-t06) | workshop-and-planning | 🤖 | [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 |
-| 🟡 Medium | <a id="f-181-t07"></a>F-181-T07 — Batch river: the gene stacks, the running step marked, real done counts | — | 0 h | 1.5 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded |
-| 🟡 Medium | <a id="f-181-t08"></a>F-181-T08 — Batch river: dependency lines between queues, and what a batch waits on outside the river | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded |
+| 🟡 Medium | <a id="f-181-t07"></a>F-181-T07 — Batch river: the gene stacks, the running step marked, real done counts | — | 0 h | 1.5 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded |
+| 🟡 Medium | <a id="f-181-t09"></a>F-181-T09 — Batch river: search a step, the what-if queue switch, as designed | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded |
 | 🟡 Medium | <a id="f-181-t05"></a>F-181-T05 — River future zone by day: date lines, nights with their free slots, owner sessions, and time zoom | — | 0 h | 3 h | Planned | [F-181-T03](#f-181-t03), `bricks:F-033-T03` | — | workshop-and-planning | ⏳ 🤖 | [PR #1289](https://github.com/voidbrain/nerv/pull/1289) |
 | 🟢 Small | <a id="f-181-t06"></a>F-181-T06 — Batch river: adopt the Bricks fixes (Italian band words, the band's name, phone tab ids) | — | 0 h | 0.5 h | Planned | [F-181-T03](#f-181-t03), `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01` | — | workshop-and-planning | ⏳ 🤖 | [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 |
-| 🟣 Very large | **Total** | 6 h (2 of 7 steps) | 0 h (0 of 7 steps recorded) | 11 h | 2 of 7 completed | | | | | |
+| 🟡 Medium | <a id="f-181-t08"></a>F-181-T08 — Batch river: dependency lines always on, across queues and to the steps outside the river | 3 h | 0 h | 3 h | Planned | `bricks:F-033-T05` | — | workshop-and-planning | ⏳ 🤖 | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded |
+| 🟣 Very large | **Total** | 9 h (3 of 8 steps) | 0 h (0 of 8 steps recorded) | 14 h | 2 of 8 completed | | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -4757,7 +4758,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) · F-181-T05: [PR #1289](https://github.com/voidbrain/nerv/pull/1289) · F-181-T06: [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T07: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded · F-181-T08: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded. Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
+| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) · F-181-T05: [PR #1289](https://github.com/voidbrain/nerv/pull/1289) · F-181-T06: [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T07: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded · F-181-T08: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded · F-181-T09: [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded. Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
