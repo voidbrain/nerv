@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 10 | 2 | 44 | 16 |
+| **This week** | 11 | 2 | 46 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 91 | 121 |
+| **Open** | 92 | 123 |
 | **Require Human 🧑** | 29 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 759 h agent + 26.25 h owner across 601 open steps of 91 features and 117 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 764 h agent + 26.25 h owner across 604 open steps of 92 features and 119 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -150,6 +150,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-270"></a>[🐞 B-270](#top)
+
+**nerv update leaves the service stopped and fenced when a descendant is slow to exit**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | [B-289-T01](#b-289-t01), [B-290-T01](#b-290-t01) | 🤖 | — | — |
+
+💻 **→** Next: B-270-T01 — The stop waits for the planned descendants, and a failed stop says how to recover (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: nerv update printed "Service evidence changed; make a fresh plan", then "A selected descendant remains alive", then "Lifecycle operation is unresolved; inspect its receipt before startup". The stop step (src/node-lifecycle-apply.ts) checks the planned descendants once, right after the service left launchd; one was still exiting, so the stop threw and the operation stayed uncertain (journal: stop:started, fence 267). The service is unregistered and every later update or start is refused until a manual lifecycle-release; minutes later none of the planned processes were alive. |
+| **Reproduce** | Run nerv update while the service has a child process that takes a moment to exit (a tools process or model call): the stop fails with 'A selected descendant remains alive' and the next update says the operation is unresolved |
+| **Check** | B-270-T01: a test with a descendant that exits shortly after the service fails first; the stop waits a bounded time for the planned descendants (sending them SIGTERM, then SIGKILL, as the plan allows) before calling it failed; a stop that still fails says the exact recovery command, and nerv update itself offers to release an uncertain stop once nothing it planned is alive |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-270-t01"></a>B-270-T01 — The stop waits for the planned descendants, and a failed stop says how to recover | — | 0 h | 2.5 h | Planned | — | [B-289-T01](#b-289-t01), [B-290-T01](#b-290-t01) | [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1370](https://github.com/voidbrain/nerv/pull/1370) recorded; [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2.5 h | 0 of 1 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-270.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-270-T01: [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1370](https://github.com/voidbrain/nerv/pull/1370) recorded; [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded. — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
 ### <a id="f-137"></a>[✨ F-137](#top)
 
 **Retention per table and a "forget" that says when the backups lose the data**
@@ -273,44 +311,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
 | Impact | Report risk rank S5 of 12 (proposal 6); SQLite disk I/O errors were already seen (B-091). |
-
-</details>
-
----
-### <a id="b-270"></a>[🐞 B-270](#top)
-
-**nerv update leaves the service stopped and fenced when a descendant is slow to exit**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-270-T01 — The stop waits for the planned descendants, and a failed stop says how to recover (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-08 in chat: nerv update printed "Service evidence changed; make a fresh plan", then "A selected descendant remains alive", then "Lifecycle operation is unresolved; inspect its receipt before startup". The stop step (src/node-lifecycle-apply.ts) checks the planned descendants once, right after the service left launchd; one was still exiting, so the stop threw and the operation stayed uncertain (journal: stop:started, fence 267). The service is unregistered and every later update or start is refused until a manual lifecycle-release; minutes later none of the planned processes were alive. |
-| **Reproduce** | Run nerv update while the service has a child process that takes a moment to exit (a tools process or model call): the stop fails with 'A selected descendant remains alive' and the next update says the operation is unresolved |
-| **Check** | B-270-T01: a test with a descendant that exits shortly after the service fails first; the stop waits a bounded time for the planned descendants (sending them SIGTERM, then SIGKILL, as the plan allows) before calling it failed; a stop that still fails says the exact recovery command, and nerv update itself offers to release an uncertain stop once nothing it planned is alive |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-270-t01"></a>B-270-T01 — The stop waits for the planned descendants, and a failed stop says how to recover | — | 0 h | 2.5 h | Planned | [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1370](https://github.com/voidbrain/nerv/pull/1370) recorded; [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2.5 h | 0 of 1 completed | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-270.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-270-T01: [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1370](https://github.com/voidbrain/nerv/pull/1370) recorded; [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded. — |
-| Opened | 2026-12-08 |
-| Verification | Pending |
-| Reviewed | 2026-12-08 |
 
 </details>
 
@@ -3746,6 +3746,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-286-T01: [PR #1374](https://github.com/voidbrain/nerv/pull/1374) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="b-289"></a>[🐞 B-289](#top)
+
+**A stop is not refused while a foreground NERV server runs beside the registered service, so it waits and ends uncertain**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | [B-270-T01](#b-270-t01) | — | ⏳ | — | — |
+
+💻 **→** Next: B-289-T01 — Refuse a stop plan while a foreground NERV server runs outside the service (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, second design review of B-270-T01 (NERV#1373), confirmed on origin/main: FOREGROUND_ENTRY (src/node-lifecycle-execution.ts) matches any 'node src/cli.ts serve', including a test server in another worktree; its pids stay in the stop's observation, so the wait for no pids times out after 20 s with 'Service outcome is unconfirmed'. The service is then unregistered and down, the receipt is uncertain, and --release-stop is refused until that root exits. |
+| **Reproduce** | Run 'node src/cli.ts serve' in a worktree, then 'nerv update' on the same Mac: the stop waits 20 s and ends uncertain. |
+| **Check** | B-289-T01: a stop, update or uninstall plan refuses at plan time while a foreground root outside the service manager's tree runs, naming its pid and folder and saying to stop it first; nothing is stopped; a test committed failing first |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-289-t01"></a>B-289-T01 — Refuse a stop plan while a foreground NERV server runs outside the service | — | 0 h | 1.5 h | Planned | [B-270-T01](#b-270-t01) | — | [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-289.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-289-T01: [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
@@ -7265,6 +7303,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="b-290"></a>[🐞 B-290](#top)
+
+**Releasing an unresolved stop compares pids by number only, so a reused pid blocks the release**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | [B-270-T01](#b-270-t01) | — | ⏳ | — | — |
+
+💻 **→** Next: B-290-T01 — Compare identities, not pid numbers, when releasing an unresolved stop (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, second design review of B-270-T01 (NERV#1373): --release-stop checks the planned pids and the handler pid by number alone (src/lifecycle-unresolved-stop.ts:46-47). If the system reuses one for an unrelated process, the release is refused until that process exits. Safe, but it can block recovery for a long time; the receipt already records each pid's identity. |
+| **Reproduce** | An unresolved stop whose planned pid is later reused by another program: nerv update --release-stop FENCE refuses while that program runs. |
+| **Check** | B-290-T01: release compares each planned pid's identity (start time and arguments, as the receipt records) and treats a pid with another identity as gone; a test committed failing first; the decision doc's release paragraph says so |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-290-t01"></a>B-290-T01 — Compare identities, not pid numbers, when releasing an unresolved stop | — | 0 h | 1 h | Planned | [B-270-T01](#b-270-t01) | — | [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-290.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-290-T01: [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
 ### <a id="f-121"></a>[✨ F-121](#top)
 
 **Printed parts per drone: "print Smoke's feet"**
@@ -8099,6 +8175,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-189-T01: [PR #1353](https://github.com/voidbrain/nerv/pull/1353) recorded. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="f-194"></a>[✨ F-194](#top)
+
+**The mono theme in NERV: black, white and greys everywhere, icons included**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.5 h | `bricks:F-038-T01` | — | ⏳ | — | — |
+
+💻 **→** Next: F-194-T01 — Offer Mono and turn NERV's own colours grey under it (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "i would also add a new mono color / theme? monochromatic, black, white and shades. everything, icons too". NERV offers Simple and EVA (web/src/dashboard/shell.ts, i18n themeSimple/themeEva); the theme itself is built in Bricks first (🧱 bricks:F-038, bricks#204). |
+| **Reproduce** | Open the theme choice in the workspace header: only Simple and EVA, both coloured. |
+| **Check** | F-194-T01: Mono is a third theme choice in /full (and the simple page, if it has the choice), dark and light, from Bricks' mono theme; NERV's own colours (project icons and emoji, the mark, charts, status chips, the river and graph lines, the old dashboard's palette() where it still renders) turn to greys under Mono, with status still readable by icon or word; Italian and English; axe and the WCAG AA contrast checks in every view at phone and desktop width |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-194-t01"></a>F-194-T01 — Offer Mono and turn NERV's own colours grey under it | — | 0 h | 2.5 h | Planned | `bricks:F-038-T01` | — | [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2.5 h | 0 of 1 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-194.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-194-T01: [PR #1378](https://github.com/voidbrain/nerv/pull/1378) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
