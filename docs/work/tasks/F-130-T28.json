@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-130-T28",
+  "parent": "F-130",
+  "title": "Demo mode: port it as a fixture-driven mode, or remove it, as the owner decides",
+  "goal": "Theme, mode, accent, CRT, clock, build, Dummy Plug banner and the ?demo simulation are settled in the workspace",
+  "status": "planned",
+  "acceptance": [
+    "As F-130-T27 decides: the demo (dashboard.js) and its Dummy Plug banner run in the workspace as a fixture-driven mode, never mixed with live data, with a browser test; or they are removed with the old dashboard, no dead code"
+  ],
+  "dependsOn": [
+    "F-130-T27"
+  ],
+  "resources": [
+    "web/src/**",
+    "docs/STYLE-GUIDE.md",
+    "test/**",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "angular",
+    "accessibility"
+  ],
+  "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed, for the port. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 3
+  },
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

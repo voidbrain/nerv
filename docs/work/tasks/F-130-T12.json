@@ -2,13 +2,15 @@
   "version": 1,
   "id": "F-130-T12",
   "parent": "F-130",
-  "title": "Header chrome and demo mode",
+  "title": "Header chrome: clock, build number and the CRT overlay",
   "goal": "Theme, mode, accent, CRT, clock, build, Dummy Plug banner and the ?demo simulation are settled in the workspace",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Header controls and the Dummy Plug banner match the old page, using STYLE-GUIDE tokens",
     "The demo simulation (dashboard.js) is ported as a fixture-driven mode or dropped with the owner's agreement; never mixed with live data",
-    "Theme is a setting over shared STYLE-GUIDE tokens used by both the full dashboard and the simple view: the plain (non-Evangelion) style is the default, EVA (with CRT) an optional theme"
+    "Theme is a setting over shared STYLE-GUIDE tokens used by both the full dashboard and the simple view: the plain (non-Evangelion) style is the default, EVA (with CRT) an optional theme",
+    "2026-12-09 (Queue A, batch 1): split. In live mode the old page hides the demo buttons, and the Dummy Plug banner only shows from the demo's Simulate model outage (live model routes are in Health since F-130-T02), so the banner goes with the demo: porting the demo as a fixture-driven mode or dropping it is the owner's decision in F-130-T27, its work in F-130-T28",
+    "2026-12-09, implemented (Queue A, batch 1): the /full header shows the clock to the second with the short day and the time zone (the full day on hover), the build number from the doctor with the commit on hover and copied on click, and in Eva a CRT toggle (pressed state, kept in this browser, off by default) for nerv-crt-overlay (web/src/crt-overlay.ts): scanlines, rim, two bands, sparse noise and a rare flicker, decorative and pointer-free; reduced motion, a hidden page or another theme stop the motion. Words and the band plan in src/header-chrome.ts. Theme stays a setting over shared tokens, Simple by default (F-130-T01). Tests: test/header-chrome.test.ts; test/header-chrome.browser.mjs across the doctor and the shell (axe on the header, 390 px), in evals/suite.json. To verify (owner): the CRT in Eva dark and light, and the header on the phone"
   ],
   "dependsOn": [
     "F-130-T01",
@@ -37,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3.5 h",
+    "estimate": "2.5 h agent",
     "basis": "Estimated 2026-11-25: the chrome is small; demo mode is the open question. Re-estimated 2026-11-25 (+0.5 h): themes become shared tokens for two layouts. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 3.5,
+    "agentHours": 2.5,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3.5
   },
