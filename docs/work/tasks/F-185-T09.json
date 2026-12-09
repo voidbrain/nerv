@@ -45,5 +45,8 @@
       "kind": "distinct",
       "why": "T05 is the closing sweep at the end of a batch; this is the opening brief at its start"
     }
+  ],
+  "areas": [
+    "workshop-and-planning"
   ]
 }

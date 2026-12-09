@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-09 in chat, on the Types of jobs chart: \"an option to see history / open?\"",
     "Beside Steps/Hours and Status/Type/Area, a third toggle: Open (default: steps not yet closed) or All (closed and verified steps included, the history); it applies to every Summary chart and its table, and the chart's title says which",
-    "The choice is kept like the other chart toggles; Italian and English; axe; a browser test committed failing first"
+    "The choice is kept like the other chart toggles; Italian and English; axe; a browser test committed failing first",
+    "Owner 2026-12-09 in chat: \"top level of charts i'd say so sunburst (OPEN STEPS BY PROJECT, AREA AND RECORD) and other pick too\", then \"close to other charts section buttons\": the Open/All toggle sits in the same row as the other chart buttons (Steps/Hours, Status/Type/Area) at the top of the charts section and applies to all of them; the sunburst's title follows it (Open steps … / All steps …)"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +37,13 @@
     {
       "pr": 1388,
       "note": "recorded"
+    },
+    {
+      "pr": 1389,
+      "note": "recorded"
     }
+  ],
+  "areas": [
+    "workshop-and-planning"
   ]
 }

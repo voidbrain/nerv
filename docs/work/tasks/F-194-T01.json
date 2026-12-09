@@ -45,5 +45,8 @@
       "pr": 1379,
       "note": "mono as a colour"
     }
+  ],
+  "areas": [
+    "old-dashboard-migration"
   ]
 }
