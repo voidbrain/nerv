@@ -1,5 +1,6 @@
 import {
   BxCombobox,
+  BxDisclosure,
   BxDraftBar,
   BxSortableList,
   type ChartTone,
@@ -60,6 +61,7 @@ import {
   reapplyDraft,
   type OrderDraft,
 } from '../../src/workshop-order.ts';
+import { groupProblems, type ProblemGroup } from '../../src/graph-problems.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
 import { stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
@@ -125,6 +127,7 @@ function readSideHidden(): boolean {
     LiveIndexSearch,
     LiveIndexSearchOutside,
     BxSortableList,
+    BxDisclosure,
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
@@ -257,12 +260,18 @@ function readSideHidden(): boolean {
           }
 
           @if (gr.graph.problems.length) {
-            <p class="warn" data-testid="wg-problems">
-              {{ t().wgProblems }}:
-              @for (p of gr.graph.problems; track p.kind + ':' + p.message; let last = $last) {
-                <strong>{{ p.kind }}</strong> ({{ p.message }}){{ last ? '' : '; ' }}
-              }
-            </p>
+            <!-- F-187-T01: folded by default, one line per cause, each saying who acts. -->
+            <bx-disclosure
+              class="wg-problems"
+              data-testid="wg-problems"
+              [summary]="t().wgProblems + ' (' + gr.graph.problems.length + ')'"
+            >
+              <ul class="wg-problem-list">
+                @for (g of problemGroups(); track $index) {
+                  <li>{{ problemLine(g) }} <span class="meta">{{ problemWho(g) }}</span></li>
+                }
+              </ul>
+            </bx-disclosure>
           }
 
           <div class="wg-split" [class.side-hidden]="sideHidden()">
@@ -578,6 +587,22 @@ function readSideHidden(): boolean {
     }
     /* As wide as its words: on the Workshop page a full-width line under the fixed task panel leaves axe unsure of
        the panel text above it. */
+    /* F-187-T01: the graph problems, folded; each cause on its own line. */
+    .wg-problems {
+      display: block;
+      margin: 0 0 8px;
+      color: var(--text);
+      --bx-text: var(--text);
+      --bx-disclosure-fg: var(--warn);
+      --bx-accent: var(--accent);
+    }
+    .wg-problem-list {
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+    .wg-problem-list li {
+      margin: 2px 0;
+    }
     .warn {
       color: var(--warn);
       width: fit-content;
@@ -1052,6 +1077,24 @@ export class LiveIndexCard implements OnInit {
     const v = this.graphView();
     return v?.state === 'not-set-up' ? v.commands.join('\n') : '';
   });
+  /** F-187-T01: the graph's problems, one line per cause. */
+  protected readonly problemGroups = computed(() => groupProblems(this.graphReady()?.graph.problems ?? []));
+  protected problemLine(g: ProblemGroup): string {
+    const t = this.t();
+    const words: Record<string, string> = {
+      'unreadable-repository': t.wgProblemRepo,
+      'unknown-reference': t.wgProblemRef,
+      'unreadable-record': t.wgProblemRecord,
+      cycle: t.wgProblemCycle,
+    };
+    return (words[g.kind] ?? '{detail}')
+      .replace('{subject}', g.subject)
+      .replace('{detail}', g.detail)
+      .replace('{n}', String(g.count));
+  }
+  protected problemWho(g: ProblemGroup): string {
+    return g.who === 'agent' ? this.t().wgProblemAgent : this.t().wgProblemUnknown;
+  }
   protected readonly orderCommands = computed(() => {
     const v = this.orderView();
     return v?.state === 'not-set-up' ? v.commands.join('\n') : '';

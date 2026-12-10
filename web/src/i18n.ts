@@ -1028,6 +1028,13 @@ export const messages = {
     wgGapDangling: 'Passi con un prerequisito che non esiste',
     wgGapBroken: 'Passi con una catena interrotta',
     wgProblems: 'Problemi del grafo',
+    wgProblemRepo:
+      '{subject}: l’indice non ha potuto leggere questo repository ({detail}); {n} riferimenti lo aspettano.',
+    wgProblemRef: '{n} riferimenti a passi che l’indice non conosce in {subject}: {detail}.',
+    wgProblemRecord: '{subject}: l’indice non ha potuto leggere questo record ({detail}).',
+    wgProblemCycle: 'Ciclo di dipendenze: {subject}; nessuno di questi passi può partire.',
+    wgProblemAgent: 'Chi agisce: un agente lo corregge nei record del repository; nulla per te.',
+    wgProblemUnknown: 'Chi agisce: non ancora noto; chiedi a un agente di guardare.',
     wgEmpty: 'Nessun passo aperto corrisponde ai filtri.',
     wgDoneNotListed:
       'Quest’area ha {n} passi fatti, ma l’indice elenca un passo fatto solo finché un lavoro aperto ne dipende, quindi qui non ne compare nessuno.',
@@ -2097,6 +2104,12 @@ export const messages = {
     wgGapDangling: 'Steps with a prerequisite that names nothing',
     wgGapBroken: 'Steps with a broken chain',
     wgProblems: 'Graph problems',
+    wgProblemRepo: '{subject}: the index could not read this repository ({detail}); {n} references wait on it.',
+    wgProblemRef: '{n} references to steps the index does not know in {subject}: {detail}.',
+    wgProblemRecord: '{subject}: the index could not read this record ({detail}).',
+    wgProblemCycle: 'Dependency cycle: {subject}; none of these steps can start.',
+    wgProblemAgent: 'Who acts: an agent fixes it in the repository’s records; nothing for you.',
+    wgProblemUnknown: 'Who acts: not known yet; ask an agent to look.',
     wgEmpty: 'No open steps match the selected filters.',
     wgDoneNotListed:
       'This area has {n} done steps, but the index lists a done step only while open work depends on it, so none show here.',
