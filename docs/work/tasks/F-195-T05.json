@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-195-T05",
+  "parent": "F-195",
+  "title": "Verify and close NERV records, part 5 of 5: B-265, B-270, B-272, B-279, B-282, B-283, B-285, B-291, F-145, F-149, F-150, F-154, F-167, F-177, F-180, F-182",
+  "goal": "Verify and close NERV records, part 5 of 5: B-265, B-270, B-272, B-279, B-282, B-283, B-285, B-291, F-145, F-149, F-150, F-154, F-167, F-177, F-180, F-182",
+  "status": "planned",
+  "acceptance": [
+    "F-195-T05: each record listed is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes (npm run work:close), or a missing piece becomes a step on it; an owner check stays the owner's"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "docs",
+  "prs": [],
+  "relates": [
+    {
+      "step": "F-195-T01",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T02",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T03",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T04",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

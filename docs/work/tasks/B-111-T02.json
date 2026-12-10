@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-111-T02",
+  "parent": "B-111",
+  "title": "Live check: the service records health samples",
+  "goal": "Live check: the service records health samples",
+  "status": "planned",
+  "acceptance": [
+    "The live service answers /api/health/metrics with a sample less than a minute old; the Health card shows Service sample",
+    "Read without changing the service (a GET); evidence is the time and value seen",
+    "Waits for an agent allowed to read the live service (queue agents may not, 2026-12-09 queue rules)"
+  ],
+  "dependsOn": [
+    "B-111-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T01. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": []
+}

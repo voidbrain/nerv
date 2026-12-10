@@ -4,12 +4,13 @@
   "parent": "B-142",
   "title": "Render the Health service sample and link rows as table rows",
   "goal": "Every Health row, sample and links included, has one shape: nowrap label, marker and value right",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test renders the sample, link and empty rows and asserts their structure; it fails on main",
     "The metric rows join the table before Update availability",
     "Owner visual check on the dashboard and the phone",
-    "2026-12-06, kept implemented (verify sweep): needs a visual check"
+    "2026-12-06, kept implemented (verify sweep): needs a visual check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #766 merged with every check green; test/health-settings-layout.test.mjs passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live look is the owner's, B-142-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-11-25 when opened from the owner report. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes an owner visual check on the dashboard and the phone.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25 when opened from the owner report. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes an owner visual check on the dashboard and the phone. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

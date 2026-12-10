@@ -4,7 +4,7 @@
   "id": "B-076-T07",
   "title": "Windows: the bootstrap fixture removes its temp folder with the shared retrying helper",
   "goal": "The F-005 bootstrap tests stop failing on Windows with EPERM on their temp folder",
-  "status": "implemented",
+  "status": "closed",
   "dependsOn": [],
   "resources": [
     "test/fixtures/node-bootstrap.ts",
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-05",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "areas": [
     "ci-and-tests"

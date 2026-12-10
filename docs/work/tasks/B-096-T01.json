@@ -4,11 +4,12 @@
   "parent": "B-096",
   "title": "Draw the apartment → Debrief route for a sortie that ends at the owner's decision",
   "goal": "A refused, expired or question-ended sortie shows its route from Misato's apartment to Debrief",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test committed failing first",
     "Owner confirms on the live dashboard",
-    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #533 and #582 merged with every check green; test/dashboard.test.ts passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live look is the owner's, B-096-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,8 +34,8 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h",
-    "basis": "Estimated 2026-11-18. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-18. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-18",
     "agentHours": 0,
     "baselineAgentHours": 0.75,

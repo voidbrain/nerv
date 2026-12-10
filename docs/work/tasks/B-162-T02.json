@@ -4,7 +4,7 @@
   "parent": "B-162",
   "title": "Rotate service.log and service-error.log",
   "goal": "Each log is rotated at a size limit, keeping a few files, without losing lines launchd still writes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-162-T01 log test passes unchanged",
     "Works with launchd holding the file open (copy and truncate, or reopen)"
@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-26: size check at start and periodically, copy-truncate. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: size check at start and periodically, copy-truncate. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

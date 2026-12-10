@@ -4,7 +4,7 @@
   "parent": "B-161",
   "title": "Repeat-failure tracker: snapshot and off-host copy failures become one owner notice",
   "goal": "The second consecutive failure of a class sends one owner notice; the next success sends one recovery notice",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-161-T01 passes unchanged",
     "The tracker is durable across restarts (a restart between two failed nights still counts two)",
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h",
-    "basis": "Estimated 2026-11-26: small durable counter, notice wiring, restart test. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: small durable counter, notice wiring, restart test. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
-    "agentHours": 2.5,
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5
   },

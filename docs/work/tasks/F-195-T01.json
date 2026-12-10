@@ -2,11 +2,13 @@
   "version": 1,
   "id": "F-195-T01",
   "parent": "F-195",
-  "title": "Verify and close the 53 NERV records whose steps are all implemented",
-  "goal": "Verify and close the 53 NERV records whose steps are all implemented",
-  "status": "planned",
+  "title": "Verify and close NERV records, part 1 of 5: B-076, B-096, B-107, B-110, B-111, B-112, B-113, B-134, B-136, B-141, B-142, B-146, B-161, B-162, B-164",
+  "goal": "Verify and close NERV records, part 1 of 5: B-076, B-096, B-107, B-110, B-111, B-112, B-113, B-134, B-136, B-141, B-142, B-146, B-161, B-162, B-164",
+  "status": "implemented",
   "acceptance": [
-    "F-195-T01: each NERV record above is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes, or a missing piece becomes a step on it; an owner check stays the owner's; Coordinator and Bricks records are listed for their own sweeps in their repositories"
+    "F-195-T01: each NERV record above is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes, or a missing piece becomes a step on it; an owner check stays the owner's; Coordinator and Bricks records are listed for their own sweeps in their repositories",
+    "2026-12-10 (Queue B batch 3): split. On origin/main 76 NERV records have every step implemented (more than the 53 of 2026-12-09); they are checked in five steps of about 15: F-195-T01 (part 1) to F-195-T05 (part 5), each naming its records.",
+    "2026-12-10, implemented (Queue B batch 3): the 15 records checked. Closed and archived with work:close: B-076, B-161, B-162, B-164 (PRs merged with every check green, tests pass on main, last 12 main CI runs green on the first attempt, no flake record open against them). Steps closed with that evidence, record open on a new check step: B-096, B-107, B-110, B-112, B-113, B-134, B-141, B-142, B-146 (owner live look, each a T02 owner step with its procedure in docs/acceptance/f195-live-checks.md); B-111 and B-136 (agent live check of the running service, T02, which queue agents may not read). Nothing closed on a merge alone."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 3
+    "estimate": "1.5 h agent",
+    "basis": "Re-estimated 2026-12-10 at agent speed for 15 records. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
   },
   "category": "docs",
   "prs": [
@@ -38,5 +40,27 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "relates": [
+    {
+      "step": "F-195-T02",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T03",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T04",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T05",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    }
   ]
 }

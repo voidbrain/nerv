@@ -4,14 +4,15 @@
   "parent": "B-134",
   "title": "Default VAPID subject Apple accepts, push failures logged, Phone push line in Health",
   "goal": "Web Push reaches Apple devices, and a failed send is visible instead of swallowed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails first: the VAPID header's sub is a valid https or mailto with a real domain by default; a failed dispatch is logged and stored",
     "Default subject https://github.com/voidbrain/nerv, configurable with config push.subject (https URL or mailto with a dotted domain, not .local or localhost)",
     "A failed send logs the endpoint host, status and the push service's reason, never the full endpoint or keys; 404/410 still delete the subscription",
     "Health shows a read-only Phone push line: subscribed devices, last delivery result (ok or failed with reason) and time",
     "docs/acceptance/f004-t06-phone-push-procedure.md uses a working nerv remind command",
-    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #737 merged with every check green; test/push-subject.test.ts and test/push-health-row.test.mjs passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live look is the owner's, B-134-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -41,8 +42,8 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-11-25: subject default and validation, failure logging and stored result, one Health line. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: subject default and validation, failure logging and stored result, one Health line. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-25",
     "agentHours": 0,
     "baselineAgentHours": 1.5,

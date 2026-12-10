@@ -4,7 +4,7 @@
   "id": "B-076-T06",
   "title": "Headless integration test: the first-output wait is not a startup-speed check",
   "goal": "test/headless.integration.ts:29 stops failing when the integration files start their services at once, without weakening what it proves",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing evidence: Linux validate on #926, run 47034658996 attempt 1 (2026-12-03): 'Nodo startup timed out' after 6.3 s; passes in 12-19 s on other runs; not reproducible on a Mac",
     "The wait for the service's first output line is 15 s, inside the test's own 30 s limit; the test still proves one process serves the UI and reminders, exits cleanly and recovers after a restart",
@@ -29,8 +29,8 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-03 at agent speed: read the CI timings, one wait, the record. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: read the CI timings, one wait, the record. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-03",
     "agentHours": 0,
     "baselineAgentHours": 0.25,

@@ -4,12 +4,13 @@
   "parent": "B-136",
   "title": "Name why the planner's first chat reply is invalid and fix it",
   "goal": "A plain nerv chat question plans on its first turn, with no \"(invalid reply)\" line",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The cause is named from the invalid planning steps on NERV-01 and a local reproduction with the default model (prompt, model output, parser)",
     "A committed test fails first with that reply shape (invented wording) and passes with the fix",
     "A plain chat question on the default local model shows no \"(invalid reply)\" line",
-    "2026-12-06, kept implemented (verify sweep): live: needs a chat on the default local model"
+    "2026-12-06, kept implemented (verify sweep): live: needs a chat on the default local model",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #778 merged with every check green; test/misato-structured-plan.test.ts passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live check is B-136-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-25 when opened: read the raw reply, find the parser or prompt cause, failing-first test, fix. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes a live check on the default local model (no \"(invalid reply)\" line).",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25 when opened: read the raw reply, find the parser or prompt cause, failing-first test, fix. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes a live check on the default local model (no \"(invalid reply)\" line). Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

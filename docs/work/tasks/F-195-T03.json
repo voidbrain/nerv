@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-195-T03",
+  "parent": "F-195",
+  "title": "Verify and close NERV records, part 3 of 5: B-214, B-216, B-217, B-218, B-220, B-222, B-223, B-224, B-225, B-227, B-228, B-229, B-231, B-232, B-233",
+  "goal": "Verify and close NERV records, part 3 of 5: B-214, B-216, B-217, B-218, B-220, B-222, B-223, B-224, B-225, B-227, B-228, B-229, B-231, B-232, B-233",
+  "status": "planned",
+  "acceptance": [
+    "F-195-T03: each record listed is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes (npm run work:close), or a missing piece becomes a step on it; an owner check stays the owner's"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "docs",
+  "prs": [],
+  "relates": [
+    {
+      "step": "F-195-T01",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T02",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T04",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    },
+    {
+      "step": "F-195-T05",
+      "kind": "distinct",
+      "why": "same check, other records: each part names its own 15 or 16 records"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

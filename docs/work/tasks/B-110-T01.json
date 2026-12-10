@@ -4,12 +4,13 @@
   "parent": "B-110",
   "title": "One Update now, in Health beside the availability line, only when an update is available",
   "goal": "The dashboard offers Update now only when there is something to update, next to the update status",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: no Update now in Settings; the Health action renders only for update-available",
     "The button sits on the Update availability row and reuses the manual update handler",
     "Owner sees it on the live dashboard when the next update is available",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #680 merged with every check green; test/manual-update.test.ts passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live look is the owner's, B-110-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Fixed 2026-11-23 from the owner report. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner seeing the button on the live dashboard when an update is available.",
+    "estimate": "0 remaining",
+    "basis": "Fixed 2026-11-23 from the owner report. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner seeing the button on the live dashboard when an update is available. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.25
   },

@@ -4,12 +4,13 @@
   "parent": "B-141",
   "title": "Make the updater status stand out and split Settings into two columns",
   "goal": "The updater status is a bold box in its state colour; Settings is schedule | devices and notifications, one column on a phone",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test asserts the status classes and tokens, the two-column Settings markup and its phone breakpoint",
     "New shared classes are in docs/STYLE-GUIDE.md",
     "Owner visual check on the dashboard and the phone",
-    "2026-12-06, kept implemented (verify sweep): needs a visual check"
+    "2026-12-06, kept implemented (verify sweep): needs a visual check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #766 merged with every check green; test/health-settings-layout.test.mjs and test/updater-status-render.test.mjs passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live look is the owner's, B-141-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-11-25 when opened from the owner report. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes an owner visual check on the dashboard and the phone.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25 when opened from the owner report. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes an owner visual check on the dashboard and the phone. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

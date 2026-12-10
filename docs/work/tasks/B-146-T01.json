@@ -4,12 +4,13 @@
   "parent": "B-146",
   "title": "Two-column Settings on a phone; Enable notifications spaced and only when possible",
   "goal": "Settings keeps two columns at 390 px and the Enable button shows, with space around it, only when enabling can work",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test fails first",
     "At 390 px two columns, no horizontal scroll",
     "Enable only when push is supported, permission not denied and this device not subscribed; subscribed shows Turn off; denied a short muted hint",
-    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #771 merged with every check green; test/dashboard-settings.test.mjs passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live look is the owner's, B-146-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-25: CSS media rule, a header class, the push view states and a test. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: CSS media rule, a header class, the push view states and a test. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-25",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
