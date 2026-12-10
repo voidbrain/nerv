@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-10T09:23:23.353Z",
+  "reviewed": "2026-12-10T11:13:41.282Z",
   "policy": "cc6b9b773b506fd9a49faf74aab1ad7305feda19b6f5e60d8305dc84ba543692",
   "inputs": {
     "AGENTS.md": "cc6f125b3fd28fd781ceda38020c38d5d94f70066edd42f90edcc846ae04fd04",
@@ -39,7 +39,7 @@
     "docs/backlog/steps.md": "be8041f15a3b756db1ab2de240466c318774177afa5758cf85016b999f284aa5",
     "tools/task-claims.mjs": "31ca11a11fbc489fe041f5afb59b330d7855d3519098002707f14628e22715f7",
     "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
-    "tools/work-items.mjs": "cd4b10ce6a6d75f2e37ad5e5ff2e300a82029c321290ddc72d37cf3b92447a67",
+    "tools/work-items.mjs": "58e3a1179b6b90f82da6f6ff9bea3bc007eebcf7cfb80f02a7ae1bf6c5688661",
     "tools/work-usage.mjs": "780c9ca35d2057e6ac86ca1f6168a8e315622919215dc317ae6238e875bcf023"
   },
   "measurements": {
@@ -105,13 +105,13 @@
       "kind": "tool",
       "disposition": "implemented",
       "target": "tools/work-items.mjs",
-      "evidence": "13 copied files updated from v12.8.2 (work-items migrate and JSON records, notBefore, merge trains, proposals blocks, audit findings); maintenance.requireMeasurement off, as the template's own default since F-112-T01 (the friction log is no longer evidence for rule changes); NERV's readers read JSON-and-prose records, with tests (F-190-T01)"
+      "evidence": "13 copied files updated from v12.8.2, then tools/work-items.mjs, check-backlog.mjs and backlog-queue.mjs from v12.9.0 (a waiting owner step shows ⏳ before its face, B-156) (work-items migrate and JSON records, notBefore, merge trains, proposals blocks, audit findings); maintenance.requireMeasurement off, as the template's own default since F-112-T01 (the friction log is no longer evidence for rule changes); NERV's readers read JSON-and-prose records, with tests (F-190-T01)"
     },
     {
       "kind": "tool",
       "disposition": "implemented",
       "target": "tools/work-items.mjs",
-      "evidence": "work-items migrate converted all 235 NERV records to JSON and prose after the 23 it refused were fixed (owner cues backed by owner steps or turned into agent check steps, B-197's hand-off row, F-007's slice table) (F-190-T01)"
+      "evidence": "work-items migrate (v12.9.0) re-run on main's records after merging origin/main: all 233 records are JSON and prose; each record's Estimates facts kept as a note (177 records); owner cues kept as owner steps (B-129-T02, B-130-T02, B-135-T02 in main's F-195-T01 form; F-090-T16, F-142-T09 decisions), docs/acceptance/f190-migration-compare.md: 0 unexplained differences against main (F-190-T01)"
     },
     {
       "kind": "tool",
