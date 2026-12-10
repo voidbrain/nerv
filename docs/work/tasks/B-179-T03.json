@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-179-T03",
+  "parent": "B-179",
+  "title": "Live check: a night cad-3d report records its four cases",
+  "goal": "Live check: a night cad-3d report records its four cases",
+  "status": "planned",
+  "acceptance": [
+    "The next night run's cad-3d rest report goes through gauntlet.mjs ledger with all four cases recorded; evidence is the report and its ledger entry",
+    "This step reads a report; it runs no model (real-model runs are the owner-approved night queue)"
+  ],
+  "dependsOn": [
+    "B-179-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": []
+}

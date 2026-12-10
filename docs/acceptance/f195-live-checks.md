@@ -1,4 +1,4 @@
-# Owner live checks from the closing sweep (F-195-T01)
+# Owner live checks from the closing sweep (F-195)
 
 Written 2026-12-10 by the closing sweep 𖣂 NERV:F-195-T01. Each record below has its code merged on green CI and its
 tests passing on `main`; what is left is a look at the live service, which only the owner can do. Each check is one
@@ -80,3 +80,11 @@ Settings on the phone.
 1. Open the Home Screen app on the iPhone and go to Settings on the old dashboard.
 2. Expected: two columns with no sideways scroll; Enable notifications shows only when this phone can turn them on;
    once on, it reads Turn off.
+
+## B-194
+
+Dragging in the Order list on the phone (added 2026-12-10 by 𖣂 NERV:F-195-T02).
+
+1. On the iPhone, open the Home Screen app, open the Workshop's Order tab and drag one item a few places.
+2. Expected: the item (or a clear ghost of it) follows your finger and the drop position is shown; letting go puts it
+   there. On the Mac, the same list still reorders with the keyboard.

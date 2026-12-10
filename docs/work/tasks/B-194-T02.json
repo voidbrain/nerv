@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-194-T02",
+  "parent": "B-194",
+  "title": "Verify in CI: dragging an Order list item shows it under the pointer",
+  "goal": "Verify in CI: dragging an Order list item shows it under the pointer",
+  "status": "planned",
+  "acceptance": [
+    "Once B-256-T02 puts test/sortable-order.browser.mjs in the CI browser suite, its B-194 cases pass on main CI; then the implemented steps close with that run as evidence",
+    "Read-only: the CI run and the test names are the evidence"
+  ],
+  "dependsOn": [
+    "B-194-T01",
+    "B-256-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": []
+}
