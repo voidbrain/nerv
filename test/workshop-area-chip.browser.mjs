@@ -94,7 +94,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!${button('alpha:api')} && !!document.querySelector('[data-testid="wg-filter-repo"]')`, 30000);
+          await until(`!!${button('alpha:api')} && !!document.querySelector('[data-testid="wg-filter-lane"]')`, 30000);
           await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button')?.click()`);
           await until(`${cards} === 3`, 10000);
           assert.equal(
