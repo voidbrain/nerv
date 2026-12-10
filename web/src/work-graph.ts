@@ -96,7 +96,7 @@ import { StepNote } from './step-note.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
-import { formatDate, type FormattedDate } from '../../src/dates.ts';
+import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import {
   forecast,
   forecastSettings,
@@ -104,7 +104,7 @@ import {
   measuredSpeed,
   ownerSessions,
   SESSION_HOUR,
-  startDays,
+  startTimes,
 } from '../../src/forecast.ts';
 
 /**
@@ -975,7 +975,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
-                  @if (startsShort(p.node) || slackShort(p.node) || cardWorking(p.node.id)) {
+                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id)) {
                     <span class="wg-node-time" aria-hidden="true">
                       @if (cardWorking(p.node.id); as w) {
                         <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
@@ -984,6 +984,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       }
                       @if (startsShort(p.node); as s) {
                         <span class="wg-starts">{{ s }}</span>
+                      }
+                      @if (prereqShort(p.node); as r) {
+                        <span class="wg-prereq">{{ r }}</span>
                       }
                       @if (slackShort(p.node); as k) {
                         <span class="wg-slack">{{ k }}</span>
@@ -1144,14 +1147,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
               <dt>{{ t().wgActual }}</dt>
               <dd>{{ sel.actualHours }} {{ t().wgHours }}</dd>
             }
-            @if (startsLong(sel); as s) {
+            @if (startsLong(sel)) {
               <dt>{{ t().wgStartsLabel }}</dt>
-              <dd data-testid="wg-starts">{{ s }}@if (forecastStart(sel); as d) {
-                  · {{ t().wgStartsForecast }}
-                  <time [attr.datetime]="d" [title]="day(d).full"
-                    ><span class="bx-sr-only">{{ day(d).full }}</span
-                    ><span aria-hidden="true">{{ day(d).short }}</span></time
-                  >
+              <dd data-testid="wg-starts">@if (startAt(sel); as d) {<time [attr.datetime]="d.iso" [title]="d.full"
+                    ><span class="bx-sr-only">{{ d.full }}</span
+                    ><span aria-hidden="true">{{ d.short }}</span></time
+                  >}@if (prerequisites(sel); as p) {
+                  · {{ p }}
+                }@if (startAt(sel)) {
+                  <span data-testid="wg-starts-plan"> · {{ startsPlan() }}</span>
                 }</dd>
             }
             @if (slackLong(sel); as k) {
@@ -1723,6 +1727,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-node-box.wg-tm .wg-rank,
     .wg-node-box.wg-tm .wg-node-title,
     .wg-node-box.wg-tm .wg-starts,
+    .wg-node-box.wg-tm .wg-prereq,
     .wg-node-box.wg-tm .wg-area-pos {
       display: none;
     }
@@ -2162,10 +2167,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
       color: var(--muted);
     }
     .wg-starts,
+    .wg-prereq,
     .wg-slack {
       white-space: nowrap;
     }
-    .wg-starts + .wg-slack::before {
+    .wg-starts + .wg-prereq::before,
+    .wg-starts + .wg-slack::before,
+    .wg-prereq + .wg-slack::before {
       content: '· ' / '';
     }
     /* A row has no line to spare: the time follows the title and keeps its words. */
@@ -3906,12 +3914,20 @@ export class WorkGraphView {
     return blockText(this.t(), b);
   }
 
-  /** F-164-T35: "now", "after 6 h" or "after ≥6 h" on the card. */
+  /** F-170-T23: "starts ≈ 14 Dec" on the card, from the Timeline's forecast (the old wait words when not forecast). */
   protected startsShort(n: WorkGraphNode): string {
+    const when = this.startAt(n);
     const s = startsAfter(n);
     const t = this.t();
-    if (!s) return '';
-    return s.now ? t.wgStartsNow : t.wgStartsAfter.replace('{h}', (s.atLeast ? '≥' : '') + s.hours);
+    if (!when)
+      return !s ? '' : s.now ? t.wgStartsNow : t.wgStartsAfter.replace('{h}', (s.atLeast ? '≥' : '') + s.hours);
+    return when.short;
+  }
+  /** F-170-T23: "after 6 h of prerequisites" beside the forecast start on the card; empty without one or with none. */
+  protected prereqShort(n: WorkGraphNode): string {
+    const s = startsAfter(n);
+    if (!this.startAt(n) || !s || s.now || s.hours <= 0) return '';
+    return this.t().wgAfterPrereq.replace('{h}', (s.atLeast ? '≥' : '') + s.hours);
   }
 
   /** F-164-T77: "can wait 10 h" or "critical path" on the card, and in a sentence for screen readers and the panel. */
@@ -3926,34 +3942,50 @@ export class WorkGraphView {
     return !s ? '' : s.critical ? t.wgSlackCriticalLong : t.wgSlackWaitLong.replace('{h}', String(s.hours));
   }
 
-  /** F-164-T37: the day each open step can start, from the Timeline's forecast (weekends counted). */
-  private readonly startDayOf = computed(() => {
+  /** F-164-T37, F-170-T23: when each open step can start, from the Timeline's forecast (its queue and the order). */
+  private readonly startOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
     const speed = measuredSpeed(nodes, now, this.forecastStore.queuesRan());
-    return startDays(nodes, forecastSettings(speed, this.forecastStore.saved()), speed, now);
+    const settings = forecastSettings(speed, this.forecastStore.saved());
+    return { now, queues: settings.queues, starts: startTimes(nodes, settings, speed, now) };
   });
-  /** F-164-T37: the forecast start day of a step that is not Ready yet; null when Ready, done or not forecast. */
-  protected forecastStart(n: WorkGraphNode): string | null {
+  /** F-170-T23, F-170-T22: the queue count behind the forecast start is a plan until the real queues drive it. */
+  protected readonly startsPlan = computed(() => this.t().wgStartsPlan.replace('{n}', String(this.startOf().queues)));
+  /** F-170-T23: the forecast start in words (running for a step an agent works on); null when done, to verify or not forecast. */
+  protected startAt(n: WorkGraphNode): { short: string; full: string; iso: string } | null {
+    const lang = this.language.lang();
+    const { now, starts } = this.startOf();
+    if (this.cardWorking(n.id))
+      return { ...startWhen(now, now, lang, { running: true }), iso: new Date(now).toISOString() };
+    const at = starts.get(n.id);
     const s = startsAfter(n);
-    return s && !s.now ? (this.startDayOf().get(n.id) ?? null) : null;
+    if (!s || at === undefined) return null;
+    // F-164-T59 (owner 2026-12-05): a Ready step with nothing ahead of it reads "ready", not "starts now".
+    if (s.now && at <= now)
+      return { short: this.t().wgStartsNow, full: this.t().wgStartsNowLong, iso: new Date(at).toISOString() };
+    return { ...startWhen(at, now, lang), iso: new Date(at).toISOString() };
   }
-  /** F-164-T37: the card's tooltip ends with "can start now" or the forecast start day. */
-  protected startTip(n: WorkGraphNode): string {
-    const s = startsAfter(n);
-    const d = this.forecastStart(n);
-    if (s?.now) return ' · ' + this.t().wgStartsNowLong;
-    return d ? ` · ${this.t().wgStartsForecast} ${this.day(d).short}` : '';
-  }
-
-  /** F-164-T35: the same in a sentence, for the step panel and screen readers. */
-  protected startsLong(n: WorkGraphNode): string {
+  /** F-170-T23: "Starts after 6 h of unfinished work", the chain of prerequisites in a sentence; empty when none. */
+  protected prerequisites(n: WorkGraphNode): string {
     const s = startsAfter(n);
     const t = this.t();
-    if (!s) return '';
-    return s.now
-      ? t.wgStartsNowLong
-      : (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
+    if (!s || s.now || s.hours <= 0) return '';
+    return (s.atLeast ? t.wgStartsAfterAtLeastLong : t.wgStartsAfterLong).replace('{h}', String(s.hours));
+  }
+  /** F-164-T37: the card's tooltip ends with the forecast start, date and time. */
+  protected startTip(n: WorkGraphNode): string {
+    const when = this.startAt(n);
+    return when ? ' · ' + when.full : '';
+  }
+
+  /** F-164-T35, F-170-T23: the same in a sentence, for the screen-reader line: the forecast start, then the prerequisites. */
+  protected startsLong(n: WorkGraphNode): string {
+    const when = this.startAt(n);
+    const s = startsAfter(n);
+    const t = this.t();
+    if (!when) return !s ? '' : s.now ? t.wgStartsNowLong : this.prerequisites(n);
+    return [when.full, this.prerequisites(n)].filter(Boolean).join(' · ');
   }
 
   protected setLayout(change: Partial<LayoutChoice>): void {

@@ -4,12 +4,13 @@
   "parent": "F-170",
   "title": "Card time line follows the plan: the forecast start from the queues and the order",
   "goal": "Card time line follows the plan: the forecast start from the queues and the order",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-10 in chat: \"i'd use the plan from queue and order\": today a card's \"N h before it\" is the longest chain of unfinished prerequisites (the coordinator's earliestStart), as if every step had its own agent; only the task panel shows the forecast start (F-164-T37)",
     "Every step card (Workshop Graph, List, Tree, Your turn, the river's genes on hover) reads the forecast start from the same forecast the Timeline draws (src/forecast.ts, its queues, hours per day and the Workshop order): \"starts ≈ 14 Dec\" or \"starts now\", then \"after 6 h of prerequisites\" from earliestStart; the task panel's Starts line says the same; the screen-reader line says both in full",
     "Owner 2026-12-10: the wording sharpens as the start comes closer: a week or more away \"starts ≈ 14 Dec\"; within the week the part of the day, \"starts ≈ Fri 12 Dec morning\" / \"evening\" (parts from the owner's hours: morning, afternoon, evening, night); today or tomorrow in words, \"starts this evening\", \"starts tomorrow morning\"; under an hour \"starts within the hour\"; a running step \"running\"; the full date and time stay in the tooltip and the screen-reader line; one formatter in src/dates.ts (dates-through-dates rule), unit-tested at each boundary with a fixed clock",
-    "A unit test committed failing first in src/ (a step third in a one-queue order with two 4 h steps ahead and no prerequisites reads 8 h ahead, not 0) and a browser test on a card; Italian and English; STYLE-GUIDE Card time line updated; the queue count it uses is labelled a plan until F-185-T04 (F-170-T22)"
+    "A unit test committed failing first in src/ (a step third in a one-queue order with two 4 h steps ahead and no prerequisites reads 8 h ahead, not 0) and a browser test on a card; Italian and English; STYLE-GUIDE Card time line updated; the queue count it uses is labelled a plan until F-185-T04 (F-170-T22)",
+    "2026-12-10, implemented (Queue B batch 5): every step card of the Workshop's one card template (Graph, List, Tree, Your turn) reads its forecast start from the Timeline's forecast (startTimes in src/forecast.ts replaces startDays: its queue, the steps ahead of it in the order and its prerequisites), through one formatter, startWhen in src/dates.ts: \"starts ≈ 14 Dec\" a week or more away, \"starts ≈ Fri 12 Dec evening\" within the week, \"starts this evening\" / \"starts tomorrow morning\", \"starts within the hour\", \"running\" for a step an agent works on; parts of the day from fixed hours (morning 06, afternoon 12, evening 18, night 23); the full date and time in the tooltip and the screen-reader line. Then \"after N h of prerequisites\" from earliestStart, as its own span so each part stays whole. The task panel's Starts line: the start as a <time>, the prerequisites in a sentence, and \"queues in the forecast: N, a plan until the real queues drive it\" (F-170-T22's label, until F-185-T04). Assumption (cheap to undo): a Ready step with nothing ahead of it still reads \"ready\" / \"Can start now\", as F-164-T59 decided, instead of \"starts now\". Tests: test/forecast.test.ts (third in a one-queue order reads 8 h ahead), test/dates.test.ts (each boundary, fixed clock, en and it), test/card-ids.browser.mjs, test/card-time.browser.mjs and test/workshop-recap.browser.mjs (expectations changed deliberately: the start now comes from the forecast). Not done here: the river's genes on hover (river-view.ts is changed by the open NERV#1429 and 𖣂 NERV:F-181-T07); the parts of the day do not yet read the owner's own hours (F-186-T02 stores days and evenings off)."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,13 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 2
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "baselineAgentHours": 2,
+    "actualAgentHours": 1.5,
+    "actualSource": "stated"
   },
   "category": "code",
   "prs": [

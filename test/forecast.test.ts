@@ -12,7 +12,7 @@ import {
   measuredSpeed,
   ownerSessions,
   SESSION_HOUR,
-  startDays,
+  startTimes,
 } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -193,11 +193,17 @@ test('F-164-T37: the forecast day each open step can start, weekends counted, fr
     node('B', { placement: 2, state: 'locked', agentHours: 2, dependsOn: ['alpha:A'] }),
     node('D', { state: 'done', placement: 0 }),
   ];
-  const days = startDays(nodes, { queues: 1, hoursPerDay: 4 }, flat, friday);
+  const starts = startTimes(nodes, { queues: 1, hoursPerDay: 4 }, flat, friday);
   // A takes the whole Friday (4 h at 4 h a day); B starts on Saturday: weekends are working days.
-  assert.equal(days.get('alpha:A'), '2030-01-11');
-  assert.equal(days.get('alpha:B'), '2030-01-12');
-  assert.equal(days.has('alpha:D'), false, 'a done step has no start');
+  assert.equal(isoDay(starts.get('alpha:A')!), '2030-01-11');
+  assert.equal(isoDay(starts.get('alpha:B')!), '2030-01-12');
+  assert.equal(starts.has('alpha:D'), false, 'a done step has no start');
+});
+
+test('F-170-T23: a step third in a one-queue order with two 4 h steps ahead starts 8 h ahead, not now', () => {
+  const nodes = [node('A', { placement: 1 }), node('B', { placement: 2 }), node('C', { placement: 3 })];
+  const starts = startTimes(nodes, { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.equal(starts.get('alpha:C'), now + 8 * HOUR, 'no prerequisites, yet two steps run before it on the queue');
 });
 
 test("F-170-T17: one list of the owner's steps, each with its session: proposed, or kept by the owner", () => {

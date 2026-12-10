@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'node:test';
-import { dayLabel, formatDate } from '../src/dates.ts';
+import { dayLabel, formatDate, startWhen } from '../src/dates.ts';
 
 const now = new Date('2026-12-05T10:00:00Z');
 const tz = 'Europe/Rome';
@@ -71,4 +71,50 @@ it('no web template formats a date by itself: every date goes through src/dates.
 it('names a day with its weekday, in English and Italian', () => {
   assert.equal(dayLabel('2026-12-10', 'en'), 'Thu 10 Dec');
   assert.equal(dayLabel('2026-12-10', 'it'), 'gio 10 dic');
+});
+
+// F-170-T23: a step's forecast start, sharper as it comes closer. Fixed clock: Wednesday 10 Dec 2031, 10:00 in Rome.
+const at = (iso: string) => new Date(iso).getTime();
+const wed = at('2031-12-10T09:00:00Z');
+const start = (iso: string, language: 'en' | 'it' = 'en') => startWhen(at(iso), wed, language, { timeZone: tz }).short;
+
+it('F-170-T23: running, now and within the hour', () => {
+  assert.equal(startWhen(wed, wed, 'en', { timeZone: tz, running: true }).short, 'running');
+  assert.equal(startWhen(wed, wed, 'it', { timeZone: tz, running: true }).short, 'in corso');
+  assert.equal(start('2031-12-10T08:00:00Z'), 'starts now', 'a start already past');
+  assert.equal(start('2031-12-10T09:00:00Z'), 'starts now');
+  assert.equal(start('2031-12-10T09:59:00Z'), 'starts within the hour');
+  assert.equal(start('2031-12-10T09:59:00Z', 'it'), 'parte entro un’ora');
+});
+
+it('F-170-T23: today and tomorrow in words, by the part of the day', () => {
+  assert.equal(start('2031-12-10T10:00:00Z'), 'starts this morning', '11:00 is still morning');
+  assert.equal(start('2031-12-10T11:00:00Z'), 'starts this afternoon', '12:00 starts the afternoon');
+  assert.equal(start('2031-12-10T17:00:00Z'), 'starts this evening', '18:00 starts the evening');
+  assert.equal(start('2031-12-10T22:00:00Z'), 'starts tonight', '23:00 starts the night');
+  assert.equal(start('2031-12-10T17:00:00Z', 'it'), 'parte stasera');
+  assert.equal(start('2031-12-11T05:00:00Z'), 'starts tomorrow morning', '06:00 starts the morning');
+  assert.equal(start('2031-12-11T04:59:00Z'), 'starts tomorrow night', 'before 06:00 is still night');
+  assert.equal(start('2031-12-11T17:00:00Z', 'it'), 'parte domani sera');
+});
+
+it('F-170-T23: within the week the day and its part; a week or more away the day alone', () => {
+  assert.equal(start('2031-12-12T18:00:00Z'), 'starts ≈ Fri 12 Dec evening');
+  assert.equal(start('2031-12-12T08:00:00Z', 'it'), 'parte ≈ ven 12 dic mattina');
+  assert.equal(start('2031-12-16T12:00:00Z'), 'starts ≈ Tue 16 Dec afternoon', 'six days away');
+  assert.equal(start('2031-12-17T12:00:00Z'), 'starts ≈ 17 Dec', 'seven days away');
+  assert.equal(start('2031-12-17T12:00:00Z', 'it'), 'parte ≈ 17 dic');
+});
+
+it('F-170-T23: the full date and time for the tooltip and screen readers', () => {
+  assert.match(
+    startWhen(at('2031-12-17T12:00:00Z'), wed, 'en', { timeZone: tz }).full,
+    /^Starts Wednesday,? 17 December 2031.*13:00$/,
+  );
+  assert.match(
+    startWhen(at('2031-12-17T12:00:00Z'), wed, 'it', { timeZone: tz }).full,
+    /^Parte mercoledì 17 dicembre 2031.*13:00$/,
+  );
+  assert.equal(startWhen(wed, wed, 'en', { timeZone: tz, running: true }).full, 'Running now');
+  assert.equal(startWhen(wed, wed, 'it', { timeZone: tz }).full, 'Può partire ora');
 });
