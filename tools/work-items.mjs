@@ -202,7 +202,8 @@ const effortKeys = ['size', 'estimate', 'basis', 'reviewed'],
   // until then). The steps table shows it; calibration keeps comparing actual with baseline.
   hourKeys = ['agentHours', 'ownerHours', 'baselineAgentHours', 'estimateAgentHours', 'actualAgentHours'];
 // F-068: what an owner step asks of the owner (run or check something, decide, or both). A ready one (not started,
-// every prerequisite step verified or closed) marks its record's Procedures and Decisions cells.
+// every prerequisite step verified or closed) marks its record's Procedures and Decisions cells; B-156: one that still
+// waits marks them with ⏳ before the face.
 const ownerKinds = ['procedure', 'decision', 'both'];
 const actualDays = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 const quarterHours = (v) =>
@@ -822,7 +823,7 @@ function remainingCell(steps) {
 // The generated summary table (F-059): the authored Signal | Priority | Status | Effort table gains Remaining, Depends
 // on and Unlocks (when the dependency helper is adopted) and the human-action kind as Procedures and Decisions cells
 // (8.0.0: 🧑 where the cue is Procedure, Decision or Both, — otherwise; F-068: also where a ready owner step asks for
-// that kind, so a record an agent can advance still shows what waits on the owner), and the authored human-action
+// that kind, B-156: ⏳ before the face while it waits, so a record an agent can advance still shows what waits on the owner), and the authored human-action
 // line keeps only its icon and sentence. F-063: Signal merges into Status ("🔴 Open"), and Effort is read from the remaining
 // agent hours when every open step is in hours. Record sources keep the authored form.
 export const HUMAN_LINE = /^(🧑|💻) \*\*→ Human action required: (Procedure|Decision|Both|No)\*\*<br \/>(.+)$/m;
@@ -838,21 +839,19 @@ export const humanCells = (kind) => [
   ['Procedure', 'Both'].includes(kind) ? PROCEDURE : '—',
   ['Decision', 'Both'].includes(kind) ? DECISION : '—',
 ];
-// F-068: the kinds asked by a record's ready owner steps: not started (planned or ready; once implemented the owner
+// F-068: the kinds asked by a record's open owner steps (B-156: ⏳ before the face while they wait): not started (planned or ready; once implemented the owner
 // has acted), effort.ownerKind set, every prerequisite step verified or closed, as task-claims reads a prerequisite
 // (one the catalogue does not hold counts as open).
 function ownerAsks(steps, all) {
   const done = new Set(all.filter((t) => ['verified', 'closed'].includes(t.status)).map((t) => t.id));
-  const kinds = steps
-    .filter(
-      (t) =>
-        ['planned', 'ready'].includes(t.status) &&
-        t.effort?.ownerKind &&
-        !notBeforeOf(t) &&
-        waitsOn(t).every((d) => done.has(d)),
-    )
-    .map((t) => t.effort.ownerKind);
-  return [kinds.some((k) => k !== 'decision'), kinds.some((k) => k !== 'procedure')];
+  const open = steps.filter((t) => ['planned', 'ready'].includes(t.status) && t.effort?.ownerKind);
+  const ready = (t) => !notBeforeOf(t) && waitsOn(t).every((d) => done.has(d));
+  // B-156 (owner decision 2026-12-10): a waiting owner step marks its cell too, with ⏳ before the face; a ready one wins.
+  const cell = (icon, other) => {
+    const asking = open.filter((t) => t.effort.ownerKind !== other);
+    return asking.some(ready) ? icon : asking.length ? `${WAITING} ${icon}` : null;
+  };
+  return [cell(PROCEDURE, 'decision'), cell(DECISION, 'procedure')];
 }
 // F-073 (8.10.0): whether an agent can move the record now: 🤖 a planned or ready step with agent work (no ownerKind, or
 // agent hours on a step not yet split) has every prerequisite verified or closed, ⏳ such steps all wait, — none.
@@ -871,7 +870,9 @@ function agentNow(steps, all) {
   if (!open.length) return '—';
   return open.some((t) => waitsOn(t).every((d) => done.has(d)) && !notBeforeOf(t)) ? AGENT : WAITING;
 }
-function summaryTable(text, id, { remaining, size, links, asks = [false, false], agent = null }) {
+// B-156: a ready owner step's face, else the record's own cue (the owner acts now), else a waiting step's ⏳ mark.
+const ownerCell = (asked, hand) => (asked && !asked.startsWith(WAITING) ? asked : hand !== '—' ? hand : (asked ?? '—'));
+function summaryTable(text, id, { remaining, size, links, asks = [null, null], agent = null }) {
   const lines = text.split('\n');
   const at = lines.findIndex(
     (l, i) =>
@@ -891,6 +892,7 @@ function summaryTable(text, id, { remaining, size, links, asks = [false, false],
     return text;
   }
   const human = HUMAN_LINE.exec(text);
+  const hand = human ? humanCells(human[2]) : ['—', '—'];
   const extra = [
     ['Remaining', remaining],
     ...(links
@@ -900,8 +902,8 @@ function summaryTable(text, id, { remaining, size, links, asks = [false, false],
         ]
       : []),
     ...(agent ? [['Agent', agent]] : []),
-    ['Procedures', asks[0] ? PROCEDURE : human ? humanCells(human[2])[0] : '—'],
-    ['Decisions', asks[1] ? DECISION : human ? humanCells(human[2])[1] : '—'],
+    ['Procedures', ownerCell(asks[0], hand[0])],
+    ['Decisions', ownerCell(asks[1], hand[1])],
   ];
   const [signal, priority, status, effort] = lines[at + 2]
     .trim()

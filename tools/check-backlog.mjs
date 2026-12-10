@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 // The cue kind from the generated Procedures and Decisions cells (8.0.0); undefined for any other content.
 // F-071 (8.8.0): 🧑‍🔧 in Procedures and 🤔 in Decisions read like 🧑, so ledgers on either release check.
 const kindOf = (pair) => {
-  const [p, d] = pair.map((c, i) => (c === ['🧑‍🔧', '🤔'][i] ? '🧑' : c));
+  // B-156: ⏳ before the face marks an owner step that still waits; it reads like the face.
+  const [p, d] = pair.map((c, i) => (c.replace(/^⏳ /, '') === ['🧑‍🔧', '🤔'][i] ? '🧑' : c));
   return ['🧑', '—'].includes(p) && ['🧑', '—'].includes(d)
     ? { '🧑🧑': 'Both', '🧑—': 'Procedure', '—🧑': 'Decision', '——': 'No' }[p + d]
     : undefined;
