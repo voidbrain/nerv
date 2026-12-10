@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Timeline: provider what-if, goal markers, project scope, side column",
   "goal": "The rest of the forecast timeline after the first version (F-170-T02)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-170-T02 on 2026-12-07 so the first version could land at once (owner: \"claude should be working to deliver the calendar asap\"); the owner's words for each point are in F-170-T02's acceptance",
     "The what-if covers switching providers, a temporary plan upgrade (a higher allowance for chosen weeks) and moving work to local models at night, from the usage snapshots behind the header's usage bar; a provider with no snapshot reads 'allowance unknown'",
@@ -15,7 +15,8 @@
     "Owner 2026-12-08 in chat (\"2 ok\"): the provider what-if converts a share of the allowance to agent hours as the agent hours landed in the last 7 days divided by the week's share used",
     "Owner 2026-12-08 in chat (\"3a\"): on the Timeline the side column folds, and the toolbar may move with it; an exception the owner chose to F-164-T70 (\"changing the view never moves a control\"), for this view only",
     "2026-12-10 (Queue B batch 4): the side column folds by itself while the Timeline shows and one click brings it back for that visit; the saved choice holds in every other view; the toolbar moves with it on the Timeline only (owner 3a). Tests: test/workshop-timeline.browser.mjs and test/workshop-toolbar.browser.mjs, committed failing first (en, it). The provider what-if is F-170-T25 (#1439's split); the folded areas' end markers and the project scope stay here, so this step stays planned",
-    "2026-12-10 (Queue B): split. The provider what-if, the larger part, is F-170-T25. T09 keeps two parts. (1) Each collapsed area's forecast end as a marker: bx-gantt draws it in 🧱 Bricks 0.20.0 (bricks:F-029-T09). NERV adopts 0.20.0 in #1419. Then a Timeline browser test folds an area and checks the marker. (2) The project scope, which the search's project toggles give: they filter the Timeline's steps like every view (F-169-T15). Not started in batch 3, because it waits on #1419."
+    "2026-12-10 (Queue B): split. The provider what-if, the larger part, is F-170-T25. T09 keeps two parts. (1) Each collapsed area's forecast end as a marker: bx-gantt draws it in 🧱 Bricks 0.20.0 (bricks:F-029-T09). NERV adopts 0.20.0 in #1419. Then a Timeline browser test folds an area and checks the marker. (2) The project scope, which the search's project toggles give: they filter the Timeline's steps like every view (F-169-T15). Not started in batch 3, because it waits on #1419.",
+    "2026-12-11 (Queue A batch 13): built. A folded area's forecast end shows on its row as bx-gantt's end mark, named in the page's language (endLabel and locale passed: \"garden ends 12 Dec 2026\" / \"garden finisce il 12 dic 2026\"); the search's project toggles scope the Timeline (no new code; now tested). Test: test/workshop-timeline-scope.browser.mjs (en, it, axe), committed failing first (Italian read \"ends\" in English). The provider what-if is F-170-T25"
   ],
   "dependsOn": [
     "F-170-T02",
