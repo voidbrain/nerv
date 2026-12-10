@@ -45,6 +45,7 @@ import { COMMAND_CATALOG } from './chat-command.ts';
 import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
+import { applyFindingDecisions } from './finding-decisions.ts';
 import { readAllowances, usageView } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
@@ -676,7 +677,9 @@ export function makeServer(
           reply(404, { error: 'Project health unavailable.' });
           return;
         }
-        reply(200, await fromIndex('health', '', () => store.liveIndexHealth!()));
+        const view = await fromIndex('health', '', () => store.liveIndexHealth!());
+        // F-166-T18: each finding with its key and the owner's decision on it.
+        reply(200, store.findingDecisions ? applyFindingDecisions(view, store.findingDecisions().list()) : view);
       } else if (req.method === 'GET' && path === '/api/live-index/merged') {
         // F-149-T06: the Summary's merged PRs, through the index's work_stats read grant.
         if (url.search) throw new Error('Unknown merged PRs query.');
@@ -706,6 +709,18 @@ export function makeServer(
         const decisions = store.gapDecisions();
         if (req.method === 'GET') reply(200, { decisions: decisions.list() });
         else if (req.method === 'PUT') reply(200, { decision: decisions.decline(await body(req, 4000)) });
+        else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/finding-decisions') {
+        // F-166-T18: declined findings are kept at once, with their reasons; accepted ones go through
+        // solution.new_record_pr (multi-record form), which keeps the PR.
+        if (url.search) throw new Error('Unknown finding decisions query.');
+        if (!store.findingDecisions) {
+          reply(404, { error: 'Finding decisions unavailable.' });
+          return;
+        }
+        const decisions = store.findingDecisions();
+        if (req.method === 'GET') reply(200, { decisions: decisions.list() });
+        else if (req.method === 'PUT') reply(200, { decisions: decisions.decline(await body(req, 40000)) });
         else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/forecast-settings') {
         // F-170-T10: queues, hours a day, the night queue and kept sessions, shared by every device.
@@ -877,7 +892,8 @@ export function makeServer(
           reply(404, { error: 'New records unavailable.' });
           return;
         }
-        reply(200, await store.proposeNewRecord(await body(req, 4000)));
+        // F-166-T18: one panel's findings fit too.
+        reply(200, await store.proposeNewRecord(await body(req, 200000)));
       } else if (req.method === 'GET' && path === '/api/live-index/positions') {
         // F-164-T26: Now pins, area positions and area order, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown positions query.');

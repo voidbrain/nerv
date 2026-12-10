@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "parent": "F-166",
+  "dependsOn": [
+    "F-166-T35"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "backlog-integration"
+  ],
+  "id": "F-166-T36",
+  "title": "Remove a whole result's Accept and Decline; one \"Mark as evaluated\" per result; the measure on each accepted finding",
+  "goal": "Decide findings one by one, and mark a result as evaluated",
+  "status": "planned",
+  "acceptance": [
+    "From the owner's F-166-T35 answer, 2026-12-10: \"per-finding acceptance is correct. per document acceptance no, unless it is used to mark 'yes, we evaluated this', ignoring how many findings were accepted. IF document acceptance is the right naming\"",
+    "The whole-result Accept and Decline of F-166-T10 are removed with their state, helpers and tests (the dialog's mark actions, the hybrid count in resultsToCheck)",
+    "A review result gets one mark, \"Mark as evaluated\" (\"Segna come valutato\"), shown as \"Evaluated ✓\" (\"Valutato ✓\") once set; it does not depend on how many findings were accepted or declined. The name is the main session's proposal, since the owner questioned \"acceptance\" as the name",
+    "Assumption, cheap to undo (the owner did not name where it goes): F-166-T12's adoption measure (Measured by: findings, a skill, tokens) moves to each accepted finding, and its effect shows at the review's next run",
+    "Italian and English; axe; tests committed failing first"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1417,
+      "note": "recorded"
+    }
+  ]
+}

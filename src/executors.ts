@@ -16,6 +16,7 @@ import {
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
 import type { GapDecisionStore } from './gap-decisions.ts';
+import type { FindingDecisionStore } from './finding-decisions.ts';
 import { parseAreaEditRequest } from './area-edit.ts';
 import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
@@ -69,6 +70,8 @@ export interface ReminderBackend {
   stepNotes?(): StepNoteStore;
   /** F-166-T17: the owner's decisions on Gap review proposals. */
   gapDecisions?(): GapDecisionStore;
+  /** F-166-T18: the owner's decisions on review findings. */
+  findingDecisions?(): FindingDecisionStore;
   pendingReminders(limit?: number): Reminder[];
   add(title: string, due: string, now?: Date, options?: ReminderInput): Reminder & { existing?: true };
   update(
@@ -666,8 +669,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'solution.new_record_pr',
     effect: 'write-external',
     about:
-      'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere or from a Gap review proposal the owner accepted, behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record ID; never merges.',
-    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}}',
+      'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere or from a Gap review proposal the owner accepted, or a record per review finding the owner accepted in one Summary panel, behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record IDs; never merges.',
+    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}} or {"repo": string, "findings": [{"key", "review", "text", "evidence": string|null}]}',
   },
   {
     name: 'coding.start_job',
@@ -1580,6 +1583,12 @@ function executeRaw(
       const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
       // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
       if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
+      // F-166-T18: the accepted findings keep the PR, so each shows it.
+      if (request.findings)
+        backend.findingDecisions?.().accepted(
+          request.findings.map((f) => f.key),
+          out.prUrl,
+        );
       return out;
     }
     case 'coding.stop_job': {

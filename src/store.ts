@@ -3,6 +3,7 @@ import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
+import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -1127,6 +1128,12 @@ export class Store {
   gapDecisions(): GapDecisionStore {
     this.gapDecisionStore ??= new GapDecisionStore(this.db);
     return this.gapDecisionStore;
+  }
+  private findingDecisionStore?: FindingDecisionStore;
+  /** F-166-T18: the owner's decisions on review findings, in this database. */
+  findingDecisions(): FindingDecisionStore {
+    this.findingDecisionStore ??= new FindingDecisionStore(this.db);
+    return this.findingDecisionStore;
   }
   private forecastSettingsStore?: ForecastSettingsStore;
   /** F-170-T10: the forecast settings the owner saved, in this database. */

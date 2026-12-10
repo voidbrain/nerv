@@ -146,6 +146,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
+import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -1561,6 +1562,13 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.gapDecisionStore ??= new GapDecisionStore(this.healthDb!);
     return this.gapDecisionStore;
+  }
+  private findingDecisionStore?: FindingDecisionStore;
+  /** F-166-T18: the owner's decisions on review findings, on the same connection as the order draft. */
+  findingDecisions(): FindingDecisionStore {
+    this.orderDrafts();
+    this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!);
+    return this.findingDecisionStore;
   }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
