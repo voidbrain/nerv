@@ -418,6 +418,21 @@ export function ownerSessions(
   return out;
 }
 
+/**
+ * F-170-T19 (owner 2026-12-09: "was landing time, about 12min, included in agent speed?"): the open steps whose PR is
+ * still open, so their work is done but not on main: the measured speed counts them only once they merge. Their agent
+ * hours, "at least" when one has no estimate.
+ */
+export function openPrWork(nodes: readonly WorkGraphNode[]): { steps: string[]; hours: number; atLeast: boolean } {
+  const waiting = nodes.filter((n) => n.kind === 'step' && n.state !== 'done' && n.prs.some((p) => p.state === 'open'));
+  const hours = waiting.map((n) => n.agentHours ?? n.remainingHours);
+  return {
+    steps: waiting.map((n) => n.id),
+    hours: Math.round(hours.reduce<number>((t, h) => t + (h ?? 0), 0) * 10) / 10,
+    atLeast: hours.some((h) => h === null),
+  };
+}
+
 /** F-170-T09: when the goal lands: the high end of its last open step's landing; null without a goal or its steps. */
 export function goalLanding(f: Forecast, goal: { openSteps: readonly string[] } | null): number | null {
   if (!goal) return null;

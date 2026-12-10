@@ -994,6 +994,8 @@ export const messages = {
     wgChainAll: 'Catena più lunga fra tutti i progetti',
     wgNotCounting: 'senza contare',
     smChainMeaning: 'il loro tempo non si conosce ancora, quindi la catena può essere più lunga',
+    smOpenPr:
+      'Non ancora su main: {h} h di lavoro degli agenti, nei passi con una PR aperta: {n}. La velocità misurata lo conta quando viene unito.',
     wgGoalLeftOut: 'i passi senza stima o con un collegamento che non si legge',
     wgGapNoSteps: 'Record ancora senza passi',
     wgGapNoEstimate: 'Passi senza stima',
@@ -2035,6 +2037,8 @@ export const messages = {
     wgChainAll: 'Longest chain across all projects',
     wgNotCounting: 'not counting',
     smChainMeaning: 'their time is not known yet, so the chain may be longer',
+    smOpenPr:
+      'Not yet on main: {h} h of agent work, in steps with an open PR: {n}. The measured speed counts it once it merges.',
     wgGoalLeftOut: 'steps with no estimate or a link that cannot be read',
     wgGapNoSteps: 'Records with no steps yet',
     wgGapNoEstimate: 'Steps with no estimate',

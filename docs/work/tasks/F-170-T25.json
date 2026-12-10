@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-170-T25",
+  "parent": "F-170",
+  "title": "Timeline: the provider what-if (switch provider, a plan upgrade for chosen weeks, local models at night)",
+  "goal": "The owner sees when the work lands under another provider or plan",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-170-T09 on 2026-12-10 (Queue B): it is the larger part of T09's 2.5 h, so T09 keeps the area end markers and the project scope",
+    "Owner 2026-12-08 ('2 ok'): a share of the allowance becomes agent hours as the agent hours landed in the last 7 days divided by the week's share used, from the usage snapshots behind the header's usage bar; a provider with no snapshot reads 'allowance unknown'",
+    "The what-if covers switching providers, a temporary plan upgrade (a higher allowance for chosen weeks) and moving work to local models at night; the forecast tests cover it, committed failing first; Italian and English; axe"
+  ],
+  "dependsOn": [
+    "F-170-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

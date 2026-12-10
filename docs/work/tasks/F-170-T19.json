@@ -6,7 +6,8 @@
   "goal": "Forecast counts landing: merge time per batch, and work not yet on main",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-09 (\"was landing time, about 12min, included in agent speed?\"): today it is not. measuredSpeed counts a step on its implemented or closed date, read from main, so a step waiting in an open PR counts only after it merges, and then on its implementation day; the forecast schedules agent hours only. With this step: the forecast adds the measured landing time (from PR ready to merge, per batch PR or merge train) after each batch, and the Summary says how many implemented hours are waiting in open PRs; tests on a fixed graph and PR list"
+    "Owner 2026-12-09 (\"was landing time, about 12min, included in agent speed?\"): today it is not. measuredSpeed counts a step on its implemented or closed date, read from main, so a step waiting in an open PR counts only after it merges, and then on its implementation day; the forecast schedules agent hours only. With this step: the forecast adds the measured landing time (from PR ready to merge, per batch PR or merge train) after each batch, and the Summary says how many implemented hours are waiting in open PRs; tests on a fixed graph and PR list",
+    "2026-12-10 (Queue B): built the part with data NERV has: openPrWork in src/forecast.ts counts the open steps whose PR is still open and their agent hours, and the Summary says it in one muted line (\"Not yet on main: … h of agent work in open PRs (n steps); the measured speed counts it once it merges\"); the measured landing time per batch needs PR lead times NERV does not read, so it moved to F-170-T24 (after Coordinator F-043-T01's trend_stats)"
   ],
   "dependsOn": [],
   "resources": [
