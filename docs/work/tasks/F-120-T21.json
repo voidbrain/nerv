@@ -7,10 +7,13 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-10 in chat: \"blueprints all yes\", yes to Q5 of the 🏗️ Blueprints evaluation (coordinator docs/ideas/blueprints.md, \"Evaluation (F-027-T05, 2026-12-10)\"): \"Printing stays in NERV, the file to print comes from the blueprint, and you enter the AOS 5 parts there instead of in NERV\"",
-    "Serves blueprints:F-002-T01 (part_file) through F-121-T05 and F-159-T06 (planned in PR #1458, so not yet a dependsOn here): an Italian and English pair \"stampa il piede sinistro di Smoke\" / \"print Smoke's left foot\" expects the FPVBuddy build lookup then part_file; an ambiguous-position pair (\"left\" naming two motor positions) expects a question back, not a print",
+    "Serves blueprints:F-002-T01 (part_file) through F-121-T05 and F-159-T06: an Italian and English pair \"stampa il piede sinistro di Smoke\" / \"print Smoke's left foot\" expects the FPVBuddy build lookup then part_file; an ambiguous-position pair (\"left\" naming two motor positions) expects a question back, not a print",
     "Invented test data only (builds, parts, positions); the cases validate against the tool table and are pending until a run the owner approves"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-121-T05",
+    "F-159-T06"
+  ],
   "resources": [
     "evals/gauntlet/nerv-planner-v1.cases.json",
     "evals/gauntlet/nerv-planner-v1.json",
