@@ -93,5 +93,11 @@
       "kind": "supersedes",
       "why": "B-146's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
     }
+  ],
+  "prs": [
+    {
+      "pr": 1442,
+      "note": "owner decision 2026-12-10"
+    }
   ]
 }

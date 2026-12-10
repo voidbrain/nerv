@@ -52,5 +52,11 @@
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1442,
+      "note": "owner decision 2026-12-10"
+    }
   ]
 }

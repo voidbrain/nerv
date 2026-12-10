@@ -39,6 +39,10 @@
     {
       "pr": 1412,
       "note": "batch 3"
+    },
+    {
+      "pr": 1442,
+      "note": "owner decision 2026-12-10"
     }
   ],
   "ownerLink": "docs/acceptance/f195-live-checks.md#b-096"
