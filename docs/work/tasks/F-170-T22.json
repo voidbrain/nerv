@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Timeline and river say their queue count is a plan until the real queues drive it",
   "goal": "Timeline and river say their queue count is a plan until the real queues drive it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"wait.. timeline not showing actual situation?\": forecastSettings takes queues from the saved setting (default 1, src/forecast.ts), not from the agents running; the measured speed is real, the queue count is not",
     "Until F-185-T04 makes the running queues the source: the Timeline's settings line and the river's header say \"Planned: N queues (set here, not read from running agents)\" in words; when F-185-T04 lands the count is the running queues and the setting becomes the what-if switch (F-181-T09)",

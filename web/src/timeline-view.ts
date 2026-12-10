@@ -23,7 +23,7 @@ import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift 
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
-import { basisText, ForecastStore } from './forecast-store.ts';
+import { basisText, ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
 
 /**
@@ -58,6 +58,7 @@ import { Language } from './language.ts';
             (change)="set('hoursPerDay', $event)"
         /></label>
         <span class="meta" data-testid="tl-speed">{{ speedText() }}</span>
+        <span class="meta" data-testid="tl-planned">{{ planned() }}</span>
       </p>
       <p class="tl-sum" role="status" data-testid="tl-summary">
         {{ t().tlLast }} <b>{{ day(current().last) }}</b>
@@ -318,6 +319,7 @@ export class TimelineView {
 
   /** B-283: the queues and hours a day the forecast uses, and where the hours come from (Timeline and Calendar). */
   protected readonly basisText = computed(() => basisText(this.speed(), this.draft(), this.t()));
+  protected readonly planned = computed(() => plannedText(this.draft().queues, this.t()));
 
   protected readonly speedText = computed(() => {
     const s = this.speed();

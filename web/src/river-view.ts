@@ -4,7 +4,7 @@ import { riverBlocks, riverDays, riverPlan, type RiverPlanBatch } from '../../sr
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { forecast, forecastSettings, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import { ForecastStore } from './forecast-store.ts';
+import { ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 
@@ -24,6 +24,7 @@ const DAYS = 7;
   imports: [BxRiver],
   template: `
     <div class="rv-wrap" data-testid="wg-river">
+      <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
       <bx-river
         class="rv-river"
         [queues]="queueNames()"
@@ -89,6 +90,11 @@ const DAYS = 7;
     }
     .rv-river {
       min-inline-size: 0;
+    }
+    .rv-planned {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--muted);
     }
     .rv-panel {
       align-self: start;
@@ -197,6 +203,7 @@ export class RiverView {
         .replace(/ /g, '\u00a0'),
     ),
   );
+  protected readonly planned = computed(() => plannedText(this.settings().queues, this.t()));
   protected label(b: RiverPlanBatch): string {
     return `Q${b.queue}·${b.round}`;
   }
