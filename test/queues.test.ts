@@ -1,7 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BATCH_SIZE, freezeBatch, nextInQueue } from '../src/queues.ts';
+import { BATCH_SIZE, awaitsVerification, freezeBatch, nextInQueue } from '../src/queues.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -117,4 +117,20 @@ test('F-164-T12: a parked step leaves its batch and blocks what depends on it', 
   const next = nextInQueue(1, nodes, { batches, running: new Map(), parked: new Set(['alpha:P']) });
   assert.equal(next.step, 'alpha:R');
   assert.deepEqual(next.waiting, [{ step: 'alpha:Q', on: 'alpha:P', queue: 'parked' }]);
+});
+
+test('B-294: a merged (Implemented) step, or one with 0 h left, is never next; the queue skips it', () => {
+  const nodes = [
+    node('MERGED', { placement: 1, status: 'implemented' }),
+    node('ZERO', { placement: 2, remainingHours: 0 }),
+    node('WORK', { placement: 3 }),
+  ];
+  const batches = new Map([[1, ['alpha:MERGED', 'alpha:ZERO', 'alpha:WORK']]]);
+  assert.equal(nextInQueue(1, nodes, { batches, running: new Map() }).step, 'alpha:WORK');
+  // With only steps waiting for verification left, the queue has nothing to run.
+  const verifying = new Map([[1, ['alpha:MERGED', 'alpha:ZERO']]]);
+  assert.equal(nextInQueue(1, nodes, { batches: verifying, running: new Map() }).step, null);
+  assert.equal(awaitsVerification(nodes[0]!), true);
+  assert.equal(awaitsVerification(nodes[1]!), true);
+  assert.equal(awaitsVerification(nodes[2]!), false);
 });

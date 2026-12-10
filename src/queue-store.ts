@@ -4,7 +4,7 @@
  * batch holds comes from src/queues.ts; this module only keeps them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { BATCH_SIZE } from './queues.ts';
+import { BATCH_SIZE, OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './queues.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -160,12 +160,37 @@ export class QueueStore {
   }
 }
 
+/**
+ * F-185-T11: the wait before the batch's next open step, from the open PR count of that step's repository; null when
+ * the queue may take it or nothing is open.
+ */
+export function batchPrWait(
+  b: QueueBatch | null,
+  count: (repo: string) => OpenPrCount,
+  limit = OPEN_PR_LIMIT,
+): PrWait | null {
+  const next = b?.steps.find((s) => s.state === 'open');
+  if (!next) return null;
+  const repo = next.step.slice(0, next.step.indexOf(':'));
+  return prWait(repo, count(repo), limit);
+}
+
 /** The batch as the queue file showed it: one line per step, [x] done with its PR, [skipped] with why. */
-export function queueBatchText(b: QueueBatch | null, queue: number): string {
+export function queueBatchText(b: QueueBatch | null, queue: number, wait: PrWait | null = null): string {
   if (!b) return `Queue ${queue} has no batch.`;
   const mark = { open: '[ ]', done: '[x]', skipped: '[skipped]' } as const;
+  const waiting = !wait
+    ? []
+    : wait.open === null
+      ? [
+          `Waiting: the open PRs of ${wait.repo} cannot be counted (${wait.why}): the queue takes no new step until they can.`,
+        ]
+      : [
+          `Waiting: merging catches up. ${wait.repo} has ${wait.open} open PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
+        ];
   return [
     `Queue ${queue}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
+    ...waiting,
     ...b.steps.map(
       (s, i) => `${i + 1}. ${mark[s.state]} ${s.step}${s.pr ? ` · #${s.pr}` : ''}${s.note ? ` · ${s.note}` : ''}`,
     ),

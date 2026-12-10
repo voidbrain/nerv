@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -178,4 +179,54 @@ test("F-155-T04: a previous choice file makes the proposal report stale choices 
     'without a previous file nothing is stale',
   );
   rmSync(home, { recursive: true, force: true });
+});
+
+// B-274-T01: with no arguments the proposal covers every pilot of the roster, each from the Gauntlet pack stored
+// with the pilot (`nerv pilots set ID --pack PACK`), in plain words; a pilot with no pack says how to give it one.
+test('B-274-T01: models pilot-choice with no arguments proposes for every pilot from its own pack', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pilot-choice-none-'));
+  try {
+    const profilesDir = join(home, 'gauntlet', 'profiles');
+    mkdirSync(profilesDir, { recursive: true });
+    const localProfile = { schemaVersion: 1, id: 'g12', model: 'gemma4:12b' };
+    writeFileSync(join(profilesDir, 'g12.json'), JSON.stringify(localProfile));
+    const ledgerPath = join(home, 'gauntlet', 'ledger.json');
+    const run = (c: string, minute: number) => ({
+      pack: 'reminders',
+      case: c,
+      profileHash: sha(localProfile),
+      status: 'passed',
+      finished: new Date(Date.now() - 86_400_000 + minute * 60_000).toISOString(),
+      modelDigest: null,
+    });
+    writeFileSync(ledgerPath, JSON.stringify({ schemaVersion: 2, entries: [run('r1', 0), run('r2', 1)] }));
+    const pilot = (id: string, domain: string) => ({ id, name: id, domain, keywords: [id], model: 'gemma4:12b' });
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'm' } },
+        language: 'en',
+        pilots: [pilot('rina', 'reminders and lists'), pilot('scout', 'field notes'), pilot('old', 'retired work')],
+      }),
+    );
+    const cli = (...args: string[]) =>
+      spawnSync(process.execPath, ['src/cli.ts', ...args], {
+        env: { ...process.env, NERV_HOME: home, NERV_OLLAMA: 'http://127.0.0.1:9', NERV_GAUNTLET_LEDGER: ledgerPath },
+        encoding: 'utf8',
+      });
+    const set = cli('pilots', 'set', 'rina', '--pack', 'reminders');
+    assert.equal(set.status, 0, set.stderr);
+    assert.equal(cli('pilots', 'retire', 'old').status, 0);
+    assert.notEqual(cli('pilots', 'set', 'scout', '--pack', 'Not A Pack').status, 0);
+
+    const r = cli('models', 'pilot-choice');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^Pilot\s+What it does\s+Pack\s+Chosen model\s+Pass rate\s+Date/m);
+    assert.match(r.stdout, /^rina\s+reminders and lists\s+reminders\s+local gemma4:12b\s+100 %\s+\d{4}-\d{2}-\d{2}/m);
+    assert.match(r.stdout, /^scout\s+field notes\s+no Gauntlet pack: nerv pilots set scout --pack PACK/m);
+    assert.doesNotMatch(r.stdout, /^old\s/m);
+    assert.match(r.stdout, /nothing is applied without the owner's yes/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });

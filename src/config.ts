@@ -73,6 +73,8 @@ export interface Config {
   phone?: { url: string };
   /** F-110-T04: how long a Telegram route check counts as fresh, in seconds (default 90). */
   channelFreshSeconds?: number;
+  /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
+  queueOpenPrLimit?: number;
 }
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
 export interface Base {
@@ -166,6 +168,12 @@ export function readConfig(home: string): Config {
   if ('solution' in raw) config.solution = validateSolutionConfig(raw.solution);
   if ('phone' in raw) config.phone = validatePhone(raw.phone);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
+  if ('queueOpenPrLimit' in raw) {
+    const limit = (raw as Record<string, unknown>).queueOpenPrLimit;
+    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 1000)
+      throw new Error('The open PR limit is a whole number from 1 to 1000.');
+    config.queueOpenPrLimit = limit;
+  }
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;
     if (

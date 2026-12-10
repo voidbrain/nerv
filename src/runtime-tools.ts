@@ -5,6 +5,7 @@ import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import { pasteTexts } from './live-index.ts';
+import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
 import { nextActionOf } from './step-recap.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -303,7 +304,7 @@ export async function readLiveIndex(options: {
     return { state: 'ready', screen, snapshot: waiting.snapshot, unknown: waiting.unknown };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The index could not be read.').slice(0, 300);
-    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
+    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : failedRead(reason);
   }
 }
 
@@ -361,7 +362,7 @@ export async function readLiveIndexGraph(
     return { state: 'ready', screen, snapshot, unknown, graph };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
-    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
+    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : failedRead(reason);
   }
 }
 
@@ -464,7 +465,7 @@ const RECORD_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
 export async function liveIndexRecordDocument(
   options: { home?: string; toolsProcess: () => ProcessClient },
   ref: unknown,
-): Promise<RecordDocument | { reason: string }> {
+): Promise<RecordDocument | { reason: string; failed?: true }> {
   if (typeof ref !== 'string' || !RECORD_REF.test(ref)) throw new Error('ref must be repo:ID, a record or a step.');
   const tools = options.home ? readConfig(options.home).tools : undefined;
   const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
@@ -488,7 +489,7 @@ export async function liveIndexRecordDocument(
     error?: string;
     structured?: unknown;
   };
-  if (out.error) return { reason: out.error.slice(0, 300) };
+  if (out.error) return { reason: out.error.slice(0, 300), failed: true };
   const doc = readRecordDocumentAnswer(out.structured);
   if (!doc) return { reason: `the live index has no ${ref}` };
   return doc;
@@ -503,7 +504,7 @@ export async function readLiveIndexRecord(
   ref: unknown,
 ): Promise<LiveIndexRecordView> {
   const doc = await liveIndexRecordDocument(options, ref);
-  if ('reason' in doc) return { state: 'missing', reason: doc.reason };
+  if ('reason' in doc) return { state: 'missing', reason: doc.reason, ...(doc.failed ? { failed: true } : {}) };
   const markdown = doc.format === 'json' ? '```json\n' + doc.text + '\n```\n' : doc.text;
   return {
     state: 'ready',
@@ -561,7 +562,7 @@ export async function readLiveIndexSearch(
     error?: string;
     structured?: unknown;
   };
-  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300) };
+  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300), failed: true };
   return { state: 'ready', ...readSearchAnswer(out.structured) };
 }
 
@@ -607,7 +608,7 @@ export async function readLiveIndexOrder(options: {
     if (out.structured === undefined) throw new Error('solution_order sent no structured answer');
     return { state: 'ready', ...readLiveIndexOrderAnswer(out.structured) };
   } catch (e) {
-    return { state: 'failed', reason: (e instanceof Error ? e.message : 'The order could not be read.').slice(0, 300) };
+    return failedRead((e instanceof Error ? e.message : 'The order could not be read.').slice(0, 300));
   }
 }
 
@@ -650,10 +651,7 @@ export async function readLiveIndexRunway(options: {
     if (out.structured === undefined) throw new Error('runway sent no structured answer');
     return { state: 'ready', ...readRunwayAnswer(out.structured) };
   } catch (e) {
-    return {
-      state: 'failed',
-      reason: (e instanceof Error ? e.message : 'The runway could not be read.').slice(0, 300),
-    };
+    return failedRead((e instanceof Error ? e.message : 'The runway could not be read.').slice(0, 300));
   }
 }
 
@@ -696,10 +694,7 @@ export async function readLiveIndexMerged(options: {
     if (out.structured === undefined) throw new Error('work_stats sent no structured answer');
     return { state: 'ready', ...readMergedAnswer(out.structured) };
   } catch (e) {
-    return {
-      state: 'failed',
-      reason: (e instanceof Error ? e.message : 'Merged PRs could not be read.').slice(0, 300),
-    };
+    return failedRead((e instanceof Error ? e.message : 'Merged PRs could not be read.').slice(0, 300));
   }
 }
 
@@ -742,10 +737,7 @@ export async function readLiveIndexHealth(options: {
     if (out.structured === undefined) throw new Error('project_health sent no structured answer');
     return { state: 'ready', ...readHealthAnswer(out.structured) };
   } catch (e) {
-    return {
-      state: 'failed',
-      reason: (e instanceof Error ? e.message : 'The project health could not be read.').slice(0, 300),
-    };
+    return failedRead((e instanceof Error ? e.message : 'The project health could not be read.').slice(0, 300));
   }
 }
 
@@ -788,10 +780,7 @@ export async function readLiveIndexGaps(options: {
     if (out.structured === undefined) throw new Error('gap_review sent no structured answer');
     return { state: 'ready', ...readGapAnswer(out.structured) };
   } catch (e) {
-    return {
-      state: 'failed',
-      reason: (e instanceof Error ? e.message : 'The gap review could not be read.').slice(0, 300),
-    };
+    return failedRead((e instanceof Error ? e.message : 'The gap review could not be read.').slice(0, 300));
   }
 }
 
@@ -834,6 +823,6 @@ export async function readLiveIndexAreas(options: {
     if (out.structured === undefined) throw new Error('solution_areas sent no structured answer');
     return { state: 'ready', ...readSolutionAreasAnswer(out.structured) };
   } catch (e) {
-    return { state: 'failed', reason: (e instanceof Error ? e.message : 'The areas could not be read.').slice(0, 300) };
+    return failedRead((e instanceof Error ? e.message : 'The areas could not be read.').slice(0, 300));
   }
 }

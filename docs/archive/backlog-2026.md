@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 7 | 56 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 7 | 65 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -9711,6 +9711,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-096
+
+**Sephirot flow: a sortie that stops at Misato's apartment has no route to Debrief**
 ### B-166
 
 **The worktree:link script makes the node_modules symlink the install rules forbid**
@@ -9719,6 +9722,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #533 and #582 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-11-18 on S-5E73: the flow marks Misato's apartment and then Debrief, with Entry Plug and EVA cages not passed and no line joining apartment and Debrief. The flow has no apartment → Debrief edge; the plan → Debrief *answer* edge is drawn only for a sortie with no action. A sortie whose action was refused or expired at the apartment, or that ended on a question, therefore reaches Debrief with no drawn route. Sync Ratio → Entry Plug is correct: a granted action goes straight to the plug and passes the apartment only when the owner must decide. |
+| **Reproduce** | Dashboard, Sephirot flow, a sortie whose approval card was refused or expired (S-5E73 on the live base). |
+| **Check** | Test committed failing first: such a sortie draws an apartment → Debrief alternative route (owner decision colour), parallel to plan → Debrief; Entry Plug and EVA cages show skipped; a granted action still goes Sync Ratio → Entry Plug. The owner confirms on the live dashboard. |
 💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#1314) merged with every check green; tests pass on main; no flake record open against them.
 
 | | |
@@ -9730,12 +9740,19 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #533 and #582 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. Look at the live dashboard: NERV-01 runs `477d6afc` since 2026-11-19, which has this fix. 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-096-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-096-T02 ([procedure](../acceptance/f195-live-checks.md#b-096)). 2026-11-20: [PR #582](https://github.com/voidbrain/nerv/pull/582) removes the redundant direct `["magi","apt"]` edge and gates `edgeShown` for `declined` on `apt` completion (`status !== "active" && status !== "waiting" && status !== "queued" && s.done.apt`). 2026-11-19: B-096-T01 implemented: `edgeShown` draws the apartment → Debrief *declined* route (decision colour) only when the sortie had actions and none ran; S-5E73 (Blue approval rejected, Misato replied) is that case. Test committed failing first (`test/dashboard.test.ts`, B-096); two older tests read the answer-route requirement through `edgeShown`. Next: the owner's live check after the update. Opened 2026-11-18 from the owner's question on S-5E73. B-096-T01 first reads S-5E73's events to confirm how it ended (refused, expired or a question). Estimates before the JSON migration (F-190-T01): Small, estimated 2026-11-18: 0.75 h agent. Not a measurement. Verification: 2026-11-19: Unit: dashboard suite 38 pass. Owner live check pending. PR / evidence: [PR #533](https://github.com/voidbrain/nerv/pull/533) (`test/dashboard.test.ts`); opened in PR #531
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#1314) merged with every check green; tests pass on main; no flake record open against them. 2026-12-09: B-166-T01 and T02 implemented (Queue B, batch 3): `test/no-symlink-script.test.ts` failed on main (`worktree:link`); the script and its INSTALL.md mention are removed. 2026-11-26: Owner decision 2026-11-26 in chat: "NERV practices inventory accept all" (all 22 proposals of the coordinator's [practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md)). Opened from the report's A5 (proposal 22). Planned: B-166-T01, B-166-T02.
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-18 |
+| Verification | Pending |
+| Reviewed | 2026-11-19 |
 | PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), A5, proposal 22); `package.json:75`; `docs/INSTALL.md`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1314](https://github.com/voidbrain/nerv/pull/1314) |
 | Opened | 2026-11-26 |
 | Verification | Verified 2026-12-10 (closing sweep) |
@@ -9746,6 +9763,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-107
+
+**Pilot cards: model select leaves its card and name inputs are too narrow to read**
 ### B-189
 
 **The Workshop cannot read the whole-solution work graph: the tools process drops the ~1.6 MB structured answer**
@@ -9754,6 +9774,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #667 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-11-23 (repeated many times): in the narrow Pilots panel, 3 cards per row left each card about 120 px wide; the call-name and second-name inputs rendered about 12 px wide side by side and the Model select did not stay in its card. |
+| **Reproduce** | Open the dashboard at 1440 px wide with three specialist pilots and inspect the Pilots panel. |
+| **Check** | `test/evaluation.browser.mjs` measures the real dashboard in headless Chrome with three neutral fixture pilots: 2 grid columns, every select and input inside its card, and the two name inputs stacked at over 80% of the card width. It fails on the previous layout and passes on the fix. The owner confirms on the live dashboard. |
 💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#910) merged with every check green; tests pass on main; no flake record open against them; the single local failure of test/work-graph.test.ts on 2026-12-08 did not recur: it passed in this sweep's full local run and in every main CI run since; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
 
 | | |
@@ -9765,6 +9792,18 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #667 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. After the update flow rebuilds `dist/web` and restarts `nerv`, open the dashboard, hard-reload (Cmd+Shift+R) and check the Marduk Institute · Pilots panel: 2 cards per row, call name and second name each on their own full-width line, and the Model select (for example `pilot-model-printer`) inside its card. 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-107-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-107-T02 ([procedure](../acceptance/f195-live-checks.md#b-107)). Owner confirms the Pilots panel on the live dashboard after rebuild and restart. Estimates before the JSON migration (F-190-T01): Small, 1 h agent + 0.1 h owner. Verification: 2026-11-23: browser test measured at 1440 px; harness widths 1920, 1200, 1000, 800 and 390 px kept the select inside each card. PR / evidence: [PR #667](https://github.com/voidbrain/nerv/pull/667) (`fix/pilot-cards-2up`).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-23 |
+| Verification | Pending |
+| Reviewed | 2026-11-23 |
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#910) merged with every check green; tests pass on main; no flake record open against them; the single local failure of test/work-graph.test.ts on 2026-12-08 did not recur: it passed in this sweep's full local run and in every main CI run since; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-02: B-189-T01 implemented. Failing tests committed first (`7ae2bd7b`): the join test failed with `work_graph sent no structured answer`, the browser test timed out waiting for 841 nodes. Fix (`429c2ec3`): a bounded raise of only the tools reply path to 4 MiB (`MAX_TOOL_REPLY_BYTES` in `src/rpc.ts`); `STRUCTURED_BYTES` and the tools-process reply check use it, and `ProcessClient` accepts it for the `tools` role only. Requests, the browser/worker WebSockets and the brain/nervous replies keep `MAX_FRAME_BYTES` (65536). Both tests pass without edit.
 
 **Chosen option and why (smallest change):** option (b), a deliberate bounded raise of the tools structured-reply cap. Measured against the live coordinator (read-only, 2026-12-02): the unfiltered `work_graph` `structuredContent` is 770,663 B (861 nodes, 787 edges, 58 cross-repo); the owner's ~1.6 MB is the whole MCP answer (text + structuredContent). Option (a) (per-repo fan-out + client merge) cannot work: 8 of 9 repo-filtered answers still exceed the old 32,536 B cap (nerv 393,555; fpvbuddy 77,648; grover 73,534; gauntlet-protocol 47,433; project-harness 44,209; coordinator 42,935; hobo 41,026; bricks 36,366; only openbando 16,393 fits), and every repo-filtered answer keeps 0 of the 58 cross-repo edges (`buildWorkGraph` filters edges to kept nodes), so a merge would lose them. Option (c) (coordinator compact/paged mode) is therefore unnecessary; the coordinator is untouched. 4 MiB bounds one tools reply at ~5× today's structured answer and ~2.5× the owner's figure, with room to grow; the bytes are transient (parsed, served over HTTP, freed), the tools queue holds at most `MAX_CHILD_REQUESTS` (32) calls, and the card reads one graph at a time. The test fixture is 1,695,359 B (1.62 MB, 841 nodes, 840 edges, 8 cross-repo).
@@ -9784,6 +9823,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-110
+
+**Dashboard offers Update now when already up to date, away from the update status**
 ### B-201
 
 **Workshop hover: the card border grows and the dimming flashes**
@@ -9792,6 +9834,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #680 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-11-23: Health said "up to date · 9ccab21 (main)" while Settings still offered **Update now**, whose click was refused ("Already running the latest revision"). Health also had its own "Update ready … Apply update" line, so the same action appeared twice. |
+| **Reproduce** | Open the dashboard on an up-to-date base and look at Settings. |
+| **Check** | Test committed failing first (`test/manual-update.test.ts`, B-110): no second button in Settings; the Health action renders only for `update-available`, labelled Update now, on the Update availability row. |
 💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#981, #1002) merged with every check green; tests pass on main; no flake record open against them; the look is B-201-T02, an agent check closed on #1002; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
 
 | | |
@@ -9803,6 +9852,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #680 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. When the next update is available, open the dashboard: Health shows **Update now** beside "Update availability"; Settings has no update button; when up to date there is no button. 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-110-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-110-T02 ([procedure](../acceptance/f195-live-checks.md#b-110)). 2026-11-23: B-110-T01 implemented; the Health rows take an optional action cell, used by the availability row. Estimates before the JSON migration (F-190-T01): Small, 2026-11-23: 0.25 h agent + 0.1 h owner. Verification: 2026-11-23: `node --test test/manual-update.test.ts test/dashboard.test.ts` 58/58. PR / evidence: [PR #680](https://github.com/voidbrain/nerv/pull/680)
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#981, #1002) merged with every check green; tests pass on main; no flake record open against them; the look is B-201-T02, an agent check closed on #1002; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-201-T02 done by the agent in headless Chrome on invented data: hovering moves no card (0 of 8 boxes changed, border widths constant) and a card leaving the lineage fades its title over about 100 ms. 2026-12-03: opened from the owner's feedback on the Workshop. B-201-T01 first.
 
 **Estimates:** No remaining effort.
@@ -9844,6 +9894,11 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Field | Value |
 |---|---|
 | PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-23 |
+| Verification | Pending |
+| Reviewed | 2026-11-23 |
 | Opened | 2026-12-03 |
 | Verification | Verified 2026-12-10 (closing sweep) |
 | Reviewed | 2026-12-03 |
@@ -9852,6 +9907,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-112
+
+**Sephirot flow lights routes the sortie did not take and hides the map when no sortie is selected**
 ### B-203
 
 **Workshop tree: each row is a full card, so only 4 or 5 fit**
@@ -9860,6 +9918,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #682 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Owner review 2026-11-23 of S-6AD9: Detection → Naoko Desk, Naoko Desk → Gendo and Detection → Gendo all lit, because an edge lit whenever both its nodes ran (Sync Ratio → Entry Plug likewise lit beside Sync Ratio → Misato's Apt → Entry Plug). The Misato → Debrief answer route was drawn at the start of every sortie (no actions yet). Deselecting hid only the conditional routes, and the three loops back to Misato never lit. |
+| **Reproduce** | Select S-6AD9 (or any sortie through Naoko Desk); start a new sortie; deselect. |
+| **Check** | Tests committed failing first (`test/dashboard.test.ts`, B-112): a shortcut lights only when the step it bypasses did not run; the answer route appears once Misato planned with no action; with no sortie every route is drawn, conditional ones as `cond` (dashed, dimmed); MAGI → Misato lights after a rejection Misato planned past, Misato's Apt → Misato after your answer or an approval followed by another step, EVA Cage → Misato when a result led to a next step. |
 💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#976, #982) merged with every check green; tests pass on main; no flake record open against them; test/work-graph.browser.mjs asserts tree rows at most 32 px at desktop and phone widths; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
 
 | | |
@@ -9871,12 +9936,19 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #682 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. After the update, open a few sorties (S-6AD9, one answered without an action, one that asked you something) and deselect: check the routes below. 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-112-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-112-T02 ([procedure](../acceptance/f195-live-checks.md#b-112)). 2026-11-23: B-112-T01 implemented (owner decisions: 2a full map, 4c loops lit when taken). The B-096/S-B55C answer-route test now expects the route only after planning (requirement changed by the owner, B-112). Estimates before the JSON migration (F-190-T01): Small, 2026-11-23: 0.25 h agent + 0.25 h owner. Verification: 2026-11-23: `node --test test/dashboard.test.ts` 51/51. PR / evidence: [PR #682](https://github.com/voidbrain/nerv/pull/682)
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#976, #982) merged with every check green; tests pass on main; no flake record open against them; test/work-graph.browser.mjs asserts tree rows at most 32 px at desktop and phone widths; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-03: opened from the owner's feedback on the Workshop tree. B-203-T01 first.
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-23 |
+| Verification | Pending |
+| Reviewed | 2026-11-23 |
 | PR / evidence | Plan: [#976](https://github.com/voidbrain/nerv/pull/976); fix: [#982](https://github.com/voidbrain/nerv/pull/982) |
 | Opened | 2026-12-03 |
 | Verification | Verified 2026-12-10 (closing sweep) |
@@ -9886,6 +9958,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-113
+
+**Updating from the dashboard signs it out, then offers a stale Update now that fails**
 ### B-207
 
 **The phone-width browser test sometimes times out waiting for the signed-out start page**
@@ -9996,6 +10071,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #687 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-11-23: Update now worked (journal operations 33 and 35 completed) but the dashboard showed "LIVE · NOT SIGNED IN", then offered Update now again, which failed. Dashboard sessions (F-039) lived only in the server's memory, so the restart an update makes ended every session, and the page kept its pre-update state. |
+| **Reproduce** | Press Update now with an update available and watch the dashboard through the restart. |
+| **Check** | Tests committed failing first (`test/session-persist.test.ts`): a session survives a server restart; the session file holds only SHA-256 hashes, mode 0600; a rotated admin token or a revoke ends stored sessions, also after a restart. After `started` the dashboard keeps the button busy until `/api/update` reports the new revision (10 min at most). Owner decision 2026-11-23: option (a), keep sessions across restarts. |
 💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1142) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
 
 | | |
@@ -10007,12 +10089,19 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #687 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. After this ships, press Update now with the next update: the dashboard stays signed in, shows Updating… until NERV answers on the new revision, then offers no button. 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-113-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-113-T02 ([procedure](../acceptance/f195-live-checks.md#b-113)). 2026-11-23: B-113-T01 implemented: `SessionBook` (`src/session-book.ts`) replaces the in-memory map; `serve` keeps it in `~/.nerv/sessions.json`, bound to a SHA-256 fingerprint of the admin token, same 12 h lifetime and session cap. Independent security review (design-reviewer, 2026-11-23) found a blocker (a failed write could throw on the request path and crash the service, or stop it starting) and four should-fixes (a revoke that cannot be written came back after a restart; a leftover temp file kept loose permissions; loaded expiries not clamped to the lifetime or cap; the dashboard could stop waiting on the old process's "up to date"). All fixed with tests committed failing first: writes are best-effort and never throw, an unsaved revoke removes the file, the temp file is recreated private with `wx`, loaded entries are clamped and trimmed with a version check, and the wait ends only on the new revision running without a pending restart. Estimates before the JSON migration (F-190-T01): Small, 2026-11-23: 0.5 h agent + 0.1 h owner. Verification: 2026-11-23: session tests 14/14; dashboard and manual-update suites 61/61. PR / evidence: [PR #687](https://github.com/voidbrain/nerv/pull/687)
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1142) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-223-T01 implemented: `nowLane` (src/workshop-areas.ts) leaves out a pinned step that only waits to be verified (`toVerify`), and the task panel's state word reads To verify / Da verificare for such a step. Unit test and browser test test/workshop-verify-now.browser.mjs committed failing first (Italian and English, axe). Owner check of F-164-T59 in the live Workshop pending. 2026-12-05: recorded from the owner's report.
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-23 |
+| Verification | Pending |
+| Reviewed | 2026-11-23 |
 | PR / evidence | Owner screenshot in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1142](https://github.com/voidbrain/nerv/pull/1142) |
 | Opened | 2026-12-05 |
 | Verification | Verified 2026-12-10 (closing sweep) |
@@ -10022,6 +10111,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-134
+
+**Every Web Push to Apple fails with 403 BadJwtToken, and the failure is invisible**
 ### B-224
 
 **Picking an area in the side column does not update the Area filter**
@@ -10030,6 +10122,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #737 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Verified live 2026-11-25: the VAPID JWT `sub` defaulted to `mailto:nerv@agency.local` (`src/push.ts`); Apple answered 403 `{"reason":"BadJwtToken"}` to every push. With `https://github.com/voidbrain/nerv` Apple returned 201 and the owner's iPhone showed the notification. `dispatchPushReminders` (`src/store-push.ts`) swallowed every error (`catch {}`), so nothing showed the failure. |
+| **Reproduce** | Subscribe the iPhone app, `nerv remind` a reminder due in a minute: no notification, no log line, no sign in Health. |
+| **Check** | The default subject is a real https URL; `push.subject` in config overrides it and is validated (https URL or mailto with a dotted domain, not .local or localhost); a failed send logs host, status and reason (no full endpoint, no keys) and is stored; 404/410 still delete the subscription; Health shows devices and the last result. A committed test fails first. |
 💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1143) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
 
 | | |
@@ -10041,12 +10140,19 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #737 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. After the update reaches the service, follow [the phone push procedure](../acceptance/f004-t06-phone-push-procedure.md) with the `nerv remind` command there: the iPhone shows the notification, and `nerv open dashboard` → Health reads "Phone push · 1 device · last ok (201) · <time>". 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-134-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-134-T02 ([procedure](../acceptance/f195-live-checks.md#b-134)). 2026-11-25 reconciliation: [#737](https://github.com/voidbrain/nerv/pull/737) merged on green CI; the owner check above remains. Opened 2026-11-25 from the live finding. B-134-T01 in this PR: `DEFAULT_VAPID_SUBJECT` and `validateVapidSubject` in `src/push.ts`; `push.subject` in `config.json` (`src/config.ts`); `sendWebPush` returns the push service's `reason`; `dispatchPushReminders` logs `push: delivery to <host> failed: HTTP <status> <reason>` and stores the last result in `push_last_result`; `GET /api/doctor` carries `push: {devices, last}` and Health shows the "Phone push" line (read-only; no test-send button). The acceptance procedure's `nerv remind` command now takes an ISO time with offset. Closure: the owner check above. Estimates before the JSON migration (F-190-T01): Small: 1.5 h agent, estimated 2026-11-25. Not a measurement. Verification: 2026-11-25: tests committed first and failing on main; with the fix they pass with `test/push.test.ts` unchanged. A real push to the owner's iPhone with the new subject was verified by hand on 2026-11-25; the shipped service is not yet observed. PR / evidence: [PR #737](https://github.com/voidbrain/nerv/pull/737) (Tests: `test/push-subject.test.ts`, `test/push-health-row.test.mjs`)
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1143) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-224-T01 implemented (web/src/live-index-card.ts): picking one area in the side column sets the toolbar Area filter to its ID, clearing it (or picking several with Shift, which the filter cannot name) sets All; choosing an area in the filter picks it in the side column in every project that has it, All clears the pick; in Steps and Your turn. Browser test test/workshop-area-sync.browser.mjs committed failing first (Italian and English); workshop-area-pick still passes. Assumption: several picked areas show All in the filter. 2026-12-05: recorded from the owner's chat.
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-25 |
+| Verification | Pending |
+| Reviewed | 2026-11-25 |
 | PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1143](https://github.com/voidbrain/nerv/pull/1143) |
 | Opened | 2026-12-05 |
 | Verification | Verified 2026-12-10 (closing sweep) |
@@ -10056,6 +10162,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-141
+
+**Dashboard: the updater status is lost among the Health rows, and Settings is misaligned**
 ### B-225
 
 **The focused search box covers its scope chips**
@@ -10132,6 +10241,13 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #766 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-11-25: the updater's status line (B-123) gets lost among the other Health rows (same size as the rows, in progress in the muted colour); Settings wraps its schedule fields into one ragged flex line ("Check at" at a line end, ":00 –" alone), and the pairing command renders as a full-width block. |
+| **Reproduce** | Open the dashboard with an updater refusal and look at Health and Settings at 1440 px. |
+| **Check** | `test/health-settings-layout.test.mjs`: each updater state carries `update-status` and its tone (warn, danger, ok), the box is bold and bordered with `currentColor` and tokens only; `#p-settings` holds a `cols-2` grid with `#settings` left and `#settings-devices` + `#settings-push` right, one column at 720 px or less, and the schedule is a `field-grid` with no inline styles. Owner visual check above. |
 💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1147) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
 
 | | |
@@ -10143,6 +10259,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #766 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. After the update reaches the service, on the Mac run `nerv open dashboard`: an updater status under Update availability is a bordered box in its state colour (yellow in progress or refused, red failed or uncertain, green completed) with a bold title; Settings shows the update schedule on the left (Updates, mode, Check at, Apply at, Quiet hours, Daily brief, Apply) and Paired devices (Pair a device, Revoke) and Notifications on the right. On the phone (Home Screen app) Settings is one column. 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-141-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-141-T02 ([procedure](../acceptance/f195-live-checks.md#b-141)). 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)): [#766](https://github.com/voidbrain/nerv/pull/766) merged on green CI (run 45686394447). Remaining: the owner's visual check after the update reaches the service. 2026-11-25 (B-141-T01): new shared classes `.cols-2` (two equal columns, stacking at 720 px), `.field-grid` (label | controls) and `.update-status` (bordered box in the state colour, bold), recorded in [the style guide](../STYLE-GUIDE.md); in progress now uses warn instead of muted (`test/updater-status-render.test.mjs` expectations changed for the new class, deliberately). The Angular workspace (`web/src/`) has no Health table, updater status or Settings panel, so nothing changed there. Next: CI, merge, owner visual check. Estimates before the JSON migration (F-190-T01): Small, estimated 2026-11-25: 1.5 h agent. Not a measurement. Verification: Unit 2026-11-25: both tests pass locally. Visual 2026-11-25: headless Chrome screenshots (desktop 1440 px, phone 390 px) on a test home. Human: Pending. PR / evidence: Test: `test/health-settings-layout.test.mjs`, `test/updater-status-render.test.mjs`; [#766](https://github.com/voidbrain/nerv/pull/766)
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1147) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-228-T01 implemented: Launch says "Proposing…" / "Proposta in corso…" while the proposal is made and "Not proposed: <reason>" / "Non proposto: <motivo>" on a refusal (the New record words); the success line stays. test/workshop-summary-launch.browser.mjs committed failing first. 2026-12-05: recorded from the agent check F-166-T04.
 
 **Estimates:** No remaining effort.
@@ -10694,6 +10811,10 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Field | Value |
 |---|---|
 | PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-25 |
+| Verification | Pending |
 | Opened | 2026-12-08 |
 | Verification | Verified 2026-12-10 (closing sweep) |
 | Reviewed | 2026-12-08 |
@@ -10974,6 +11095,21 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-142
+
+**Dashboard Health: the service sample and link rows are built outside the table and look malformed**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #766 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Seen by the owner on 2026-11-25 (dashboard and PWA): Health looked malformed around "service", "sample" and "link". The HTML was valid (each row had two cells), but `live.js` built those rows apart from the table: the value was a bare muted span without the ✓/✗ marker, the label shrank and wrapped ("Service / sample", "Link · NERV- / 02") because nothing kept it on one line, the empty rows greyed the label too, and the rows came after the updater status box, splitting the table in two. |
+| **Reproduce** | Serve the dashboard with a health sample and a peer link (as `test/health-samples.test.ts` records them) and an update available: in a 384 px wide Health panel the labels wrap and the two rows sit below the Update refused box. |
+| **Check** | `test/health-settings-layout.test.mjs` renders the sample, link and empty rows and asserts each is one `health-row` with a nowrap `health-label` and a right-aligned `health-value` holding the marker and text, escaped; the metric rows join the table before Update availability. Owner visual check above. |
 ### F-167
 
 **One language control in the header, saved for NERV and applied to the page**
@@ -10993,12 +11129,19 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #766 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. After the update reaches the service, on the Mac run `nerv open dashboard` and look at Health (phone too, from the Home Screen app): "Service sample" and every "Link · …" (or "Link load") row read on one line as label left, ✓/✗/· and value right, like Scheduler above them; Update availability is the last row, with the updater status boxed under it. 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-142-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-142-T02 ([procedure](../acceptance/f195-live-checks.md#b-142)). 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)): [#766](https://github.com/voidbrain/nerv/pull/766) merged on green CI (run 45686394447). Remaining: the owner's visual check after the update reaches the service. 2026-11-25 (B-142-T01): `healthRowHtml` and `healthMetricRows` (marked block in `live.js`) render every Health row with one shape: label (escaped, `white-space:nowrap`), value with ✓ (ok), ✗ (warn or danger) or · (muted, nothing recorded); a sample or link with a health warning is warn. The table is one `health-table` and ends with Update availability, so the updater status sits under the last row. Tests first: `test/health-settings-layout.test.mjs` failed on main (no row helper). Headless Chrome screenshots at 1440 px and 390 px on a test home (in-memory store, temporary updater home), described in the PR. Next: CI, merge, owner visual check. Estimates before the JSON migration (F-190-T01): Small, estimated 2026-11-25: 1 h agent. Not a measurement. Verification: Unit 2026-11-25: `test/health-settings-layout.test.mjs` passes locally. Visual 2026-11-25: headless Chrome screenshots (desktop 1440 px, phone 390 px) on a test home. Human: Pending. PR / evidence: Test: `test/health-settings-layout.test.mjs`; [#766](https://github.com/voidbrain/nerv/pull/766)
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#929, #1002, #1292) merged with every check green; tests pass on main; no flake record open against them; F-167-T02 is the agent check on a development NERV built from main (#1292). 2026-12-06: F-167-T01 closed: #1171 merged on green CI (run 47641441088, second attempt); its acceptance is automated (test/language-control.browser.mjs: the header control saves through the validated settings API, the page follows the saved language, the per-page panel removed). Its earlier attempts failed only on three unrelated tests, each passing on a rerun, now B-242; test/language-control.browser.mjs did not fail. 2026-12-06: F-167-T01 implemented: the dashboard and Workshop header's language select is NERV's saved language (`web/src/language-control.ts`): a choice goes through PUT /api/settings/language (the API Settings used) and the page switches to what was saved; the page follows the saved language from the status; the Settings language panel, the per-page switch and its state (`Language.settled`, `adopt`) are removed. Assumption, cheap to undo: signed out, the control switches the sign-in page only (nothing to save to). The simple page (/) keeps its own switch: split to F-167-T03. test/language-control.browser.mjs committed failing first; tests that switched the page language now give their invented service a language setting. Next: the owner's F-167-T02. 2026-12-02: owner request in chat; planned only.
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-25 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
 | PR / evidence | Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1171](https://github.com/voidbrain/nerv/pull/1171) |
 | Opened | 2026-12-02 |
 | Verification | Verified 2026-12-10 (closing sweep) |
@@ -11008,6 +11151,21 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ---
 
+### B-146
+
+**Settings stacks into one column on a phone, and Enable notifications sits against the column edge and shows when it cannot work**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: #771 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14.
+
+| | |
+|---|---|
+| **Issue** | Owner feedback 2026-11-25 after #766: (1) Settings should stay two columns on a phone ("I think there is space"); (2) on desktop the Enable notifications button touches the right column's edge, and it shows even when enabling cannot work (permission denied, or this device already subscribed while the check runs). |
+| **Reproduce** | Open the dashboard at 390 px: Settings stacks. At 1440 px: the Notifications row pushes the button to the column edge; with permission denied the long warning shows; before the subscription check ends Enable shows on a subscribed device. |
+| **Check** | At 390 px Settings keeps two columns with no horizontal scroll; Enable shows only when push is supported, permission is not denied and this device is not subscribed; subscribed shows Turn off; denied shows a short muted hint; a committed test fails first. |
 ### F-180
 
 **Two more periodic reviews: improvements from outside, and suitable models**
@@ -11027,12 +11185,19 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-10: #771 merged with every check green and its tests pass on main (𖣂 NERV:F-195-T01, #1412); the owner's live look on the old dashboard is superseded by the /full workspace (owner decision 2026-12-10) and carried into F-130-T14. 2026-12-10 (𖣂 NERV:F-195-T01 closing sweep): B-146-T01 closed: its PRs merged with every check green and its tests pass on main; the owner's live look is the step B-146-T02 ([procedure](../acceptance/f195-live-checks.md#b-146)). 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)): [#771](https://github.com/voidbrain/nerv/pull/771) merged on green CI (run 45694149387). Remaining: the owner's phone check after the update. 2026-11-25 (B-146-T01): `.cols-2` no longer stacks at 720 px; on a phone its gap, padding and controls are tighter. Settings headers use `.settings-head` (wraps, 4–8 px gaps, so the button sits under the title with space instead of against the edge). `pushView` shows Enable only once the subscription check finished, push is supported, permission is not denied and the device is not subscribed; denied is a one-line muted hint. Next: CI, review and merge, then the owner's check on the phone app and desktop. Estimates before the JSON migration (F-190-T01): Small, estimated 2026-11-25: B-146-T01 1.5 h agent. Not a measurement. Verification: Unit: 2026-11-25 passed locally. Browser: 2026-11-25 headless Chrome on an in-memory store (no NERV home), 1440 and 390 px: two columns, `scrollWidth` equals the viewport, no Settings element past the panel's right edge; notification permission granted to see the Enable button. Device: Pending (the owner's iPhone Home Screen app: two columns, Enable only when possible). PR / evidence: Test: `test/dashboard-settings.test.mjs` (committed failing first); owner feedback 2026-11-25; [#771](https://github.com/voidbrain/nerv/pull/771)
 **Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1154, #1212, #1231, #1243, #1256, #1270) merged with every check green; tests pass on main; no flake record open against them; the design (T01) was decided by the owner (T02) and built (T03); no live wiring applies. 2026-12-07: F-180-T03 implemented: added `docs/agents/models-review.md` (30-day Suitable models review, measured first, proposals only) and `docs/periodic-procedures.md` (permanent shared + project-only periodic procedures table), linked from `README.md`. 2026-12-07: F-180-T02 closed — owner approved both reviews (Improvements from outside + Suitable models) and asked to keep the full periodic procedures list in permanent docs; opened F-180-T03 for NERV's build step. 2026-12-06: F-180-T01 implemented: [docs/decisions/more-reviews.md](../decisions/more-reviews.md) defines both reviews (what they read, how often, proposals only, owner of the procedure, result document, Summary place), names dependency updates and security alerts no and cost per month yes as an activity, and lists every periodic procedure per project or once per solution. Next: F-180-T02, the owner's yes or no. 2026-12-05: F-180-T01 also lists every project-only periodic procedure (owner in chat). 2026-12-05: recorded from the owner's chat.
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-25 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
 | PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1154](https://github.com/voidbrain/nerv/pull/1154); [#1212](https://github.com/voidbrain/nerv/pull/1212); [#1231](https://github.com/voidbrain/nerv/pull/1231) |
 | Opened | 2026-12-05 |
 | Verification | Verified 2026-12-10 (closing sweep) |

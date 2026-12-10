@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-110",
-  "kind": "bug",
-  "title": "Dashboard offers Update now when already up to date, away from the update status",
-  "priority": "P3",
-  "opened": "2026-11-23",
-  "reviewed": "2026-11-23"
-}
