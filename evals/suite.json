@@ -254,6 +254,7 @@
         "test/workshop-notes.browser.mjs",
         "test/workshop-search-ideas.browser.mjs",
         "test/workshop-search-popover.browser.mjs",
+        "test/workshop-search-id-hit.browser.mjs",
         "test/workshop-search-tabs.browser.mjs",
         "test/workshop-search.browser.mjs",
         "test/workshop-side-folds.browser.mjs",
