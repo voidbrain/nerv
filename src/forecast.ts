@@ -261,7 +261,8 @@ export function forecast(
   now: number,
 ): Forecast {
   const placed = nodes
-    .filter((n) => n.kind === 'step' && n.state !== 'done')
+    // F-170-T23: an implemented step has no work left (work_graph's rule, F-166-T34), so it is not scheduled.
+    .filter((n) => n.kind === 'step' && n.state !== 'done' && n.status !== 'implemented')
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
   // B-282: a blocker placed after what waits on it takes that step's place (its own blockers before it), so no step is
   // scheduled before its blocker; the rest keeps the committed order.

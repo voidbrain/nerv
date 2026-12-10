@@ -4235,9 +4235,14 @@ export class WorkGraphView {
     const at = starts.get(n.id);
     const s = startsAfter(n);
     if (!s || at === undefined) return null;
-    // F-164-T59 (owner 2026-12-05): a Ready step with nothing ahead of it reads "ready", not "starts now".
-    if (s.now && at <= now)
-      return { short: this.t().wgStartsNow, full: this.t().wgStartsNowLong, iso: new Date(at).toISOString() };
+    // F-164-T59 (owner 2026-12-05), F-170-T29 (owner 2026-12-10, "ready in that case"): a Ready step, which may wait
+    // for long, reads "ready"; its forecast start stays in the tooltip and the screen-reader line.
+    if (s.now)
+      return {
+        short: this.t().wgStartsNow,
+        full: at <= now ? this.t().wgStartsNowLong : startWhen(at, now, lang).full,
+        iso: new Date(at).toISOString(),
+      };
     return { ...startWhen(at, now, lang), iso: new Date(at).toISOString() };
   }
   /** F-170-T23: "Starts after 6 h of unfinished work", the chain of prerequisites in a sentence; empty when none. */
