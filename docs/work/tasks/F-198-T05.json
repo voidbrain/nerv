@@ -44,5 +44,8 @@
       "kind": "distinct",
       "why": "split from F-198-T04 on 2026-12-10: T04 groups the Summary areas table by macro-area with subtotals; T05 sorts its number and date columns by value inside each macro-area, once Bricks F-003-T08 sorts by value"
     }
+  ],
+  "areas": [
+    "workshop-and-planning"
   ]
 }

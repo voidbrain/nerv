@@ -10,8 +10,8 @@
     "Today Collapse all (web/src/work-graph.ts collapseAll, views.expanded false) shows a window of 10 steps with the rest folded into '+ N more' blocks (F-164-T20, F-164-T21), and Expand all shows every step; neither is ever disabled",
     "Collapse all folds every group of the current view and Expand all opens every group: the Graph's areas, the Tree's branches, the List's area groups, the Timeline's area rows (the Timeline half of F-170-T11), and the Summary and Backlog sections; every step stays counted in its folded group, none is filtered out",
     "In a view with no groups (the Treemap, and any other view the PR names) both buttons are disabled in place with a tooltip saying why (F-164-T70: controls a view does not use are disabled, never removed)",
-    "Assumption, cheap to undo: paging through the order (previous and next 10, F-164-T21) stays its own control and no longer depends on Expand all; the '+ N more' blocks stay only where a view pages",
-    "Browser tests committed failing first, per view, in en and it; axe"
+    "Browser tests committed failing first, per view, in en and it; axe",
+    "Paging is F-205-T02 (owner 2026-12-11: 50 at a time, loaded as you scroll), not Expand all"
   ],
   "dependsOn": [],
   "resources": [
