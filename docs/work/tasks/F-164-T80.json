@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "Treemap colours by Category (the step's task type)",
   "goal": "Read the treemap by kind of work at a glance",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-164-T74 on 2026-12-05 (queue 1 batch 5): the owner asked for Project, Area or Category; Category needs the category F-164-T22 shows",
     "The treemap's Colour by switch gains Category: boxes coloured by the step's category (a project, area or record box by its steps' most common category), the legend names each with its icon (F-164-T22)",
-    "Remembered on this device with the other choices; Italian and English; axe contrast; tests committed failing first"
+    "Remembered on this device with the other choices; Italian and English; axe contrast; tests committed failing first",
+    "2026-12-10 (queue 1, batch 12): implemented, tests first (treemapColourKey by category in test/workshop-layouts.test.ts; test/workshop-treemap-category.browser.mjs in Italian and English with axe). Colour by gains Category: a step takes its category's colour (the token its Summary chart tone draws, src/live-index-charts.ts stepCategoryToken), a box its steps' most common category (a tie goes to the first in the categories' order; a step with no category keeps its area colour); the legend names each category with its icon; kept on this device with the other choices. By Category the top level's project boxes take their most common category too, as this step says, where Project and Area keep the project colour there. Docs and none, night-run and hardware share a chart tone, so they share a colour, as in the Summary charts."
   ],
   "dependsOn": [
     "F-164-T22"

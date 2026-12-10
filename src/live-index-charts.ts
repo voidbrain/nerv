@@ -1,5 +1,5 @@
 import { STEP_CATEGORIES, type StepCategory, type WorkGraphNode, type WorkGraphNodeState } from './live-index.ts';
-import type { ProjectChartTone } from './workshop-cards.ts';
+import { PROJECT_COLOURS, type ProjectChartTone } from './workshop-cards.ts';
 
 /** The order states take in every chart, so colours and table rows stay stable between reads. */
 const STATES: readonly WorkGraphNodeState[] = ['available', 'blocked', 'locked', 'done'];
@@ -102,6 +102,12 @@ export const STEP_CATEGORY_TONE: Record<StepCategoryKey, ProjectChartTone> = {
   hardware: 'ok',
   none: 'info',
 };
+
+/** F-164-T80: a category's theme token: the one PROJECT_COLOURS pairs with its chart tone, so both draw one colour. */
+export function stepCategoryToken(category: StepCategoryKey): string {
+  const tone = STEP_CATEGORY_TONE[category];
+  return Object.values(PROJECT_COLOURS).find((p) => p.tone === tone)?.token ?? '--muted';
+}
 
 export const MACRO_AREA_TONE: Record<MacroAreaKey, ProjectChartTone> = {
   'ui-bricks': 'violet',

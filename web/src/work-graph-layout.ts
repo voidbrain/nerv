@@ -1,6 +1,6 @@
 // F-164-T28 (Workshop v2): the Workshop graph as the situation tree; F-164-T53: its rows packed in queue order (one
 // column on the phone), dependency lines and flow lines (queue order, next to next).
-import { isOwnersStep, type WorkGraphEdge, type WorkGraphNode } from '../../src/live-index.ts';
+import { isOwnersStep, STEP_CATEGORIES, type WorkGraphEdge, type WorkGraphNode } from '../../src/live-index.ts';
 import { stepState, toVerify } from '../../src/step-state.ts';
 
 export interface PlacedNode {
@@ -470,19 +470,30 @@ export function layoutTreemap(
 }
 
 /** F-164-T74: what the treemap's boxes are coloured by. */
-export type TreemapColour = 'project' | 'area';
+export type TreemapColour = 'project' | 'area' | 'category';
 /** F-164-T84: what sizes the treemap's boxes. */
 export type TreemapSize = 'hours' | 'steps';
 
 /**
  * F-164-T74: the key a treemap box is coloured by, a project or a first-level area; null for a project box coloured by
- * area, which holds many. `path` is the level open, as layoutTreemap takes it.
+ * area, which holds many. `path` is the level open, as layoutTreemap takes it. F-164-T80: by category, a step's
+ * category, and a box's the most common among its `nodes` (a tie goes to the first in the categories' order).
  */
 export function treemapColourKey(
   by: TreemapColour,
   box: Pick<LayoutHead, 'kind' | 'key'> | WorkGraphNode,
   path: readonly string[],
+  nodes: readonly WorkGraphNode[] = [],
 ): string | null {
+  if (by === 'category') {
+    if ('id' in box) return box.category ?? null;
+    const level = TREEMAP_LEVELS.find((l) => l.kind === box.kind)!;
+    const count = new Map<string, number>();
+    for (const n of nodes)
+      if (n.category && level.key(n) === box.key) count.set(n.category, (count.get(n.category) ?? 0) + 1);
+    const most = Math.max(0, ...count.values());
+    return STEP_CATEGORIES.find((c) => most > 0 && count.get(c) === most) ?? null;
+  }
   const repoOf = (key: string) => key.split(':')[0]!;
   if ('id' in box) return by === 'project' ? box.repo : box.area;
   if (by === 'project') return repoOf(box.key);

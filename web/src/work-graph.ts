@@ -87,7 +87,7 @@ import {
   startsAfter,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { stepCategoryWords } from '../../src/live-index-charts.ts';
+import { stepCategoryToken, stepCategoryWords } from '../../src/live-index-charts.ts';
 import { OWNER_CATEGORIES, STEP_CATEGORIES, type StepCategory } from '../../src/live-index.ts';
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import {
@@ -158,7 +158,7 @@ function readLayoutChoice(): LayoutChoice {
       kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
       rows: v?.rows === 'project' ? 'project' : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
-      colour: v?.colour === 'project' ? 'project' : fallback.colour,
+      colour: v?.colour === 'project' || v?.colour === 'category' ? v.colour : fallback.colour,
       size: v?.size === 'steps' ? 'steps' : fallback.size,
     };
   } catch {
@@ -772,6 +772,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 <select class="wg-btn" data-testid="wg-tm-colour" [value]="layoutChoice().colour" (change)="onTreemapColour($event)">
                   <option value="project">{{ t().wgByProject }}</option>
                   <option value="area">{{ t().wgByArea }}</option>
+                  <option value="category">{{ t().wgByCategory }}</option>
                 </select>
               </label>
               <label class="wg-bar-label">
@@ -784,7 +785,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
               @if (treemapLegend().length) {
                 <ul class="wg-tm-legend" data-testid="wg-tm-legend" [attr.aria-label]="t().wgTmLegend">
                   @for (l of treemapLegend(); track l.key) {
-                    <li><span class="wg-tm-swatch" aria-hidden="true" [style.background]="l.colour"></span>{{ l.name }}</li>
+                    <li>
+                      <span class="wg-tm-swatch" aria-hidden="true" [style.background]="l.colour"></span>
+                      @if (l.icon) {
+                        <bx-icon class="wg-cat" [name]="l.icon" [label]="l.name" />
+                      }
+                      {{ l.name }}
+                    </li>
                   }
                 </ul>
               }
@@ -4292,7 +4299,7 @@ export class WorkGraphView {
 
   protected onTreemapColour(ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
-    if (value === 'project' || value === 'area') this.setLayout({ colour: value });
+    if (value === 'project' || value === 'area' || value === 'category') this.setLayout({ colour: value });
   }
 
   /**
@@ -4304,17 +4311,23 @@ export class WorkGraphView {
     return c && this.treemapToken(c.by, c.key);
   }
 
-  private treemapColourOf(box: LayoutHead | WorkGraphNode): { by: 'project' | 'area'; key: string } | null {
-    if (!('id' in box) && box.kind === 'project') return { by: 'project', key: box.key };
+  private treemapColourOf(box: LayoutHead | WorkGraphNode): { by: TreemapColour; key: string } | null {
     const by = this.layoutChoice().colour;
-    const key = treemapColourKey(by, box, this.treemapPath());
+    // F-164-T80: by Category a project box takes its steps' most common category too.
+    if (!('id' in box) && box.kind === 'project' && by !== 'category') return { by: 'project', key: box.key };
+    const key = treemapColourKey(by, box, this.treemapPath(), this.shown().visible);
     return key === null ? null : { by, key };
   }
 
   private readonly projectColours = computed(() => projectTokens(this.graph().repos));
 
-  private treemapToken(by: 'project' | 'area', key: string): string | null {
-    const token = by === 'area' ? this.areaColours().get(key) : this.projectColours().get(key);
+  private treemapToken(by: TreemapColour, key: string): string | null {
+    const token =
+      by === 'category'
+        ? stepCategoryToken(key as StepCategory)
+        : by === 'area'
+          ? this.areaColours().get(key)
+          : this.projectColours().get(key);
     return token ? `var(${token})` : null;
   }
 
@@ -4322,7 +4335,7 @@ export class WorkGraphView {
   protected readonly treemapLegend = computed(() => {
     if (this.layoutChoice().kind !== 'treemap') return [];
     const l = this.layout();
-    const seen = new Map<string, { by: 'project' | 'area'; key: string }>();
+    const seen = new Map<string, { by: TreemapColour; key: string }>();
     for (const box of [...l.heads, ...l.nodes.map((p) => p.node)]) {
       const c = this.treemapColourOf(box);
       if (c) seen.set(`${c.by}:${c.key}`, c);
@@ -4331,8 +4344,9 @@ export class WorkGraphView {
       const colour = this.treemapToken(c.by, c.key);
       if (!colour) return [];
       const head = { kind: 'project' as const, key: c.key, x: 0, y: 0, width: 0, height: 0 };
+      if (c.by === 'category') return [{ key: id, colour, name: this.catWords()[c.key as StepCategory], icon: c.key }];
       const name = c.by === 'area' ? c.key : [this.headMark(head), this.headText(head)].filter(Boolean).join(' ');
-      return [{ key: id, colour, name }];
+      return [{ key: id, colour, name, icon: '' }];
     });
   });
 
