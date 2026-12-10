@@ -115,8 +115,9 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
       await evaluate(`${todoTab}.click()`);
       await until(`!!document.querySelector('[data-testid="wg-turn-now"]')`, 10000);
       const head = (id) => `document.querySelector('[data-testid="${id}"]').textContent.replace(/\\s+/g, ' ').trim()`;
-      // F-164-T97: Now is a disclosure open by default, foldable and remembered on the device.
-      assert.match(await evaluate(head('wg-turn-now')), /^Now \(2\)/);
+      // F-164-T97: the group is a disclosure open by default, foldable and remembered on the device;
+      // B-296-T03 renamed it from Now to Ready for you (owner 2026-12-09), so it is not a third "Now".
+      assert.match(await evaluate(head('wg-turn-now')), /^Ready for you \(2\)/);
       assert.equal(await evaluate(`document.querySelector('[data-testid="wg-turn-now"] details').open`), true);
       // Most urgent first: the critical path, then the least slack.
       const now = await evaluate(

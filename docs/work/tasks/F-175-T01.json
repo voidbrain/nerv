@@ -44,7 +44,7 @@
   "effort": {
     "size": "small",
     "estimate": "4 h agent",
-    "basis": "Rough 2026-12-03 at agent speed. Not a measurement. 2026-12-10: superseded by clay:F-002-T01; no actual: nothing was done here.",
+    "basis": "Rough 2026-12-03 at agent speed. Not a measurement. 2026-12-10: superseded by clay:F-002-T01; no actual: nothing was done here. (main's calibration of 2026-12-10 had re-estimated it to 2.75 h; moot now.)",
     "reviewed": "2026-12-10",
     "agentHours": 0,
     "baselineAgentHours": 4,
@@ -58,6 +58,10 @@
     {
       "pr": 993,
       "note": "Plan"
+    },
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
     },
     {
       "pr": 1457,

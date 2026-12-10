@@ -39,13 +39,13 @@
     "A material scope or effort increase goes to the owner"
   ],
   "effort": {
-    "size": "small",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed, on top of F-164-T12's queues and drafts. Not a measurement.",
-    "reviewed": "2026-12-08",
-    "agentHours": 3,
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-05 at agent speed, on top of F-164-T12's queues and drafts. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 3
+    "estimateAgentHours": 2
   },
   "areas": [
     "workshop-and-planning"
@@ -57,6 +57,10 @@
     },
     {
       "pr": 1269
+    },
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
     }
   ]
 }

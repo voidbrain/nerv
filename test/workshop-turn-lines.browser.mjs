@@ -19,8 +19,8 @@ const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { graph: 'Graph', tab: 'Your turn' }],
-  ['it', { graph: 'Grafo', tab: 'Il tuo turno' }],
+  ['en', { graph: 'Graph', tab: 'Your turn', now: 'Ready for you (' }],
+  ['it', { graph: 'Grafo', tab: 'Il tuo turno', now: 'Pronto per te (' }],
 ])) {
   test(`Your turn: Waiting drawn with its dependency lines (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-turn-lines-web-'));
@@ -108,6 +108,29 @@ for (const [language, words] of /** @type {const} */ ([
           /Alpha F-001-T04 .*Paint the hall/,
         );
         assert.equal(await evaluate(`${g}.querySelectorAll('.bx-wg-check, .bx-wg-more').length`), 0);
+        // B-296-T01: as the Steps tab's cards, the area's colour on the card's leading edge (the Blocked row of the
+        // same area shows the same colour) and the area named on its last line.
+        const edge = (sel) =>
+          `(() => { const s = getComputedStyle(${sel}); return [s.borderInlineStartWidth, s.borderInlineStartColor]; })()`;
+        await evaluate(`document.querySelector('[data-testid="wg-turn-blocked"] summary').click()`);
+        const rowEdge = await evaluate(
+          edge(`document.querySelector('[data-testid="wg-turn-blocked"] [data-testid="wg-list-row"]')`),
+        );
+        assert.deepEqual(await evaluate(edge(`${g}.querySelector('[data-node-id="alpha:F-001-T04"] .wg-tc')`)), [
+          '4px',
+          rowEdge[1],
+        ]);
+        assert.match(
+          await evaluate(`${g}.querySelector('[data-node-id="alpha:F-001-T04"] .wg-tc-muted').textContent`),
+          /core/,
+        );
+        await evaluate(`document.querySelector('[data-testid="wg-turn-blocked"] summary').click()`);
+        // B-296-T03: the group the owner can act on now is "Ready for you", not a third "Now".
+        assert.ok(
+          (
+            await evaluate(`document.querySelector('[data-testid="wg-turn-now"] summary').textContent.trim()`)
+          ).startsWith(words.now),
+        );
         assert.equal(
           await evaluate(`${g}.querySelector('[data-testid="bx-wg-view-draw"]').textContent.trim()`),
           words.graph,

@@ -33,14 +33,14 @@
     "Any cloud model or login is the owner's decision"
   ],
   "effort": {
-    "size": "small",
-    "estimate": "2.5 h agent",
-    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 2.5,
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2,
     "days": 1,
     "baselineAgentHours": 2.5,
-    "estimateAgentHours": 2.5
+    "estimateAgentHours": 2
   },
   "prs": [
     {
@@ -53,6 +53,10 @@
     {
       "pr": 1002,
       "note": "owner check became agent work"
+    },
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
     }
   ],
   "areas": [
