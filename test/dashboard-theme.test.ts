@@ -36,3 +36,33 @@ test('F-130-T01: plain is the default and EVA optional; a stored choice is check
   assert.equal(tokens['--bg'], '#0b0c10');
   assert.ok(Object.keys(tokens).every((k) => k.startsWith('--')));
 });
+
+/** True when a token is a grey: every hex or rgba colour in it has equal red, green and blue. */
+function grey(value: string): boolean {
+  if (value === 'transparent') return true;
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
+  if (hex) {
+    const h = hex[1]!.length === 3 ? [...hex[1]!].map((d) => d + d).join('') : hex[1]!;
+    return h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6);
+  }
+  const rgba = /^rgba\((\d+),(\d+),(\d+),[.\d]+\)$/.exec(value);
+  return !!rgba && rgba[1] === rgba[2] && rgba[2] === rgba[3];
+}
+
+test('F-194-T01: Mono is a colour beside the accents; every token is a grey in Simple and EVA, dark and light', () => {
+  assert.ok(Object.hasOwn(ACCENTS, 'mono'));
+  assert.deepEqual(themeChoice({ theme: 'eva', mode: 'dark', accent: 'mono' }), {
+    theme: 'eva',
+    mode: 'dark',
+    accent: 'mono',
+  });
+  for (const theme of ['simple', 'eva'] as const)
+    for (const mode of ['dark', 'light'] as const) {
+      const tokens = tokenStyle({ theme, mode, accent: 'mono' });
+      const coloured = Object.entries(tokens).filter(([, v]) => !grey(v));
+      assert.deepEqual(coloured, [], `${theme}·${mode}·mono has only greys`);
+      for (const k of ['--bx-ok', '--bx-warn', '--bx-danger', '--bx-info', '--bx-accent', '--bx-series-blue'])
+        assert.ok(tokens[k], `${theme}·${mode}·mono sets ${k} for the Bricks components`);
+    }
+  assert.equal(tokenStyle(DEFAULT_THEME)['--bx-ok'], undefined, 'the other colours leave the Bricks tokens alone');
+});

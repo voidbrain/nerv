@@ -57,6 +57,7 @@ const ACCENT_KEY = {
   green: 'accentGreen',
   violet: 'accentViolet',
   ochre: 'accentOchre',
+  mono: 'accentMono',
 } as const;
 
 /**
@@ -102,6 +103,7 @@ const ACCENT_KEY = {
     '[class.ws]': 'workshop',
     '[style]': 'theme.tokens()',
     '[attr.data-theme]': 'theme.choice().theme',
+    '[attr.data-accent]': 'theme.choice().accent',
   },
   template: `
     <header class="dash-head">

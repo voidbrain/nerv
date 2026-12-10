@@ -1,12 +1,12 @@
 /**
  * F-130-T01: the dashboard's theme tokens for the workspace, framework-free. A port of palette() in
  * web/public/dashboard/dashboard.js (F-047): Theme (eva | simple) × Mode (dark | light) × Accent, every text colour
- * at WCAG AA. test/dashboard-theme.test.ts keeps the two equal for all 20 combinations until F-130-T13 retires the old
+ * at WCAG AA. test/dashboard-theme.test.ts keeps the two equal for all 24 combinations until F-130-T13 retires the old
  * page. The workspace default is plain (simple · dark); EVA is the optional theme (owner decision 2026-11-25).
  */
 export type Theme = 'simple' | 'eva';
 export type Mode = 'dark' | 'light';
-export type Accent = 'orange' | 'blue' | 'green' | 'violet' | 'ochre';
+export type Accent = 'orange' | 'blue' | 'green' | 'violet' | 'ochre' | 'mono';
 export interface ThemeChoice {
   theme: Theme;
   mode: Mode;
@@ -19,6 +19,72 @@ export const ACCENTS: Record<Accent, { base: string; tint: string; soft: string;
   green: { base: '#22c55e', tint: '#8ef0b0', soft: '#74a888', deep: '#166534' },
   violet: { base: '#a855f7', tint: '#d5b0ff', soft: '#9d88bf', deep: '#7e3fc4' },
   ochre: { base: '#d4a017', tint: '#f0cf7a', soft: '#a8925f', deep: '#7a5d00' },
+  mono: { base: '#e5e5e5', tint: '#f5f5f5', soft: '#a3a3a3', deep: '#404040' },
+};
+
+/**
+ * F-194-T01: Mono, a colour beside the accents (owner 2026-12-09): black, white and greys only, in Simple and EVA, so
+ * Simple Mono keeps its rounded corners and EVA Mono its square ones. The greys are Bricks' mono (🧱 bricks:F-038-T01,
+ * styles/themes/accents.css); every token that held a hue (status, chart series, the EVA cages, the mark) becomes a
+ * grey, so a status reads by its icon or word. Surfaces and Simple's tinted text turn to neutral greys too.
+ */
+const MONO = {
+  dark: {
+    status: {
+      ok: '#e5e5e5',
+      warn: '#bdbdbd',
+      danger: '#ffffff',
+      info: '#9e9e9e',
+      green: '#f5f5f5',
+      orange: '#c7c7c7',
+      blue: '#9e9e9e',
+    },
+    base: {
+      'on-danger': '#000',
+      kanji: '#ffffff',
+      eva00: '#d4d4d4',
+      eva01: '#b0b0b0',
+      eva02: '#f5f5f5',
+      eva03: '#8a8a8a',
+    },
+    surface: { bg: '#0a0a0a', panel: '#141414', panel2: '#0f0f0f', land: '#161616', sea: '#0a0a0a' },
+    simple: {
+      border: '#3a3a3a',
+      text: '#ededed',
+      muted: '#a3a3a3',
+      'hdr-fg': '#a3a3a3',
+      title: '#ededed',
+      topo: '#333333',
+    },
+  },
+  light: {
+    status: {
+      ok: '#262626',
+      warn: '#525252',
+      danger: '#000000',
+      info: '#6b6b6b',
+      green: '#000000',
+      orange: '#333333',
+      blue: '#525252',
+    },
+    base: {
+      'on-danger': '#fff',
+      kanji: '#000000',
+      eva00: '#262626',
+      eva01: '#404040',
+      eva02: '#000000',
+      eva03: '#5f5f5f',
+    },
+    surface: { bg: '#f5f5f5', panel: '#ffffff', panel2: '#fafafa', land: '#e8e8e8', sea: '#f5f5f5' },
+    simple: {
+      border: '#d4d4d4',
+      text: '#171717',
+      muted: '#525252',
+      'hdr-fg': '#525252',
+      title: '#171717',
+      topo: '#c4c4c4',
+    },
+  },
 };
 
 export const DEFAULT_THEME: ThemeChoice = { theme: 'simple', mode: 'dark', accent: 'orange' };
@@ -61,6 +127,16 @@ function mix(hex: string, to: string, t: number): string {
 export function palette({ theme, mode, accent }: ThemeChoice): Record<string, string> {
   const a = ACCENTS[accent] ?? ACCENTS.orange,
     eva = theme !== 'simple',
+    dark = mode !== 'light';
+  if (accent === 'mono') {
+    const m = dark ? MONO.dark : MONO.light;
+    return Object.assign(hued(theme, mode, a), m.surface, eva ? {} : m.simple, m.status, m.base);
+  }
+  return hued(theme, mode, a);
+}
+
+function hued(theme: Theme, mode: Mode, a: (typeof ACCENTS)[Accent]): Record<string, string> {
+  const eva = theme !== 'simple',
     dark = mode !== 'light';
   const status = dark
     ? {
@@ -186,5 +262,22 @@ export function palette({ theme, mode, accent }: ThemeChoice): Record<string, st
 
 /** The tokens keyed by custom property (`--bg`), for a host `[style]` binding (set through CSSOM, CSP-safe). */
 export function tokenStyle(choice: ThemeChoice): Record<string, string> {
-  return Object.fromEntries(Object.entries(palette(choice)).map(([k, v]) => ['--' + k, v]));
+  const p = palette(choice);
+  const tokens = Object.fromEntries(Object.entries(p).map(([k, v]) => ['--' + k, v]));
+  if (choice.accent !== 'mono') return tokens;
+  // F-194-T01: a Bricks component that reads its own colour tokens, not NERV's, turns grey under Mono too.
+  return Object.assign(tokens, {
+    '--bx-accent': p.accent!,
+    '--bx-focus': p.accent!,
+    '--bx-on-accent': p['brand-fg']!,
+    '--bx-ok': p.ok!,
+    '--bx-warn': p.warn!,
+    '--bx-danger': p.danger!,
+    '--bx-info': p.info!,
+    '--bx-on-status': p['on-danger']!,
+    '--bx-series-green': p.green!,
+    '--bx-series-orange': p.orange!,
+    '--bx-series-blue': p.blue!,
+    '--bx-series-violet': p.eva01!,
+  });
 }
