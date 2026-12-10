@@ -14,7 +14,7 @@ import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
-import { BxStat } from '@voidbrain/bricks/components';
+import { BxSpinner, BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
@@ -67,6 +67,7 @@ const ACCENT_KEY = {
 @Component({
   selector: 'nerv-dashboard',
   imports: [
+    BxSpinner,
     RouterLink,
     SignIn,
     Panel,
@@ -113,6 +114,9 @@ const ACCENT_KEY = {
             <span data-testid="ws-age">{{
               status.age() === null ? t().liNoSnapshot : t().wsAge + ': ' + status.age() + ' ' + t().liMinutes
             }}</span>
+            @if (status.refreshing()) {
+              <bx-spinner class="ws-spinner" [label]="t().wsRefreshing" />
+            }
             ·
             <a [href]="screen" target="_blank" rel="noopener" data-testid="ws-screen" [title]="t().liScreen">{{
               t().wsScreen

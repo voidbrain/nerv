@@ -863,7 +863,8 @@ test(
         await choose(evaluate, SELECT.lang, 'en');
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
 
-        // Offline state: stop index, refresh -> reports offline honestly, never empty work.
+        // Offline state: stop index, refresh -> reports it honestly, never empty work. F-196-T02 (deliberate): the graph
+        // stays from the last good index and one line says why, where the status said the index was not running.
         await page('Emulation.setDeviceMetricsOverride', {
           width: 1200,
           height: 900,
@@ -873,9 +874,10 @@ test(
         await closeIndex();
         await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
         await until(
-          `(document.querySelector('[data-testid="wg-status"]')?.innerText || '').includes('not running')`,
+          `(document.querySelector('[data-testid="li-stale"]')?.innerText || '').includes('cannot be reached')`,
           30000,
         );
+        assert.ok(await evaluate(`!!document.querySelector('nerv-work-graph [data-node-id]')`), 'the graph stays');
         assert.deepEqual(errors, []);
       });
     } finally {

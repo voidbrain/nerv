@@ -27,11 +27,11 @@ import { Language } from './language.ts';
         (send)="save.emit($event)"
       />
       @if (count()) {
-        <button type="button" class="remove" data-testid="wg-notes-commit" (click)="commit.emit()">
+        <button type="button" class="remove" data-testid="wg-notes-commit" [disabled]="!!waits()" (click)="commit.emit()">
           {{ t().wgNotesCommit.replace('{n}', '' + count()) }}
         </button>
       }
-      <p class="state" role="status" aria-live="polite" data-testid="wg-notes-state">{{ commitState() }}</p>
+      <p class="state" role="status" aria-live="polite" data-testid="wg-notes-state">{{ waits() || commitState() }}</p>
     </section>
   `,
   styles: `
@@ -80,6 +80,8 @@ export class StepNote {
   /** F-169-T04: how many notes NERV holds, the sending's state in words, and the request to send them. */
   readonly count = input(0);
   readonly commitState = input('');
+  /** F-196-T02: why the notes PR waits (the index shown is stale), else empty. */
+  readonly waits = input('');
   readonly commit = output<void>();
   protected readonly t = inject(Language).t;
 }

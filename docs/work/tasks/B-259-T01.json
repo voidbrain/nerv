@@ -25,7 +25,8 @@
   "acceptance": [
     "A test that fails first: the read of the file the overrun test writes is made while the write is in progress (or the timing is forced), and the test fails with \"Unexpected end of JSON input\"",
     "Each Gauntlet test reads and writes in a folder of its own, or writes atomically (temporary file and rename), so an overrun test never leaves another a half-written file",
-    "B-165 passes in npm test with other jobs running on the machine"
+    "B-165 passes in npm test with other jobs running on the machine",
+    "2026-12-10, kept implemented (𖣂 NERV:F-195-T04): #1324 merged with every check green; B-280 (open) records the B-165 Gauntlet ledger test failing once under load on the night of 2026-12-09, after #1324 merged, and this record's Check asks B-165 to pass under load; the check moves to B-259-T02"
   ],
   "dependsOn": [],
   "resources": [

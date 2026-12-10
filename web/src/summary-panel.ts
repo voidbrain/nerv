@@ -5,6 +5,7 @@ import {
   BxDraftBar,
   BxInput,
   BxSelect,
+  BxSkeleton,
   BxStackedBarChart,
   BxSunburstChart,
   type DonutChartSlice,
@@ -25,6 +26,7 @@ import {
   hoursLeftTree,
   MACRO_AREA_TONE,
   STEP_CATEGORY_TONE,
+  stepCategoryWords,
   summaryCharts,
   type ChartBreakdown,
   type ChartMetric,
@@ -59,6 +61,7 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
+import { WorkshopStatus } from './workshop-status.ts';
 import { areaForecast, forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
 import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
@@ -86,7 +89,17 @@ export const underDialog = (html: string): string =>
 
 @Component({
   selector: 'nerv-summary-panel',
-  imports: [BxDataTable, BxDialog, BxDraftBar, BxInput, BxSelect, BxDonutChart, BxStackedBarChart, BxSunburstChart],
+  imports: [
+    BxDataTable,
+    BxDialog,
+    BxDraftBar,
+    BxInput,
+    BxSelect,
+    BxSkeleton,
+    BxDonutChart,
+    BxStackedBarChart,
+    BxSunburstChart,
+  ],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       @if (chain(); as c) {
@@ -124,7 +137,7 @@ export const underDialog = (html: string): string =>
       }
       @switch (view()?.state) {
         @case (undefined) {
-          <p class="meta">{{ t().wgLoading }}</p>
+          <bx-skeleton [label]="t().wgLoading" shape="row" [count]="3" />
         }
         @case ('not-set-up') {
           <p class="meta">{{ t().liNotSetUp }}</p>
@@ -312,7 +325,7 @@ export const underDialog = (html: string): string =>
               <h3>{{ t().liChartPrs }}</h3>
               @switch (merged()?.state) {
                 @case (undefined) {
-                  <p class="meta">{{ t().wgLoading }}</p>
+                  <bx-skeleton [label]="t().wgLoading" shape="card" [count]="1" />
                 }
                 @case ('not-set-up') {
                   <p class="meta">{{ t().liNotSetUp }}</p>
@@ -425,6 +438,7 @@ export const underDialog = (html: string): string =>
                                 <button
                                   type="button"
                                   class="open"
+                                  data-testid="li-summary-finding-accept"
                                   [attr.aria-pressed]="draftOf(f.key)?.decision === 'accepted'"
                                   (click)="choose(r.repo, v.kind, f, 'accepted')"
                                 >
@@ -433,6 +447,7 @@ export const underDialog = (html: string): string =>
                                 <button
                                   type="button"
                                   class="open"
+                                  data-testid="li-summary-finding-decline"
                                   [attr.aria-pressed]="draftOf(f.key)?.decision === 'declined'"
                                   (click)="choose(r.repo, v.kind, f, 'declined')"
                                 >
@@ -500,7 +515,8 @@ export const underDialog = (html: string): string =>
               [savingText]="t().liNewRecordSending"
               [waitingText]="t().liNewRecordWaiting"
               [errorText]="sendState().get(r.repo)?.text ?? ''"
-              [commitDisabled]="overLimit(r.repo)"
+              [commitDisabled]="overLimit(r.repo) || !!prWaits()"
+              [draftText]="prWaits()"
               commitTestId="li-summary-send-decisions"
               (commit)="sendDecisions(r.repo)"
               (dropDraft)="clearDrafts(r.repo)"
@@ -600,7 +616,7 @@ export const underDialog = (html: string): string =>
         <p class="meta">{{ t().smGapsNote }}</p>
         @switch (gaps()?.state) {
           @case (undefined) {
-            <p class="meta">{{ t().wgLoading }}</p>
+            <bx-skeleton [label]="t().wgLoading" shape="lines" [count]="3" />
           }
           @case ('not-set-up') {
             <p class="meta">{{ t().liNotSetUp }}</p>
@@ -624,6 +640,9 @@ export const underDialog = (html: string): string =>
                 [value]="gapFilter()"
                 (valueChange)="gapFilter.set($event)"
               />
+              @if (prWaits()) {
+                <p class="meta" data-testid="li-gap-waits">{{ prWaits() }}</p>
+              }
               <bx-data-table
                 data-testid="li-gap-table"
                 [label]="t().smGapTable"
@@ -801,6 +820,11 @@ export const underDialog = (html: string): string =>
       --bx-text-muted: var(--muted);
       --bx-accent: var(--accent);
       --bx-surface-sunken: var(--bg);
+      /* The action buttons on the theme's raised surface, text and border, never Bricks' light defaults. */
+      --bx-surface-raised: var(--panel2);
+      --bx-text: var(--text);
+      --bx-border: var(--border);
+      --bx-on-accent: var(--brand-fg);
       --bx-data-table-padding: 4px 8px;
     }
     .summary > p {
@@ -1005,9 +1029,19 @@ export const underDialog = (html: string): string =>
       color: var(--text);
       white-space: pre-wrap;
     }
-    /* The project column stays on one line; the other columns wrap. */
-    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:first-child {
+    /* The project and Fix-in columns and each action's label stay on one line; the actions wrap as whole
+       buttons; Missing is the row's title, Evidence its muted body. */
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:first-child,
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(4),
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(5) .action {
       white-space: nowrap;
+    }
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(2) {
+      font-weight: 600;
+      color: var(--text);
+    }
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(3) {
+      color: var(--muted);
     }
     .gap-panel {
       display: grid;
@@ -1152,17 +1186,7 @@ export class SummaryPanel {
       done: 'ok',
     };
     const stateWords = stepStateWords(t);
-    const catWord: Record<StepCategoryKey, string> = {
-      code: t.liChartCatCode,
-      docs: t.liChartCatDocs,
-      research: t.liChartCatResearch,
-      evaluation: t.liChartCatEvaluation,
-      'owner-check': t.liChartCatOwnerCheck,
-      'night-run': t.liChartCatNightRun,
-      purchase: t.liChartCatPurchase,
-      hardware: t.liChartCatHardware,
-      none: t.liChartCatNone,
-    };
+    const catWord = stepCategoryWords(t);
     const macroWord: Record<MacroAreaKey, string> = {
       'ui-bricks': t.liChartMacroUi,
       'ops-security': t.liChartMacroOps,
@@ -1261,6 +1285,9 @@ export class SummaryPanel {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   private readonly session = inject(Session);
+  private readonly indexStatus = inject(WorkshopStatus);
+  /** F-196-T02: Accept on a proposal and Send for accepted findings open a PR, so they wait while the index is stale. */
+  protected readonly prWaits = computed(() => (this.indexStatus.stale() ? this.t().liStaleWaits : ''));
   /** F-166-T15: a date as NERV writes it, with how far it is when asked. */
   protected day(value: string, relative = false): FormattedDate {
     return formatDate(value, this.language.lang(), { relative });
@@ -1432,6 +1459,7 @@ export class SummaryPanel {
 
   /** Send (src/finding-send.ts): what it sent or saved leaves the choices; a failure keeps them and says why. */
   protected async sendDecisions(repo: string): Promise<void> {
+    if (this.prWaits()) return;
     const t = this.t();
     this.sending.update((s) => new Set(s).add(repo));
     const out = await sendFindingDecisions(repo, draftsOf(this.findingDrafts(), repo), (path, init) =>
@@ -1667,7 +1695,6 @@ export class SummaryPanel {
           missingParts: gapRecordParts(missing, proj.id),
           evidenceParts: gapRecordParts(g.evidence, proj.id),
           recordRef,
-          url: this.nodes().find((n) => n.id === g.where)?.source.url ?? null,
           ownerName: named(g.owner),
         };
       });
@@ -1701,7 +1728,7 @@ export class SummaryPanel {
       const said = this.gapSaid().get(g.key);
       const actions = [
         ...(g.recordRef ? [{ id: 'explain', label: t.wgExplain }] : []),
-        ...(g.owner && g.missing ? [{ id: 'accept', label: t.smAccept }] : []),
+        ...(g.owner && g.missing && !this.prWaits() ? [{ id: 'accept', label: t.smAccept }] : []),
         { id: 'decline', label: t.smDecline },
       ];
       return {
@@ -1710,7 +1737,8 @@ export class SummaryPanel {
         cells: {
           project: `${g.projectEmoji ? g.projectEmoji + ' ' : ''}${g.projectName}`,
           missing: `${g.kind} · ${g.missing}`,
-          evidence: g.url ? { kind: 'link', label: g.evidence, href: g.url, external: true } : g.evidence,
+          // B-292-T02: the evidence is plain text; its record and step IDs are links in the row's panel.
+          evidence: g.evidence,
           fix: g.ownerName ?? '–',
           decision: g.pr
             ? { kind: 'link', label: this.prLabel(g.pr), href: g.pr, external: true }
@@ -1812,7 +1840,7 @@ export class SummaryPanel {
   /** Accept: the missing record as a PR in the owning project, behind the approval card (the New record flow). */
   protected async accept(g: { key: string; owner: string | null; missing: string; evidence: string }): Promise<void> {
     const t = this.t();
-    if (!g.owner) return;
+    if (!g.owner || this.prWaits()) return;
     const request = { repo: g.owner, title: g.missing };
     this.say(g.key, t.liNewRecordSending);
     try {

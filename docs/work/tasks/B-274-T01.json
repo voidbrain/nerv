@@ -4,9 +4,10 @@
   "parent": "B-274",
   "title": "The pilot proposal runs with no arguments and the owner check names it",
   "goal": "The pilot proposal runs with no arguments and the owner check names it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-274-T01: a failing test first: nerv models pilot-choice with no arguments prints the proposal for every pilot, each from its own Gauntlet pack (the map lives in NERV with the pilots, not on the command line); F-155-T05's copy-paste names that command with its expected output; the table reads in plain words (pilot, what it does, the chosen model, pass rate, date)"
+    "B-274-T01: a failing test first: nerv models pilot-choice with no arguments prints the proposal for every pilot, each from its own Gauntlet pack (the map lives in NERV with the pilots, not on the command line); F-155-T05's copy-paste names that command with its expected output; the table reads in plain words (pilot, what it does, the chosen model, pass rate, date)",
+    "2026-12-10 (Queue C batch 1): implemented, tests first (test/pilot-choice-cli.test.ts through the CLI, test/pilots.test.ts). Assumption, cheap to undo: 'the map lives in NERV with the pilots' read as an optional `pack` on each pilot of the roster (`nerv pilots add|set ID --pack PACK`), local only like pinned and retired: never offered to a peer base, so the Kaji pilot offer is unchanged. `nerv models pilot-choice` with no arguments prints a header in plain words (Pilot, What it does, Pack, Chosen model, Pass rate, Date, Why) and one row per active pilot in roster order; a pilot with no pack says the command that gives it one; map= still works. F-155-T05's copy-paste updated."
   ],
   "dependsOn": [],
   "resources": [
@@ -33,6 +34,10 @@
   "prs": [
     {
       "pr": 1285
+    },
+    {
+      "pr": 1449,
+      "note": "Queue C batch 1"
     }
   ],
   "areas": [

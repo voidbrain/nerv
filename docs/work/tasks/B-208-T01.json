@@ -4,13 +4,14 @@
   "parent": "B-208",
   "title": "Show a card's place in the picked area without pushing its hours out",
   "goal": "A card in the picked area keeps every part inside its border",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: with an area picked, a card's top line fits its border at the card's width (the \"#1 in this area\" text pushed the hours out)",
     "The place reads \"1/13\" (position and count in the area), its full words for screen readers and in the title; Italian and English; axe clean",
     "Owner 2026-12-04 found the same top line overflow with a long project name: with no icon served, a name like \"Alpha Works\" pushes \"now\" under the hours (axe: partially obscured); the name truncates with its full text on hover, or the icon stands alone (B-212)",
     "Owner 2026-12-04 (B-213): the project icon moves into the card's coloured zone, so the title line no longer holds the project name, which leaves room for the ID, hours and start",
-    "2026-12-09, implemented (Queue A, batch 4): tests first (test/work-graph.browser.mjs: with an area picked the place reads \"1/2\", \"#1 of 2 in this area\" as its title and screen-reader text, and the top line's hours end inside the card; test/workshop-areas.test.ts: areaPositions also gives each area's count, a deliberate change for this record). The fix: areaPositions returns {n, of}; the card shows n/of with the full words in a title and wg-sr; wgAreaPos reads \"#{n} of {of} in this area\" and \"n. {n} di {of} nell’area\". The long project name overflow belongs to B-212 and B-213. Visual check on /full stays To verify"
+    "2026-12-09, implemented (Queue A, batch 4): tests first (test/work-graph.browser.mjs: with an area picked the place reads \"1/2\", \"#1 of 2 in this area\" as its title and screen-reader text, and the top line's hours end inside the card; test/workshop-areas.test.ts: areaPositions also gives each area's count, a deliberate change for this record). The fix: areaPositions returns {n, of}; the card shows n/of with the full words in a title and wg-sr; wgAreaPos reads \"#{n} of {of} in this area\" and \"n. {n} di {of} nell’area\". The long project name overflow belongs to B-212 and B-213. Visual check on /full stays To verify",
+    "2026-12-10, closed (𖣂 NERV:F-195-T02): #1345 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; the look after the update is B-208-T02"
   ],
   "resources": [
     "web/src/**",
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
