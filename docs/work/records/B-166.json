@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-166",
+  "kind": "bug",
+  "title": "The worktree:link script makes the node_modules symlink the install rules forbid",
+  "priority": "P3",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}

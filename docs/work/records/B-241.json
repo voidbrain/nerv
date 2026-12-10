@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-241",
+  "kind": "bug",
+  "title": "Workshop filters show only their value, so \"All, All, All\" does not say which filter is which",
+  "priority": "P2",
+  "opened": "2026-12-06",
+  "reviewed": "2026-12-06"
+}

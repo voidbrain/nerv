@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-200",
+  "kind": "feature",
+  "title": "A project's backlog in NERV: its records by priority, each with its steps and progress",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

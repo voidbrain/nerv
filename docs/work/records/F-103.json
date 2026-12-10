@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-103",
+  "kind": "feature",
+  "title": "Service health and link load between bases, measured",
+  "priority": "P2",
+  "opened": "2026-11-15",
+  "reviewed": "2026-11-21"
+}

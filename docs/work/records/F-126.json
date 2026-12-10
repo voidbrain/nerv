@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-126",
+  "kind": "feature",
+  "title": "Evaluate gemma4:26b as the local chat model instead of gemma4:12b",
+  "priority": "P3",
+  "opened": "2026-11-25",
+  "reviewed": "2026-12-02"
+}
