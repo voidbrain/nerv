@@ -371,7 +371,7 @@ export const underDialog = (html: string): string =>
                     }
                   }
                   @if (findingsOf(v); as list) {
-                    <!-- F-166-T18: what is left to decide of this run's findings; ✓ when every one is decided. -->
+                    <!-- What is left to decide of this run's findings; ✓ when every one is decided. -->
                     <span class="mark" data-testid="li-summary-mark" [class.flag]="!!undecided(list)">{{
                       undecided(list) ? t().smFindingsLeft.replace('{n}', '' + undecided(list)) : t().smAllDecided
                     }}</span>
@@ -480,7 +480,7 @@ export const underDialog = (html: string): string =>
                 </li>
               }
             </ul>
-            <!-- F-166-T18: one Send for every decision made in this panel: one PR, one approval card. -->
+            <!-- One Send for every decision made in this panel: one PR, one approval card. -->
             <bx-draft-bar
               [compact]="true"
               [hasDraft]="draftCount(r.repo) > 0"
@@ -869,7 +869,7 @@ export const underDialog = (html: string): string =>
       color: var(--text);
       min-width: 7em;
     }
-    /* F-166-T18: a run's findings under its review, each with its decision or its buttons. */
+    /* A run's findings under its review, each with its decision or its buttons. */
     .findings {
       flex-basis: 100%;
       list-style: none;
