@@ -26,7 +26,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - It MUST pass all AXE checks.
 - It MUST follow all WCAG AA minimums, including focus management, color contrast, and ARIA attributes.
 - One axe pass per main route in the browser suite, with `tools/axe-routes.mjs` (copied from the harness, F-109-T01): a serious or critical violation fails the route, a moderate or minor one is reported. The project keeps its route list in the browser test that runs the pass (one constant, for example `ROUTES = ['/', '/settings']`), and adds a route there when it adds a main page. Tag that test `@axe` (in its title or with the `tag` option): the CI snippet runs it as its own step. The helper takes the suite's own driver (`open(route)` and `evaluate(expression)`) and needs the `axe-core` dev dependency; its header shows the call.
-- NERV does not adopt `tools/axe-routes.mjs`: its browser tests run on its own CDP driver (`test/fixtures/browser.mjs`) and check axe per page with `test/fixtures/axe.mjs`, so there is no `@axe` Playwright test. <!-- project -->
+- NERV runs `tools/axe-routes.mjs` on its own CDP driver (`test/fixtures/browser.mjs`): `test/axe-routes.browser.mjs` holds `ROUTES` (`/`, `/full`, `/workshop` and the old `/dashboard/`) and runs in the `browser` evaluation group, so in CI's "Angular bilingual browser acceptance" step, not a step of its own (F-190-T01); the per-page axe checks with `test/fixtures/axe.mjs` stay. <!-- project -->
 
 ### Components
 

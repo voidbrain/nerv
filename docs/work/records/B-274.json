@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-274",
+  "kind": "bug",
+  "title": "The pilot-table owner check cannot run: it names nerv models pilots, and the real command needs a pilot-to-pack map nobody gave",
+  "priority": "P2",
+  "opened": "2026-12-08",
+  "reviewed": "2026-12-08"
+}

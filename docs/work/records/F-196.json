@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-196",
+  "kind": "feature",
+  "title": "The Workshop keeps showing the last good index when the Coordinator cannot be reached, read only and saying so",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

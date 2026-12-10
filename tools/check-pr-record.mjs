@@ -15,13 +15,16 @@ const files = (dir, pattern) =>
         .map((name) => join(dir, name))
     : [];
 
-/** The files on the branch that name PR `pr`: `#N` or `/pull/N` in Markdown, `"pr": N` in a task file. */
+/**
+ * The files on the branch that name PR `pr`: `#N` or `/pull/N` in Markdown or a record's JSON (F-190-T01: a
+ * JSON-and-prose record, harness 12.4.0), `"pr": N` in a task file.
+ */
 export function findPrReferences(root, pr) {
   if (!Number.isInteger(pr) || pr < 1) throw new Error(`Invalid PR number: ${pr}`);
   const inText = new RegExp(`(?:#|/pull/)${pr}(?![0-9])`);
   const found = [];
   for (const path of [
-    ...files(join(root, 'docs/work/records'), /\.md$/),
+    ...files(join(root, 'docs/work/records'), /\.(?:md|json)$/),
     ...files(join(root, 'docs/archive'), /^reconciliation-\d{4}\.md$/),
   ])
     if (inText.test(readFileSync(path, 'utf8'))) found.push(shown(root, path));

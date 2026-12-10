@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-186",
+  "kind": "feature",
+  "title": "The owner's availability in the calendar: days and evenings off, holidays, a session left empty stays empty",
+  "priority": "P2",
+  "opened": "2026-12-08",
+  "reviewed": "2026-12-08"
+}

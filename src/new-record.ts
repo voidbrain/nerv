@@ -107,9 +107,25 @@ export function nextRecordId(files: readonly string[], texts: readonly string[])
 }
 
 /**
+ * A JSON record's prose value, as the harness's tools/new.mjs writes it (12.8.2): one line, and refused when it starts
+ * with `|`, holds a status line or, outside code, `<details>`, which check:work refuses in prose.
+ */
+function prose(value: string): string {
+  const line = value.trim().replace(/\s*\n\s*/g, ' ');
+  const outsideCode = line.replace(/\\`/g, '').replace(/`[^`\n]*`/g, '');
+  if (/^\|/.test(line) || /Human action required/.test(line) || /<details>/.test(outsideCode))
+    throw new Error(
+      `"${line.slice(0, 60)}" holds what a JSON record's prose refuses (a leading |, a status line or <details>)`,
+    );
+  return line;
+}
+
+/**
  * The record and its first step, as the harness generator writes them (P3, no human action, 1 h). F-166-T17: from an
  * accepted Gap review proposal, the Issue cites its evidence. F-166-T18: from an accepted review finding, the title is
- * the finding's text shortened, and the Issue holds the whole finding and its evidence.
+ * the finding's text shortened, and the Issue holds the whole finding and its evidence. F-190-T01: for a project whose
+ * records are JSON (harness 12.5.0 new.mjs), the record is its JSON fields plus prose (Issue, Reproduce, Check, Notes);
+ * derived values are not written.
  */
 export function draftRecord(
   id: string,
@@ -117,7 +133,8 @@ export function draftRecord(
   date: string,
   evidence?: string,
   finding?: { review: string; text: string },
-): { record: string; step: string } {
+  asJson = false,
+): { record: string; json?: string; step: string } {
   if (finding) title = findingTitle(title);
   const source = finding ? 'a review finding' : evidence ? 'the Gap review' : 'the Workshop search';
   const fromNerv = finding ? 'a NERV review finding' : evidence ? 'the NERV Gap review' : 'the NERV Workshop search';
@@ -127,7 +144,11 @@ export function draftRecord(
       ? `Owner ${date} accepted a NERV Gap review proposal: "${title}". Evidence: ${evidence.replaceAll('|', '/')}`
       : `Owner ${date} in the NERV Workshop: "${title}" (a search found no open work with these words).`;
   const check = 'The record says what done looks like and its steps, each with an estimate.';
-  const record = `### ${id}
+  const reproduce = `Not yet written: drafted from ${source}.`;
+  const next = `${date}: drafted from ${fromNerv}; first step ${id}-T01 plans it.`;
+  const record = asJson
+    ? `# ${id}\n\n## Issue\n\n${prose(issue)}\n\n## Reproduce\n\n${prose(reproduce)}\n\n## Check\n\n${prose(check)}\n\n## Notes\n\n${prose(next)}\n`
+    : `### ${id}
 
 **${title}**
 
@@ -140,13 +161,13 @@ export function draftRecord(
 | | |
 |---|---|
 | **Issue** | ${issue} |
-| **Reproduce** | Not yet written: drafted from ${source}. |
+| **Reproduce** | ${reproduce} |
 | **Check** | ${check} |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** ${date}: drafted from ${fromNerv}; first step ${id}-T01 plans it.
+**Next action / closure evidence:** ${next}
 
 **Estimates:** Estimated ${date} at agent speed; not a measurement.
 
@@ -183,5 +204,10 @@ export function draftRecord(
       agentHours: 1,
     },
   };
-  return { record, step: JSON.stringify(step, null, 2) + '\n' };
+  const fields = { version: 1, id, kind: 'feature', title, priority: 'P3', opened: date, reviewed: date };
+  return {
+    record,
+    ...(asJson ? { json: JSON.stringify(fields, null, 2) + '\n' } : {}),
+    step: JSON.stringify(step, null, 2) + '\n',
+  };
 }

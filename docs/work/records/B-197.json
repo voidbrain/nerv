@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-197",
+  "kind": "bug",
+  "title": "The Order tab buried the ranked list under a wall of \"Not ranked\" steps (done ones included, none rankable), Commit order gave no visible feedback, and dragging showed only a drop line",
+  "priority": "P2",
+  "opened": "2026-12-03",
+  "reviewed": "2026-12-03"
+}
