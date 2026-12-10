@@ -174,6 +174,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const panel = await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`);
           assert.match(panel, /Invented step 21/);
           assert.match(panel, /Invented step 30/);
+          // B-295: a step reads as its project's name and its ID (the shared formatter), never the bare repository id.
+          assert.match(panel, /Alpha:F-001-T21/);
+          assert.doesNotMatch(panel, /alpha:F-001/);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');

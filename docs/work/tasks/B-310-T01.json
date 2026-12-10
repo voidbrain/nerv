@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-310-T01",
+  "parent": "B-310",
+  "title": "Read a web file before its 200 head",
+  "goal": "Read a web file before its 200 head",
+  "status": "implemented",
+  "acceptance": [
+    "B-310-T01: test/dashboard.test.ts, committed failing first: the unreadable file answers 404 once, with no unhandled rejection.",
+    "2026-12-10: src/server.ts reads the file before writeHead(200); the test failed with ERR_HTTP_HEADERS_SENT before the fix and passes after it. #1419"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1419,
+      "note": "fix"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

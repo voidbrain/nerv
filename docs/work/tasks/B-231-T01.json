@@ -4,12 +4,13 @@
   "parent": "B-231",
   "title": "Kanban: the Done column is empty while the live index counts closed steps",
   "goal": "A Done column that shows what is done",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"coordinator live index area says 8 closed. none on kanban close col\"",
     "The Done column is empty because Show done is off and done steps are filtered first. When the layout has a Done column, it either shows the done steps or says in place how many are hidden, with a one-click Show done",
     "A failing browser test first: Show done off, Kanban by State, 8 done steps in an area: the Done column says 8 and offers Show done",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-10, verified (𖣂 NERV:F-195-T03): #1150 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "resources": [
     "src/**",
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-05",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0
@@ -42,7 +43,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1150,
+      "note": "found by the closing sweep"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

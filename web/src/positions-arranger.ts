@@ -2,7 +2,13 @@ import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
-import { laneOf, NOW_DIVIDER, positionsAfterLane } from '../../src/workshop-positions.ts';
+import {
+  laneOf,
+  NOW_DIVIDER,
+  positionsAfterLane,
+  positionsWithoutDonePins,
+  type Positions,
+} from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
 import { BxDialog, BxDraftBar, BxSortableList, type SortableItem } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
@@ -49,6 +55,17 @@ import { PositionsDraft } from './positions-draft.ts';
               [label]="t().wgArrangeLane"
               (orderChange)="dragLane($event)"
             />
+            @if (withoutDonePins(); as cleaned) {
+              <button
+                type="button"
+                class="done-pins"
+                data-testid="wg-arrange-done-pins"
+                [disabled]="busy()"
+                (click)="removeDonePins(cleaned)"
+              >
+                {{ t().wgNowRemoveDone }} ({{ positions().now.length - cleaned.now.length }})
+              </button>
+            }
             <h3 class="head">{{ t().wgArrangeAreas }}</h3>
             <bx-sortable-list
               data-testid="wg-arrange-areas"
@@ -166,6 +183,7 @@ import { PositionsDraft } from './positions-draft.ts';
               [hasDraft]="!!draft()"
               [showActions]="!!draft()"
               [commitDisabled]="busy()"
+              [idleNote]="positionsDraft.waits()"
               [state]="state()"
               [draftText]="t().wgPosDraft"
               [commitLabel]="t().wgPosCommit"
@@ -198,6 +216,7 @@ import { PositionsDraft } from './positions-draft.ts';
     }
     /* Own tokens, not the theme's default button: Eva light gives a plain button too little contrast. */
     .toggle,
+    .done-pins,
     .edit-list button,
     [bx-dialog-actions] button,
     .actions button {
@@ -210,11 +229,14 @@ import { PositionsDraft } from './positions-draft.ts';
       border-radius: 4px;
       cursor: pointer;
     }
-    .toggle {
+    .toggle,
+    .done-pins {
       justify-self: start;
     }
     .toggle:hover,
     .toggle:focus-visible,
+    .done-pins:hover,
+    .done-pins:focus-visible,
     .actions button:hover,
     .actions button:focus-visible,
     .edit-list button:hover,
@@ -224,6 +246,7 @@ import { PositionsDraft } from './positions-draft.ts';
     .toggle[aria-expanded='true'] {
       border-color: var(--accent);
     }
+    .done-pins:disabled,
     .actions button:disabled {
       color: var(--muted);
       cursor: default;
@@ -340,14 +363,15 @@ export class PositionsArranger {
   protected readonly state = this.positionsDraft.state;
   protected readonly message = this.positionsDraft.message;
   protected readonly prUrls = this.positionsDraft.prUrls;
-  private readonly positions = this.positionsDraft.positions;
+  protected readonly positions = this.positionsDraft.positions;
   private readonly areaOrder = this.positionsDraft.areaOrder;
 
   constructor() {
     if (this.open()) void this.positionsDraft.load();
   }
 
-  protected readonly busy = this.positionsDraft.busy;
+  /** F-196-T02: an area edit or positions PR also waits while the index shown is stale. */
+  protected readonly busy = computed(() => this.positionsDraft.busy() || !!this.positionsDraft.waits());
   /** F-164-T27: the picked area, the repositories that own areas, and a pinned step dropped into another area. */
   protected readonly pickedArea = computed(() => this.areas().find((a) => a.ref === this.selected()) ?? null);
   protected readonly repos = computed(() => [...new Set(this.areas().map((a) => a.repo))]);
@@ -358,6 +382,8 @@ export class PositionsArranger {
       id === NOW_DIVIDER ? { id, label: this.t().wgNowLine } : { id, label: id, detail: byId.get(id)?.title ?? '' },
     );
   });
+  /** B-284: Now without its done pins, or null when none is done; Arrange offers it as a draft. */
+  protected readonly withoutDonePins = computed(() => positionsWithoutDonePins(this.positions(), this.nodes()));
   protected readonly areaItems = computed<SortableItem[]>(() => {
     const titles = new Map(this.areas().map((a) => [a.ref, a.title]));
     return this.areaOrder().map((ref) => ({ id: ref, label: titles.get(ref) ?? ref, detail: ref }));
@@ -392,7 +418,13 @@ export class PositionsArranger {
         )
       : undefined;
     if (moved) this.pendingMove.set(moved);
-    void this.positionsDraft.save({ positions: positionsAfterLane(this.positions(), this.selected(), ids) });
+    // B-284: a step that finished leaves Now on the next reorder.
+    const next = positionsAfterLane(this.positions(), this.selected(), ids);
+    void this.positionsDraft.save({ positions: positionsWithoutDonePins(next, this.nodes()) ?? next });
+  }
+
+  protected removeDonePins(positions: Positions): void {
+    void this.positionsDraft.save({ positions });
   }
 
   protected confirmMove(n: WorkGraphNode): void {

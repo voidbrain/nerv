@@ -386,6 +386,7 @@ export class TimelineView {
           id: i.id,
           title: i.title,
           day: sessions.get(i.id)?.day ?? isoDay(i.start),
+          missed: sessions.get(i.id)?.missed ?? null,
           project: r?.emoji ? `${r.emoji} ${r.label}` : repoMark(this.repos(), repoOf.get(i.id) ?? '').name,
           hours: `${Math.round((minutes / 60) * 100) / 100} h`,
         };
@@ -421,7 +422,10 @@ export class TimelineView {
         step: { kind: 'actions', actions: [{ id: 'open', label: u.id.slice(u.id.indexOf(':') + 1) }] },
         title: u.title,
         hours: u.hours,
-        proposed: this.dayText(u.day),
+        // B-269: a kept session that passed with the step open reads Missed, with an icon, before the new day.
+        proposed: u.missed
+          ? `⚠ ${this.t().wgTurnMissed} ${this.dayText(u.missed)} · ${this.dayText(u.day)}`
+          : this.dayText(u.day),
         keep: { kind: 'actions', actions: [{ id: 'keep', label: this.t().tlKeep, tone: 'accent' }] },
       },
     })),

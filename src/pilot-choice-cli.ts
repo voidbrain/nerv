@@ -22,8 +22,10 @@ export interface PilotChoiceInputs {
   ledgerPath?: string;
   profilesDir?: string;
   pricesPath?: string;
-  /** comma-separated pilot:pack pairs. */
+  /** comma-separated pilot:pack pairs; empty means every pilot in `pilots` (B-274-T01). */
   map: string;
+  /** B-274-T01: the roster's active pilots, what each does and the Gauntlet pack stored with it. */
+  pilots?: readonly { id: string; does: string; pack?: string }[];
   threshold: string;
   maxAgeDays: string;
   now: string;
@@ -69,7 +71,8 @@ const nameSizeBillions = (model: string): number | undefined => {
 };
 
 export function runPilotChoice(input: PilotChoiceInputs): { text: string; applied: false } {
-  const pilots = input.map
+  const roster = input.map.trim() ? undefined : input.pilots;
+  const mapped = input.map
     .split(',')
     .map((pair) => pair.trim())
     .filter(Boolean)
@@ -79,8 +82,11 @@ export function runPilotChoice(input: PilotChoiceInputs): { text: string; applie
         throw new Error(`Mapping "${pair}" must be pilot:pack pairs, e.g. reminders:reminders.`);
       return { pilotId, pack };
     });
-  if (!pilots.length)
-    throw new Error('The mapping needs at least one pilot:pack pair (models pilot-choice --map=...).');
+  const pilots = roster ? roster.flatMap((p) => (p.pack ? [{ pilotId: p.id, pack: p.pack }] : [])) : mapped;
+  if (!roster?.length && !pilots.length)
+    throw new Error(
+      'No pilot to propose for: add one with nerv pilots add, or give pilot:pack pairs (models pilot-choice map=...).',
+    );
   const threshold = Number(input.threshold);
   if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1)
     throw new Error('threshold must be a fraction between 0 and 1, e.g. 0.9.');
@@ -139,9 +145,18 @@ export function runPilotChoice(input: PilotChoiceInputs): { text: string; applie
     maxAgeDays,
     now: input.now,
   });
+  const table = proposalTable(choices, roster && new Map(roster.map((p) => [p.id, p.does])));
+  const byId = new Map(choices.map((c, i) => [c.pilotId, table[i]!]));
+  // B-274-T01: in roster order; a pilot with no pack says how to give it one.
+  const lines = roster
+    ? roster.map((p) => byId.get(p.id) ?? `${p.id}\t${p.does}\tno Gauntlet pack: nerv pilots set ${p.id} --pack PACK`)
+    : table;
   return {
     text: [
-      ...proposalTable(choices),
+      roster
+        ? 'Pilot\tWhat it does\tPack\tChosen model\tPass rate\tDate\tWhy'
+        : 'Pilot\tPack\tChosen model\tPass rate\tDate\tWhy',
+      ...lines,
       // F-155-T04: with a previous applied-choice table, the proposal also says what went stale since.
       ...(input.previous && existsSync(input.previous) ? staleLines(input.previous, rows, candidates) : []),
       "Proposal only — nothing is applied without the owner's yes.",

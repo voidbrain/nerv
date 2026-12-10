@@ -1,9 +1,11 @@
-# Owner live checks from the closing sweep (F-195-T01)
+# Owner live checks from the closing sweep (F-195)
 
 Written 2026-12-10 by the closing sweep 𖣂 NERV:F-195-T01. Each record below has its code merged on green CI and its
 tests passing on `main`; what is left is a look at the live service, which only the owner can do. Each check is one
 owner step on its record. Open the pages on the Mac where NERV runs, after the update that carries the fix has reached
 the service (`nerv doctor` shows the revision).
+
+**Superseded 2026-12-10.** The owner decided that the `/full` workspace replaces the old dashboard for these looks ("replaced by the new /full workspace (dont lose, report in new /full or superseed"). None of the nine below is checked on the old dashboard any more: each is a line of 𖣂 NERV:F-130-T14, the owner's walk through `/full` after F-130-T13 retires the old dashboard, and the Sephirot routes (B-096, B-112) are also in F-130-T07's acceptance. The sections below stay as the record of what each look was.
 
 The old dashboard is the **Old dashboard** link on the `/full` page header, or `/dashboard/`.
 
@@ -80,3 +82,11 @@ Settings on the phone.
 1. Open the Home Screen app on the iPhone and go to Settings on the old dashboard.
 2. Expected: two columns with no sideways scroll; Enable notifications shows only when this phone can turn them on;
    once on, it reads Turn off.
+
+## B-194
+
+Dragging in the Order list on the phone (added 2026-12-10 by 𖣂 NERV:F-195-T02).
+
+1. On the iPhone, open the Home Screen app, open the Workshop's Order tab and drag one item a few places.
+2. Expected: the item (or a clear ghost of it) follows your finger and the drop position is shown; letting go puts it
+   there. On the Mac, the same list still reorders with the keyboard.

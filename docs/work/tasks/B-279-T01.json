@@ -4,10 +4,11 @@
   "parent": "B-279",
   "title": "The old Health panel's moved link keeps the header's text colour",
   "goal": "The link to the new Health section passes AA contrast on every theme",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing axe check on #p-health in the Eva theme first (test/evaluation.browser.mjs), then the fix; no new literal colour",
-    "2026-12-09, implemented: test/evaluation.browser.mjs runs axe on #p-health's header (committed failing first: color-contrast on #health-moved); the link now takes the header's text colour (style=\"color:inherit\", as #1215 does for the Settings link and the Run doctor button beside it); axe clean"
+    "2026-12-09, implemented: test/evaluation.browser.mjs runs axe on #p-health's header (committed failing first: color-contrast on #health-moved); the link now takes the header's text colour (style=\"color:inherit\", as #1215 does for the Settings link and the Run doctor button beside it); axe clean",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #1294 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-09",
     "agentHours": 0
   },

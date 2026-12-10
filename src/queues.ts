@@ -2,6 +2,7 @@
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
 import { agentCanStart, type WorkGraphNode } from './live-index.ts';
+import { toVerify } from './step-state.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
 export const BATCH_SIZE = 10;
@@ -20,12 +21,39 @@ export interface QueueWait {
   queue: number | 'parked';
 }
 
+/** F-185-T11: a queue takes no new step while the step's repository has more than this many open PRs (a setting). */
+export const OPEN_PR_LIMIT = 10;
+
+/** A repository's open PR count, or why it cannot be read. */
+export type OpenPrCount = { open: number } | { open: null; why: string };
+
+/** F-185-T11: the queue waits for merging to catch up (`open` above `limit`), or for a count it cannot read. */
+export interface PrWait {
+  repo: string;
+  open: number | null;
+  limit: number;
+  why?: string;
+}
+
+/** The wait the count asks for, or null when the queue may take the step. */
+export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
+  if (count.open === null) return { repo, open: null, limit, why: count.why };
+  return count.open > limit ? { repo, open: count.open, limit } : null;
+}
+
 export interface NextInQueue {
   /** The step the queue starts next, or null. */
   step: string | null;
   waiting: QueueWait[];
   /** Every step of the batch is done: the next batch can be frozen. */
   done: boolean;
+  /** F-185-T11: the step's repository has too many open PRs, or their count cannot be read: the queue takes nothing. */
+  prWait?: PrWait;
+}
+
+/** B-294: a merged (Implemented) step, or one with 0 h left, waits for verification: it is never work to run. */
+export function awaitsVerification(n: Pick<WorkGraphNode, 'state' | 'status' | 'remainingHours'>): boolean {
+  return n.state !== 'done' && (toVerify(n) || n.remainingHours === 0);
 }
 
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
@@ -51,7 +79,8 @@ export function freezeBatch(
 }
 
 /**
- * The step queue `queue` starts next: the first of its batch that is not done, not parked, has every prerequisite
+ * The step queue `queue` starts next: the first of its batch that is not done, not waiting for verification (B-294),
+ * not parked, has every prerequisite
  * done, and whose repository runs no other job (two docs-only steps may share one). A step whose prerequisite is open
  * in another queue's batch, or parked, is listed in `waiting` and the queue moves on.
  */
@@ -62,10 +91,15 @@ export function nextInQueue(
     batches,
     running,
     parked = new Set(),
+    openPrs,
+    prLimit = OPEN_PR_LIMIT,
   }: {
     batches: ReadonlyMap<number, readonly string[]>;
     running: ReadonlyMap<string, RunningJob>;
     parked?: ReadonlySet<string>;
+    /** F-185-T11: each repository's open PR count; a repository missing here has a count that cannot be read. */
+    openPrs?: ReadonlyMap<string, OpenPrCount>;
+    prLimit?: number;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -76,7 +110,7 @@ export function nextInQueue(
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
-    if (!n) continue;
+    if (!n || awaitsVerification(n)) continue;
     const blocker = n.dependsOn.find((d) => !isDone(d));
     if (blocker) {
       const other = parked.has(blocker) ? 'parked' : queueOf(blocker);
@@ -85,6 +119,8 @@ export function nextInQueue(
     }
     const busy = running.get(n.repo);
     if (busy && busy.step !== id && !(busy.docsOnly && n.category === 'docs')) continue;
+    const wait = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
+    if (wait) return { step: null, waiting, done: false, prWait: wait };
     return { step: id, waiting, done: false };
   }
   return { step: null, waiting, done: open.length === 0 };

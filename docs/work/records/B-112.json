@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-112",
-  "kind": "bug",
-  "title": "Sephirot flow lights routes the sortie did not take and hides the map when no sortie is selected",
-  "priority": "P3",
-  "opened": "2026-11-23",
-  "reviewed": "2026-11-23"
-}

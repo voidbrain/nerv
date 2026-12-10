@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-204-T02",
+  "parent": "F-204",
+  "title": "Owner-approved fast-forward and restart of the Coordinator from NERV",
+  "goal": "Owner-approved fast-forward and restart of the Coordinator from NERV",
+  "status": "planned",
+  "acceptance": [
+    "F-204-T02: service lifecycle, so a fresh-context design review comes first. An approval card offers the fast-forward when F-204-T01 reports code commits not live; on approval NERV fast-forwards ~/Projects/NERV/coordinator only when it is clean and on main (--ff-only), runs npm ci when the package files changed, restarts io.voidbrain.coordinator-index and checks that the index answers; one approval is one fast-forward; a failure leaves the checkout and service as they were and says why; a failing test first."
+  ],
+  "dependsOn": [
+    "F-204-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1448,
+      "note": "recorded"
+    }
+  ]
+}

@@ -21,10 +21,11 @@
   "parent": "B-257",
   "title": "push-first: the no-device case waits for the recorded Telegram outcome",
   "goal": "F-004-T09 stops failing when the Telegram send lands before its delivery state is written",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing evidence: CI run 47885572593 (NERV#1232, which touches no push code), test/push-first.test.ts:218 read the delivery state before the Telegram outcome was recorded; not reproducible on demand",
-    "The no-device case waits until the delivery state has its telegram entry before asserting it holds only that, as B-198 did for the push outcome"
+    "The no-device case waits until the delivery state has its telegram entry before asserting it holds only that, as B-198 did for the push outcome",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1241 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-07",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "prs": [
     {

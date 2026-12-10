@@ -4,14 +4,15 @@
   "parent": "B-237",
   "title": "Step panel: text fits the panel, the record rendered, and the panel resizable",
   "goal": "The step panel reads without sideways scrolling, at the width the owner wants",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat, with a screenshot of the step panel: \"details panel scrolls. adapt text to panel and make it resizable. reopen on default size\"",
     "No sideways scroll at any panel width: long words and paths wrap; the record's Markdown is rendered with the sanitised renderer of src/coding-job-view.ts (tables as tables, no raw pipes or <br />), moved here from F-164-T10 (assumption, cheap to undo)",
     "\"Open on GitHub\" and \"Record\" are separated from their paths; Depends on, Unlocks, Needs and Waits on it show refs as project icon + project name + ID (🦺 Harness:F-125-T01), never the repository slug",
     "The panel is resizable by dragging its leading edge (and by keyboard: a focusable handle with arrow keys and an accessible name), between a minimum and most of the window; closing and reopening it returns to the default width",
     "A failing browser test committed first (scrollWidth equals clientWidth; drag widens; reopen restores the default); Italian and English; axe clean; phone keeps the full-screen panel",
-    "2026-12-06, kept implemented (verify sweep): its acceptance still names work or a wait"
+    "2026-12-06, kept implemented (verify sweep): its acceptance still names work or a wait",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1139 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "resources": [
     "web/src/**",
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-05",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
     "ownerHours": 0
@@ -45,7 +46,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1139,
+      "note": "found by the closing sweep"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

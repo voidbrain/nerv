@@ -4,12 +4,13 @@
   "parent": "F-180",
   "title": "Design: two more periodic reviews: outside improvements and suitable models",
   "goal": "The reviews the owner misses are defined before they are built",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"missing something? like the \"find interesting improvements, check others...\", \"find suitable models\"? any else?\"",
     "docs/decisions/more-reviews.md: (1) Improvements from outside: what it reads (release notes of the tools and frameworks in use, comparable projects the owner names, Gauntlet results), how often, and that its result is proposals for the owner, never changes; (2) Suitable models: new local and cloud models that fit NERV's roles and Gauntlet packs, measured with F-155's pilot tests before any proposal; for each: owner of the procedure (Harness template for all projects, or NERV only), the result document, and how it shows in Summary (F-166-T09, T10); other candidates named with a yes or no: dependency updates (F-106 in Harness), security alerts (live index), cost per month",
     "Owner 2026-12-05 in chat: \"other unique procedures to list?\", \"any other project specific?\": the design reads each project's own procedure index and lists every periodic procedure, shared or project-only (for example NERV Gauntlet packs, night-run review, device checks; Harness template release and behaviour runs; Coordinator live-index health; Bricks consumer checks), marking which run per project and which once per solution",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #1154 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; the design (T01) was decided by the owner (T02) and built (T03); no live wiring applies"
   ],
   "resources": [
     "src/**",
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-05",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5,
     "ownerHours": 0
@@ -41,7 +42,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1154,
+      "note": "found by the closing sweep"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

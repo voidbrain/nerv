@@ -1,6 +1,7 @@
 import {
   BxCombobox,
   BxDraftBar,
+  BxSkeleton,
   BxSortableList,
   type ChartTone,
   type SortableItem,
@@ -81,6 +82,8 @@ import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import { areaHereCounts, doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
 import { ForecastStore } from './forecast-store.ts';
+import { oldestStale, staleOf } from '../../src/live-index-cache.ts';
+import { formatDate } from '../../src/dates.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -122,6 +125,7 @@ function readSideHidden(): boolean {
     RunwayPanel,
     SummaryPanel,
     BxDraftBar,
+    BxSkeleton,
     LiveIndexSearch,
     LiveIndexSearchOutside,
     BxSortableList,
@@ -188,6 +192,17 @@ function readSideHidden(): boolean {
         </span>
       }
 
+      @if (stale(); as s) {
+        <!-- The views show the service's last good index; this one line says how old it is and why. -->
+        <p class="warn stale" role="status" data-testid="li-stale">
+          {{ staleLine() }}
+          @if (canRegrant(s.reason)) {
+            <button type="button" class="wg-btn" data-testid="li-stale-grant-again" [disabled]="regranting()" (click)="grantAgain()">
+              {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+            </button>
+          }
+        </p>
+      }
       @if (page()) {
       <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. -->
       <div class="li-head" [class.li-head-off]="tab() !== 'graph' && tab() !== 'todo'">
@@ -195,7 +210,6 @@ function readSideHidden(): boolean {
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
           <div class="wg-filters">
             @let fo = filterOpts();
-            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterRepo }}</span><bx-combobox data-testid="wg-filter-repo" [ariaLabel]="t().wgFilterRepo" [placeholder]="t().wgFilterRepo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterLane }}</span><bx-combobox data-testid="wg-filter-lane" [ariaLabel]="t().wgFilterLane" [placeholder]="t().wgFilterLane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterGoal }}</span><bx-combobox data-testid="wg-filter-goal" [ariaLabel]="t().wgFilterGoal" [placeholder]="t().wgFilterGoal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
           </div>
@@ -207,7 +221,9 @@ function readSideHidden(): boolean {
         <div role="status" aria-live="polite" data-testid="wg-status">
           @switch (graphView()?.state) {
             @case (undefined) {
-              <p class="meta">{{ graphProblem() || t().wgLoading }}</p>
+              @if (graphProblem()) {
+                <p class="meta">{{ graphProblem() }}</p>
+              }
             }
             @case ('offline') {
               <p class="warn">{{ t().liOffline }}</p>
@@ -236,6 +252,10 @@ function readSideHidden(): boolean {
             }
           }
         </div>
+        @if (!graphView() && !graphProblem()) {
+          <!-- The first load draws the view's shape; its label is the one polite status line. -->
+          <bx-skeleton class="li-skeleton" [label]="t().wgLoading" shape="card" [count]="3" />
+        }
         @if (shownGraph(); as gr) {
           @if (gr.unknown.length) {
             <p class="warn" data-testid="wg-unknown">
@@ -424,7 +444,7 @@ function readSideHidden(): boolean {
                   : saveMessage()
             "
             [errorAlert]="!!saveFailure()"
-            [idleNote]="saveDisabled() ? t().liOrderNothing : ''"
+            [idleNote]="saveDisabled() ? (stale() ? t().liStaleWaits : t().liOrderNothing) : ''"
             commitTestId="li-order-save"
             reapplyTestId="li-order-reapply"
             dropTestId="li-order-drop"
@@ -849,7 +869,6 @@ export class LiveIndexCard implements OnInit {
     after: number;
   } | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
-  protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
@@ -937,7 +956,7 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T40: each area's colour token, as the cards' leading edge takes it, for the areas panel's legend. */
   protected readonly areaColours = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? areaTokens(this.rankedIds(), v.graph.nodes) : new Map<string, string>();
+    return v?.state === 'ready' ? areaTokens(v.graph.nodes) : new Map<string, string>();
   });
   /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first, with their project's mark. */
   protected readonly doneSteps = computed(() => {
@@ -972,8 +991,7 @@ export class LiveIndexCard implements OnInit {
     return filterOptions({
       all: this.t().wgAll,
       noGoal: this.t().wgNoGoal,
-      facets: g?.facets ?? { repos: [], lanes: [] },
-      repos: g?.repos ?? [],
+      lanes: g?.facets.lanes ?? [],
       goals: this.goals(),
     });
   });
@@ -1038,6 +1056,27 @@ export class LiveIndexCard implements OnInit {
     };
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));
+  /** F-196-T02: the oldest view shown from the service's last good copy, and the line that says so. */
+  protected readonly stale = computed(() =>
+    oldestStale([
+      this.view(),
+      this.graphView(),
+      this.areasView(),
+      this.runwayView(),
+      this.orderView(),
+      this.healthView(),
+      this.gapsView(),
+      this.mergedView(),
+    ]),
+  );
+  protected readonly staleLine = computed(() => {
+    const s = this.stale();
+    if (!s) return '';
+    return this.t()
+      .liStale.replace('{time}', formatDate(s.readAt, this.lang()).time)
+      .replace('{age}', String(liveIndexAgeMinutes(s.readAt, Math.max(this.readAt(), Date.parse(s.readAt))) ?? 0))
+      .replace('{reason}', s.reason);
+  });
   protected readonly viewReason = computed(() => {
     const v = this.view();
     return v && 'reason' in v ? v.reason : '';
@@ -1138,6 +1177,8 @@ export class LiveIndexCard implements OnInit {
     const state = this.saveState();
     return (
       !this.orderReady() ||
+      // F-196-T02: a reorder PR waits for a fresh index, never queued; the draft stays.
+      !!this.stale() ||
       this.draftConflict() ||
       this.order().join('\u0000') === this.orderBaseline().join('\u0000') ||
       state === 'saving' ||
@@ -1172,13 +1213,20 @@ export class LiveIndexCard implements OnInit {
     });
     // F-169-T10: on the Workshop page the header shows the snapshot line and Refresh.
     effect(() => {
+      const stale = this.stale();
+      this.status.stale.set(stale);
+    });
+    effect(() => {
       const age = this.age();
       const screen = this.ready()?.screen ?? null;
-      const busy = this.reading() || this.graphReading();
+      const busy = this.reading() || this.graphReading() || this.refreshing();
+      const shown = !!this.graphView();
       if (!this.page()) return;
       this.status.age.set(age);
       this.status.screen.set(screen);
       this.status.busy.set(busy);
+      // F-196-T03: the spinner beside the snapshot time is for a refresh; the first load has its skeleton.
+      this.status.refreshing.set(busy && shown);
     });
     void this.read();
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
@@ -1193,6 +1241,10 @@ export class LiveIndexCard implements OnInit {
   ngOnInit(): void {
     if (!this.page()) return;
     this.switchTab('graph');
+    // F-196-T03: the Summary's reads start with the page too, so every tab shows its data at once.
+    if (!this.healthView()) void this.readHealth();
+    if (!this.gapsView()) void this.readGaps();
+    if (!this.mergedView()) void this.readMerged();
     this.status.refresh = () => void this.refresh();
   }
 
@@ -1325,25 +1377,38 @@ export class LiveIndexCard implements OnInit {
     }
   }
 
-  protected setFilter(kind: 'repo' | 'lane' | 'target', val: string): void {
-    if (kind === 'repo') this.filterRepo.set(val);
-    else if (kind === 'lane') this.filterLane.set(val);
+  protected setFilter(kind: 'lane' | 'target', val: string): void {
+    if (kind === 'lane') this.filterLane.set(val);
     else this.filterTarget.set(val);
     void this.readGraph();
   }
 
-  /** Refresh reads the current tab; the periodic read (force false) never discards unsaved moves or a waiting card. */
+  /** F-196-T03: a refresh running, for the header's spinner. */
+  private readonly refreshing = signal(false);
+
+  /**
+   * Refresh reads every tab's data (F-196-T03); the periodic read (force false) never discards unsaved moves or a
+   * waiting card, so the order is read on its tab, or when it shows the last good copy (F-196-T02).
+   */
   protected async refresh(force = true): Promise<void> {
     await this.read();
     if (!this.page()) return;
-    const graphTab = this.tab() === 'graph' || this.tab() === 'todo';
-    if (graphTab) await this.readGraph();
-    if (graphTab) await this.readAreas();
-    if (this.tab() === 'summary')
-      await Promise.all([this.readHealth(), this.readGaps(), this.readMerged(), this.readGraph(), this.readRunway()]);
-    const settled =
-      this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
-    if (this.tab() === 'order' && (force || settled)) await this.readOrder();
+    this.refreshing.set(true);
+    try {
+      await Promise.all([
+        this.readGraph(),
+        this.readAreas(),
+        this.readRunway(),
+        this.readHealth(),
+        this.readGaps(),
+        this.readMerged(),
+      ]);
+      const settled =
+        this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
+      if ((force || settled) && (this.tab() === 'order' || staleOf(this.orderView()))) await this.readOrder();
+    } finally {
+      this.refreshing.set(false);
+    }
   }
 
   protected async read(): Promise<void> {
@@ -1367,7 +1432,6 @@ export class LiveIndexCard implements OnInit {
     this.graphReading.set(true);
     try {
       const params = new URLSearchParams();
-      if (this.filterRepo()) params.set('repo', this.filterRepo());
       if (this.filterLane()) params.set('lane', this.filterLane());
       if (this.filterTarget()) params.set('target', this.filterTarget());
       const qs = params.toString() ? `?${params.toString()}` : '';
