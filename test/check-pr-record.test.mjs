@@ -62,6 +62,15 @@ describe('F-105: a pull request names itself in the backlog', () => {
     assert.deepEqual(findPrReferences(root, 13), ['docs/work/records/F-002.json']);
   });
 
+  it('F-190-T01 review: a malformed JSON record is read as text, never parsed, so it cannot crash the check', () => {
+    // None of NERV's own readers parses a record's JSON: this check and check-threat-map read it as text or by its
+    // name; the harness's work-items check refuses a malformed one.
+    const root = repo({ record: '| **Issue** | Markdown record |' });
+    writeFileSync(join(root, 'docs/work/records/F-002.json'), '{ "version": 1, "evidence": "CI of #14",');
+    assert.deepEqual(findPrReferences(root, 14), ['docs/work/records/F-002.json']);
+    assert.deepEqual(findPrReferences(root, 15), []);
+  });
+
   it('passes a PR its branch names, fails one it does not with the places to edit, and skips pushes and bots', () => {
     const named = run(repo({ record: '[PR #7](https://example.invalid/pull/7)' }), pull(7));
     assert.equal(named.status, 0, named.stderr);

@@ -118,3 +118,26 @@ test('F-190-T01: a gap citing a JSON-and-prose record is open while the record i
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('F-190-T01 review: a malformed JSON record does not crash the check; an active one is open', () => {
+  // check-threat-map reads only whether docs/work/records/<ID>.json exists; it never parses it.
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-threat-map-'));
+  try {
+    mkdirSync(join(dir, 'docs/security'), { recursive: true });
+    mkdirSync(join(dir, 'docs/work/records'), { recursive: true });
+    writeFileSync(join(dir, 'docs/work/records/F-905.json'), '{ "version": 1, "id": ');
+    writeFileSync(
+      join(dir, 'docs/security/agentic-threats.md'),
+      [
+        '| Risk | Title | AISVS v1.01 | NERV Control (Source) | Test or Gap |',
+        '|---|---|---|---|---|',
+        '| ASI01 | Goal Hijack | `v1.01-C1.1.1` | `src/foo.ts` | gap, `F-905` |',
+      ].join('\n'),
+    );
+    const result = checkThreatMap({ rootDir: dir });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.ok, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
