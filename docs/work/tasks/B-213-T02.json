@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-213-T02",
+  "parent": "B-213",
+  "title": "The area zone with the project icon and a pattern, from Bricks' card",
+  "goal": "No two areas of one project look alike: colour and pattern, with the project icon in the zone",
+  "status": "planned",
+  "acceptance": [
+    "Split 2026-12-10 by Queue B from B-213-T01, which made the colour stable (solution area order, keyed by area ID, no state colours): the rest of T01's acceptance, the card's zone holding the project icon, the pattern as the second channel (6 colours by 6 patterns), the same band in the areas panel and on the list rows, comes from 🧱 Bricks' card (bricks:F-017-T12, shipped), which NERV's cards use once F-164-T48 moves the Workshop to bx-work-graph; NERV passes its areas order (areaOrder) and the project icons; the areas panel's band uses the Bricks legend (workGraphAreaLegend) or a Bricks swatch; failing tests first; axe; Italian and English"
+  ],
+  "dependsOn": [
+    "B-213-T01",
+    "F-164-T48"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1425,
+      "note": "split from T01"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
