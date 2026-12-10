@@ -1,4 +1,5 @@
-import { queueBatchText } from './queue-store.ts';
+import { batchPrWait, queueBatchText } from './queue-store.ts';
+import { countOpenPrs } from './open-prs.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import {
   GMAIL_NOT_CONNECTED,
@@ -294,7 +295,9 @@ export async function tryRunCliCommand(
         });
       else if (sub !== undefined || pr !== null || note !== null) throw new Error(usage);
       const b = q.current(queue);
-      console.log(json ? JSON.stringify(b, null, 2) : queueBatchText(b, queue));
+      // F-185-T11: before an agent takes its next step, the open PRs of that step's repository.
+      const wait = batchPrWait(b, countOpenPrs, readConfig(home).queueOpenPrLimit);
+      console.log(json ? JSON.stringify(b && { ...b, prWait: wait }, null, 2) : queueBatchText(b, queue, wait));
     } finally {
       store.close();
     }

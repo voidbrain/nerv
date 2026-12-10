@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-185-T12",
+  "parent": "F-185",
+  "title": "The river and the Timeline queue rows show the open PR wait and the count",
+  "goal": "The owner sees on the river and the Timeline why a queue takes no new step",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T11 (Queue C batch 1, 2026-12-10): T11 built the wait in the queue model (nextInQueue's prWait), the count from gh and nerv queue; the river and the Timeline queue rows were left out because their files (river-view.ts, timeline-view.ts, batch-river.ts) were in Queue B's open PRs",
+    "The river and the Timeline queue rows show Waiting: merging catches up, with the repository and its open PR count, or that the count cannot be read and why, in Italian and English; browser tests with axe at 1440 and 390 px"
+  ],
+  "dependsOn": [
+    "F-185-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": []
+}

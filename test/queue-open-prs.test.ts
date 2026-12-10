@@ -71,9 +71,16 @@ test('F-185-T11: nerv queue names the wait and the count, and resumes', () => {
     queueBatchText(b, 1, wait),
     /Waiting: merging catches up\. alpha has 12 open PRs \(limit 10\): the queue takes no new step and resumes at 10 or fewer\./,
   );
-  assert.equal(batchPrWait(b, () => ({ open: 10 }), 10), null);
+  assert.equal(
+    batchPrWait(b, () => ({ open: 10 }), 10),
+    null,
+  );
   assert.match(
-    queueBatchText(b, 1, batchPrWait(b, () => ({ open: null, why: 'gh failed' }), 10)),
+    queueBatchText(
+      b,
+      1,
+      batchPrWait(b, () => ({ open: null, why: 'gh failed' }), 10),
+    ),
     /Waiting: the open PRs of alpha cannot be counted \(gh failed\): the queue takes no new step until they can\./,
   );
   q.progress(1, 'alpha:F-001-T01', { state: 'done' });

@@ -4,11 +4,12 @@
   "parent": "F-185",
   "title": "A queue takes no new step while its repository has more than 10 open PRs",
   "goal": "A queue takes no new step while its repository has more than 10 open PRs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat (\"ok\", to: \"a queue stops taking new steps while more than 10 of its repository's PRs are open, and resumes when merging catches up\"); night of 2026-12-08: the queues opened PRs about ten times faster than CI could merge them, 52 NERV PRs were left open",
     "Before an agent takes its next step, NERV counts the open PRs of the step's repository (gh, the agent's own and the others); above 10 (a setting, default 10) the queue shows Waiting: merging catches up, takes nothing, and resumes by itself at 10 or fewer; the batch is not dropped",
-    "The river, the Timeline queue rows and nerv queue show the wait and the count; a test for the limit, the resume and a count that cannot be read (the queue waits and says why)"
+    "The river, the Timeline queue rows and nerv queue show the wait and the count; a test for the limit, the resume and a count that cannot be read (the queue waits and says why)",
+    "2026-12-10 (Queue C batch 1): the wait lives in the queue model (nextInQueue's prWait, setting queueOpenPrLimit, default 10), the count from gh (src/open-prs.ts) and nerv queue (text and --json prWait); a count that cannot be read waits and says why. The river and the Timeline queue rows moved to F-185-T12, because their files were in Queue B's open PRs"
   ],
   "dependsOn": [],
   "resources": [
