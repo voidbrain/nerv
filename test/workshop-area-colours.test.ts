@@ -32,24 +32,25 @@ it('gives each area a token in the order the areas first appear in the queue', (
 });
 
 describe('F-164-T85 one colour per project', () => {
-  it('keeps NERV orange wherever it is listed; the others take the other tokens in turn without reusing orange', () => {
-    const repos = [{ id: 'alpha' }, { id: 'nerv' }, { id: 'beta' }];
+  it('keeps NERV orange wherever it is listed; a project the table does not know is muted, with no chart tone', () => {
+    const repos = [{ id: 'alpha' }, { id: 'nerv' }, { id: 'coordinator' }];
     const colours = projectTokens(repos);
     assert.equal(colours.get('nerv'), '--orange');
-    assert.deepEqual([colours.get('alpha'), colours.get('beta')], ['--blue', '--eva01']);
+    assert.deepEqual([colours.get('alpha'), colours.get('coordinator')], ['--muted', '--blue']);
+    assert.equal(projectChartTones(repos).has('alpha'), false);
     assert.equal(projectTokens([{ id: 'nerv' }]).get('nerv'), '--orange');
   });
 
   it('gives the sunburst and treemap the same colour for every project', () => {
-    const repos = [{ id: 'alpha' }, { id: 'nerv' }, { id: 'beta' }];
+    const repos = [{ id: 'coordinator' }, { id: 'nerv' }, { id: 'project-harness' }];
     const tokens = projectTokens(repos);
     const tones = projectChartTones(repos);
     assert.equal(tokens.get('nerv'), '--orange');
     assert.equal(tones.get('nerv'), 'orange');
-    assert.equal(tokens.get('alpha'), '--blue');
-    assert.equal(tones.get('alpha'), 'blue');
-    assert.equal(tokens.get('beta'), '--eva01');
-    assert.equal(tones.get('beta'), 'violet');
+    assert.equal(tokens.get('coordinator'), '--blue');
+    assert.equal(tones.get('coordinator'), 'blue');
+    assert.equal(tokens.get('project-harness'), '--eva01');
+    assert.equal(tones.get('project-harness'), 'violet');
 
     const step = (id: string, repo: string) =>
       ({
@@ -61,14 +62,14 @@ describe('F-164-T85 one colour per project', () => {
         area: 'core',
         remainingHours: 2,
       }) as WorkGraphNode;
-    const tree = hoursLeftTree([step('alpha:F-001-T01', 'alpha'), step('nerv:F-001-T01', 'nerv')], {
+    const tree = hoursLeftTree([step('coordinator:F-001-T01', 'coordinator'), step('nerv:F-001-T01', 'nerv')], {
       solution: 'Solution',
       project: (r) => r,
       area: (_r, a) => a,
       tone: (r) => tones.get(r),
     });
     assert.equal(tree?.children?.find((c) => c.label === 'nerv')?.tone, 'orange');
-    assert.equal(tree?.children?.find((c) => c.label === 'alpha')?.tone, 'blue');
+    assert.equal(tree?.children?.find((c) => c.label === 'coordinator')?.tone, 'blue');
   });
 });
 

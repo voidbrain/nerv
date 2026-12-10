@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-305-T01",
+  "parent": "B-305",
+  "title": "Nine distinct project hues in every theme",
+  "goal": "Nine distinct project hues in every theme",
+  "status": "planned",
+  "acceptance": [
+    "B-305-T01: a test fails first: the nine projects' tokens resolve to nine colours that differ from each other in every theme, mode and accent (a minimum colour distance, named in the test); new tokens, if needed, keep WCAG AA in all 20 combinations and the STYLE-GUIDE lists them"
+  ],
+  "dependsOn": [
+    "B-271-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
