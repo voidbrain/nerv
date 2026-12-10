@@ -4,10 +4,11 @@
   "parent": "F-189",
   "title": "Back and Forward in the task panel",
   "goal": "Back and Forward in the task panel",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "F-189-T01: the panel keeps the records and steps it showed; Back and Forward in its header move through them, disabled at either end; closing the panel clears the history.",
-    "Opening a ref from inside the panel (Depends on, Unlocks, Needs, a linked record or step) adds an entry; Back and Forward move like a browser; a component test covers open, back, forward and close; the buttons come from 🧱 Bricks if the panel header is a Bricks component (Bricks first)"
+    "Opening a ref from inside the panel (Depends on, Unlocks, Needs, a linked record or step) adds an entry; Back and Forward move like a browser; a component test covers open, back, forward and close; the buttons come from 🧱 Bricks if the panel header is a Bricks component (Bricks first)",
+    "2026-12-10, implemented (Queue B batch 5): src/panel-history.ts keeps the steps the task panel showed; every step it opens (a card, Depends on, Unlocks, Waits on, a block, the runway or a search) adds an entry, dropping what was ahead after a Back; the panel header's Back and Forward (`←` `→`, plain wg-btn buttons: the panel header is not a Bricks component) move like a browser, disabled at either end; closing the panel clears the history. Tests: test/panel-history.test.ts (open, back, forward, the end stops; written with the module), test/panel-history.browser.mjs (en and it, Depends on twice, Back twice, Forward, close clears; axe on the header). Not tracked: a document opened from a link inside the rendered record (only the record part of the panel changes there)."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,16 +26,23 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 3
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "baselineAgentHours": 3,
+    "actualAgentHours": 1,
+    "actualSource": "stated"
   },
   "category": "code",
   "prs": [
     {
       "pr": 1353,
       "note": "recorded"
+    },
+    {
+      "pr": 1450,
+      "note": "Queue B batch 5"
     }
   ],
   "areas": [

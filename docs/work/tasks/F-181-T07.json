@@ -11,7 +11,8 @@
     "Italian and English; axe clean; a browser test committed failing first",
     "2026-12-09: this completes what docs/design/batch-river.md planned (\"Zoomed out (genes)\") and F-181-T03 did not wire. The genes zoom level itself comes with F-181-T05 (Bricks 0.19.0's RIVER_ZOOMS); this step gives the cells their area and the bands their real progress",
     "Owner 2026-12-09 in chat: \"do i see something like doing if agent on it?\": in the batch panel and the queue panels each step shows what runs on it, as the Workshop cards and the Now lane do (F-164-T05 markers, F-164-T65): the agent and its start, a claim, or the PR; a merged step reads waiting for verification (B-294)",
-    "Owner 2026-12-09 (\"q1 17.5 h left?\"): a band's hours left counts only its open steps' remaining estimates, never a merged step's (B-294), and says it is an estimate"
+    "Owner 2026-12-09 (\"q1 17.5 h left?\"): a band's hours left counts only its open steps' remaining estimates, never a merged step's (B-294), and says it is an estimate",
+    "2026-12-10, not started (Queue B batch 5): NERV#1423 was still open (#1429 merged); the batch said to start only once both are on main."
   ],
   "dependsOn": [],
   "resources": [
@@ -51,6 +52,10 @@
     {
       "pr": 1401,
       "note": "recorded"
+    },
+    {
+      "pr": 1450,
+      "note": "Queue B batch 5"
     }
   ],
   "areas": [

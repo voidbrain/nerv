@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-198-T05",
+  "parent": "F-198",
+  "title": "Summary areas table: Done, %, Hours left and Forecast end sort by value, inside their macro-area",
+  "goal": "Summary areas table: Done, %, Hours left and Forecast end sort by value, inside their macro-area",
+  "status": "planned",
+  "acceptance": [
+    "F-198-T04 made every column of the Summary areas table sortable, but bx-data-table 0.19 sorts the cell text: Done (\"3 / 5\"), % and Hours left sort as words and Forecast end (\"12 Dec–14 Dec\") by its letters, and a sort mixes the macro-area subtotal rows with the areas. On a Bricks release with 🧱 Bricks:F-003-T08 (a cell's sort value) each of these columns sorts by its number or date, and the areas stay under their macro-area row; Italian and English; axe; a browser test committed failing first"
+  ],
+  "dependsOn": [
+    "bricks:F-003-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1450,
+      "note": "Queue B batch 5"
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-198-T04",
+      "kind": "distinct",
+      "why": "split from F-198-T04 on 2026-12-10: T04 groups the Summary areas table by macro-area with subtotals; T05 sorts its number and date columns by value inside each macro-area, once Bricks F-003-T08 sorts by value"
+    }
+  ]
+}
