@@ -4,13 +4,14 @@
   "parent": "B-113",
   "title": "Dashboard sessions survive the restart an update makes; the button waits for the new revision",
   "goal": "Updating from the dashboard keeps it signed in and never offers a stale Update now",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first: a session survives a server restart; the file holds only hashes, mode 0600",
     "Rotating the admin token or revoking ends stored sessions, also after a restart",
     "After Update started the button stays busy until the new revision answers",
     "Owner updates from the dashboard and stays signed in",
-    "2026-12-06, kept implemented (verify sweep): owner: updating from the dashboard and staying signed in is the owner's check on the live service"
+    "2026-12-06, kept implemented (verify sweep): owner: updating from the dashboard and staying signed in is the owner's check on the live service",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #687 merged with every check green; test/session-persist.test.ts passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live look is the owner's, B-113-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,14 +37,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Implemented 2026-11-23 (owner decision a); independent security review before merge. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner updating from the dashboard and staying signed in.",
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-11-23 (owner decision a); independent security review before merge. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner updating from the dashboard and staying signed in. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 0.5
   },
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
   ]
 }

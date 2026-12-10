@@ -4,12 +4,13 @@
   "parent": "B-107",
   "title": "Pilot cards 2 per row with stacked name inputs and a contained Model select",
   "goal": "Every pilot select and input stays inside its card, names take their own full-width line, 2 cards per row",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Browser test in test/evaluation.browser.mjs fails on the previous layout and passes on the fix",
     "Pilot grid is 2 columns (1 below 600 px); name and second name stack full width",
     "Owner confirms on the live dashboard",
-    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #667 merged with every check green (its browser test measured the layout then); test/evaluation.browser.mjs is still on main, not run again in this sweep; every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against it; the live look is the owner's, B-107-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,14 +35,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h",
-    "basis": "Fixed 2026-11-23 from owner report; owner live check remains. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner confirming on the live dashboard.",
+    "estimate": "0 remaining",
+    "basis": "Fixed 2026-11-23 from owner report; owner live check remains. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner confirming on the live dashboard. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 0.25
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
   ]
 }

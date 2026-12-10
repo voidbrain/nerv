@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 16 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 20 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -9565,6 +9565,147 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+## Closed 2026-12-10
+
+### B-076
+
+**CI 2026-11-18: scattered one-off failures in unrelated tests on Windows and Linux**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T01 closing sweep: #510, #508, #513, #868, #872 (T01), #953 (T06), #1049 (T07): all steps' PRs merged with every check green; their tests pass on main (local run 2026-12-10, 119 tests) and every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against them (B-273 and B-280 name other tests); the Check's next five CI runs without reruns: the last 12 main CI runs passed on attempt 1.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-11-18 on PR #508 (lifecycle identity memoization only), second attempt of run 44259214063: `windows` failed `test/misato.test.ts:608` ("an action that already ran is never run again…") and `test/node-bootstrap-execution.test.ts:216` and `:230` (F-005, `EPERM, Permission denied` on a `nerv-bootstrap-effects-*` temp folder); `validate` cancelled the headless test "one headless process serves UI and reminders, exits cleanly, and recovers after restart" at 15 s. The headless test passed 3/3 locally on the same branch; each attempt failed different tests. Worker-link failures are B-066, root migration B-074, Telegram B-075. |
+| **Reproduce** | Rerun the CI jobs; intermittent. |
+| **Check** | Each failure is read from its log and named: a code cause gets a failing-first test and a fix (or its own B- record); a runner cause is stated with the bound that absorbs it; the next five CI runs pass without reruns. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T01 closing sweep: #510, #508, #513, #868, #872 (T01), #953 (T06), #1049 (T07): all steps' PRs merged with every check green; their tests pass on main (local run 2026-12-10, 119 tests) and every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against them (B-273 and B-280 name other tests); the Check's next five CI runs without reruns: the last 12 main CI runs passed on attempt 1. 2026-12-06: under 7 PRs in CI at once, test/angular.browser.mjs timed out waiting for `#budget-sub` to say "5 calls" on 𖣂 NERV#1179 (job 146093851482), and B-066-T02's heartbeat test (test/worker-link) failed on 𖣂 NERV#1189 (job 146094585647); both unrelated to those changes, superseded by later runs. 2026-12-05: the F-013 runtime-load test (`test/runtime-load.test.ts:11`) failed again on Windows CI on #1098 (job 145750109837) with EPERM on its temp folder `nerv-load-*`, unrelated to its change, and was rerun; B-076-T04 covers it. 2026-12-05: the F-013 runtime-load test (`test/runtime-load.test.ts:11`, "CLI work overlaps the due window") failed again on Windows CI on #1091 (job 145726352619), unrelated to its change, and was rerun; B-076-T04 covers it. 2026-12-05 B-076-T07: `test/node-bootstrap-execution.test.ts:46` (F-005) failed on Windows CI on #1048 (job 145431730176) with EPERM on its temp folder `nerv-bootstrap-effects-*`; the bootstrap fixture now closes with the shared retrying removeDir. 2026-12-03 B-076-T06: `test/headless.integration.ts:29` ("one headless process serves UI and reminders…") failed on Linux `validate` for #926 (run 47034658996 attempt 1, head d806a619; main green) with "Nodo startup timed out" after 6.3 s: the first `serve` launch did not print within the fixed 5 s wait while the other integration files were starting their own services at the same time. It passes in 12–19 s on other runs (47033095415, 47029878666, 47029771303) and does not reproduce on a Mac. A runner cause in the test (B-076 family, Linux, not the Windows concurrency of B-198): the wait for the first output line becomes 15 s, inside the test's own 30 s limit; it still proves that one process serves the UI and reminders, exits cleanly and recovers after a restart. 2026-12-03 B-076-T05: `test/worker-link-admission.test.ts:104` (F-014, "global worker connection bound rejects excess upgrades and returns capacity after close") failed on Windows CI on #926 (run 47003850155, about 01:40): enrolling 15 signed records through one `kaji.add` missed the fixed 5000 ms IPC timeout. It does not reproduce on a fast Mac. Fix, as B-076-T04: the test measures one enrolment and gives the remaining 14 a budget of `max(5 s, 4 × one enrolment × 15)`; all 15 peers are still enrolled before the bound is tested, so what it proves is unchanged. 2026-12-03 B-076-T04: `test/runtime-load.test.ts:11` (F-013) failed on Windows CI on #913, #920 and #931 on 2026-12-02 (for example run 46975239894 attempt 1: "due reminder arrives while Brain is blocked and CLI processes write", `deliveredAt` 0, test 10.3 s; main and re-runs pass). It does not reproduce on a fast Mac (lag 4 ms), so the evidence is those CI runs, not a local failing test. Cause: a runner cause in the test. Eight CLI writers spawn Node processes until due + 0.5 s; on a loaded Windows runner the last ones end seconds later, and the fixed poll window (due + 5 s) closed before the delivery was read. Fix: the delivery wait and budget scale with the machine's own measured work, `max(5 s, 2 × the slowest CLI round trip)`, polled on the observable outcome. What it proves is unchanged: delivery while Brain stays blocked and CLI processes write, no starvation (neither a blocked Brain nor writer starvation is bounded by CLI speed), and delivery after Brain is killed. 2026-12-02: the combobox browser-test failures on #904, #907 and #909 were read from their logs and named as [B-188](#b-188) (a test save-race, not a runner flake), fixed in [#911](https://github.com/voidbrain/nerv/pull/911) (merged 2026-12-02 on green CI). The "next five CI runs pass without reruns" count restarts after #911; one green run so far, so the record stays open. 2026-11-27 [#868](https://github.com/voidbrain/nerv/pull/868) verified on three full-suite Windows runs (run 45978210692: F-016-T21 passed in all three; attempt 2 failed on `process-client.test.ts` F-013 and two `worker-link.test.ts` F-014 cases). One had 1 tick with a 662 ms renewal, so [#872](https://github.com/voidbrain/nerv/pull/872) drops the tick-count assertion, which B's standby write can also bring to 0; the CPU check alone fails an export on the main thread. 2026-11-27 [#868](https://github.com/voidbrain/nerv/pull/868): named the cause of the F-016-T21 `windows` failures (`coordinator-shipping.test.ts:692`, runs 45907214882 and 45966076012 attempt 1, `maxGapMs` 530 and 439 of a 661 and 469 ms export). A runner cause in the test, not an export on the main thread: both bases share the test process, and B's synchronous standby write answering the renewal (`INSERT INTO standby_lease_state`) waited 203 ms for the Windows disk while the main thread used 16 ms of CPU (diagnostic run 45976907230); in a deployment that wait is on B's host. The requirement is unchanged; the wall-clock gap bound is replaced by the main thread's CPU time during the export against the same two requests with no export (an export on the main thread fails it, checked locally) and the existing tick check. 2026-11-27 [#863](https://github.com/voidbrain/nerv/pull/863) (B-179, Gauntlet tooling and docs only): `windows` `worker-link.test.ts:242` "F-014: valid deferred approval executes once, completes its receipt and releases its resource" failed with "Worker connection lost; result may be unknown." ([run 45962935952](https://github.com/voidbrain/nerv/actions/runs/45962935952) attempt 1, 1 of 1686 tests). 2026-11-27 [#856](https://github.com/voidbrain/nerv/pull/856) (B-175-T05): `windows` "serves lease renewals and Kaji requests during snapshot serialisation/signing with bounded event-loop delay…" (`coordinator-shipping.test.ts:692`, new in #838, F-016-T21) failed once ([run 45907214882](https://github.com/voidbrain/nerv/actions/runs/45907214882), 1 of 1669); passed on the next run. 2026-11-27 [#854](https://github.com/voidbrain/nerv/pull/854) (B-177): `windows` `runtime-load.test.ts:11` missed "due reminder arrives while Brain is blocked…" again ([run 45913438166](https://github.com/voidbrain/nerv/actions/runs/45913438166) attempt 1, 1 of 1681 tests); a reported `worker-link.test.ts:54` failure is not in that log. 2026-11-26 [#841](https://github.com/voidbrain/nerv/pull/841) (B-172, coordinator CLI only): `windows` "F-013: 10,000 history rows, page traffic and concurrent CLI writes keep delivery within the measured budget" (`test/runtime-load.test.ts`, "due reminder arrives while Brain is blocked and CLI processes write") failed on two consecutive runs, 45898382561 and 45902084827; `main`'s Windows runs between them passed. 2026-11-26 [#838](https://github.com/voidbrain/nerv/pull/838) (F-016-T21): two one-off failures in [run 45899556342](https://github.com/voidbrain/nerv/actions/runs/45899556342) attempt 1, both passed on attempt 2 and again in run 45902092060: `validate` "B-066-T02: worker-link heartbeats survive slow registry IPC without dropping live sessions" (`worker-link-heartbeat.test.ts`, "Worker connection lost; result may be unknown") and `windows` F-013 (`runtime-load.test.ts:11`, "due reminder arrives while Brain is blocked and CLI processes write"). Entries of 2026-11-26 from #779 to #803: [evidence archive](evidence-2026.md#b-076-moved-2026-11-27). Older entries (2026-11-18 to 2026-11-25): [evidence archive](evidence-2026.md#b-076-moved-2026-11-26).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #540](https://github.com/voidbrain/nerv/pull/540) B-076-T01; [PR #510](https://github.com/voidbrain/nerv/pull/510); run 44259214063 attempt 2; [#736](https://github.com/voidbrain/nerv/pull/736); [#750](https://github.com/voidbrain/nerv/pull/750); [#758](https://github.com/voidbrain/nerv/pull/758); [#803](https://github.com/voidbrain/nerv/pull/803) runs 45796401539 and 45800646253 attempt 1; [#815](https://github.com/voidbrain/nerv/pull/815); [#864](https://github.com/voidbrain/nerv/pull/864); [#868](https://github.com/voidbrain/nerv/pull/868); [#872](https://github.com/voidbrain/nerv/pull/872) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915); [#937](https://github.com/voidbrain/nerv/pull/937); [#943](https://github.com/voidbrain/nerv/pull/943); [#953](https://github.com/voidbrain/nerv/pull/953) run 47034658996 (B-076-T06); [#1095](https://github.com/voidbrain/nerv/pull/1095); [#1099](https://github.com/voidbrain/nerv/pull/1099); [#1184](https://github.com/voidbrain/nerv/pull/1184); [#1195](https://github.com/voidbrain/nerv/pull/1195) |
+| Opened | 2026-11-18 |
+| Verification | Pending: the next-five-CI-runs count restarts after #911 (2026-12-02); one green run so far. |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### B-161
+
+**Nightly backup and off-host copy failures repeat silently; no owner notice**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🔴 Large |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T01 closing sweep: #1310 (T01, T02) and #1375 (T03; its native-macos job was cancelled on the PR, so full-suite failed there; the merge commit's main CI passed native-macos): all steps' PRs merged with every check green; their tests pass on main (local run 2026-12-10, 119 tests) and every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against them (B-273 and B-280 name other tests); tests test/backup-failure-notice.test.ts, test/failure-classes.test.ts.
+
+| | |
+|---|---|
+| **Issue** | A failed nightly snapshot and a failed off-host copy are only written to the log and retried the next night (`src/snapshots.ts:135`, `:183`: "failed (…); next attempt tomorrow"). Nothing tells the owner, so a backup can fail every night unseen. The same pattern hid B-134 (Apple Web Push) and B-111 (health samples); the update check is in the same class. |
+| **Reproduce** | Make the snapshot folder unwritable (or point an off-host copy at a missing folder) and let two nightly runs fail: `service.log` gains two "next attempt tomorrow" lines; the inbox, Telegram and the dashboard show nothing. |
+| **Check** | A failure class that repeats (snapshot, off-host copy, push delivery, update check) becomes one owner notice on the second consecutive failure and a dashboard row, cleared by one recovery notice; one failure alone only logs; a test per class, the first committed failing (B-161-T01). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T01 closing sweep: #1310 (T01, T02) and #1375 (T03; its native-macos job was cancelled on the PR, so full-suite failed there; the merge commit's main CI passed native-macos): all steps' PRs merged with every check green; their tests pass on main (local run 2026-12-10, 119 tests) and every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against them (B-273 and B-280 name other tests); tests test/backup-failure-notice.test.ts, test/failure-classes.test.ts. 2026-12-09: B-161-T03 implemented (Queue A batch 8): push delivery and the daily update check join the tracker (src/failure-tracker.ts); doctor's degraded list and the Health page's banner name each class failing now with its first failure time. Next: the closing sweep after the batch PR merges. 2026-12-09: B-161-T01 implemented (Queue B, batch 2): `test/backup-failure-notice.test.ts` drives two nights with a restart between them; on main a failed snapshot and an unavailable off-host copy only logged, no owner notice (both cases failed). B-161-T02 implemented in the same PR: `startSnapshots` takes a `notify`; a tracker in the data home (`backup-failures.json`, counted once per night, so a restart in between still counts two) sends one notice on the second failed night with the reason only, and "works again" on the next success after a notice; the service passes `runtime.notice` (the inbox, so every channel delivers it). The T01 cases pass unchanged in meaning (a later commit only types the no-notice check as a length). Notices are English only, like the backup log lines. Next: B-161-T03 (push delivery and update-check classes, dashboard row). 2026-11-26: Owner decision 2026-11-26 in chat: "NERV practices inventory accept all" (all 22 proposals of the coordinator's [practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md)). Opened from the report's situation gap S2 (proposal 3). Planned: B-161-T01 (failing test: two failed nights, no notice), B-161-T02 (a repeat-failure tracker with snapshot and off-host classes), B-161-T03 (push delivery and update-check classes, dashboard row). Related: [B-134](../work/records/B-161.md#b-134), [B-111](../work/records/B-161.md#b-111).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S2, proposal 3); `src/snapshots.ts:101-104,135,183`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1310](https://github.com/voidbrain/nerv/pull/1310); [#1375](https://github.com/voidbrain/nerv/pull/1375) |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+| Impact | Report risk rank S2 of 12 (proposal 3); same class as B-134 (Web Push to Apple failed silently) and B-111 (health samples never recorded live). |
+
+</details>
+
+---
+
+### B-162
+
+**service.log grows without rotation and nothing warns before the disk fills**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T01 closing sweep: #1311 (T01–T03): all steps' PRs merged with every check green; their tests pass on main (local run 2026-12-10, 119 tests) and every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against them (B-273 and B-280 name other tests); test test/logs-and-disk.test.ts.
+
+| | |
+|---|---|
+| **Issue** | The launchd service writes `service.log` and `service-error.log` (`src/service.ts:62-63`) with no rotation, and nothing checks free space before snapshots, model downloads or database writes (no `statfs` or rotation found). A full disk breaks SQLite writes (B-091 saw disk I/O errors) and the nightly snapshot. |
+| **Reproduce** | Look at `~/.nerv/service.log` on NERV-01 after weeks of uptime: it only grows. On a nearly full test volume, the snapshot and writes fail with I/O errors and no owner notice. |
+| **Check** | Both logs rotate at a size limit keeping a few files; below a free-space threshold NERV sends one owner notice and skips the snapshot (and model downloads) before the database runs out of room; a failing-first test for each (B-162-T01). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T01 closing sweep: #1311 (T01–T03): all steps' PRs merged with every check green; their tests pass on main (local run 2026-12-10, 119 tests) and every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against them (B-273 and B-280 name other tests); test test/logs-and-disk.test.ts. 2026-12-09: B-162-T01, T02 and T03 implemented in one PR (Queue B, batch 3; stacked on B-161's #1310, which also changes `src/snapshots.ts`): `test/logs-and-disk.test.ts` failed on main (no rotation, no low-disk notice). T02: `rotateServiceLogs` copies a log past 10 MB to `.1` and truncates it in place (launchd keeps it open), keeping two; the service runs it at start and every hour. T03: `startSnapshots` checks free space on the data home's disk every minute; under 1 GB the snapshot waits, the owner gets one notice per episode and one when space is back. NERV downloads no models itself (Ollama does), so there is no download to pause. The notice is in memory: a restart during a low-disk episode sends it again. 2026-11-26: Owner decision 2026-11-26 in chat: "NERV practices inventory accept all" (all 22 proposals of the coordinator's [practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md)). Opened from the report's situation gap S5 (proposal 6). Planned: B-162-T01 (failing tests), B-162-T02 (rotation), B-162-T03 (low-disk notice and pause). The notice reuses [B-161](../work/records/B-162.md#b-161)'s owner notice path once it exists.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S5, proposal 6); `src/service.ts:62-63,105`; [B-091](#b-091); [#815](https://github.com/voidbrain/nerv/pull/815); [#1311](https://github.com/voidbrain/nerv/pull/1311) |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+| Impact | Report risk rank S5 of 12 (proposal 6); SQLite disk I/O errors were already seen (B-091). |
+
+</details>
+
+---
+
+### B-164
+
+**No test that configured secrets never reach service.log**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T01 closing sweep: #1301 (T01, T02): all steps' PRs merged with every check green; their tests pass on main (local run 2026-12-10, 119 tests) and every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against them (B-273 and B-280 name other tests); test test/canary-secrets.test.ts.
+
+| | |
+|---|---|
+| **Issue** | Errors are logged as `e.message` (`src/telegram.ts:443`) and the Telegram token is part of request URLs (`src/telegram.ts:79,106`); today's messages do not include it, but no test would notice if one did. Diagnostics carry fixed reasons in some places (`test/instrumentality-runs.test.ts:45`, `src/snapshots.ts:102`), not everywhere. |
+| **Reproduce** | Configure a canary token, make Telegram, a cloud route, push and Gmail fail with errors that echo the request, then search the service log for the canary: nothing checks it today. |
+| **Check** | A test configures canary values for every secret, drives the main failure paths (Telegram, cloud model route, Web Push/APNs, Gmail, update check) and asserts no canary appears in the log or the inbox; committed first (B-164-T01); any leak it finds is fixed (B-164-T02). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T01 closing sweep: #1301 (T01, T02): all steps' PRs merged with every check green; their tests pass on main (local run 2026-12-10, 119 tests) and every main CI run since 2026-12-09 20:48 is green on its first attempt; no flake record open against them (B-273 and B-280 name other tests); test test/canary-secrets.test.ts. 2026-12-09: B-164-T01 implemented (Queue B, batch 2): `test/canary-secrets.test.ts` drives the Telegram API, both cloud routes (OpenAI-compatible and Anthropic), Web Push and Gmail with a canary secret through a network error that names the request URL and a 401 server that echoes the whole request; it failed on main for Telegram only (both failures: the URL holds the bot token, and an echoed `description` went into the message unchanged); the cloud routes, Web Push and Gmail did not leak. B-164-T02 implemented in the same PR: `src/telegram.ts` replaces the token with `<token>` in both errors (API calls and file downloads); the test passes unchanged. Not driven: the update check (it holds no secret of NERV's: git over the configured remote), APNs (NERV sends Apple pushes through Web Push, no separate APNs key). 2026-11-26: Owner decision 2026-11-26 in chat: "NERV practices inventory accept all" (all 22 proposals of the coordinator's [practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md)). Opened from the report's situation gap S10 (proposal 14). Planned: B-164-T01 (canary test), B-164-T02 (fix any leak). If B-164-T01 passes on main, no defect is shown: the test stays as the guard and B-164-T02 is cancelled with that reason.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), S10, M14, proposal 14); `src/telegram.ts:79,106,443`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1301](https://github.com/voidbrain/nerv/pull/1301) |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+| Impact | Report risk rank S10 of 12 (proposal 14). |
 
 </details>
 

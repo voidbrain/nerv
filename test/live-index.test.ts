@@ -365,6 +365,8 @@ test(
             title: 'Beta core',
             known: true,
             done: 2,
+            // F-166-T34 (deliberate): the implemented count; this index serves none, so it reads 0.
+            implemented: 0,
             open: 3,
             hoursLeft: 4.5,
           },
@@ -376,6 +378,7 @@ test(
             title: 'ghost',
             known: false,
             done: 0,
+            implemented: 0,
             open: 0,
             hoursLeft: 0,
           },

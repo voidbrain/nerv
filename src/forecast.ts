@@ -360,6 +360,8 @@ export interface AreaForecast {
   repo: string;
   title: string;
   done: number;
+  /** F-166-T34: implemented steps waiting for verification, counted in the total and as finished in the percent. */
+  implemented: number;
   total: number;
   percent: number;
   hoursLeft: number;
@@ -381,14 +383,16 @@ export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaF
   return areas.map((a) => {
     const items = byArea.get(a.ref) ?? [];
     const lastOne = items.reduce<ForecastItem | null>((m, i) => (m === null || i.endHigh > m.endHigh ? i : m), null);
-    const total = a.done + a.open;
+    const total = a.done + a.implemented + a.open;
     return {
       ref: a.ref,
       repo: a.repo,
       title: a.title,
       done: a.done,
+      implemented: a.implemented,
       total,
-      percent: total ? Math.round((a.done / total) * 100) : 100,
+      // F-166-T34: an implemented step has no work left (work_graph's rule), so it counts as finished here.
+      percent: total ? Math.round(((a.done + a.implemented) / total) * 100) : 100,
       hoursLeft: a.hoursLeft,
       end: items.length ? Math.max(...items.map((i) => i.end)) : null,
       endHigh: lastOne?.endHigh ?? null,

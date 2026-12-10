@@ -4,7 +4,7 @@
   "parent": "B-164",
   "title": "Canary-secret test over the service log for the main failure paths",
   "goal": "A committed test drives each failure path with canary secrets and checks the log and inbox never contain them",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test committed first; it fails on main if any path leaks, and the record says which"
   ],
@@ -31,16 +31,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-26: the report sizes the whole at 1.5 h. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: the report sizes the whole at 1.5 h. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
   "prs": [
     {
       "pr": 1301
+    },
+    {
+      "pr": 1412,
+      "note": "batch 3"
     }
   ],
   "areas": [

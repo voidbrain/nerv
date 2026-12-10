@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-110-T02",
+  "parent": "B-110",
+  "title": "Owner live check: one Update now in Health",
+  "goal": "Owner live check: one Update now in Health",
+  "status": "planned",
+  "acceptance": [
+    "Health shows Update now beside Update availability only when an update is available; Settings has no update button"
+  ],
+  "dependsOn": [
+    "B-110-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T01. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
+  ],
+  "ownerLink": "docs/acceptance/f195-live-checks.md#b-110"
+}
