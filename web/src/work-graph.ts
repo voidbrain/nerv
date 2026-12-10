@@ -70,6 +70,7 @@ import {
   positionsAfterPrioritise,
 } from '../../src/workshop-positions.ts';
 import { PositionsDraft } from './positions-draft.ts';
+import { hoverHold } from '../../src/hover-hold.ts';
 import { ForecastStore } from './forecast-store.ts';
 import {
   areaTokens,
@@ -571,10 +572,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     [class.outside]="outside(r.node)"
                     [attr.aria-haspopup]="'dialog'"
                     (click)="openNode(r.node.id, $event)"
-                    (focus)="focusedId.set(r.node.id)"
-                    (blur)="focusedId.set('')"
-                    (mouseenter)="focusedId.set(r.node.id)"
-                    (mouseleave)="focusedId.set('')"
+                    (focus)="hover.show(r.node.id)"
+                    (blur)="hover.clear()"
+                    (mouseenter)="hover.show(r.node.id)"
+                    (mouseleave)="hover.leave()"
                   >
                     <span class="wg-tree-dot" aria-hidden="true"></span>
                     @if (r.critical) {
@@ -916,9 +917,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node) + startTip(p.node)"
                   (click)="openNode(p.node.id, $event)"
                   (keydown)="onNodeKey($event, p.node.id)"
-                  (focus)="focusedId.set(p.node.id)"
-                  (mouseenter)="focusedId.set(p.node.id)"
-                  (mouseleave)="focusedId.set('')"
+                  (focus)="hover.show(p.node.id)"
+                  (mouseenter)="hover.show(p.node.id)"
+                  (mouseleave)="hover.leave()"
                 >
                   <span
                     class="wg-rank"
@@ -2930,6 +2931,8 @@ export class WorkGraphView {
   }
   /** F-164: the focused or hovered step whose lineage is highlighted (the rest dims). */
   protected readonly focusedId = signal('');
+  /** B-298: leaving a card keeps its highlight 150 ms, so moving to the next card never flashes the normal state. */
+  protected readonly hover = hoverHold((id) => this.focusedId.set(id));
   /** F-164-T32: what hover and focus highlight, remembered on this device. */
   protected readonly highlightModes = ['chain', 'area', 'record'] as const;
   protected readonly highlight = signal<HighlightMode>(readHighlight());
@@ -3654,7 +3657,8 @@ export class WorkGraphView {
 
   /** F-164-T66: lights a step's card and lineage from outside the graph, as hovering it does ('' ends it). */
   light(id: string): void {
-    this.focusedId.set(id);
+    if (id) this.hover.show(id);
+    else this.hover.clear();
   }
 
   /** Opens a step's panel; F-164-T31: the runway panel opens a block's step here too. */
@@ -3841,7 +3845,7 @@ export class WorkGraphView {
    */
   protected onNodeKey(ev: KeyboardEvent, id: string): void {
     if (ev.key === 'Escape') {
-      this.focusedId.set('');
+      this.hover.clear();
       return;
     }
     const edges = this.layout().edges;
