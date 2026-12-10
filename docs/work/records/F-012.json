@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-012",
-  "kind": "feature",
-  "title": "Resume a specific paused job after its provider limit resets",
-  "priority": "P1",
-  "opened": "2026-11-01",
-  "reviewed": "2026-11-21"
-}

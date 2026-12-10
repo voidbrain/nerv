@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-276",
-  "kind": "bug",
-  "title": "Windows CI: the unavailable-endpoint orchestration test expires its 2 s budget on a slow runner",
-  "priority": "P3",
-  "opened": "2026-12-08",
-  "reviewed": "2026-12-08"
-}

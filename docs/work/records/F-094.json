@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-094",
-  "kind": "feature",
-  "title": "App workflows: open an app, open a file, save it as another file",
-  "priority": "P2",
-  "opened": "2026-11-14",
-  "reviewed": "2026-11-24"
-}

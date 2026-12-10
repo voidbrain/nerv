@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-181",
-  "kind": "feature",
-  "title": "Batch river: past, running and queued batches on one page, with night runs and owner sessions",
-  "priority": "P2",
-  "opened": "2026-12-06",
-  "reviewed": "2026-12-06"
-}

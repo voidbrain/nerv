@@ -2,14 +2,15 @@
   "version": 1,
   "id": "B-134-T02",
   "parent": "B-134",
-  "title": "Owner: the iPhone shows a nerv remind push and Health reads the Phone push line",
-  "goal": "Owner: the iPhone shows a nerv remind push and Health reads the Phone push line",
+  "title": "Owner live check: a Web Push reaches the iPhone",
+  "goal": "Owner live check: a Web Push reaches the iPhone",
   "status": "planned",
   "acceptance": [
-    "The owner check this record's cue named until 2026-12-10, kept the owner's because only the subscribed iPhone can show it: After the update reaches the service, follow [the phone push procedure](../../acceptance/f004-t06-phone-push-procedure.md) with the `nerv remind` command there: the iPhone shows the notification, and `nerv open dashboard` → Health reads \"Phone push · 1 device · last ok (201) · <time>\".",
-    "2026-12-10 (F-190-T01): no longer depends on B-134-T01: B-134-T01 is implemented and merged, and this owner check is what verifies it, so waiting for B-134-T01 to be verified first would never end; the record cue named this check as the owner's turn"
+    "The iPhone shows the notification and Health reads Phone push · 1 device · last ok (201)"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "B-134-T01"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -26,13 +27,18 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-10. Not a measurement.",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T01. Not a measurement.",
     "reviewed": "2026-12-10",
     "agentHours": 0,
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
-  "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md"
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
+  ],
+  "ownerLink": "docs/acceptance/f195-live-checks.md#b-134"
 }

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-174",
-  "kind": "feature",
-  "title": "Web terminals in NERV: the herdr port, windows with magnetic borders, drag a file for its path",
-  "priority": "P3",
-  "opened": "2026-12-03",
-  "reviewed": "2026-12-03"
-}

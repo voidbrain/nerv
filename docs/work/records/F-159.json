@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-159",
-  "kind": "feature",
-  "title": "Modules: one on/off switch per module (MCP servers and built-in packs), on the dashboard and in the CLI, keeping grants and data",
-  "priority": "P2",
-  "opened": "2026-11-27",
-  "reviewed": "2026-12-02"
-}

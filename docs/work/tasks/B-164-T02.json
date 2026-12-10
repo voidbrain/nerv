@@ -4,7 +4,7 @@
   "parent": "B-164",
   "title": "Redact any secret the canary test finds",
   "goal": "Every leaking path logs a fixed reason instead of the raw message",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-164-T01 passes unchanged"
   ],
@@ -32,16 +32,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-11-26: small redaction at the found call sites. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: small redaction at the found call sites. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
   "prs": [
     {
       "pr": 1301
+    },
+    {
+      "pr": 1412,
+      "note": "batch 3"
     }
   ],
   "areas": [

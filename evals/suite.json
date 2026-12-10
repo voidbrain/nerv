@@ -219,6 +219,7 @@
         "test/workshop-layouts.browser.mjs",
         "test/workshop-gap-project.browser.mjs",
         "test/workshop-summary-gaps.browser.mjs",
+        "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-summary-result.browser.mjs"
       ],

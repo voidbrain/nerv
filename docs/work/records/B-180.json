@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-180",
-  "kind": "bug",
-  "title": "Dashboard “Mark as read” leaves reminder deliveries unread",
-  "priority": "P2",
-  "opened": "2026-11-27",
-  "reviewed": "2026-12-02"
-}

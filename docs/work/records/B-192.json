@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-192",
-  "kind": "bug",
-  "title": "A reorder PR cannot be pushed from the service: the coordinator push guard hook finds no node",
-  "priority": "P3",
-  "opened": "2026-12-02",
-  "reviewed": "2026-12-02"
-}

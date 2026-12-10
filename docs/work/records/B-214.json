@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-214",
-  "kind": "bug",
-  "title": "In the Eva theme every card's edge is the state colour, not the area colour",
-  "priority": "P3",
-  "opened": "2026-12-04",
-  "reviewed": "2026-12-04"
-}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-194",
-  "kind": "bug",
-  "title": "Dragging an item in the Order list does not show the item under the pointer",
-  "priority": "P3",
-  "opened": "2026-12-02",
-  "reviewed": "2026-12-02"
-}

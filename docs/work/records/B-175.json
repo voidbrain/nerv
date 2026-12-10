@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-175",
-  "kind": "bug",
-  "title": "After one MCP answer, every later granted MCP read in the same conversation is refused (tainted context sends it to EVA-03, which cannot run MCP tools)",
-  "priority": "P1",
-  "opened": "2026-11-26",
-  "reviewed": "2026-12-02"
-}

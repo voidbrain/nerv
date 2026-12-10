@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-123",
-  "kind": "bug",
-  "title": "After Update now the dashboard never shows the updater's result",
-  "priority": "P2",
-  "opened": "2026-11-24",
-  "reviewed": "2026-11-25"
-}

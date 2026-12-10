@@ -65,7 +65,7 @@ describe('F-169-T07 the draft', () => {
   });
 
   it('F-190-T01: writes a JSON-and-prose record for a project whose records are JSON', () => {
-    const { record, json, step } = draftRecord('F-008', 'Paint the shed', '2026-12-05', undefined, true);
+    const { record, json, step } = draftRecord('F-008', 'Paint the shed', '2026-12-05', undefined, undefined, true);
     assert.deepEqual(JSON.parse(json!), {
       version: 1,
       id: 'F-008',
@@ -89,19 +89,19 @@ describe('F-169-T07 the draft', () => {
   it("F-190-T01 review: a JSON record's prose is one line per value and refuses what check:work refuses", () => {
     // As the harness's tools/new.mjs (12.8.2): each value one line, no leading |, no status line, no <details>.
     // Every value here starts with NERV's own words, so a leading | cannot reach it; the other two can.
-    const { record } = draftRecord('F-008', 'Paint\nthe shed', '2026-12-05', 'seen in\n  the log', true);
+    const { record } = draftRecord('F-008', 'Paint\nthe shed', '2026-12-05', 'seen in\n  the log', undefined, true);
     assert.match(record, /\n## Issue\n\nOwner 2026-12-05 accepted a NERV Gap review proposal: "Paint the shed"\. /);
     assert.match(record, /Evidence: seen in the log\n/);
     for (const evidence of ['a <details> block', 'Human action required: Procedure']) {
       assert.throws(
-        () => draftRecord('F-008', 'Paint the shed', '2026-12-05', evidence, true),
+        () => draftRecord('F-008', 'Paint the shed', '2026-12-05', evidence, undefined, true),
         /holds what a JSON record's prose refuses/,
         evidence,
       );
     }
     // inside code, <details> is text, as in the template
     assert.match(
-      draftRecord('F-008', 'Paint the shed', '2026-12-05', 'the `<details>` tag', true).record,
+      draftRecord('F-008', 'Paint the shed', '2026-12-05', 'the `<details>` tag', undefined, true).record,
       /`<details>`/,
     );
   });

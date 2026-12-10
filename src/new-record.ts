@@ -9,9 +9,24 @@ export interface NewRecordRequest {
   title: string;
   /** F-166-T17: an accepted Gap review proposal: its key (src/gap-decisions.ts) and evidence, for the record. */
   gap?: { key: string; evidence: string };
+  /**
+   * F-166-T18: the review findings accepted in one Summary panel (multi-record form): each becomes a record with its
+   * first step, all in one PR. The card authorises only these records; NERV saves the panel's declines itself. The
+   * title is then "review findings".
+   */
+  findings?: AcceptedFinding[];
+}
+
+export interface AcceptedFinding {
+  key: string;
+  review: string;
+  text: string;
+  evidence: string | null;
 }
 
 import { GAP_KEY } from './gap-decisions.ts';
+import { FINDING_KEY } from './finding-decisions.ts';
+import { SEND_LIMITS } from './finding-send.ts';
 
 const REPO = /^[a-z][a-z0-9-]{0,39}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -19,14 +34,14 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 /** A request checked: a project ID and a one-line title of 3 to 120 characters, spaces collapsed, no table pipe. */
 export function parseNewRecordRequest(value: unknown): NewRecordRequest {
   const v = value as Record<string, unknown> | null;
-  if (
-    !v ||
-    typeof v !== 'object' ||
-    Array.isArray(v) ||
-    Object.keys(v).some((k) => !['repo', 'title', 'gap'].includes(k))
-  )
-    throw new Error('A new record takes repo, title and, from the Gap review, gap.');
+  const keys = v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v) : null;
+  const allowed = keys?.includes('findings') ? ['repo', 'findings'] : ['repo', 'title', 'gap'];
+  if (!v || !keys || keys.some((k) => !allowed.includes(k)))
+    throw new Error(
+      'A new record takes repo, title and, from the Gap review, gap; or, from review findings, findings.',
+    );
   if (typeof v.repo !== 'string' || !REPO.test(v.repo)) throw new Error('repo is a project ID.');
+  if (keys.includes('findings')) return { repo: v.repo, title: 'review findings', findings: parseFindings(v.findings) };
   if (typeof v.title !== 'string' || CONTROL.test(v.title)) throw new Error('title is one line of text.');
   const title = v.title.trim().replace(/\s+/g, ' ');
   if (title.length < 3 || title.length > 120) throw new Error('title is 3 to 120 characters.');
@@ -46,6 +61,35 @@ export function parseNewRecordRequest(value: unknown): NewRecordRequest {
   )
     throw new Error('gap is a Gap review proposal: its key and evidence.');
   return { repo: v.repo, title, gap: { key: g.key, evidence: g.evidence.trim().replace(/\s+/g, ' ') } };
+}
+
+/** F-166-T18: one panel's accepted findings, 1 to SEND_LIMITS.accepted, each named by its key, within the shared limits. */
+function parseFindings(value: unknown): AcceptedFinding[] {
+  const bad = (why: string) => new Error(`findings ${why}.`);
+  if (!Array.isArray(value) || !value.length || value.length > SEND_LIMITS.accepted)
+    throw bad(`lists 1 to ${SEND_LIMITS.accepted} accepted findings`);
+  return value.map((f: unknown) => {
+    const x = f as Record<string, unknown> | null;
+    if (!x || typeof x !== 'object' || Object.keys(x).some((k) => !['key', 'review', 'text', 'evidence'].includes(k)))
+      throw bad('items take key, review, text and evidence');
+    if (typeof x.key !== 'string' || !FINDING_KEY.test(x.key)) throw bad('items name a finding by its key');
+    if (typeof x.review !== 'string' || !REPO.test(x.review)) throw bad('items name their review');
+    const text = typeof x.text === 'string' ? x.text.trim().replace(/\s+/g, ' ') : '';
+    if (!text || text.length > SEND_LIMITS.text) throw bad(`items carry the finding text, at most ${SEND_LIMITS.text}`);
+    const evidence = x.evidence ?? null;
+    if (
+      evidence !== null &&
+      (typeof evidence !== 'string' || !evidence.trim() || evidence.length > SEND_LIMITS.evidence)
+    )
+      throw bad('evidence is a path, a URL or null');
+    return { key: x.key, review: x.review, text, evidence: evidence === null ? null : evidence.trim() };
+  });
+}
+
+/** F-166-T18: a record title from a finding's text: one line, no table pipe, at most 120 characters. */
+export function findingTitle(text: string): string {
+  const line = text.replaceAll('|', '/').replace(/\s+/g, ' ').trim();
+  return line.length <= 120 ? line : `${line.slice(0, 119).trimEnd()}…`;
 }
 
 /**
@@ -78,24 +122,30 @@ function prose(value: string): string {
 
 /**
  * The record and its first step, as the harness generator writes them (P3, no human action, 1 h). F-166-T17: from an
- * accepted Gap review proposal, the Issue cites its evidence. F-190-T01: for a project whose records are JSON (harness
- * 12.5.0 new.mjs), the record is its JSON fields plus prose (Issue, Reproduce, Check, Notes); derived values are not
- * written.
+ * accepted Gap review proposal, the Issue cites its evidence. F-166-T18: from an accepted review finding, the title is
+ * the finding's text shortened, and the Issue holds the whole finding and its evidence. F-190-T01: for a project whose
+ * records are JSON (harness 12.5.0 new.mjs), the record is its JSON fields plus prose (Issue, Reproduce, Check, Notes);
+ * derived values are not written.
  */
 export function draftRecord(
   id: string,
   title: string,
   date: string,
   evidence?: string,
+  finding?: { review: string; text: string },
   asJson = false,
 ): { record: string; json?: string; step: string } {
-  const issue = evidence
-    ? `Owner ${date} accepted a NERV Gap review proposal: "${title}". Evidence: ${evidence.replaceAll('|', '/')}`
-    : `Owner ${date} in the NERV Workshop: "${title}" (a search found no open work with these words).`;
+  if (finding) title = findingTitle(title);
+  const source = finding ? 'a review finding' : evidence ? 'the Gap review' : 'the Workshop search';
+  const fromNerv = finding ? 'a NERV review finding' : evidence ? 'the NERV Gap review' : 'the NERV Workshop search';
+  const issue = finding
+    ? `Owner ${date} accepted a finding of the NERV ${finding.review} review: "${finding.text.replaceAll('|', '/')}". Evidence: ${(evidence ?? 'none named').replaceAll('|', '/')}`
+    : evidence
+      ? `Owner ${date} accepted a NERV Gap review proposal: "${title}". Evidence: ${evidence.replaceAll('|', '/')}`
+      : `Owner ${date} in the NERV Workshop: "${title}" (a search found no open work with these words).`;
   const check = 'The record says what done looks like and its steps, each with an estimate.';
-  const source = evidence ? 'Gap review' : 'Workshop search';
-  const reproduce = `Not yet written: drafted from the ${source}.`;
-  const next = `${date}: drafted from the NERV ${source}; first step ${id}-T01 plans it.`;
+  const reproduce = `Not yet written: drafted from ${source}.`;
+  const next = `${date}: drafted from ${fromNerv}; first step ${id}-T01 plans it.`;
   const record = asJson
     ? `# ${id}\n\n## Issue\n\n${prose(issue)}\n\n## Reproduce\n\n${prose(reproduce)}\n\n## Check\n\n${prose(check)}\n\n## Notes\n\n${prose(next)}\n`
     : `### ${id}

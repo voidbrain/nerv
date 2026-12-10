@@ -612,7 +612,18 @@ function nextIdIn(dir: string, records: string, tasks: string): string {
   return nextRecordId([...names(records), ...names(tasks)], texts);
 }
 
-const newRecordTitle = (id: string, title: string) => `docs(${id}): new record from the NERV Workshop: ${title}`;
+/** F-166-T18: the IDs of `n` new records from the first free one, in order. */
+const idsFrom = (first: string, n: number): string[] =>
+  Array.from({ length: n }, (_, i) => `F-${String(Number(first.slice(2)) + i).padStart(3, '0')}`);
+
+/** The PR's title; F-166-T18: one PR for every accepted finding of a panel names each record. */
+const newRecordTitle = (id: string, request: NewRecordRequest) => {
+  const n = request.findings?.length;
+  if (!n) return `docs(${id}): new record from the NERV Workshop: ${request.title}`;
+  return n === 1
+    ? `docs(${id}): new record from a NERV review finding`
+    : `docs(${idsFrom(id, n).join(', ')}): new records from NERV review findings`;
+};
 
 /** F-169-T07: checks the project against origin as it is now and names the record's ID and the PR's title. */
 export function proposeNewRecordFromOrigin(
@@ -625,7 +636,7 @@ export function proposeNewRecordFromOrigin(
     try {
       extractFromOrigin(local, baseBranch, [records, tasks, 'docs/BACKLOG.md', 'docs/archive'], tmp);
       const id = nextIdIn(tmp, records, tasks);
-      return { ok: true, id, title: newRecordTitle(id, options.title) };
+      return { ok: true, id, title: newRecordTitle(id, options) };
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -640,7 +651,7 @@ export function proposeNewRecordFromOrigin(
  */
 export function openNewRecordPr(
   options: { checkout: string; opener?: CodingJobPrOpener; baseBranch?: string } & NewRecordRequest,
-): { prUrl: string; branch: string; id: string; title: string } {
+): { prUrl: string; branch: string; id: string; ids: string[]; title: string } {
   const baseBranch = options.baseBranch ?? 'main';
   const { local, records, tasks } = recordSourcesAt(options.checkout, baseBranch, options.repo);
   const branch = `new-record/${Date.now()}`;
@@ -649,34 +660,44 @@ export function openNewRecordPr(
   try {
     git(['-C', local, 'worktree', 'add', '-b', branch, worktreePath, `origin/${baseBranch}`]);
     const id = nextIdIn(worktreePath, records, tasks);
-    const title = newRecordTitle(id, options.title);
-    // F-190-T01: a project whose records are JSON and prose (harness 12.4.0) gets its new record in that form too.
+    const title = newRecordTitle(id, options);
+    const date = new Date().toISOString().slice(0, 10);
+    // F-190-T01: a project whose records are JSON and prose (harness 12.4.0) gets its new records in that form too.
     const recordsDir = join(worktreePath, records);
     const asJson = existsSync(recordsDir) && readdirSync(recordsDir).some((f) => /^[BF]-\d{3}\.json$/.test(f));
-    const draft = draftRecord(id, options.title, new Date().toISOString().slice(0, 10), options.gap?.evidence, asJson);
-    const written: [string, string][] = [
-      [`${records}/${id}.md`, draft.record],
-      ...(draft.json === undefined ? [] : [[`${records}/${id}.json`, draft.json] as [string, string]]),
-      [`${tasks}/${id}-T01.json`, draft.step],
-    ];
-    const files = written.map(([f]) => f);
-    for (const [f, text] of written) {
-      mkdirSync(dirname(join(worktreePath, f)), { recursive: true });
-      writeFileSync(join(worktreePath, f), text);
-    }
+    // F-166-T18: a record per accepted finding, with consecutive IDs, all in this one PR.
+    const accepted = options.findings;
+    const ids = idsFrom(id, accepted?.length ?? 1);
+    const drafts = accepted
+      ? accepted.map((f, i) => ({
+          id: ids[i]!,
+          ...draftRecord(ids[i]!, f.text, date, f.evidence ?? undefined, { review: f.review, text: f.text }, asJson),
+        }))
+      : [{ id, ...draftRecord(id, options.title, date, options.gap?.evidence, undefined, asJson) }];
+    const files: string[] = [];
+    for (const d of drafts)
+      for (const [f, text] of [
+        [`${records}/${d.id}.md`, d.record],
+        ...(d.json === undefined ? [] : [[`${records}/${d.id}.json`, d.json] as const]),
+        [`${tasks}/${d.id}-T01.json`, d.step],
+      ] as const) {
+        mkdirSync(dirname(join(worktreePath, f)), { recursive: true });
+        writeFileSync(join(worktreePath, f), text);
+        files.push(f);
+      }
     git(['-C', worktreePath, 'add', ...files]);
     git(['-C', worktreePath, 'commit', '-m', title]);
+    const what = accepted
+      ? [
+          'New records drafted from review findings the owner accepted in one NERV Summary panel, approved by the owner.',
+          ...accepted.map((f, i) => `- ${ids[i]} (${f.review}): ${f.text}`),
+        ].join('\n')
+      : `${options.gap ? 'A new record drafted from a NERV Gap review proposal' : 'A new record drafted from the NERV Workshop search (it found no open work with these words)'}, approved by the owner.`;
     const pushed = pushBranchAndOpenPr(
-      {
-        worktreePath,
-        branch,
-        baseBranch,
-        title,
-        body: `${options.gap ? 'A new record drafted from a NERV Gap review proposal' : 'A new record drafted from the NERV Workshop search (it found no open work with these words)'}, approved by the owner.\nFiles: ${files.join(', ')}`,
-      },
+      { worktreePath, branch, baseBranch, title, body: `${what}\nFiles: ${files.join(', ')}` },
       options.opener,
     );
-    return { prUrl: pushed.prUrl, branch, id, title };
+    return { prUrl: pushed.prUrl, branch, id, ids, title };
   } catch (e) {
     throw new Error(`${e instanceof Error ? e.message : String(e)} (${options.repo}).`);
   } finally {

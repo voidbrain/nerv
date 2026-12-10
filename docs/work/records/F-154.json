@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-154",
-  "kind": "feature",
-  "title": "Per-role routes and models: Misato and the Consultant on local or cloud, each with its own model",
-  "priority": "P3",
-  "opened": "2026-11-27",
-  "reviewed": "2026-12-02"
-}

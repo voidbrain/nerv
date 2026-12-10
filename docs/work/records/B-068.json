@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-068",
-  "kind": "bug",
-  "title": "Companion keeps Start NERV disabled after Stop NERV",
-  "priority": "P2",
-  "opened": "2026-11-15",
-  "reviewed": "2026-11-18"
-}

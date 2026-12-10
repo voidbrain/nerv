@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-179",
-  "kind": "bug",
-  "title": "`gauntlet.mjs ledger` refuses a multi-case report of a pack with runners: \"Inconsistent token totals\"",
-  "priority": "P3",
-  "opened": "2026-11-27",
-  "reviewed": "2026-11-27"
-}

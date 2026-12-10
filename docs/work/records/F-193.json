@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-193",
-  "kind": "feature",
-  "title": "Misato splits a large request into pieces, each coded by its pilot and checked by a separate reviewer",
-  "priority": "P2",
-  "opened": "2026-12-09",
-  "reviewed": "2026-12-09"
-}

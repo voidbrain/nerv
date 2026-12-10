@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-157",
-  "kind": "feature",
-  "title": "Owner turn-on: an Anthropic API key with billing, then cloud roles with a small budget",
-  "priority": "P3",
-  "opened": "2026-11-27",
-  "reviewed": "2026-11-27"
-}

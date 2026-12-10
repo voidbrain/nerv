@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-138",
-  "kind": "feature",
-  "title": "Credential list with last rotation and last auth failure; owner notice on failure",
-  "priority": "P2",
-  "opened": "2026-11-26",
-  "reviewed": "2026-11-26"
-}

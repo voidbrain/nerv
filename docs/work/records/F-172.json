@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-172",
-  "kind": "feature",
-  "title": "Red team and blue team: attack NERV's own surfaces, alert on attacks",
-  "priority": "P2",
-  "opened": "2026-12-03",
-  "reviewed": "2026-12-03"
-}

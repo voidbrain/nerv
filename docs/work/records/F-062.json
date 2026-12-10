@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-062",
-  "kind": "feature",
-  "title": "Backup and restore: agreed loss bounds, off-host snapshots and a restore drill",
-  "priority": "P1",
-  "opened": "2026-11-06",
-  "reviewed": "2026-11-18"
-}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-056",
-  "kind": "bug",
-  "title": "A renewal the companion refuses on the Mac says it was not confirmed",
-  "priority": "P3",
-  "opened": "2026-11-12",
-  "reviewed": "2026-11-13"
-}

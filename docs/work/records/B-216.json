@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-216",
-  "kind": "bug",
-  "title": "A critical-path card has the same orange frame as a focused or selected one, so it looks selected",
-  "priority": "P3",
-  "opened": "2026-12-04",
-  "reviewed": "2026-12-04"
-}

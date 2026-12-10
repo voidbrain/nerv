@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-128",
-  "kind": "bug",
-  "title": "Settings → Pair a device on a 127.0.0.1 dashboard puts a loopback address in the QR, which a phone cannot open",
-  "priority": "P2",
-  "opened": "2026-11-24",
-  "reviewed": "2026-11-25"
-}

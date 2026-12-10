@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-177",
-  "kind": "bug",
-  "title": "The nervous process grows to ~590 MB on a Raspberry Pi: two timezone checks per scheduler tick pile up native ICU memory",
-  "priority": "P2",
-  "opened": "2026-11-26",
-  "reviewed": "2026-11-27"
-}

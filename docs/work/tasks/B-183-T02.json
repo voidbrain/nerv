@@ -6,10 +6,11 @@
   "goal": "The push line counts the one paired phone, and the leftover is gone",
   "status": "planned",
   "acceptance": [
-    "On NERV-01 after the lifecycle update, on the iPhone open NERV from the Home Screen, Settings → Notifications: Turn off, then Enable notifications and allow them. Then on the Mac run `nerv open dashboard` and open Health. Expected: Phone push reads `1 device`, followed by `· 1 unpaired subscription` only while Safari on the Mac still has notifications on (turn them off there in Settings → Notifications if you do not want them on the Mac: the line then reads `1 device` alone); the base card's push line reads the same; Settings → Paired devices lists one device",
-    "2026-12-10 (F-190-T01): no longer depends on B-183-T01: B-183-T01 is implemented and merged, and this owner check is what verifies it, so waiting for B-183-T01 to be verified first would never end; the record cue named this check as the owner's turn"
+    "On NERV-01 after the lifecycle update, on the iPhone open NERV from the Home Screen, Settings → Notifications: Turn off, then Enable notifications and allow them. Then on the Mac run `nerv open dashboard` and open Health. Expected: Phone push reads `1 device`, followed by `· 1 unpaired subscription` only while Safari on the Mac still has notifications on (turn them off there in Settings → Notifications if you do not want them on the Mac: the line then reads `1 device` alone); the base card's push line reads the same; Settings → Paired devices lists one device"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "B-183-T01"
+  ],
   "resources": [
     "docs/work/records/B-183.md"
   ],
@@ -36,6 +37,5 @@
   },
   "areas": [
     "companion-and-phone"
-  ],
-  "ownerLink": "docs/work/records/B-183.md"
+  ]
 }

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-161",
-  "kind": "feature",
-  "title": "Choose models from the dashboard: grouped by category, filter, sort by name or strength",
-  "priority": "P3",
-  "opened": "2026-11-30",
-  "reviewed": "2026-12-01"
-}

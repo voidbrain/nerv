@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-089",
-  "kind": "feature",
-  "title": "Browser control: act on a named control in an open page",
-  "priority": "P2",
-  "opened": "2026-11-14",
-  "reviewed": "2026-11-24"
-}

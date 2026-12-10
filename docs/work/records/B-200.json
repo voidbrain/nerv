@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-200",
-  "kind": "bug",
-  "title": "A coding job for a repository outside codingRepos made an approval card that could only fail",
-  "priority": "P2",
-  "opened": "2026-12-03",
-  "reviewed": "2026-12-03"
-}

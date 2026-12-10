@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-208",
-  "kind": "bug",
-  "title": "With an area picked, \"#1 in this area\" pushes a card's hours out of its border",
-  "priority": "P3",
-  "opened": "2026-12-04",
-  "reviewed": "2026-12-04"
-}

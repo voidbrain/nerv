@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-163",
-  "kind": "feature",
-  "title": "Multi-base dashboard: PWA falls back to another base, base switcher, per-base version and \"update this base\"",
-  "priority": "P3",
-  "opened": "2026-12-02",
-  "reviewed": "2026-12-02"
-}

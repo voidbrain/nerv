@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-016",
-  "kind": "feature",
-  "title": "Relocate the logical coordinator without split brain",
-  "priority": "P1",
-  "opened": "2026-11-01",
-  "reviewed": "2026-11-26"
-}

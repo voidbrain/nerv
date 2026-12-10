@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-218",
-  "kind": "bug",
-  "title": "A card with a one-line title places its lines differently from one with a two-line title",
-  "priority": "P3",
-  "opened": "2026-12-04",
-  "reviewed": "2026-12-04"
-}

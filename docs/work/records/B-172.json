@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-172",
-  "kind": "bug",
-  "title": "A main named before coordinator relocation holds no coordinator state, so it cannot name a standby and the relocation cannot start",
-  "priority": "P1",
-  "opened": "2026-11-26",
-  "reviewed": "2026-11-27"
-}

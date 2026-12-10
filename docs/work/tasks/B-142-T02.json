@@ -2,12 +2,11 @@
   "version": 1,
   "id": "B-142-T02",
   "parent": "B-142",
-  "title": "Agent check: Health service sample and link rows on the live dashboard",
-  "goal": "Agent check: Health service sample and link rows on the live dashboard",
+  "title": "Owner live check: Health rows on one line",
+  "goal": "Owner live check: Health rows on one line",
   "status": "planned",
   "acceptance": [
-    "The owner check this record's cue named until 2026-12-10, now the agent's: After the update reaches the service, on the Mac run `nerv open dashboard` and look at Health (phone too, from the Home Screen app): \"Service sample\" and every \"Link · …\" (or \"Link load\") row read on one line as label left, ✓/✗/· and value right, like Scheduler above them; Update availability is the last row, with the updater status boxed under it.",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Service sample and Link rows read on one line, label left, mark and value right; Update availability is the last row"
   ],
   "dependsOn": [
     "B-142-T01"
@@ -27,10 +26,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T01. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 0.5
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
-  "prs": []
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
+  ],
+  "ownerLink": "docs/acceptance/f195-live-checks.md#b-142"
 }

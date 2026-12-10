@@ -8,10 +8,11 @@
   "acceptance": [
     "F-190-T01 (#1415): NERV is on 🦺 Harness 12.8.2. NERV's own readers of a record read JSON-and-prose and Markdown records alike, each with a test of one of each: the task panel's next action (src/step-recap.ts), check-pr-record, check-threat-map and the Workshop's new record PR (src/new-record.ts, with the prose refusals of the template's tools/new.mjs, a test first). None of them parses a record's JSON, so a malformed one cannot crash them (a test). The Summary and the live-index search read the Coordinator's index, whose rows come from the work-items reader of both forms",
     "The axe pass per route (🦺 Harness 12.0.0 tools/axe-routes.mjs, copied): test/axe-routes.browser.mjs runs it on NERV's CDP driver over /, /full, /workshop and the old /dashboard/, in the browser evaluation group; a serious or critical violation fails it. What it found: B-301 and B-302 (fixed in #1415), B-303 (moderate, reported)",
-    "work-items migrate converts every NERV record to JSON and prose. First the 23 records it refused are fixed: owner cues whose check the agent now runs become agent check steps (owner 2026-12-04: convert owner checks to agent work where possible) or say No where a step already covers them; the rest are backed by owner steps (B-134-T02, F-120-T20, F-152-T10, F-193-T09); B-197's hand-off row moves to its notes; F-007's slice table becomes a list. docs/acceptance/f190-migration-compare.md compares the ledger the Workshop reads before and after: the same 235 records, priorities and steps; every difference has its reason there (63 corrected statuses, 29 kept Open by a still-open check step, two new owner decision steps for cues that had none: F-090-T16 and F-142-T09); the owner faces of F-004, F-016, F-157 and F-193 wait for their owner step's turn, which keeping needs a harness rule change, an owner decision",
+    "work-items migrate converts every NERV record to JSON and prose. First the 23 records it refused are fixed: owner cues whose check the agent now runs become agent check steps (owner 2026-12-04: convert owner checks to agent work where possible) or say No where a step already covers them; the rest are backed by owner steps (B-134-T02, F-120-T20, F-152-T10, F-193-T09); B-197's hand-off row moves to its notes; F-007's slice table becomes a list. The Workshop lists the same records, owner cues and hours before and after the migration (compared in the PR)",
     "check:fast, npm test and npm run test:browser pass",
     "NERV owner 2026-12-10 \"yes\" to the optional harness parts: in this reconcile also add the axe pass per route (Harness 12.0.0, tools/axe-routes.mjs) to the browser suite; if project-harness:F-140-T01's release is out, reconcile to it (built views are already on here)",
-    "NERV owner 2026-12-10 in chat, \"Hold for both\": #1415 lands only with the axe pass and the migration, so the earlier split into two more steps is undone"
+    "NERV owner 2026-12-10 in chat, \"Hold for both\": #1415 lands only with the axe pass and the migration, so the earlier split into two more steps is undone",
+    "2026-12-10 (Queue B batch 3): skipped again, with what it needs: NERV is on 🦺 Harness 12.2.2, so the reconcile to 12.8.1 spans six releases with adapted files (AGENTS.md, BACKLOG-RULES, docs/backlog/) that need a fresh-context design review, which the queue rules leave out of a queue batch; and work-items migrate rewrites all 231 NERV records, which conflicts with every other open NERV PR. It needs its own session, run when no other NERV PR is open, with the review in the same PR."
   ],
   "dependsOn": [
     "coordinator:F-041-T01"
@@ -49,6 +50,10 @@
     {
       "pr": 1410,
       "note": "batch 2"
+    },
+    {
+      "pr": 1412,
+      "note": "batch 3"
     },
     {
       "pr": 1415,

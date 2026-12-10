@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-057",
-  "kind": "bug",
-  "title": "Companion error messages are Italian only and do not say what went wrong",
-  "priority": "P2",
-  "opened": "2026-11-12",
-  "reviewed": "2026-11-13"
-}

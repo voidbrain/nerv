@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-152",
-  "kind": "feature",
-  "title": "Dashboard feedback: phone push on the Midori card, one less update line, a real diagnostics table, and the config reload question",
-  "priority": "P3",
-  "opened": "2026-11-26",
-  "reviewed": "2026-12-02"
-}

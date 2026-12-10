@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-287",
-  "kind": "bug",
-  "title": "The API listener answers any Host header, so a DNS-rebinding page reaches its unauthenticated routes",
-  "priority": "P2",
-  "opened": "2026-12-09",
-  "reviewed": "2026-12-09"
-}

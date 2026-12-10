@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-270",
-  "kind": "bug",
-  "title": "nerv update leaves the service stopped and fenced when a descendant is slow to exit",
-  "priority": "P1",
-  "opened": "2026-12-08",
-  "reviewed": "2026-12-08"
-}

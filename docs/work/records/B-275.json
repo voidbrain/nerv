@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-275",
-  "kind": "bug",
-  "title": "NERV's harness manifest misses six template tools it keeps diverged copies of",
-  "priority": "P3",
-  "opened": "2026-12-08",
-  "reviewed": "2026-12-08"
-}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-099",
-  "kind": "bug",
-  "title": "An EVA-03 job's child in its own session survives the job's timeout and cancellation",
-  "priority": "P2",
-  "opened": "2026-11-19",
-  "reviewed": "2026-11-26"
-}

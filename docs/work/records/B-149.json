@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-149",
-  "kind": "bug",
-  "title": "Reading a reminder in the app does not stop its Telegram fallback",
-  "priority": "P2",
-  "opened": "2026-11-26",
-  "reviewed": "2026-11-26"
-}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-116",
-  "kind": "feature",
-  "title": "Split a model too big for one base across bases",
-  "priority": "P3",
-  "opened": "2026-11-22",
-  "reviewed": "2026-11-22"
-}

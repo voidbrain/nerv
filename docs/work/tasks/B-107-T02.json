@@ -2,12 +2,11 @@
   "version": 1,
   "id": "B-107-T02",
   "parent": "B-107",
-  "title": "Agent check: Pilots panel cards on the live dashboard",
-  "goal": "Agent check: Pilots panel cards on the live dashboard",
+  "title": "Owner live check: Pilot cards two per row on the old dashboard",
+  "goal": "Owner live check: Pilot cards two per row on the old dashboard",
   "status": "planned",
   "acceptance": [
-    "The owner check this record's cue named until 2026-12-10, now the agent's: After the update flow rebuilds `dist/web` and restarts `nerv`, open the dashboard, hard-reload (Cmd+Shift+R) and check the Marduk Institute · Pilots panel: 2 cards per row, call name and second name each on their own full-width line, and the Model select (for example `pilot-model-printer`) inside its card.",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Pilots panel: two cards per row, each name input on its own full-width line, the Model select inside its card"
   ],
   "dependsOn": [
     "B-107-T01"
@@ -27,10 +26,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T01. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 0.5
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
-  "prs": []
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
+  ],
+  "ownerLink": "docs/acceptance/f195-live-checks.md#b-107"
 }
