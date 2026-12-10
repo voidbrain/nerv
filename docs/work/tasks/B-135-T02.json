@@ -6,8 +6,7 @@
   "goal": "Owner live check: a slow health check is named as such during an update",
   "status": "planned",
   "acceptance": [
-    "After the update reaches the service, press Update now in the dashboard while the Mac is busy (for example during a full `npm test` in another checkout): the update either goes through, or, if NERV is slower than 2 × 5 s, the refusal reads \"NERV did not answer its health check within 5.0 s (2 attempts, … s in all; the machine may be busy) … Nothing was stopped; try again in a minute.\" and never \"Service or runtime ownership is unknown or belongs elsewhere.\".",
-    "2026-12-10 (F-190-T01): the owner check this record's cue named, kept the owner's as main's closing sweep (F-195-T01) keeps the same live looks (owner 2026-12-10, \"Hold for both\": take main's form for the owner -T02 steps)",
+    "At the next update the owner runs (they press Update now; the agent never does), with the Mac busy (for example a full `npm test` in another checkout): the update either goes through, or, if NERV is slower than 2 × 5 s, the refusal reads \"NERV did not answer its health check within 5.0 s (2 attempts, … s in all; the machine may be busy) … Nothing was stopped; try again in a minute.\" and never \"Service or runtime ownership is unknown or belongs elsewhere.\".",
     "2026-12-10, owner (\"all agents\"): this live check is the agent's (browser automation with screenshots, the CLI and logs on this Mac).",
     "The agent never presses Update now or runs nerv update itself (a live update stays the owner's): it watches an update the owner starts while the Mac is busy, and records what Health showed"
   ],
@@ -35,6 +34,6 @@
     "agentHours": 0.25,
     "ownerHours": 0
   },
-  "category": "owner-check",
+  "category": "evaluation",
   "prs": []
 }

@@ -12,7 +12,7 @@ How it was made:
 
 - Before: 230 records. After: 233, the same IDs plus B-301, B-302 and B-303, which this PR's axe pass opened.
 - Identical in every compared cell: 109.
-- Differing records: 121, with 135 differing cells. Every cell has its reason below:
+- Differing records: 121, with 142 differing cells (re-rendered after the owner decisions of 2026-12-10, below). Every cell has its reason below:
   - 57 statuses Open → Implemented, derived from the steps;
   - 32 statuses Implemented → Open, because a step is still open;
   - 21 new ⏳ marks: 🦺 Harness 12.9.0 shows an owner step that still waits;
@@ -123,10 +123,10 @@ Each of these records still has a planned or ready step, so its derived status i
 | B-122 | B-122-T02 planned | already on main |
 | B-123 | B-123-T02 planned | main's agent check for the cue's check |
 | B-128 | B-128-T02 planned 🧑‍🔧 | already on main |
-| B-129 | B-129-T02 planned 🧑‍🔧 | the cue's owner check, kept the owner's in main's form (see below) |
-| B-130 | B-130-T02 planned 🧑‍🔧 | the cue's owner check, kept the owner's in main's form (see below) |
+| B-129 | B-129-T02 planned | the cue's check, an agent check by the owner's decision ("all agents", below) |
+| B-130 | B-130-T02 planned | the cue's check, an agent check by the owner's decision ("all agents", below) |
 | B-134 | B-134-T02 planned 🧑‍🔧 | main's closing sweep F-195-T01 added it (main's form) |
-| B-135 | B-135-T02 planned 🧑‍🔧 | the cue's owner check, kept the owner's in main's form (see below) |
+| B-135 | B-135-T02 planned | the cue's check, an agent check by the owner's decision ("all agents", below) |
 | B-136 | B-136-T02 planned | main's closing sweep F-195-T01 added it (main's form) |
 | B-141 | B-141-T02 planned 🧑‍🔧 | main's closing sweep F-195-T01 added it (main's form) |
 | B-142 | B-142-T02 planned 🧑‍🔧 | main's closing sweep F-195-T01 added it (main's form) |
@@ -141,7 +141,7 @@ Each of these records still has a planned or ready step, so its derived status i
 | B-192 | B-192-T02 planned 🧑‍🔧 | already on main |
 | B-193 | B-193-T02 planned 🧑‍🔧 | already on main |
 | B-196 | B-196-T02 planned 🧑‍🔧 | already on main |
-| B-199 | B-199-T02 planned | main's agent check for the cue's check |
+| B-199 | B-199-T02 planned, B-199-T03 planned 🧑‍🔧, B-199-T04 planned | split by the owner's decision ("split it", below) |
 | B-200 | B-200-T02 planned | main's agent check for the cue's check |
 | F-011 | F-011-T02 planned 🧑‍🔧, F-011-T03 planned 🧑‍🔧, F-011-T05 planned, F-011-T06 planned | already on main |
 | F-133 | F-133-T04 planned 🧑‍🔧 | already on main |
@@ -199,12 +199,15 @@ On main, each of these records had a hand-written owner cue. But main's own step
 | B-123 | Procedures | 🧑‍🔧 → — | B-123-T02 (agent check) |
 | B-148 | Procedures | 🧑‍🔧 → — | B-148-T03 (agent check) |
 | B-184 | Procedures | 🧑‍🔧 → — | B-184-T02 (closed) |
-| B-199 | Procedures | 🧑‍🔧 → — | B-199-T02 (agent check) |
+| B-129 | Procedures | 🧑‍🔧 → — | B-129-T02 (agent check, owner 2026-12-10 "all agents") |
+| B-130 | Procedures | 🧑‍🔧 → — | B-130-T02 (agent check, owner 2026-12-10 "all agents") |
+| B-135 | Procedures | 🧑‍🔧 → — | B-135-T02 (agent check, owner 2026-12-10 "all agents") |
+| B-199 | Procedures | 🧑‍🔧 → ⏳ 🧑‍🔧 | B-199-T03, the owner approves the card, waits on B-199-T02 |
 | B-200 | Procedures | 🧑‍🔧 → — | B-200-T02 (agent check) |
 | F-148 | Procedures | 🧑‍🔧 → — | F-148-T06 (agent check) |
 | F-186 | Decisions | 🤔 → — | F-186-T01 (decided, closed) |
 
-B-129, B-130 and B-135 had the same kind of cue with no step on main. The earlier run of this PR made them agent checks. They are now owner live checks (B-129-T02, B-130-T02, B-135-T02: 🧑‍🔧 procedure, 0.25 h owner, after their closed T01), in the form main's closing sweep F-195-T01 gives the same live looks. So their 🧑‍🔧 mark is unchanged. F-090 and F-142 had a Decision cue with no step: the decisions are now F-090-T16 and F-142-T09 (🤔), so their 🤔 mark is unchanged.
+B-129, B-130 and B-135 had the same kind of cue with no step on main. The earlier run of this PR made them agent checks. They are agent live checks (B-129-T02, B-130-T02, B-135-T02: 0.25 h agent, after their closed T01) by the owner's decision of 2026-12-10 ("all agents", below), so their 🧑‍🔧 mark goes: the owner chose it. F-090 and F-142 had a Decision cue with no step: the decisions are now F-090-T16 and F-142-T09 (🤔), so their 🤔 mark is unchanged.
 
 ### Owner decisions on 2026-12-10 (review of #1415)
 
@@ -216,9 +219,10 @@ B-129, B-130 and B-135 had the same kind of cue with no step on main. The earlie
 
 | Record | Before → After | Why |
 |---|---|---|
-| B-129 | 0 h → 0.25 h owner | B-129-T02, a new owner live check (0.25 h owner) |
-| B-130 | 0 h → 0.25 h owner | B-130-T02, a new owner live check (0.25 h owner) |
-| B-135 | 0 h → 0.25 h owner | B-135-T02, a new owner live check (0.25 h owner) |
+| B-129 | 0 h → 0.25 h | B-129-T02, a new agent live check (0.25 h agent) |
+| B-130 | 0 h → 0.25 h | B-130-T02, a new agent live check (0.25 h agent) |
+| B-135 | 0 h → 0.25 h | B-135-T02, a new agent live check (0.25 h agent) |
+| B-199 | 0.5 h agent → 0.75 h agent + 0.25 h owner | split: B-199-T03 (owner approves the card) and B-199-T04 (agent check) |
 | B-275 | 1.5 h → 2 h | B-275-T02 (0.5 h agent), opened by this PR for tools/verification.mjs |
 | F-090 | 3.5 h agent + 1 h owner → 3.5 h agent + 1.25 h owner | F-090-T16, the decision the cue named (0.25 h owner) |
 | F-120 | 3.5 h → 3.5 h agent + 0.25 h owner | F-120-T20, the arduino-cli decision (0.25 h owner) |
@@ -232,9 +236,12 @@ B-129, B-130 and B-135 had the same kind of cue with no step on main. The earlie
 
 | Step | Difference | Why |
 |---|---|---|
-| B-129-T02 | new: status planned, ownerKind procedure, agentHours 0, ownerHours 0.25, dependsOn B-129-T01, category owner-check | new owner live check |
-| B-130-T02 | new: status planned, ownerKind procedure, agentHours 0, ownerHours 0.25, dependsOn B-130-T01, category owner-check | new owner live check |
-| B-135-T02 | new: status planned, ownerKind procedure, agentHours 0, ownerHours 0.25, dependsOn B-135-T01, category owner-check | new owner live check |
+| B-129-T02 | new: status planned, agentHours 0.25, dependsOn B-129-T01, category evaluation | new agent live check (owner 2026-12-10, "all agents") |
+| B-130-T02 | new: status planned, agentHours 0.25, dependsOn B-130-T01, category evaluation | new agent live check (owner 2026-12-10, "all agents") |
+| B-135-T02 | new: status planned, agentHours 0.25, dependsOn B-135-T01, category evaluation | new agent live check (owner 2026-12-10, "all agents") |
+| B-199-T02 | reworded: the agent starts the codex job and never approves its card | owner 2026-12-10, "split it" |
+| B-199-T03 | new: status planned, ownerKind procedure, ownerHours 0.25, dependsOn B-199-T02, category owner-check | the owner approves the card |
+| B-199-T04 | new: status planned, agentHours 0.25, dependsOn B-199-T03, category code | the agent checks the job's output |
 | B-275-T02 | new: status planned, agentHours 0.5, category code | opened by this PR: tools/verification.mjs differs from its 🦺 Harness copy |
 | B-301-T01 | new: status implemented, agentHours 0.25, category code | axe finding, fixed in this PR |
 | B-302-T01 | new: status implemented, agentHours 0.25, category code | axe finding, fixed in this PR |
