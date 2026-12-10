@@ -6,8 +6,9 @@
   "goal": "The owner reads the proposed table and says yes, or changes a row",
   "status": "planned",
   "acceptance": [
-    "Copy-paste: run `nerv models pilots` (proposal) and reply \"ok\" or the row to change",
-    "2026-12-08: the copy-paste named a command that does not exist, and the real one needs a map nobody gave (B-274); this check waits on B-274-T01"
+    "Copy-paste: run `nerv models pilot-choice` (no arguments; proposal only). Expected: a header line `Pilot  What it does  Pack  Chosen model  Pass rate  Date  Why`, then one row per active pilot. A row that says `no Gauntlet pack: nerv pilots set ID --pack PACK` needs its pack first: run that line with the Gauntlet pack that grades the pilot (packs in the ledger today include nerv-planner, coding, tool-use, bilingual-it-en, italian-quality, general-assistant-expanded), then run `nerv models pilot-choice` again. Reply \"ok\" or the row to change.",
+    "2026-12-08: the copy-paste named a command that does not exist, and the real one needs a map nobody gave (B-274); this check waits on B-274-T01",
+    "2026-12-10 (Queue C batch 1): B-274-T01 implemented: the command runs with no arguments over the roster, each pilot's pack stored with it (`nerv pilots set ID --pack PACK`); the copy-paste above names it with its expected output"
   ],
   "dependsOn": [
     "B-274-T01",

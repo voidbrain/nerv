@@ -1091,7 +1091,7 @@ export async function tryRunCliCommand(
         throw new Error(`Ollama has no model ${model}: ollama pull ${model} first, or pick one from nerv models.`);
     };
     const usage =
-      'Usage: pilots | pilots generic MODEL|off | pilots add ID --name NAME --domain "WHAT IT KNOWS" --keywords a,b,c --model MODEL [--role ROLE] [--skills a,b] [--tools a,b] [--memory-scope SCOPE] [--eva-class eva-00|eva-01|eva-02|eva-03] [--stage prototype|test|production] [--parent ID] | pilots set ID [--name …] [--role …] [--domain …] [--keywords …] [--skills …] [--tools …] [--model …] [--memory-scope …] [--eva-class …] [--stage …] | pilots rename ID NAME | pilots pin|unpin|retire|restore ID';
+      'Usage: pilots | pilots generic MODEL|off | pilots add ID --name NAME --domain "WHAT IT KNOWS" --keywords a,b,c --model MODEL [--role ROLE] [--skills a,b] [--tools a,b] [--memory-scope SCOPE] [--eva-class eva-00|eva-01|eva-02|eva-03] [--stage prototype|test|production] [--parent ID] [--pack GAUNTLET-PACK] | pilots set ID [--name …] [--role …] [--domain …] [--keywords …] [--skills …] [--tools …] [--model …] [--memory-scope …] [--eva-class …] [--stage …] [--pack …] | pilots rename ID NAME | pilots pin|unpin|retire|restore ID';
     const list = (v: string | undefined) =>
       v === undefined
         ? undefined
@@ -1134,6 +1134,7 @@ export async function tryRunCliCommand(
           ...(opt('eva-class') !== undefined ? { evaClass: opt('eva-class') as EvaClass } : {}),
           stage: (opt('stage') ?? 'prototype') as Stage,
           parent: opt('parent') ?? 'generic',
+          ...(opt('pack') !== undefined ? { pack: opt('pack')! } : {}),
         }),
       );
       console.log(`Pilot ${id} added (prototype unless set). It advises Misato on requests with its keywords.`);
@@ -1160,6 +1161,7 @@ export async function tryRunCliCommand(
           ...(opt('memory-scope') !== undefined ? { memoryScope: opt('memory-scope')! } : {}),
           ...(opt('eva-class') !== undefined ? { evaClass: opt('eva-class') as EvaClass } : {}),
           ...(opt('stage') ? { stage: opt('stage') as Stage } : {}),
+          ...(opt('pack') !== undefined ? { pack: opt('pack')! } : {}),
         }),
       );
       // F-054-T04: a move to a later stage is a promotion, kept for the chronicle (append-only; the config edit stays).
@@ -1217,6 +1219,10 @@ export async function tryRunCliCommand(
       const { text } = runPilotChoice({
         pricesPath: join(home, 'model-prices.json'),
         map: opts['map'] ?? '',
+        // B-274-T01: with no map, every active pilot of the roster, each graded on the pack stored with it.
+        pilots: (config.pilots ?? [])
+          .filter((p) => !p.retired)
+          .map((p) => ({ id: p.id, does: p.role ?? p.domain, ...(p.pack ? { pack: p.pack } : {}) })),
         threshold: opts['threshold'] ?? '0.9',
         maxAgeDays: opts['max-age-days'] ?? '30',
         now: new Date().toISOString(),
@@ -1249,7 +1255,7 @@ export async function tryRunCliCommand(
                   }
                 : (() => {
                     throw new Error(
-                      'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice map=PILOT:PACK,... [threshold=0.9] [max-age-days=30] [previous=FILE] | models key',
+                      'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice [map=PILOT:PACK,...] [threshold=0.9] [max-age-days=30] [previous=FILE] | models key',
                     );
                   })();
       const found = await detectOllama(setting('OLLAMA') ?? ollamaUrlOf(config.models));
