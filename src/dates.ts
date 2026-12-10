@@ -104,3 +104,112 @@ export function dayLabel(day: string, language: DateLanguage): string {
     .format(new Date(Date.UTC(y!, m! - 1, d!)))
     .replace(',', '');
 }
+
+/** F-170-T23: the parts of the day a forecast start names, by the hour they begin (local time). */
+const PARTS = [
+  { from: 23, part: 'night' },
+  { from: 18, part: 'evening' },
+  { from: 12, part: 'afternoon' },
+  { from: 6, part: 'morning' },
+  { from: 0, part: 'night' },
+] as const;
+type DayPart = (typeof PARTS)[number]['part'];
+
+const START_WORDS: Record<
+  DateLanguage,
+  {
+    running: string;
+    runningFull: string;
+    nowFull: string;
+    now: string;
+    hour: string;
+    today: Record<DayPart, string>;
+    tomorrow: Record<DayPart, string>;
+    part: Record<DayPart, string>;
+    about: string;
+    full: string;
+  }
+> = {
+  en: {
+    running: 'running',
+    runningFull: 'Running now',
+    nowFull: 'Can start now',
+    now: 'starts now',
+    hour: 'starts within the hour',
+    today: {
+      morning: 'starts this morning',
+      afternoon: 'starts this afternoon',
+      evening: 'starts this evening',
+      night: 'starts tonight',
+    },
+    tomorrow: {
+      morning: 'starts tomorrow morning',
+      afternoon: 'starts tomorrow afternoon',
+      evening: 'starts tomorrow evening',
+      night: 'starts tomorrow night',
+    },
+    part: { morning: 'morning', afternoon: 'afternoon', evening: 'evening', night: 'night' },
+    about: 'starts ≈',
+    full: 'Starts',
+  },
+  it: {
+    running: 'in corso',
+    runningFull: 'In corso ora',
+    nowFull: 'Può partire ora',
+    now: 'parte ora',
+    hour: 'parte entro un’ora',
+    today: {
+      morning: 'parte stamattina',
+      afternoon: 'parte oggi pomeriggio',
+      evening: 'parte stasera',
+      night: 'parte stanotte',
+    },
+    tomorrow: {
+      morning: 'parte domani mattina',
+      afternoon: 'parte domani pomeriggio',
+      evening: 'parte domani sera',
+      night: 'parte domani notte',
+    },
+    part: { morning: 'mattina', afternoon: 'pomeriggio', evening: 'sera', night: 'notte' },
+    about: 'parte ≈',
+    full: 'Parte',
+  },
+};
+
+/**
+ * F-170-T23 (owner 2026-12-10): a step's forecast start, sharper as it comes closer: a week or more away the day
+ * ("starts ≈ 14 Dec"); within the week the day and its part ("starts ≈ Fri 12 Dec evening"); today or tomorrow in
+ * words ("starts this evening", "starts tomorrow morning"); under an hour "starts within the hour"; a running step
+ * "running". `full` is the whole date and time for the tooltip and screen readers.
+ */
+export function startWhen(
+  start: number,
+  now: number,
+  language: DateLanguage,
+  options: { timeZone?: string; running?: boolean } = {},
+): { short: string; full: string } {
+  const words = START_WORDS[language];
+  if (options.running) return { short: words.running, full: words.runningFull };
+  const at = new Date(start);
+  const full = `${words.full} ${formatDate(at.toISOString(), language, { now: new Date(now), timeZone: options.timeZone }).full}`;
+  if (start <= now) return { short: words.now, full: words.nowFull };
+  if (start - now < 3_600_000) return { short: words.hour, full };
+  const hour = Number(
+    dateTimeFormat('en-GB', { timeZone: options.timeZone, hour: '2-digit', hourCycle: 'h23' }).format(at),
+  );
+  const part = PARTS.find((p) => hour >= p.from)!.part;
+  const days = dayNumber(at, options.timeZone) - dayNumber(new Date(now), options.timeZone);
+  if (days === 0) return { short: words.today[part], full };
+  if (days === 1) return { short: words.tomorrow[part], full };
+  const local = dateTimeFormat('en-CA', {
+    timeZone: options.timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+  if (days < 7) return { short: `${words.about} ${dayLabel(local, language)} ${words.part[part]}`, full };
+  return {
+    short: `${words.about} ${formatDate(local, language, { now: new Date(now), timeZone: options.timeZone }).short}`,
+    full,
+  };
+}

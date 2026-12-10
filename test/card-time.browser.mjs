@@ -20,8 +20,9 @@ const AXE = axeRun('nerv-live-index-card', { '.wg-node-time': 'measured with tex
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { before: '≥16.5 h before it', wait: 'can wait 120.25 h' }],
-  ['it', { before: '≥16.5 h prima', wait: 'può aspettare 120.25 h' }],
+  // F-170-T23 (owner 2026-12-10, deliberate): the forecast start first, then the prerequisites' hours.
+  ['en', { starts: /^starts \S/, before: 'after ≥16.5 h of prerequisites', wait: 'can wait 120.25 h' }],
+  ['it', { starts: /^parte \S/, before: 'dopo ≥16.5 h di prerequisiti', wait: 'può aspettare 120.25 h' }],
 ])) {
   test(
     `card time: hours whole on the top line, the wait on its own line (${language})`,
@@ -67,7 +68,7 @@ for (const [language, words] of /** @type {const} */ ([
       const whole = (e) => !!e && e.scrollWidth <= e.clientWidth;
       const top = c.querySelector('.wg-node-top');
       const title = c.querySelector('.wg-node-title').getBoundingClientRect();
-      const time = [...c.querySelectorAll('.wg-starts, .wg-slack')];
+      const time = [...c.querySelectorAll('.wg-starts, .wg-prereq, .wg-slack')];
       return {
         id: whole(c.querySelector('.wg-node-id')),
         hours: c.querySelector('.wg-node-meta').textContent.replace(/\\s+/g, ' ').trim(),
@@ -108,8 +109,10 @@ for (const [language, words] of /** @type {const} */ ([
               ownLine: true,
               inside: true,
             };
+            const [starts, ...rest] = waits.time.split(' · ');
+            assert.match(starts, words.starts, `${theme}: the forecast start first`);
             assert.deepEqual(
-              waits,
+              { ...waits, time: rest.join(' · ') },
               { ...base, time: `${words.before} · ${words.wait}` },
               `${theme}: a card that can wait`,
             );

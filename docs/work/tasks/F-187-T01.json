@@ -4,9 +4,10 @@
   "parent": "F-187",
   "title": "Graph problems in a collapsed section, grouped, each saying who acts",
   "goal": "Graph problems in a collapsed section, grouped, each saying who acts",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "F-187-T01: the problems sit in a collapsed bx-disclosure with their count; each kind says in plain words what it means and who acts (nothing for the owner when an agent or the index fixes it); a repository the index could not read is one line naming the repository and its file, not one line per reference; Italian and English; axe; phone width"
+    "F-187-T01: the problems sit in a collapsed bx-disclosure with their count; each kind says in plain words what it means and who acts (nothing for the owner when an agent or the index fixes it); a repository the index could not read is one line naming the repository and its file, not one line per reference; Italian and English; axe; phone width",
+    "2026-12-10, implemented (Queue B batch 5): the Workshop's graph problems sit in a folded bx-disclosure, \"Graph problems (N)\"; src/graph-problems.ts groups them, one line per cause: an unreadable repository is one line naming the repository and the file and reason the index gave, with the unknown references into it folded in and counted; other unknown references are one line per repository they point into (the first five named); an unreadable record and a cycle one line each; a kind NERV does not know shows its message and \"who acts: not known yet\". Each line says in words what it means and who acts (an agent; nothing for the owner). Tests: test/graph-problems.test.ts (written first, failing), test/graph-problems.browser.mjs (en and it, folded by default, axe, 320 px)."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,15 +25,22 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
-    "agentHours": 2
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "baselineAgentHours": 2,
+    "actualAgentHours": 1,
+    "actualSource": "stated"
   },
   "category": "code",
   "prs": [
     {
       "pr": 1276
+    },
+    {
+      "pr": 1450,
+      "note": "Queue B batch 5"
     }
   ],
   "areas": [

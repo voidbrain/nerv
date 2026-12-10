@@ -1,5 +1,6 @@
 /**
- * F-170-T10: the forecast settings the owner saves (queues, hours a day, the night queue, the kept sessions) in NERV's
+ * F-170-T10: the forecast settings the owner saves (queues, hours a day, the night queue, the kept sessions; F-186-T02:
+ * days off, holidays and emptied evenings) in NERV's
  * SQLite, so the Mac, the phone and the service read one calendar. Operational state, not git. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -7,7 +8,7 @@ import type { ForecastSettings } from './forecast.ts';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_KEPT = 2000;
-const KEYS = new Set(['queues', 'hoursPerDay', 'night', 'confirmed']);
+const KEYS = new Set(['queues', 'hoursPerDay', 'night', 'confirmed', 'off', 'weeklyOff', 'holidays', 'emptied']);
 const inRange = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 
@@ -15,7 +16,9 @@ const inRange = (v: unknown, lo: number, hi: number) =>
 export function parseForecastSettings(value: unknown): Partial<ForecastSettings> {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !KEYS.has(k)))
-    throw new Error('Forecast settings take queues, hoursPerDay, night and confirmed.');
+    throw new Error(
+      'Forecast settings take queues, hoursPerDay, night, confirmed, off, weeklyOff, holidays and emptied.',
+    );
   const out: Partial<ForecastSettings> = {};
   if (v.queues !== undefined) {
     if (!Number.isInteger(v.queues) || !inRange(v.queues, 1, 8))
@@ -49,6 +52,37 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
       if (!id || id.length > 200 || typeof day !== 'string' || !DAY.test(day))
         throw new Error('A kept session is a step id and a YYYY-MM-DD day.');
     out.confirmed = c as Record<string, string>;
+  }
+  // F-186-T02: days off and holidays as day -> true or false; at most six weekdays off; emptied evenings as days.
+  for (const key of ['off', 'holidays'] as const) {
+    if (v[key] === undefined) continue;
+    const m = v[key] as Record<string, unknown> | null;
+    if (
+      !m ||
+      typeof m !== 'object' ||
+      Array.isArray(m) ||
+      Object.keys(m).length > MAX_KEPT ||
+      Object.entries(m).some(([day, on]) => !DAY.test(day) || typeof on !== 'boolean')
+    )
+      throw new Error(`${key} maps YYYY-MM-DD days to true or false, at most ${MAX_KEPT}.`);
+    out[key] = m as Record<string, boolean>;
+  }
+  if (v.weeklyOff !== undefined) {
+    const w = v.weeklyOff;
+    if (
+      !Array.isArray(w) ||
+      w.length > 6 ||
+      new Set(w).size !== w.length ||
+      w.some((d) => !Number.isInteger(d) || !inRange(d, 0, 6))
+    )
+      throw new Error('weeklyOff lists up to six different weekdays, 0 Sunday to 6 Saturday.');
+    out.weeklyOff = w as number[];
+  }
+  if (v.emptied !== undefined) {
+    const e = v.emptied;
+    if (!Array.isArray(e) || e.length > MAX_KEPT || e.some((d) => typeof d !== 'string' || !DAY.test(d)))
+      throw new Error(`emptied lists at most ${MAX_KEPT} YYYY-MM-DD days.`);
+    out.emptied = e as string[];
   }
   return out;
 }

@@ -6,7 +6,8 @@
   "goal": "A step that is sure to start reads \"starts now\"; one that may wait stays \"ready\"",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-10 (on F-170-T23's question whether a Ready step with nothing ahead reads \"ready\" or \"starts now\"): \"'ready' or 'starts now' can stay in that state for long? ready in that case. sure it's starting? starts now\". A Ready step reads \"starts now\" / \"parte ora\" only when the forecast is sure it starts: it is next in a queue that is free now (no running step ahead of it and the queue's hours left today cover it); every other Ready step, which may wait for long, keeps \"ready\" (F-164-T59). Cards, tooltips and the task panel use the same rule; tests on a fixed graph for both cases, en and it"
+    "Owner 2026-12-10 (on F-170-T23's question whether a Ready step with nothing ahead reads \"ready\" or \"starts now\"): \"'ready' or 'starts now' can stay in that state for long? ready in that case. sure it's starting? starts now\". A Ready step reads \"starts now\" / \"parte ora\" only when the forecast is sure it starts: it is next in a queue that is free now (no running step ahead of it and the queue's hours left today cover it); every other Ready step, which may wait for long, keeps \"ready\" (F-164-T59). Cards, tooltips and the task panel use the same rule; tests on a fixed graph for both cases, en and it",
+    "2026-12-10, part built in #1450 (Queue B batch 5, fixing its failing browser test): a Ready step's card reads \"ready\" / \"pronta\" whatever its forecast start, the start kept in the tooltip and the screen-reader line; still open here: \"starts now\" only when the forecast is sure (next in a queue free now with today's hours left)"
   ],
   "dependsOn": [
     "F-170-T23"
@@ -36,6 +37,10 @@
     {
       "pr": 1452,
       "note": "owner answer recorded"
+    },
+    {
+      "pr": 1450,
+      "note": "the \"ready\" half"
     }
   ]
 }
