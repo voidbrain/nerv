@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-285",
+  "kind": "bug",
+  "title": "One failed live-index read closes the shared connection, so the other cards read 'MCP server is not connected'",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

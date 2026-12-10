@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-257",
+  "kind": "bug",
+  "title": "push-first reads the Telegram outcome before it is recorded",
+  "priority": "P3",
+  "opened": "2026-12-07",
+  "reviewed": "2026-12-07"
+}

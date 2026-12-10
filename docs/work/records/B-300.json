@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-300",
+  "kind": "bug",
+  "title": "The dashboard re-reads all four of its pages at load twice, and again on every change anywhere",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}

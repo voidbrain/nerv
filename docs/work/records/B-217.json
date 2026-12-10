@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-217",
+  "kind": "bug",
+  "title": "The Workshop's lines are drawn on one canvas as tall as the whole graph, so hovers and scrolling are slow on the whole solution",
+  "priority": "P3",
+  "opened": "2026-12-04",
+  "reviewed": "2026-12-04"
+}
