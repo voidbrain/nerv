@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { liveIndexAgeMinutes, readLiveIndexAnswer, type LiveIndexView } from '../src/live-index.ts';
+import { staleOf } from '../src/live-index-cache.ts';
 import type { SolutionOrderView } from '../src/solution-order.ts';
 import type { LiveIndexAreasView } from '../src/workshop-areas.ts';
 import type { LiveIndexRunwayView } from '../src/workshop-runway.ts';
@@ -311,11 +312,12 @@ test(
       assert.deepEqual(Object.keys(ready).sort(), ['screen', 'snapshot', 'state', 'unknown']);
       assert.ok(!idx.state.calls.some((c) => c.name === 'blocked_by'), 'the card no longer asks blocked_by');
 
-      // A contract version this NERV does not know is refused, never shown half-read.
+      // A contract version this NERV does not know is refused, never shown half-read. F-196-T01 (deliberate): the
+      // service answers its last good copy instead, marked stale with the refusal.
       idx.state.version = 2;
       const refused = await card();
-      assert.equal(refused.state, 'failed');
-      assert.match(refused.state === 'failed' ? refused.reason : '', /version 2/);
+      assert.deepEqual({ ...refused, stale: undefined }, { ...ready, stale: undefined });
+      assert.match(staleOf(refused)?.reason ?? '', /version 2/);
       idx.state.version = 1;
 
       // F-164-T15: the order is read from the index through its own read grant, never from a checkout.
@@ -402,14 +404,13 @@ test(
         unknown: [{ repo: 'gamma', reason: 'no BACKLOG.md' }],
       });
 
-      // The index stops: the card says it is not running, never that nothing waits.
+      // The index stops: the card says it is not running, never that nothing waits. F-196-T01 (deliberate): it keeps
+      // the last good status, marked stale with why.
       await idx.close();
       const gone = await card();
-      assert.equal(gone.state, 'offline');
-      if (gone.state === 'offline') {
-        assert.equal(gone.screen, idx.url.replace(/mcp$/, ''));
-        assert.match(gone.reason, /unreachable/);
-      }
+      assert.equal(gone.state, 'ready');
+      assert.equal(gone.state === 'ready' ? gone.screen : '', idx.url.replace(/mcp$/, ''));
+      assert.match(staleOf(gone)?.reason ?? '', /unreachable/);
     } finally {
       server.close();
       await r?.close();

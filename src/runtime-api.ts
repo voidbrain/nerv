@@ -199,6 +199,8 @@ export interface StoreApi {
   proposeOrder?(input: unknown): Promise<import('./solution-order.ts').OrderProposal>;
   /** F-164: the Workshop's order draft in NERV's SQLite (operational state, committed as one reorder PR). */
   orderDrafts?(): import('./order-draft.ts').OrderDraftStore;
+  /** F-196-T01: the last good answer of each index read, served marked stale when a read fails. */
+  indexCache?(): import('./live-index-cache.ts').LiveIndexCache;
   /** F-164-T26: the Now pins, area positions and area order, read by the coordinator's reorder job from origin. */
   liveIndexPositions?(): Promise<import('./workshop-positions.ts').PositionsView>;
   proposePositions?(input: unknown): Promise<import('./workshop-positions.ts').PositionsProposal>;

@@ -464,7 +464,7 @@ const RECORD_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}(?:-T\d{2})?$/;
 export async function liveIndexRecordDocument(
   options: { home?: string; toolsProcess: () => ProcessClient },
   ref: unknown,
-): Promise<RecordDocument | { reason: string }> {
+): Promise<RecordDocument | { reason: string; failed?: true }> {
   if (typeof ref !== 'string' || !RECORD_REF.test(ref)) throw new Error('ref must be repo:ID, a record or a step.');
   const tools = options.home ? readConfig(options.home).tools : undefined;
   const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
@@ -488,7 +488,7 @@ export async function liveIndexRecordDocument(
     error?: string;
     structured?: unknown;
   };
-  if (out.error) return { reason: out.error.slice(0, 300) };
+  if (out.error) return { reason: out.error.slice(0, 300), failed: true };
   const doc = readRecordDocumentAnswer(out.structured);
   if (!doc) return { reason: `the live index has no ${ref}` };
   return doc;
@@ -503,7 +503,7 @@ export async function readLiveIndexRecord(
   ref: unknown,
 ): Promise<LiveIndexRecordView> {
   const doc = await liveIndexRecordDocument(options, ref);
-  if ('reason' in doc) return { state: 'missing', reason: doc.reason };
+  if ('reason' in doc) return { state: 'missing', reason: doc.reason, ...(doc.failed ? { failed: true } : {}) };
   const markdown = doc.format === 'json' ? '```json\n' + doc.text + '\n```\n' : doc.text;
   return {
     state: 'ready',
@@ -561,7 +561,7 @@ export async function readLiveIndexSearch(
     error?: string;
     structured?: unknown;
   };
-  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300) };
+  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300), failed: true };
   return { state: 'ready', ...readSearchAnswer(out.structured) };
 }
 

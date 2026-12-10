@@ -47,6 +47,7 @@ import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign
 import { applyGapDecisions } from './gap-decisions.ts';
 import { readAllowances, usageView } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
+import { LastGoodReads } from './live-index-cache.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -154,6 +155,13 @@ export function makeServer(
   /** F-090-T10: open job output streams (each polls the job's output every half second). */
   let outputStreams = 0;
   const feed = store.dashboardRevision ? new DashboardFeed(() => store.dashboardRevision!()) : undefined;
+  // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
+  let lastGood: LastGoodReads | undefined;
+  const fromIndex = <T>(route: string, key: string, read: () => Promise<T>): Promise<T> => {
+    if (!store.indexCache) return read();
+    lastGood ??= new LastGoodReads(store.indexCache());
+    return lastGood.read(route, key, read);
+  };
   let statusPollCount = 0;
   const { statusUpdate, handleUpdateRoute } = createUpdateHandlers({
     store,
@@ -619,7 +627,7 @@ export function makeServer(
           reply(404, { error: 'Live index unavailable.' });
           return;
         }
-        reply(200, await store.liveIndex());
+        reply(200, await fromIndex('status', '', () => store.liveIndex!()));
       } else if (req.method === 'GET' && path === '/api/live-index/graph') {
         const allowed = new Set(['repo', 'lane', 'area', 'target']);
         const query: import('./live-index.ts').LiveIndexGraphQuery = {};
@@ -649,13 +657,18 @@ export function makeServer(
           reply(404, { error: 'Work graph unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexGraph(query));
+        reply(
+          200,
+          await fromIndex('graph', JSON.stringify(query, Object.keys(query).sort()), () =>
+            store.liveIndexGraph!(query),
+          ),
+        );
       } else if (req.method === 'GET' && path === '/api/live-index/areas') {
         if (!store.liveIndexAreas) {
           reply(404, { error: 'Areas unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexAreas());
+        reply(200, await fromIndex('areas', '', () => store.liveIndexAreas!()));
       } else if (req.method === 'GET' && path === '/api/live-index/health') {
         // F-166-T02: the Workshop's Summary tab, through the index's project_health read grant.
         if (url.search) throw new Error('Unknown health query.');
@@ -663,7 +676,7 @@ export function makeServer(
           reply(404, { error: 'Project health unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexHealth());
+        reply(200, await fromIndex('health', '', () => store.liveIndexHealth!()));
       } else if (req.method === 'GET' && path === '/api/live-index/merged') {
         // F-149-T06: the Summary's merged PRs, through the index's work_stats read grant.
         if (url.search) throw new Error('Unknown merged PRs query.');
@@ -671,7 +684,7 @@ export function makeServer(
           reply(404, { error: 'Merged PRs unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexMerged());
+        reply(200, await fromIndex('merged', '', () => store.liveIndexMerged!()));
       } else if (req.method === 'GET' && path === '/api/live-index/gaps') {
         // F-166-T05: the Summary tab's Gap review, through the index's gap_review read grant.
         if (url.search) throw new Error('Unknown gaps query.');
@@ -679,7 +692,7 @@ export function makeServer(
           reply(404, { error: 'Gap review unavailable.' });
           return;
         }
-        const view = await store.liveIndexGaps();
+        const view = await fromIndex('gaps', '', () => store.liveIndexGaps!());
         // F-166-T17: as the owner left it: declined proposals gone, accepted ones with their PR.
         reply(200, store.gapDecisions ? applyGapDecisions(view, store.gapDecisions().list()) : view);
       } else if (path === '/api/live-index/gap-decisions') {
@@ -760,7 +773,7 @@ export function makeServer(
           reply(404, { error: 'Runway unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexRunway());
+        reply(200, await fromIndex('runway', '', () => store.liveIndexRunway!()));
       } else if (req.method === 'GET' && path === '/api/live-index/order') {
         // F-150: the solution order the card reorders, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown solution order query.');
@@ -768,7 +781,7 @@ export function makeServer(
           reply(404, { error: 'Solution order unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexOrder());
+        reply(200, await fromIndex('order', '', () => store.liveIndexOrder!()));
       } else if (req.method === 'POST' && path === '/api/live-index/order/propose') {
         // F-150: validates the proposed order against the base the card loaded; the gated PR re-validates at run.
         if (!store.proposeOrder) {
@@ -783,7 +796,8 @@ export function makeServer(
           reply(404, { error: 'Records unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexRecord(url.searchParams.get('ref')));
+        const ref = url.searchParams.get('ref');
+        reply(200, await fromIndex('record', ref ?? '', () => store.liveIndexRecord!(ref)));
       } else if (req.method === 'GET' && path === '/api/live-index/search') {
         // F-169-T01: the Work across projects search box, through the index's search read grant.
         if ([...url.searchParams.keys()].some((k) => !['q', 'kinds', 'fields'].includes(k)))
@@ -794,10 +808,9 @@ export function makeServer(
         }
         // F-169-T05: the scope chips, comma lists the search reads on
         const list = (k: string) => url.searchParams.get(k)?.split(',');
-        reply(
-          200,
-          await store.liveIndexSearch(url.searchParams.get('q'), { kinds: list('kinds'), fields: list('fields') }),
-        );
+        const q = url.searchParams.get('q');
+        const scope = { kinds: list('kinds'), fields: list('fields') };
+        reply(200, await fromIndex('search', JSON.stringify([q, scope]), () => store.liveIndexSearch!(q, scope)));
       } else if (req.method === 'GET' && path === '/api/live-index/doc') {
         // F-164: the task panel's Markdown, read only from a configured repository, rendered and sanitised.
         if ([...url.searchParams.keys()].some((k) => k !== 'repo' && k !== 'file'))
@@ -1771,6 +1784,7 @@ export function makeServer(
   server.close = (callback) => {
     healthSampler?.stop();
     feed?.close();
+    lastGood?.close();
     for (const client of sockets.clients) client.terminate();
     sockets.close();
     return close(callback);
