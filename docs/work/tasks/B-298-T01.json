@@ -4,11 +4,12 @@
   "parent": "B-298",
   "title": "Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it",
   "goal": "Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A browser test committed failing first, with a fake clock: leaving a card keeps its highlight for 150 ms; entering another card within it switches straight to that card's highlight with no frame of the normal state; after 150 ms over empty space the normal state returns",
     "Keyboard focus moves switch at once, as today; prefers-reduced-motion changes nothing here (no animation is added)",
-    "Applies to the Graph and the List; bricks:B-022 does the same in bx-work-graph, used by Your turn's Waiting graph and, after F-164-T48, by the Workshop"
+    "Applies to the Graph and the List; bricks:B-022 does the same in bx-work-graph, used by Your turn's Waiting graph and, after F-164-T48, by the Workshop",
+    "2026-12-10, implemented (Queue A, 2026-12-10): hoverHold (src/hover-hold.ts) keeps a left card's highlight 150 ms, switches straight to a card entered within it, and clears at once on focus moves, blur and Escape; the Graph and the List use it. Tests committed failing first: test/hover-hold.test.ts (fake clock) and test/workshop-highlight-switch.browser.mjs; one later commit corrects a miscounted total in the new unit test, requirement unchanged. npm test and the three highlight browser tests green"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +37,10 @@
     {
       "pr": 1403,
       "note": "recorded"
+    },
+    {
+      "pr": 1433,
+      "note": "implemented"
     }
   ],
   "areas": [
