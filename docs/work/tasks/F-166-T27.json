@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-08 in chat (\"2a\"): NERV records the token counts of the agent jobs it runs itself (the EVA runner sees the usage when a job ends), not the Harness launch import",
     "A failing test first: a finished coding job run by NERV writes its input and output token counts to the work-usage store in the shape F-166-T21 reads (privately: never in git, never sent); a job whose agent reports no usage records nothing rather than a zero",
-    "Projects compared then shows Tokens per session for those jobs (checked by F-166-T22)"
+    "Projects compared then shows Tokens per session for those jobs (checked by F-166-T22)",
+    "2026-12-10 (Queue B batch 3): skipped, with what it needs. The counts are there: parseAgentOutput (src/coding-agents.ts) reads Claude's usage and Codex's turn.completed usage, and CodingJobRunner sees them when a job ends. Writing them into the private work-usage store from the service is a privacy change: the harness store keeps folders private (0700), files 0600, outside any checkout and with no links (tools/work-usage.mjs, directory and store). A second writer in src/ would copy those safeguards, so it needs a fresh-context design review, which the queue rules keep out of a queue batch. Proposal for that session: call the harness tool's exported main (start, import, finish) from the runner, so the safeguards stay in one place."
   ],
   "dependsOn": [
     "F-166-T21"
@@ -37,6 +38,10 @@
   "prs": [
     {
       "pr": 1288
+    },
+    {
+      "pr": 1412,
+      "note": "batch 3"
     }
   ],
   "areas": [

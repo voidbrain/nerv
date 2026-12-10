@@ -4,7 +4,7 @@
   "parent": "B-162",
   "title": "Failing tests: logs never rotate; a low disk gives no notice",
   "goal": "Committed tests fail on main for log growth past the limit and for a snapshot attempted below the free-space threshold",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Both tests committed before the fix and failing on main"
   ],
@@ -31,16 +31,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-26: two tests with an injected free-space reader. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: two tests with an injected free-space reader. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
   "prs": [
     {
       "pr": 1311
+    },
+    {
+      "pr": 1412,
+      "note": "batch 3"
     }
   ],
   "areas": [

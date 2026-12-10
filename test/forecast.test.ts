@@ -299,6 +299,7 @@ test('F-166-T28: each area in the area order: steps done of all, hours left and 
     title: 'Invented ' + ref.slice(6),
     known: true,
     done,
+    implemented: 0,
     open,
     hoursLeft,
   });
@@ -322,4 +323,10 @@ test('F-166-T28: each area in the area order: steps done of all, hours left and 
   assert.equal(docs!.end, by['alpha:O1']!.end, "the owner's session lands last in docs");
   assert.equal(docs!.owner, true, 'its end waits on an owner session');
   assert.equal(idle!.end, null, 'nothing open: no forecast end');
+  const [verify] = areaForecast([{ ...area('alpha:core', 1, 2, 8), implemented: 5 }], f);
+  assert.deepEqual(
+    [verify!.done, verify!.implemented, verify!.total, verify!.percent],
+    [1, 5, 8, 75],
+    'F-166-T34: the total counts the implemented steps, and % done counts them finished as work_graph does',
+  );
 });

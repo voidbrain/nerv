@@ -126,7 +126,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
               >
               <span class="repo">{{ projectName(a.repo) }}</span>
               <span class="progress">
-                {{ t().wgAreaDone }} {{ a.done }} · {{ t().wgAreaOpen }} {{ a.open }}@if (here(); as h) { · {{ h.get(a.ref) ?? 0 }} {{ t().wgAreaHere }}} · {{ a.hoursLeft }} h
+                {{ t().wgAreaDone }} {{ a.done }}@if (a.implemented) { · {{ t().wgCountVerify.replace('{n}', '' + a.implemented) }}} · {{ t().wgAreaOpen }} {{ a.open }}@if (here(); as h) { · {{ h.get(a.ref) ?? 0 }} {{ t().wgAreaHere }}} · {{ a.hoursLeft }} h
               </span>
             </button>
           </li>
