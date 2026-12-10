@@ -271,6 +271,7 @@
         "test/workshop-treemap-fill.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
         "test/workshop-treemap.browser.mjs",
+        "test/workshop-treemap-category.browser.mjs",
         "test/workshop-turn-cards.browser.mjs",
         "test/workshop-turn-lines.browser.mjs",
         "test/workshop-turn-sessions.browser.mjs",

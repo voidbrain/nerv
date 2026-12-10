@@ -165,6 +165,33 @@ describe('F-164-T74 treemap colours', () => {
   });
 });
 
+describe('F-164-T80 treemap colours by category', () => {
+  const C1 = node('alpha:F-001-T01', { category: 'code' });
+  const C2 = node('alpha:F-001-T02', { category: 'code' });
+  const C3 = node('alpha:F-002-T01', { category: 'docs', areas: ['docs'] });
+  const C4 = node('alpha:F-002-T02', { areas: ['docs'] });
+  const C5 = node('beta:F-010-T01', { category: 'owner-check' });
+  const ALL = [C1, C2, C3, C4, C5];
+  it("colours a step by its category, and a project, area or record box by its steps' most common one", () => {
+    assert.equal(treemapColourKey('category', C3, ['alpha', 'alpha:docs', 'alpha:F-002'], ALL), 'docs');
+    assert.equal(treemapColourKey('category', C4, ['alpha', 'alpha:docs', 'alpha:F-002'], ALL), null, 'no category');
+    assert.equal(treemapColourKey('category', { kind: 'project', key: 'alpha' }, [], ALL), 'code');
+    assert.equal(treemapColourKey('category', { kind: 'project', key: 'beta' }, [], ALL), 'owner-check');
+    assert.equal(treemapColourKey('category', { kind: 'area', key: 'alpha:docs' }, ['alpha'], ALL), 'docs');
+    assert.equal(
+      treemapColourKey('category', { kind: 'record', key: 'alpha:F-001' }, ['alpha', 'alpha:core'], ALL),
+      'code',
+    );
+  });
+  it("breaks a tie by the categories' order", () => {
+    const tie = [node('alpha:F-003-T01', { category: 'docs' }), node('alpha:F-003-T02', { category: 'code' })];
+    assert.equal(
+      treemapColourKey('category', { kind: 'record', key: 'alpha:F-003' }, ['alpha', 'alpha:core'], tie),
+      'code',
+    );
+  });
+});
+
 describe('F-164-T84 treemap size', () => {
   it('sizes boxes by hours left by default, or one per step', () => {
     const area = (l: ReturnType<typeof layoutTreemap>, key: string) => {
