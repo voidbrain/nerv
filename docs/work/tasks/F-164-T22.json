@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "An icon per category on every card and list row",
   "goal": "See at a glance what kind of work a step is",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Each step shows a small icon for its category (code, docs, research, evaluation, owner-check, night-run, purchase, hardware; docs/decisions/workshop-v2.md) on the matrix and tree cards and in the order list, with the category name as its accessible label and tooltip; a legend",
     "Icons from one set in the style guide (a new shared icon set updates STYLE-GUIDE in the same change)",
@@ -53,6 +53,10 @@
   "prs": [
     {
       "pr": 1286
+    },
+    {
+      "pr": 1437,
+      "note": "implemented (Queue B, 2026-12-10)"
     }
   ]
 }

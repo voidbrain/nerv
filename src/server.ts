@@ -48,6 +48,7 @@ import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
 import { readAllowances, usageView } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
+import { LastGoodReads } from './live-index-cache.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -155,6 +156,21 @@ export function makeServer(
   /** F-090-T10: open job output streams (each polls the job's output every half second). */
   let outputStreams = 0;
   const feed = store.dashboardRevision ? new DashboardFeed(() => store.dashboardRevision!()) : undefined;
+  // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
+  let lastGood: LastGoodReads | undefined;
+  const fromIndex = <T>(route: string, key: string, read: () => Promise<T>): Promise<T> => {
+    if (!store.indexCache) return read();
+    lastGood ??= new LastGoodReads(store.indexCache(), {
+      // One cheap probe checks whether the index is back; a stale key is read again only when it is read.
+      probe: store.liveIndex ? { route: 'status', key: '', read: () => store.liveIndex!() } : undefined,
+    });
+    return lastGood.read(route, key, read);
+  };
+  // Review of #1419: while the index is down, a propose that leads to a PR or a record waits, on the server too.
+  const waitsForIndex = (): string | null => {
+    const down = lastGood?.down();
+    return down ? `Waits for a fresh index: the Coordinator cannot be reached (${down.reason}).` : null;
+  };
   let statusPollCount = 0;
   const { statusUpdate, handleUpdateRoute } = createUpdateHandlers({
     store,
@@ -264,8 +280,10 @@ export function makeServer(
           'Content-Security-Policy',
           "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
         );
+        // B-310: read before the head, so a file that cannot be read still answers 404 once.
+        const content = req.method === 'HEAD' ? undefined : await readFile(file);
         res.writeHead(200);
-        res.end(req.method === 'HEAD' ? undefined : await readFile(file));
+        res.end(content);
         return;
       } catch {
         reply(404, { error: 'Not found.' });
@@ -620,7 +638,7 @@ export function makeServer(
           reply(404, { error: 'Live index unavailable.' });
           return;
         }
-        reply(200, await store.liveIndex());
+        reply(200, await fromIndex('status', '', () => store.liveIndex!()));
       } else if (req.method === 'GET' && path === '/api/live-index/graph') {
         const allowed = new Set(['repo', 'lane', 'area', 'target']);
         const query: import('./live-index.ts').LiveIndexGraphQuery = {};
@@ -650,13 +668,18 @@ export function makeServer(
           reply(404, { error: 'Work graph unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexGraph(query));
+        reply(
+          200,
+          await fromIndex('graph', JSON.stringify(query, Object.keys(query).sort()), () =>
+            store.liveIndexGraph!(query),
+          ),
+        );
       } else if (req.method === 'GET' && path === '/api/live-index/areas') {
         if (!store.liveIndexAreas) {
           reply(404, { error: 'Areas unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexAreas());
+        reply(200, await fromIndex('areas', '', () => store.liveIndexAreas!()));
       } else if (req.method === 'GET' && path === '/api/live-index/health') {
         // F-166-T02: the Workshop's Summary tab, through the index's project_health read grant.
         if (url.search) throw new Error('Unknown health query.');
@@ -664,7 +687,7 @@ export function makeServer(
           reply(404, { error: 'Project health unavailable.' });
           return;
         }
-        const view = await store.liveIndexHealth();
+        const view = await fromIndex('health', '', () => store.liveIndexHealth!());
         // F-166-T18: each finding with its key and the owner's decision on it.
         reply(200, store.findingDecisions ? applyFindingDecisions(view, store.findingDecisions().list()) : view);
       } else if (req.method === 'GET' && path === '/api/live-index/merged') {
@@ -674,7 +697,7 @@ export function makeServer(
           reply(404, { error: 'Merged PRs unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexMerged());
+        reply(200, await fromIndex('merged', '', () => store.liveIndexMerged!()));
       } else if (req.method === 'GET' && path === '/api/live-index/gaps') {
         // F-166-T05: the Summary tab's Gap review, through the index's gap_review read grant.
         if (url.search) throw new Error('Unknown gaps query.');
@@ -682,7 +705,7 @@ export function makeServer(
           reply(404, { error: 'Gap review unavailable.' });
           return;
         }
-        const view = await store.liveIndexGaps();
+        const view = await fromIndex('gaps', '', () => store.liveIndexGaps!());
         // F-166-T17: as the owner left it: declined proposals gone, accepted ones with their PR.
         reply(200, store.gapDecisions ? applyGapDecisions(view, store.gapDecisions().list()) : view);
       } else if (path === '/api/live-index/gap-decisions') {
@@ -775,7 +798,7 @@ export function makeServer(
           reply(404, { error: 'Runway unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexRunway());
+        reply(200, await fromIndex('runway', '', () => store.liveIndexRunway!()));
       } else if (req.method === 'GET' && path === '/api/live-index/order') {
         // F-150: the solution order the card reorders, read by the coordinator's reorder job (read-only on git).
         if (url.search) throw new Error('Unknown solution order query.');
@@ -783,8 +806,13 @@ export function makeServer(
           reply(404, { error: 'Solution order unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexOrder());
+        reply(200, await fromIndex('order', '', () => store.liveIndexOrder!()));
       } else if (req.method === 'POST' && path === '/api/live-index/order/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-150: validates the proposed order against the base the card loaded; the gated PR re-validates at run.
         if (!store.proposeOrder) {
           reply(404, { error: 'Solution order unavailable.' });
@@ -798,7 +826,8 @@ export function makeServer(
           reply(404, { error: 'Records unavailable.' });
           return;
         }
-        reply(200, await store.liveIndexRecord(url.searchParams.get('ref')));
+        const ref = url.searchParams.get('ref');
+        reply(200, await fromIndex('record', ref ?? '', () => store.liveIndexRecord!(ref)));
       } else if (req.method === 'GET' && path === '/api/live-index/search') {
         // F-169-T01: the Work across projects search box, through the index's search read grant.
         if ([...url.searchParams.keys()].some((k) => !['q', 'kinds', 'fields'].includes(k)))
@@ -809,10 +838,9 @@ export function makeServer(
         }
         // F-169-T05: the scope chips, comma lists the search reads on
         const list = (k: string) => url.searchParams.get(k)?.split(',');
-        reply(
-          200,
-          await store.liveIndexSearch(url.searchParams.get('q'), { kinds: list('kinds'), fields: list('fields') }),
-        );
+        const q = url.searchParams.get('q');
+        const scope = { kinds: list('kinds'), fields: list('fields') };
+        reply(200, await fromIndex('search', JSON.stringify([q, scope]), () => store.liveIndexSearch!(q, scope)));
       } else if (req.method === 'GET' && path === '/api/live-index/doc') {
         // F-164: the task panel's Markdown, read only from a configured repository, rendered and sanitised.
         if ([...url.searchParams.keys()].some((k) => k !== 'repo' && k !== 'file'))
@@ -847,6 +875,11 @@ export function makeServer(
           reply(200, { draft: null });
         } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'POST' && path === '/api/live-index/areas/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-164-T27: checks an area edit with the coordinator's area-edit job; the gated PRs re-validate at run.
         if (!store.proposeAreaEdit) {
           reply(404, { error: 'Area edits unavailable.' });
@@ -867,6 +900,11 @@ export function makeServer(
         }
         reply(200, await store.explainGap(await body(req, 2000)));
       } else if (req.method === 'POST' && path === '/api/live-index/notes/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-169-T04: checks the notes against each repository's origin; the gated PRs write them.
         if (!store.proposeNotes) {
           reply(404, { error: 'Notes PRs unavailable.' });
@@ -874,6 +912,11 @@ export function makeServer(
         }
         reply(200, await store.proposeNotes(await body(req, 120000)));
       } else if (req.method === 'POST' && path === '/api/live-index/records/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-169-T07: checks the picked project against its origin; the gated PR writes the record.
         if (!store.proposeNewRecord) {
           reply(404, { error: 'New records unavailable.' });
@@ -890,6 +933,11 @@ export function makeServer(
         }
         reply(200, await store.liveIndexPositions());
       } else if (req.method === 'POST' && path === '/api/live-index/positions/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-164-T26: checks a positions change against origin; the gated PR re-validates at run.
         if (!store.proposePositions) {
           reply(404, { error: 'Solution positions unavailable.' });
@@ -1787,6 +1835,7 @@ export function makeServer(
   server.close = (callback) => {
     healthSampler?.stop();
     feed?.close();
+    lastGood?.close();
     for (const client of sockets.clients) client.terminate();
     sockets.close();
     return close(callback);

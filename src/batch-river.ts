@@ -5,7 +5,7 @@
  */
 import { isoDay, type Forecast } from './forecast.ts';
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
-import { BATCH_SIZE, freezeBatch, nextInQueue } from './queues.ts';
+import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue } from './queues.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
 export interface RiverPlanStep {
@@ -15,6 +15,8 @@ export interface RiverPlanStep {
   hours: number | null;
   /** The step its queue starts next. */
   next: boolean;
+  /** B-294: merged or 0 h left: it waits for verification, not for an agent. */
+  verify: boolean;
 }
 
 export interface RiverPlanBatch {
@@ -84,7 +86,14 @@ export function riverPlan(
         round,
         zone: round === 1 ? 'running' : round === 2 ? 'queued' : 'future',
         status: round === 1 ? 'running' : 'waiting',
-        steps: own.map((n) => ({ id: n.id, title: n.title, area: n.area, hours: hoursOf(n), next: n.id === next })),
+        steps: own.map((n) => ({
+          id: n.id,
+          title: n.title,
+          area: n.area,
+          hours: hoursOf(n),
+          next: n.id === next,
+          verify: awaitsVerification(n),
+        })),
         hoursLeft: Math.round(own.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
         start: known.length ? Math.min(...known) : null,
         dependsOn: [],

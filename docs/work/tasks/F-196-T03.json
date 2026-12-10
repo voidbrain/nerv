@@ -4,12 +4,13 @@
   "parent": "F-196",
   "title": "Read Workshop, Summary and Timeline at the start; a skeleton on first load, a spinner on refresh",
   "goal": "Read Workshop, Summary and Timeline at the start; a skeleton on first load, a spinner on refresh",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"are Workshop, Summary and Timeline loaded at beginning?\" (today only the open tab reads), \"the updating phrases maybe can show a loader at beginning\", then \"you choose, can be both\"",
     "The Workshop page reads the three tabs' data at the start and keeps it, so switching tabs shows data at once; each refresh updates all three",
     "First load: bx-skeleton in the shape of the view and one polite status line; later refreshes keep the data and show bx-spinner beside the snapshot time; no 'updating' text lines",
-    "Italian and English; axe; a browser test committed failing first"
+    "Italian and English; axe; a browser test committed failing first",
+    "2026-12-10, implemented on @voidbrain/bricks 0.20.0: the Workshop page reads the Steps (and so the Timeline) and the Summary's health, gaps and merged PRs at the start and on every refresh; the first load shows bx-skeleton in the view's shape (its hidden label the one polite status line), a refresh keeps the data and shows bx-spinner beside the snapshot age; the loading text lines are gone. Tests: test/workshop-loading.browser.mjs (committed failing first; Italian and English, 320 px, axe)"
   ],
   "dependsOn": [
     "F-196-T01",
@@ -40,6 +41,10 @@
     {
       "pr": 1387,
       "note": "recorded"
+    },
+    {
+      "pr": 1419,
+      "note": "loading states"
     }
   ],
   "areas": [

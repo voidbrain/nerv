@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-170-T28",
+  "parent": "F-170",
+  "title": "Fastest order also pins the heads of the goal's longest chains in Now",
+  "goal": "Fastest order also pins the heads of the goal's longest chains in Now",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 (on F-170-T20's question \"should it also pin the first steps of the goal's longest chains in Now?\"): \"dunno, yes?\". When the owner lets the order move, Fastest order also pins in Now the first open step of each of the goal's longest chains (owner steps on them first), so the proposal can reach the mixed order that ended 29 Jan in the 2026-12-09 measure; the draft shows the pins it adds and the days gained per area; Confirm sends the pins with the reorder proposal; tests on a fixed graph"
+  ],
+  "dependsOn": [
+    "F-170-T20"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1452,
+      "note": "owner answer recorded"
+    }
+  ]
+}

@@ -193,19 +193,23 @@ test(
         );
         assert.deepEqual(await evaluate(AXE_PHONE), NO_FINDINGS, 'axe at phone width');
 
-        // The index stops: Refresh says it is not running and shows no list, never "nothing waits".
+        // The index stops: never "nothing waits". F-196-T02 (deliberate): Refresh keeps the owner's steps from the last
+        // good index and one line says how old it is and why, where the list used to go.
+        const before = await evaluate(rows);
         await new Promise((done) => {
           index.close(done);
           index.closeAllConnections();
         });
         await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
-        await until(`${rows} === 0`, 30000);
+        await until(`!!document.querySelector('[data-testid="li-stale"]')`, 30000);
         assert.match(
-          await evaluate(shown('[data-testid="wg-status"]')),
-          /^Il servizio dell’indice non è in esecuzione .* sconosciuto, non assente\. .*unreachable/,
+          await evaluate(shown('[data-testid="li-stale"]')),
+          /^Mostro l’indice delle \d{2}:\d{2} \(\d+ min fa\): il Coordinator non si raggiunge \(.*unreachable.*\)\. Riprovo\.$/,
         );
+        assert.equal(await evaluate(rows), before, 'the list stays');
         assert.equal(await evaluate(`!!document.querySelector('nerv-live-index-card .wg-empty')`), false);
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the index gone');
+        // Still at phone width, with the list kept: the phone's accepted session days, as above.
+        assert.deepEqual(await evaluate(AXE_PHONE), NO_FINDINGS, 'axe with the index gone');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
