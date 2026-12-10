@@ -40,5 +40,12 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "relates": [
+    {
+      "step": "F-200-T02",
+      "kind": "supersedes",
+      "why": "the table shows % done and steps on each row, so the meter on the disclosure line is not needed; F-200-T02 closes with this step"
+    }
   ]
 }
