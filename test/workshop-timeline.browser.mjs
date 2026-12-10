@@ -13,6 +13,17 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
+const PLANNED = {
+  en: [
+    'Planned: 1 queue (set here, not read from running agents)',
+    'Planned: 2 queues (set here, not read from running agents)',
+  ],
+  it: [
+    'Prevista: 1 coda (impostata qui, non letta dagli agenti in esecuzione)',
+    'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
+  ],
+};
+
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`the Timeline forecasts every open step with a what-if (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-timeline-web-'));
@@ -94,6 +105,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!document.querySelector('nerv-timeline bx-calendar').checkVisibility()`, 5000);
         await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
         const summary = `document.querySelector('[data-testid="tl-summary"]').innerText`;
+        // F-170-T22: the queue count is a plan, said in words until the running queues drive it.
+        const planned = `document.querySelector('[data-testid="tl-planned"]').textContent.trim()`;
+        assert.equal(await evaluate(planned), PLANNED[language][0]);
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="tl-whatif"]')`), false);
         // What if two queues: the new last landing shows beside the current one until Save.
         await evaluate(
@@ -111,6 +125,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // B-283: the settings line and the Calendar state the queues and the hours a day the forecast uses.
         for (const id of ['tl-speed', 'tl-cal-basis'])
           await until(`document.querySelector('[data-testid="${id}"]').innerText.includes(': 2 × 4 h = 8 h')`, 5000);
+        assert.equal(await evaluate(planned), PLANNED[language][1]);
 
         // F-170-T03: the owner's step waits under Not scheduled with its proposed session until kept.
         const list = `document.querySelector('[data-testid="tl-unscheduled"]').innerText`;

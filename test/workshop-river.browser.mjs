@@ -28,6 +28,7 @@ const WORDS = {
     freeAny: /· [\d.]+ h free$/,
     zoom: 'Zoom out',
     day: 'Day',
+    planned: 'Planned: 2 queues (set here, not read from running agents)',
   },
   it: {
     queue: 'Coda 2',
@@ -39,6 +40,7 @@ const WORDS = {
     freeAny: /· [\d.]+ h liberi$/,
     zoom: 'Riduci',
     day: 'Giorno',
+    planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
   },
 };
 
@@ -116,6 +118,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.equal(heads.length, 2);
           assert.equal(heads[1].replace(/\u00a0/g, ' '), words.queue);
+          // F-170-T22: the queue count is a plan, said in words until the running queues drive it.
+          assert.equal(
+            await evaluate(`document.querySelector('[data-testid="rv-planned"]').textContent.trim()`),
+            words.planned,
+          );
           const zone = (z) =>
             `[...${river}.querySelectorAll('[data-zone="${z}"] bx-batch-band')].map((b) => b.dataset.batchId)`;
           assert.deepEqual(await evaluate(zone('running')), ['q1-b1', 'q2-b1']);
