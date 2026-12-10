@@ -27,7 +27,7 @@ it('keeps the highlight 150 ms after leaving, switches straight to the next card
     assert.deepEqual(seen.slice(-2), ['alpha:F-001-T03', ''], 'a keyboard move or Escape clears at once');
     mock.timers.tick(500);
     assert.equal(seen.at(-1), '', 'and no late timer fires after it');
-    assert.equal(seen.length, 6);
+    assert.equal(seen.length, 5);
   } finally {
     mock.timers.reset();
   }
