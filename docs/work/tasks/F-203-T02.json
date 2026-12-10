@@ -38,5 +38,12 @@
   ],
   "areas": [
     "updates-and-reliability"
+  ],
+  "relates": [
+    {
+      "step": "F-203-T01",
+      "kind": "distinct",
+      "why": "Same kind of work on a different file: T01 splits the Workshop graph, T02 the Summary panel"
+    }
   ]
 }
