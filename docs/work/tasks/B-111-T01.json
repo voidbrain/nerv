@@ -45,5 +45,11 @@
   },
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
   ]
 }

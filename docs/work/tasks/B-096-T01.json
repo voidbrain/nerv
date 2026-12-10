@@ -45,5 +45,11 @@
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
   ]
 }

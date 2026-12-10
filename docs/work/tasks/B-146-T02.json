@@ -34,6 +34,11 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
+  ],
   "ownerLink": "docs/acceptance/f195-live-checks.md#b-146"
 }
