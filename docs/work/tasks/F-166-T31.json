@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-166-T31",
+  "parent": "F-166",
+  "title": "Summary layout: Whole solution, Projects, Areas, Charts as folding sections with a sticky section bar",
+  "goal": "Summary layout: Whole solution, Projects, Areas, Charts as folding sections with a sticky section bar",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat on the Summary tab: \"Projects compared (rename sections?) on top, or graphs? then areas\", \"make all sections expandables\", \"make always on top bar menu\", \"margins / paddings?\", \"is this ui normalized? one label left, one top\"",
+    "Order (assumption, cheap to change): Whole solution, Projects (renamed from Projects compared), Areas, Charts; each a bricks bx-disclosure, open state remembered per device; a bar at the top of the tab stays visible while scrolling and jumps to each section; spacing only from tokens (--space-…), one gap between sections",
+    "The forecast settings (queues in parallel, hours a day) as bricks bx-form-field with bx-input or bx-select: labels on top, the same height and width; \"Results to check: 44\" reads \"44 steps merged and waiting for a check\" with a link that opens them in the Workshop (Hide to verify off)",
+    "Browser tests committed failing first; axe; en and it; STYLE-GUIDE"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1406,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

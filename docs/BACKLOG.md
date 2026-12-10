@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 17 | 2 | 55 | 16 |
+| **This week** | 17 | 2 | 56 | 16 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 98 | 132 |
+| **Open** | 98 | 133 |
 | **Require Human 🧑** | 28 | 32 |
 
 ### Require Human 🧑
@@ -56,7 +56,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 822.75 h agent + 26 h owner across 643 open steps of 98 features and 128 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 836.25 h agent + 26 h owner across 650 open steps of 98 features and 129 other records. 177.5 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -426,6 +426,45 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-283-T01: [PR #1359](https://github.com/voidbrain/nerv/pull/1359) recorded; [PR #1368](https://github.com/voidbrain/nerv/pull/1368) batch 6 · B-283-T02: [PR #1373](https://github.com/voidbrain/nerv/pull/1373) batch 7. — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="b-299"></a>[🐞 B-299](#top)
+
+**White Bricks buttons in dark themes keep coming back: twelve hand-copied token maps**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-299-T01 — A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-10: in Simple, dark, orange accent, the Summary areas table's area buttons are white, "why this continues happening?". Same class as B-227 (white Workshop counters) and B-292 (theme-coloured buttons): twelve NERV components each copy their own --bx-… token map (bases, comms, lilith, pilots, river, skills, summary panels, styles.css …); a component, theme or new Bricks token the copy misses falls back to Bricks' light default, and no test looks at every theme, mode and accent |
+| **Reproduce** | Settings: Simple, dark, orange; open Workshop, Summary: the Areas table's area name buttons are white |
+| **Check** | Browser test over every theme, mode and accent |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-299-t01"></a>B-299-T01 — A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode | — | 0 h | 1 h | Planned | — | [B-299-T02](#b-299-t02) | old-dashboard-migration | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
+| 🟡 Medium | <a id="b-299-t02"></a>B-299-T02 — One Bricks token map per theme in styles.css; the twelve copies go | — | 0 h | 2 h | Planned | [B-299-T01](#b-299-t01) | — | old-dashboard-migration | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-299.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-299-T01: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded · B-299-T02: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
@@ -1305,7 +1344,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 16 h | `bricks:F-033-T02`, `bricks:F-033-T03`, `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01`, `bricks:F-033-T05` | [F-170-T16](#f-170-t16) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 18.5 h | `bricks:F-033-T02`, `bricks:F-033-T03`, `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01`, `bricks:F-033-T05` | [F-170-T16](#f-170-t16) | 🤖 | — | — |
 
 💻 **→** Next: F-181-T07 — Batch river: the gene stacks, the running step marked, real done counts (Planned).
 
@@ -1322,11 +1361,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-181-t03"></a>F-181-T03 — The batch river page in the Workshop | 4 h | 0 h | 4 h | Implemented; verification pending | `bricks:F-033-T02` | [F-181-T05](#f-181-t05), [F-181-T06](#f-181-t06) | workshop-and-planning | 🤖 | [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 |
 | 🟡 Medium | <a id="f-181-t07"></a>F-181-T07 — Batch river: the gene stacks, the running step marked, real done counts | — | 0 h | 1.5 h | Planned | — | [F-181-T10](#f-181-t10) | workshop-and-planning | 🤖 | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded; [PR #1397](https://github.com/voidbrain/nerv/pull/1397) recorded; [PR #1401](https://github.com/voidbrain/nerv/pull/1401) recorded |
 | 🟡 Medium | <a id="f-181-t09"></a>F-181-T09 — Batch river: search a step, the what-if queue switch, as designed | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded |
+| 🟡 Medium | <a id="f-181-t11"></a>F-181-T11 — Batch river: the queue details panel scrolls inside itself; the river gets its own scroll area and drag to pan | 2.5 h | 0 h | 2.5 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
 | 🟡 Medium | <a id="f-181-t05"></a>F-181-T05 — River future zone by day: date lines, nights with their free slots, owner sessions, and time zoom | — | 0 h | 3 h | Planned | [F-181-T03](#f-181-t03), `bricks:F-033-T03` | — | workshop-and-planning | ⏳ 🤖 | [PR #1289](https://github.com/voidbrain/nerv/pull/1289) |
 | 🟢 Small | <a id="f-181-t06"></a>F-181-T06 — Batch river: adopt the Bricks fixes (Italian band words, the band's name, phone tab ids) | — | 0 h | 0.5 h | Planned | [F-181-T03](#f-181-t03), `bricks:F-033-T04`, `bricks:B-013-T01`, `bricks:B-014-T01` | — | workshop-and-planning | ⏳ 🤖 | [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 |
 | 🟡 Medium | <a id="f-181-t08"></a>F-181-T08 — Batch river: dependency lines always on, across queues and to the steps outside the river | 3 h | 0 h | 3 h | Planned | `bricks:F-033-T05` | — | workshop-and-planning | ⏳ 🤖 | [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded |
 | 🟡 Medium | <a id="f-181-t10"></a>F-181-T10 — One group panel for a batch, a session and a night: the river and the calendar open the same panel | — | 0 h | 2 h | Planned | [F-181-T07](#f-181-t07) | [F-170-T16](#f-170-t16) | workshop-and-planning | ⏳ 🤖 | [PR #1399](https://github.com/voidbrain/nerv/pull/1399) recorded |
-| 🟣 Very large | **Total** | 9 h (3 of 9 steps) | 0 h (0 of 9 steps recorded) | 16 h | 2 of 9 completed | | | | | |
+| 🟣 Very large | **Total** | 11.5 h (4 of 10 steps) | 0 h (0 of 10 steps recorded) | 18.5 h | 2 of 10 completed | | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -1344,7 +1384,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) · F-181-T05: [PR #1289](https://github.com/voidbrain/nerv/pull/1289) · F-181-T06: [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T07: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded; [PR #1397](https://github.com/voidbrain/nerv/pull/1397) recorded; [PR #1401](https://github.com/voidbrain/nerv/pull/1401) recorded · F-181-T08: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded · F-181-T09: [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded · F-181-T10: [PR #1399](https://github.com/voidbrain/nerv/pull/1399) recorded. Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
+| PR / evidence | Steps: F-181-T01: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1303](https://github.com/voidbrain/nerv/pull/1303) · F-181-T03: [PR #1229](https://github.com/voidbrain/nerv/pull/1229); [PR #1267](https://github.com/voidbrain/nerv/pull/1267); [PR #1351](https://github.com/voidbrain/nerv/pull/1351); [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T04: [PR #1260](https://github.com/voidbrain/nerv/pull/1260); [PR #1267](https://github.com/voidbrain/nerv/pull/1267) · F-181-T05: [PR #1289](https://github.com/voidbrain/nerv/pull/1289) · F-181-T06: [PR #1369](https://github.com/voidbrain/nerv/pull/1369) batch 6 · F-181-T07: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded; [PR #1397](https://github.com/voidbrain/nerv/pull/1397) recorded; [PR #1401](https://github.com/voidbrain/nerv/pull/1401) recorded · F-181-T08: [PR #1393](https://github.com/voidbrain/nerv/pull/1393) recorded; [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded · F-181-T09: [PR #1395](https://github.com/voidbrain/nerv/pull/1395) recorded · F-181-T10: [PR #1399](https://github.com/voidbrain/nerv/pull/1399) recorded · F-181-T11: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded. Pending; [#1198](https://github.com/voidbrain/nerv/pull/1198); [#1212](https://github.com/voidbrain/nerv/pull/1212) |
 | Opened | 2026-12-06 |
 | Verification | Pending |
 | Reviewed | 2026-12-06 |
@@ -4435,7 +4475,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-190-t01"></a>F-190-T01 — Reconcile to 🦺 Harness 12.5.0, read JSON records, migrate NERV's records | — | 0 h | 3 h | Planned | `coordinator:F-041-T01` | — | backlog-integration | [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded |
+| 🟡 Medium | <a id="f-190-t01"></a>F-190-T01 — Reconcile to 🦺 Harness 12.5.0, read JSON records, migrate NERV's records | — | 0 h | 3 h | Planned | `coordinator:F-041-T01` | — | backlog-integration | [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded; [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | | | |
 
 <details>
@@ -4445,7 +4485,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-190-T01: [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded. — |
+| PR / evidence | Steps: F-190-T01: [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded; [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded. — |
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
@@ -4824,7 +4864,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 36 h | `coordinator:F-033-T10`, `coordinator:F-033-T16`, `bricks:F-006-T15`, `coordinator:F-033-T33`, `bricks:F-006-T16`, `bricks:B-011-T01` | [F-199-T02](#f-199-t02) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 44 h | `coordinator:F-033-T10`, `coordinator:F-033-T16`, `bricks:F-006-T15`, `coordinator:F-033-T33`, `bricks:F-006-T16`, `bricks:B-011-T01` | [F-199-T02](#f-199-t02) | 🤖 | — | — |
 
 💻 **→** Next: F-166-T02 — Summary tab with numbers and procedures (Implemented; verification pending).
 
@@ -4859,12 +4899,16 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-166-t27"></a>F-166-T27 — NERV's coding jobs record their token counts in the work-usage store | — | 0 h | 2 h | Planned | — | [F-166-T22](#f-166-t22), [F-199-T02](#f-199-t02) | workshop-and-planning | [PR #1288](https://github.com/voidbrain/nerv/pull/1288) |
 | 🟡 Medium | <a id="f-166-t28"></a>F-166-T28 — Summary: one table of the areas with their progress and forecast end | — | 0 h | 3 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #1350](https://github.com/voidbrain/nerv/pull/1350); [PR #1359](https://github.com/voidbrain/nerv/pull/1359) recorded; [PR #1368](https://github.com/voidbrain/nerv/pull/1368) batch 6 |
 | 🟢 Small | <a id="f-166-t29"></a>F-166-T29 — Summary charts: Open or All (history) toggle | — | 0 h | 1 h | Planned | — | — | workshop-and-planning | [PR #1388](https://github.com/voidbrain/nerv/pull/1388) recorded; [PR #1389](https://github.com/voidbrain/nerv/pull/1389) recorded |
+| 🟡 Medium | <a id="f-166-t30"></a>F-166-T30 — Summary areas table: colour square, plain title with an Open button at the end, forecast start, done areas hidden | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
+| 🟡 Medium | <a id="f-166-t31"></a>F-166-T31 — Summary layout: Whole solution, Projects, Areas, Charts as folding sections with a sticky section bar | — | 0 h | 2.5 h | Planned | — | — | workshop-and-planning | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
+| 🟡 Medium | <a id="f-166-t32"></a>F-166-T32 — Procedures explained: each with what it checks, its last result and links to its guide and report, for every project and the whole solution | — | 0 h | 1.5 h | Planned | — | — | workshop-and-planning | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
+| 🟡 Medium | <a id="f-166-t33"></a>F-166-T33 — One Show done setting for every view, and harness opt-ins as columns in Projects | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
 | 🟡 Medium | <a id="f-166-t18"></a>F-166-T18 — Decisions per finding: Accept, Decline, Inspect, and one PR for the panel | 3 h | 0 h | 3 h | Planned | [F-166-T14](#f-166-t14), `coordinator:F-033-T33` | — | backlog-integration | [PR #1269](https://github.com/voidbrain/nerv/pull/1269) |
 | 🟢 Small | <a id="f-166-t22"></a>F-166-T22 — Agent: tokens per session shows numbers on this Mac once review jobs record token counts | 0.5 h | 0 h | 0.5 h | Planned | [F-166-T27](#f-166-t27) | — | backlog-integration | [PR #1286](https://github.com/voidbrain/nerv/pull/1286) |
 | 🟡 Medium | <a id="f-166-t24"></a>F-166-T24 — The project panel lists every review column, as a table | — | 0 h | 1.5 h | Planned | [F-166-T14](#f-166-t14) | — | workshop-and-planning | [PR #1276](https://github.com/voidbrain/nerv/pull/1276) |
 | 🟢 Small | <a id="f-166-t25"></a>F-166-T25 — Harness and Bricks columns as marks; versions never wrap; a runway of 0 h shows | — | 0 h | 1 h | Planned | [F-166-T14](#f-166-t14) | — | workshop-and-planning | [PR #1276](https://github.com/voidbrain/nerv/pull/1276) |
 | 🟡 Medium | <a id="f-166-t26"></a>F-166-T26 — Column heads as icons with the review's name and description on hover, marks centred | — | 0 h | 1.5 h | Planned | [F-166-T14](#f-166-t14) | — | workshop-and-planning | [PR #1276](https://github.com/voidbrain/nerv/pull/1276) |
-| 🟣 Very large | **Total** | 33.5 h (21 of 29 steps) | 1 h (1 of 29 steps recorded) | 36 h | 3 of 29 completed | | | | |
+| 🟣 Very large | **Total** | 33.5 h (21 of 33 steps) | 1 h (1 of 33 steps recorded) | 44 h | 3 of 33 completed | | | | |
 
 <details><summary>Done steps (3)</summary>
 
@@ -4883,7 +4927,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-166-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1047](https://github.com/voidbrain/nerv/pull/1047) closed: hand-off already served · F-166-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #1052](https://github.com/voidbrain/nerv/pull/1052) implemented · F-166-T03: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1062](https://github.com/voidbrain/nerv/pull/1062) implemented · F-166-T04: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-166-T05: [PR #1003](https://github.com/voidbrain/nerv/pull/1003) recorded · F-166-T06: [PR #1059](https://github.com/voidbrain/nerv/pull/1059) implemented · F-166-T14: [PR #1261](https://github.com/voidbrain/nerv/pull/1261) · F-166-T16: [PR #1265](https://github.com/voidbrain/nerv/pull/1265) · F-166-T18: [PR #1269](https://github.com/voidbrain/nerv/pull/1269) · F-166-T20: [PR #1272](https://github.com/voidbrain/nerv/pull/1272) · F-166-T22: [PR #1286](https://github.com/voidbrain/nerv/pull/1286) · F-166-T23: [PR #1261](https://github.com/voidbrain/nerv/pull/1261); [PR #1373](https://github.com/voidbrain/nerv/pull/1373) batch 7 · F-166-T24: [PR #1276](https://github.com/voidbrain/nerv/pull/1276) · F-166-T25: [PR #1276](https://github.com/voidbrain/nerv/pull/1276) · F-166-T26: [PR #1276](https://github.com/voidbrain/nerv/pull/1276) · F-166-T27: [PR #1288](https://github.com/voidbrain/nerv/pull/1288) · F-166-T28: [PR #1350](https://github.com/voidbrain/nerv/pull/1350); [PR #1359](https://github.com/voidbrain/nerv/pull/1359) recorded; [PR #1368](https://github.com/voidbrain/nerv/pull/1368) batch 6 · F-166-T29: [PR #1388](https://github.com/voidbrain/nerv/pull/1388) recorded; [PR #1389](https://github.com/voidbrain/nerv/pull/1389) recorded. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1078](https://github.com/voidbrain/nerv/pull/1078); [#1088](https://github.com/voidbrain/nerv/pull/1088); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1091](https://github.com/voidbrain/nerv/pull/1091); [#1094](https://github.com/voidbrain/nerv/pull/1094); [#1097](https://github.com/voidbrain/nerv/pull/1097); [#1098](https://github.com/voidbrain/nerv/pull/1098); [#1099](https://github.com/voidbrain/nerv/pull/1099); [#1100](https://github.com/voidbrain/nerv/pull/1100); [#1107](https://github.com/voidbrain/nerv/pull/1107); [#1102](https://github.com/voidbrain/nerv/pull/1102); [#1117](https://github.com/voidbrain/nerv/pull/1117); [#1127](https://github.com/voidbrain/nerv/pull/1127); [#1141](https://github.com/voidbrain/nerv/pull/1141); [#1190](https://github.com/voidbrain/nerv/pull/1190); [#1196](https://github.com/voidbrain/nerv/pull/1196); [#1203](https://github.com/voidbrain/nerv/pull/1203); [#1286](https://github.com/voidbrain/nerv/pull/1286) |
+| PR / evidence | Steps: F-166-T01: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1047](https://github.com/voidbrain/nerv/pull/1047) closed: hand-off already served · F-166-T02: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #975](https://github.com/voidbrain/nerv/pull/975) Owner additions 2026-12-03; [PR #1052](https://github.com/voidbrain/nerv/pull/1052) implemented · F-166-T03: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1062](https://github.com/voidbrain/nerv/pull/1062) implemented · F-166-T04: [PR #929](https://github.com/voidbrain/nerv/pull/929) plan; [PR #1002](https://github.com/voidbrain/nerv/pull/1002) owner check became agent work · F-166-T05: [PR #1003](https://github.com/voidbrain/nerv/pull/1003) recorded · F-166-T06: [PR #1059](https://github.com/voidbrain/nerv/pull/1059) implemented · F-166-T14: [PR #1261](https://github.com/voidbrain/nerv/pull/1261) · F-166-T16: [PR #1265](https://github.com/voidbrain/nerv/pull/1265) · F-166-T18: [PR #1269](https://github.com/voidbrain/nerv/pull/1269) · F-166-T20: [PR #1272](https://github.com/voidbrain/nerv/pull/1272) · F-166-T22: [PR #1286](https://github.com/voidbrain/nerv/pull/1286) · F-166-T23: [PR #1261](https://github.com/voidbrain/nerv/pull/1261); [PR #1373](https://github.com/voidbrain/nerv/pull/1373) batch 7 · F-166-T24: [PR #1276](https://github.com/voidbrain/nerv/pull/1276) · F-166-T25: [PR #1276](https://github.com/voidbrain/nerv/pull/1276) · F-166-T26: [PR #1276](https://github.com/voidbrain/nerv/pull/1276) · F-166-T27: [PR #1288](https://github.com/voidbrain/nerv/pull/1288) · F-166-T28: [PR #1350](https://github.com/voidbrain/nerv/pull/1350); [PR #1359](https://github.com/voidbrain/nerv/pull/1359) recorded; [PR #1368](https://github.com/voidbrain/nerv/pull/1368) batch 6 · F-166-T29: [PR #1388](https://github.com/voidbrain/nerv/pull/1388) recorded; [PR #1389](https://github.com/voidbrain/nerv/pull/1389) recorded · F-166-T30: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded · F-166-T31: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded · F-166-T32: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded · F-166-T33: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded. Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1078](https://github.com/voidbrain/nerv/pull/1078); [#1088](https://github.com/voidbrain/nerv/pull/1088); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1091](https://github.com/voidbrain/nerv/pull/1091); [#1094](https://github.com/voidbrain/nerv/pull/1094); [#1097](https://github.com/voidbrain/nerv/pull/1097); [#1098](https://github.com/voidbrain/nerv/pull/1098); [#1099](https://github.com/voidbrain/nerv/pull/1099); [#1100](https://github.com/voidbrain/nerv/pull/1100); [#1107](https://github.com/voidbrain/nerv/pull/1107); [#1102](https://github.com/voidbrain/nerv/pull/1102); [#1117](https://github.com/voidbrain/nerv/pull/1117); [#1127](https://github.com/voidbrain/nerv/pull/1127); [#1141](https://github.com/voidbrain/nerv/pull/1141); [#1190](https://github.com/voidbrain/nerv/pull/1190); [#1196](https://github.com/voidbrain/nerv/pull/1196); [#1203](https://github.com/voidbrain/nerv/pull/1203); [#1286](https://github.com/voidbrain/nerv/pull/1286) |
 | Opened | 2026-12-02 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |

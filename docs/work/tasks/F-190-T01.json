@@ -6,7 +6,8 @@
   "goal": "Reconcile to 🦺 Harness 12.5.0, read JSON records, migrate NERV's records",
   "status": "planned",
   "acceptance": [
-    "F-190-T01: after 🚦 Coordinator:F-041-T01, NERV is on 🦺 Harness 12.5.0 or later; the Summary, task panel, live-index search and check-pr-record read JSON-and-prose records and Markdown records alike (a test with one of each); work-items migrate run on NERV's records; check:fast and npm test pass; the Workshop shows the same records, owner cues and hours before and after."
+    "F-190-T01: after 🚦 Coordinator:F-041-T01, NERV is on 🦺 Harness 12.5.0 or later; the Summary, task panel, live-index search and check-pr-record read JSON-and-prose records and Markdown records alike (a test with one of each); work-items migrate run on NERV's records; check:fast and npm test pass; the Workshop shows the same records, owner cues and hours before and after.",
+    "NERV owner 2026-12-10 \"yes\" to the optional harness parts: in this reconcile also add the axe pass per route (Harness 12.0.0, tools/axe-routes.mjs) to the browser suite; if project-harness:F-140-T01's release is out, reconcile to it (built views are already on here)"
   ],
   "dependsOn": [
     "coordinator:F-041-T01"
@@ -35,6 +36,10 @@
   "prs": [
     {
       "pr": 1354,
+      "note": "recorded"
+    },
+    {
+      "pr": 1406,
       "note": "recorded"
     }
   ],
