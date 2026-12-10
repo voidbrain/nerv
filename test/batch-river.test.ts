@@ -2,7 +2,7 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { riverBlocks, riverDays, riverPlan } from '../src/batch-river.ts';
+import { riverBlocks, riverDays, riverFind, riverPlan } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -215,4 +215,16 @@ test('F-181-T07: a step that waits on a step of an earlier batch is marked waiti
       ['alpha:B', true],
     ],
   );
+});
+
+test('F-181-T09: a searched step finds the batch that holds it and the work before it in its queue', () => {
+  const nodes = Array.from({ length: 25 }, (_, i) =>
+    node('S' + String(i).padStart(2, '0'), { placement: i, agentHours: 2 }),
+  );
+  const plan = riverPlan(nodes, { queues: 2 });
+  // q1-b1 S00..S09, q2-b1 S10..S19, q1-b2 S20..S24: S22 waits on q1-b1 (20 h) and S20, S21 (4 h).
+  assert.deepEqual(riverFind(plan, 's22'), { batch: 'q1-b2', step: 'alpha:S22', hours: 24, batches: 1 });
+  assert.deepEqual(riverFind(plan, 'alpha:S03'), { batch: 'q1-b1', step: 'alpha:S03', hours: 6, batches: 0 });
+  assert.equal(riverFind(plan, 'S99'), null);
+  assert.equal(riverFind(plan, ' '), null);
 });

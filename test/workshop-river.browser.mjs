@@ -33,6 +33,8 @@ const WORDS = {
     claimed: /claimed · \d\d:\d\d/,
     running: 'running now',
     doneStep: /Invented step 1\b[\s\S]*done/,
+    found: /^Alpha:F-001-T21: about 9 h of work before it, 1 batch, about \S+/,
+    missing: 'F-001-T99: not in the planned batches',
   },
   it: {
     queue: 'Coda 2',
@@ -49,6 +51,8 @@ const WORDS = {
     claimed: /preso · \d\d:\d\d/,
     running: 'in corso ora',
     doneStep: /Invented step 1\b[\s\S]*fatto/,
+    found: /^Alpha:F-001-T21: circa 9 h di lavoro prima, 1 lotto, verso \S+/,
+    missing: 'F-001-T99: non è nei lotti previsti',
   },
 };
 
@@ -228,6 +232,34 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-295: a step reads as its project's name and its ID (the shared formatter), never the bare repository id.
           assert.match(panel, /Alpha:F-001-T21/);
           assert.doesNotMatch(panel, /alpha:F-001/);
+          // F-181-T09: a searched step opens the batch that will hold it and says the work before it.
+          const search = (q) =>
+            evaluate(
+              `(() => { const i = document.querySelector('[data-testid="rv-search"]'); i.value = '${q}'; i.dispatchEvent(new Event('input')); i.form.requestSubmit(); })()`,
+            );
+          await search('F-001-T21');
+          await until(`/T21/.test(document.querySelector('[data-testid="rv-found"]')?.textContent ?? '')`, 5000);
+          assert.match(
+            await evaluate(`document.querySelector('[data-testid="rv-found"]').textContent.trim()`),
+            words.found,
+          );
+          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), /Q1·2/);
+          await search('F-001-T99');
+          await until(`/T99/.test(document.querySelector('[data-testid="rv-found"]').textContent)`, 5000);
+          assert.equal(
+            await evaluate(`document.querySelector('[data-testid="rv-found"]').textContent.trim()`),
+            words.missing,
+          );
+          // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting.
+          const queues = (n) =>
+            evaluate(
+              `(() => { const s = document.querySelector('[data-testid="rv-queues"]'); s.value = '${n}'; s.dispatchEvent(new Event('change')); })()`,
+            );
+          await queues(3);
+          await until(`${river}.querySelectorAll('.bx-rv-head').length === 3`, 5000);
+          assert.equal(store.forecastSettings().get().queues, 3, 'saved as the Timeline setting');
+          await queues(2);
+          await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
