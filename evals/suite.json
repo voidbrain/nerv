@@ -151,6 +151,7 @@
         "test/summary-retry.browser.mjs",
         "test/steps-retry.browser.mjs",
         "test/workshop-stale.browser.mjs",
+        "test/workshop-loading.browser.mjs",
         "test/running-agents.browser.mjs",
         "test/settings-panel.browser.mjs",
         "test/push-panel.browser.mjs",
