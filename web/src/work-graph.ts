@@ -1559,7 +1559,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-turn-cards .wg-list-row > .wg-node-meta {
       margin-inline-start: auto;
     }
-    /* B-296-T02: a title clamps at two lines (the whole title in its tooltip), so a row's cards keep one height. */
+    /* A title clamps at two lines (the whole title in its tooltip), so a row's cards keep one height. */
     .wg-turn-cards .wg-list-row > .wg-node-title {
       order: 1;
       flex: 1 1 100%;
@@ -1589,7 +1589,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       --bx-warn: var(--warn);
       --bx-ok: var(--ok);
     }
-    /* B-296-T01: the area's colour on the card's leading edge, as on the Steps tab's cards. */
+    /* The area's colour on the card's leading edge, as on the Steps tab's cards. */
     .wg-tc {
       display: grid;
       gap: 2px;
