@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 7 | 65 | 56 |
+| **This week** | 21 | 7 | 66 | 56 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 96 | 102 |
+| **Open** | 97 | 103 |
 | **Require Human 🧑** | 18 | 24 |
 
 ### Require Human 🧑
@@ -47,7 +47,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 824.5 h agent + 30.5 h owner across 632 open steps of 96 features and 101 other records. 175.25 h of actual effort recorded on 154 steps. Generated from the task files.
+**Remaining effort:** 830 h agent + 30.5 h owner across 635 open steps of 97 features and 102 other records. 175.25 h of actual effort recorded on 154 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2641,6 +2641,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-311"></a>[🐞 B-311](#top)
+
+**The forecast schedules a step before its not-before date**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-311-T01 — The forecast starts a step no earlier than its not-before date (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-10 by the owner reading the areas forecast: 🚦 Coordinator:F-024-T08 waits until 2026-12-15 (notBefore), yet src/forecast.ts schedules it on 2026-12-11, so the area 'Live index replaces the files' reads as ending on 13 Dec instead of no earlier than 15 Dec. forecast() never reads a node's notBefore, which the live index serves (src/live-index.ts reads it since F-164-T71); the Summary, Timeline, Calendar and area ends all inherit the early date. |
+| **Reproduce** | Run forecast() from src/forecast.ts on the live work_graph (or a fixture with one step whose notBefore is four days ahead): the step's start is today or tomorrow, not its notBefore day. |
+| **Check** | B-311-T01: a failing test first in test/forecast.test.ts: a step with notBefore ahead starts no earlier than that day (at the session hour the forecast uses), the steps after it in its queue are not held back by it, and the areas forecast ends no earlier than that day; then the fix in src/forecast.ts. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-311-t01"></a>B-311-T01 — The forecast starts a step no earlier than its not-before date | — | 0 h | 1 h | Planned | [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-311.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-311-T01: [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
 ### <a id="f-083"></a>[✨ F-083](#top)
 
 **Saved recipes: keep them by category, recall them, compute only from saved values**
@@ -4734,6 +4775,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### <a id="f-204"></a>[✨ F-204](#top)
+
+**NERV says when the Coordinator runs older code than its main, and offers the fast-forward and restart**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 4.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-204-T01 — Health and doctor say when the Coordinator runs code older than its main (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-10 in chat: "when is fast forward coordinator needed? ... worth a check inside nerv to check and ff and restart when needed?". The live index (io.voidbrain.coordinator-index) runs its code from the checkout ~/Projects/NERV/coordinator (src/cli.mjs serve), while it reads every repository's backlog from its own fetched clones (src/clones.mjs). So a fast-forward is needed only when the Coordinator's own code changes (src/, the tools the index runs, package files), never for records or docs, and the Coordinator has no versions (0.0.0). Today the owner finds out by chance: Coordinator steps stay 'implemented but not live' (F-033-T33, F-033-T34, F-042-T01) until someone fast-forwards. |
+| **Reproduce** | Merge a Coordinator PR that changes src/ and leave ~/Projects/NERV/coordinator as it is: nothing in NERV says the index runs older code. |
+| **Check** | F-204-T01: NERV's Health page and nerv doctor show the Coordinator's running revision against origin/main and say 'N code commits not live' only when src/, tools/ or package files changed (docs-only commits never count); a failing test first, Italian and English. F-204-T02 (service lifecycle: design review first): an approval card fast-forwards the checkout (only when clean, on main, --ff-only), runs npm ci when the package files changed, restarts the service and checks it answers; one approval, one fast-forward. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | PRs |
+|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-204-t01"></a>F-204-T01 — Health and doctor say when the Coordinator runs code older than its main | — | 0 h | 1.5 h | Planned | — | [F-204-T02](#f-204-t02) | [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded |
+| 🟡 Medium | <a id="f-204-t02"></a>F-204-T02 — Owner-approved fast-forward and restart of the Coordinator from NERV | — | 0 h | 3 h | Planned | [F-204-T01](#f-204-t01) | — | [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 4.5 h | 0 of 2 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-204.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-204-T01: [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded · F-204-T02: [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
 
 </details>
 
