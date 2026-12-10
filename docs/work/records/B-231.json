@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-231",
-  "kind": "bug",
-  "title": "The Kanban Done column is empty while the live index counts closed steps",
-  "priority": "P2",
-  "opened": "2026-12-05",
-  "reviewed": "2026-12-06"
-}

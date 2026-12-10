@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer, type LiveIndexGraphView, type WorkGraphNode } from '../src/live-index.ts';
 import { Runtime } from '../src/runtime.ts';
+import { staleOf } from '../src/live-index-cache.ts';
 import { columnsFor, layoutSituationTree } from '../web/src/work-graph-layout.ts';
 import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
 
@@ -312,11 +313,14 @@ test('F-160-T01: CLI read grant + tools process + GET /api/live-index/graph acro
     // Unknown query param rejected.
     assert.equal((await get('?bogus=1')).status, 400);
 
-    // 4. Index stopped -> offline, never shown as empty work.
+    // 4. Index stopped -> never shown as empty work. F-196-T01 (deliberate): the last good graph, marked stale with
+    // why; a filter never read before has no copy and is offline.
     await idx.close();
     const down = await get();
     assert.equal(down.status, 200);
-    assert.equal((down.body as LiveIndexGraphView).state, 'offline');
+    assert.deepEqual((down.body as { graph?: unknown }).graph, rv.graph);
+    assert.match(staleOf(down.body)?.reason ?? '', /unreachable|could not be reached|did not answer/);
+    assert.equal(((await get('?lane=never-read')).body as LiveIndexGraphView).state, 'offline');
   } finally {
     if (server) {
       server.close();

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-291",
-  "kind": "bug",
-  "title": "Machines · mesh, Pilots and Skills: Bricks' tab panel picks up the page's global .panel frame, so rows touch its border",
-  "priority": "P2",
-  "opened": "2026-12-09",
-  "reviewed": "2026-12-09"
-}

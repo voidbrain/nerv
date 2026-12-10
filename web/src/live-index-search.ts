@@ -13,6 +13,7 @@ import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
+import { WorkshopStatus } from './workshop-status.ts';
 import { underDialog } from './summary-panel.ts';
 
 /** Waits this long after the last key before asking the index. */
@@ -52,7 +53,7 @@ export interface SearchFound {
         [fieldsLabel]="t().liSearchFields"
         [projectsLabel]="t().liSearchProjects"
         [moreLabel]="t().liSearchMoreRow"
-        [emptyText]="busy() ? t().liSearching : t().liSearchNone"
+        [emptyText]="busy() ? t().liSearching : noneWords()"
         (resultOpen)="openResult($event)"
       />
       <div class="chips" role="group" [attr.aria-label]="t().liSearchScope">
@@ -78,7 +79,7 @@ export interface SearchFound {
           @if (v.state === 'missing') {
             <span class="warn">{{ v.reason }}</span>
           } @else if (!v.hits.length) {
-            {{ t().liSearchNone }}
+            {{ noneWords() }}
           } @else {
             {{
               shownCount() !== null && shownCount()! > v.hits.length
@@ -115,14 +116,14 @@ export interface SearchFound {
                 type="button"
                 class="chip"
                 data-testid="li-new-record-send"
-                [disabled]="!draftRepo()"
+                [disabled]="!draftRepo() || !!prWaits()"
                 (click)="sendDraft()"
               >
                 {{ t().liNewRecordSend }}
               </button>
             </div>
           }
-          <p class="note" role="status" aria-live="polite" data-testid="li-new-record-state">{{ draftState() }}</p>
+          <p class="note" role="status" aria-live="polite" data-testid="li-new-record-state">{{ prWaits() || draftState() }}</p>
         </div>
       }
     </div>
@@ -245,6 +246,9 @@ export class LiveIndexSearch {
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
+  private readonly indexStatus = inject(WorkshopStatus);
+  /** F-196-T02: a new record waits for a fresh index (it opens a PR), saying so; never queued. */
+  protected readonly prWaits = computed(() => (this.indexStatus.stale() ? this.t().liStaleWaits : ''));
   protected readonly query = signal('');
   protected readonly busy = signal(false);
   protected readonly view = signal<LiveIndexSearchView | null>(null);
@@ -260,7 +264,13 @@ export class LiveIndexSearch {
   /** F-169-T07: a search that found nothing offers its words as a new record, in the project the owner picks. */
   protected readonly offer = computed(() => {
     const v = this.view();
-    return !this.busy() && v?.state === 'ready' && !v.hits.length;
+    return !this.busy() && v?.state === 'ready' && !v.hits.length && !v.skipped.length;
+  });
+  /** B-307: nothing found says so only when every project was read; else it names the projects the index skipped. */
+  protected readonly noneWords = computed(() => {
+    const v = this.view();
+    const t = this.t();
+    return v?.state === 'ready' && v.skipped.length ? `${t.liSearchSkipped} ${v.skipped.join(', ')}` : t.liSearchNone;
   });
   protected readonly drafting = signal(false);
   protected readonly draftRepo = signal('');
@@ -278,6 +288,7 @@ export class LiveIndexSearch {
 
   /** Checks the project against its origin, then asks for the owner's Orange card; nothing is written before it. */
   protected async sendDraft(): Promise<void> {
+    if (this.prWaits()) return;
     const t = this.t();
     const request = { repo: this.draftRepo(), title: this.draftTitle() };
     this.draftState.set(t.liNewRecordSending);

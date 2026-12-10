@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-196-T04",
+  "parent": "F-196",
+  "title": "A late probe or one failing route never blocks proposals while the index is up",
+  "goal": "A late probe or one failing route never blocks proposals while the index is up",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first (fake clock): a status probe that went out while the index was down and answers after a successful read does not mark it down again; one route failing on its own (a broken graph tool) does not 409 every proposal; review of #1419, 2026-12-10"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1419,
+      "note": "recorded (review follow-up)"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

@@ -9,6 +9,7 @@ import {
 import type { AreaEditRequest } from '../../src/area-edit.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
+import { WorkshopStatus } from './workshop-status.ts';
 
 /** As the order draft (workshop-v2.md, "Where state lives"): a draft untouched this long is committed by itself. */
 const QUIET_COMMIT_MS = 15 * 60_000;
@@ -46,6 +47,9 @@ export class PositionsDraft {
   );
   readonly areaOrder = computed(() => this.draft()?.areaOrder ?? this.readyView()?.areaOrder ?? []);
   readonly busy = computed(() => this.state() === 'saving' || this.state() === 'waiting');
+  private readonly status = inject(WorkshopStatus);
+  /** F-196-T02: why the positions and area PRs wait (the index shown is stale), else empty; the draft stays. */
+  readonly waits = computed(() => (this.status.stale() ? this.t().liStaleWaits : ''));
 
   /** F-164-T41: reads the positions once (a card's move needs them); true when they are ready. */
   async ready(): Promise<boolean> {
@@ -119,7 +123,7 @@ export class PositionsDraft {
   /** Checks the draft against origin, then opens the PR behind the owner's Orange card. */
   async commit(): Promise<void> {
     const request = this.draft();
-    if (!request) return;
+    if (!request || this.waits()) return;
     if (this.quietTimer !== null) clearTimeout(this.quietTimer);
     this.quietTimer = null;
     await this.gate('live-index/positions/propose', request, 'solution.positions_pr', async () => {
@@ -130,6 +134,7 @@ export class PositionsDraft {
 
   /** F-164-T27: an area edit, checked by the coordinator's area-edit job, then its PRs behind the Orange card. */
   async editArea(request: AreaEditRequest): Promise<void> {
+    if (this.waits()) return;
     await this.gate('live-index/areas/propose', request, 'solution.area_edit_pr', async () => {});
   }
 

@@ -54,6 +54,34 @@ export type MacroAreaKey = MacroAreaId | 'unmapped';
 
 /** F-184-T06: step categories directly from the harness/coordinator (`none` when unset). */
 export const STEP_CATEGORY_KEYS: readonly StepCategoryKey[] = [...STEP_CATEGORIES, 'none'];
+
+/** The i18n words for the step categories (the Summary's charts, F-164-T22's card icons and legend). */
+export interface StepCategoryDictionary {
+  liChartCatCode: string;
+  liChartCatDocs: string;
+  liChartCatResearch: string;
+  liChartCatEvaluation: string;
+  liChartCatOwnerCheck: string;
+  liChartCatNightRun: string;
+  liChartCatPurchase: string;
+  liChartCatHardware: string;
+  liChartCatNone: string;
+}
+
+/** One dictionary of step category words from the active i18n bundle. */
+export function stepCategoryWords(t: StepCategoryDictionary): Record<StepCategoryKey, string> {
+  return {
+    code: t.liChartCatCode,
+    docs: t.liChartCatDocs,
+    research: t.liChartCatResearch,
+    evaluation: t.liChartCatEvaluation,
+    'owner-check': t.liChartCatOwnerCheck,
+    'night-run': t.liChartCatNightRun,
+    purchase: t.liChartCatPurchase,
+    hardware: t.liChartCatHardware,
+    none: t.liChartCatNone,
+  };
+}
 export const MACRO_AREAS: readonly MacroAreaKey[] = [
   'ui-bricks',
   'ops-security',

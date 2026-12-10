@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-241-T02",
+  "parent": "B-241",
+  "title": "Verify in CI: each compact Workshop filter shows its name with its value",
+  "goal": "Verify in CI: each compact Workshop filter shows its name with its value",
+  "status": "planned",
+  "acceptance": [
+    "Once B-256-T03 puts test/workshop-top.browser.mjs in the CI browser suite, its B-241 case passes on main CI; then B-241-T01 closes with that run as evidence"
+  ],
+  "dependsOn": [
+    "B-241-T01",
+    "B-256-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T04. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": []
+}

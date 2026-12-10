@@ -178,11 +178,9 @@ for (const [language, words] of /** @type {const} */ ([
         const first = await evaluate(`${rows}[0].textContent.replace(/\\s+/g, ' ')`);
         for (const part of ['Alpha', 'No estimate', 'estimate F-001-T02', 'F-001-T02 has no estimate', '🅰️'])
           assert.ok(first.includes(part), `${part} in "${first}"`);
-        assert.equal(
-          await evaluate(`${rows}[0].querySelector('a')?.getAttribute('href')`),
-          'https://github.com/example/alpha/blob/main/docs/work/tasks/F-001-T02.json',
-          'the evidence links to the step',
-        );
+        // B-292-T02 (owner 2026-12-09: "keep the evidence, just not all link"): the evidence is plain text; its IDs
+        // are links in the row's panel.
+        assert.equal(await evaluate(`${rows}[0].querySelector('a')`), null, 'the evidence is plain text');
         assert.equal(await evaluate(`${rows}[1].querySelector('a')`), null, 'a place the graph does not know is text');
         // an accepted proposal shows its PR instead of the buttons
         assert.equal(

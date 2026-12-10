@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-304-T01",
+  "parent": "B-304",
+  "title": "Measure the note mark's contrast and make axe clean with a note saved",
+  "goal": "Measure the note mark's contrast and make axe clean with a note saved",
+  "status": "planned",
+  "acceptance": [
+    "B-304-T01: a failing browser test first that runs axe with a note saved; the mark's glyph is measured by textContrast (test/fixtures/axe.mjs) and accepted by name, or the mark changes so axe can decide it; Italian and English."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1419,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

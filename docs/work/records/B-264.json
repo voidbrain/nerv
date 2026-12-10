@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-264",
-  "kind": "bug",
-  "title": "The Models panel browser test failed once on CI",
-  "priority": "P3",
-  "opened": "2026-12-08",
-  "reviewed": "2026-12-08"
-}

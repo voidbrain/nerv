@@ -4,12 +4,14 @@
   "parent": "F-196",
   "title": "The page says it shows an older index; local changes stay on, PR actions wait for a fresh index",
   "goal": "The page says it shows an older index and turns changes off until it is back",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09: \"can still see? but not execute/change?\", then \"if we consider it's only me running main base from the same pc coordinator live index runs... how about a mono user sync? (other than me..agents?)\": every view stays, one line on top names the index time, its age and the reason, and says it retries",
     "While stale, changes NERV keeps itself stay on: order and positions drafts, note drafts, review marks, gap Accept and Decline decisions, forecast settings",
     "Only the actions that open a PR or a record (reorder PR, positions PR, notes PR, new record) wait for a fresh index, each saying so; when the index is back they re-validate against it as they do today, so a merge by an agent in the meantime is caught and shown, never overwritten",
-    "Italian and English; axe; a browser test committed failing first"
+    "Italian and English; axe; a browser test committed failing first",
+    "2026-12-10, implemented: one line on top of the Workshop card (and the dashboard card) from the oldest stale view: 'Showing the index as of 18:42 (12 min ago): the Coordinator cannot be reached (reason). Retrying.', with Grant again when the reason is a changed grant; every view stays. The reorder, positions, area-edit and notes PRs and New record are disabled and say 'Waits for a fresh index: the Coordinator cannot be reached.', never queued; drafts, notes, review marks, gap decisions and forecast settings stay on. A refresh rereads every stale view; the proposals re-validate against origin as before. Tests: test/workshop-stale.browser.mjs (committed failing first; Italian and English, 320 px, axe)",
+    "2026-12-10, review of #1419 (fresh context, main session): Accept on a Gap review proposal and Send for accepted Health findings open a record PR, so they wait too, each saying so (Accept hidden with a note: Bricks' table actions cannot be disabled; Decline and the findings' choices stay on); the five propose endpoints answer 409 'Waits for a fresh index' while the index is down, so the page is not the only gate. A setup answer (switched off, not registered by its URL, a grant that is not a read) is said as before, never the copy. Tests: test/workshop-stale-summary.browser.mjs, test/live-index-cache.test.ts (committed failing first)"
   ],
   "dependsOn": [
     "F-196-T01"
@@ -43,6 +45,10 @@
     {
       "pr": 1387,
       "note": "recorded"
+    },
+    {
+      "pr": 1419,
+      "note": "loading states"
     }
   ],
   "areas": [

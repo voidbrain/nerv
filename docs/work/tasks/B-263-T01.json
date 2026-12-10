@@ -21,10 +21,11 @@
   "parent": "B-263",
   "title": "The B-150 midnight test takes its midnight from the real clock",
   "goal": "The B-150 midnight test takes its midnight from the real clock",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Evidence: local npm test 2026-12-08 00:2x CET, F-184-T04 merge; passes alone twice",
-    "The test fixes its clock (no Date.now()); a run with the system clock at 23:59:59 local passes"
+    "The test fixes its clock (no Date.now()); a run with the system clock at 23:59:59 local passes",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1323 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-08",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "prs": [
     {

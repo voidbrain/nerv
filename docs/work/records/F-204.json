@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-204",
+  "kind": "feature",
+  "title": "NERV says when the Coordinator runs older code than its main, and offers the fast-forward and restart",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}

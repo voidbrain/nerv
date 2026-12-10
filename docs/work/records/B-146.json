@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-146",
-  "kind": "bug",
-  "title": "Settings stacks into one column on a phone, and Enable notifications sits against the column edge and shows when it cannot work",
-  "priority": "P2",
-  "opened": "2026-11-25",
-  "reviewed": "2026-11-26"
-}
