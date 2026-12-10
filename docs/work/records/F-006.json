@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-006",
+  "kind": "feature",
+  "title": "Orchestrate agents and models across nodes",
+  "priority": "P1",
+  "opened": "2026-11-01",
+  "reviewed": "2026-11-27"
+}

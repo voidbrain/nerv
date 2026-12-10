@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-277",
+  "kind": "bug",
+  "title": "CI: the Workshop page test sees the dashboard card without its status line",
+  "priority": "P3",
+  "opened": "2026-12-08",
+  "reviewed": "2026-12-08"
+}

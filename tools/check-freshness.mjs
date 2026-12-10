@@ -350,7 +350,31 @@ if (
   }
 }
 
-// 3d. empty backlog and no area (F-082, F-107-T05)
+// 3d. dates that have come (F-126-T01): the ledger never reads the clock, so an open step whose notBefore is today or
+// earlier still reads as waiting there until notBefore is removed.
+if (stamp.workItems?.enabled) {
+  const tasksDir = fileURLToPath(new URL(`../${stamp.workItems.tasks ?? 'docs/work/tasks'}/`, import.meta.url));
+  const at = process.env.FRESHNESS_TODAY ? Date.parse(process.env.FRESHNESS_TODAY) : Date.now();
+  const today = Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : null;
+  for (const f of today && existsSync(tasksDir)
+    ? readdirSync(tasksDir)
+        .filter((f) => f.endsWith('.json'))
+        .sort()
+    : []) {
+    let t;
+    try {
+      t = JSON.parse(readFileSync(join(tasksDir, f), 'utf8'));
+    } catch {
+      continue; // check:work reports an unreadable step
+    }
+    if (['planned', 'ready'].includes(t?.status) && typeof t.notBefore === 'string' && t.notBefore <= today)
+      warn(
+        `The date of ${t.id} has come (notBefore ${t.notBefore}): remove notBefore so the ledger offers it, then rebuild the views.`,
+      );
+  }
+}
+
+// 3e. empty backlog and no area (F-082, F-107-T05)
 function hasOpenBacklogRecord(markdown) {
   const sections = markdown.split(/^### /m).slice(1);
   for (const section of sections) {
@@ -610,11 +634,8 @@ if (stamp.maintenance?.enabled || Number(String(stamp.version ?? '0').split('.')
         console.log(
           r.enabled === false
             ? 'Maintenance evidence: not enabled.'
-            : `Maintenance evidence: current, reviewed ${String(r.reviewed).slice(0, 10)}; ${r.outcomes?.length ?? 0} outcome(s), ${r.candidates?.length ?? 0} candidate(s).`,
+            : `Maintenance evidence: current, reviewed ${String(r.reviewed).slice(0, 10)}; ${r.outcomes?.length ?? 0} outcome(s).`,
         );
-        // a candidate asks for action, so each is named in full (F-077: quiet never hides what needs doing)
-        for (const c of r.candidates ?? [])
-          console.log(`! Maintenance candidate (${c.operation}, ${c.kind}): ${c.reason}`);
       }
     } catch (e) {
       if (e.stdout) process.stdout.write(e.stdout);

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-268",
+  "kind": "bug",
+  "title": "kaji-link two-base test times out at 6 s under CI load",
+  "priority": "P2",
+  "opened": "2026-12-08",
+  "reviewed": "2026-12-08"
+}

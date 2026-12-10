@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-280",
+  "kind": "bug",
+  "title": "Two tests fail only under load: Gauntlet owner cancellation and the F-133 no-device brief",
+  "priority": "P3",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

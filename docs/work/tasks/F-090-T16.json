@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-090-T16",
+  "parent": "F-090",
+  "title": "Owner decision: confirm F-090-T12's reading of the job view's approve",
+  "goal": "Owner decision: confirm F-090-T12's reading of the job view's approve",
+  "status": "planned",
+  "acceptance": [
+    "The record's Decision cue until 2026-12-10, word for word in its Notes: confirm F-090-T12's reading of approve (taken while the owner was away, cheap to undo): Open the PR (the coding.push_pr card) while the job has no PR, then Approve the PR (gh pr review --approve, a card) once it has one; merging only through merge-when-green, never a button",
+    "Reply in chat 'F-090 ok', or say which one to keep"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-10. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "ownerLink": "docs/work/records/F-090.md"
+}

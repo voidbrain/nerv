@@ -141,6 +141,48 @@ export function record(root, kind, args, date = today()) {
     throw Error(`--category is required (one of ${TASK_CATEGORIES.join(', ')})`);
   if (category.length && !TASK_CATEGORIES.includes(category[1]))
     throw Error(`--category is one of ${TASK_CATEGORIES.join(', ')}`);
+  // F-125-T05: once the repository keeps a record as JSON, a new one is JSON and prose too, so the forms do not mix.
+  const dir = paths(root).records;
+  if (existsSync(dir) && readdirSync(dir).some((f) => /^[BF]-\d{3}\.json$/.test(f))) {
+    if (human !== 'No')
+      throw Error(
+        "--human: a JSON record's owner part comes from its steps; record it as a step with effort.ownerKind",
+      );
+    // Each value is one line, as migrate writes it, and holds nothing check:work refuses in prose.
+    const prose = {};
+    for (const key of ['issue', 'reproduce', 'check', 'next']) {
+      const value = (key === 'next' ? one(o, key, `opened; first step ${id}-T01.`) : one(o, key))
+        .trim()
+        .replace(/\s*\n\s*/g, ' ');
+      const outsideCode = value.replace(/\\`/g, '').replace(/`[^`\n]*`/g, '');
+      if (/^\|/.test(value) || /Human action required/.test(value) || /<details>/.test(outsideCode))
+        throw Error(`--${key} holds what a JSON record's prose refuses (a leading |, a status line or <details>)`);
+      prose[key] = value;
+    }
+    const file = join(dir, id + '.md');
+    if (existsSync(file)) throw Error(`${file} exists`);
+    const data = {
+      version: 1,
+      id,
+      kind: kind === 'B' ? 'bug' : 'feature',
+      title,
+      priority,
+      opened: date,
+      reviewed: date,
+    };
+    const text =
+      `# ${id}\n\n## Issue\n\n${prose.issue}\n\n## Reproduce\n\n${prose.reproduce}\n\n` +
+      `## Check\n\n${prose.check}\n\n## Notes\n\n${date}: ${prose.next}\n`;
+    writeFileSync(join(dir, id + '.json'), JSON.stringify(data, null, 2) + '\n');
+    writeFileSync(file, text);
+    const first = step(
+      root,
+      id,
+      ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category],
+      date,
+    );
+    return { id, file, step: first.id };
+  }
   const text = `### ${id}
 
 **${title}**
@@ -513,6 +555,7 @@ export function audit(root, args, now = Date.now()) {
         baseline,
         report: `${name}.md`,
         areas: Object.fromEntries(areas.map((a) => [a, { ...empty }])),
+        findings: [],
       },
       null,
       2,
@@ -560,8 +603,21 @@ export function release(root, args, date = today()) {
     const file = join(paths(root).records, `${record}.md`);
     if (!existsSync(file)) throw Error(`No record ${record}`);
     const text = readFileSync(file, 'utf8');
-    if (!text.includes(lead)) throw Error(`${record} has no Next action / closure evidence line`);
-    out.set(file, text.replace(lead, `${lead}${date}: release ${version} prepared (VERSION, CHANGELOG). `));
+    const said = `${date}: release ${version} prepared (VERSION, CHANGELOG).`;
+    // F-125-T04: a record kept as JSON and prose takes the line first in its ## Notes.
+    if (existsSync(join(paths(root).records, `${record}.json`)))
+      out.set(
+        file,
+        /^## Notes[ \t]*\r?\n/m.test(text)
+          ? text.replace(/^## Notes[ \t]*\r?\n(?:[ \t]*\r?\n)?/m, () => `## Notes\n\n${said}\n\n`)
+          : `${text.trimEnd()}\n\n## Notes\n\n${said}\n`,
+      );
+    else if (!text.includes(lead)) throw Error(`${record} has no Next action / closure evidence line`);
+    else
+      out.set(
+        file,
+        text.replace(lead, () => `${lead}${said} `),
+      );
   }
   const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
   const at = ENTRY.exec(changelog)?.index ?? changelog.length;
