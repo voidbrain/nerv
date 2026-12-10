@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-102",
+  "kind": "feature",
+  "title": "Scheduled automatic updates with advance notice",
+  "priority": "P2",
+  "opened": "2026-11-14",
+  "reviewed": "2026-11-18"
+}

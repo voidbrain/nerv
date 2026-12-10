@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-004",
+  "kind": "feature",
+  "title": "Angular PWA and validated GenUI",
+  "priority": "P1",
+  "opened": "2026-11-01",
+  "reviewed": "2026-11-26"
+}

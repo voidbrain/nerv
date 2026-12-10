@@ -986,7 +986,8 @@ test('the header shows the incrementing build version: the doctor reports the ve
   assert.equal(el.hidden, false);
   assert.equal(el.textContent, 'v1.151');
   assert.equal(el.title, `Commit ${'a'.repeat(12)} · click to copy`);
-  assert.match(attrs['aria-label']!, /^Version 1\.151\. Commit a{12} ·/);
+  // B-301: the name starts with the visible text (axe label-content-name-mismatch, WCAG 2.5.3); it read "Version 1.151."
+  assert.match(attrs['aria-label']!, /^v1\.151\. Commit a{12} ·/);
   const copied: string[] = [];
   assert.equal(
     await copyBuild(el, {

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-295",
+  "kind": "bug",
+  "title": "The river's panels name steps as bare repo:ID, without the project icon and name",
+  "priority": "P3",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

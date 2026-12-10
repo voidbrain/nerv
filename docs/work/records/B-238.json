@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-238",
+  "kind": "bug",
+  "title": "List view lines: cut off, segmented, wrongly joined and looping",
+  "priority": "P2",
+  "opened": "2026-12-06",
+  "reviewed": "2026-12-06"
+}

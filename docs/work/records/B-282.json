@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-282",
+  "kind": "bug",
+  "title": "The forecast ignores a blocker placed later in the order",
+  "priority": "P1",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}
