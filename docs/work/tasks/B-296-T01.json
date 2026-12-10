@@ -4,11 +4,12 @@
   "parent": "B-296",
   "title": "Waiting and Blocked graph cards carry project, icon, area, kind and the why line",
   "goal": "Waiting and Blocked graph cards carry project, icon, area, kind and the why line",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A browser test committed failing first: a Waiting card shows the project icon and name, the area's colour on its leading edge and its name, kind and the why line, as the Steps tab's cards do; turnGraphs passes project, projectIcon, area, kind and subtitle to bx-work-graph",
     "The Text list (bricks' own rows) shows the same once bricks:B-021-T01 ships; until then this step covers the graph",
-    "Relates to F-178-T07 (one step card everywhere): this is the Your turn part, done now"
+    "Relates to F-178-T07 (one step card everywhere): this is the Your turn part, done now",
+    "2026-12-10, implemented (Queue A, 2026-12-10): Waiting and Blocked graph cards carry the area's colour on a 4 px leading edge, and turnGraphs gives bricks project, projectIcon, area, kind and subtitle; test/workshop-turn-lines.browser.mjs committed first; STYLE-GUIDE updated; both browser tests and npm test green"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +37,10 @@
     {
       "pr": 1402,
       "note": "recorded"
+    },
+    {
+      "pr": 1434,
+      "note": "implemented"
     }
   ],
   "areas": [
