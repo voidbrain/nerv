@@ -6,7 +6,8 @@
   "goal": "Verify and close the 53 NERV records whose steps are all implemented",
   "status": "planned",
   "acceptance": [
-    "F-195-T01: each NERV record above is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes, or a missing piece becomes a step on it; an owner check stays the owner's; Coordinator and Bricks records are listed for their own sweeps in their repositories"
+    "F-195-T01: each NERV record above is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes, or a missing piece becomes a step on it; an owner check stays the owner's; Coordinator and Bricks records are listed for their own sweeps in their repositories",
+    "2026-12-10 (NERV Queue B batch 4): not started again (agent context after F-200-T01 and the Coordinator steps); a sweep of 53 records with per-record evidence needs a batch of its own, or splitting into steps of about 15 records each."
   ],
   "dependsOn": [],
   "resources": [
