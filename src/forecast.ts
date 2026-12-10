@@ -57,6 +57,8 @@ export interface ForecastItem {
   endHigh: number;
   atLeast: boolean;
   critical: boolean;
+  /** B-269: the day the owner kept for this step, when it passed with the step still open; the step moved on. */
+  missed?: string;
 }
 
 export interface ForecastSession {
@@ -164,6 +166,7 @@ type Slot = {
   atLeast: boolean;
   session?: number;
   nights?: { at: number; hours: number }[];
+  missed?: string;
 };
 
 function schedule(
@@ -193,7 +196,10 @@ function schedule(
     const unknown = hours === null || n.estimateMissing;
     if (isOwnersStep(n)) {
       const minutes = Math.max(1, Math.round((hours ?? 0) * 60));
-      const fixed = settings.confirmed?.[n.id];
+      // B-269: a kept day that passed with the step still open is missed: the step goes to the next free session.
+      const kept = settings.confirmed?.[n.id];
+      const missed = kept !== undefined && kept < isoDay(now) ? kept : undefined;
+      const fixed = missed ? undefined : kept;
       let session = fixed ? sessionOn(fixed) : sessionAt(ready);
       if (!fixed)
         while ((sessionUsed.get(session) ?? 0) > 0 && (sessionUsed.get(session) ?? 0) + minutes > SESSION_MINUTES)
@@ -205,6 +211,7 @@ function schedule(
         queue: 0,
         atLeast: atLeast || unknown,
         session,
+        ...(missed ? { missed } : {}),
       });
       continue;
     }
@@ -276,6 +283,7 @@ export function forecast(
       endHigh: Math.max(l.end, high.get(n.id)!.end),
       atLeast: l.atLeast,
       critical: n.onCriticalPath,
+      ...(l.missed ? { missed: l.missed } : {}),
     };
   });
   const sessions = new Map<number, ForecastSession>();
@@ -286,7 +294,7 @@ export function forecast(
       const s = sessions.get(l.session) ?? { day: isoDay(l.session), items: [], minutes: 0, confirmed: true };
       s.items.push(n.id);
       s.minutes += Math.max(1, Math.round((stepHours(n) ?? 0) * 60));
-      s.confirmed &&= !!settings.confirmed?.[n.id];
+      s.confirmed &&= !!settings.confirmed?.[n.id] && !l.missed;
       sessions.set(l.session, s);
     }
     for (const part of l.nights ?? []) {
@@ -406,6 +414,8 @@ export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaF
 export interface OwnerSession {
   day: string;
   kept: boolean;
+  /** B-269: the kept day that passed with the step open; the forecast proposes `day` until the owner keeps one. */
+  missed?: string;
 }
 
 /** F-170-T17: the one list Your turn and the calendar read: each owner's step with its session, by step id. */
@@ -413,8 +423,13 @@ export function ownerSessions(
   f: Forecast,
   confirmed: Readonly<Record<string, string>> = {},
 ): Map<string, OwnerSession> {
+  const missed = new Map(f.items.flatMap((i) => (i.missed ? [[i.id, i.missed] as const] : [])));
   const out = new Map<string, OwnerSession>();
-  for (const s of f.sessions) for (const id of s.items) out.set(id, { day: s.day, kept: !!confirmed[id] });
+  for (const s of f.sessions)
+    for (const id of s.items) {
+      const day = missed.get(id);
+      out.set(id, day ? { day: s.day, kept: false, missed: day } : { day: s.day, kept: !!confirmed[id] });
+    }
   return out;
 }
 

@@ -22,8 +22,8 @@ async function waitFor(/** @type {() => boolean} */ ok, /** @type {string} */ wh
 }
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { project: 'Project' }],
-  ['it', { project: 'Progetto' }],
+  ['en', { lane: 'Lane' }],
+  ['it', { lane: 'Corsia' }],
 ])) {
   test(`the Workshop filters find an option by its description (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-filters-web-'));
@@ -111,21 +111,15 @@ for (const [language, words] of /** @type {const} */ ([
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         // F-164-T86 (deliberate): no Area filter; a picked area is a chip on the toolbar line.
-        await until(`!!${box('repo')} && !!${box('lane')} && !!${box('goal')}`, 30000);
+        await until(`!!${box('lane')} && !!${box('goal')}`, 30000);
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-filter-area"]')`), false);
+        // F-169-T15 (deliberate, owner 2026-12-09 "replace"): no Project filter; the search's project toggles pick projects.
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-filter-repo"]')`), false);
         // F-169-T10 (deliberate): the filter is named by its placeholder and accessible label, no label line.
-        assert.equal(await evaluate(`${box('repo')}.getAttribute('aria-label')`), words.project);
+        // The language arrives from the service just after the first render.
+        await until(`${box('lane')}.getAttribute('aria-label') === ${JSON.stringify(words.lane)}`, 10000);
 
-        // A project by its label, a goal by its title.
-        await evaluate(type('repo', 'Bravo'));
-        await until(`${options}.length === 1`, 5000);
-        assert.match((await evaluate(options))[0], /^beta/);
-        await evaluate(pick('beta'));
-        await until(`${box('repo')}.value === 'beta'`, 5000);
-        await waitFor(() => asked.at(-1)?.repo === 'beta', 'the graph is read for beta');
-        await evaluate(type('repo', ''));
-        await evaluate(`${box('repo')}.blur()`);
-
+        // A goal by its title.
         await evaluate(type('goal', 'fence'));
         await until(`${options}.length === 1`, 5000);
         await evaluate(pick('alpha:F-001-T01'));
@@ -244,12 +238,12 @@ test('the Workshop filter menus: names in the body colour, rows that never overl
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
       ).json();
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-      await until(`!!${box('repo')}`, 30000);
+      await until(`!!${box('goal')}`, 30000);
       for (const width of [1280, 390]) {
         if (width === 390)
           await page('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 2, mobile: true });
-        // F-164-T86 (deliberate): the Area filter is gone; the project and goal menus keep these checks.
-        for (const name of ['repo', 'goal']) {
+        // F-164-T86, F-169-T15 (deliberate): the Area and Project filters are gone; the goal menu keeps these checks.
+        for (const name of ['goal']) {
           await evaluate(open(name));
           await until(
             `document.querySelectorAll('[data-testid="wg-filter-${name}"] [role="option"]').length > 2`,
