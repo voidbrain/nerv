@@ -417,7 +417,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   <span class="wg-list-project">{{ r?.name ?? n.repo }}</span>
                   <span class="wg-node-id">{{ n.stepId }}</span>
                   <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
-                  <span class="wg-node-title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
+                  <span class="wg-node-title" [title]="n.title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ areaName(n) }}</span>
                   <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
                   @if (why) {
@@ -465,10 +465,12 @@ function readLines(): { dependency: boolean; flow: boolean } {
           <ng-template #turnCard let-c>
             @let n = turnCards().get(c.id)!;
             @let r = repoMark(graph().repos, n.repo);
-            <span class="wg-tc-line"
-              ><span aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span
-              ><span class="wg-list-project">{{ r?.name ?? n.repo }}</span>&ngsp;<span class="wg-node-id">{{ n.stepId }}</span></span
-            >&ngsp;<span class="wg-tc-title">{{ n.title }}</span>&ngsp;<span class="wg-tc-line wg-tc-muted">{{ turnWhy(n) }}</span>
+            <span class="wg-tc" [style.--wg-area]="areaColour(n)"
+              ><span class="wg-tc-line"
+                ><span aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span
+                ><span class="wg-list-project">{{ r?.name ?? n.repo }}</span>&ngsp;<span class="wg-node-id">{{ n.stepId }}</span></span
+              >&ngsp;<span class="wg-tc-title">{{ n.title }}</span>&ngsp;<span class="wg-tc-line wg-tc-muted">{{ turnWhy(n) }}</span></span
+            >
           </ng-template>
           @if (turn().waiting.length) {
             <bx-disclosure data-testid="wg-turn-waiting" [summary]="t().wgTurnWaiting + ' (' + turn().waiting.length + ')'">
@@ -1557,9 +1559,16 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-turn-cards .wg-list-row > .wg-node-meta {
       margin-inline-start: auto;
     }
+    /* B-296-T02: a title clamps at two lines (the whole title in its tooltip), so a row's cards keep one height. */
     .wg-turn-cards .wg-list-row > .wg-node-title {
       order: 1;
       flex: 1 1 100%;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
     }
     .wg-turn-cards .wg-list-row > .wg-turn-why {
       order: 3;
@@ -1579,6 +1588,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
       --bx-surface-sunken: var(--bg);
       --bx-warn: var(--warn);
       --bx-ok: var(--ok);
+    }
+    /* B-296-T01: the area's colour on the card's leading edge, as on the Steps tab's cards. */
+    .wg-tc {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      padding-inline-start: 6px;
+      border-inline-start: 4px solid var(--wg-area, var(--border));
     }
     .wg-tc-line {
       display: flex;
@@ -3139,6 +3156,12 @@ export class WorkGraphView {
         nodes: l.cards.map((n, i): BxCard => ({
           id: n.id,
           label: n.title,
+          // B-296-T01: what the Steps tab's cards carry, for bricks and its text list.
+          project: repoMark(this.graph().repos, n.repo).name,
+          projectIcon: this.graph().repos.find((r) => r.id === n.repo)?.emoji ?? undefined,
+          area: this.areaName(n),
+          kind: n.ownerKind ?? undefined,
+          subtitle: this.turnWhy(n),
           rank: i + 1,
           remainingHours: n.ownerKind ? n.ownerHours : n.remainingHours,
           actualHours: null,
