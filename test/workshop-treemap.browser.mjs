@@ -56,12 +56,12 @@ for (const [language, words] of /** @type {const} */ ([
             prs: [{ number: 4, state: 'open', ci: 'pending' }],
           }),
           step('alpha:F-002-T01', { areas: ['docs'], area: 'docs' }),
-          step('beta:F-010-T01', { remainingHours: 4 }),
+          step('grover:F-010-T01', { remainingHours: 4 }),
         ],
         edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false }],
         repos: [
           { id: 'alpha', emoji: '🚦', label: 'Alpha' },
-          { id: 'beta', emoji: null, label: 'Beta' },
+          { id: 'grover', emoji: null, label: 'Beta' },
         ],
       });
       const store = new Store(':memory:', undefined, { home });
