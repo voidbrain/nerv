@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "12.2.2",
+  "version": "12.8.2",
   "stacks": [
     "core",
     "angular"
@@ -711,7 +711,7 @@
   "maintenance": {
     "enabled": true,
     "reviewDays": 7,
-    "requireMeasurement": true,
+    "requireMeasurement": false,
     "inputs": [
       "AGENTS.md",
       "docs/BACKLOG-RULES.md",
@@ -792,8 +792,8 @@
       "sha": "3d3c42e5aac5ba805825da76410c181273ba90b1"
     },
     "actions/setup-node": {
-      "release": "v7.1.0",
-      "sha": "949feb2413d6458794dcd2491c4babbbce0c15c1"
+      "release": "v7.2.0",
+      "sha": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
     },
     "actions/upload-artifact": {
       "release": "v7.0.2",

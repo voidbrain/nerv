@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "F-190-T03",
+  "parent": "F-190",
+  "title": "Axe pass per route in the browser suite (🦺 Harness 12.0.0 tools/axe-routes.mjs)",
+  "goal": "Every Angular route gets an axe accessibility pass in the browser suite",
+  "status": "planned",
+  "acceptance": [
+    "F-190-T03: per NERV owner 2026-12-10 'yes' to the optional harness parts, every Angular route gets an axe pass in npm run test:browser, as 🦺 Harness tools/axe-routes.mjs does; NERV's own CDP driver and test/fixtures/axe.mjs are used where the template's Playwright driver does not fit (F-184-T12 skipped the tool for that reason), and the choice is written in the PR",
+    "A route with an axe violation fails the suite (a test shows it); check:fast, npm test and npm run test:browser pass"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": []
+}

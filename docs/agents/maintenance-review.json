@@ -1,23 +1,23 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-07T20:47:08.697Z",
-  "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
+  "reviewed": "2026-12-10T09:23:23.353Z",
+  "policy": "cc6b9b773b506fd9a49faf74aab1ad7305feda19b6f5e60d8305dc84ba543692",
   "inputs": {
-    "AGENTS.md": "80e4fdd3199d2d3146cf6ab1bc34b8861d6dd7f543addcc581a0fe85d5018bb0",
-    "docs/BACKLOG-RULES.md": "d6e1a5a2f6c9c7c8121e1d3b71bf3aec4106abf1715034c54d6b481279f7f2f2",
+    "AGENTS.md": "cc6f125b3fd28fd781ceda38020c38d5d94f70066edd42f90edcc846ae04fd04",
+    "docs/BACKLOG-RULES.md": "b57bb2f117c1a86ce455c9f24d5e6c64b1fd148475958f45c9f5a8ee9dafeb44",
     "docs/agents/architecture-review.md": "510f31a98b5d3baf8ea2a86609588c81d67b55c49918f70e9aeb05c9d9b9af5b",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
-    "docs/agents/audit.md": "078f5d00d46626d9ab4008b542dced6cfff1ebb061e559c85b2866f0f52b1d89",
+    "docs/agents/audit.md": "8c070e6d0751f32b6371004552d320e77c82815726a8ad47d7ee26f59c5a0d8e",
     "docs/agents/behaviour-checks.md": "83e85b2aac7707839d4577dcca5394f41091222ccd6e2f36a2d779b74581b2ec",
     "docs/agents/change-impact.md": "dc1c473e274f76bd70a87ff57bbc53fc75dc75a35d121cf67baf163a2fd2e975",
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
     "docs/agents/maintenance.md": "610dc91d22a60d9f7c0131f0f360101ef75667ae21be7d714ef0a50a6cb0b26b",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work.md": "2cc423d45c9e0d75c16ee450b3bcce6a50a7bf130b0dfa83b91a35446b1c3f2b",
+    "docs/agents/parallel-work.md": "7713aa4187a9e240e01980b7dd74759ab917586b41e3b9ea735cd8289c6983ab",
     "docs/agents/procedures.md": "97bd21552f434c4557de4ac23cda28d9c11d09699e7da93430c2e6dde8b70891",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
-    "docs/agents/rule-review.md": "20edef109354858933477c5284ff91a16179a3aad85346fd1bb44b4e80bdb195",
+    "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
     "docs/agents/skills-discovery.md": "ad322a2b93f2dc1b8f27d0b052248d57c050ca852077589ba889447577357057",
     "docs/agents/skills.md": "7da9fc43bd0886b06580cc15b9a45e47d097c6fa7fca627bf7ed0f0202a409a1",
     "docs/agents/solution-profile.md": "a817895f48345e60103937226c2702bbbd07aeac08193e45f03d8a9d1e832015",
@@ -34,12 +34,12 @@
     "docs/backlog/ordering.md": "35ec769581d2b76853238f098133b7300ae9260cab518b3915aa5b451cf20c42",
     "docs/backlog/outcomes.md": "c6f1d8e4ac3afd85e6d90ac7cef8ae39fba765b13c821522fb005edd2b5b88e4",
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
-    "docs/backlog/records.md": "311b2779cd8abe76562ce41e89082c859720884f2fc52231a065780c1786b08c",
+    "docs/backlog/records.md": "011e155b90a3cd80b258447f14dbe627ec85d1cba9f79fceffaed647c4c8ed8a",
     "docs/backlog/review.md": "31e5355b18733bd5b4dac6c3428cc3aceab03026b9ac306f955c29630dba9046",
-    "docs/backlog/steps.md": "b4ad75fae5f709254813e8a3b743c9c4c4d558df6683f1b4389472942663b86c",
-    "tools/task-claims.mjs": "2aeed0d73651c8dbe23376b5f71a9ce20d2c4d70e4b6c98f540d35caa74c3276",
+    "docs/backlog/steps.md": "be8041f15a3b756db1ab2de240466c318774177afa5758cf85016b999f284aa5",
+    "tools/task-claims.mjs": "31ca11a11fbc489fe041f5afb59b330d7855d3519098002707f14628e22715f7",
     "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
-    "tools/work-items.mjs": "fcf621027efba25080486883d7ddb8f27e77435e5f27ad765fe5236c0643fd48",
+    "tools/work-items.mjs": "cd4b10ce6a6d75f2e37ad5e5ff2e300a82029c321290ddc72d37cf3b92447a67",
     "tools/work-usage.mjs": "780c9ca35d2057e6ac86ca1f6168a8e315622919215dc317ae6238e875bcf023"
   },
   "measurements": {
@@ -99,19 +99,25 @@
       "kind": "rule",
       "disposition": "implemented",
       "target": "AGENTS.md",
-      "evidence": "Reconciled AGENTS.md, BACKLOG-RULES, docs/backlog pages, pull-requests.md and angular.md from project-harness v10.27.0 to v12.2.0 by three-way merge; two conflicts resolved keeping NERV project lines (F-184-T12)"
+      "evidence": "Reconciled AGENTS.md (landing in merge trains, --one for exceptions), BACKLOG-RULES (Records kept as JSON) and docs/backlog/records.md and steps.md (unchanged here since v12.2.2, taken whole) from project-harness v12.2.2 to v12.8.2; copied parallel-work.md, rule-review.md and audit.md from v12.8.2 (F-190-T01)"
     },
     {
       "kind": "tool",
       "disposition": "implemented",
-      "target": "tools/overlap.mjs",
-      "evidence": "New copied tools overlap.mjs, new.mjs, dependency-audit.mjs and 25 updated copied files from v12.2.0; check:overlap and deps:audit run in CI. NERV keeps its own check-source-sizes, check-pr-record, check-conflict-markers, install-deps, test-timing-reporter and lcov-summary (the template took them from NERV in 11.1.0)"
+      "target": "tools/work-items.mjs",
+      "evidence": "13 copied files updated from v12.8.2 (work-items migrate and JSON records, notBefore, merge trains, proposals blocks, audit findings); maintenance.requireMeasurement off, as the template's own default since F-112-T01 (the friction log is no longer evidence for rule changes); NERV's readers read JSON-and-prose records, with tests (F-190-T01)"
     },
     {
-      "kind": "none",
-      "disposition": "no-change",
-      "target": "none",
-      "evidence": "tools/axe-routes.mjs skipped: it drives the Playwright suite; NERV's browser tests use their own CDP driver and test/fixtures/axe.mjs"
+      "kind": "tool",
+      "disposition": "backlog",
+      "target": "F-190",
+      "evidence": "work-items migrate refuses 23 NERV records (owner cues without an ownerKind step, one unknown row, one repeated step): F-190-T02; axe pass per route: F-190-T03"
+    },
+    {
+      "kind": "tool",
+      "disposition": "backlog",
+      "target": "B-275",
+      "evidence": "tools/verification.mjs differs from its v12.2.2 copy by B-155-T03's JSDoc: B-275-T02; check-pr-record now reads JSON records, which the template's copy does not: noted on B-275-T01"
     }
   ]
 }

@@ -64,19 +64,27 @@ export function nextRecordId(files: readonly string[], texts: readonly string[])
 
 /**
  * The record and its first step, as the harness generator writes them (P3, no human action, 1 h). F-166-T17: from an
- * accepted Gap review proposal, the Issue cites its evidence.
+ * accepted Gap review proposal, the Issue cites its evidence. F-190-T01: for a project whose records are JSON (harness
+ * 12.5.0 new.mjs), the record is its JSON fields plus prose (Issue, Reproduce, Check, Notes); derived values are not
+ * written.
  */
 export function draftRecord(
   id: string,
   title: string,
   date: string,
   evidence?: string,
-): { record: string; step: string } {
+  asJson = false,
+): { record: string; json?: string; step: string } {
   const issue = evidence
     ? `Owner ${date} accepted a NERV Gap review proposal: "${title}". Evidence: ${evidence.replaceAll('|', '/')}`
     : `Owner ${date} in the NERV Workshop: "${title}" (a search found no open work with these words).`;
   const check = 'The record says what done looks like and its steps, each with an estimate.';
-  const record = `### ${id}
+  const source = evidence ? 'Gap review' : 'Workshop search';
+  const reproduce = `Not yet written: drafted from the ${source}.`;
+  const next = `${date}: drafted from the NERV ${source}; first step ${id}-T01 plans it.`;
+  const record = asJson
+    ? `# ${id}\n\n## Issue\n\n${issue}\n\n## Reproduce\n\n${reproduce}\n\n## Check\n\n${check}\n\n## Notes\n\n${next}\n`
+    : `### ${id}
 
 **${title}**
 
@@ -89,13 +97,13 @@ export function draftRecord(
 | | |
 |---|---|
 | **Issue** | ${issue} |
-| **Reproduce** | Not yet written: drafted from the ${evidence ? 'Gap review' : 'Workshop search'}. |
+| **Reproduce** | ${reproduce} |
 | **Check** | ${check} |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** ${date}: drafted from the NERV ${evidence ? 'Gap review' : 'Workshop search'}; first step ${id}-T01 plans it.
+**Next action / closure evidence:** ${next}
 
 **Estimates:** Estimated ${date} at agent speed; not a measurement.
 
@@ -132,5 +140,10 @@ export function draftRecord(
       agentHours: 1,
     },
   };
-  return { record, step: JSON.stringify(step, null, 2) + '\n' };
+  const fields = { version: 1, id, kind: 'feature', title, priority: 'P3', opened: date, reviewed: date };
+  return {
+    record,
+    ...(asJson ? { json: JSON.stringify(fields, null, 2) + '\n' } : {}),
+    step: JSON.stringify(step, null, 2) + '\n',
+  };
 }

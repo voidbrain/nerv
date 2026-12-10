@@ -92,3 +92,29 @@ test('B-163-T01: fails when a gap row cites a closed or archived record', () => 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('F-190-T01: a gap citing a JSON-and-prose record is open while the record is active', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-threat-map-'));
+  try {
+    mkdirSync(join(dir, 'docs/security'), { recursive: true });
+    mkdirSync(join(dir, 'docs/work/records'), { recursive: true });
+    writeFileSync(
+      join(dir, 'docs/work/records/F-904.json'),
+      JSON.stringify({ version: 1, id: 'F-904', kind: 'feature', title: 'Invented', priority: 'P2' }),
+    );
+    writeFileSync(join(dir, 'docs/work/records/F-904.md'), '# F-904\n\n## Issue\n\nInvented.\n');
+    writeFileSync(
+      join(dir, 'docs/security/agentic-threats.md'),
+      [
+        '| Risk | Title | AISVS v1.01 | NERV Control (Source) | Test or Gap |',
+        '|---|---|---|---|---|',
+        '| ASI01 | Goal Hijack | `v1.01-C1.1.1` | `src/foo.ts` | gap, `F-904` |',
+      ].join('\n'),
+    );
+    const result = checkThreatMap({ rootDir: dir });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.ok, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

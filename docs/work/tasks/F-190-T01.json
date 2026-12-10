@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "F-190-T01: after 🚦 Coordinator:F-041-T01, NERV is on 🦺 Harness 12.5.0 or later; the Summary, task panel, live-index search and check-pr-record read JSON-and-prose records and Markdown records alike (a test with one of each); work-items migrate run on NERV's records; check:fast and npm test pass; the Workshop shows the same records, owner cues and hours before and after.",
-    "NERV owner 2026-12-10 \"yes\" to the optional harness parts: in this reconcile also add the axe pass per route (Harness 12.0.0, tools/axe-routes.mjs) to the browser suite; if project-harness:F-140-T01's release is out, reconcile to it (built views are already on here)"
+    "NERV owner 2026-12-10 \"yes\" to the optional harness parts: in this reconcile also add the axe pass per route (Harness 12.0.0, tools/axe-routes.mjs) to the browser suite; if project-harness:F-140-T01's release is out, reconcile to it (built views are already on here)",
+    "2026-12-10 (F-190-T01 agent): split. This step reconciles to 🦺 Harness 12.8.2 and makes NERV's own readers read JSON-and-prose records (the task panel's next action, check-pr-record, check-threat-map, the Workshop's new record PR), each with a test of one of each form; the Summary and the live-index search read the Coordinator's index, whose rows come from the work-items reader of both forms. The migration moved to F-190-T02 (work-items migrate refuses 23 of NERV's 231 records today), the axe pass per route to F-190-T03."
   ],
   "dependsOn": [
     "coordinator:F-041-T01"

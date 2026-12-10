@@ -650,12 +650,17 @@ export function openNewRecordPr(
     git(['-C', local, 'worktree', 'add', '-b', branch, worktreePath, `origin/${baseBranch}`]);
     const id = nextIdIn(worktreePath, records, tasks);
     const title = newRecordTitle(id, options.title);
-    const draft = draftRecord(id, options.title, new Date().toISOString().slice(0, 10), options.gap?.evidence);
-    const files = [`${records}/${id}.md`, `${tasks}/${id}-T01.json`];
-    for (const [f, text] of [
-      [files[0]!, draft.record],
-      [files[1]!, draft.step],
-    ] as const) {
+    // F-190-T01: a project whose records are JSON and prose (harness 12.4.0) gets its new record in that form too.
+    const recordsDir = join(worktreePath, records);
+    const asJson = existsSync(recordsDir) && readdirSync(recordsDir).some((f) => /^[BF]-\d{3}\.json$/.test(f));
+    const draft = draftRecord(id, options.title, new Date().toISOString().slice(0, 10), options.gap?.evidence, asJson);
+    const written: [string, string][] = [
+      [`${records}/${id}.md`, draft.record],
+      ...(draft.json === undefined ? [] : [[`${records}/${id}.json`, draft.json] as [string, string]]),
+      [`${tasks}/${id}-T01.json`, draft.step],
+    ];
+    const files = written.map(([f]) => f);
+    for (const [f, text] of written) {
       mkdirSync(dirname(join(worktreePath, f)), { recursive: true });
       writeFileSync(join(worktreePath, f), text);
     }
