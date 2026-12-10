@@ -5,6 +5,7 @@ import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import { pasteTexts } from './live-index.ts';
+import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
 import { nextActionOf } from './step-recap.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -303,7 +304,7 @@ export async function readLiveIndex(options: {
     return { state: 'ready', screen, snapshot: waiting.snapshot, unknown: waiting.unknown };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The index could not be read.').slice(0, 300);
-    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
+    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : failedRead(reason);
   }
 }
 
@@ -361,7 +362,7 @@ export async function readLiveIndexGraph(
     return { state: 'ready', screen, snapshot, unknown, graph };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
-    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : { state: 'failed', reason };
+    return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : failedRead(reason);
   }
 }
 
@@ -607,7 +608,7 @@ export async function readLiveIndexOrder(options: {
     if (out.structured === undefined) throw new Error('solution_order sent no structured answer');
     return { state: 'ready', ...readLiveIndexOrderAnswer(out.structured) };
   } catch (e) {
-    return { state: 'failed', reason: (e instanceof Error ? e.message : 'The order could not be read.').slice(0, 300) };
+    return failedRead((e instanceof Error ? e.message : 'The order could not be read.').slice(0, 300));
   }
 }
 
@@ -650,10 +651,7 @@ export async function readLiveIndexRunway(options: {
     if (out.structured === undefined) throw new Error('runway sent no structured answer');
     return { state: 'ready', ...readRunwayAnswer(out.structured) };
   } catch (e) {
-    return {
-      state: 'failed',
-      reason: (e instanceof Error ? e.message : 'The runway could not be read.').slice(0, 300),
-    };
+    return failedRead((e instanceof Error ? e.message : 'The runway could not be read.').slice(0, 300));
   }
 }
 
@@ -696,10 +694,7 @@ export async function readLiveIndexMerged(options: {
     if (out.structured === undefined) throw new Error('work_stats sent no structured answer');
     return { state: 'ready', ...readMergedAnswer(out.structured) };
   } catch (e) {
-    return {
-      state: 'failed',
-      reason: (e instanceof Error ? e.message : 'Merged PRs could not be read.').slice(0, 300),
-    };
+    return failedRead((e instanceof Error ? e.message : 'Merged PRs could not be read.').slice(0, 300));
   }
 }
 
@@ -742,10 +737,7 @@ export async function readLiveIndexHealth(options: {
     if (out.structured === undefined) throw new Error('project_health sent no structured answer');
     return { state: 'ready', ...readHealthAnswer(out.structured) };
   } catch (e) {
-    return {
-      state: 'failed',
-      reason: (e instanceof Error ? e.message : 'The project health could not be read.').slice(0, 300),
-    };
+    return failedRead((e instanceof Error ? e.message : 'The project health could not be read.').slice(0, 300));
   }
 }
 
@@ -788,10 +780,7 @@ export async function readLiveIndexGaps(options: {
     if (out.structured === undefined) throw new Error('gap_review sent no structured answer');
     return { state: 'ready', ...readGapAnswer(out.structured) };
   } catch (e) {
-    return {
-      state: 'failed',
-      reason: (e instanceof Error ? e.message : 'The gap review could not be read.').slice(0, 300),
-    };
+    return failedRead((e instanceof Error ? e.message : 'The gap review could not be read.').slice(0, 300));
   }
 }
 
@@ -834,6 +823,6 @@ export async function readLiveIndexAreas(options: {
     if (out.structured === undefined) throw new Error('solution_areas sent no structured answer');
     return { state: 'ready', ...readSolutionAreasAnswer(out.structured) };
   } catch (e) {
-    return { state: 'failed', reason: (e instanceof Error ? e.message : 'The areas could not be read.').slice(0, 300) };
+    return failedRead((e instanceof Error ? e.message : 'The areas could not be read.').slice(0, 300));
   }
 }

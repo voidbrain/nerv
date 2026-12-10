@@ -18,14 +18,23 @@ export interface IndexStale {
   commit: string | null;
 }
 
-/** The reason of a read that did not reach the index, or null for a good answer or one about NERV's own setup. */
+/**
+ * The reason of a read that did not reach the index (offline, or marked `failed` by its reader: a timeout, a refused
+ * answer), or null for a good answer and for NERV's own setup (off, not set up, switched off, not registered by its
+ * URL, a grant that is not a read), which the page says as it is, never with the copy.
+ */
 export function failedReadReason(answer: unknown): string | null {
   const a = answer as { state?: unknown; reason?: unknown; failed?: unknown } | null;
   if (!a || typeof a !== 'object') return null;
   const reason = typeof a.reason === 'string' ? a.reason : '';
-  if (a.state === 'failed' || a.state === 'offline') return reason;
-  if (a.state === 'missing' && a.failed === true) return reason;
+  if (a.state === 'offline') return reason;
+  if ((a.state === 'failed' || a.state === 'missing') && a.failed === true) return reason;
   return null;
+}
+
+/** A reader's answer for a read that did not reach the index, marked so the service serves its last good copy. */
+export function failedRead(reason: string): { state: 'failed'; reason: string; failed: true } {
+  return { state: 'failed', reason, failed: true };
 }
 
 /** The stale mark of an answer the service served from its copy, or null for a fresh one. */
@@ -112,14 +121,29 @@ const realClock: RetryClock = {
   cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-/** Reads the index through the last good copy: a good read is kept, a failed one answers the copy marked stale. */
+/** The cheap read that checks whether the index is back, and where its answer is kept. */
+export interface IndexProbe {
+  route: string;
+  key: string;
+  read: () => Promise<unknown>;
+}
+
+/**
+ * Reads the index through the last good copy: a good read is kept, a failed one answers the copy marked stale. While
+ * the index is down one probe (a cheap read) retries at 30 s, doubling up to 5 min; a stale key is read again only
+ * when someone reads it, so nobody reading means nothing but the probe reaches the index.
+ */
 export class LastGoodReads {
   private readonly cache: LiveIndexCache;
   private readonly clock: RetryClock;
-  private readonly retries = new Map<string, unknown>();
-  constructor(cache: LiveIndexCache, clock: RetryClock = realClock) {
+  private readonly probe: IndexProbe | undefined;
+  private downState: { reason: string; since: string } | null = null;
+  private probeHandle: unknown = undefined;
+  private closed = false;
+  constructor(cache: LiveIndexCache, options: { probe?: IndexProbe; clock?: RetryClock } = {}) {
     this.cache = cache;
-    this.clock = clock;
+    this.clock = options.clock ?? realClock;
+    this.probe = options.probe;
   }
 
   private now(): number {
@@ -127,52 +151,63 @@ export class LastGoodReads {
     return typeof n === 'function' ? n() : n;
   }
 
+  /** Why the index could not be read and since when (ISO), while it is down; null once a read reached it. */
+  down(): { reason: string; since: string } | null {
+    return this.downState;
+  }
+
   async read<T>(route: string, key: string, read: () => Promise<T>): Promise<T> {
     const answer = await read();
     const reason = failedReadReason(answer);
     if (reason === null) {
-      this.stopRetry(route, key);
-      if ((answer as { state?: unknown }).state === 'ready')
-        this.cache.put(route, key, answer, new Date(this.now()).toISOString());
+      this.keep(route, key, answer);
       return answer;
     }
+    this.fail(reason);
     const copy = this.cache.get(route, key);
     if (!copy) return answer;
-    this.retry(route, key, read, FIRST_RETRY_MS);
     const stale: IndexStale = { reason, readAt: copy.readAt, snapshot: copy.snapshot, commit: copy.commit };
     return { ...(copy.answer as object), stale } as T;
   }
 
-  /** Cancels every background retry (the server is closing). */
+  /** Cancels the probe for good (the server is closing). */
   close(): void {
-    for (const handle of this.retries.values()) this.clock.cancel(handle);
-    this.retries.clear();
+    this.closed = true;
+    this.cancelProbe();
   }
 
-  private stopRetry(route: string, key: string): void {
-    const id = `${route}\u0000${key}`;
-    const handle = this.retries.get(id);
-    if (handle === undefined) return;
-    this.clock.cancel(handle);
-    this.retries.delete(id);
+  private cancelProbe(): void {
+    if (this.probeHandle !== undefined) this.clock.cancel(this.probeHandle);
+    this.probeHandle = undefined;
   }
 
-  private retry(route: string, key: string, read: () => Promise<unknown>, delay: number): void {
-    const id = `${route}\u0000${key}`;
-    if (this.retries.has(id)) return;
-    const handle = this.clock.later(() => {
-      this.retries.delete(id);
-      void read()
-        .catch((e: unknown) => ({ state: 'failed', reason: e instanceof Error ? e.message : 'read failed' }))
+  /** An answer that reached the index (or NERV's own setup): kept when good, and the index is no longer down. */
+  private keep(route: string, key: string, answer: unknown): void {
+    if ((answer as { state?: unknown }).state === 'ready')
+      this.cache.put(route, key, answer, new Date(this.now()).toISOString());
+    this.downState = null;
+    this.cancelProbe();
+  }
+
+  private fail(reason: string): void {
+    this.downState = { reason, since: this.downState?.since ?? new Date(this.now()).toISOString() };
+    if (this.probeHandle === undefined) this.schedule(FIRST_RETRY_MS);
+  }
+
+  private schedule(delay: number): void {
+    const probe = this.probe;
+    if (!probe || this.closed) return;
+    this.probeHandle = this.clock.later(() => {
+      this.probeHandle = undefined;
+      void probe
+        .read()
+        .catch((e: unknown) => failedRead(e instanceof Error ? e.message : 'read failed'))
         .then((answer) => {
-          if (failedReadReason(answer) === null) {
-            if ((answer as { state?: unknown }).state === 'ready')
-              this.cache.put(route, key, answer, new Date(this.now()).toISOString());
-            return;
-          }
-          this.retry(route, key, read, Math.min(delay * 2, MAX_RETRY_MS));
+          const reason = failedReadReason(answer);
+          if (reason === null) return this.keep(probe.route, probe.key, answer);
+          this.downState = { reason, since: this.downState?.since ?? new Date(this.now()).toISOString() };
+          this.schedule(Math.min(delay * 2, MAX_RETRY_MS));
         });
     }, delay);
-    this.retries.set(id, handle);
   }
 }

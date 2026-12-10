@@ -160,8 +160,16 @@ export function makeServer(
   let lastGood: LastGoodReads | undefined;
   const fromIndex = <T>(route: string, key: string, read: () => Promise<T>): Promise<T> => {
     if (!store.indexCache) return read();
-    lastGood ??= new LastGoodReads(store.indexCache());
+    lastGood ??= new LastGoodReads(store.indexCache(), {
+      // One cheap probe checks whether the index is back; a stale key is read again only when it is read.
+      probe: store.liveIndex ? { route: 'status', key: '', read: () => store.liveIndex!() } : undefined,
+    });
     return lastGood.read(route, key, read);
+  };
+  // Review of #1419: while the index is down, a propose that leads to a PR or a record waits, on the server too.
+  const waitsForIndex = (): string | null => {
+    const down = lastGood?.down();
+    return down ? `Waits for a fresh index: the Coordinator cannot be reached (${down.reason}).` : null;
   };
   let statusPollCount = 0;
   const { statusUpdate, handleUpdateRoute } = createUpdateHandlers({
@@ -798,6 +806,11 @@ export function makeServer(
         }
         reply(200, await fromIndex('order', '', () => store.liveIndexOrder!()));
       } else if (req.method === 'POST' && path === '/api/live-index/order/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-150: validates the proposed order against the base the card loaded; the gated PR re-validates at run.
         if (!store.proposeOrder) {
           reply(404, { error: 'Solution order unavailable.' });
@@ -860,6 +873,11 @@ export function makeServer(
           reply(200, { draft: null });
         } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'POST' && path === '/api/live-index/areas/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-164-T27: checks an area edit with the coordinator's area-edit job; the gated PRs re-validate at run.
         if (!store.proposeAreaEdit) {
           reply(404, { error: 'Area edits unavailable.' });
@@ -880,6 +898,11 @@ export function makeServer(
         }
         reply(200, await store.explainGap(await body(req, 2000)));
       } else if (req.method === 'POST' && path === '/api/live-index/notes/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-169-T04: checks the notes against each repository's origin; the gated PRs write them.
         if (!store.proposeNotes) {
           reply(404, { error: 'Notes PRs unavailable.' });
@@ -887,6 +910,11 @@ export function makeServer(
         }
         reply(200, await store.proposeNotes(await body(req, 120000)));
       } else if (req.method === 'POST' && path === '/api/live-index/records/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-169-T07: checks the picked project against its origin; the gated PR writes the record.
         if (!store.proposeNewRecord) {
           reply(404, { error: 'New records unavailable.' });
@@ -903,6 +931,11 @@ export function makeServer(
         }
         reply(200, await store.liveIndexPositions());
       } else if (req.method === 'POST' && path === '/api/live-index/positions/propose') {
+        const waits = waitsForIndex();
+        if (waits) {
+          reply(409, { error: waits });
+          return;
+        }
         // F-164-T26: checks a positions change against origin; the gated PR re-validates at run.
         if (!store.proposePositions) {
           reply(404, { error: 'Solution positions unavailable.' });

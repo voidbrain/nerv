@@ -60,6 +60,7 @@ import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
+import { WorkshopStatus } from './workshop-status.ts';
 import { areaForecast, forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
 import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
@@ -511,7 +512,8 @@ export const underDialog = (html: string): string =>
               [savingText]="t().liNewRecordSending"
               [waitingText]="t().liNewRecordWaiting"
               [errorText]="sendState().get(r.repo)?.text ?? ''"
-              [commitDisabled]="overLimit(r.repo)"
+              [commitDisabled]="overLimit(r.repo) || !!prWaits()"
+              [draftText]="prWaits()"
               commitTestId="li-summary-send-decisions"
               (commit)="sendDecisions(r.repo)"
               (dropDraft)="clearDrafts(r.repo)"
@@ -635,6 +637,9 @@ export const underDialog = (html: string): string =>
                 [value]="gapFilter()"
                 (valueChange)="gapFilter.set($event)"
               />
+              @if (prWaits()) {
+                <p class="meta" data-testid="li-gap-waits">{{ prWaits() }}</p>
+              }
               <bx-data-table
                 data-testid="li-gap-table"
                 [label]="t().smGapTable"
@@ -1272,6 +1277,9 @@ export class SummaryPanel {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   private readonly session = inject(Session);
+  private readonly indexStatus = inject(WorkshopStatus);
+  /** F-196-T02: Accept on a proposal and Send for accepted findings open a PR, so they wait while the index is stale. */
+  protected readonly prWaits = computed(() => (this.indexStatus.stale() ? this.t().liStaleWaits : ''));
   /** F-166-T15: a date as NERV writes it, with how far it is when asked. */
   protected day(value: string, relative = false): FormattedDate {
     return formatDate(value, this.language.lang(), { relative });
@@ -1443,6 +1451,7 @@ export class SummaryPanel {
 
   /** Send (src/finding-send.ts): what it sent or saved leaves the choices; a failure keeps them and says why. */
   protected async sendDecisions(repo: string): Promise<void> {
+    if (this.prWaits()) return;
     const t = this.t();
     this.sending.update((s) => new Set(s).add(repo));
     const out = await sendFindingDecisions(repo, draftsOf(this.findingDrafts(), repo), (path, init) =>
@@ -1712,7 +1721,7 @@ export class SummaryPanel {
       const said = this.gapSaid().get(g.key);
       const actions = [
         ...(g.recordRef ? [{ id: 'explain', label: t.wgExplain }] : []),
-        ...(g.owner && g.missing ? [{ id: 'accept', label: t.smAccept }] : []),
+        ...(g.owner && g.missing && !this.prWaits() ? [{ id: 'accept', label: t.smAccept }] : []),
         { id: 'decline', label: t.smDecline },
       ];
       return {
@@ -1823,7 +1832,7 @@ export class SummaryPanel {
   /** Accept: the missing record as a PR in the owning project, behind the approval card (the New record flow). */
   protected async accept(g: { key: string; owner: string | null; missing: string; evidence: string }): Promise<void> {
     const t = this.t();
-    if (!g.owner) return;
+    if (!g.owner || this.prWaits()) return;
     const request = { repo: g.owner, title: g.missing };
     this.say(g.key, t.liNewRecordSending);
     try {
