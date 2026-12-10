@@ -2,14 +2,15 @@
   "version": 1,
   "id": "B-314-T01",
   "parent": "B-314",
-  "title": "Now starts now: a Now step's open prerequisites count as Now in the forecast, the Timeline's Now row and the Now lane",
-  "goal": "Now starts now: a Now step's open prerequisites count as Now in the forecast, the Timeline's Now row and the Now lane",
+  "title": "Now is only what is running or starts now: a Now step that waits is not drawn in the Now row",
+  "goal": "Now is only what is running or starts now: a Now step that waits is not drawn in the Now row",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-11 in chat: \"now cant be in the future. now is now. doing now. otherwise is not now.\": with any Now step open, the Timeline's Now row starts now",
-    "A Now step's open prerequisites, outside Now, count as Now: the forecast schedules them first (B-282 already orders them first), the Timeline draws them in the Now row and the Now lane lists them, each marked as needed by the Now step it serves",
-    "Assumption, cheap to undo (recorded because the words read two ways): the prerequisites are pulled into Now; the other reading, dropping a waiting step out of Now, is not built",
-    "A failing test first in test/forecast.test.ts (a Now step behind a prerequisite outside Now starts the Now row at now), and a Timeline browser test in en and it"
+    "Owner 2026-12-11 in chat: \"now cant be in the future. now is now. doing now. otherwise is not now.\", then \"you dont put in a now bar / section a task that will start in 4 hours. that is faking\"",
+    "The Timeline's Now row holds only steps running now or whose forecast start is now (a free queue, nothing open before them); its bar starts now",
+    "A step pinned to Now that waits (on a prerequisite, or behind other steps in the queues) is drawn in its own area's row at its real forecast start, with what it waits on in its tooltip and screen-reader line; nothing is pulled into Now to fill it",
+    "With no step running or starting now, the Now row is not drawn",
+    "A failing test first in test/forecast.test.ts or the Timeline's view model (a pinned step behind a prerequisite is not in Now), and a Timeline browser test in en and it"
   ],
   "dependsOn": [],
   "resources": [
