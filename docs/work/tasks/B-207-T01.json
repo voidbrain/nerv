@@ -4,13 +4,14 @@
   "parent": "B-207",
   "title": "Make the phone-width browser test wait for the start page reliably",
   "goal": "test/mobile-viewport.browser.mjs passes every run on an unchanged commit",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The cause is found and named in the record before the fix",
     "10 local runs in a row pass; the B-182 assertions are unchanged",
     "Evidence: the timeouts named in B-207 (they do not reproduce on demand every time, so the runs are the failing evidence)",
     "Cause, 2026-12-04: since B-195 a signed-in tab keeps its dashboard session in sessionStorage, so after the first width signed the tab in on /full, \"/ signed out\" restored that session; it passed only when the server had already dropped the old session after the loop's many sign-ins, which depended on timing. Fix: the test clears the tab's sessionStorage before the signed-out check; the assertions are unchanged; 10 runs in a row passed locally",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, verified (𖣂 NERV:F-195-T02): #1017 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; test/mobile-viewport.browser.mjs runs in CI, green on main"
   ],
   "resources": [
     "test/**",
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

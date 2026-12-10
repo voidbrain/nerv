@@ -4,14 +4,15 @@
   "parent": "B-234",
   "title": "Filter menus: names and descriptions on their own lines, area names, no overlap",
   "goal": "The Workshop filter menus are readable",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat, with a screenshot of the open Area filter: \"issues on rich ui selects\"",
     "Every Workshop filter menu (Project, Lane, Area, Goal): each option shows its name, then its description on the next line; rows grow with wrapped text and never overlap; names use the body text colour (only disabled options are muted); Area options show the area name with the ID only as a fallback",
     "Find the cause first (NERV styles leaking into the menu, or bricks listbox); a bricks cause is fixed in bricks first with its own B- step, then adopted here",
     "A failing browser test committed first (option boxes do not overlap; extend the filter test); axe clean; phone width",
     "2026-12-06, implemented (NERV's causes; Bricks' moved to B-234-T02, assumption stated in the PR): the cause is in two places. NERV: the filters mapped no --bx-text, so names had Bricks' default text colour, below AA on --panel2 (axe failed); they now map --bx-text: var(--text). Area options are named by the area's titles from the areas list, the ID only when none has one (src/workshop-filters.ts). Bricks 0.10.0: bx-listbox options carry min-block-size: 24px as flex items of a height-capped column, so a list taller than --bx-listbox-max-height shrinks every option and wrapped text overlaps the next one; a description shares its name's line when it fits. Recorded as bricks:B-006-T01 (bricks#113); NERV adopts it in B-234-T02. test/workshop-filters.browser.mjs (names in the body colour and area names in the Project, Area and Goal menus at 1280 and 390 px, axe on each menu with the Bricks overlap accepted by name) and test/workshop-filters.test.ts, committed failing first",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1131 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "resources": [
     "web/src/**",
@@ -31,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-05",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -44,7 +45,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1131,
+      "note": "found by the closing sweep"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
