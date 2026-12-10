@@ -210,7 +210,6 @@ function readSideHidden(): boolean {
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
           <div class="wg-filters">
             @let fo = filterOpts();
-            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterRepo }}</span><bx-combobox data-testid="wg-filter-repo" [ariaLabel]="t().wgFilterRepo" [placeholder]="t().wgFilterRepo" [options]="fo.repo" [value]="filterRepo()" (valueChange)="setFilter('repo', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterLane }}</span><bx-combobox data-testid="wg-filter-lane" [ariaLabel]="t().wgFilterLane" [placeholder]="t().wgFilterLane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterGoal }}</span><bx-combobox data-testid="wg-filter-goal" [ariaLabel]="t().wgFilterGoal" [placeholder]="t().wgFilterGoal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
           </div>
@@ -854,7 +853,6 @@ export class LiveIndexCard implements OnInit {
     after: number;
   } | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
-  protected readonly filterRepo = signal('');
   protected readonly filterLane = signal('');
   /** F-164-T25: the solution's areas from the live index, the picked area (F-164-T36) and the Now lane. */
   protected readonly areasView = signal<LiveIndexAreasView | null>(null);
@@ -942,7 +940,7 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T40: each area's colour token, as the cards' leading edge takes it, for the areas panel's legend. */
   protected readonly areaColours = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? areaTokens(this.rankedIds(), v.graph.nodes) : new Map<string, string>();
+    return v?.state === 'ready' ? areaTokens(v.graph.nodes) : new Map<string, string>();
   });
   /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first, with their project's mark. */
   protected readonly doneSteps = computed(() => {
@@ -977,8 +975,7 @@ export class LiveIndexCard implements OnInit {
     return filterOptions({
       all: this.t().wgAll,
       noGoal: this.t().wgNoGoal,
-      facets: g?.facets ?? { repos: [], lanes: [] },
-      repos: g?.repos ?? [],
+      lanes: g?.facets.lanes ?? [],
       goals: this.goals(),
     });
   });
@@ -1364,9 +1361,8 @@ export class LiveIndexCard implements OnInit {
     }
   }
 
-  protected setFilter(kind: 'repo' | 'lane' | 'target', val: string): void {
-    if (kind === 'repo') this.filterRepo.set(val);
-    else if (kind === 'lane') this.filterLane.set(val);
+  protected setFilter(kind: 'lane' | 'target', val: string): void {
+    if (kind === 'lane') this.filterLane.set(val);
     else this.filterTarget.set(val);
     void this.readGraph();
   }
@@ -1420,7 +1416,6 @@ export class LiveIndexCard implements OnInit {
     this.graphReading.set(true);
     try {
       const params = new URLSearchParams();
-      if (this.filterRepo()) params.set('repo', this.filterRepo());
       if (this.filterLane()) params.set('lane', this.filterLane());
       if (this.filterTarget()) params.set('target', this.filterTarget());
       const qs = params.toString() ? `?${params.toString()}` : '';

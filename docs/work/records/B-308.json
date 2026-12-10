@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-308",
+  "kind": "bug",
+  "title": "Two pairs of projects still look alike: the theme draws --green as --ok, and in Simple --warn as --orange",
+  "priority": "P3",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
