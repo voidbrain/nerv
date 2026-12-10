@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-290",
+  "kind": "bug",
+  "title": "Releasing an unresolved stop compares pids by number only, so a reused pid blocks the release",
+  "priority": "P3",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

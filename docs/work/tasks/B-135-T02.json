@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-135-T02",
+  "parent": "B-135",
+  "title": "Agent check: a slow health check is named as such during an update",
+  "goal": "Owner live check: a slow health check is named as such during an update",
+  "status": "planned",
+  "acceptance": [
+    "At the next update the owner runs (they press Update now; the agent never does), with the Mac busy (for example a full `npm test` in another checkout): the update either goes through, or, if NERV is slower than 2 × 5 s, the refusal reads \"NERV did not answer its health check within 5.0 s (2 attempts, … s in all; the machine may be busy) … Nothing was stopped; try again in a minute.\" and never \"Service or runtime ownership is unknown or belongs elsewhere.\".",
+    "2026-12-10, owner (\"all agents\"): this live check is the agent's (browser automation with screenshots, the CLI and logs on this Mac).",
+    "The agent never presses Update now or runs nerv update itself (a live update stays the owner's): it watches an update the owner starts while the Mac is busy, and records what Health showed"
+  ],
+  "dependsOn": [
+    "B-135-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Owner 2026-12-10: owner live check became agent work. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25,
+    "ownerHours": 0
+  },
+  "category": "evaluation",
+  "prs": []
+}

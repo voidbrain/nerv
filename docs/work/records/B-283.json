@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-283",
+  "kind": "bug",
+  "title": "More queues multiply the measured speed",
+  "priority": "P1",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

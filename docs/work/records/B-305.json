@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-305",
+  "kind": "bug",
+  "title": "29 CodeQL alerts opened on main since 2026-12-05: 28 in tests, one stack-trace exposure at the dashboard server's reply",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}

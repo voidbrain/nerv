@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-204",
+  "kind": "bug",
+  "title": "Windows CI: the root-migration test fails again and a resume test times out, on a PR that touches neither",
+  "priority": "P3",
+  "opened": "2026-12-03",
+  "reviewed": "2026-12-03"
+}

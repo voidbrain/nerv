@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-292",
+  "kind": "bug",
+  "title": "Gap review table: the Fix-in column and the Explain, Accept and Decline buttons break across lines; the buttons are white in Simple Dark Orange; Missing and Evidence carry no weight; evidence is a row of links",
+  "priority": "P3",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-288",
+  "kind": "bug",
+  "title": "On a slow Windows runner the nervous process takes over 30 s on its first database reads, and every later test fails",
+  "priority": "P3",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}
