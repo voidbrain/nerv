@@ -25,8 +25,9 @@ for (const [language, words] of /** @type {const} */ ([
       waitingOn: 'Waiting on',
       owner: 'Your turn',
       available: 'Available',
-      // F-164-T37: a ready card's tooltip adds that it can start now
-      tooltip: 'Available · Can start now',
+      // F-164-T37: a ready card's tooltip adds when it can start. F-170-T23 (owner 2026-12-10, deliberate): from the
+      // forecast, so a ready owner's step reads its session (19:00), or "can start now" with nothing ahead of it.
+      tooltip: /^Available · (Can start now|Starts \w+day.*19:00)$/,
       next: 'Next action',
       day: '5 Dec',
     },
@@ -38,7 +39,7 @@ for (const [language, words] of /** @type {const} */ ([
       waitingOn: 'In attesa di',
       owner: 'Tocca a te',
       available: 'Disponibile',
-      tooltip: 'Disponibile · Può partire ora',
+      tooltip: /^Disponibile · (Può partire ora|Parte \S+dì.*19:00)$/,
       next: 'Prossima azione',
       day: '5 dic',
     },
@@ -110,7 +111,7 @@ for (const [language, words] of /** @type {const} */ ([
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('${card('beta:F-010-T01')}')`, 30000);
         assert.equal(await evaluate(`document.querySelector('${card('beta:F-010-T01')}').title`), line, 'hover title');
-        assert.equal(await evaluate(`document.querySelector('${card('alpha:F-001-T01')}').title`), words.tooltip);
+        assert.match(await evaluate(`document.querySelector('${card('alpha:F-001-T01')}').title`), words.tooltip);
 
         await evaluate(`document.querySelector('${card('beta:F-010-T01')}').click()`);
         await until(`!!document.querySelector('[data-testid="wg-recap-next"]')`, 10000);

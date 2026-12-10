@@ -120,10 +120,15 @@ test(
         );
         // F-164-T77 (owner 2026-12-05, deliberate): "⏱ 4 h · 9 h before it": the clock named for screen readers, then
         // the slack ("can wait 10 h") or "critical path".
-        assert.equal(
+        // B-236 (deliberate): on a line of its own, so no leading separator. F-170-T23 (owner 2026-12-10, deliberate):
+        // the forecast start from the queues and the order first, then the prerequisites' hours.
+        assert.match(
           await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-starts').textContent.trim()`),
-          // B-236 (deliberate): on a line of its own, so no leading separator.
-          '≥6.5 h before it',
+          /^starts \S/,
+        );
+        assert.equal(
+          await evaluate(`${card('gamma-project:F-104-T12')}.querySelector('.wg-prereq').textContent.trim()`),
+          'after ≥6.5 h of prerequisites',
         );
         assert.equal(
           await evaluate(
@@ -155,29 +160,31 @@ test(
           await evaluate(`document.querySelector('[data-testid="wg-starts"]').textContent`),
           /Starts after at least 6\.5 h of unfinished work/,
         );
-        // F-164-T37: the forecast day it can start (F-170's forecast, weekends counted), in the panel and the tooltip.
+        // F-164-T37, F-170-T23: the forecast start (F-170's forecast, weekends counted), date and time in full, in the
+        // panel and the tooltip.
         assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-starts"]').textContent.replace(/\\s+/g, ' ')`),
-          /Forecast start/,
+          /Starts \w+day.*queues in the forecast: \d, a plan until the real queues drive it/,
         );
         assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-starts"] time')?.getAttribute('datetime') ?? ''`),
-          /^\d{4}-\d{2}-\d{2}$/,
+          /^\d{4}-\d{2}-\d{2}T/,
         );
+        assert.match(await evaluate(`${card('gamma-project:F-104-T12')}.getAttribute('title') ?? ''`), /Starts \w+day/);
+        // A Ready step starts now at the head of the queue, or later behind the steps ahead of it (F-170-T23).
         assert.match(
-          await evaluate(`${card('gamma-project:F-104-T12')}.getAttribute('title') ?? ''`),
-          /Forecast start \d/,
+          await evaluate(`${card('coordinator:F-035-T03')}.getAttribute('title') ?? ''`),
+          /Can start now|Starts \w+day/,
         );
-        assert.match(await evaluate(`${card('coordinator:F-035-T03')}.getAttribute('title') ?? ''`), /Can start now/);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the panel open');
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
-        // F-164-T37: a Ready step reads "can start now".
+        // F-164-T37, F-170-T23: a Ready step reads "can start now", or its forecast start behind the steps ahead of it.
         await evaluate(`${card('coordinator:F-035-T03')}.click()`);
         await until(`!!document.querySelector('[data-testid="wg-starts"]')`, 10000);
-        assert.equal(
+        assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-starts"]').textContent.trim()`),
-          'Can start now',
+          /^(Can start now|Starts \w+day)/,
         );
         await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the cards');
