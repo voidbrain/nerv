@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-202",
-  "kind": "bug",
-  "title": "Implemented steps pile up: 48 CI-provable steps older than a week stay open",
-  "priority": "P2",
-  "opened": "2026-12-03",
-  "reviewed": "2026-12-03"
-}

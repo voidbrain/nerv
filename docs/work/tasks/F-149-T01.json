@@ -4,14 +4,15 @@
   "parent": "F-149",
   "title": "Three bricks charts on the live index card",
   "goal": "The card shows the coordinator's figures as charts",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Records per status (donut), open steps per repository by status (stacked bar) and merged PRs per day or week (bar or line), mapped from the coordinator's MCP read tools (coordinator:F-024-T04) in src/ with unit tests",
     "The surface card renders them with the bricks release that has the charts (bricks:F-014-T07); a figure the tools do not serve is recorded as a coordinator request, not computed here",
     "Browser test: the charts and their data tables render in light and dark",
     "Owner 2026-12-02 in chat: option A, \"first move\": NERV adopts the @voidbrain/bricks package with the Angular upgrade (F-130-T18) before the charts are built with real bricks charts; no local copies. PR throughput is requested from the coordinator (its read tools do not serve it); live charts also need the work_graph size fix (PR #910).",
     "2026-12-02: implemented: a Charts tab on the live index card draws records by state (bricks bx-donut-chart) and steps per repository by state (bx-stacked-bar-chart) from the work_graph answer (src/live-index-charts.ts), each with the bricks data table; merged PRs over time shows a plain note until the coordinator serves it. The work graph serves a status only for records without steps, so a record's state is derived from its steps (blocked, available, locked, done when all are). Bricks 0.6.0 has every chart type needed: no bricks request.",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #857, #918, #920 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; the look is F-149-T02, an agent check closed on #1002; the later charts (T03 to T06) have their browser tests in CI, green on main"
   ],
   "dependsOn": [
     "F-147-T01",
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Three mappings and a card layout on top of F-147. Estimated 2026-11-26. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Three mappings and a card layout on top of F-147. Estimated 2026-11-26. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

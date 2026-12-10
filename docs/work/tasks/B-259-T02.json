@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-259-T02",
+  "parent": "B-259",
+  "title": "Verify: B-165 passes under load once B-280 is fixed",
+  "goal": "Verify: B-165 passes under load once B-280 is fixed",
+  "status": "planned",
+  "acceptance": [
+    "After B-280-T01, a full npm test on a loaded Mac and the main CI runs pass test/gauntlet-ledger.test.mjs (B-165); then B-259-T01 closes"
+  ],
+  "dependsOn": [
+    "B-259-T01",
+    "B-280-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T04. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": []
+}

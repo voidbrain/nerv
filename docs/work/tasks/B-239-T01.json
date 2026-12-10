@@ -4,13 +4,14 @@
   "parent": "B-239",
   "title": "The Workshop fits the phone: the Now strip scrolls inside itself",
   "goal": "No page wider than the phone",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-05 by F-164-T39's browser test: at 390 px the page is 569 px wide from the areas panel's Now section",
     "The page fits 390 px with the fixture of test/workshop-area-pick.browser.mjs (three areas, an empty Now lane), axe clean there (today axe cannot tell the side column's text background); the Now strip scrolls inside itself; then that test checks the phone again (F-164-T39)",
     "A failing browser test committed first",
     "2026-12-06, implemented: cause: the areas panel's section (`.areas`) is a grid with an implicit auto column, so its widest child, the phone's Now strip (a column-flow grid of minmax(11rem, 70%) tracks), set the track width and pushed the page to 569 px. The section now has one minmax(0, 1fr) track, so the strip scrolls inside the column. test/workshop-area-pick.browser.mjs now checks the phone (page and strip within 390 px, axe clean) in Italian and English, committed failing first (F-164-T39's phone check)",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1133, #1136 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "resources": [
     "web/src/areas-panel.ts",
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-05",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0
@@ -42,7 +43,16 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1133,
+      "note": "found by the closing sweep"
+    },
+    {
+      "pr": 1136,
+      "note": "found by the closing sweep"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

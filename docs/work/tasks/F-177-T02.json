@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-177-T02",
+  "parent": "F-177",
+  "title": "Owner decision: keep native services, or try a container on the Linux base",
+  "goal": "Owner decision: keep native services, or try a container on the Linux base",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/architecture/2026-12-09-docker-review.md and answers: retain the native services (recommended) or try a container on the Linux base",
+    "A yes to the experiment becomes build steps; the live index part belongs to 🚦 Coordinator"
+  ],
+  "dependsOn": [
+    "F-177-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "prs": [],
+  "ownerLink": "docs/architecture/2026-12-09-docker-review.md"
+}

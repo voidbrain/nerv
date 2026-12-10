@@ -4,10 +4,11 @@
   "parent": "B-283",
   "title": "Forecast: speed per queue, not the total per queue",
   "goal": "Forecast: speed per queue, not the total per queue",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-283-T01: a failing test first; speed per queue is the measured total divided by the queues that actually ran in the window (from the job history), or the forecast says which assumption it uses; Timeline, Calendar and the Summary table show the queues and h/day used.",
-    "2026-12-09, implemented with the owner's answer of 2026-12-09 as relayed by the main session (\"each queue gets the full measured speed\"): no division; forecastBasis (src/forecast.ts) states the queues, the hours a day each, their total and the source (measured over 14 days, all queues together; assumed; set by the owner). The Timeline's settings line and a line under the Calendar show it (\"Queues in parallel: 2 × 18.9 h = 37.8 h a day (measured over the last 14 days: 18.9 h, all queues together; each queue taken at that speed)\"); the Summary table shows it with 𖣂 NERV:F-166-T28. Tests: test/forecast.test.ts \"B-283\" (committed failing first), test/workshop-timeline.browser.mjs (en, it). Assumption to confirm: if the owner meant the measured total divided by the queues that ran, forecastBasis is the one place to change."
+    "2026-12-09, implemented with the owner's answer of 2026-12-09 as relayed by the main session (\"each queue gets the full measured speed\"): no division; forecastBasis (src/forecast.ts) states the queues, the hours a day each, their total and the source (measured over 14 days, all queues together; assumed; set by the owner). The Timeline's settings line and a line under the Calendar show it (\"Queues in parallel: 2 × 18.9 h = 37.8 h a day (measured over the last 14 days: 18.9 h, all queues together; each queue taken at that speed)\"); the Summary table shows it with 𖣂 NERV:F-166-T28. Tests: test/forecast.test.ts \"B-283\" (committed failing first), test/workshop-timeline.browser.mjs (en, it). Assumption to confirm: if the owner meant the measured total divided by the queues that ran, forecastBasis is the one place to change.",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #1359, #1368 (landed in train #1394, green) merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-09",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

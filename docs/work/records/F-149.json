@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-149",
-  "kind": "feature",
-  "title": "Charts on the live index card: records per status, steps per repo, PR throughput",
-  "priority": "P3",
-  "opened": "2026-11-26",
-  "reviewed": "2026-11-26"
-}

@@ -4,12 +4,13 @@
   "parent": "B-179",
   "title": "recordSelected records the whole report and sets the per-case source key after",
   "goal": "gauntlet.mjs ledger records every graded case of a multi-case report of a runner pack",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The B-179 test passes unchanged",
     "A report whose source key differs from NERV's is still refused",
     "The night's cad-3d rest report records its four cases",
-    "2026-12-06, kept implemented (verify sweep): live: needs the night's cad-3d report"
+    "2026-12-06, kept implemented (verify sweep): live: needs the night's cad-3d report",
+    "2026-12-10, closed (𖣂 NERV:F-195-T02): #863 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; the night report check moves to B-179-T03"
   ],
   "resources": [
     "tools/gauntlet.mjs",
@@ -28,7 +29,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Done 2026-11-27: one change in recordSelected. Not a measurement.",
+    "basis": "Done 2026-11-27: one change in recordSelected. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-27",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
@@ -45,5 +46,11 @@
   ],
   "areas": [
     "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 863,
+      "note": "found by the closing sweep"
+    }
   ]
 }

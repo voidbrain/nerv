@@ -4,13 +4,14 @@
   "parent": "B-203",
   "title": "Tree rows are one line: state, ID, short title, hours",
   "goal": "About 20 tree rows fit on the Mac and 12 on the phone",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: a tree row is at most 32 px high at desktop and phone widths",
     "Each row shows a state dot, the ID, the title cut with a tooltip, and the hours; a click or Enter opens the side panel with the details",
     "Owner 2026-12-03: \"elements occupy all the row and the working area is small. i barely can see 4-5\"",
     "Axe clean; Italian and English; STYLE-GUIDE tokens",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, verified (𖣂 NERV:F-195-T02): #976, #982 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; test/work-graph.browser.mjs asserts tree rows at most 32 px at desktop and phone widths; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-03",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

@@ -4,11 +4,12 @@
   "parent": "F-154",
   "title": "Choose roles and cloud models from the CLI and the dashboard picker",
   "goal": "`nerv models set <role> local MODEL | cloud haiku|sonnet|opus` and the settings picker list the same choices; the models report shows route and model per role",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test first on the CLI parsing and the report; picker shows the three cloud models with prices per million tokens (Haiku 5.5 $0.10/$0.50, Sonnet 5.5 $2/$10, Opus 5.5 $4/$20 in/out)",
     "Plain and Eva wording, STYLE-GUIDE tokens, phone width; no backlog IDs in text",
-    "2026-12-06, kept implemented (verify sweep): device: phone width is not covered by a CI browser test"
+    "2026-12-06, kept implemented (verify sweep): device: phone width is not covered by a CI browser test",
+    "2026-12-10, closed (𖣂 NERV:F-195-T05): #916 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; the phone-width check moves to F-154-T06 and the real-model Italian cases to F-154-T07"
   ],
   "dependsOn": [
     "F-154-T02"
@@ -37,8 +38,8 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. No actual: a continuation session cannot tell when the step started.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. No actual: a continuation session cannot tell when the step started. Closed 2026-12-10.",
     "reviewed": "2026-12-02",
     "agentHours": 0,
     "baselineAgentHours": 1,
@@ -46,5 +47,11 @@
   },
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 916,
+      "note": "found by the closing sweep"
+    }
   ]
 }

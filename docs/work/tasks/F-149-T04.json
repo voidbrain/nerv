@@ -4,12 +4,13 @@
   "parent": "F-149",
   "title": "Sunburst in Charts: solution, project, area, record, sized by hours left",
   "goal": "See the proportions of the remaining work",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A sunburst chart (bricks bx-sunburst-chart, bricks:F-020) in the Charts tab: solution → project → area → record, sized by hours left, from the live index; zoom into a branch; the table alternative is reachable",
     "Owner 2026-12-03 (\"ok\")",
     "Tests committed failing first; axe clean in dark and light",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #976 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; the look is F-149-T02, an agent check closed on #1002; the later charts (T03 to T06) have their browser tests in CI, green on main"
   ],
   "dependsOn": [
     "bricks:F-020-T01"
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-03",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
