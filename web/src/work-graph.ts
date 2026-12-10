@@ -88,7 +88,8 @@ import {
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
 import { stepCategoryWords } from '../../src/live-index-charts.ts';
-import { STEP_CATEGORIES } from '../../src/live-index.ts';
+import { OWNER_CATEGORIES, STEP_CATEGORIES, type StepCategory } from '../../src/live-index.ts';
+import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import {
   BxDraftBar,
   BxDisclosure,
@@ -178,6 +179,17 @@ function readWindowStart(): number {
 }
 
 const VERIFY_KEY = 'nerv.workshop.hideVerify';
+/** F-164-T60: the categories hidden from the graph, remembered on this device. */
+const CATEGORIES_KEY = 'nerv.workshop.hideCategories';
+function readCategories(): StepCategory[] {
+  try {
+    return readHiddenCategories(localStorage.getItem(CATEGORIES_KEY));
+  } catch {
+    return [];
+  }
+}
+/** F-164-T60: Hide owner steps hides these (decisions and procedures, purchases, hardware). */
+const OWNER_STEP_CATEGORIES = STEP_CATEGORIES.filter((c) => OWNER_CATEGORIES.has(c));
 function readHideVerify(): boolean {
   try {
     return localStorage.getItem(VERIFY_KEY) === 'true';
@@ -267,6 +279,28 @@ function readLines(): { dependency: boolean; flow: boolean } {
             [on]="hideVerify()"
             (pressed)="toggleHideVerify()"
           />
+        </span>
+        <span class="wg-group" role="group" [attr.aria-label]="t().wgCategories">
+          <bx-icon-button
+            kind="switch"
+            size="sm"
+            data-testid="wg-hide-owner"
+            icon="owner-check"
+            [label]="t().wgHideOwner"
+            [on]="ownerHidden()"
+            (pressed)="toggleOwnerSteps()"
+          />
+          @for (c of catPresent(); track c) {
+            <bx-icon-button
+              kind="toggle"
+              size="sm"
+              [attr.data-testid]="'wg-cat-hide-' + c"
+              [icon]="c"
+              [label]="t().wgHideCategory + ': ' + catWords()[c]"
+              [on]="hiddenCats().includes(c)"
+              (pressed)="toggleCategory(c)"
+            />
+          }
         </span>
         <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
           @for (k of highlightModes; track k) {
@@ -3092,7 +3126,9 @@ export class WorkGraphView {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     const nodes = (
       this.areas().length || this.found() ? this.graph().nodes.filter((n) => !this.hidden(n)) : this.graph().nodes
-    ).filter((n) => !this.hideVerify() || !toVerify(n));
+    )
+      .filter((n) => !this.hideVerify() || !toVerify(n))
+      .filter((n) => !n.category || !this.hiddenCats().includes(n.category));
     return [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
@@ -3208,12 +3244,11 @@ export class WorkGraphView {
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
     const nodes = this.shown().visible;
-    if (c.kind === 'list')
-      return layoutList(nodes, this.graph().edges, this.order(), Math.max(280, this.wrapWidth() - 12));
+    if (c.kind === 'list') return layoutList(nodes, this.edges(), this.order(), Math.max(280, this.wrapWidth() - 12));
     if (c.kind === 'matrix')
       return layoutMatrix(
         nodes,
-        this.graph().edges,
+        this.edges(),
         this.order(),
         c.rows,
         c.cols,
@@ -3230,7 +3265,7 @@ export class WorkGraphView {
         this.treemapPath(),
         c.size,
       );
-    return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
+    return layoutSituationTree(nodes, this.edges(), this.order(), this.narrow() ? 1 : this.columns());
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
   protected readonly lines = signal(readLines());
@@ -3272,6 +3307,41 @@ export class WorkGraphView {
     if (r.ownerHours) parts.push(t.wgRecapOwner.replace('{h}', '' + r.ownerHours));
     if (r.ownerChecks) parts.push(t.wgRecapChecks.replace('{n}', '' + r.ownerChecks));
     return parts.join(' · ');
+  }
+  /** F-164-T60: the categories hidden from the graph (toggle chips, any number; none on shows every category). */
+  protected readonly hiddenCats = signal(readCategories());
+  /** The categories of the graph's steps, in the set's order: one chip each. */
+  protected readonly catPresent = computed(() => {
+    const on = new Set(this.graph().nodes.map((n) => n.category));
+    return STEP_CATEGORIES.filter((c) => on.has(c));
+  });
+  protected readonly ownerHidden = computed(() => OWNER_STEP_CATEGORIES.every((c) => this.hiddenCats().includes(c)));
+  /** The lines between shown steps; a line through steps a category hides joins their neighbours, dashed. */
+  private readonly edges = computed(() => {
+    const cats = this.hiddenCats();
+    const hidden = new Set(
+      this.graph()
+        .nodes.filter((n) => n.category && cats.includes(n.category))
+        .map((n) => n.id),
+    );
+    return bridgeHidden(this.graph().edges, hidden);
+  });
+  protected toggleCategory(c: StepCategory): void {
+    this.saveCategories(
+      this.hiddenCats().includes(c) ? this.hiddenCats().filter((x) => x !== c) : [...this.hiddenCats(), c],
+    );
+  }
+  protected toggleOwnerSteps(): void {
+    const rest = this.hiddenCats().filter((c) => !OWNER_CATEGORIES.has(c));
+    this.saveCategories(this.ownerHidden() ? rest : [...rest, ...OWNER_STEP_CATEGORIES]);
+  }
+  private saveCategories(cats: StepCategory[]): void {
+    this.hiddenCats.set(cats);
+    try {
+      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(cats));
+    } catch {
+      // storage unavailable: the chips still work for this visit
+    }
   }
   protected toggleHideVerify(): void {
     this.hideVerify.update((v) => !v);
@@ -3565,7 +3635,7 @@ export class WorkGraphView {
                   ? colour.flow
                   : colour.plain;
         ctx.lineWidth = role === 'needs' || role === 'waits' || role === 'same' || e.critical ? 3 : 1.5;
-        ctx.setLineDash(role === 'waits' ? [2, 4] : e.kind === 'flow' ? [6, 4] : []);
+        ctx.setLineDash(role === 'waits' ? [2, 4] : e.kind === 'flow' ? [6, 4] : e.bridged ? [3, 3] : []);
         ctx.stroke(new Path2D(e.path));
         ctx.setLineDash([]);
         const { x, y, dx, dy } = e.tip;

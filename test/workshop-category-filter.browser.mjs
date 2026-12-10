@@ -108,6 +108,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${owner}.click()`);
           await until(`${cards}.length === 3`, 10000);
           assert.equal(await evaluate(`${owner}.getAttribute('aria-checked')`), 'false');
+          // The phone check on the Graph (the List's row states are measured in workshop-list-layout.browser.mjs).
+          await evaluate(`${q('[data-testid="wg-view-graph"] button')}.click()`);
           await page('Emulation.setDeviceMetricsOverride', {
             width: 390,
             height: 844,

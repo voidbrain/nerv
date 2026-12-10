@@ -22,6 +22,8 @@ export interface PlacedEdge {
   /** The arrow tip at the second card and the unit direction it points in. */
   tip: { x: number; y: number; dx: number; dy: number };
   critical: boolean;
+  /** F-164-T60: a dependency through hidden steps, drawn dashed. */
+  bridged?: boolean;
 }
 
 /** F-164-T29: a heading on the stage: a matrix row or column, or a treemap project, area or record. */
@@ -195,6 +197,7 @@ export function layoutList(
         path: `M ${x} ${y1} L ${x} ${y2}`,
         tip: { x, y: y2, dx: 0, dy: down ? 1 : -1 },
         critical,
+        ...(e.bridged && { bridged: true }),
       };
     }
     const y1 = portY(ia, e);
@@ -210,6 +213,7 @@ export function layoutList(
         `L ${x} ${y2 - s * TURN} Q ${x} ${y2} ${x - TURN} ${y2} L ${right} ${y2}`,
       tip: { x: right, y: y2, dx: -1, dy: 0 },
       critical,
+      ...(e.bridged && { bridged: true }),
     };
   });
   return {
@@ -234,7 +238,7 @@ function queued(nodes: readonly WorkGraphNode[], order: readonly string[]): Work
 function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: readonly WorkGraphNode[]): PlacedEdge[] {
   const byId = new Map(placed.map((p) => [p.node.id, p]));
   const out: PlacedEdge[] = [];
-  const join = (kind: PlacedEdge['kind'], from: string, to: string) => {
+  const join = (kind: PlacedEdge['kind'], from: string, to: string, bridged?: boolean) => {
     const a = byId.get(from)!;
     const b = byId.get(to)!;
     out.push({
@@ -243,9 +247,10 @@ function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: rea
       to,
       ...route(a, b),
       critical: kind === 'dependency' && a.node.onCriticalPath && b.node.onCriticalPath,
+      ...(bridged && { bridged: true }),
     });
   };
-  for (const e of edges) if (byId.has(e.from) && byId.has(e.to)) join('dependency', e.from, e.to);
+  for (const e of edges) if (byId.has(e.from) && byId.has(e.to)) join('dependency', e.from, e.to, e.bridged);
   // F-164-T06: a step folded into a recap has no card, so the flow goes from card to card.
   const shown = queue.filter((n) => byId.has(n.id));
   for (let i = 1; i < shown.length; i++) join('flow', shown[i - 1]!.id, shown[i]!.id);
