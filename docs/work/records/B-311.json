@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-311",
+  "kind": "bug",
+  "title": "A job that pushed its branch but could not open the PR leaves the branch on the remote",
+  "priority": "P3",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
