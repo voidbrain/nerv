@@ -79,6 +79,7 @@ import {
   depStatus,
   projectTokens,
   type DepStatus,
+  refLabel,
   repoMark,
   slackOf,
   startsAfter,
@@ -434,6 +435,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 </button>
                 @if (turnSessions().get(n.id); as s) {
                   <span class="wg-turn-sess bx-cluster bx-gap-2" data-testid="wg-turn-session">
+                    @if (s.missed; as m) {
+                      <span class="wg-turn-missed" data-testid="wg-turn-missed"
+                        ><span aria-hidden="true">⚠</span> {{ t().wgTurnMissed }}
+                        <time aria-hidden="true" [attr.datetime]="m" [title]="day(m).full">{{ day(m).short }}</time
+                        ><span class="bx-sr-only">{{ day(m).full }}</span></span
+                      >
+                    }
                     <span>{{ s.kept ? t().wgTurnSession : t().wgTurnUnscheduled + ' · ' + t().wgTurnProposed }}</span>
                     <time
                       aria-hidden="true"
@@ -533,7 +541,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         <!-- every step the filters leave: the 10-step window pages the list views only -->
         <nerv-timeline [nodes]="filtered()" [allNodes]="graph().nodes" [goal]="graph().goal" />
       } @else if (mode() === 'river') {
-        <nerv-river [nodes]="graph().nodes" (stepOpen)="openKeepingFocus($event)" />
+        <nerv-river [nodes]="graph().nodes" [repos]="graph().repos" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'backlog') {
         <nerv-backlog [graph]="graph()" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'tree') {
@@ -1577,6 +1585,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-turn-sess {
       font-size: 12px;
       color: var(--muted);
+    }
+    /* A kept session that passed with the step open: an icon and the word, not colour alone. */
+    .wg-turn-missed {
+      color: var(--warn);
+      font-weight: 600;
     }
     .wg-turn-cards .wg-list-row {
       flex: 1;
@@ -3198,8 +3211,8 @@ export class WorkGraphView {
   });
   protected readonly zoom = signal(1);
   protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100) + '%');
-  /** Each area of the solution in its own colour, from the theme's tokens, in the order the areas first appear. */
-  private readonly areaColours = computed(() => areaTokens(this.order(), this.graph().nodes));
+  /** B-213: each area ID in its own colour, by its first place in the solution area order. */
+  private readonly areaColours = computed(() => areaTokens(this.graph().nodes));
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
   /** F-164-T46: the open step's branches, what it needs above and what waits on it below. */
   protected readonly branches = computed(() => {
@@ -3893,10 +3906,7 @@ export class WorkGraphView {
   }
   /** A step named in the panel as its project's icon and name and its ID (🚦 Alpha:F-001-T01), never the slug. */
   protected refLabel(id: string): string {
-    const at = id.indexOf(':');
-    if (at < 0) return id;
-    const repo = repoMark(this.graph().repos, id.slice(0, at));
-    return `${repo.mark === repo.name ? '' : repo.mark + ' '}${repo.name}:${id.slice(at + 1)}`;
+    return refLabel(this.graph().repos, id);
   }
 
   protected readonly copiedId = signal<string | null>(null);
