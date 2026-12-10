@@ -33,7 +33,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1425,
+      "note": "split from T01"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
