@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-300-T01",
+  "parent": "B-300",
+  "title": "Read each dashboard page once at load, and on a change only the pages that changed",
+  "goal": "Read each dashboard page once at load, and on a change only the pages that changed",
+  "status": "planned",
+  "acceptance": [
+    "B-300-T01: failing tests first: a page load reads each page once (the stream's first refresh after a read already in flight or just done does not read again); a change reads only the pages whose part changed (the stream names what changed, or a revision per page); the safety read and the fallback poll are unchanged"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1413,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
