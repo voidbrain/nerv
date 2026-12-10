@@ -4,9 +4,10 @@
   "parent": "F-196",
   "title": "A late probe or one failing route never blocks proposals while the index is up",
   "goal": "A late probe or one failing route never blocks proposals while the index is up",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Failing tests first (fake clock): a status probe that went out while the index was down and answers after a successful read does not mark it down again; one route failing on its own (a broken graph tool) does not 409 every proposal; review of #1419, 2026-12-10"
+    "Failing tests first (fake clock): a status probe that went out while the index was down and answers after a successful read does not mark it down again; one route failing on its own (a broken graph tool) does not 409 every proposal; review of #1419, 2026-12-10",
+    "2026-12-10 (Queue C batch 2, #1467): implemented, tests first in test/live-index-cache.test.ts. A probe answer older than a read that reached the index is ignored; a route that fails on its own is confirmed with the status probe before the index counts as down (offline, or no probe, still marks it down at once); a join test shows a broken graph tool lets a proposal through"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1419,
       "note": "recorded (review follow-up)"
+    },
+    {
+      "pr": 1467,
+      "note": "batch 2"
     }
   ],
   "areas": [
