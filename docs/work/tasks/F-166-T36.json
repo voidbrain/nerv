@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "parent": "F-166",
+  "dependsOn": [
+    "F-166-T35"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-166.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "backlog-integration"
+  ],
+  "id": "F-166-T36",
+  "title": "Do the owner's F-166-T35 choice on a whole result's Accept and Decline",
+  "goal": "One way to decide a review result",
+  "status": "planned",
+  "acceptance": [
+    "As F-166-T35 answers: what goes is removed with its state, helpers and tests (review-marks, the dialog's mark actions, the hybrid count in resultsToCheck); what moves is tested where it lands",
+    "Italian and English; axe; tests committed failing first"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5
+  },
+  "category": "code"
+}

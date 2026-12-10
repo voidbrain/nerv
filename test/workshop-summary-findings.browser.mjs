@@ -53,7 +53,7 @@ for (const [language, words] of /** @type {const} */ ([
       count: (/** @type {number} */ n) => `To check: ${n}`,
       left: (/** @type {number} */ n) => `${n} to check`,
       none: 'No evidence named',
-      done: '✓',
+      done: '✓ All decided',
     },
   ],
   [
@@ -70,7 +70,7 @@ for (const [language, words] of /** @type {const} */ ([
       count: (/** @type {number} */ n) => `Da controllare: ${n}`,
       left: (/** @type {number} */ n) => `${n} da controllare`,
       none: 'Nessuna prova indicata',
-      done: '✓',
+      done: '✓ Tutto deciso',
     },
   ],
 ])) {
@@ -252,7 +252,8 @@ for (const [language, words] of /** @type {const} */ ([
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with decisions made');
 
         // Send: the decline kept at once, the accepted finding one record request behind one approval card
-        await evaluate(`${send}.click()`);
+        // Bricks' bx-button: the native button inside it
+        await evaluate(`(${send}.querySelector('button') ?? ${send}).click()`);
         await until(`${words.waiting}.test(${finding('A3')}.textContent)`, 10000);
         assert.match(await evaluate(`${finding('A4')}.textContent`), new RegExp(`${words.declined}: not ours`));
         const args = {

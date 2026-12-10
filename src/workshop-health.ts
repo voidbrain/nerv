@@ -27,7 +27,41 @@ export interface ReviewRun {
   result: string | null;
   skills: string[] | null;
   openFindings: number | null;
+  /** F-166-T18: the run's findings as items (coordinator:F-033-T33); null when it names none, absent when not served. */
+  findings?: Finding[] | null;
 }
+
+/**
+ * F-166-T18: one finding of a review run (🦺 Harness F-134-T01: a stable id, its text, its evidence a repository path, a
+ * URL or null). NERV's server adds its key and the owner's decision (src/finding-decisions.ts).
+ */
+export interface Finding {
+  id: string;
+  text: string;
+  evidence: string | null;
+  key?: string;
+  decision?: 'accepted' | 'declined';
+  reason?: string;
+  pr?: string;
+}
+
+const readFindings = (v: unknown): Finding[] | null => {
+  if (v === null) return null;
+  const bad = () => new Error('the index sent a malformed finding');
+  if (!Array.isArray(v)) throw bad();
+  const list = v.map((f: unknown): Finding => {
+    const x = f as Record<string, unknown> | null;
+    if (!x || typeof x.id !== 'string' || !x.id || x.id.length > 80) throw bad();
+    if (typeof x.text !== 'string' || !x.text.trim() || x.text.length > 2000) throw bad();
+    if (x.evidence !== null && (typeof x.evidence !== 'string' || x.evidence.length > 300)) throw bad();
+    return { id: x.id, text: x.text, evidence: x.evidence };
+  });
+  if (new Set(list.map((f) => f.id)).size !== list.length) throw bad();
+  return list;
+};
+
+/** F-166-T18: the findings of a review's latest run, when the index lists them. */
+export const latestFindings = (review: Review): Finding[] | null => review.runs?.at(-1)?.findings ?? null;
 
 const readRun = (v: unknown): ReviewRun => {
   const x = v as Record<string, unknown> | null;
@@ -41,7 +75,13 @@ const readRun = (v: unknown): ReviewRun => {
     throw bad();
   const open = x.openFindings ?? null;
   if (open !== null && (typeof open !== 'number' || !Number.isSafeInteger(open) || open < 0)) throw bad();
-  return { date: x.date, result, skills: skills === null ? null : [...skills], openFindings: open };
+  return {
+    date: x.date,
+    result,
+    skills: skills === null ? null : [...skills],
+    openFindings: open,
+    ...('findings' in x ? { findings: readFindings(x.findings) } : {}),
+  };
 };
 
 const STATES = ['fine', 'due', 'overdue', 'never run', 'unknown'] as const;

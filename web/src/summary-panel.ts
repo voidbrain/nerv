@@ -2,6 +2,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import {
   BxDialog,
   BxDonutChart,
+  BxDraftBar,
   BxInput,
   BxSelect,
   BxStackedBarChart,
@@ -42,6 +43,8 @@ import {
   type SummaryRow,
   type LiveIndexHealthView,
   type Review,
+  latestFindings,
+  type Finding,
 } from '../../src/workshop-health.ts';
 import {
   adoptionEffect,
@@ -74,7 +77,7 @@ export const underDialog = (html: string): string =>
 
 @Component({
   selector: 'nerv-summary-panel',
-  imports: [BxDataTable, BxDialog, BxInput, BxSelect, BxDonutChart, BxStackedBarChart, BxSunburstChart],
+  imports: [BxDataTable, BxDialog, BxDraftBar, BxInput, BxSelect, BxDonutChart, BxStackedBarChart, BxSunburstChart],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       @if (chain(); as c) {
@@ -367,7 +370,12 @@ export const underDialog = (html: string): string =>
                       </button>
                     }
                   }
-                  @if (v.result && v.last) {
+                  @if (findingsOf(v); as list) {
+                    <!-- F-166-T18: what is left to decide of this run's findings; ✓ when every one is decided. -->
+                    <span class="mark" data-testid="li-summary-mark" [class.flag]="!!undecided(list)">{{
+                      undecided(list) ? t().smFindingsLeft.replace('{n}', '' + undecided(list)) : t().smAllDecided
+                    }}</span>
+                  } @else if (v.result && v.last) {
                     <span class="mark" data-testid="li-summary-mark" [class.flag]="!markOf(r.repo, v)">{{
                       markText(r.repo, v)
                     }}</span>
@@ -386,9 +394,107 @@ export const underDialog = (html: string): string =>
                       {{ t().smOpenResult }}
                     </button>
                   }
+                  @if (findingsOf(v); as list) {
+                    @if (list.length) {
+                      <ul class="findings" [attr.aria-label]="t().smFindings + ' · ' + kindName(v.kind)">
+                        @for (f of list; track f.id) {
+                          <li data-testid="li-summary-finding" [attr.data-finding]="f.id">
+                            <span class="finding-text">{{ f.text }}</span>
+                            @if (f.decision === 'accepted') {
+                              <span class="decided">
+                                {{ t().smAccepted }}
+                                @if (f.pr) {
+                                  <a [href]="f.pr" target="_blank" rel="noopener">{{ prLabel(f.pr) }}</a>
+                                }
+                              </span>
+                            } @else if (declinedReason(f); as said) {
+                              <span class="decided">{{ said }}</span>
+                            } @else if (f.key && sentNow().has(f.key)) {
+                              <span class="decided" role="status">{{ t().smSentWaiting }}</span>
+                            } @else if (f.key) {
+                              <span class="finding-actions" role="group" [attr.aria-label]="f.text">
+                                <button
+                                  type="button"
+                                  class="open"
+                                  [attr.aria-pressed]="draftOf(f.key)?.decision === 'accepted'"
+                                  (click)="choose(r.repo, v.kind, f, 'accepted')"
+                                >
+                                  {{ t().smAccept }}
+                                </button>
+                                <button
+                                  type="button"
+                                  class="open"
+                                  [attr.aria-pressed]="draftOf(f.key)?.decision === 'declined'"
+                                  (click)="choose(r.repo, v.kind, f, 'declined')"
+                                >
+                                  {{ t().smDecline }}
+                                </button>
+                                <button
+                                  type="button"
+                                  class="open"
+                                  [attr.aria-expanded]="inspecting() === f.key"
+                                  (click)="inspecting.set(inspecting() === f.key ? '' : f.key)"
+                                >
+                                  {{ t().smInspect }}
+                                </button>
+                              </span>
+                              @if (draftOf(f.key)?.decision === 'declined') {
+                                <bx-input
+                                  class="finding-reason"
+                                  data-testid="li-summary-finding-reason"
+                                  [ariaLabel]="t().smGapReason"
+                                  [placeholder]="t().smGapReason"
+                                  [value]="draftOf(f.key)?.reason ?? ''"
+                                  (valueChange)="setReason(f.key, $event)"
+                                />
+                              }
+                              @if (inspecting() === f.key) {
+                                <!-- Inspect only reads the evidence: a link opens outside, a document in the dialog. -->
+                                <span class="evidence" data-testid="li-summary-evidence">
+                                  {{ t().smEvidence }}:
+                                  @switch (evidenceKind(f.evidence)) {
+                                    @case ('url') {
+                                      <a [href]="f.evidence" target="_blank" rel="noopener">{{ f.evidence }}</a>
+                                    }
+                                    @case ('doc') {
+                                      <span>{{ f.evidence }}</span>
+                                      <button type="button" class="open" (click)="openResult(r.repo, f.evidence!, null, $event)">
+                                        {{ t().smOpenEvidence }}
+                                      </button>
+                                    }
+                                    @case ('path') {
+                                      <span>{{ f.evidence }}</span>
+                                    }
+                                    @default {
+                                      <span>{{ t().smNoEvidence }}</span>
+                                    }
+                                  }
+                                </span>
+                              }
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  }
                 </li>
               }
             </ul>
+            <!-- F-166-T18: one Send for every decision made in this panel: one PR, one approval card. -->
+            <bx-draft-bar
+              [compact]="true"
+              [hasDraft]="draftCount(r.repo) > 0"
+              [busy]="sending().has(r.repo)"
+              [state]="sendState().get(r.repo)?.state ?? 'idle'"
+              [commitLabel]="sendLabel(r.repo)"
+              [dropLabel]="t().smClearDecisions"
+              [savingText]="t().liNewRecordSending"
+              [waitingText]="t().liNewRecordWaiting"
+              [errorText]="sendState().get(r.repo)?.text ?? ''"
+              commitTestId="li-summary-send-decisions"
+              (commit)="sendDecisions(r.repo)"
+              (dropDraft)="clearDrafts(r.repo)"
+            />
           } @else {
             <p class="meta">{{ t().smNoReviews }}</p>
           }
@@ -763,6 +869,50 @@ export const underDialog = (html: string): string =>
       color: var(--text);
       min-width: 7em;
     }
+    /* F-166-T18: a run's findings under its review, each with its decision or its buttons. */
+    .findings {
+      flex-basis: 100%;
+      list-style: none;
+      margin: 2px 0 4px;
+      padding: 0 0 0 12px;
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .findings li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 8px;
+      min-width: 0;
+    }
+    .finding-text {
+      color: var(--text);
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .finding-actions {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .finding-actions .open[aria-pressed='true'] {
+      color: var(--brand-fg);
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .decided,
+    .evidence {
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .evidence {
+      flex-basis: 100%;
+    }
+    .finding-reason {
+      flex: 1 1 12em;
+      min-width: 0;
+    }
     /* What the review looks for, on its own line under the name. */
     .help {
       flex-basis: 100%;
@@ -1124,7 +1274,7 @@ export class SummaryPanel {
   protected readonly markState = signal('');
   protected readonly toCheck = computed(() => {
     const v = this.view();
-    return v?.state === 'ready' ? resultsToCheck(v.projects, this.marks()) : 0;
+    return v?.state === 'ready' ? resultsToCheck(v.projects, this.marks(), new Set(this.declinedNow().keys())) : 0;
   });
 
   constructor() {
@@ -1202,6 +1352,125 @@ export class SummaryPanel {
       await this.readMarks();
     } catch (e) {
       this.markState.set(`${this.t().liFailed} ${e instanceof Error ? e.message : ''}`);
+    }
+  }
+
+  /**
+   * F-166-T18: the decisions made in the open panels and not sent yet, by finding key; the declines and the accepted
+   * findings sent since the view was read; Send's state per project.
+   */
+  private readonly findingDrafts = signal<
+    ReadonlyMap<
+      string,
+      { repo: string; review: string; finding: Finding; decision: 'accepted' | 'declined'; reason: string }
+    >
+  >(new Map());
+  protected readonly declinedNow = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly sentNow = signal<ReadonlySet<string>>(new Set());
+  protected readonly inspecting = signal('');
+  protected readonly sending = signal<ReadonlySet<string>>(new Set());
+  protected readonly sendState = signal<ReadonlyMap<string, { state: 'waiting' | 'error' | 'idle'; text: string }>>(
+    new Map(),
+  );
+
+  protected findingsOf(review: Review): Finding[] | null {
+    return latestFindings(review);
+  }
+  protected undecided(list: readonly Finding[]): number {
+    return list.filter((f) => !f.decision && !(f.key && this.declinedNow().has(f.key))).length;
+  }
+  /** "Declined: reason" for a finding declined before or just now; null otherwise. */
+  protected declinedReason(f: Finding): string | null {
+    const now = f.key ? this.declinedNow().get(f.key) : undefined;
+    if (f.decision !== 'declined' && now === undefined) return null;
+    const reason = f.decision === 'declined' ? f.reason : now;
+    return reason ? `${this.t().smDeclined}: ${reason}` : this.t().smDeclined;
+  }
+  protected draftOf(key: string) {
+    return this.findingDrafts().get(key);
+  }
+  /** Accept or Decline; pressing the chosen one again takes the choice back. */
+  protected choose(repo: string, review: string, finding: Finding, decision: 'accepted' | 'declined'): void {
+    const key = finding.key!;
+    this.findingDrafts.update((m) => {
+      const next = new Map(m);
+      if (m.get(key)?.decision === decision) next.delete(key);
+      else next.set(key, { repo, review, finding, decision, reason: '' });
+      return next;
+    });
+    this.sendState.update((m) => new Map(m).set(repo, { state: 'idle', text: '' }));
+  }
+  protected setReason(key: string, reason: string): void {
+    const d = this.findingDrafts().get(key);
+    if (d) this.findingDrafts.update((m) => new Map(m).set(key, { ...d, reason }));
+  }
+  protected draftCount(repo: string): number {
+    return [...this.findingDrafts().values()].filter((d) => d.repo === repo).length;
+  }
+  protected sendLabel(repo: string): string {
+    const n = this.draftCount(repo);
+    return n === 1 ? this.t().smSendDecision : this.t().smSendDecisions.replace('{n}', String(n));
+  }
+  protected clearDrafts(repo: string): void {
+    this.findingDrafts.update((m) => new Map([...m].filter(([, d]) => d.repo !== repo)));
+  }
+  /** A URL opens outside, a Markdown document of the project in the dialog, any other path is only named. */
+  protected evidenceKind(evidence: string | null): 'url' | 'doc' | 'path' | 'none' {
+    if (!evidence) return 'none';
+    if (/^https:\/\//.test(evidence)) return 'url';
+    return /^docs\/[A-Za-z0-9._/-]+\.md$/.test(evidence) && !evidence.split('/').includes('..') ? 'doc' : 'path';
+  }
+
+  /**
+   * Send: the declines are kept at once; the accepted findings become one PR in the project, a record and first step
+   * each, behind one approval card that lists the declines too (workshop-v2 §7, owner answer 14).
+   */
+  protected async sendDecisions(repo: string): Promise<void> {
+    const t = this.t();
+    const drafts = [...this.findingDrafts().values()].filter((d) => d.repo === repo);
+    const item = (d: (typeof drafts)[number]) => ({ key: d.finding.key!, review: d.review, text: d.finding.text });
+    const accepted = drafts
+      .filter((d) => d.decision === 'accepted')
+      .map((d) => ({ ...item(d), evidence: d.finding.evidence }));
+    const declined = drafts
+      .filter((d) => d.decision === 'declined')
+      .map((d) => ({ ...item(d), reason: d.reason.trim() }));
+    const say = (state: 'waiting' | 'error' | 'idle', text = '') =>
+      this.sendState.update((m) => new Map(m).set(repo, { state, text }));
+    this.sending.update((s) => new Set(s).add(repo));
+    try {
+      if (declined.length) {
+        await this.session.request('live-index/finding-decisions', {
+          method: 'PUT',
+          body: JSON.stringify({ declines: declined.map((d) => ({ key: d.key, reason: d.reason })) }),
+        });
+        this.declinedNow.update((m) => new Map([...m, ...declined.map((d) => [d.key, d.reason] as const)]));
+      }
+      this.clearDrafts(repo);
+      if (!accepted.length) return say('idle');
+      const request = { repo, findings: { accepted, declined } };
+      const proposal = (await this.session.request('live-index/records/propose', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      })) as { ok: true; title: string } | { ok: false; message: string };
+      if (!proposal.ok) return say('error', `${t.liNewRecordFailed} ${proposal.message}`);
+      const act = (await this.session.request('actions', {
+        method: 'POST',
+        body: JSON.stringify({
+          request: proposal.title,
+          tool: 'solution.new_record_pr',
+          args: request,
+          stage: 'production',
+        }),
+      })) as { outcome: string; reason?: string };
+      if (act.outcome !== 'approval' && act.outcome !== 'grant')
+        return say('error', `${t.liNewRecordFailed} ${act.reason ?? ''}`);
+      this.sentNow.update((s) => new Set([...s, ...accepted.map((f) => f.key)]));
+      say('waiting');
+    } catch (e) {
+      say('error', `${t.liNewRecordFailed} ${e instanceof Error ? e.message : ''}`);
+    } finally {
+      this.sending.update((s) => new Set([...s].filter((r) => r !== repo)));
     }
   }
 

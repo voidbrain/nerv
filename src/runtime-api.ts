@@ -207,6 +207,8 @@ export interface StoreApi {
   stepNotes?(): import('./step-notes.ts').StepNoteStore;
   reviewMarks?(): import('./review-marks.ts').ReviewMarkStore;
   gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
+  /** F-166-T18: the owner's decisions on review findings. */
+  findingDecisions?(): import('./finding-decisions.ts').FindingDecisionStore;
   /** F-170-T04: the forecast's saved baselines. */
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */

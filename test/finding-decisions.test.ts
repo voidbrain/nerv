@@ -17,6 +17,7 @@ import {
   parseFindingDeclines,
 } from '../src/finding-decisions.ts';
 import { draftRecord, parseNewRecordRequest } from '../src/new-record.ts';
+import { proposeNewRecordFromOrigin } from '../src/solution-order-job.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from '../src/workshop-health.ts';
 import { resultsToCheck } from '../src/review-marks.ts';
 import { makeServer } from '../src/server.ts';
@@ -232,6 +233,9 @@ describe('F-166-T18 the join: findings -> Decline, Accept -> one Orange card -> 
     let served = answer('list');
     Object.assign(store, {
       liveIndexHealth: async () => ({ state: 'ready', ...readHealthAnswer(served) }),
+      // as Runtime.proposeNewRecord does, on the solution checkout
+      proposeNewRecord: async (input: unknown) =>
+        proposeNewRecordFromOrigin({ checkout: fake.coordinator.dir, ...parseNewRecordRequest(input) }),
       act: (action: OwnerAction) => {
         const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
         return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
