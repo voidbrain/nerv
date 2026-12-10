@@ -2,12 +2,13 @@
   "version": 1,
   "id": "B-130-T02",
   "parent": "B-130",
-  "title": "Owner live check: an unused Misato's Apt keeps its normal look on the live dashboard",
+  "title": "Agent check: an unused Misato's Apt keeps its normal look on the live dashboard",
   "goal": "Owner live check: an unused Misato's Apt keeps its normal look on the live dashboard",
   "status": "planned",
   "acceptance": [
     "After the update reaches the service, on the Mac run `nerv open dashboard` and select a finished sortie the MAGI granted without asking you (S-6AD9 or a new one): Misato's Apt looks like MAGI, Sync, Plug and EVA when unvisited (no dashed border, no \"· skipped\"), and the line from Sync goes straight to the plug.",
-    "2026-12-10 (F-190-T01): the owner check this record's cue named, kept the owner's as main's closing sweep (F-195-T01) keeps the same live looks (owner 2026-12-10, \"Hold for both\": take main's form for the owner -T02 steps)"
+    "2026-12-10 (F-190-T01): the owner check this record's cue named, kept the owner's as main's closing sweep (F-195-T01) keeps the same live looks (owner 2026-12-10, \"Hold for both\": take main's form for the owner -T02 steps)",
+    "2026-12-10, owner (\"all agents\"): this live check is the agent's (browser automation with screenshots, the CLI and logs on this Mac)."
   ],
   "dependsOn": [
     "B-130-T01"
@@ -27,14 +28,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-10, as the closing sweep F-195-T01 estimates a live look. Not a measurement.",
+    "estimate": "0.25 h agent",
+    "basis": "Owner 2026-12-10: owner live check became agent work. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "agentHours": 0.25,
+    "ownerHours": 0
   },
   "category": "owner-check",
-  "prs": [],
-  "ownerLink": "docs/work/records/B-130.md"
+  "prs": []
 }

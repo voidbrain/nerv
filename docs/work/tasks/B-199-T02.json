@@ -2,11 +2,11 @@
   "version": 1,
   "id": "B-199-T02",
   "parent": "B-199",
-  "title": "Agent check: a coding job finds codex from the service",
+  "title": "Agent: start a codex coding job from the service on NERV-01",
   "goal": "codex output in the Coding jobs card",
   "status": "planned",
   "acceptance": [
-    "On NERV-01 after `nerv update` installs #954: run `nerv job start nerv F-153-T06 --agent codex` and approve the card. Expected: the Coding jobs card shows codex output, not \"codex is not installed or not on PATH\". Reply ok or paste the message",
+    "On NERV-01 after `nerv update` installs #954: the agent runs `nerv job start nerv F-153-T06 --agent codex` and records the Blue card it opens; it never approves that card itself (owner 2026-12-10, \"split it\": the approval is the owner's, B-199-T03)",
     "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
   ],
   "dependsOn": [

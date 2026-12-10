@@ -206,6 +206,12 @@ On main, each of these records had a hand-written owner cue. But main's own step
 
 B-129, B-130 and B-135 had the same kind of cue with no step on main. The earlier run of this PR made them agent checks. They are now owner live checks (B-129-T02, B-130-T02, B-135-T02: 🧑‍🔧 procedure, 0.25 h owner, after their closed T01), in the form main's closing sweep F-195-T01 gives the same live looks. So their 🧑‍🔧 mark is unchanged. F-090 and F-142 had a Decision cue with no step: the decisions are now F-090-T16 and F-142-T09 (🤔), so their 🤔 mark is unchanged.
 
+### Owner decisions on 2026-12-10 (review of #1415)
+
+- B-129-T02, B-130-T02 and B-135-T02 become agent checks ("all agents"), as B-123-T02 already is, so B-129, B-130 and B-135 show no owner mark. In B-135-T02 the agent only watches an update the owner starts: a live update stays the owner's.
+- B-199 is split ("split it"): T02, the agent starts the codex job; T03, the owner approves its Blue card (⏳ 🧑‍🔧 until T02 is done); T04, the agent checks the output. Before the split, the agent check also approved the card and the record showed no owner mark.
+- `maintenance.requireMeasurement` stays true ("keep it on"); the reconcile no longer flips it.
+
 ## Hours, effort and the agent cell
 
 | Record | Before → After | Why |

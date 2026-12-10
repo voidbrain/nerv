@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "12.9.0",
+  "version": "12.9.1",
   "stacks": [
     "core",
     "angular"
@@ -712,7 +712,7 @@
   "maintenance": {
     "enabled": true,
     "reviewDays": 7,
-    "requireMeasurement": false,
+    "requireMeasurement": true,
     "inputs": [
       "AGENTS.md",
       "docs/BACKLOG-RULES.md",

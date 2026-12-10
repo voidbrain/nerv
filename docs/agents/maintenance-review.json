@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-10T11:13:41.282Z",
-  "policy": "cc6b9b773b506fd9a49faf74aab1ad7305feda19b6f5e60d8305dc84ba543692",
+  "reviewed": "2026-12-10T12:04:34.030Z",
+  "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
     "AGENTS.md": "cc6f125b3fd28fd781ceda38020c38d5d94f70066edd42f90edcc846ae04fd04",
     "docs/BACKLOG-RULES.md": "b57bb2f117c1a86ce455c9f24d5e6c64b1fd148475958f45c9f5a8ee9dafeb44",
@@ -36,15 +36,15 @@
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
     "docs/backlog/records.md": "011e155b90a3cd80b258447f14dbe627ec85d1cba9f79fceffaed647c4c8ed8a",
     "docs/backlog/review.md": "31e5355b18733bd5b4dac6c3428cc3aceab03026b9ac306f955c29630dba9046",
-    "docs/backlog/steps.md": "be8041f15a3b756db1ab2de240466c318774177afa5758cf85016b999f284aa5",
+    "docs/backlog/steps.md": "e7f97ae5dac9bc509e9e16e55e3a769124d2fb39a3fe023d28b0058c6260ec1a",
     "tools/task-claims.mjs": "31ca11a11fbc489fe041f5afb59b330d7855d3519098002707f14628e22715f7",
     "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
     "tools/work-items.mjs": "58e3a1179b6b90f82da6f6ff9bea3bc007eebcf7cfb80f02a7ae1bf6c5688661",
     "tools/work-usage.mjs": "780c9ca35d2057e6ac86ca1f6168a8e315622919215dc317ae6238e875bcf023"
   },
   "measurements": {
-    "samples": 25,
-    "latestAt": "2026-12-01T09:11:54.837Z",
+    "samples": 26,
+    "latestAt": "2026-12-10T12:04:29.680Z",
     "operations": {
       "adoption": {
         "samples": 0,
@@ -70,26 +70,26 @@
         }
       },
       "reconciliation": {
-        "samples": 25,
+        "samples": 26,
         "durationMs": {
-          "observed": 25,
+          "observed": 26,
           "missing": 0,
-          "median": 286950
+          "median": 263898
         },
         "conflicts": {
-          "observed": 12,
+          "observed": 13,
           "missing": 13,
           "median": 0
         },
         "unnecessaryPrompts": {
-          "observed": 7,
+          "observed": 8,
           "missing": 18,
           "median": 0
         },
         "repeatedContextLoads": {
-          "observed": 7,
+          "observed": 8,
           "missing": 18,
-          "median": 0
+          "median": 0.5
         }
       }
     }
@@ -105,25 +105,25 @@
       "kind": "tool",
       "disposition": "implemented",
       "target": "tools/work-items.mjs",
-      "evidence": "13 copied files updated from v12.8.2, then tools/work-items.mjs, check-backlog.mjs and backlog-queue.mjs from v12.9.0 (a waiting owner step shows ⏳ before its face, B-156) (work-items migrate and JSON records, notBefore, merge trains, proposals blocks, audit findings); maintenance.requireMeasurement off, as the template's own default since F-112-T01 (the friction log is no longer evidence for rule changes); NERV's readers read JSON-and-prose records, with tests (F-190-T01)"
+      "evidence": "13 copied files updated from v12.8.2 (work-items migrate and JSON records, notBefore, merge trains, proposals blocks, audit findings); maintenance.requireMeasurement kept on (owner 2026-12-10, \"keep it on\"); NERV's readers read JSON-and-prose records, with tests (F-190-T01)"
     },
     {
       "kind": "tool",
-      "disposition": "implemented",
-      "target": "tools/work-items.mjs",
-      "evidence": "work-items migrate (v12.9.0) re-run on main's records after merging origin/main: all 233 records are JSON and prose; each record's Estimates facts kept as a note (177 records); owner cues kept as owner steps (B-129-T02, B-130-T02, B-135-T02 in main's F-195-T01 form; F-090-T16, F-142-T09 decisions), docs/acceptance/f190-migration-compare.md: 0 unexplained differences against main (F-190-T01)"
-    },
-    {
-      "kind": "tool",
-      "disposition": "implemented",
-      "target": "tools/axe-routes.mjs",
-      "evidence": "Copied from angular/tools/axe-routes.mjs; test/axe-routes.browser.mjs runs it on NERV's CDP driver over /, /full, /workshop and /dashboard/ in the browser evaluation group; findings B-301, B-302 (fixed) and B-303 (F-190-T01)"
+      "disposition": "backlog",
+      "target": "F-190",
+      "evidence": "work-items migrate refuses 23 NERV records (owner cues without an ownerKind step, one unknown row, one repeated step): F-190-T02; axe pass per route: F-190-T03"
     },
     {
       "kind": "tool",
       "disposition": "backlog",
       "target": "B-275",
       "evidence": "tools/verification.mjs differs from its v12.2.2 copy by B-155-T03's JSDoc: B-275-T02; check-pr-record now reads JSON records, which the template's copy does not: noted on B-275-T01"
+    },
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": "tools/guard.mjs",
+      "evidence": "Reconciled to v12.9.1 (B-157): the push guard reads archives over 1 MiB; NERV's archive passed that limit and blocked Queue A's F-195 push (B-306)."
     }
   ]
 }
