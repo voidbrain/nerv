@@ -1086,7 +1086,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
               }
             </div>
             <span class="wg-detail-actions">
-              <!-- F-189-T01: Back and Forward through the steps this panel showed, as a browser's. -->
+              <!-- Back and Forward through the steps this panel showed, as a browser does. -->
               <button
                 type="button"
                 class="wg-btn"

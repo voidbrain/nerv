@@ -260,7 +260,7 @@ function readSideHidden(): boolean {
           }
 
           @if (gr.graph.problems.length) {
-            <!-- F-187-T01: folded by default, one line per cause, each saying who acts. -->
+            <!-- Folded by default, one line per cause, each saying who acts. -->
             <bx-disclosure
               class="wg-problems"
               data-testid="wg-problems"
@@ -587,7 +587,7 @@ function readSideHidden(): boolean {
     }
     /* As wide as its words: on the Workshop page a full-width line under the fixed task panel leaves axe unsure of
        the panel text above it. */
-    /* F-187-T01: the graph problems, folded; each cause on its own line. */
+    /* The graph problems, folded; each cause on its own line. */
     .wg-problems {
       display: block;
       margin: 0 0 8px;
