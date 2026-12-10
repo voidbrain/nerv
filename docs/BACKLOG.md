@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 2 | 62 | 20 |
+| **This week** | 20 | 2 | 64 | 20 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 101 | 135 |
+| **Open** | 101 | 137 |
 | **Require Human 🧑** | 17 | 23 |
 
 ### Require Human 🧑
@@ -47,7 +47,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 875 h agent + 29.75 h owner across 670 open steps of 101 features and 134 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 876 h agent + 29.75 h owner across 672 open steps of 101 features and 136 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3252,6 +3252,88 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### <a id="b-306"></a>[🐞 B-306](#top)
+
+**The push guard refuses every branch once an archive passes 1 MiB: it reads the file through git show with the default buffer**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-306-T01 — Take the fixed guard from 🦺 Harness and push the F-195 sweep without an override (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-10 by Queue A (F-195-T02..T05 sweep). tools/guard.mjs (copied from 🦺 Harness core/tools/guard.mjs) reads each archive with execFileSync('git', ['show', rev:file]) and Node's default 1 MiB maxBuffer; docs/archive/backlog-2026.md is 1,038,772 bytes on main and 1,142,832 after closing 42 records, so git show fails with ENOBUFS, the helper returns null, the branch's archive reads as empty and the guard reports every published line as lost (6491) and refuses the push. Every later work:close that takes the archive past 1 MiB hits it. |
+| **Reproduce** | In a worktree whose docs/archive/backlog-2026.md is over 1,048,576 bytes and only gained lines, git push a new branch with the guard installed: Refused: … drops or changes 6491 archive line(s) already on main. |
+| **Check** | B-306-T01: 🦺 Harness's guard reads archives with a buffer that fits them (with a test on an archive over 1 MiB that only grows); NERV takes the fixed copy; the F-195 sweep branch pushes without HARNESS_GUARD_ALLOW. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-306-t01"></a>B-306-T01 — Take the fixed guard from 🦺 Harness and push the F-195 sweep without an override | — | 0 h | 0.5 h | Planned | [PR #1427](https://github.com/voidbrain/nerv/pull/1427) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-306.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-306-T01: [PR #1427](https://github.com/voidbrain/nerv/pull/1427) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### <a id="b-309"></a>[🐞 B-309](#top)
+
+**The pilots panel's axe check fails on a Bricks tab measured mid-transition**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-309-T01 — Make the pilots panel's axe check wait for the tab colours to settle (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-10 by Queue A on #1423 (B-294-T01, which touches no pilots code): test/pilots-panel.browser.mjs 'F-130-T29 join: pilots, who is thinking and the tools read the service' fails axe color-contrast on #bx-tabs-2-tab-production, white on a blue that changes between runs (#4279d8 at 4.23:1 in CI run 48532896046 and locally on the B-294 branch; #6d97e1 at 2.93:1 locally on a tree equal to main a6d800076), so axe measures the selected tab while its background colour is still transitioning, as B-219 found for the evaluation page. Main's CI passed the same test at 11:17 and 11:37. |
+| **Reproduce** | npm run build, then node --test test/pilots-panel.browser.mjs on main: it fails on the production tab's contrast in some runs, with a different background each time. |
+| **Check** | B-309-T01: the test waits for the tab's colour to settle before axe runs (or the cause is named otherwise), committed failing first where it can be made to fail; the selected tab's settled colours meet 4.5:1; the assertion keeps axe's contrast rule. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-309-t01"></a>B-309-T01 — Make the pilots panel's axe check wait for the tab colours to settle | — | 0 h | 0.5 h | Planned | [PR #1427](https://github.com/voidbrain/nerv/pull/1427) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-309.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-309-T01: [PR #1427](https://github.com/voidbrain/nerv/pull/1427) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
 
 </details>
 
