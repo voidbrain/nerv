@@ -1,0 +1,159 @@
+// F-200-T01: a project's backlog in the Workshop, pure parts: the records the work_graph answer serves
+// (coordinator:F-033-T34) read and validated, then ordered as the solution order places their steps, then by priority,
+// with done records folded at the end. Neutral invented data.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { backlogRows } from '../src/backlog-records.ts';
+import type { Forecast } from '../src/forecast.ts';
+
+const step = (id: string, extra: Record<string, unknown> = {}) => ({
+  id: `alpha:${id}`,
+  repo: 'alpha',
+  stepId: id,
+  parent: id.slice(0, 5),
+  kind: 'step',
+  title: `Invented ${id}`,
+  state: 'available',
+  areas: ['core'],
+  area: 'core',
+  remainingHours: 2,
+  ...extra,
+});
+const record = (id: string, priority: unknown, extra: Record<string, unknown> = {}) => ({
+  id: `alpha:${id}`,
+  repo: 'alpha',
+  recordId: id,
+  title: `Invented ${id}`,
+  kind: id[0],
+  priority,
+  status: 'Open',
+  steps: 2,
+  stepsDone: 1,
+  ...extra,
+});
+
+describe('F-200-T01 records in the work_graph answer', () => {
+  it('reads each record and drops one with a malformed id; none from an older index', () => {
+    const g = readWorkGraphAnswer({
+      version: 1,
+      nodes: [],
+      edges: [],
+      records: [
+        record('F-001', 'P2'),
+        record('B-002', 'P9', { steps: -1, stepsDone: 'x' }),
+        { id: 'not an id', repo: 'alpha', recordId: 'x' },
+      ],
+    });
+    assert.deepEqual(g.records, [
+      {
+        id: 'alpha:F-001',
+        repo: 'alpha',
+        recordId: 'F-001',
+        title: 'Invented F-001',
+        kind: 'F',
+        priority: 'P2',
+        status: 'Open',
+        steps: 2,
+        stepsDone: 1,
+      },
+      {
+        id: 'alpha:B-002',
+        repo: 'alpha',
+        recordId: 'B-002',
+        title: 'Invented B-002',
+        kind: 'B',
+        priority: null,
+        status: 'Open',
+        steps: 0,
+        stepsDone: 0,
+      },
+    ]);
+    assert.deepEqual(readWorkGraphAnswer({ version: 1, nodes: [], edges: [] }).records, []);
+  });
+});
+
+describe('F-200-T01 backlog rows', () => {
+  const g = readWorkGraphAnswer({
+    version: 1,
+    nodes: [
+      step('F-001-T02', { placement: 5 }),
+      step('F-001-T01', { state: 'done', remainingHours: 0 }),
+      step('B-002-T01', { placement: 2, remainingHours: 1.5, areas: ['speed'], area: 'speed' }),
+      step('F-003-T01', { placement: 5 }),
+      step('beta-F', { repo: 'beta', id: 'beta:F-009-T01', stepId: 'F-009-T01', parent: 'F-009' }),
+    ],
+    edges: [],
+    records: [
+      record('F-001', 'P2'),
+      record('F-003', 'P1', { steps: 1, stepsDone: 0 }),
+      record('B-002', 'P3', { steps: 1, stepsDone: 0 }),
+      record('F-004', 'P1', { status: 'Closed', steps: 1, stepsDone: 1 }),
+      record('F-005', null, { steps: 0, stepsDone: 0 }),
+      { ...record('F-009', 'P1'), id: 'beta:F-009', repo: 'beta' },
+    ],
+  });
+  const day = Date.UTC(2026, 11, 14);
+  const f: Forecast = {
+    items: [
+      { id: 'alpha:F-001-T02', end: day, endHigh: day + 86_400_000, atLeast: false },
+      { id: 'alpha:B-002-T01', end: day - 86_400_000, endHigh: day, atLeast: true },
+    ].map((i) => ({
+      ...i,
+      title: '',
+      area: 'core',
+      areaRank: null,
+      pinned: false,
+      lane: 'agent',
+      queue: 1,
+      start: 0,
+      critical: false,
+    })),
+    sessions: [],
+    nights: [],
+    last: null,
+  };
+  const rows = backlogRows(g.records, g.nodes, f, 'alpha');
+
+  it('orders open records by their first placed step, then priority, then ID; done records fold at the end', () => {
+    assert.deepEqual(
+      rows.map((r) => [r.recordId, r.done]),
+      [
+        ['B-002', false],
+        ['F-003', false],
+        ['F-001', false],
+        ['F-005', false],
+        ['F-004', true],
+      ],
+    );
+  });
+
+  it('gives each record its area, steps in order, hours left and forecast end', () => {
+    const f001 = rows.find((r) => r.recordId === 'F-001')!;
+    assert.deepEqual(
+      { ...f001 },
+      {
+        id: 'alpha:F-001',
+        repo: 'alpha',
+        recordId: 'F-001',
+        title: 'Invented F-001',
+        kind: 'F',
+        priority: 'P2',
+        status: 'Open',
+        area: 'core',
+        steps: 2,
+        stepsDone: 1,
+        hoursLeft: 2,
+        end: day,
+        endHigh: day + 86_400_000,
+        atLeast: false,
+        done: false,
+        stepIds: ['alpha:F-001-T02', 'alpha:F-001-T01'],
+      },
+    );
+    const b002 = rows.find((r) => r.recordId === 'B-002')!;
+    assert.deepEqual([b002.area, b002.hoursLeft, b002.atLeast], ['speed', 1.5, true]);
+    const f005 = rows.find((r) => r.recordId === 'F-005')!;
+    assert.deepEqual([f005.area, f005.end, f005.stepIds], [null, null, []]);
+  });
+});
