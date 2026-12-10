@@ -34,7 +34,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1465,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "assistant-skills"
   ],
