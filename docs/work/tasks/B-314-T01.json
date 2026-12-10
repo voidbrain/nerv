@@ -33,5 +33,10 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": []
+  "prs": [
+    {
+      "pr": 1475,
+      "note": "recorded"
+    }
+  ]
 }
