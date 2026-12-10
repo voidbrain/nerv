@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'node:test';
-import { formatDate } from '../src/dates.ts';
+import { dayLabel, formatDate } from '../src/dates.ts';
 
 const now = new Date('2026-12-05T10:00:00Z');
 const tz = 'Europe/Rome';
@@ -65,4 +65,10 @@ it('no web template formats a date by itself: every date goes through src/dates.
     );
   const found = walk('web/src').filter((f) => raw.test(readFileSync(f, 'utf8')));
   assert.deepEqual(found, [], 'use formatDate from src/dates.ts');
+});
+
+// F-181-T05: a river day's line: its weekday, day and month.
+it('names a day with its weekday, in English and Italian', () => {
+  assert.equal(dayLabel('2026-12-10', 'en'), 'Thu 10 Dec');
+  assert.equal(dayLabel('2026-12-10', 'it'), 'gio 10 dic');
 });
