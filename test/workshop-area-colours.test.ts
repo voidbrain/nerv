@@ -71,3 +71,38 @@ describe('F-164-T85 one colour per project', () => {
     assert.equal(tree?.children?.find((c) => c.label === 'alpha')?.tone, 'blue');
   });
 });
+
+describe('B-213 an area keeps one colour of its own', () => {
+  const step = (id: string, areas: string[], areaRank: number | null) => ({
+    id,
+    areas,
+    area: areas[0] ?? 'misc',
+    areaRank,
+  });
+  const nodes = [
+    step('alpha:F-001-T01', ['docs'], 2),
+    step('alpha:F-001-T02', ['core'], 1),
+    step('beta:F-002-T01', ['docs'], 5),
+    step('beta:F-002-T02', ['maintenance'], 3),
+    step('gamma:F-003-T01', ['maintenance'], 7),
+  ];
+
+  it('gives each area ID its colour by its first place in the solution area order, never by the queue', () => {
+    const colours = areaTokens(nodes);
+    assert.deepEqual(
+      [...colours],
+      [
+        ['core', AREA_TOKENS[0]],
+        ['docs', AREA_TOKENS[1]],
+        ['maintenance', AREA_TOKENS[2]],
+      ],
+    );
+    // The same nodes in another queue order give the same colours.
+    assert.deepEqual([...areaTokens([...nodes].reverse())].sort(), [...colours].sort());
+  });
+
+  it('keeps the state colours for the state dot', () => {
+    assert.equal(AREA_TOKENS.includes('--ok' as never), false);
+    assert.equal(AREA_TOKENS.includes('--warn' as never), false);
+  });
+});
