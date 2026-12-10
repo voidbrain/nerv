@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-309",
+  "kind": "bug",
+  "title": "The pilots panel's axe check fails on a Bricks tab measured mid-transition",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
