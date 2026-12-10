@@ -35,5 +35,10 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": []
+  "prs": [
+    {
+      "pr": 1445,
+      "note": "batch 4"
+    }
+  ]
 }
