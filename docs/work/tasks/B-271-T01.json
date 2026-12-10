@@ -4,7 +4,7 @@
   "parent": "B-271",
   "title": "Each project has a fixed colour from one table, the same in every view",
   "goal": "Each project has a fixed colour from one table, the same in every view",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-271-T01: a failing test first: a project's token is the same whatever list it is in, and no two of the solution's projects share one; each project has a fixed colour in one table (STYLE-GUIDE lists it), used by the treemap, the charts and Projects compared"
   ],
@@ -33,6 +33,10 @@
   "prs": [
     {
       "pr": 1283
+    },
+    {
+      "pr": 1422,
+      "note": "implemented (Queue B, 2026-12-10)"
     }
   ],
   "areas": [

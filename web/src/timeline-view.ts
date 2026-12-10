@@ -117,7 +117,12 @@ import { Language } from './language.ts';
       <ul class="tl-list" data-testid="tl-unscheduled">
         @for (u of unscheduled(); track u.id) {
           <li>
-            <span>{{ u.id }} · {{ u.title }} · {{ u.minutes }} min · {{ t().tlProposed }} {{ dayText(u.day) }}</span>
+            <span
+              >@if (u.missed; as m) {<span class="tl-missed" data-testid="tl-missed"
+                  ><span aria-hidden="true">⚠</span> {{ t().wgTurnMissed }} {{ dayText(m) }}</span
+                >
+                · }{{ u.id }} · {{ u.title }} · {{ u.minutes }} min · {{ t().tlProposed }} {{ dayText(u.day) }}</span
+            >
             <button type="button" class="btn" (click)="confirm([u.id], u.day)">{{ t().tlKeep }}</button>
           </li>
         } @empty {
@@ -220,6 +225,11 @@ import { Language } from './language.ts';
     .tl-box:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
+    }
+    /* A kept session that passed with the step open: an icon and the word, not colour alone. */
+    .tl-missed {
+      color: var(--warn);
+      font-weight: 600;
     }
     .tl-list {
       list-style: none;
@@ -367,6 +377,7 @@ export class TimelineView {
         id: i.id,
         title: i.title,
         day: sessions.get(i.id)?.day ?? isoDay(i.start),
+        missed: sessions.get(i.id)?.missed ?? null,
         minutes: Math.max(1, Math.round((i.end - i.start) / 60_000)),
       }));
   });

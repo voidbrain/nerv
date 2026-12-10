@@ -4,9 +4,10 @@
   "parent": "B-284",
   "title": "Now counts open steps only; done pins removed through a reorder draft",
   "goal": "Now counts open steps only; done pins removed through a reorder draft",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-284-T01: a failing test first; the Now lane counts and shows open steps only, and Arrange offers Remove the done pins as a draft (one reorder proposal to the Coordinator); a step that finishes leaves Now on the next reorder."
+    "B-284-T01: a failing test first; the Now lane counts and shows open steps only, and Arrange offers Remove the done pins as a draft (one reorder proposal to the Coordinator); a step that finishes leaves Now on the next reorder.",
+    "2026-12-10, implemented (Queue A, 2026-12-10): nowLane leaves out done steps, so Now counts open steps only; positionsWithoutDonePins (src/workshop-positions.ts) drops the done pins; Arrange offers \"Remove the done pins (N)\" as a positions draft (one reorder proposal on Commit) and any lane drag drops them too. Test committed failing first (test/now-done-pins.test.ts); npm test green. No browser test of the button (the arrange test's fixture pins no done step)"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1359,
       "note": "recorded"
+    },
+    {
+      "pr": 1430,
+      "note": "implemented"
     }
   ],
   "areas": [
