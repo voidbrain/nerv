@@ -946,7 +946,7 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T40: each area's colour token, as the cards' leading edge takes it, for the areas panel's legend. */
   protected readonly areaColours = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? areaTokens(this.rankedIds(), v.graph.nodes) : new Map<string, string>();
+    return v?.state === 'ready' ? areaTokens(v.graph.nodes) : new Map<string, string>();
   });
   /** F-164-T66: the steps finished in the last 7 days (this device's today), newest first, with their project's mark. */
   protected readonly doneSteps = computed(() => {
