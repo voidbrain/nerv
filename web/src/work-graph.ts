@@ -70,6 +70,7 @@ import {
   positionsAfterPrioritise,
 } from '../../src/workshop-positions.ts';
 import { PositionsDraft } from './positions-draft.ts';
+import { WorkshopStatus } from './workshop-status.ts';
 import { ForecastStore } from './forecast-store.ts';
 import {
   areaTokens,
@@ -318,8 +319,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
           [compact]="true"
           [hasDraft]="!!positionsDraft.draft()"
           [busy]="positionsDraft.busy()"
+          [commitDisabled]="!!prWaits()"
           [state]="positionsDraft.state()"
-          [draftText]="t().wgPosDraftShort"
+          [draftText]="prWaits() || t().wgPosDraftShort"
           [commitLabel]="t().wgPosCommit"
           [dropLabel]="t().liOrderDrop"
           [savingText]="t().liOrderSaving"
@@ -1299,6 +1301,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
               (remove)="removeNote(sel.id)"
               [count]="notes().size"
               [commitState]="noteCommit()"
+              [waits]="prWaits()"
               (commit)="commitNotes()"
             />
           }
@@ -2871,6 +2874,9 @@ export class WorkGraphView {
 
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
+  private readonly indexStatus = inject(WorkshopStatus);
+  /** F-196-T02: why a PR action waits (the index shown is stale), else empty; drafts and notes stay. */
+  protected readonly prWaits = computed(() => (this.indexStatus.stale() ? this.t().liStaleWaits : ''));
   /** Cards per row: one on the phone (top to bottom), four on the Mac (left to right, then the next row). */
   private readonly narrow = signal(typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches);
   protected readonly selectedId = linkedSignal<WorkGraphData, string>({
@@ -3610,6 +3616,8 @@ export class WorkGraphView {
   /** F-169-T04: sending every note into its step's record: one PR per repository, behind the owner's Orange card. */
   protected readonly noteCommit = signal('');
   protected async commitNotes(): Promise<void> {
+    // F-196-T02: the notes PR waits for a fresh index, never queued; the notes stay saved in NERV.
+    if (this.prWaits()) return;
     const t = this.t();
     this.noteCommit.set(t.wgNotesSending);
     try {

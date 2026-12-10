@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-304",
+  "kind": "bug",
+  "title": "axe cannot decide the step note mark's contrast on a Workshop card",
+  "priority": "P3",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
