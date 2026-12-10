@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-310",
+  "id": "B-311",
   "kind": "bug",
   "title": "The forecast schedules a step before its not-before date",
   "priority": "P2",

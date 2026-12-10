@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-310-T01",
-  "parent": "B-310",
+  "id": "B-311-T01",
+  "parent": "B-311",
   "title": "The forecast starts a step no earlier than its not-before date",
   "goal": "The forecast starts a step no earlier than its not-before date",
   "status": "planned",
@@ -30,5 +30,10 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": []
+  "prs": [
+    {
+      "pr": 1448,
+      "note": "recorded"
+    }
+  ]
 }
