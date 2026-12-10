@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-310",
+  "kind": "bug",
+  "title": "The forecast schedules a step before its not-before date",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
