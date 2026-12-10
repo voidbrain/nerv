@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-313-T01",
+  "parent": "B-313",
+  "title": "Find what the second Italian menu item overlaps at 390 px on macOS and fix the menu's layout (test failing first)",
+  "goal": "Find what the second Italian menu item overlaps at 390 px on macOS and fix the menu's layout (test failing first)",
+  "status": "planned",
+  "acceptance": [
+    "The card menu's items never overlap at 390 px in either language on macOS and on Linux; the browser test passes in both on a Mac; a test that fails without the fix first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1469,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
