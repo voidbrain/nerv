@@ -4,9 +4,10 @@
   "parent": "F-195",
   "title": "Verify and close NERV records, part 2 of 5: B-166, B-179, B-184, B-189, B-194, B-197, B-201, B-202, B-203, B-206, B-207, B-208, B-209, B-211, B-212",
   "goal": "Verify and close NERV records, part 2 of 5: B-166, B-179, B-184, B-189, B-194, B-197, B-201, B-202, B-203, B-206, B-207, B-208, B-209, B-211, B-212",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "F-195-T02: each record listed is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes (npm run work:close), or a missing piece becomes a step on it; an owner check stays the owner's"
+    "F-195-T02: each record listed is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes (npm run work:close), or a missing piece becomes a step on it; an owner check stays the owner's",
+    "2026-12-10, implemented (Queue A, 2026-12-10) on branch qa/f195-t02: every record checked (PRs merged with every check green, tests on main 2360 pass and 0 fail, browser tests in CI, flake records, the Check's live part). Closed and archived: B-166, B-184, B-189, B-201, B-202, B-203, B-207. Kept, with the missing piece as a step: B-179 (B-179-T03 night report), B-194 (B-194-T02 after B-256-T02; B-194-T03 owner phone drag), B-197 (B-197-T03 after B-256-T02), B-206 (B-206-T03 after B-256-T02), B-208, B-209, B-211, B-212 (a T02 live look each). The push waits on B-306 (the guard misreads the archive past 1 MiB)"
   ],
   "dependsOn": [],
   "resources": [

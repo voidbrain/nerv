@@ -4,9 +4,10 @@
   "parent": "F-195",
   "title": "Verify and close NERV records, part 5 of 5: B-265, B-270, B-272, B-279, B-282, B-283, B-285, B-291, F-145, F-149, F-150, F-154, F-167, F-177, F-180, F-182",
   "goal": "Verify and close NERV records, part 5 of 5: B-265, B-270, B-272, B-279, B-282, B-283, B-285, B-291, F-145, F-149, F-150, F-154, F-167, F-177, F-180, F-182",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "F-195-T05: each record listed is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes (npm run work:close), or a missing piece becomes a step on it; an owner check stays the owner's"
+    "F-195-T05: each record listed is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes (npm run work:close), or a missing piece becomes a step on it; an owner check stays the owner's",
+    "2026-12-10, implemented (Queue A, 2026-12-10) on branch qa/f195-t02: every record checked (PRs merged with every check green, tests on main 2360 pass and 0 fail, browser tests in CI, flake records, the Check's live part). Closed and archived: B-265, B-279, B-282, B-283, B-285, B-291, F-145, F-149, F-167, F-180, F-182. Kept: B-270 (B-270-T02 the next nerv update), B-272 (B-272-T02 owner decision on option B), F-150 (F-150-T02 after B-256-T02; the owner's try is 🚦 Coordinator:F-025-T04), F-154 (F-154-T06 phone-width picker, F-154-T07 Italian cases on real routes after F-157-T02), F-177 (F-177-T02 owner decision). The push waits on B-306 (the guard misreads the archive past 1 MiB)"
   ],
   "dependsOn": [],
   "resources": [
