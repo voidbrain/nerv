@@ -141,7 +141,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ])) {
             await evaluate(`${button(id)}.click()`);
             await until(`${button(id)}.getAttribute('aria-pressed') === 'true'`, 5000);
-            assert.deepEqual(JSON.parse(await evaluate(boxes)), before, `${id}: nothing moves`);
+            const now = JSON.parse(await evaluate(boxes));
+            if (id === 'wg-view-timeline') {
+              // F-170-T09 (owner 3a, the one exception): the side column folds on the Timeline and the toolbar takes its
+              // width: every control stays on its line, the controls move left together, the zoom stays at the right end.
+              const zoom = CONTROLS.length - 2;
+              const shift = now[0][0] - before[0][0];
+              const edge = now[zoom][0] - before[zoom][0];
+              assert.ok(shift < 0, `${id}: the toolbar takes the folded column's width`);
+              assert.deepEqual(
+                now,
+                before.map(([x, y], i) => [x + (i >= zoom ? edge : shift), y]),
+                `${id}: the controls move together, on one line`,
+              );
+            } else assert.deepEqual(now, before, `${id}: nothing moves`);
             for (const o of off) assert.ok(await evaluate(disabled(o)), `${id}: ${o} disabled in place`);
             if (!off.length) assert.equal(await evaluate(disabled('wg-lines-deps')), false, `${id}: lines on`);
           }

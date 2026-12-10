@@ -6,9 +6,13 @@
   "goal": "Steps inside a Backlog row as the standard step cards of the List view",
   "status": "planned",
   "acceptance": [
-    "Failing tests first: opening a record in the Backlog view shows its steps as bx-step-card size row, the same component and the same src/ item-model function the List view uses; axe in Italian and English"
+    "Failing tests first: opening a record in the Backlog view shows its steps as bx-step-card size row, the same component and the same src/ item-model function the List view uses; axe in Italian and English",
+    "2026-12-10 (queue 1, batch 11), skipped: the List view does not draw bx-step-card: its rows are NERV's own wg-node cards (web/src/work-graph.ts, layout 'list'), so \"the same component and the same src/ item-model function the List view uses\" needs 𖣂 NERV:F-178-T07 (one step card everywhere) first; the Backlog rows already use bx-step-card size row. Axe with the rows open also waits on 🧱 bricks:B-025-T01 (row step cards fail Label in Name) and the release that ships it. Owner question: build T02 after F-178-T07, or accept the Backlog's bx-step-card rows as they are and make the List view follow in F-178-T07?"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-178-T07",
+    "bricks:B-025-T01"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -34,6 +38,10 @@
     {
       "pr": 1418,
       "note": "recorded"
+    },
+    {
+      "pr": 1444,
+      "note": "batch 11"
     }
   ],
   "areas": [

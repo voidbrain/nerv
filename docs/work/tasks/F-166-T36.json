@@ -31,7 +31,8 @@
     "The whole-result Accept and Decline of F-166-T10 are removed with their state, helpers and tests (the dialog's mark actions, the hybrid count in resultsToCheck)",
     "A review result gets one mark, \"Mark as evaluated\" (\"Segna come valutato\"), shown as \"Evaluated ✓\" (\"Valutato ✓\") once set; it does not depend on how many findings were accepted or declined. The name is the main session's proposal, since the owner questioned \"acceptance\" as the name",
     "Assumption, cheap to undo (the owner did not name where it goes): F-166-T12's adoption measure (Measured by: findings, a skill, tokens) moves to each accepted finding, and its effect shows at the review's next run",
-    "Italian and English; axe; tests committed failing first"
+    "Italian and English; axe; tests committed failing first",
+    "2026-12-10 (queue 1, batch 11), skipped for a design review, not started: removing the whole-result marks \"with their state\" and moving the measure onto findings is a data migration of NERV's SQLite (workshop_review_marks holds the owner's accepted and declined marks with their measures and skills; the finding decisions table gains measure and skill), which the queue rules send to a fresh-context design review first. Needed before it starts: a short plan the reviewer reads, answering (1) whether existing accepted or declined marks become \"Evaluated ✓\" (kept, one row each) or are dropped, (2) whether an existing result-level measure is dropped or copied onto that run's accepted findings, (3) the API change (/api/live-index/review-marks takes {mark: 'evaluated'} only; the finding decision POST takes measure and skill) and the tests it removes (test/review-marks.test.ts accept/decline cases, test/adoption-effect.*, test/review-tokens.browser.mjs move to findings). Owner question (plain words): when the whole-result Accept and Decline go, should the results you already accepted or declined show as Evaluated, or start again as To check?"
   ],
   "validation": [
     "npm run check:fast",
@@ -51,6 +52,10 @@
     {
       "pr": 1417,
       "note": "recorded"
+    },
+    {
+      "pr": 1444,
+      "note": "batch 11"
     }
   ]
 }

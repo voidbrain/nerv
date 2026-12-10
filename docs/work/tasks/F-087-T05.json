@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-087-T05",
+  "parent": "F-087",
+  "title": "Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off",
+  "goal": "Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat: the printer is a Bambu Lab A1 (\"the printer F-087 was built for\"), and the print agent does \"both, dev mode later\". Before slicing, the part is measured against FDM rules for the A1 (overhangs past 45°, walls under two nozzle widths, bridges, the first layer's contact) and the best of a few orientations is chosen; the reply says what it found in plain words and stops on a part that will fail, with the reason; otherwise it slices and hands off as F-087-T03 does; tests with invented meshes (a cube, an overhang, a thin wall); Italian and English"
+  ],
+  "dependsOn": [
+    "F-087-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1465,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}
