@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-293",
+  "kind": "bug",
+  "title": "Batch river: a blocked band's words are dark red on its red ground, unreadable in the dark theme",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

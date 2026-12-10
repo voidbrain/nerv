@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-237",
+  "kind": "bug",
+  "title": "Step panel scrolls sideways: the record shows as raw Markdown, labels run into paths, and the panel cannot be resized",
+  "priority": "P2",
+  "opened": "2026-12-05",
+  "reviewed": "2026-12-05"
+}

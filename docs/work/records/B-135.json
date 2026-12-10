@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-135",
+  "kind": "bug",
+  "title": "Update now on a busy Mac is refused as an ownership problem when NERV's health check is slow",
+  "priority": "P2",
+  "opened": "2026-11-25",
+  "reviewed": "2026-11-25"
+}

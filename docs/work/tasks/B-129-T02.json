@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-129-T02",
+  "parent": "B-129",
+  "title": "Agent check: Run doctor shows its answer on the live dashboard",
+  "goal": "Owner live check: Run doctor shows its answer on the live dashboard",
+  "status": "planned",
+  "acceptance": [
+    "After the update reaches the service, on the Mac run `nerv open dashboard`, Health → **Run doctor**: under the button a block reads \"Doctor · all checks pass\" (or lists the problems) with \"Revision …\", \"Database: integrity ok · schema N · M pending reminders\" and \"Update: …\"; Comms shows Maya's line \"Doctor: … · details in Health.\".",
+    "2026-12-10, owner (\"all agents\"): this live check is the agent's (browser automation with screenshots, the CLI and logs on this Mac)."
+  ],
+  "dependsOn": [
+    "B-129-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Owner 2026-12-10: owner live check became agent work. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25,
+    "ownerHours": 0
+  },
+  "category": "evaluation",
+  "prs": []
+}
