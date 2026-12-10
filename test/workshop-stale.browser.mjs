@@ -68,7 +68,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         liveIndexOrder: async () =>
           up
             ? { state: 'ready', refs: [{ ref: 'alpha:F-001', note: '' }], base: 'a'.repeat(64) }
-            : { state: 'failed', reason: REASON },
+            : { state: 'failed', reason: REASON, failed: true },
         workshopViews: () => ({ showDone: false, expanded: true }),
         proposeNotes: async (/** @type {unknown} */ input) => {
           proposed.push(input);
