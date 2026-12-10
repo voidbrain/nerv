@@ -4,9 +4,10 @@
   "parent": "B-265",
   "title": "Ignore an expired claim in inProgress",
   "goal": "Ignore an expired claim in inProgress",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "B-265-T01: a failing test first; inProgress takes the time and ignores an expired lease, the same rule as the marker; the Kanban and the marker agree"
+    "B-265-T01: a failing test first; inProgress takes the time and ignores an expired lease, the same rule as the marker; the Kanban and the marker agree",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #1263, #1341 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-08",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "prs": [
     {

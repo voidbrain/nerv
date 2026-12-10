@@ -4,11 +4,12 @@
   "parent": "F-167",
   "title": "Agent check: switch the language from the header",
   "goal": "It works as one setting",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The owner switches to English and back from the header; Misato answers in the chosen language; recorded",
     "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
-    "2026-12-09, done by the agent (Queue A) on a development NERV built from main 1a4afeef (a throwaway home, 127.0.0.1:4399, local model gemma4:12b through Ollama; the owner's service and token were not used): in the Workshop, the header's language control set to Italiano saved it (GET /api/settings/language: it) and the page switched (html lang it); a neutral message (\"👋 ?\") in a new conversation got \"Ciao! Sono Misato, la tua assistente personale. Come posso aiutarti oggi?\". Switched back to English: saved en, page en, the same message in a new conversation got \"Hello! I'm Misato. How can I help you today?\". Seen too: an English message, or a conversation whose history is English, is answered in English whatever the setting (Misato follows the conversation); header screenshots kept in the session"
+    "2026-12-09, done by the agent (Queue A) on a development NERV built from main 1a4afeef (a throwaway home, 127.0.0.1:4399, local model gemma4:12b through Ollama; the owner's service and token were not used): in the Workshop, the header's language control set to Italiano saved it (GET /api/settings/language: it) and the page switched (html lang it); a neutral message (\"👋 ?\") in a new conversation got \"Ciao! Sono Misato, la tua assistente personale. Come posso aiutarti oggi?\". Switched back to English: saved en, page en, the same message in a new conversation got \"Hello! I'm Misato. How can I help you today?\". Seen too: an English message, or a conversation whose history is English, is answered in English whatever the setting (Misato follows the conversation); header screenshots kept in the session",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #929, #1002, #1292 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; F-167-T02 is the agent check on a development NERV built from main (#1292)"
   ],
   "dependsOn": [
     "F-167-T01"
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

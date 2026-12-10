@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-279",
-  "kind": "bug",
-  "title": "The old Health panel's \"Now in the new dashboard\" link is default blue on the Eva header",
-  "priority": "P3",
-  "opened": "2026-12-09",
-  "reviewed": "2026-12-09"
-}

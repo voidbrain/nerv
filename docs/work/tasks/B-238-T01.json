@@ -4,7 +4,7 @@
   "parent": "B-238",
   "title": "List view: lines drawn whole and joined right, in a gutter on the right; cards fixed at the left in two lines",
   "goal": "Every dependency line visibly leads somewhere",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-06 in chat, with a screenshot of the List view (cards 266-270): \"dep line cut out\"",
     "Owner 2026-12-06 in chat, correcting the first reading: \"my line cut off was about ending line on screen glitch\", with three more screenshots: lines between neighbouring cards drawn as big loops (175-177), \"wrong joint\" (the arrowhead beside the card edge, not on it, 250), \"segmented\" (a line broken into separate pieces with gaps, 270). Each line is drawn whole from card edge to card edge, its arrowhead touching the target card, with no loose ends, gaps or loops; neighbouring cards join with a short straight line. Cause found first with a failing layout test per glitch (the B-217-T01 canvas window, which redraws only around what shows, is a suspect)",
@@ -12,7 +12,8 @@
     "Owner 2026-12-06 in chat, with two screenshots of the List view (12 steps shown: rows start at the left; all 626 shown: rows start mid-screen and their text is cut): \"so they dont jump. 2 rows per card?\": the cards keep the same left edge and width whatever is shown (the line gutter has a fixed place on the right and never pushes them); each row is two lines: number, state, project icon, ID, hours, wait and slack on the first, the full title on the second, never cut by an ellipsis; state (Available, Locked) stays at the end of the first line",
     "A browser test: the first card's left edge is the same with 12 and with every step shown",
     "Same in Graph, Tree and List; Italian and English; axe clean",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1138 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "resources": [
     "web/src/**",
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-06",
-    "agentHours": 3,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3,
     "ownerHours": 0
@@ -45,7 +46,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1138,
+      "note": "found by the closing sweep"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
