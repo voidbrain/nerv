@@ -662,19 +662,23 @@ export function openNewRecordPr(
     const id = nextIdIn(worktreePath, records, tasks);
     const title = newRecordTitle(id, options);
     const date = new Date().toISOString().slice(0, 10);
+    // F-190-T01: a project whose records are JSON and prose (harness 12.4.0) gets its new records in that form too.
+    const recordsDir = join(worktreePath, records);
+    const asJson = existsSync(recordsDir) && readdirSync(recordsDir).some((f) => /^[BF]-\d{3}\.json$/.test(f));
     // F-166-T18: a record per accepted finding, with consecutive IDs, all in this one PR.
     const accepted = options.findings;
     const ids = idsFrom(id, accepted?.length ?? 1);
     const drafts = accepted
       ? accepted.map((f, i) => ({
           id: ids[i]!,
-          ...draftRecord(ids[i]!, f.text, date, f.evidence ?? undefined, { review: f.review, text: f.text }),
+          ...draftRecord(ids[i]!, f.text, date, f.evidence ?? undefined, { review: f.review, text: f.text }, asJson),
         }))
-      : [{ id, ...draftRecord(id, options.title, date, options.gap?.evidence) }];
+      : [{ id, ...draftRecord(id, options.title, date, options.gap?.evidence, undefined, asJson) }];
     const files: string[] = [];
     for (const d of drafts)
       for (const [f, text] of [
         [`${records}/${d.id}.md`, d.record],
+        ...(d.json === undefined ? [] : [[`${records}/${d.id}.json`, d.json] as const]),
         [`${tasks}/${d.id}-T01.json`, d.step],
       ] as const) {
         mkdirSync(dirname(join(worktreePath, f)), { recursive: true });

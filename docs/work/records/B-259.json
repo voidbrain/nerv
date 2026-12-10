@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-259",
+  "kind": "bug",
+  "title": "Under load, a Gauntlet test reads a half-written JSON file",
+  "priority": "P3",
+  "opened": "2026-12-07",
+  "reviewed": "2026-12-07"
+}

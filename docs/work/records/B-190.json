@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-190",
+  "kind": "bug",
+  "title": "The \"new build, Reload\" prompt never mounts on the full dashboard shell, so an installed /full PWA can run a stale build indefinitely",
+  "priority": "P2",
+  "opened": "2026-12-02",
+  "reviewed": "2026-12-02"
+}

@@ -10,7 +10,8 @@
     "The decision and its date are in the record; a go adds sized build steps, a no closes F-116"
   ],
   "dependsOn": [
-    "F-116-T01"
+    "F-116-T01",
+    "F-116-T03"
   ],
   "resources": [
     "docs/work/records/F-116.md",

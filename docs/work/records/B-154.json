@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-154",
+  "kind": "bug",
+  "title": "Browser axe checks passed text whose contrast axe could not decide; MAGI text fell below AA",
+  "priority": "P2",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}

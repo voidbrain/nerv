@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-281",
+  "kind": "bug",
+  "title": "push-opened B-170 test fails once under a full npm test",
+  "priority": "P3",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

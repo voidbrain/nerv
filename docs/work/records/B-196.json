@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-196",
+  "kind": "bug",
+  "title": "An approved reorder fails with \"spawnSync gh ENOENT\": the service cannot find the GitHub CLI",
+  "priority": "P3",
+  "opened": "2026-12-03",
+  "reviewed": "2026-12-03"
+}

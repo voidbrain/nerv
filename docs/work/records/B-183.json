@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-183",
+  "kind": "bug",
+  "title": "Health counts every push subscription as a device: \"Phone push · 2 devices\" beside one paired device",
+  "priority": "P3",
+  "opened": "2026-11-27",
+  "reviewed": "2026-12-02"
+}

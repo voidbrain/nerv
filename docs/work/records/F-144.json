@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-144",
+  "kind": "feature",
+  "title": "Keep the local model warm: longer keep-alive, warm-up at known moments, an optional always-loaded setting",
+  "priority": "P2",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-27"
+}

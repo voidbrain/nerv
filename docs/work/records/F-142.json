@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "F-142",
+  "kind": "feature",
+  "title": "Vision in chat: the owner sends an image and a local model understands it",
+  "priority": "P3",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26",
+  "hold": {
+    "state": "Blocked",
+    "why": "Parked: waits for the owner to pick a use; [candidate uses](F-142.md)."
+  }
+}

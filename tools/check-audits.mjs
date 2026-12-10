@@ -69,6 +69,17 @@ export function auditStatus(root, now = Date.now()) {
       if (value.result === 'blocked' && (typeof value.blocker !== 'string' || !value.blocker.trim()))
         throw Error(`Named blocker required: ${name} ${area}`);
     }
+    // F-134-T01: optional findings, each a stable id, its text and its evidence (a repository path or URL, or null)
+    if (row.findings !== undefined) {
+      const text = (v) => typeof v === 'string' && v.trim() !== '';
+      if (
+        !Array.isArray(row.findings) ||
+        row.findings.some((f) => !f || !text(f.id) || !text(f.text) || !(f.evidence === null || text(f.evidence)))
+      )
+        throw Error(`Each finding needs an id, its text and its evidence (a path, a URL or null): ${name}`);
+      const ids = row.findings.map((f) => f.id);
+      if (new Set(ids).size !== ids.length) throw Error(`Repeated finding id: ${name}`);
+    }
     reports.push({ ...row, time, file: name });
   }
   reports.sort((a, b) => a.time - b.time || a.file.localeCompare(b.file));
