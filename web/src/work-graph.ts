@@ -3069,8 +3069,8 @@ export class WorkGraphView {
   });
   protected readonly zoom = signal(1);
   protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100) + '%');
-  /** Each area of the solution in its own colour, from the theme's tokens, in the order the areas first appear. */
-  private readonly areaColours = computed(() => areaTokens(this.order(), this.graph().nodes));
+  /** B-213: each area ID in its own colour, by its first place in the solution area order. */
+  private readonly areaColours = computed(() => areaTokens(this.graph().nodes));
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
   /** F-164-T46: the open step's branches, what it needs above and what waits on it below. */
   protected readonly branches = computed(() => {
