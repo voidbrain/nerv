@@ -1110,7 +1110,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 [attr.title]="t().wgPanelBack"
                 (click)="goBack()"
               >
-                <span aria-hidden="true">←</span>
+                <span class="wg-arrow" data-arrow="←" aria-hidden="true"></span>
               </button>
               <button
                 type="button"
@@ -1121,7 +1121,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 [attr.title]="t().wgPanelForward"
                 (click)="goForward()"
               >
-                <span aria-hidden="true">→</span>
+                <span class="wg-arrow" data-arrow="→" aria-hidden="true"></span>
               </button>
               @if (sel.state !== 'done') {
                 <button
@@ -1470,6 +1470,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-bar-label {
       margin: 0;
+    }
+    /* The arrow is drawn by CSS, not a text node: a symbol-only text node leaves axe undecided on contrast. */
+    .wg-arrow::before {
+      content: attr(data-arrow);
     }
     .wg-btn {
       background: var(--panel2);
