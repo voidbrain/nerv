@@ -39,7 +39,12 @@
     "estimateAgentHours": 1
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1461,
+      "note": "planned"
+    }
+  ],
   "areas": [
     "gauntlet-coverage"
   ]
