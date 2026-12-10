@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
     "`npm run check:conventions` fails when a web/src component, or a role it hand-builds (tablist, switch, dialog, a disclosure's aria-expanded, a sortable list, a graph or chart drawing), has a Bricks counterpart, unless the F-178 record lists it as an interim with the Bricks step that replaces it; the message names the Bricks component",
-    "A failing test first for the check"
+    "A failing test first for the check",
+    "Owner 2026-12-10: adopt project-harness F-139-T02/T04 (the template's check and its baseline that can only go down) instead of a NERV-only check, as soon as that release is out; until then this step ships the same rule here, failing CI"
   ],
   "resources": [
     "web/src/**",

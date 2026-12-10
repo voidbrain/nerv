@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-178-T09",
+  "parent": "F-178",
+  "title": "Every hand-built button, input, select and table in NERV becomes its Bricks part; the count reaches zero",
+  "goal": "Every hand-built button, input, select and table in NERV becomes its Bricks part; the count reaches zero",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat: \"why we wasted tokens and time reconciling with bricks!?! ARE THERE OTHER BY HANDS!?!?!\". Counted on origin/main that night in web/ and src/ (tests left out): 197 <button>, 44 <input>, 27 <select>, 1 <table>, 2 dialogs, 15 hand-made tabs, 12 <details>, and 19 files mapping --bx- tokens by hand (B-299), against 88 bricks elements. The F-130 swaps replaced named components one at a time and F-178-T02's check never shipped, so new UI kept being written by hand",
+    "Each becomes bx-button, bx-icon-button, bx-input, bx-select, bx-form-field, bx-data-table, bx-dialog (F-178-T04), bx-tabs and bx-disclosure (F-178-T03) or bx-toggle; a role bricks lacks gets a bricks step first; docs/ui-baseline.json (project-harness F-139-T04) starts at these counts and this step ends with zero or a listed reason per remaining file; screenshots of the old dashboard and the Workshop in every theme before and after",
+    "Split into batches of about ten files, each its own commit with browser tests passing; no visual regression in every theme, mode and accent (B-299-T01's test)"
+  ],
+  "dependsOn": [
+    "F-178-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 8
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

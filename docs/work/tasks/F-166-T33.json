@@ -7,6 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-10 in chat on the Summary tab: \"hide done to come? overall setting?\" and \"worth add optins/out too?\"",
+    "Owner 2026-12-10 (\"wasn already planned for charts in page?\"): F-166-T29's Open or All toggle for the charts is the same choice; this step makes it the one setting, and T29 reads it instead of keeping its own",
     "Show done becomes one saved setting (Settings and a switch in each view that reads and writes the same value): Workshop, Summary areas, river, calendar; default off",
     "Projects gains a column per harness opt-in (built views, JSON records, axe per route, entities, audit enforced, coverage enforced, pinned CI actions, work order and estimates) as marks with the name and what it does on hover, read from each project's .harness.json through the live index; a missing one reads Not adopted, never blank (relates to F-166-T25 and F-166-T26)",
     "Browser tests committed failing first; en and it"
