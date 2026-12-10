@@ -208,7 +208,7 @@ test('F-170-T23: a step third in a one-queue order with two 4 h steps ahead star
   assert.equal(starts.get('alpha:C'), now + 8 * HOUR, 'no prerequisites, yet two steps run before it on the queue');
 });
 
-test('F-170-T23: an implemented step has no work left (work_graph\'s rule), so it takes no queue time before the next', () => {
+test("F-170-T23: an implemented step has no work left (work_graph's rule), so it takes no queue time before the next", () => {
   const nodes = [
     node('A', { placement: 1, status: 'implemented' }),
     node('B', { placement: 2, status: 'implemented' }),
