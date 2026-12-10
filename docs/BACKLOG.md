@@ -25,9 +25,9 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | [F-006](#f-006) | [F-120](#f-120) | [B-175](#b-175) |  |
 | [F-011](#f-011) | [F-156](#f-156) | [B-172](#b-172) |  |
 | [F-012](#f-012) | [F-177](#f-177) | [B-057](#b-057) |  |
-| [F-083](#f-083) |  | [B-068](#b-068) |  |
-| [F-133](#f-133) |  | [B-128](#b-128) |  |
-| [F-159](#f-159) |  | [B-149](#b-149) |  |
+| [F-159](#f-159) |  | [B-068](#b-068) |  |
+| [F-083](#f-083) |  | [B-128](#b-128) |  |
+| [F-133](#f-133) |  | [B-149](#b-149) |  |
 | [F-090](#f-090) |  | [B-180](#b-180) |  |
 | [F-082](#f-082) |  | [B-190](#b-190) |  |
 | [F-086](#f-086) |  | [B-099](#b-099) |  |
@@ -1529,6 +1529,59 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-07 |
 | Verification | Pending |
 | Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### <a id="f-159"></a>[✨ F-159](#top)
+
+**Modules: one on/off switch per module (MCP servers and built-in packs), on the dashboard and in the CLI, keeping grants and data**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h agent + 0.25 h owner | — | [F-120-T21](#f-120-t21) | 🤖 | 🧑‍🔧 | — |
+
+💻 **→** Next: F-159-T02 — Test first: off means no tools offered and no calls; on restores without re-granting (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-11-27 ("yep"). One "Modules" panel in Settings (Settings is moving from the old page to the full dashboard, so the panel goes on the full dashboard now) and a CLI equivalent (`nerv modules`, `nerv modules on\|off <name>`): one switch per module, either an external MCP server (the coordinator's live index, the Grover hub, later others) or a built-in domain pack (Cooking; FPV, which config.json already turns on and off with `packs.<id>`, reused, not duplicated). Owner correction 2026-11-27: FPV is one module named FPVBuddy: the built-in FPV pack and the future FPVBuddy MCP server (FPV functions move behind it, served on the tailnet like Grover) are the same module; until the server exists the FPVBuddy switch controls the pack, then both. Cooking stays its own module. Each row shows on or off, reachable or not and the number of tools it gives Misato. Off: Misato is offered none of its tools, its dashboard cards and panels hide, nothing calls it in the background (the live index card stops polling); its grants and data are kept, so On restores it without granting again. A grant whose tool description changed while off stays suspended, as today. `nerv tools remove` stays what it is (drops the server and its grants), distinct from off. Plain and Eva voices, Italian and English, no backlog IDs in what the owner reads. |
+| **Reproduce** | Steps: [owner check](acceptance/f159-modules-2026-11-27.md). Before this feature the only way to stop Misato using the Grover hub is `nerv tools remove grover` (grants lost, re-granting needed) or hand-editing config.json; packs have no switch outside config.json. |
+| **Check** | `nerv modules` lists FPVBuddy, Cooking and every MCP server with on/off, reachable and tool count; `nerv modules off grover` leaves the grants in config.json, Misato is offered no Grover tool and the hub receives no request; `nerv modules on grover` offers them again with no new grant; a description changed while off stays suspended; the Modules panel on the full dashboard switches the same state and hides the module's cards (the live index card stops polling); a join test spans config, the tools process, Misato's offered tools and the dashboard; the owner runs the copy-paste check (Grover off: "quali piante ho?" gets no Grover tool; on: it works without re-granting). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-159-t02"></a>F-159-T02 — Test first: off means no tools offered and no calls; on restores without re-granting | 1.25 h | 0.5 h so far (stated) | 0 h | Implemented; verification pending | — | [F-159-T03](#f-159-t03) | assistant-skills | 🤖 | — |
+| 🟢 Small | <a id="f-159-t03"></a>F-159-T03 — Test first: the Modules panel on the full dashboard; off hides the module's cards and stops their polling | 1.75 h | 1.5 h so far (stated) | 0 h | Implemented; verification pending | [F-159-T02](#f-159-t02) | — | assistant-skills | 🤖 | — |
+| 🟢 Small | <a id="f-159-t05"></a>F-159-T05 — Owner: Grover off and on, with the copy-paste guide | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | — | — | assistant-skills | [🧑‍🔧](acceptance/f159-modules-2026-11-27.md) | — |
+| 🟢 Small | <a id="f-159-t06"></a>F-159-T06 — Register Blueprints' MCP server and its read tools in the planner | 1 h | 0 h | 1 h | Planned | — | [F-120-T21](#f-120-t21) | assistant-skills | 🤖 | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned |
+| 🟢 Small | **Total** | 5.5 h | 3 h (4 of 6 steps recorded) | 1 h agent + 0.25 h owner | 2 of 6 completed | | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-159-t01"></a>F-159-T01 — Test first: modules listed and switched in config and the CLI | 1 h | 0.75 h (stated) | Completed | — |
+| — | <a id="f-159-t04"></a>F-159-T04 — Owner guide and documentation for modules | 0.5 h | 0.25 h (stated) | Completed | — |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-159.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-159-T06: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-27 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
 
 </details>
 
@@ -3177,59 +3230,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-159"></a>[✨ F-159](#top)
-
-**Modules: one on/off switch per module (MCP servers and built-in packs), on the dashboard and in the CLI, keeping grants and data**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h agent + 0.25 h owner | — | — | 🤖 | 🧑‍🔧 | — |
-
-💻 **→** Next: F-159-T02 — Test first: off means no tools offered and no calls; on restores without re-granting (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner decision 2026-11-27 ("yep"). One "Modules" panel in Settings (Settings is moving from the old page to the full dashboard, so the panel goes on the full dashboard now) and a CLI equivalent (`nerv modules`, `nerv modules on\|off <name>`): one switch per module, either an external MCP server (the coordinator's live index, the Grover hub, later others) or a built-in domain pack (Cooking; FPV, which config.json already turns on and off with `packs.<id>`, reused, not duplicated). Owner correction 2026-11-27: FPV is one module named FPVBuddy: the built-in FPV pack and the future FPVBuddy MCP server (FPV functions move behind it, served on the tailnet like Grover) are the same module; until the server exists the FPVBuddy switch controls the pack, then both. Cooking stays its own module. Each row shows on or off, reachable or not and the number of tools it gives Misato. Off: Misato is offered none of its tools, its dashboard cards and panels hide, nothing calls it in the background (the live index card stops polling); its grants and data are kept, so On restores it without granting again. A grant whose tool description changed while off stays suspended, as today. `nerv tools remove` stays what it is (drops the server and its grants), distinct from off. Plain and Eva voices, Italian and English, no backlog IDs in what the owner reads. |
-| **Reproduce** | Steps: [owner check](acceptance/f159-modules-2026-11-27.md). Before this feature the only way to stop Misato using the Grover hub is `nerv tools remove grover` (grants lost, re-granting needed) or hand-editing config.json; packs have no switch outside config.json. |
-| **Check** | `nerv modules` lists FPVBuddy, Cooking and every MCP server with on/off, reachable and tool count; `nerv modules off grover` leaves the grants in config.json, Misato is offered no Grover tool and the hub receives no request; `nerv modules on grover` offers them again with no new grant; a description changed while off stays suspended; the Modules panel on the full dashboard switches the same state and hides the module's cards (the live index card stops polling); a join test spans config, the tools process, Misato's offered tools and the dashboard; the owner runs the copy-paste check (Grover off: "quali piante ho?" gets no Grover tool; on: it works without re-granting). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-159-t02"></a>F-159-T02 — Test first: off means no tools offered and no calls; on restores without re-granting | 1.25 h | 0.5 h so far (stated) | 0 h | Implemented; verification pending | — | [F-159-T03](#f-159-t03) | assistant-skills | 🤖 | — |
-| 🟢 Small | <a id="f-159-t03"></a>F-159-T03 — Test first: the Modules panel on the full dashboard; off hides the module's cards and stops their polling | 1.75 h | 1.5 h so far (stated) | 0 h | Implemented; verification pending | [F-159-T02](#f-159-t02) | — | assistant-skills | 🤖 | — |
-| 🟢 Small | <a id="f-159-t05"></a>F-159-T05 — Owner: Grover off and on, with the copy-paste guide | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | — | — | assistant-skills | [🧑‍🔧](acceptance/f159-modules-2026-11-27.md) | — |
-| 🟢 Small | <a id="f-159-t06"></a>F-159-T06 — Register Blueprints' MCP server and its read tools in the planner | 1 h | 0 h | 1 h | Planned | — | — | assistant-skills | 🤖 | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned |
-| 🟢 Small | **Total** | 5.5 h | 3 h (4 of 6 steps recorded) | 1 h agent + 0.25 h owner | 2 of 6 completed | | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-159-t01"></a>F-159-T01 — Test first: modules listed and switched in config and the CLI | 1 h | 0.75 h (stated) | Completed | — |
-| — | <a id="f-159-t04"></a>F-159-T04 — Owner guide and documentation for modules | 0.5 h | 0.25 h (stated) | Completed | — |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-159.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-159-T06: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-11-27 |
-| Verification | Pending |
-| Reviewed | 2026-12-02 |
-
-</details>
-
----
-
 ### <a id="f-186"></a>[✨ F-186](#top)
 
 **The owner's availability in the calendar: days and evenings off, holidays, a session left empty stays empty**
@@ -4345,13 +4345,65 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-121"></a>[✨ F-121](#top)
+
+**Printed parts per drone: "print Smoke's feet"**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.5 h agent + 0.5 h owner | — | [F-120-T21](#f-120-t21) | 🤖 | — | — |
+
+💻 **→** Next: F-121-T05 — Print by chat reads the part file through FPVBuddy and Blueprints' part&#95;file (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-24: each drone model in the fleet (F-098) has its own 3D-printed parts. AOS 5: 4 motor feet, a rear tail with mounts for the two O4 antennas, a GPS enclosure, a buzzer enclosure and 2 camera cage bands (one per side). Pavo20 Pro: the same GPS and buzzer enclosures only. "Print Smoke's feet" or "print the AOS feet" should resolve the drone, its model, the part, its file, the count and the print settings (default TPU from the external spool, the profile's own temperatures) and go through the existing slice and Bambu Connect hand-off (F-087). |
+| **Reproduce** | `nerv chat "stampa i piedini di Smoke"`: NERV has no printed parts in the fleet and cannot name a file or profile. |
+| **Check** | Printed parts belong to a drone model with a count, file and print profile; a drone inherits its model's parts; a chat request names the part, file, count and profile and asks approval before the hand-off; the owner's part list and file paths stay in the private fleet data, never in Git. Gauntlet (F-120-T10): the nerv-planner-v1 pairs `print-feet-it`/`print-feet-en` and `print-feet-switched-off-it`/`print-feet-switched-off-en`; slicing is covered by the adopted cad-3d-v1. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-121-t05"></a>F-121-T05 — Print by chat reads the part file through FPVBuddy and Blueprints' part&#95;file | 2.5 h | 0 h | 2.5 h | Planned | — | [F-120-T21](#f-120-t21), [F-121-T03](#f-121-t03) | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned |
+| 🟢 Small | <a id="f-121-t03"></a>F-121-T03 — Owner: print one part and confirm the hand-off | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | [F-121-T05](#f-121-t05) | — | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one |
+| 🟡 Medium | **Total** | 12 h | 10 h (3 of 5 steps recorded) | 2.5 h agent + 0.5 h owner | 3 of 5 completed | | | | |
+
+<details><summary>Done steps (3)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-121-t01"></a>F-121-T01 — Printed parts on drone models | 3 h | 3 h (stated) | Completed | [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation |
+| — | <a id="f-121-t02"></a>F-121-T02 — Print a part by chat | 3 h | 3.5 h (stated) | Completed | [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation |
+| — | <a id="f-121-t04"></a>F-121-T04 — Send the part file with the print job | 3.5 h | 3.5 h (stated) | Completed | [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-121.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-24 |
+| Verification | Pending |
+| Reviewed | 2026-11-25 |
+
+</details>
+
+---
+
 ### <a id="f-120"></a>[✨ F-120](#top)
 
 **Gauntlet coverage of NERV capabilities**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 4.5 h agent + 0.25 h owner | — | — | 🤖 | — | 🤔 |
+| 🔴 Open | 🔶 P2 | 🔴 Large | 4.5 h agent + 0.25 h owner | [F-121-T05](#f-121-t05), [F-159-T06](#f-159-t06) | — | 🤖 | — | 🤔 |
 
 💻 **→** Next: F-120-T08 — Rerun nerv-system-flows/stress and browser, and any system or multi-step case a later source change makes pending (Planned).
 
@@ -4372,8 +4424,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-120-t14"></a>F-120-T14 — Run nerv-planner once and record it in the Gauntlet ledger | 0.5 h | 0 h | 0.25 h | Planned | — | — | gauntlet-coverage | 🤖 | — |
 | 🟢 Small | <a id="f-120-t17"></a>F-120-T17 — Rerun the 12 cad-3d, coding and embedded cases once on gemma4:12b after the key fix | 0.75 h | 0 h | 0 h | Implemented; verification pending | — | — | gauntlet-coverage | 🤖 | [PR #855](https://github.com/voidbrain/nerv/pull/855) planned with the rerun commands; [PR #891](https://github.com/voidbrain/nerv/pull/891) |
 | 🟢 Small | <a id="f-120-t20"></a>F-120-T20 — Owner decision: install arduino-cli for the four Arduino sketch cases, or leave them pending | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-120-T06](#f-120-t06) | — | [🤔](evaluations/gauntlet.md#domain-packs-0100-and-0110-f-120-t03) | — |
-| 🟢 Small | <a id="f-120-t21"></a>F-120-T21 — nerv-planner-v1: print a part of a named build, Italian and English, and an ambiguous position | 1 h | 0 h | 1 h | Planned | — | — | gauntlet-coverage | 🤖 | [PR #1461](https://github.com/voidbrain/nerv/pull/1461) planned |
 | 🟢 Small | <a id="f-120-t06"></a>F-120-T06 — Run the four Arduino sketch cases once arduino-cli is installed (owner opt-in) | 0.5 h | 0 h | 0.5 h | Planned | [F-120-T20](#f-120-t20) | — | gauntlet-coverage | ⏳ 🤖 | [PR #803](https://github.com/voidbrain/nerv/pull/803) opened: sketch cases moved from F-120-T04 |
+| 🟢 Small | <a id="f-120-t21"></a>F-120-T21 — nerv-planner-v1: print a part of a named build, Italian and English, and an ambiguous position | 1 h | 0 h | 1 h | Planned | [F-121-T05](#f-121-t05), [F-159-T06](#f-159-t06) | — | gauntlet-coverage | ⏳ 🤖 | [PR #1461](https://github.com/voidbrain/nerv/pull/1461) planned; [PR #1472](https://github.com/voidbrain/nerv/pull/1472) dependsOn added |
 | 🔴 Large | **Total** | 18 h (20 of 21 steps) | 8.25 h (6 of 21 steps recorded) | 4.5 h agent + 0.25 h owner | 12 of 21 completed | | | | | |
 
 <details><summary>Done steps (12)</summary>
@@ -4402,7 +4454,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-120-T01: [PR #752](https://github.com/voidbrain/nerv/pull/752) · F-120-T02: [PR #843](https://github.com/voidbrain/nerv/pull/843) seven system-pack cases and the 13-case run; [PR #852](https://github.com/voidbrain/nerv/pull/852) closed on green CI · F-120-T03: [PR #749](https://github.com/voidbrain/nerv/pull/749) · F-120-T04: [PR #798](https://github.com/voidbrain/nerv/pull/798) rerun after F-120-T05; 8 Docker cases pending; [PR #800](https://github.com/voidbrain/nerv/pull/800) Docker rerun; only the excluded sketch cases pending; [PR #803](https://github.com/voidbrain/nerv/pull/803) closed; coding rerun after F-120-T07 · F-120-T05: [PR #794](https://github.com/voidbrain/nerv/pull/794) owner decision 2026-11-26 recorded; [PR #795](https://github.com/voidbrain/nerv/pull/795) 180 s case limit for the reference-runner packs · F-120-T06: [PR #803](https://github.com/voidbrain/nerv/pull/803) opened: sketch cases moved from F-120-T04 · F-120-T07: [PR #803](https://github.com/voidbrain/nerv/pull/803) 3,072-token coding reply cap and rerun · F-120-T08: [PR #803](https://github.com/voidbrain/nerv/pull/803) opened: stress and browser rerun · F-120-T09: [PR #829](https://github.com/voidbrain/nerv/pull/829) nerv-planner pack, wiring and failing-first tests; no real model run · F-120-T10: [PR #1299](https://github.com/voidbrain/nerv/pull/1299) · F-120-T13: [PR #831](https://github.com/voidbrain/nerv/pull/831) owner ok of 2026-11-26 recorded · F-120-T15: [PR #843](https://github.com/voidbrain/nerv/pull/843) opened with the pending model-pack cases; [PR #852](https://github.com/voidbrain/nerv/pull/852) decision page; [PR #855](https://github.com/voidbrain/nerv/pull/855) owner decision b of 2026-11-26 recorded · F-120-T16: [PR #855](https://github.com/voidbrain/nerv/pull/855) key fix and failing-first test · F-120-T17: [PR #855](https://github.com/voidbrain/nerv/pull/855) planned with the rerun commands; [PR #891](https://github.com/voidbrain/nerv/pull/891) · F-120-T18: [PR #861](https://github.com/voidbrain/nerv/pull/861) decision schema, planner case time, nerv-planner 1.2.0; no model ran · F-120-T21: [PR #1461](https://github.com/voidbrain/nerv/pull/1461) planned. — |
+| PR / evidence | Steps: F-120-T01: [PR #752](https://github.com/voidbrain/nerv/pull/752) · F-120-T02: [PR #843](https://github.com/voidbrain/nerv/pull/843) seven system-pack cases and the 13-case run; [PR #852](https://github.com/voidbrain/nerv/pull/852) closed on green CI · F-120-T03: [PR #749](https://github.com/voidbrain/nerv/pull/749) · F-120-T04: [PR #798](https://github.com/voidbrain/nerv/pull/798) rerun after F-120-T05; 8 Docker cases pending; [PR #800](https://github.com/voidbrain/nerv/pull/800) Docker rerun; only the excluded sketch cases pending; [PR #803](https://github.com/voidbrain/nerv/pull/803) closed; coding rerun after F-120-T07 · F-120-T05: [PR #794](https://github.com/voidbrain/nerv/pull/794) owner decision 2026-11-26 recorded; [PR #795](https://github.com/voidbrain/nerv/pull/795) 180 s case limit for the reference-runner packs · F-120-T06: [PR #803](https://github.com/voidbrain/nerv/pull/803) opened: sketch cases moved from F-120-T04 · F-120-T07: [PR #803](https://github.com/voidbrain/nerv/pull/803) 3,072-token coding reply cap and rerun · F-120-T08: [PR #803](https://github.com/voidbrain/nerv/pull/803) opened: stress and browser rerun · F-120-T09: [PR #829](https://github.com/voidbrain/nerv/pull/829) nerv-planner pack, wiring and failing-first tests; no real model run · F-120-T10: [PR #1299](https://github.com/voidbrain/nerv/pull/1299) · F-120-T13: [PR #831](https://github.com/voidbrain/nerv/pull/831) owner ok of 2026-11-26 recorded · F-120-T15: [PR #843](https://github.com/voidbrain/nerv/pull/843) opened with the pending model-pack cases; [PR #852](https://github.com/voidbrain/nerv/pull/852) decision page; [PR #855](https://github.com/voidbrain/nerv/pull/855) owner decision b of 2026-11-26 recorded · F-120-T16: [PR #855](https://github.com/voidbrain/nerv/pull/855) key fix and failing-first test · F-120-T17: [PR #855](https://github.com/voidbrain/nerv/pull/855) planned with the rerun commands; [PR #891](https://github.com/voidbrain/nerv/pull/891) · F-120-T18: [PR #861](https://github.com/voidbrain/nerv/pull/861) decision schema, planner case time, nerv-planner 1.2.0; no model ran · F-120-T21: [PR #1461](https://github.com/voidbrain/nerv/pull/1461) planned; [PR #1472](https://github.com/voidbrain/nerv/pull/1472) dependsOn added. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-24 |
@@ -8040,58 +8092,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-22 |
 | Verification | Pending |
 | Reviewed | 2026-11-22 |
-
-</details>
-
----
-
-### <a id="f-121"></a>[✨ F-121](#top)
-
-**Printed parts per drone: "print Smoke's feet"**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.5 h agent + 0.5 h owner | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-121-T05 — Print by chat reads the part file through FPVBuddy and Blueprints' part&#95;file (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner request 2026-11-24: each drone model in the fleet (F-098) has its own 3D-printed parts. AOS 5: 4 motor feet, a rear tail with mounts for the two O4 antennas, a GPS enclosure, a buzzer enclosure and 2 camera cage bands (one per side). Pavo20 Pro: the same GPS and buzzer enclosures only. "Print Smoke's feet" or "print the AOS feet" should resolve the drone, its model, the part, its file, the count and the print settings (default TPU from the external spool, the profile's own temperatures) and go through the existing slice and Bambu Connect hand-off (F-087). |
-| **Reproduce** | `nerv chat "stampa i piedini di Smoke"`: NERV has no printed parts in the fleet and cannot name a file or profile. |
-| **Check** | Printed parts belong to a drone model with a count, file and print profile; a drone inherits its model's parts; a chat request names the part, file, count and profile and asks approval before the hand-off; the owner's part list and file paths stay in the private fleet data, never in Git. Gauntlet (F-120-T10): the nerv-planner-v1 pairs `print-feet-it`/`print-feet-en` and `print-feet-switched-off-it`/`print-feet-switched-off-en`; slicing is covered by the adopted cad-3d-v1. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-121-t05"></a>F-121-T05 — Print by chat reads the part file through FPVBuddy and Blueprints' part&#95;file | 2.5 h | 0 h | 2.5 h | Planned | — | [F-121-T03](#f-121-t03) | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned |
-| 🟢 Small | <a id="f-121-t03"></a>F-121-T03 — Owner: print one part and confirm the hand-off | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | [F-121-T05](#f-121-t05) | — | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one |
-| 🟡 Medium | **Total** | 12 h | 10 h (3 of 5 steps recorded) | 2.5 h agent + 0.5 h owner | 3 of 5 completed | | | | |
-
-<details><summary>Done steps (3)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-121-t01"></a>F-121-T01 — Printed parts on drone models | 3 h | 3 h (stated) | Completed | [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation |
-| — | <a id="f-121-t02"></a>F-121-T02 — Print a part by chat | 3 h | 3.5 h (stated) | Completed | [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation |
-| — | <a id="f-121-t04"></a>F-121-T04 — Send the part file with the print job | 3.5 h | 3.5 h (stated) | Completed | [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-121.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-11-24 |
-| Verification | Pending |
-| Reviewed | 2026-11-25 |
 
 </details>
 
