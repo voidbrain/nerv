@@ -4,6 +4,7 @@ import { riverBlocks, riverDays, riverPlan, type RiverPlanBatch } from '../../sr
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { forecast, forecastSettings, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import { refLabel, type RepoName } from '../../src/workshop-cards.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
@@ -47,7 +48,7 @@ const DAYS = 7;
             @for (s of b.steps; track s.id) {
               <li>
                 <button type="button" class="rv-step" data-testid="rv-step" (click)="stepOpen.emit(s.id)">
-                  <span class="rv-step-id">{{ s.id }}</span>
+                  <span class="rv-step-id">{{ refLabel(repos(), s.id) }}</span>
                   <span class="rv-step-title">{{ s.title }}</span>
                   <span class="rv-step-meta"
                     >{{ s.hours === null ? '—' : s.hours + ' h' }}{{ s.next ? ' · ' + t().rvNext : '' }}{{ s.verify ? ' · ' + t().rvVerify : '' }}</span
@@ -154,6 +155,9 @@ const DAYS = 7;
 export class RiverView {
   /** Every node of the graph: the queues freeze from all of them, as F-164-T12 does. */
   readonly nodes = input.required<readonly WorkGraphNode[]>();
+  /** B-295: the projects' icons and names, so a step reads "🚦 Coordinator:B-020-T01". */
+  readonly repos = input<readonly RepoName[]>([]);
+  protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
 
