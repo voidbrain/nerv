@@ -24,10 +24,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 2
+    "estimate": "1.25 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): design and decision steps such as F-170-T01 (0.33x) and F-163-T05 (0.75x) took less.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.25,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 1.25
   },
   "category": "docs",
   "prs": [

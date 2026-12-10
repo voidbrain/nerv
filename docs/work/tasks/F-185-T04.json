@@ -29,10 +29,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
-    "agentHours": 4
+    "estimate": "2.75 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2.75,
+    "baselineAgentHours": 4,
+    "estimateAgentHours": 2.75
   },
   "category": "code",
   "prs": [
