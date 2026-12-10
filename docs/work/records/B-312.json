@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-311",
+  "id": "B-312",
   "kind": "bug",
   "title": "A job that pushed its branch but could not open the PR leaves the branch on the remote",
   "priority": "P3",

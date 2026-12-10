@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "id": "B-311-T01",
-  "parent": "B-311",
+  "id": "B-312-T01",
+  "parent": "B-312",
   "title": "When the PR is not opened, delete the branch the job pushed (failing test first)",
   "goal": "When the PR is not opened, delete the branch the job pushed (failing test first)",
   "status": "planned",
   "acceptance": [
-    "B-311-T01: a failing test first (opener throws, the remote branch is gone afterwards, the error still reaches the caller); the fix deletes the remote branch it pushed when the PR is not opened"
+    "B-312-T01: a failing test first (opener throws, the remote branch is gone afterwards, the error still reaches the caller); the fix deletes the remote branch it pushed when the PR is not opened"
   ],
   "dependsOn": [],
   "resources": [
