@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-116-T03",
+  "parent": "F-116",
+  "title": "Measure oMLX (MLX, weights mostly on the SSD) on Neo Tokyo-3",
+  "goal": "Owner report 2026-12-10: a colleague ran a large Qwen model on a Mac with oMLX, keeping most of the weights on the SSD. F-116-T01 compared SSD offload only with llama.cpp mmap and AirLLM, from estimates (0.3-1.5 tok/s), and never measured it. Waits on the owner: the model name, size and quantisation the colleague used (asked 2026-12-10)",
+  "status": "planned",
+  "acceptance": [
+    "The owner names the model, size and quantisation the colleague used",
+    "A measured run on Neo Tokyo-3 (M3 Pro, 36 GB): tokens per second, time to first token, memory and SSD reads, the Mac's responsiveness during the run, and a Gauntlet pack score; written in docs/evaluations/ and added to model-splitting.md's comparison table, as input for the owner's decision F-116-T02"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 1421,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "multi-node"
+  ]
+}
