@@ -3184,7 +3184,12 @@ export class WorkGraphView {
   }
   protected pickSession(id: string, e: Event): void {
     const day = (e.target as HTMLInputElement).value;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) this.forecastStore.confirm([id], day);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+    // F-186-T02: moving the only step out of an evening leaves it empty; no other session is proposed there.
+    const sessions = this.turnSessions();
+    const from = sessions.get(id)?.day;
+    const alone = !!from && [...sessions.values()].filter((s) => s.day === from).length === 1;
+    this.forecastStore.confirm([id], day, alone ? from : undefined);
   }
   /** The steps the Your turn graphs draw, by id. */
   protected readonly turnCards = computed(() => new Map(this.graph().nodes.map((n) => [n.id, n])));

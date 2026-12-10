@@ -12,6 +12,11 @@ const good = {
   hoursPerDay: 6,
   night: { hours: 5, model: 'local' },
   confirmed: { 'alpha:F-001-T02': '2030-01-08' },
+  // F-186-T02: days and evenings off, the weekly pattern, holidays marked or unmarked, emptied evenings.
+  off: { '2030-01-09': true, '2030-01-10': false },
+  weeklyOff: [0, 6],
+  holidays: { '2030-01-06': false, '2030-01-11': true },
+  emptied: ['2030-01-07'],
 };
 
 describe('F-170-T10 forecast settings', () => {
@@ -34,6 +39,13 @@ describe('F-170-T10 forecast settings', () => {
       { confirmed: { 'alpha:F-001-T02': 'Tuesday' } },
       { confirmed: [] },
       { other: 1 },
+      { off: { Tuesday: true } },
+      { off: { '2030-01-09': 'yes' } },
+      { weeklyOff: [7] },
+      { weeklyOff: [0, 1, 2, 3, 4, 5, 6] },
+      { weeklyOff: [1, 1] },
+      { holidays: { '2030-01-06': 1 } },
+      { emptied: ['soon'] },
     ])
       assert.throws(() => parseForecastSettings(bad), Error, JSON.stringify(bad));
   });

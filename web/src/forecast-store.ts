@@ -1,4 +1,5 @@
 import { Service, inject, signal } from '@angular/core';
+import { withDayToggled } from '../../src/availability.ts';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
 import {
   ASSUMED_HOURS_PER_DAY,
@@ -81,11 +82,26 @@ export class ForecastStore {
     void this.put(next);
   }
 
-  /** The owner places these steps' session on a day (YYYY-MM-DD). */
-  confirm(ids: readonly string[], day: string): void {
+  /**
+   * The owner places these steps' session on a day (YYYY-MM-DD). F-186-T02: `emptied` names the evening they left
+   * empty, so no other session is proposed there; adding something to an evening makes it free again.
+   */
+  confirm(ids: readonly string[], day: string, emptied?: string): void {
     const confirmed = { ...(this.saved().confirmed ?? {}) };
     for (const id of ids) confirmed[id] = day;
-    this.keep({ ...this.saved(), confirmed });
+    const left = (this.saved().emptied ?? []).filter((d) => d !== day);
+    if (emptied && emptied !== day && !left.includes(emptied)) left.push(emptied);
+    this.keep({ ...this.saved(), confirmed, emptied: left });
+  }
+
+  /** F-186-T02: a day off or a holiday toggled on the calendar. */
+  toggleDay(day: string, kind: 'off' | 'holiday'): void {
+    this.keep({ ...this.saved(), ...withDayToggled(this.saved(), day, kind) });
+  }
+
+  /** F-186-T02: the weekdays off every week (0 Sunday to 6 Saturday). */
+  setWeeklyOff(days: readonly number[]): void {
+    this.keep({ ...this.saved(), weeklyOff: [...days].sort() });
   }
 
   /**

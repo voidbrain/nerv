@@ -7,6 +7,7 @@
  */
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
+import { sessionAllowed } from './availability.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -25,6 +26,14 @@ export interface ForecastSettings {
   night?: { hours: number; model: string } | null;
   /** F-170-T03: the owner's own session days (YYYY-MM-DD) by step id: confirmed, never moved by the forecast. */
   confirmed?: Readonly<Record<string, string>>;
+  /** F-186-T02: days (YYYY-MM-DD) the owner marked off (true) or made available against the weekly pattern (false). */
+  off?: Readonly<Record<string, boolean>>;
+  /** F-186-T02: weekdays off every week, 0 Sunday to 6 Saturday. */
+  weeklyOff?: readonly number[];
+  /** F-186-T02: days marked a holiday (true) or a public holiday unmarked (false); shown, never off by themselves. */
+  holidays?: Readonly<Record<string, boolean>>;
+  /** F-186-T02: evenings the owner emptied by moving their session away: no session is proposed there again. */
+  emptied?: readonly string[];
 }
 
 /** F-170-T03: night runs start at 23:00 local time. */
@@ -195,8 +204,12 @@ function schedule(
       const minutes = Math.max(1, Math.round((hours ?? 0) * 60));
       const fixed = settings.confirmed?.[n.id];
       let session = fixed ? sessionOn(fixed) : sessionAt(ready);
+      // F-186-T02: never on a day off or an evening the owner emptied (at most 6 weekdays are off, so one is free).
       if (!fixed)
-        while ((sessionUsed.get(session) ?? 0) > 0 && (sessionUsed.get(session) ?? 0) + minutes > SESSION_MINUTES)
+        while (
+          !sessionAllowed(settings, isoDay(session)) ||
+          ((sessionUsed.get(session) ?? 0) > 0 && (sessionUsed.get(session) ?? 0) + minutes > SESSION_MINUTES)
+        )
           session += DAY;
       sessionUsed.set(session, (sessionUsed.get(session) ?? 0) + minutes);
       out.set(n.id, {
