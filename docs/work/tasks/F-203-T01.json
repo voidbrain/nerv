@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-203-T01",
+  "parent": "F-203",
+  "title": "Split web/src/work-graph.ts by view (list, graph, timeline, backlog)",
+  "goal": "Split web/src/work-graph.ts by view (list, graph, timeline, backlog)",
+  "status": "planned",
+  "acceptance": [
+    "work-graph.ts becomes one module per view (list, graph, timeline, backlog) plus a thin shell, each under 600 lines where a seam allows; logic stays in src/; the same tests, unchanged, pass before and after; run between queue batches, with no queue step open on the file"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 8
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

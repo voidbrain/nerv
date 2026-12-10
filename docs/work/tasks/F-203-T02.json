@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-203-T02",
+  "parent": "F-203",
+  "title": "Split web/src/summary-panel.ts by tab",
+  "goal": "Split web/src/summary-panel.ts by tab",
+  "status": "planned",
+  "acceptance": [
+    "summary-panel.ts becomes one component per tab plus a thin shell, each file under 600 lines where a seam allows; logic stays in src/; the same tests, unchanged, pass before and after; run between queue batches"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
