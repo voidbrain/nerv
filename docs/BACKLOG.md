@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 19 | 2 | 57 | 20 |
+| **This week** | 19 | 2 | 58 | 20 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 100 | 130 |
+| **Open** | 100 | 131 |
 | **Require Human 🧑** | 28 | 33 |
 
 ### Require Human 🧑
@@ -57,7 +57,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 846 h agent + 28.25 h owner across 652 open steps of 100 features and 126 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 848 h agent + 28.25 h owner across 653 open steps of 100 features and 127 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4006,6 +4006,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-300-T01: [PR #1413](https://github.com/voidbrain/nerv/pull/1413) recorded. — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+### <a id="b-305"></a>[🐞 B-305](#top)
+
+**29 CodeQL alerts opened on main since 2026-12-05: 28 in tests, one stack-trace exposure at the dashboard server's reply**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal (Planned).
+
+| | |
+|---|---|
+| **Issue** | Full audit 2026-12-10, finding 1. B-152 brought the open CodeQL alerts on main to 0 on 2026-11-26 and the 2026-12-03 audit saw 0; since 2026-12-05 the push scans opened alerts 69 to 103, 29 still open at c29eb1d0. 28 are js/bad-code-sanitization in tests (test/*.browser.mjs and test/lifecycle-stop-descendants.test.ts: code strings for page.evaluate or a child process built from JSON.stringify of test constants), the shape B-152-T01 dismissed as used in tests. One is js/stack-trace-exposure (alert 69) at src/server.ts:179, the reply() sink every route shares: the audit did not trace its source; caught errors' messages (e.message, tool-process answers) do reach replies on the token-guarded 127.0.0.1 listener. Not confirmed as a defect: triage pending. |
+| **Reproduce** | gh api 'repos/voidbrain/nerv/code-scanning/alerts?state=open&per_page=100' -q length prints 29; gh api repos/voidbrain/nerv/code-scanning/alerts/69 shows src/server.ts:179. |
+| **Check** | B-305-T01: alert 69 traced to its source: if real, a failing test first and the fix (no stack or internal path in a reply); every test alert listed with its reason in docs/verification.md#codeql-alert-triage with the dismissal commands for the owner (as B-152-T02); a proposal for keeping test-only alerts from piling up again (owner decides); the open count on main is then 0 or only alerts the record names. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-305-t01"></a>B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal | — | 0 h | 2 h | Planned | security | [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-305.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-305-T01: [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded. [#1424](https://github.com/voidbrain/nerv/pull/1424) (opened by the full audit, [report](audits/2026-12-10-full.md), finding 1) |
 | Opened | 2026-12-10 |
 | Verification | Pending |
 | Reviewed | 2026-12-10 |
