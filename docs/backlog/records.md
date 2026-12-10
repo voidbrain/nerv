@@ -16,6 +16,20 @@ Create a record (with its T01 step) or a step with `npm run new -- record|step โ
 - Reviewed is when status/evidence were actually reconciled, not an inferred merge date. Preserve existing dated history; do not invent dates.
 - Whenever you change a record, also read [human action](human-action.md) (the human-action line and the Issue / Reproduce / Check table every record carries, and when the line must change with the record) and [estimates](estimates.md), "Effort" (sizes, rationale, and reassessing effort when scope, dependencies, implementation or verification change).
 
+## Records kept as JSON
+
+A project that ran `node tools/work-items.mjs migrate` on its record files (F-125) keeps each record as two files, and `npm run new -- record` writes new ones the same way once any record is JSON:
+
+- `docs/work/records/<ID>.json` holds only what the steps cannot tell: `version: 1`, `id`, `kind` (`bug` or `feature`), a one-line `title`, `priority` (`P1`, `P2`, `P3`), `opened` and `reviewed` (`YYYY-MM-DD`), and optionally `hold` (`{ "state": "Blocked" | "Investigate", "why": text }`), `components` and `decisions` (lists of paths or links) and `verification` (`{ date, method, result, evidence }`).
+- `docs/work/records/<ID>.md` is prose: `# <ID>`, then `## Issue`, `## Reproduce`, `## Check` and `## Notes` (dated evidence, newest first). No table, emoji status line or `<details>`.
+- Derived, never written: the status (`hold` if set; Verified with `verification`; Implemented when it has steps and none is planned or ready; else Open; Closed through `work-items close`), the signal, size, effort, remaining agent and owner hours, depends on, unlocks, the human-action cue (from the steps' `effort.ownerKind`) and the next action. `check:work` refuses a JSON record that holds one of them, an unknown field, or prose with a table or a status line.
+- The owner's part of a JSON record is a step with `effort.ownerKind`, so `new -- record --human` is refused there. Its Issue, Reproduce, Check and Next values are written as one line each, and a value that starts with `|`, holds a status line or `<details>` is refused before anything is written.
+- The rules above about the signal table, the human-action line and the details block apply to Markdown records; the built ledger, where a project still builds one, renders the same look from the JSON.
+
+## Proposals
+
+A record or a document may list proposals for the owner to decide (nerv docs/decisions/workshop-v2.md ยง7) in one fenced ` ```proposals ` block: a JSON list, one object per proposal, with `id` (unique in the file), `title`, optional `detail` (short Markdown) and `doc` (a link), and `status`: `open`, `accepted`, `declined` or `postponed`. An accepted or declined proposal adds `decided` (the date) and, when the owner gave them, `evidence` (the owner's words: declining needs only the click); a postponed one adds `until` (the date it waits for). In a record the block sits in its Notes section (a record has no Proposals section); in another document, under any heading. `check:backlog` refuses a block that is not such a list, a second block in one file, a missing id or title, a repeated id, an unknown field or status, a date that is not a real day, a decision without its date, and a postponement without its date. Prose without a block is only prose.
+
 ## Visual cues and table integrity
 
 | Cue | Rule |

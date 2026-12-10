@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-148",
+  "kind": "bug",
+  "title": "An MCP server started with a bare `npx` or `node` fails under the service",
+  "priority": "P2",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}

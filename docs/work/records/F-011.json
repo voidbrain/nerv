@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-011",
+  "kind": "feature",
+  "title": "Native macOS menu-bar companion without Electron",
+  "priority": "P1",
+  "opened": "2026-11-01",
+  "reviewed": "2026-11-10"
+}

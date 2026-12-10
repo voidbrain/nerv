@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-160",
+  "kind": "bug",
+  "title": "Branch coverage of src/ fell from 86.0 % to 82.9 % without a failing check",
+  "priority": "P3",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}

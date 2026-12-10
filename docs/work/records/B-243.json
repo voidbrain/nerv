@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-243",
+  "kind": "bug",
+  "title": "Summary cards say the index did not answer in time while the index answers",
+  "priority": "P2",
+  "opened": "2026-12-06",
+  "reviewed": "2026-12-06"
+}
