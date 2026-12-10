@@ -193,7 +193,7 @@ function readSideHidden(): boolean {
       }
 
       @if (stale(); as s) {
-        <!-- F-196-T02: the views show the service's last good index; this one line says how old it is and why. -->
+        <!-- The views show the service's last good index; this one line says how old it is and why. -->
         <p class="warn stale" role="status" data-testid="li-stale">
           {{ staleLine() }}
           @if (canRegrant(s.reason)) {
@@ -254,7 +254,7 @@ function readSideHidden(): boolean {
           }
         </div>
         @if (!graphView() && !graphProblem()) {
-          <!-- F-196-T03: the first load draws the view's shape; its label is the one polite status line. -->
+          <!-- The first load draws the view's shape; its label is the one polite status line. -->
           <bx-skeleton class="li-skeleton" [label]="t().wgLoading" shape="card" [count]="3" />
         }
         @if (shownGraph(); as gr) {
