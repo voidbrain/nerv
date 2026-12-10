@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-082",
+  "kind": "feature",
+  "title": "Lists: add items by chat or Telegram, recall them as a checklist card",
+  "priority": "P2",
+  "opened": "2026-11-14",
+  "reviewed": "2026-11-21"
+}

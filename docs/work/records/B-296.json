@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-296",
+  "kind": "bug",
+  "title": "Your turn: cards miss area and project, Now cards differ in height, and the Now title is unclear",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

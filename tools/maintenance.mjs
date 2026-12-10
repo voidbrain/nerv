@@ -123,30 +123,8 @@ export function maintenance(root, args) {
       'Maintenance review missing, stale or inputs changed: review evidence, implement/propose owned improvements, then record review',
     );
   if (cfg.requireMeasurement && !(row.measurements?.samples > 0)) throw Error('Timed measurement evidence missing');
-  const candidates = [];
-  for (const [operation, summary] of Object.entries(row.measurements.operations ?? {})) {
-    if ((summary.conflicts?.median ?? 0) > 0)
-      candidates.push({
-        operation,
-        kind: 'tool',
-        reason: 'Observed manual conflicts: inspect reconciliation tooling before adding rules.',
-      });
-    if ((summary.unnecessaryPrompts?.median ?? 0) > 0)
-      candidates.push({
-        operation,
-        kind: 'rule',
-        reason: 'Observed avoidable prompts: review authorization wording and conflicting instructions.',
-      });
-    if ((summary.repeatedContextLoads?.median ?? 0) > 0)
-      candidates.push({
-        operation,
-        kind: 'skill',
-        reason: 'Observed repeated loads: assess indexing/workflow helpers without omitting applicable rules.',
-      });
-  }
   return {
     enabled: true,
-    candidates,
     reviewed: row.reviewed,
     outcomes: row.outcomes,
     measurementSamples: row.measurements.samples,
