@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 20 | 2 | 64 | 20 |
+| **This week** | 20 | 2 | 65 | 20 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 101 | 137 |
+| **Open** | 101 | 138 |
 | **Require Human 🧑** | 17 | 23 |
 
 ### Require Human 🧑
@@ -47,7 +47,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 876 h agent + 29.75 h owner across 672 open steps of 101 features and 136 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 877.5 h agent + 29.75 h owner across 673 open steps of 101 features and 137 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1706,6 +1706,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-27 |
+
+</details>
+
+---
+
+### <a id="b-271"></a>[🐞 B-271](#top)
+
+**Project colours depend on list order: only NERV is fixed, the others shift between views and repeat**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | [B-308-T01](#b-308-t01) | 🤖 | — | — |
+
+💻 **→** Next: B-271-T01 — Each project has a fixed colour from one table, the same in every view (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: "treemap not using shared colors. planned?". src/workshop-cards.ts projectTokens gives NERV a fixed --orange and every other project the next free palette token in the order the repos are listed; with nine projects and six free tokens two projects share a colour, and a different list (a filter, a drill-down, another page) gives a project another colour, so the treemap does not match the other charts |
+| **Reproduce** | projectTokens([{id:'nerv'},{id:'bricks'},{id:'grover'}]) and projectTokens([{id:'nerv'},{id:'grover'}]) give grover different tokens; nine repos give two equal tokens |
+| **Check** | B-271-T01: a failing test first: a project's token is the same whatever list it is in, and no two of the solution's projects share one; each project has a fixed colour in one table (STYLE-GUIDE lists it), used by the treemap, the charts and Projects compared |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-271-t01"></a>B-271-T01 — Each project has a fixed colour from one table, the same in every view | — | 0 h | 1.5 h | Implemented; verification pending | — | [B-308-T01](#b-308-t01) | workshop-and-planning | [PR #1283](https://github.com/voidbrain/nerv/pull/1283); [PR #1422](https://github.com/voidbrain/nerv/pull/1422) implemented (Queue B, 2026-12-10) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-271.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-271-T01: [PR #1283](https://github.com/voidbrain/nerv/pull/1283); [PR #1422](https://github.com/voidbrain/nerv/pull/1422) implemented (Queue B, 2026-12-10). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
 
 </details>
 
@@ -4298,47 +4339,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-269-T01: [PR #1276](https://github.com/voidbrain/nerv/pull/1276). — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-08 |
-| Verification | Pending |
-| Reviewed | 2026-12-08 |
-
-</details>
-
----
-
-### <a id="b-271"></a>[🐞 B-271](#top)
-
-**Project colours depend on list order: only NERV is fixed, the others shift between views and repeat**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-271-T01 — Each project has a fixed colour from one table, the same in every view (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-08 in chat: "treemap not using shared colors. planned?". src/workshop-cards.ts projectTokens gives NERV a fixed --orange and every other project the next free palette token in the order the repos are listed; with nine projects and six free tokens two projects share a colour, and a different list (a filter, a drill-down, another page) gives a project another colour, so the treemap does not match the other charts |
-| **Reproduce** | projectTokens([{id:'nerv'},{id:'bricks'},{id:'grover'}]) and projectTokens([{id:'nerv'},{id:'grover'}]) give grover different tokens; nine repos give two equal tokens |
-| **Check** | B-271-T01: a failing test first: a project's token is the same whatever list it is in, and no two of the solution's projects share one; each project has a fixed colour in one table (STYLE-GUIDE lists it), used by the treemap, the charts and Projects compared |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-271-t01"></a>B-271-T01 — Each project has a fixed colour from one table, the same in every view | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1283](https://github.com/voidbrain/nerv/pull/1283) |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-271.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-271-T01: [PR #1283](https://github.com/voidbrain/nerv/pull/1283). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-08 |
@@ -9386,6 +9386,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### <a id="b-308"></a>[🐞 B-308](#top)
+
+**Two pairs of projects still look alike: the theme draws --green as --ok, and in Simple --warn as --orange**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | [B-271-T01](#b-271-t01) | — | ⏳ | — | — |
+
+💻 **→** Next: B-308-T01 — Nine distinct project hues in every theme (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-10 by Queue B while fixing B-271: PROJECT_COLOURS gives the nine projects nine different tokens, but src/dashboard-theme.ts gives --green the same value as --ok in every mode, and in Simple dark --warn the same value as --orange (#f59e0b), so Hobo looks like Grover everywhere and OpenBando like NERV in Simple; the theme has no ninth hue distinct from the eight others (--eva00 matches --blue, --eva02 is close to --danger) |
+| **Reproduce** | palette({theme:'simple',mode:'dark',accent:'orange'}): orange and warn are both #f59e0b; green and ok are both #22c55e in every dark palette |
+| **Check** | B-308-T01: a test fails first: the nine projects' tokens resolve to nine colours that differ from each other in every theme, mode and accent (a minimum colour distance, named in the test); new tokens, if needed, keep WCAG AA in all 20 combinations and the STYLE-GUIDE lists them |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-308-t01"></a>B-308-T01 — Nine distinct project hues in every theme | — | 0 h | 1.5 h | Planned | [B-271-T01](#b-271-t01) | — | workshop-and-planning | [PR #1422](https://github.com/voidbrain/nerv/pull/1422) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-308.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-308-T01: [PR #1422](https://github.com/voidbrain/nerv/pull/1422) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
 
 </details>
 
