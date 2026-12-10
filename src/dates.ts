@@ -96,3 +96,11 @@ export function formatDate(
   }
   return { short, full, time, relative };
 }
+
+/** F-181-T05: a calendar day (YYYY-MM-DD) as its weekday, day and month: "Thu 10 Dec", "gio 10 dic". */
+export function dayLabel(day: string, language: DateLanguage): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return dateTimeFormat(LOCALE[language], { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
+    .format(new Date(Date.UTC(y!, m! - 1, d!)))
+    .replace(',', '');
+}
