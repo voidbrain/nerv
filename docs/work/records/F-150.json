@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-150",
+  "kind": "feature",
+  "title": "Reorder the solution order by drag and drop on the live index card",
+  "priority": "P3",
+  "opened": "2026-11-26",
+  "reviewed": "2026-12-02"
+}

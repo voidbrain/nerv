@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-273",
+  "kind": "bug",
+  "title": "CLI tests depend on the developer's real NERV service: every command checks ~/.nerv-lifecycle whatever data folder it is given",
+  "priority": "P2",
+  "opened": "2026-12-08",
+  "reviewed": "2026-12-08"
+}

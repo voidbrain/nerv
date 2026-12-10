@@ -45,7 +45,12 @@ const refusal = (rule, detail) => ({
 function gitIn(root) {
   return (...args) => {
     try {
-      return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      // B-157: archives grow past Node's 1 MiB default; a read that still fails is null, and the caller says so
+      return execFileSync('git', ['-C', root, ...args], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        maxBuffer: 256 * 1024 * 1024,
+      });
     } catch {
       return null;
     }
@@ -107,14 +112,18 @@ export function checkPush(root, lines, env = process.env, remote = 'origin') {
   const git = gitIn(root),
     branch = defaultBranch(root, remote),
     found = [],
-    seen = new Map();
+    seen = new Map(),
+    unread = new Set();
+  // B-157: an archive the guard cannot read is reported as unread, never compared as empty
   const archives = (rev) => {
     if (!seen.has(rev))
       seen.set(
         rev,
-        (git('ls-tree', '--name-only', rev, 'docs/archive/')?.split('\n').filter(isArchive) ?? []).flatMap((f) =>
-          historyLines(git('show', `${rev}:${f}`) ?? ''),
-        ),
+        (git('ls-tree', '--name-only', rev, 'docs/archive/')?.split('\n').filter(isArchive) ?? []).flatMap((f) => {
+          const text = git('show', `${rev}:${f}`);
+          if (text === null) unread.add(f);
+          return historyLines(text ?? '');
+        }),
       );
     return seen.get(rev);
   };
@@ -149,8 +158,14 @@ export function checkPush(root, lines, env = process.env, remote = 'origin') {
     const base = git('merge-base', localSha, `${remote}/${branch}`)?.trim() || `${remote}/${branch}`;
     if (base === localSha) continue; // nothing new on it
     const before = archives(base);
-    if (before.length && !allowed('archive', env)) {
-      const lost = lostLines(before, archives(localSha));
+    if (allowed('archive', env)) continue;
+    const after = before.length ? archives(localSha) : [];
+    if (unread.size)
+      found.push(
+        refusal('archive', `the guard could not read ${[...unread].join(', ')}, so it cannot tell what changed`),
+      );
+    else {
+      const lost = lostLines(before, after);
       if (lost.length)
         found.push(
           refusal(

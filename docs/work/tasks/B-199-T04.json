@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-199-T04",
+  "parent": "B-199",
+  "title": "Agent check: the coding job finds codex from the service",
+  "goal": "Agent check: the coding job finds codex from the service",
+  "status": "planned",
+  "acceptance": [
+    "After the owner approved the card (B-199-T03): the Coding jobs card shows codex output, not \"codex is not installed or not on PATH\"; screenshot and job log as evidence"
+  ],
+  "dependsOn": [
+    "B-199-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

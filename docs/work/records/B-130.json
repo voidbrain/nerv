@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-130",
+  "kind": "bug",
+  "title": "A finished sortie that never needed approval shows Misato's Apt faded as skipped, unlike the other unvisited steps",
+  "priority": "P3",
+  "opened": "2026-11-24",
+  "reviewed": "2026-11-24"
+}
