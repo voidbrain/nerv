@@ -9,7 +9,14 @@ import {
   type StepCardItem,
 } from '@voidbrain/bricks/components';
 import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
-import { backlogCells, backlogRows, type BacklogRow, type BacklogWords } from '../../src/backlog-records.ts';
+import {
+  ALL_PROJECTS,
+  backlogArea,
+  backlogCells,
+  backlogRows,
+  type BacklogRow,
+  type BacklogWords,
+} from '../../src/backlog-records.ts';
 import { formatDate } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed, stepHours } from '../../src/forecast.ts';
 import type { WorkGraphData } from '../../src/live-index.ts';
@@ -41,12 +48,12 @@ import { Language } from './language.ts';
           (valueChange)="pick.set($event)"
         />
       </div>
-      <p class="bl-what">{{ t().blWhat }}</p>
+      <p class="bl-what">{{ all() ? t().blWhatAll : t().blWhat }}</p>
       @if (!narrow() && (open().length || done().length)) {
         @if (open().length) {
           <bx-data-table
             data-testid="bl-table"
-            [label]="t().blTable"
+            [label]="all() ? t().blAllProjects : t().blTable"
             [columns]="columns()"
             [rows]="openTable()"
             [rowPanel]="panel"
@@ -182,14 +189,18 @@ export class BacklogView {
     const g = this.graph();
     const ids = [...new Set(g.records.map((r) => r.repo))];
     const named = g.repos.map((r) => r.id).filter((id) => ids.includes(id));
-    return [...named, ...ids.filter((id) => !named.includes(id))].map((id) => {
+    const each = [...named, ...ids.filter((id) => !named.includes(id))].map((id) => {
       const r = repoMark(g.repos, id);
       return { value: id, label: r.mark === r.name ? r.name : `${r.mark} ${r.name}` };
     });
+    // F-201-T03: every project together, first in the picker; the first project stays the default.
+    return each.length > 1 ? [{ value: ALL_PROJECTS, label: this.t().blAllProjects }, ...each] : each;
   });
+  protected readonly all = computed(() => this.project() === ALL_PROJECTS);
   protected readonly project = computed(() => {
     const ids = this.projects().map((p) => p.value);
-    return ids.includes(this.pick()) ? this.pick() : (ids[0] ?? '');
+    const own = ids.filter((id) => id !== ALL_PROJECTS);
+    return ids.includes(this.pick()) ? this.pick() : (own[0] ?? '');
   });
   private readonly rows = computed(() => {
     const g = this.graph();
@@ -205,6 +216,7 @@ export class BacklogView {
     const t = this.t();
     return [
       { id: 'id', label: t.blColId },
+      ...(this.all() ? [{ id: 'project', label: t.blProject }] : []),
       { id: 'title', label: t.blColTitle },
       { id: 'kind', label: t.blColKind },
       { id: 'priority', label: t.blColPriority },
@@ -235,7 +247,8 @@ export class BacklogView {
   private table(rows: readonly BacklogRow[]): TableRow[] {
     const t = this.t();
     const lang = this.language.lang();
-    const words: Omit<BacklogWords, 'mark'> = {
+    const words: Omit<BacklogWords, 'mark' | 'project'> = {
+      alsoIn: t.blAlsoIn,
       feature: t.blKindFeature,
       bug: t.blKindBug,
       status: this.statusWords(),
@@ -247,7 +260,9 @@ export class BacklogView {
     };
     return rows.map((r) => ({
       id: r.id,
-      cells: backlogCells(r, { ...words, mark: repoMark(this.graph().repos, r.repo).mark }),
+      cells: (({ mark, name }) => backlogCells(r, { ...words, mark, project: name }))(
+        repoMark(this.graph().repos, r.repo),
+      ),
       expandable: r.stepIds.length > 0,
     }));
   }
@@ -274,7 +289,7 @@ export class BacklogView {
       r.kind === 'B' ? t.blKindBug : t.blKindFeature,
       ...(r.priority ? [r.priority] : []),
       this.statusWord(r.status),
-      ...(r.area ? [r.area] : []),
+      ...(r.area ? [backlogArea(r, { alsoIn: t.blAlsoIn })] : []),
       this.stepsText(r),
     ];
     if (!r.done) parts.push(t.blHoursLeft.replace('{h}', String(Math.round(r.hoursLeft * 10) / 10)));

@@ -735,6 +735,10 @@ export const messages = {
     blColHours: 'Ore rimaste',
     blColEnds: 'Finisce',
     blHours: '{h} h',
+    blAllProjects: 'Tutti i progetti',
+    blWhatAll:
+      "I record di tutti i progetti nell'ordine delle aree, poi nell'ordine della soluzione, poi per priorità; aprine uno per vederne i passi.",
+    blAlsoIn: '{area}, anche {others}',
     wgTreemapAll: 'Tutti i progetti',
     wgTreemapPath: 'Livello della mappa',
     wgMatrixRows: 'Righe',
@@ -1792,6 +1796,10 @@ export const messages = {
     blColHours: 'Hours left',
     blColEnds: 'Ends',
     blHours: '{h} h',
+    blAllProjects: 'All projects',
+    blWhatAll:
+      "Every project's records in the area order, then the solution order, then by priority; open one to see its steps.",
+    blAlsoIn: '{area}, also {others}',
     wgTreemapAll: 'All projects',
     wgTreemapPath: 'Treemap level',
     wgMatrixRows: 'Rows',

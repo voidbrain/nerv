@@ -2,7 +2,8 @@
 // F-200-T01: the Workshop's Backlog view: pick a project, read its records in the solution order (then priority), each
 // a row with its ID, title, kind, priority, status, area, steps done of total, hours left and forecast end; a row opens
 // to its steps as bx-step-card rows, done records fold at the end. F-201-T01: on a wide screen a Bricks table with
-// % done in its own column, the ID opening the steps in place; at 320 px the list of disclosures. Read from the index's work_graph records
+// % done in its own column, the ID opening the steps in place; at 320 px the list of disclosures. F-201-T03: All
+// projects together, by area rank, then the solution order. Read from the index's work_graph records
 // (coordinator:F-033-T34). In Chrome (run `npm run build` first), Italian and English, axe clean. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -56,10 +57,10 @@ for (const [language, says] of /** @type {const} */ ([
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
         nodes: [
-          node('alpha', 'F-001-T02', { placement: 3 }),
-          node('alpha', 'F-001-T01', { state: 'done', remainingHours: 0 }),
-          node('alpha', 'B-002-T01', { placement: 1, areas: ['speed'], area: 'speed' }),
-          node('beta', 'F-009-T01', { placement: 2 }),
+          node('alpha', 'F-001-T02', { placement: 3, areaRank: 0 }),
+          node('alpha', 'F-001-T01', { state: 'done', remainingHours: 0, areaRank: 0 }),
+          node('alpha', 'B-002-T01', { placement: 1, areas: ['speed'], area: 'speed', areaRank: 1 }),
+          node('beta', 'F-009-T01', { placement: 2, areaRank: 0 }),
         ],
         edges: [],
         repos: [
@@ -168,6 +169,35 @@ for (const [language, says] of /** @type {const} */ ([
             `(() => { const s = ${view}.querySelector('select'); s.value = 'beta'; s.dispatchEvent(new Event('change')); })()`,
           );
           await until(`${ids}.join() === 'beta:F-009'`, 5000);
+
+          // F-201-T03: All projects, from the API's records through the page: every project's records by area rank,
+          // then the solution order, with a Project column.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(
+            `(() => { const s = ${view}.querySelector('select'); s.value = '*'; s.dispatchEvent(new Event('change')); })()`,
+          );
+          await until(`${table}?.querySelectorAll('tbody tr').length === 3`, 5000);
+          assert.deepEqual(
+            await evaluate(
+              `[...${table}.querySelectorAll('tbody tr')].map((r) => [r.cells[0].textContent.trim(), r.cells[1].textContent.trim()])`,
+            ),
+            [
+              ['🪨 F-009', 'Beta'],
+              ['🌱 F-001', 'Alpha'],
+              ['🌱 B-002', 'Alpha'],
+            ],
+          );
+          assert.equal(await evaluate(`${table}.querySelector('th:nth-child(2)').textContent.trim()`), says.project);
+          assert.deepEqual(
+            await evaluate(axeRun('nerv-live-index-card')),
+            { violations: [], undecided: [] },
+            'axe all',
+          );
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

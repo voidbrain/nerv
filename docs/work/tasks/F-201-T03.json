@@ -4,9 +4,10 @@
   "parent": "F-201",
   "title": "All projects together in the Backlog view",
   "goal": "All projects together in the Backlog view",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Failing tests first: the project picker offers All projects; the table then lists every repository's records with a project column, ordered by area rank, then Workshop order, then priority; a record whose steps span two areas sits under its first-ranked area and names the other; a join test across the API and the page"
+    "Failing tests first: the project picker offers All projects; the table then lists every repository's records with a project column, ordered by area rank, then Workshop order, then priority; a record whose steps span two areas sits under its first-ranked area and names the other; a join test across the API and the page",
+    "2026-12-10 (queue 1, batch 11), implemented: the Backlog picker's first choice is All projects (Tutti i progetti; the first project stays the default); the table then lists every repository's records with a Project column after the ID, ordered by area rank, then Workshop order (first placed open step), then priority, then project and ID, done ones in the Done table. A record sits under the first-ranked area of its open steps (the first placed one when none is ranked; also in one project's view, where ranks were not used before) and its Area cell names the others (\"core, also speed\"). backlogRows with ALL_PROJECTS and backlogArea in src/backlog-records.ts (test/backlog-records.test.ts); the join test is test/workshop-backlog.browser.mjs: the work_graph records served by makeServer, read on /workshop, All projects picked, rows and the Project column checked, axe, Italian and English."
   ],
   "dependsOn": [],
   "resources": [
