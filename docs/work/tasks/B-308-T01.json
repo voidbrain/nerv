@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "id": "B-305-T01",
-  "parent": "B-305",
+  "id": "B-308-T01",
+  "parent": "B-308",
   "title": "Nine distinct project hues in every theme",
   "goal": "Nine distinct project hues in every theme",
   "status": "planned",
   "acceptance": [
-    "B-305-T01: a test fails first: the nine projects' tokens resolve to nine colours that differ from each other in every theme, mode and accent (a minimum colour distance, named in the test); new tokens, if needed, keep WCAG AA in all 20 combinations and the STYLE-GUIDE lists them"
+    "B-308-T01: a test fails first: the nine projects' tokens resolve to nine colours that differ from each other in every theme, mode and accent (a minimum colour distance, named in the test); new tokens, if needed, keep WCAG AA in all 20 combinations and the STYLE-GUIDE lists them"
   ],
   "dependsOn": [
     "B-271-T01"
