@@ -12,7 +12,8 @@
     "If review results are not served with findings as separate items (id, text, evidence), record the 🚦 Coordinator or 🦺 Harness step that serves them (search first) and build on what is served",
     "Italian and English; axe; tests committed failing first",
     "Decision: docs/decisions/summary-v2.md (owner 2026-12-05, \"ok\")",
-    "2026-12-08 (queue 2): review results are not served with findings as separate items: project_health gives each run only openFindings (a count) and the audit manifests hold no findings list; recorded 🚦 Coordinator F-033-T33 (coordinator#295: findings as items with id, text and evidence, after a 🦺 Harness findings list), which this step waits on"
+    "2026-12-08 (queue 2): review results are not served with findings as separate items: project_health gives each run only openFindings (a count) and the audit manifests hold no findings list; recorded 🚦 Coordinator F-033-T33 (coordinator#295: findings as items with id, text and evidence, after a 🦺 Harness findings list), which this step waits on",
+    "2026-12-10 (Queue B batch 3): skipped. 🚦 Coordinator:F-033-T33 is implemented (findings as items) but not live until the owner fast-forwards the index, and only manifests on 🦺 Harness 12.6.0 or later list findings (NERV is on 12.2.2, F-190-T01). \"Send N decisions\" puts several records into one PR behind one approval card, a change to what an approval authorises: it needs a fresh-context design review, which the queue rules keep out of a queue batch. Run it in its own session with the review."
   ],
   "resources": [
     "src/**",
