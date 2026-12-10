@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-120-T21",
+  "parent": "F-120",
+  "title": "nerv-planner-v1: print a part of a named build, Italian and English, and an ambiguous position",
+  "goal": "The planner cases cover printing a part of a named build through FPVBuddy and Blueprints, and asking which part when the position names more than one",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat: \"blueprints all yes\", yes to Q5 of the 🏗️ Blueprints evaluation (coordinator docs/ideas/blueprints.md, \"Evaluation (F-027-T05, 2026-12-10)\"): \"Printing stays in NERV, the file to print comes from the blueprint, and you enter the AOS 5 parts there instead of in NERV\"",
+    "Serves blueprints:F-002-T01 (part_file) through F-121-T05 and F-159-T06 (planned in PR #1458, so not yet a dependsOn here): an Italian and English pair \"stampa il piede sinistro di Smoke\" / \"print Smoke's left foot\" expects the FPVBuddy build lookup then part_file; an ambiguous-position pair (\"left\" naming two motor positions) expects a question back, not a print",
+    "Invented test data only (builds, parts, positions); the cases validate against the tool table and are pending until a run the owner approves"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "evals/gauntlet/nerv-planner-v1.cases.json",
+    "evals/gauntlet/nerv-planner-v1.json",
+    "tools/gauntlet-planner-pack.mjs",
+    "docs/work/records/F-120.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only (builds, parts, positions); captured replies stay private evidence, never committed.",
+  "validation": [
+    "node tools/gauntlet.mjs pending",
+    "npm run check:fast",
+    "npm test"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-10 in the F-027-T05 evaluation; not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 1461,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "gauntlet-coverage"
+  ]
+}
