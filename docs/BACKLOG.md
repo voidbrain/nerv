@@ -9,12 +9,12 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 19 | 2 | 58 | 20 |
+| **This week** | 20 | 2 | 59 | 20 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 100 | 131 |
-| **Require Human 🧑** | 28 | 33 |
+| **Open** | 101 | 132 |
+| **Require Human 🧑** | 27 | 33 |
 
 ### Require Human 🧑
 
@@ -26,9 +26,9 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | [F-004](#f-004) | [F-120](#f-120) | [B-175](#b-175) |  |
 | [F-016](#f-016) | [F-186](#f-186) | [B-057](#b-057) |  |
 | [F-011](#f-011) | [F-156](#f-156) | [B-068](#b-068) |  |
-| [F-012](#f-012) | [F-116](#f-116) | [B-107](#b-107) |  |
-| [F-083](#f-083) | [F-163](#f-163) | [B-113](#b-113) |  |
-| [F-159](#f-159) | [F-142](#f-142) | [B-123](#b-123) |  |
+| [F-012](#f-012) | [F-163](#f-163) | [B-107](#b-107) |  |
+| [F-083](#f-083) | [F-142](#f-142) | [B-113](#b-113) |  |
+| [F-159](#f-159) |  | [B-123](#b-123) |  |
 | [F-082](#f-082) |  | [B-128](#b-128) |  |
 | [F-086](#f-086) |  | [B-129](#b-129) |  |
 | [F-087](#f-087) |  | [B-134](#b-134) |  |
@@ -57,7 +57,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 848 h agent + 28.25 h owner across 653 open steps of 100 features and 127 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 869.5 h agent + 28.25 h owner across 658 open steps of 101 features and 128 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4044,6 +4044,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-305-T01: [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded. [#1424](https://github.com/voidbrain/nerv/pull/1424) (opened by the full audit, [report](audits/2026-12-10-full.md), finding 1) |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+### <a id="b-307"></a>[🐞 B-307](#top)
+
+**The Workshop search says no open work for a step ID the index finds**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-307-T01 — Find where the Workshop search drops a hit the index returns, and fix it (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-10 12:40: typing F-029-T11 in Work across projects shows 'No open work has these words.' while the card list below shows 🧱 Bricks F-029-T11 (bx-calendar…, 3 h, ready). Checked: the Coordinator's search on the live index (copy of 2026-12-10 11:34) returns that step as one hit with every kinds and fields combination; NERV's readSearchAnswer parses it; the service runs main c29eb1d0 (11:50), Bricks 0.19.0. So the hit is lost between NERV's /api/live-index/search answer and bx-search-popover's rows, not in the index. |
+| **Reproduce** | Workshop, Work across projects: type F-029-T11 (every project and field chip on): the popover says 'No open work has these words.' Same for F-029 (8 hits in the index). |
+| **Check** | B-307-T01: a browser test across the API and the page (a stubbed search answer with bricks:F-029-T11) fails first, then the popover lists the hit; Italian and English |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-307-t01"></a>B-307-T01 — Find where the Workshop search drops a hit the index returns, and fix it | — | 0 h | 1.5 h | Planned | backlog-integration | [PR #1431](https://github.com/voidbrain/nerv/pull/1431) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-307.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-307-T01: [PR #1431](https://github.com/voidbrain/nerv/pull/1431) recorded. — |
 | Opened | 2026-12-10 |
 | Verification | Pending |
 | Reviewed | 2026-12-10 |
@@ -8526,6 +8564,53 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-116"></a>[✨ F-116](#top)
+
+**Split a model too big for one base across bases**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-116-T03 — Measure oMLX (MLX, weights mostly on the SSD) on Neo Tokyo-3 (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner idea 2026-11-22, prompted by an open-source phone chat app that splits one model's layers across several phones with llama.cpp's RPC backend. NERV places whole models on whole bases; a model larger than the free memory of any one base (Mac, mini PC) cannot run at all. |
+| **Reproduce** | Pick a model whose weights exceed the free memory of every enrolled base: no base can load it. |
+| **Check** | A feasibility note names the target model, the runtime (llama.cpp RPC; Ollama exposes none), how it joins NERV's enrolment and model routing, the security boundary (the RPC server has no authentication) and the expected tokens per second over the home network; the owner decides from it whether to build it (F-116-T02). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-116-t03"></a>F-116-T03 — Measure oMLX (MLX, weights mostly on the SSD) on Neo Tokyo-3 | — | 0 h | 2 h | Planned | — | [F-116-T02](#f-116-t02) | multi-node | 🤖 | [PR #1421](https://github.com/voidbrain/nerv/pull/1421) recorded |
+| 🟢 Small | <a id="f-116-t02"></a>F-116-T02 — Owner decision: build model splitting or close | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-116-T03](#f-116-t03) | — | multi-node | ⏳ 🤔 | — |
+| 🟡 Medium | **Total** | 1.5 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 2 h agent + 0.25 h owner | 1 of 3 completed | | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-116-t01"></a>F-116-T01 — Feasibility note: splitting a model across bases | 1.5 h | 0 h | Completed | [PR #636](https://github.com/voidbrain/nerv/pull/636) Model splitting feasibility note (F-116-T01) |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-116.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-116-T01: [PR #636](https://github.com/voidbrain/nerv/pull/636) Model splitting feasibility note (F-116-T01) · F-116-T03: [PR #1421](https://github.com/voidbrain/nerv/pull/1421) recorded. [PR #636](https://github.com/voidbrain/nerv/pull/636) (`model-splitting.md`); [PR #630](https://github.com/voidbrain/nerv/pull/630) opened the record |
+| Opened | 2026-11-22 |
+| Verification | 2026-11-22: F-116-T01 feasibility note written in [model-splitting.md](design/model-splitting.md); verified with `npm run check:fast`. Pending: owner decision (F-116-T02). |
+| Reviewed | 2026-11-22 |
+
+</details>
+
+---
 ### <a id="f-160"></a>[✨ F-160](#top)
 
 **Work graph view on the Work across projects card, with the Eva skill tree skin**
@@ -9513,6 +9598,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 </details>
 
 ---
+### <a id="f-203"></a>[✨ F-203](#top)
+
+**Split the largest modules: the Workshop graph, the Summary panel and the server**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 18 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-203-T01 — Split web/src/work-graph.ts by view (list, graph, timeline, backlog) (Planned).
+
+| | |
+|---|---|
+| **Issue** | Audit proposal C (2026-11-26, carried by the 2026-12-03 and 2026-12-10 audits), approved by the owner 2026-12-10 ("yes 1 2 3", P3), retargeted from fleet.ts and kaji-link.ts to the files that cost most now: web/src/work-graph.ts 4,172 lines (nearly every Workshop step edits it, so most queue conflicts land there), web/src/summary-panel.ts 1,886 lines, src/server.ts 1,798 lines (F-095-T06 brought it under 1,000 in November; it grew back). 46 source files are over 600 lines; check:source-sizes only warns. |
+| **Reproduce** | wc -l web/src/work-graph.ts web/src/summary-panel.ts src/server.ts on main (2026-12-10): 4172, 1886, 1798. |
+| **Check** | F-203-T01: work-graph.ts split by view; F-203-T02: summary-panel.ts split by tab; F-203-T03: server.ts under 1,000 lines with one route module per area, and a size ratchet so split files cannot grow back. Each split keeps behaviour: the same tests, unchanged, pass before and after; run between queue batches |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🔴 Large | <a id="f-203-t01"></a>F-203-T01 — Split web/src/work-graph.ts by view (list, graph, timeline, backlog) | — | 0 h | 8 h | Planned | updates-and-reliability | [PR #1426](https://github.com/voidbrain/nerv/pull/1426) recorded |
+| 🔴 Large | <a id="f-203-t02"></a>F-203-T02 — Split web/src/summary-panel.ts by tab | — | 0 h | 5 h | Planned | updates-and-reliability | [PR #1426](https://github.com/voidbrain/nerv/pull/1426) recorded |
+| 🔴 Large | <a id="f-203-t03"></a>F-203-T03 — server.ts under 1,000 lines again, one route module per area, and a size ratchet | — | 0 h | 5 h | Planned | updates-and-reliability | [PR #1426](https://github.com/voidbrain/nerv/pull/1426) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 3 steps recorded) | 18 h | 0 of 3 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-203.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-203-T01: [PR #1426](https://github.com/voidbrain/nerv/pull/1426) recorded · F-203-T02: [PR #1426](https://github.com/voidbrain/nerv/pull/1426) recorded · F-203-T03: [PR #1426](https://github.com/voidbrain/nerv/pull/1426) recorded. — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
 ### <a id="b-056"></a>[🐞 B-056](#top)
 
 **A renewal the companion refuses on the Mac says it was not confirmed**
@@ -10066,52 +10191,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-116"></a>[✨ F-116](#top)
-
-**Split a model too big for one base across bases**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.25 h owner | — | — | — | — | 🤔 |
-
-🧑 **→** Next: [🤔](design/model-splitting.md) F-116-T02 — Owner decision: build model splitting or close (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner idea 2026-11-22, prompted by an open-source phone chat app that splits one model's layers across several phones with llama.cpp's RPC backend. NERV places whole models on whole bases; a model larger than the free memory of any one base (Mac, mini PC) cannot run at all. |
-| **Reproduce** | Pick a model whose weights exceed the free memory of every enrolled base: no base can load it. |
-| **Check** | A feasibility note names the target model, the runtime (llama.cpp RPC; Ollama exposes none), how it joins NERV's enrolment and model routing, the security boundary (the RPC server has no authentication) and the expected tokens per second over the home network; the owner decides from it whether to build it (F-116-T02). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
-|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-116-t02"></a>F-116-T02 — Owner decision: build model splitting or close | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | multi-node | [🤔](design/model-splitting.md) | — |
-| 🟢 Small | **Total** | 1.5 h | 0 h (0 of 2 steps recorded) | 0.25 h owner | 1 of 2 completed | | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-116-t01"></a>F-116-T01 — Feasibility note: splitting a model across bases | 1.5 h | 0 h | Completed | [PR #636](https://github.com/voidbrain/nerv/pull/636) Model splitting feasibility note (F-116-T01) |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-116.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-116-T01: [PR #636](https://github.com/voidbrain/nerv/pull/636) Model splitting feasibility note (F-116-T01). [PR #636](https://github.com/voidbrain/nerv/pull/636) (`model-splitting.md`); [PR #630](https://github.com/voidbrain/nerv/pull/630) opened the record |
-| Opened | 2026-11-22 |
-| Verification | 2026-11-22: F-116-T01 feasibility note written in [model-splitting.md](design/model-splitting.md); verified with `npm run check:fast`. Pending: owner decision (F-116-T02). |
-| Reviewed | 2026-11-22 |
-
-</details>
-
----
 ### <a id="f-129"></a>[✨ F-129](#top)
 
 **The sortie view shows model thinking time next to EVA activity**
