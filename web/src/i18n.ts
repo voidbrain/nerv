@@ -1028,6 +1028,8 @@ export const messages = {
     wgGapDangling: 'Passi con un prerequisito che non esiste',
     wgGapBroken: 'Passi con una catena interrotta',
     wgProblems: 'Problemi del grafo',
+    wgPanelBack: 'Indietro: il passo mostrato prima',
+    wgPanelForward: 'Avanti: il passo mostrato dopo',
     wgProblemRepo:
       '{subject}: l’indice non ha potuto leggere questo repository ({detail}); {n} riferimenti lo aspettano.',
     wgProblemRef: '{n} riferimenti a passi che l’indice non conosce in {subject}: {detail}.',
@@ -2104,6 +2106,8 @@ export const messages = {
     wgGapDangling: 'Steps with a prerequisite that names nothing',
     wgGapBroken: 'Steps with a broken chain',
     wgProblems: 'Graph problems',
+    wgPanelBack: 'Back: the step shown before',
+    wgPanelForward: 'Forward: the step shown after',
     wgProblemRepo: '{subject}: the index could not read this repository ({detail}); {n} references wait on it.',
     wgProblemRef: '{n} references to steps the index does not know in {subject}: {detail}.',
     wgProblemRecord: '{subject}: the index could not read this record ({detail}).',

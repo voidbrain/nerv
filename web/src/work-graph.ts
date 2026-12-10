@@ -97,6 +97,7 @@ import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
+import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
 import {
   forecast,
   forecastSettings,
@@ -1077,6 +1078,29 @@ function readLines(): { dependency: boolean; flow: boolean } {
               }
             </div>
             <span class="wg-detail-actions">
+              <!-- F-189-T01: Back and Forward through the steps this panel showed, as a browser's. -->
+              <button
+                type="button"
+                class="wg-btn"
+                data-testid="wg-panel-back"
+                [disabled]="!history().canBack"
+                [attr.aria-label]="t().wgPanelBack"
+                [attr.title]="t().wgPanelBack"
+                (click)="goBack()"
+              >
+                <span aria-hidden="true">←</span>
+              </button>
+              <button
+                type="button"
+                class="wg-btn"
+                data-testid="wg-panel-forward"
+                [disabled]="!history().canForward"
+                [attr.aria-label]="t().wgPanelForward"
+                [attr.title]="t().wgPanelForward"
+                (click)="goForward()"
+              >
+                <span aria-hidden="true">→</span>
+              </button>
               @if (sel.state !== 'done') {
                 <button
                   type="button"
@@ -3670,10 +3694,24 @@ export class WorkGraphView {
     this.focusedId.set(id);
   }
 
+  /** F-189-T01: the steps this panel showed, for Back and Forward; a closed panel starts a new history. */
+  protected readonly history = signal<PanelHistory>(EMPTY_HISTORY);
+  protected goBack(): void {
+    this.travel(back(this.history()));
+  }
+  protected goForward(): void {
+    this.travel(forward(this.history()));
+  }
+  private travel(next: PanelHistory): void {
+    if (next === this.history() || !next.current) return;
+    if (this.selectNode(next.current, true)) this.history.set(next);
+  }
+
   /** Opens a step's panel; F-164-T31: the runway panel opens a block's step here too. */
-  selectNode(id: string): boolean {
+  selectNode(id: string, fromHistory = false): boolean {
     const node = this.graph().nodes.find((n) => n.id === id);
     if (!node) return false;
+    if (!fromHistory) this.history.update((h) => visit(h, id));
     this.ignoreOutsideClick = true;
     setTimeout(() => (this.ignoreOutsideClick = false), 0);
     this.selectedId.set(id);
@@ -3800,6 +3838,7 @@ export class WorkGraphView {
       this.copyTimer = null;
     }
     this.selectedId.set('');
+    this.history.set(EMPTY_HISTORY);
     this.opener?.focus();
     this.opener = null;
   }
