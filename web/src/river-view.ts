@@ -1,9 +1,17 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { BxRiver, workGraphAreaStyle, type RiverBatch, type RiverDay } from '@voidbrain/bricks/components';
-import { riverBlocks, riverDays, riverPlan, type KeptStep, type RiverPlanBatch } from '../../src/batch-river.ts';
+import {
+  riverBlocks,
+  riverDays,
+  riverFind,
+  riverPlan,
+  type KeptStep,
+  type RiverFound,
+  type RiverPlanBatch,
+} from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
-import { forecast, forecastSettings, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
+import { forecast, forecastSettings, isoDay, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, type RepoName } from '../../src/workshop-cards.ts';
@@ -32,6 +40,24 @@ const DAYS = 7;
   template: `
     <div class="rv-wrap" data-testid="wg-river">
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
+      <div class="rv-tools">
+        <label class="rv-field"
+          >{{ t().tlQueues }}
+          <select data-testid="rv-queues" [value]="'' + settings().queues" (change)="setQueues($event)">
+            @for (q of [1, 2, 3, 4]; track q) {
+              <option [value]="'' + q">{{ q }}</option>
+            }
+          </select></label
+        >
+        <form class="rv-find" role="search" (submit)="find($event)">
+          <label class="rv-field"
+            >{{ t().rvSearch }}
+            <input data-testid="rv-search" type="search" name="q" placeholder="F-181-T03" autocomplete="off"
+          /></label>
+          <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
+        </form>
+      </div>
+      <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
         class="rv-river"
         [queues]="queueNames()"
@@ -118,10 +144,60 @@ const DAYS = 7;
     .rv-river {
       min-inline-size: 0;
     }
-    .rv-planned {
+    .rv-planned,
+    .rv-tools,
+    .rv-found {
       grid-column: 1 / -1;
       margin: 0;
+    }
+    .rv-planned,
+    .rv-found {
       color: var(--muted);
+    }
+    .rv-found:empty {
+      display: none;
+    }
+    .rv-tools,
+    .rv-find {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 0.5rem 1rem;
+    }
+    .rv-field {
+      display: grid;
+      gap: 0.125rem;
+      color: var(--muted);
+    }
+    .rv-field select,
+    .rv-field input,
+    .rv-btn {
+      min-block-size: 32px;
+      padding: 0 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--panel2);
+      color: var(--text);
+      font: inherit;
+    }
+    .rv-field input {
+      inline-size: 12rem;
+      max-inline-size: 100%;
+    }
+    .rv-btn {
+      cursor: pointer;
+    }
+    .rv-field select:focus-visible,
+    .rv-field input:focus-visible,
+    .rv-btn:hover,
+    .rv-btn:focus-visible {
+      border-color: var(--accent);
+    }
+    @media (max-width: 640px) {
+      .rv-field select,
+      .rv-field input {
+        font-size: 16px;
+      }
     }
     .rv-panel {
       align-self: start;
@@ -223,7 +299,7 @@ export class RiverView {
   }
   protected readonly selected = signal<string | null>(null);
 
-  private readonly settings = computed(() =>
+  protected readonly settings = computed(() =>
     forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
   );
   private readonly forecast = computed(() =>
@@ -316,6 +392,41 @@ export class RiverView {
       day: this.dayOf().get(b.id),
     })),
   );
+  /** F-181-T09: the last search and where it found the step, null before any. */
+  private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);
+  protected readonly found = computed(() => {
+    const s = this.search();
+    if (!s) return '';
+    const t = this.t();
+    if (!s.at) return t.rvMissing.replace('{q}', s.query);
+    const start = this.forecast().items.find((i) => i.id === s.at!.step)?.start ?? null;
+    const n = s.at.batches === 1 ? t.rvBatchOne : t.rvBatches.replace('{n}', String(s.at.batches));
+    return (start === null ? t.rvFoundNoDay : t.rvFound)
+      .replace('{step}', refLabel(this.repos(), s.at.step))
+      .replace('{h}', String(Math.round(s.at.hours)))
+      .replace('{n}', n)
+      .replace('{day}', start === null ? '' : dayLabel(isoDay(start), this.language()));
+  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected find(e: Event): void {
+    e.preventDefault();
+    const query = String(new FormData(e.target as HTMLFormElement).get('q') ?? '').trim();
+    if (!query) return;
+    const at = riverFind(this.plan(), query);
+    this.search.set({ query, at });
+    if (!at) return;
+    this.selected.set(at.batch);
+    setTimeout(() =>
+      this.host.nativeElement
+        .querySelector(`[data-batch-id="${CSS.escape(at.batch)}"]`)
+        ?.scrollIntoView({ block: 'nearest' }),
+    );
+  }
+  /** F-181-T09: the what-if queue count is the Timeline's setting: changing it here re-plans both. */
+  protected setQueues(e: Event): void {
+    const v = Number((e.target as HTMLSelectElement).value);
+    if (Number.isFinite(v) && v > 0) this.store.keep({ ...this.store.saved(), queues: v });
+  }
   protected readonly picked = computed(() => this.plan().find((b) => b.id === this.selected()) ?? null);
   protected meta(b: RiverPlanBatch): string {
     const t = this.t();

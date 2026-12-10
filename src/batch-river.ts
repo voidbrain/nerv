@@ -201,3 +201,27 @@ export function riverDays(
     };
   });
 }
+
+/** F-181-T09: where a searched step is on the river: its batch, and the open work its queue does before it. */
+export interface RiverFound {
+  batch: string;
+  step: string;
+  /** Open hours before it: the earlier batches of its queue, then the open steps before it in its own batch. */
+  hours: number;
+  /** The earlier batches of its queue. */
+  batches: number;
+}
+
+/** F-181-T09: the step whose ID ("repo:F-001-T01" or "F-001-T01", any case) is `query`, or null. */
+export function riverFind(plan: readonly RiverPlanBatch[], query: string): RiverFound | null {
+  const q = query.trim().toLowerCase();
+  if (!q) return null;
+  const matches = (id: string) => id.toLowerCase() === q || id.slice(id.indexOf(':') + 1).toLowerCase() === q;
+  const batch = plan.find((b) => b.steps.some((s) => matches(s.id)));
+  if (!batch) return null;
+  const earlier = plan.filter((b) => b.queue === batch.queue && b.round < batch.round);
+  const at = batch.steps.findIndex((s) => matches(s.id));
+  const own = batch.steps.slice(0, at).filter((s) => !s.done);
+  const hours = earlier.reduce((sum, b) => sum + b.hoursLeft, 0) + own.reduce((sum, s) => sum + (s.hours ?? 0), 0);
+  return { batch: batch.id, step: batch.steps[at]!.id, hours: Math.round(hours * 10) / 10, batches: earlier.length };
+}

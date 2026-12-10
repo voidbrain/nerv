@@ -257,6 +257,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
           await queues(3);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 3`, 5000);
+          for (let i = 0; i < 50 && store.forecastSettings().get().queues !== 3; i++)
+            await new Promise((r) => setTimeout(r, 100));
           assert.equal(store.forecastSettings().get().queues, 3, 'saved as the Timeline setting');
           await queues(2);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
