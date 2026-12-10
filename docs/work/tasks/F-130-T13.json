@@ -61,5 +61,11 @@
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
+    }
   ]
 }

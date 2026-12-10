@@ -48,5 +48,11 @@
   },
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
+    }
   ]
 }

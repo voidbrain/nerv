@@ -41,7 +41,12 @@
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
