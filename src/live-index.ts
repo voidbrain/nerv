@@ -246,6 +246,41 @@ export interface WorkGraphData {
   repos: RepoName[];
   /** F-164-T31: problems the index found in a repository's files (the old page's Source problems). */
   sourceProblems: { repo: string; message: string }[];
+  /** F-200-T01 (coordinator:F-033-T34): each unarchived record of the answered repositories; none from an older index. */
+  records: WorkGraphRecord[];
+}
+
+/** F-200-T01: a record as work_graph serves it, with how many of its steps are implemented, verified or closed. */
+export interface WorkGraphRecord {
+  id: string;
+  repo: string;
+  recordId: string;
+  title: string;
+  kind: 'B' | 'F';
+  priority: string | null;
+  status: string;
+  steps: number;
+  stepsDone: number;
+}
+
+const RECORD_REF = /^[a-z][a-z0-9-]{0,39}:[BF]-\d{3}$/;
+const count = (v: unknown) => (typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : 0);
+
+function readRecords(raw: unknown): WorkGraphRecord[] {
+  return (Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [])
+    .filter((r) => r && typeof r.id === 'string' && RECORD_REF.test(r.id) && r.id === `${r.repo}:${r.recordId}`)
+    .slice(0, 2000)
+    .map((r) => ({
+      id: r.id as string,
+      repo: r.repo as string,
+      recordId: r.recordId as string,
+      title: text(r.title, 300),
+      kind: (r.recordId as string)[0] as 'B' | 'F',
+      priority: typeof r.priority === 'string' && /^P[0-3]$/.test(r.priority) ? r.priority : null,
+      status: text(r.status, 40),
+      steps: count(r.steps),
+      stepsDone: Math.min(count(r.stepsDone), count(r.steps)),
+    }));
 }
 
 export interface LiveIndexGraphQuery {
@@ -361,6 +396,7 @@ export function readWorkGraphAnswer(value: unknown): {
       .filter((e) => e && typeof e.from === 'string' && typeof e.to === 'string')
       .map((e) => ({ from: text(e.from, 120), to: text(e.to, 120), crossRepo: Boolean(e.crossRepo) })),
     repos: readRepoNames(a.repos),
+    records: readRecords(a.records),
     sourceProblems: (Array.isArray(a.sourceProblems) ? (a.sourceProblems as Record<string, unknown>[]) : [])
       .slice(0, 200)
       .map((p) => ({ repo: text(p?.repo, 60), message: text(p?.message, 300) })),
