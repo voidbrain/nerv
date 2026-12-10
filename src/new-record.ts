@@ -10,11 +10,11 @@ export interface NewRecordRequest {
   /** F-166-T17: an accepted Gap review proposal: its key (src/gap-decisions.ts) and evidence, for the record. */
   gap?: { key: string; evidence: string };
   /**
-   * F-166-T18: the decisions on review findings sent from one Summary panel (multi-record form): each accepted finding
-   * becomes a record with its first step, all in one PR; the declined ones, already kept in NERV, are listed in it.
-   * The title is then "review findings".
+   * F-166-T18: the review findings accepted in one Summary panel (multi-record form): each becomes a record with its
+   * first step, all in one PR. The card authorises only these records; NERV saves the panel's declines itself. The
+   * title is then "review findings".
    */
-  findings?: { accepted: AcceptedFinding[]; declined: DeclinedFinding[] };
+  findings?: AcceptedFinding[];
 }
 
 export interface AcceptedFinding {
@@ -24,15 +24,9 @@ export interface AcceptedFinding {
   evidence: string | null;
 }
 
-export interface DeclinedFinding {
-  key: string;
-  review: string;
-  text: string;
-  reason: string;
-}
-
 import { GAP_KEY } from './gap-decisions.ts';
 import { FINDING_KEY } from './finding-decisions.ts';
+import { SEND_LIMITS } from './finding-send.ts';
 
 const REPO = /^[a-z][a-z0-9-]{0,39}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -69,51 +63,27 @@ export function parseNewRecordRequest(value: unknown): NewRecordRequest {
   return { repo: v.repo, title, gap: { key: g.key, evidence: g.evidence.trim().replace(/\s+/g, ' ') } };
 }
 
-const ACCEPTED_MAX = 10;
-const DECLINED_MAX = 20;
-const FINDING_TEXT_MAX = 2000;
-const REASON_MAX = 500;
-
-/** F-166-T18: one panel's decisions: 1 to 10 accepted findings and up to 20 declined ones (the action body holds 40 kB), each named by its key. */
-function parseFindings(value: unknown): { accepted: AcceptedFinding[]; declined: DeclinedFinding[] } {
-  const v = value as Record<string, unknown> | null;
+/** F-166-T18: one panel's accepted findings, 1 to SEND_LIMITS.accepted, each named by its key, within the shared limits. */
+function parseFindings(value: unknown): AcceptedFinding[] {
   const bad = (why: string) => new Error(`findings ${why}.`);
-  if (
-    !v ||
-    typeof v !== 'object' ||
-    Array.isArray(v) ||
-    Object.keys(v).some((k) => k !== 'accepted' && k !== 'declined')
-  )
-    throw bad('takes accepted and declined');
-  if (!Array.isArray(v.accepted) || !v.accepted.length || v.accepted.length > ACCEPTED_MAX)
-    throw bad(`accepts 1 to ${ACCEPTED_MAX} findings`);
-  const declined = v.declined ?? [];
-  if (!Array.isArray(declined) || declined.length > DECLINED_MAX) throw bad(`declines at most ${DECLINED_MAX}`);
-  const item = (f: unknown, last: 'evidence' | 'reason') => {
+  if (!Array.isArray(value) || !value.length || value.length > SEND_LIMITS.accepted)
+    throw bad(`lists 1 to ${SEND_LIMITS.accepted} accepted findings`);
+  return value.map((f: unknown) => {
     const x = f as Record<string, unknown> | null;
-    if (!x || typeof x !== 'object' || Object.keys(x).some((k) => !['key', 'review', 'text', last].includes(k)))
-      throw bad(`items take key, review, text and ${last}`);
+    if (!x || typeof x !== 'object' || Object.keys(x).some((k) => !['key', 'review', 'text', 'evidence'].includes(k)))
+      throw bad('items take key, review, text and evidence');
     if (typeof x.key !== 'string' || !FINDING_KEY.test(x.key)) throw bad('items name a finding by its key');
     if (typeof x.review !== 'string' || !REPO.test(x.review)) throw bad('items name their review');
     const text = typeof x.text === 'string' ? x.text.trim().replace(/\s+/g, ' ') : '';
-    if (!text || text.length > FINDING_TEXT_MAX) throw bad('items carry the finding text');
-    return { key: x.key, review: x.review, text, x };
-  };
-  return {
-    accepted: v.accepted.map((f) => {
-      const { x, ...rest } = item(f, 'evidence');
-      const evidence = x.evidence ?? null;
-      if (evidence !== null && (typeof evidence !== 'string' || !evidence.trim() || evidence.length > 300))
-        throw bad('evidence is a path, a URL or null');
-      return { ...rest, evidence: evidence === null ? null : evidence.trim() };
-    }),
-    declined: declined.map((f) => {
-      const { x, ...rest } = item(f, 'reason');
-      const reason = x.reason === undefined ? '' : typeof x.reason === 'string' ? x.reason.trim() : null;
-      if (reason === null || reason.length > REASON_MAX) throw bad(`reasons have at most ${REASON_MAX} characters`);
-      return { ...rest, reason };
-    }),
-  };
+    if (!text || text.length > SEND_LIMITS.text) throw bad(`items carry the finding text, at most ${SEND_LIMITS.text}`);
+    const evidence = x.evidence ?? null;
+    if (
+      evidence !== null &&
+      (typeof evidence !== 'string' || !evidence.trim() || evidence.length > SEND_LIMITS.evidence)
+    )
+      throw bad('evidence is a path, a URL or null');
+    return { key: x.key, review: x.review, text, evidence: evidence === null ? null : evidence.trim() };
+  });
 }
 
 /** F-166-T18: a record title from a finding's text: one line, no table pipe, at most 120 characters. */

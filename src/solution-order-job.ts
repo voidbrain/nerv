@@ -618,7 +618,7 @@ const idsFrom = (first: string, n: number): string[] =>
 
 /** The PR's title; F-166-T18: one PR for every accepted finding of a panel names each record. */
 const newRecordTitle = (id: string, request: NewRecordRequest) => {
-  const n = request.findings?.accepted.length;
+  const n = request.findings?.length;
   if (!n) return `docs(${id}): new record from the NERV Workshop: ${request.title}`;
   return n === 1
     ? `docs(${id}): new record from a NERV review finding`
@@ -663,7 +663,7 @@ export function openNewRecordPr(
     const title = newRecordTitle(id, options);
     const date = new Date().toISOString().slice(0, 10);
     // F-166-T18: a record per accepted finding, with consecutive IDs, all in this one PR.
-    const accepted = options.findings?.accepted;
+    const accepted = options.findings;
     const ids = idsFrom(id, accepted?.length ?? 1);
     const drafts = accepted
       ? accepted.map((f, i) => ({
@@ -685,11 +685,8 @@ export function openNewRecordPr(
     git(['-C', worktreePath, 'commit', '-m', title]);
     const what = accepted
       ? [
-          'New records drafted from review findings the owner decided in one NERV Summary panel, approved by the owner.',
-          ...accepted.map((f, i) => `- Accepted (${f.review}): ${f.text} -> ${ids[i]}`),
-          ...(options.findings?.declined ?? []).map(
-            (f) => `- Declined (${f.review}): ${f.text}${f.reason ? ` (reason: ${f.reason})` : ''}`,
-          ),
+          'New records drafted from review findings the owner accepted in one NERV Summary panel, approved by the owner.',
+          ...accepted.map((f, i) => `- ${ids[i]} (${f.review}): ${f.text}`),
         ].join('\n')
       : `${options.gap ? 'A new record drafted from a NERV Gap review proposal' : 'A new record drafted from the NERV Workshop search (it found no open work with these words)'}, approved by the owner.`;
     const pushed = pushBranchAndOpenPr(

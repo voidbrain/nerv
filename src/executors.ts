@@ -669,8 +669,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'solution.new_record_pr',
     effect: 'write-external',
     about:
-      'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere or from a Gap review proposal the owner accepted, or a record per review finding the owner accepted in one Summary panel (the declined ones listed), behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record IDs; never merges.',
-    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}} or {"repo": string, "findings": {"accepted": [{"key", "review", "text", "evidence": string|null}], "declined": [{"key", "review", "text", "reason"}]}}',
+      'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere or from a Gap review proposal the owner accepted, or a record per review finding the owner accepted in one Summary panel, behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record IDs; never merges.',
+    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}} or {"repo": string, "findings": [{"key", "review", "text", "evidence": string|null}]}',
   },
   {
     name: 'coding.start_job',
@@ -1586,7 +1586,7 @@ function executeRaw(
       // F-166-T18: the accepted findings keep the PR, so each shows it.
       if (request.findings)
         backend.findingDecisions?.().accepted(
-          request.findings.accepted.map((f) => f.key),
+          request.findings.map((f) => f.key),
           out.prUrl,
         );
       return out;

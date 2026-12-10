@@ -1,13 +1,14 @@
 /**
  * F-166-T18 (owner 2026-12-05: "1 accept decline per each finding", then "ok" to one PR per panel): the owner's decision
  * on each finding of a review result, in NERV's SQLite. Declined keeps its optional reason and does not come back while
- * the finding's evidence is unchanged (the key is made from the project, the finding's stable id and its evidence);
+ * the finding is unchanged (the key is made from the project, the review, the finding's id, text and evidence);
  * Accepted keeps the PR its draft record opened (solution.new_record_pr, multi-record form). Operational state, never a
  * source of truth. Plain TypeScript, no framework.
  */
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { LiveIndexHealthView } from './workshop-health.ts';
+import { SEND_LIMITS } from './finding-send.ts';
 
 export interface FindingDecision {
   key: string;
@@ -17,14 +18,21 @@ export interface FindingDecision {
 }
 
 export const FINDING_KEY = /^[0-9a-f]{16}$/;
-const REASON_MAX = 500;
-const DECLINES_MAX = 50;
+const REASON_MAX = SEND_LIMITS.reason;
+const DECLINES_MAX = SEND_LIMITS.declined;
 const PR_URL = /^https:\/\/[^\s]{1,300}$/;
 
-/** A finding's key: the same project, id and evidence give the same key; reworded text keeps it. */
-export function findingKey(repo: string, f: { id: string; evidence: string | null; text?: string }): string {
+/**
+ * A finding's key: its project, review, id, text and evidence. An id is unique only within one manifest and evidence
+ * may be null, so the id alone would let a decline hide another finding; a reworded finding comes back.
+ */
+export function findingKey(
+  repo: string,
+  review: string,
+  f: { id: string; text: string; evidence: string | null },
+): string {
   return createHash('sha256')
-    .update(JSON.stringify([repo, f.id, f.evidence]))
+    .update(JSON.stringify([repo, review, f.id, f.text, f.evidence]))
     .digest('hex')
     .slice(0, 16);
 }
@@ -108,7 +116,7 @@ export function applyFindingDecisions(
                   ? {
                       ...run,
                       findings: run.findings.map((f) => {
-                        const key = findingKey(p.repo, f);
+                        const key = findingKey(p.repo, r.kind, f);
                         const d = by.get(key);
                         if (!d) return { ...f, key };
                         return d.decision === 'declined'

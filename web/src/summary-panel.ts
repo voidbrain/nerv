@@ -63,6 +63,15 @@ import { areaForecast, forecast, forecastSettings, isoDay, measuredSpeed } from 
 import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
+import {
+  draftsOf,
+  evidenceKind,
+  overLimit,
+  SEND_LIMITS,
+  sendFindingDecisions,
+  toggleDraft,
+  type FindingDrafts,
+} from '../../src/finding-send.ts';
 import { Session } from './session.ts';
 
 /**
@@ -480,7 +489,7 @@ export const underDialog = (html: string): string =>
                 </li>
               }
             </ul>
-            <!-- One Send for every decision made in this panel: one PR, one approval card. -->
+            <!-- One Send for the panel: the accepted findings as one PR behind one approval card, then the declines saved. -->
             <bx-draft-bar
               [compact]="true"
               [hasDraft]="draftCount(r.repo) > 0"
@@ -491,10 +500,19 @@ export const underDialog = (html: string): string =>
               [savingText]="t().liNewRecordSending"
               [waitingText]="t().liNewRecordWaiting"
               [errorText]="sendState().get(r.repo)?.text ?? ''"
+              [commitDisabled]="overLimit(r.repo)"
               commitTestId="li-summary-send-decisions"
               (commit)="sendDecisions(r.repo)"
               (dropDraft)="clearDrafts(r.repo)"
             />
+            @if (overLimit(r.repo)) {
+              <p class="meta" data-testid="li-summary-send-limit">{{ limitText() }}</p>
+            }
+            @if (sendState().get(r.repo)?.saved; as saved) {
+              <p class="meta" role="status" data-testid="li-summary-declines-saved">
+                {{ t().smDeclinesSaved.replace('{n}', '' + saved) }}
+              </p>
+            }
           } @else {
             <p class="meta">{{ t().smNoReviews }}</p>
           }
@@ -1356,22 +1374,18 @@ export class SummaryPanel {
   }
 
   /**
-   * F-166-T18: the decisions made in the open panels and not sent yet, by finding key; the declines and the accepted
-   * findings sent since the view was read; Send's state per project.
+   * F-166-T18: the choices made in the open panels and not sent yet (src/finding-send.ts); the declines and the
+   * accepted findings sent since the view was read; Send's state and the declines it saved, per project.
    */
-  private readonly findingDrafts = signal<
-    ReadonlyMap<
-      string,
-      { repo: string; review: string; finding: Finding; decision: 'accepted' | 'declined'; reason: string }
-    >
-  >(new Map());
+  private readonly findingDrafts = signal<FindingDrafts>(new Map());
   protected readonly declinedNow = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly sentNow = signal<ReadonlySet<string>>(new Set());
   protected readonly inspecting = signal('');
   protected readonly sending = signal<ReadonlySet<string>>(new Set());
-  protected readonly sendState = signal<ReadonlyMap<string, { state: 'waiting' | 'error' | 'idle'; text: string }>>(
-    new Map(),
-  );
+  protected readonly sendState = signal<
+    ReadonlyMap<string, { state: 'waiting' | 'error' | 'idle'; text: string; saved: number }>
+  >(new Map());
+  protected readonly evidenceKind = evidenceKind;
 
   protected findingsOf(review: Review): Finding[] | null {
     return latestFindings(review);
@@ -1389,23 +1403,23 @@ export class SummaryPanel {
   protected draftOf(key: string) {
     return this.findingDrafts().get(key);
   }
-  /** Accept or Decline; pressing the chosen one again takes the choice back. */
   protected choose(repo: string, review: string, finding: Finding, decision: 'accepted' | 'declined'): void {
-    const key = finding.key!;
-    this.findingDrafts.update((m) => {
-      const next = new Map(m);
-      if (m.get(key)?.decision === decision) next.delete(key);
-      else next.set(key, { repo, review, finding, decision, reason: '' });
-      return next;
-    });
-    this.sendState.update((m) => new Map(m).set(repo, { state: 'idle', text: '' }));
+    this.findingDrafts.update((m) => toggleDraft(m, { repo, review, finding, decision, reason: '' }));
   }
   protected setReason(key: string, reason: string): void {
     const d = this.findingDrafts().get(key);
     if (d) this.findingDrafts.update((m) => new Map(m).set(key, { ...d, reason }));
   }
   protected draftCount(repo: string): number {
-    return [...this.findingDrafts().values()].filter((d) => d.repo === repo).length;
+    return draftsOf(this.findingDrafts(), repo).length;
+  }
+  protected overLimit(repo: string): boolean {
+    return overLimit(draftsOf(this.findingDrafts(), repo));
+  }
+  protected limitText(): string {
+    return this.t()
+      .smSendLimit.replace('{a}', String(SEND_LIMITS.accepted))
+      .replace('{d}', String(SEND_LIMITS.declined));
   }
   protected sendLabel(repo: string): string {
     const n = this.draftCount(repo);
@@ -1414,64 +1428,27 @@ export class SummaryPanel {
   protected clearDrafts(repo: string): void {
     this.findingDrafts.update((m) => new Map([...m].filter(([, d]) => d.repo !== repo)));
   }
-  /** A URL opens outside, a Markdown document of the project in the dialog, any other path is only named. */
-  protected evidenceKind(evidence: string | null): 'url' | 'doc' | 'path' | 'none' {
-    if (!evidence) return 'none';
-    if (/^https:\/\//.test(evidence)) return 'url';
-    return /^docs\/[A-Za-z0-9._/-]+\.md$/.test(evidence) && !evidence.split('/').includes('..') ? 'doc' : 'path';
-  }
 
-  /**
-   * Send: the declines are kept at once; the accepted findings become one PR in the project, a record and first step
-   * each, behind one approval card that lists the declines too (workshop-v2 §7, owner answer 14).
-   */
+  /** Send (src/finding-send.ts): what it sent or saved leaves the choices; a failure keeps them and says why. */
   protected async sendDecisions(repo: string): Promise<void> {
     const t = this.t();
-    const drafts = [...this.findingDrafts().values()].filter((d) => d.repo === repo);
-    const item = (d: (typeof drafts)[number]) => ({ key: d.finding.key!, review: d.review, text: d.finding.text });
-    const accepted = drafts
-      .filter((d) => d.decision === 'accepted')
-      .map((d) => ({ ...item(d), evidence: d.finding.evidence }));
-    const declined = drafts
-      .filter((d) => d.decision === 'declined')
-      .map((d) => ({ ...item(d), reason: d.reason.trim() }));
-    const say = (state: 'waiting' | 'error' | 'idle', text = '') =>
-      this.sendState.update((m) => new Map(m).set(repo, { state, text }));
     this.sending.update((s) => new Set(s).add(repo));
-    try {
-      if (declined.length) {
-        await this.session.request('live-index/finding-decisions', {
-          method: 'PUT',
-          body: JSON.stringify({ declines: declined.map((d) => ({ key: d.key, reason: d.reason })) }),
-        });
-        this.declinedNow.update((m) => new Map([...m, ...declined.map((d) => [d.key, d.reason] as const)]));
-      }
-      this.clearDrafts(repo);
-      if (!accepted.length) return say('idle');
-      const request = { repo, findings: { accepted, declined } };
-      const proposal = (await this.session.request('live-index/records/propose', {
-        method: 'POST',
-        body: JSON.stringify(request),
-      })) as { ok: true; title: string } | { ok: false; message: string };
-      if (!proposal.ok) return say('error', `${t.liNewRecordFailed} ${proposal.message}`);
-      const act = (await this.session.request('actions', {
-        method: 'POST',
-        body: JSON.stringify({
-          request: proposal.title,
-          tool: 'solution.new_record_pr',
-          args: request,
-          stage: 'production',
-        }),
-      })) as { outcome: string; reason?: string };
-      if (act.outcome !== 'approval' && act.outcome !== 'grant')
-        return say('error', `${t.liNewRecordFailed} ${act.reason ?? ''}`);
-      this.sentNow.update((s) => new Set([...s, ...accepted.map((f) => f.key)]));
-      say('waiting');
-    } catch (e) {
-      say('error', `${t.liNewRecordFailed} ${e instanceof Error ? e.message : ''}`);
-    } finally {
-      this.sending.update((s) => new Set([...s].filter((r) => r !== repo)));
-    }
+    const out = await sendFindingDecisions(repo, draftsOf(this.findingDrafts(), repo), (path, init) =>
+      this.session.request(path, init),
+    );
+    const done = new Set([...out.sent, ...out.declined.map((d) => d.key)]);
+    this.findingDrafts.update((m) => new Map([...m].filter(([k]) => !done.has(k))));
+    this.declinedNow.update((m) => new Map([...m, ...out.declined.map((d) => [d.key, d.reason] as const)]));
+    this.sentNow.update((s) => new Set([...s, ...out.sent]));
+    const error = out.error === 'limit' ? this.limitText() : out.error;
+    this.sendState.update((m) =>
+      new Map(m).set(repo, {
+        state: error ? 'error' : out.sent.length ? 'waiting' : 'idle',
+        text: error ? `${t.liNewRecordFailed} ${error}` : '',
+        saved: out.declined.length,
+      }),
+    );
+    this.sending.update((s) => new Set([...s].filter((r) => r !== repo)));
   }
 
   /** F-166-T03: what a Launch said, by "repo:kind": proposed (the card waits for the owner) or why it was refused. */

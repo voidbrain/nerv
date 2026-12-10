@@ -23,11 +23,14 @@
     "backlog-integration"
   ],
   "id": "F-166-T36",
-  "title": "Do the owner's F-166-T35 choice on a whole result's Accept and Decline",
-  "goal": "One way to decide a review result",
+  "title": "Remove a whole result's Accept and Decline; one \"Mark as evaluated\" per result; the measure on each accepted finding",
+  "goal": "Decide findings one by one, and mark a result as evaluated",
   "status": "planned",
   "acceptance": [
-    "As F-166-T35 answers: what goes is removed with its state, helpers and tests (review-marks, the dialog's mark actions, the hybrid count in resultsToCheck); what moves is tested where it lands",
+    "From the owner's F-166-T35 answer, 2026-12-10: \"per-finding acceptance is correct. per document acceptance no, unless it is used to mark 'yes, we evaluated this', ignoring how many findings were accepted. IF document acceptance is the right naming\"",
+    "The whole-result Accept and Decline of F-166-T10 are removed with their state, helpers and tests (the dialog's mark actions, the hybrid count in resultsToCheck)",
+    "A review result gets one mark, \"Mark as evaluated\" (\"Segna come valutato\"), shown as \"Evaluated ✓\" (\"Valutato ✓\") once set; it does not depend on how many findings were accepted or declined. The name is the main session's proposal, since the owner questioned \"acceptance\" as the name",
+    "Assumption, cheap to undo (the owner did not name where it goes): F-166-T12's adoption measure (Measured by: findings, a skill, tokens) moves to each accepted finding, and its effect shows at the review's next run",
     "Italian and English; axe; tests committed failing first"
   ],
   "validation": [

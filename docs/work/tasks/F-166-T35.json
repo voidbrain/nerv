@@ -19,10 +19,11 @@
   "id": "F-166-T35",
   "title": "Owner decides: remove a whole result's Accept and Decline, and where the adoption measure goes",
   "goal": "Choose what happens to the Accept and Decline of a whole review result now that each finding is decided",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-10 building F-166-T18: its acceptance removes the Accept and Decline of a whole result (F-166-T10) with their code and tests, but F-166-T12's \"Measured by\" (findings, a skill, tokens; F-166-T21) is chosen on that Accept, so removing it removes the adoption measure too",
-    "Reply one of: \"remove all\" (the whole-result Accept and Decline and the adoption measure go; F-166-T22 is cancelled); \"move the measure\" (the whole-result buttons go; \"Measured by\" moves into the panel beside Send decisions, for the run whose findings were accepted); \"keep\" (the dialog keeps Accept and Decline only for results whose run lists no findings). Expected: the agent records the answer here and F-166-T36 does it"
+    "Reply one of: \"remove all\" (the whole-result Accept and Decline and the adoption measure go; F-166-T22 is cancelled); \"move the measure\" (the whole-result buttons go; \"Measured by\" moves into the panel beside Send decisions, for the run whose findings were accepted); \"keep\" (the dialog keeps Accept and Decline only for results whose run lists no findings). Expected: the agent records the answer here and F-166-T36 does it",
+    "2026-12-10, closed: the owner answered in chat: \"per-finding acceptance is correct. per document acceptance no, unless it is used to mark 'yes, we evaluated this', ignoring how many findings were accepted. IF document acceptance is the right naming\". F-166-T36 does it."
   ],
   "effort": {
     "size": "small",
@@ -30,7 +31,7 @@
     "basis": "Estimated 2026-12-10. Not a measurement.",
     "reviewed": "2026-12-10",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "validation": [
