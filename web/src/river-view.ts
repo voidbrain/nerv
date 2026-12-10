@@ -50,7 +50,7 @@ const DAYS = 7;
                   <span class="rv-step-id">{{ s.id }}</span>
                   <span class="rv-step-title">{{ s.title }}</span>
                   <span class="rv-step-meta"
-                    >{{ s.hours === null ? '—' : s.hours + ' h' }}{{ s.next ? ' · ' + t().rvNext : '' }}</span
+                    >{{ s.hours === null ? '—' : s.hours + ' h' }}{{ s.next ? ' · ' + t().rvNext : '' }}{{ s.verify ? ' · ' + t().rvVerify : '' }}</span
                   >
                 </button>
               </li>

@@ -2,6 +2,7 @@
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
 import { agentCanStart, type WorkGraphNode } from './live-index.ts';
+import { toVerify } from './step-state.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
 export const BATCH_SIZE = 10;
@@ -28,6 +29,11 @@ export interface NextInQueue {
   done: boolean;
 }
 
+/** B-294: a merged (Implemented) step, or one with 0 h left, waits for verification: it is never work to run. */
+export function awaitsVerification(n: Pick<WorkGraphNode, 'state' | 'status' | 'remainingHours'>): boolean {
+  return n.state !== 'done' && (toVerify(n) || n.remainingHours === 0);
+}
+
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
   (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
 
@@ -51,7 +57,8 @@ export function freezeBatch(
 }
 
 /**
- * The step queue `queue` starts next: the first of its batch that is not done, not parked, has every prerequisite
+ * The step queue `queue` starts next: the first of its batch that is not done, not waiting for verification (B-294),
+ * not parked, has every prerequisite
  * done, and whose repository runs no other job (two docs-only steps may share one). A step whose prerequisite is open
  * in another queue's batch, or parked, is listed in `waiting` and the queue moves on.
  */
@@ -76,7 +83,7 @@ export function nextInQueue(
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
-    if (!n) continue;
+    if (!n || awaitsVerification(n)) continue;
     const blocker = n.dependsOn.find((d) => !isDone(d));
     if (blocker) {
       const other = parked.has(blocker) ? 'parked' : queueOf(blocker);
