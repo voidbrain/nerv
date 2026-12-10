@@ -72,7 +72,8 @@
     ".github/workflows/backlog-views.yml": "core/.github/workflows/backlog-views.yml",
     "tools/overlap.mjs": "core/tools/overlap.mjs",
     "tools/new.mjs": "core/tools/new.mjs",
-    "tools/dependency-audit.mjs": "core/tools/dependency-audit.mjs"
+    "tools/dependency-audit.mjs": "core/tools/dependency-audit.mjs",
+    "tools/axe-routes.mjs": "angular/tools/axe-routes.mjs"
   },
   "forked": {},
   "freshness": {
