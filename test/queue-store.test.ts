@@ -113,6 +113,42 @@ describe('B-283-T02 queues that ran', () => {
     assert.equal(new QueueStore(new DatabaseSync(':memory:')).queuesRan(new Date('2026-12-30T20:00:00Z')), 1);
   });
 
+  it("F-181-T07: is served: GET /api/live-index/queue-batches, each queue's latest batch for the batch river", async () => {
+    const store = new Store(':memory:');
+    store.queues().freeze(2, steps, at);
+    store.queues().progress(2, 'alpha:F-001-T01', { state: 'done', pr: 7 }, at);
+    const token = 'f'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    try {
+      const get = (q = '') =>
+        fetch(origin + '/api/live-index/queue-batches' + q, { headers: { authorization: 'Bearer ' + token } });
+      const r = await get();
+      assert.equal(r.status, 200);
+      const body = (await r.json()) as { batches: { queue: number; steps: { step: string; state: string }[] }[] };
+      assert.deepEqual(
+        body.batches.map((b) => [b.queue, b.steps.map((s) => [s.step, s.state])]),
+        [
+          [
+            2,
+            [
+              ['alpha:F-001-T01', 'done'],
+              ['beta:F-002-T01', 'open'],
+            ],
+          ],
+        ],
+      );
+      assert.equal((await get('?queue=1')).status, 400);
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+
   it('is served: GET /api/live-index/queues-ran', async () => {
     const store = new Store(':memory:');
     const token = 'f'.repeat(32);

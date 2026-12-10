@@ -162,3 +162,57 @@ test('B-294: the river shows a merged step as waiting for verification, never as
     ],
   );
 });
+
+test("F-181-T07: a queue's batch kept in NERV's store runs as it is, its closed and implemented steps counted done", () => {
+  const nodes = [
+    node('A', { placement: 0, state: 'done', status: 'closed' }),
+    node('B', { placement: 1, status: 'implemented', state: 'in-progress', remainingHours: 2 }),
+    node('C', { placement: 2, agentHours: 3 }),
+    node('D', { placement: 3, agentHours: 1.5 }),
+    node('E', { placement: 4 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:A', state: 'done' },
+        { step: 'alpha:B', state: 'open' },
+        { step: 'alpha:C', state: 'open' },
+        { step: 'alpha:D', state: 'open' },
+        { step: 'alpha:gone', state: 'open' },
+      ],
+    ],
+  ]);
+  const [b1, b2] = riverPlan(nodes, { queues: 1, current });
+  assert.deepEqual(steps(b1!), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(
+    b1!.steps.map((s) => s.done),
+    [true, true, false, false],
+  );
+  assert.equal(b1!.done, 2);
+  assert.equal(b1!.hoursLeft, 4.5, 'only the open steps count, never the merged one');
+  assert.equal(b1!.steps.find((s) => s.next)?.id, 'alpha:C');
+  assert.deepEqual(steps(b2!), ['E'], 'the next batch never takes a step the kept batch holds');
+});
+
+test('F-181-T07: a kept batch with no open step left is replaced by the batch frozen now', () => {
+  const nodes = [node('A', { placement: 0, state: 'done', status: 'closed' }), node('B', { placement: 1 })];
+  const [b1] = riverPlan(nodes, { queues: 1, current: new Map([[1, [{ step: 'alpha:A', state: 'done' }]]]) });
+  assert.deepEqual(steps(b1!), ['B']);
+  assert.equal(b1!.done, 0);
+});
+
+test('F-181-T07: a step that waits on a step of an earlier batch is marked waiting, a startable one is not', () => {
+  const nodes = [
+    node('A', { placement: 0 }),
+    node('B', { placement: 1, state: 'waiting', agentReady: false, dependsOn: ['alpha:A'] }),
+  ];
+  const plan = riverPlan(nodes, { queues: 1 });
+  assert.deepEqual(
+    plan.flatMap((b) => b.steps.map((s) => [s.id, s.waiting])),
+    [
+      ['alpha:A', false],
+      ['alpha:B', true],
+    ],
+  );
+});
