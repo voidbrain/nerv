@@ -2,17 +2,19 @@
   "version": 1,
   "id": "F-190-T01",
   "parent": "F-190",
-  "title": "Reconcile to 🦺 Harness 12.8.2, read JSON records, add the axe pass per route, migrate NERV's records",
-  "goal": "Reconcile to 🦺 Harness 12.8.2, read JSON records, add the axe pass per route, migrate NERV's records",
+  "title": "Reconcile to 🦺 Harness 12.9.0, read JSON records, add the axe pass per route, migrate NERV's records",
+  "goal": "Reconcile to 🦺 Harness 12.9.0, read JSON records, add the axe pass per route, migrate NERV's records",
   "status": "implemented",
   "acceptance": [
-    "F-190-T01 (#1415): NERV is on 🦺 Harness 12.8.2. NERV's own readers of a record read JSON-and-prose and Markdown records alike, each with a test of one of each: the task panel's next action (src/step-recap.ts), check-pr-record, check-threat-map and the Workshop's new record PR (src/new-record.ts, with the prose refusals of the template's tools/new.mjs, a test first). None of them parses a record's JSON, so a malformed one cannot crash them (a test). The Summary and the live-index search read the Coordinator's index, whose rows come from the work-items reader of both forms",
+    "F-190-T01 (#1415): NERV is on 🦺 Harness 12.9.0 (12.8.2, then 12.9.0: a waiting owner step shows ⏳ before its face). NERV's own readers of a record read JSON-and-prose and Markdown records alike, each with a test of one of each: the task panel's next action (src/step-recap.ts), check-pr-record, check-threat-map and the Workshop's new record PR (src/new-record.ts, with the prose refusals of the template's tools/new.mjs, a test first). None of them parses a record's JSON, so a malformed one cannot crash them (a test). The Summary and the live-index search read the Coordinator's index, whose rows come from the work-items reader of both forms",
     "The axe pass per route (🦺 Harness 12.0.0 tools/axe-routes.mjs, copied): test/axe-routes.browser.mjs runs it on NERV's CDP driver over /, /full, /workshop and the old /dashboard/, in the browser evaluation group; a serious or critical violation fails it. What it found: B-301 and B-302 (fixed in #1415), B-303 (moderate, reported)",
-    "work-items migrate converts every NERV record to JSON and prose. First the 23 records it refused are fixed: owner cues whose check the agent now runs become agent check steps (owner 2026-12-04: convert owner checks to agent work where possible) or say No where a step already covers them; the rest are backed by owner steps (B-134-T02, F-120-T20, F-152-T10, F-193-T09); B-197's hand-off row moves to its notes; F-007's slice table becomes a list. The Workshop lists the same records, owner cues and hours before and after the migration (compared in the PR)",
+    "work-items migrate (12.9.0) converts every NERV record to JSON and prose, re-run on main's records after merging origin/main. Before it: the records main's closing sweep F-195-T01 archived (B-076, B-161, B-162, B-164) and its owner -T02 steps keep main's form, and B-129-T02, B-130-T02 and B-135-T02 take that form too; cues an existing agent step or closed step already covers say No (B-123, B-148, B-184, B-199, B-200, F-148, F-186); the rest are backed by owner steps (B-134-T02, F-120-T20, F-152-T10, F-193-T09, F-090-T16, F-142-T09); B-197's hand-off row moves to its notes; F-007's slice table becomes a list; each record's Estimates facts stay as a note (177 records). docs/acceptance/f190-migration-compare.md compares main's Workshop ledger and steps with the branch's: every difference explained, no owner cue lost; the owner marks on F-004, F-016, F-157 and F-193 show as ⏳ 🧑‍🔧",
     "check:fast, npm test and npm run test:browser pass",
     "NERV owner 2026-12-10 \"yes\" to the optional harness parts: in this reconcile also add the axe pass per route (Harness 12.0.0, tools/axe-routes.mjs) to the browser suite; if project-harness:F-140-T01's release is out, reconcile to it (built views are already on here)",
     "NERV owner 2026-12-10 in chat, \"Hold for both\": #1415 lands only with the axe pass and the migration, so the earlier split into two more steps is undone",
-    "2026-12-10 (Queue B batch 3): skipped again, with what it needs: NERV is on 🦺 Harness 12.2.2, so the reconcile to 12.8.1 spans six releases with adapted files (AGENTS.md, BACKLOG-RULES, docs/backlog/) that need a fresh-context design review, which the queue rules leave out of a queue batch; and work-items migrate rewrites all 231 NERV records, which conflicts with every other open NERV PR. It needs its own session, run when no other NERV PR is open, with the review in the same PR."
+    "2026-12-10 (NERV Queue B batch 4): not started (agent context; rolls to the next batch). Since 🚦 coordinator#321 (Coordinator:F-041-T01) the Coordinator's records are JSON and prose, and 🦺 Harness is at 12.8.0 (12.8.1 prepared in project-harness's Queue B batch 2 PR): reconcile to the latest tag, and the readers this step names must read the Coordinator's JSON records too.",
+    "2026-12-10 (Queue B batch 3): skipped again, with what it needs: NERV is on 🦺 Harness 12.2.2, so the reconcile to 12.8.1 spans six releases with adapted files (AGENTS.md, BACKLOG-RULES, docs/backlog/) that need a fresh-context design review, which the queue rules leave out of a queue batch; and work-items migrate rewrites all 231 NERV records, which conflicts with every other open NERV PR. It needs its own session, run when no other NERV PR is open, with the review in the same PR.",
+    "2026-12-10, owner \"Hold for both\" for #1415: merge origin/main (main's form for the archived records, the owner -T02 steps and the dependencies of B-134-T02, B-182-T03, B-183-T02 and F-152-T10), reconcile to 🦺 Harness 12.9.0, re-run the migration keeping the Estimates facts, and redo the comparison against a fresh baseline from main"
   ],
   "dependsOn": [
     "coordinator:F-041-T01"
@@ -31,11 +33,11 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "medium",
-    "estimate": "5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed; 2026-12-10 grown to 5 h with the axe pass and the migration (owner: hold for both). Not a measurement.",
+    "size": "large",
+    "estimate": "6.5 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed; 2026-12-10 grown to 5 h with the axe pass and the migration (owner: hold for both), and 1.5 h more for the merge, the 12.9.0 reconcile and the second migration. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 5
+    "agentHours": 6.5
   },
   "category": "code",
   "prs": [

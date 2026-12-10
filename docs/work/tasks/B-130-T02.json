@@ -2,14 +2,16 @@
   "version": 1,
   "id": "B-130-T02",
   "parent": "B-130",
-  "title": "Agent check: an unused Misato's Apt keeps its normal look on the live dashboard",
-  "goal": "Agent check: an unused Misato's Apt keeps its normal look on the live dashboard",
+  "title": "Owner live check: an unused Misato's Apt keeps its normal look on the live dashboard",
+  "goal": "Owner live check: an unused Misato's Apt keeps its normal look on the live dashboard",
   "status": "planned",
   "acceptance": [
-    "The owner check this record's cue named until 2026-12-10, now the agent's: After the update reaches the service, on the Mac run `nerv open dashboard` and select a finished sortie the MAGI granted without asking you (S-6AD9 or a new one): Misato's Apt looks like MAGI, Sync, Plug and EVA when unvisited (no dashed border, no \"· skipped\"), and the line from Sync goes straight to the plug.",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "After the update reaches the service, on the Mac run `nerv open dashboard` and select a finished sortie the MAGI granted without asking you (S-6AD9 or a new one): Misato's Apt looks like MAGI, Sync, Plug and EVA when unvisited (no dashed border, no \"· skipped\"), and the line from Sync goes straight to the plug.",
+    "2026-12-10 (F-190-T01): the owner check this record's cue named, kept the owner's as main's closing sweep (F-195-T01) keeps the same live looks (owner 2026-12-10, \"Hold for both\": take main's form for the owner -T02 steps)"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "B-130-T01"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -25,10 +27,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-10, as the closing sweep F-195-T01 estimates a live look. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 0.5
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
   },
-  "prs": []
+  "category": "owner-check",
+  "prs": [],
+  "ownerLink": "docs/work/records/B-130.md"
 }
