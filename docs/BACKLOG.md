@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 2 | 57 | 20 |
+| **This week** | 19 | 2 | 57 | 20 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 99 | 130 |
+| **Open** | 100 | 130 |
 | **Require Human 🧑** | 28 | 33 |
 
 ### Require Human 🧑
@@ -57,7 +57,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 843 h agent + 28.25 h owner across 651 open steps of 99 features and 126 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 846 h agent + 28.25 h owner across 652 open steps of 100 features and 126 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -8775,6 +8775,44 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="f-202"></a>[✨ F-202](#top)
+
+**One Gauntlet page in NERV: packs, evaluated models and their results**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-202-T01 — Gauntlet page: packs, evaluated models, results table (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner question 2026-12-10: where are Gauntlet's test packs, the evaluated models and their results, and is there one index page, in Gauntlet or in NERV? There is none. Packs live as JSON in the Gauntlet repository (examples/*-v1.json), results in its docs (LEDGER.md, NIGHTS.md, COMPARISONS.md) and in NERV's evals/gauntlet/ledger.json; NERV's Settings > Models panel (F-161) only shows a strength per model inside the model picker. |
+| **Reproduce** | Look for the list of packs, which models ran which pack, and their scores: they are spread over Gauntlet markdown, JSON files and the model picker; no page shows them together. |
+| **Check** | F-202-T01: a NERV Gauntlet page (Bricks first) lists the packs with their cases, the evaluated models, and a pack-by-model results table with dates and links to the evidence, from evals/gauntlet/ledger.json |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-202-t01"></a>F-202-T01 — Gauntlet page: packs, evaluated models, results table | — | 0 h | 3 h | Planned | models-and-pilots | [PR #1420](https://github.com/voidbrain/nerv/pull/1420) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-202.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-202-T01: [PR #1420](https://github.com/voidbrain/nerv/pull/1420) recorded. — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
 
 </details>
 
