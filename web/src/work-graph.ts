@@ -2857,6 +2857,8 @@ export class WorkGraphView {
   readonly nodeSelect = output<string>();
   /** F-164-T86: a picked area's chip asks the Areas panel to take it out. */
   readonly areaOff = output<string>();
+  /** F-170-T09: the view picked (graph, tree, timeline, river or backlog), so the card folds its side on the Timeline. */
+  readonly viewChange = output<string>();
   /** F-164-T86: a picked area's name: its title in the areas list, else its ID. */
   protected areaTitle(ref: string): string {
     return this.areaList().find((a) => a.ref === ref)?.title ?? ref.slice(ref.indexOf(':') + 1);
@@ -2977,6 +2979,7 @@ export class WorkGraphView {
   }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
     this.graphMode.set(id === 'tree' || id === 'timeline' || id === 'river' || id === 'backlog' ? id : 'graph');
+    this.viewChange.emit(this.graphMode());
     if (id !== 'tree' && id !== 'timeline' && id !== 'river' && id !== 'backlog')
       this.setLayout({ kind: id === 'graph' ? 'tree' : id });
   }

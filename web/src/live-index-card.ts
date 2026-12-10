@@ -265,20 +265,20 @@ function readSideHidden(): boolean {
             </p>
           }
 
-          <div class="wg-split" [class.side-hidden]="sideHidden()">
+          <div class="wg-split" [class.side-hidden]="sideFolded()">
             <div class="wg-side">
               <button
                 type="button"
                 class="side-toggle"
                 data-testid="wg-side-toggle"
-                [attr.aria-expanded]="!sideHidden()"
-                [attr.aria-label]="sideHidden() ? t().liSideShow : t().liSideHide"
-                [title]="sideHidden() ? t().liSideShow : t().liSideHide"
+                [attr.aria-expanded]="!sideFolded()"
+                [attr.aria-label]="sideFolded() ? t().liSideShow : t().liSideHide"
+                [title]="sideFolded() ? t().liSideShow : t().liSideHide"
                 (click)="toggleSide()"
               >
-                <span aria-hidden="true">{{ sideHidden() ? '»' : '«' }}</span>
+                <span aria-hidden="true">{{ sideFolded() ? '»' : '«' }}</span>
               </button>
-              @if (!sideHidden()) {
+              @if (!sideFolded()) {
               <nerv-areas-panel
                 [view]="shownAreasView()"
                 [here]="areaHereCounts()"
@@ -324,6 +324,7 @@ function readSideHidden(): boolean {
                 [todo]="tab() === 'todo'"
                 [areaList]="areaList()"
                 (areaOff)="pickArea($event, true)"
+                (viewChange)="viewShown($event)"
               />
               <nerv-live-index-search-outside
                 [hits]="outside()"
@@ -796,7 +797,22 @@ export class LiveIndexCard implements OnInit {
   protected readonly tab = signal<'graph' | 'todo' | 'order' | 'summary'>('graph');
   /** F-164-T72: the Workshop side column hidden, remembered on this device (the Timeline view, F-170-T02, shares it). */
   protected readonly sideHidden = signal(readSideHidden());
+  /**
+   * F-170-T09 (owner 3a): while the Timeline shows, the side column folds by itself and one click brings it back for
+   * that visit; the saved choice is untouched and holds again in every other view.
+   */
+  protected readonly timelineShown = signal(false);
+  private readonly sideBack = signal(false);
+  protected readonly sideFolded = computed(() => (this.timelineShown() ? !this.sideBack() : this.sideHidden()));
+  protected viewShown(view: string): void {
+    this.timelineShown.set(view === 'timeline');
+    this.sideBack.set(false);
+  }
   protected toggleSide(): void {
+    if (this.timelineShown()) {
+      this.sideBack.update((v) => !v);
+      return;
+    }
     this.sideHidden.update((v) => !v);
     try {
       localStorage.setItem(SIDE_KEY, JSON.stringify(this.sideHidden()));
