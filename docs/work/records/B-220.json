@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-220",
+  "kind": "bug",
+  "title": "Workshop cards: the meta line sits 2 px apart between cards on macOS Chrome",
+  "priority": "P3",
+  "opened": "2026-12-05",
+  "reviewed": "2026-12-05"
+}

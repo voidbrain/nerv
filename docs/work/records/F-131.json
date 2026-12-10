@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-131",
+  "kind": "feature",
+  "title": "Quick commands: shortcut buttons that show other projects' cards through MCP",
+  "priority": "P3",
+  "opened": "2026-11-25",
+  "reviewed": "2026-11-26"
+}

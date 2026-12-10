@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-141",
+  "kind": "bug",
+  "title": "Dashboard: the updater status is lost among the Health rows, and Settings is misaligned",
+  "priority": "P3",
+  "opened": "2026-11-25",
+  "reviewed": "2026-11-26"
+}

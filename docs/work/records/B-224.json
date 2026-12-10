@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-224",
+  "kind": "bug",
+  "title": "Picking an area in the side column does not update the Area filter",
+  "priority": "P2",
+  "opened": "2026-12-05",
+  "reviewed": "2026-12-05"
+}

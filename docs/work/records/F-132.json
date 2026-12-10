@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-132",
+  "kind": "feature",
+  "title": "A GitHub pilot: trigger and watch GitHub workflows, starting with the coordinator refresh",
+  "priority": "P3",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}

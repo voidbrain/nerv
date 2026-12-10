@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-213",
+  "kind": "bug",
+  "title": "Area colours repeat: 44 areas share 7 colours, keyed by area ID across projects",
+  "priority": "P3",
+  "opened": "2026-12-04",
+  "reviewed": "2026-12-04"
+}
