@@ -8,7 +8,14 @@
   "acceptance": [
     "On the Mac, run `nerv open full` after the update (it opens the full dashboard signed in): each section shows live data and an idle poll reloads nothing; switching the theme between plain and EVA changes both layouts",
     "On the Mac and the phone, open the simple view: it shows the chat, pending approvals, health at a glance, push on/off and a link to the full dashboard, and nothing else; the link opens the full dashboard and back",
-    "On the phone, the installed app opens the workspace"
+    "On the phone, the installed app opens the workspace",
+    "B-096 and B-112 (carried 2026-12-10 by the owner's decision): the Sephirot flow on /full (F-130-T07): open a sortie that asked you something and ran no action (a declined Blue approval): an apartment → Debrief route in the decision colour, beside plan → Debrief, Entry Plug and EVA cages read as skipped; a route lights only when the sortie took it; with no sortie picked every route is drawn, the conditional ones dashed and dimmed",
+    "B-107: Pilots on /full: two cards per row, call name and second name each on a full-width line, the Model select inside its card",
+    "B-110 and B-141: Health on /full: Update now beside Update availability only when an update is available, and no update button in Settings; the updater status is a box in its state colour with a bold title",
+    "B-113: with an update available, Update now on /full keeps the page signed in, shows Updating… until NERV answers on the new revision, then shows no button",
+    "B-134: once a push reaches the iPhone (the push itself is F-004-T10's procedure, docs/acceptance/f004-t06-phone-push-procedure.md), Health on /full reads \"Phone push · 1 device · last ok (201) · <time>\"",
+    "B-142: Health on /full, on the Mac and the phone: Service sample and every \"Link · …\" row on one line, label left and ✓, ✗ or · with the value right; Update availability is the last row",
+    "B-141 and B-146: Settings on /full: the update schedule on the left, Paired devices and Notifications on the right; in the iPhone Home Screen app two columns with no sideways scroll; Enable notifications shows only when this phone can turn them on, and once on reads Turn off"
   ],
   "dependsOn": [
     "F-130-T13"
@@ -28,16 +35,69 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.25 h owner",
-    "basis": "Estimated 2026-11-25: a walk through every section and one push tap. Re-estimated 2026-11-25 (+0.5 h): the simple view and the theme switch too. Not a measurement. 2026-11-26: the push-tap check moved out, it is F-004-T10's (owner-step triage); -0.25 h.",
-    "reviewed": "2026-11-26",
+    "estimate": "2.75 h owner",
+    "basis": "Estimated 2026-11-25: a walk through every section and one push tap. Re-estimated 2026-11-25 (+0.5 h): the simple view and the theme switch too. Not a measurement. 2026-11-26: the push-tap check moved out, it is F-004-T10's (owner-step triage); -0.25 h. 2026-12-10: +1.5 h: the nine owner looks of B-096, B-107, B-110, B-112, B-113, B-134, B-141, B-142 and B-146 (0.25 h each on the old dashboard) join this walk through the same sections.",
+    "reviewed": "2026-12-10",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 1.25,
+    "ownerHours": 2.75,
     "ownerKind": "procedure"
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "B-096-T02",
+      "kind": "supersedes",
+      "why": "B-096's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    },
+    {
+      "step": "B-107-T02",
+      "kind": "supersedes",
+      "why": "B-107's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    },
+    {
+      "step": "B-110-T02",
+      "kind": "supersedes",
+      "why": "B-110's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    },
+    {
+      "step": "B-112-T02",
+      "kind": "supersedes",
+      "why": "B-112's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    },
+    {
+      "step": "B-113-T02",
+      "kind": "supersedes",
+      "why": "B-113's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    },
+    {
+      "step": "B-134-T02",
+      "kind": "supersedes",
+      "why": "B-134's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    },
+    {
+      "step": "B-141-T02",
+      "kind": "supersedes",
+      "why": "B-141's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    },
+    {
+      "step": "B-142-T02",
+      "kind": "supersedes",
+      "why": "B-142's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    },
+    {
+      "step": "B-146-T02",
+      "kind": "supersedes",
+      "why": "B-146's owner look at the old dashboard moves to /full (owner 2026-12-10); its line is in this step's acceptance"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 1442,
+      "note": "owner decision 2026-12-10"
+    }
   ]
 }

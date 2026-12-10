@@ -32,6 +32,8 @@ export interface Pilot {
   lineage?: string[];
   pinned?: boolean;
   retired?: boolean;
+  /** B-274-T01: the Gauntlet pack the model proposal grades this pilot on; local, never offered to a peer. */
+  pack?: string;
 }
 /** Pilot definition offered by a base over the Kaji heartbeat (local roster flags like pinned/retired are omitted). */
 export interface PilotOffer {
@@ -123,7 +125,7 @@ export type PilotPatch = Partial<
     | 'pinned'
     | 'retired'
   >
-> & { secondName?: string | null };
+> & { secondName?: string | null; pack?: string | null };
 const PATCH_KEYS: readonly string[] = [
   'name',
   'secondName',
@@ -142,6 +144,7 @@ const PATCH_KEYS: readonly string[] = [
   'lineage',
   'pinned',
   'retired',
+  'pack',
 ];
 /** Adds a pilot to a roster and validates the result. */
 export function addPilot(roster: readonly Pilot[], entry: Pilot): Pilot[] {
@@ -186,6 +189,10 @@ export function updatePilot(roster: readonly Pilot[], id: string, patch: PilotPa
     if (patch.retired !== undefined) {
       if (patch.retired) updated.retired = true;
       else delete updated.retired;
+    }
+    if (patch.pack !== undefined) {
+      if (patch.pack === null || patch.pack === '') delete updated.pack;
+      else updated.pack = patch.pack;
     }
     return updated;
   });
@@ -234,8 +241,9 @@ const PILOT_KEYS = [
   'lineage',
   'pinned',
   'retired',
+  'pack',
 ] as const;
-const OFFER_KEYS = PILOT_KEYS.filter((k) => k !== 'pinned' && k !== 'retired');
+const OFFER_KEYS = PILOT_KEYS.filter((k) => k !== 'pinned' && k !== 'retired' && k !== 'pack');
 const SCOPE_RE = /^[a-z][a-z0-9-]{1,39}$/;
 const ID_RE = /^[a-z][a-z0-9-]{1,30}$/;
 const cleanText = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
@@ -300,6 +308,8 @@ function parsePilotEntry(raw: unknown, out: readonly Pilot[], allowLocalFlags: b
   if (allowLocalFlags)
     for (const f of ['pinned', 'retired'] as const)
       if (p[f] !== undefined && typeof p[f] !== 'boolean') throw new Error(`Pilot ${p.id}: ${f} is true or false.`);
+  if (p.pack !== undefined && (typeof p.pack !== 'string' || !SCOPE_RE.test(p.pack)))
+    throw new Error(`Pilot ${p.id}: pack is a Gauntlet pack id: lower-case letters, digits and dashes (2-40 chars).`);
   return {
     id: p.id,
     name: cleanText(p.name),
@@ -320,6 +330,7 @@ function parsePilotEntry(raw: unknown, out: readonly Pilot[], allowLocalFlags: b
     ...(lineage !== undefined ? { lineage } : {}),
     ...(allowLocalFlags && p.pinned ? { pinned: true } : {}),
     ...(allowLocalFlags && p.retired ? { retired: true } : {}),
+    ...(p.pack !== undefined ? { pack: p.pack as string } : {}),
   };
 }
 /** Checks the roster from config.json; the generic pilot is implicit (its model is roles.consultant) and never listed. */
@@ -337,7 +348,7 @@ export function validatePilots(value: unknown): Pilot[] {
 export function toPilotOffers(roster: readonly Pilot[]): PilotOffer[] {
   return roster
     .filter((p) => !p.retired)
-    .map(({ pinned: _pinned, retired: _retired, ...offer }) => ({
+    .map(({ pinned: _pinned, retired: _retired, pack: _pack, ...offer }) => ({
       ...offer,
       keywords: [...offer.keywords],
       ...(offer.skills ? { skills: [...offer.skills] } : {}),

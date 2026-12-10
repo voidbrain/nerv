@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-201",
-  "kind": "bug",
-  "title": "Workshop hover: the card border grows and the dimming flashes",
-  "priority": "P3",
-  "opened": "2026-12-03",
-  "reviewed": "2026-12-03"
-}

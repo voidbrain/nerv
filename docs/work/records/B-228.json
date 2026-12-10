@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-228",
-  "kind": "bug",
-  "title": "Summary Launch says \"Reading the work graph…\" while it proposes, and calls a refused launch an unreadable index",
-  "priority": "P3",
-  "opened": "2026-12-05",
-  "reviewed": "2026-12-06"
-}

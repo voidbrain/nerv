@@ -20,3 +20,5 @@ bx-sortable-list{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-sortabl
 bx-draft-bar{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-control-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent);--bx-on-accent:var(--brand-fg);--bx-danger:var(--warn)}
 /* F-194-T01: under Mono (Bricks' mono) emoji take their text glyph where the platform has one, and pictures render in greys. */
 .dash[data-accent='mono']{font-variant-emoji:text}.dash[data-accent='mono'] :is(img,picture,video,canvas){filter:grayscale(1)}
+/* F-196-T03: the loading skeleton and the refresh spinner on the workspace tokens. */
+bx-skeleton,bx-spinner{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent)}

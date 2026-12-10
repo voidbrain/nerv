@@ -10,6 +10,7 @@ import {
   goalLanding,
   isoDay,
   measuredSpeed,
+  openPrWork,
   ownerSessions,
   SESSION_HOUR,
   startDays,
@@ -329,6 +330,21 @@ test('F-166-T28: each area in the area order: steps done of all, hours left and 
     [1, 5, 8, 75],
     'F-166-T34: the total counts the implemented steps, and % done counts them finished as work_graph does',
   );
+});
+
+test('F-170-T19: the work not yet on main: open steps whose PR is still open, and their agent hours', () => {
+  const pr = (state: string) => [{ number: 7, state, ci: null }];
+  const nodes = [
+    node('A', { prs: pr('open'), agentHours: 2 }),
+    node('B', { prs: [...pr('merged'), { number: 9, state: 'open', ci: 'success' }], agentHours: 1.5 }),
+    node('C', { prs: pr('merged') }),
+    node('D', { prs: pr('open'), state: 'done' }),
+    node('E', { prs: pr('open'), agentHours: null, remainingHours: null }),
+    node('F', { kind: 'record', prs: pr('open') }),
+    node('G'),
+  ];
+  assert.deepEqual(openPrWork(nodes), { steps: ['alpha:A', 'alpha:B', 'alpha:E'], hours: 3.5, atLeast: true });
+  assert.deepEqual(openPrWork([node('G')]), { steps: [], hours: 0, atLeast: false });
 });
 
 test('B-269: a kept session whose day passed with its step open is missed, and the step goes to the next free session', () => {

@@ -9,7 +9,8 @@
     "Stage nodes, edges, MAGI result and timeline match live.js for the same sortie; no simulated stages in live mode",
     "A test from a recorded sortie fixture to the rendered stages",
     "Owner 2026-12-04 in chat (F-164-T47): the Sephirot is drawn with the shared Bricks graph component (bricks:F-017-T10, a fixed map layout), not its own lines",
-    "Owner 2026-12-04 (Bricks first, F-178): the timeline is bx-timeline"
+    "Owner 2026-12-04 (Bricks first, F-178): the timeline is bx-timeline",
+    "Owner 2026-12-10 (carried from B-096 and B-112, superseded by the /full workspace): the flow keeps the old dashboard's routes: a sortie that stopped at Misato's apartment has an apartment → Debrief route in the decision colour and Entry Plug and EVA cages read as skipped; a route lights only when the sortie took it; with no sortie picked every route is drawn, the conditional ones dashed and dimmed; a test from a sortie fixture for each"
   ],
   "dependsOn": [
     "F-130-T06",
@@ -51,5 +52,11 @@
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1442,
+      "note": "owner decision 2026-12-10"
+    }
   ]
 }

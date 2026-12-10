@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-263",
-  "kind": "bug",
-  "title": "The B-150 midnight test takes its midnight from the real clock",
-  "priority": "P3",
-  "opened": "2026-12-07",
-  "reviewed": "2026-12-07"
-}
