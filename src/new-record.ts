@@ -63,6 +63,20 @@ export function nextRecordId(files: readonly string[], texts: readonly string[])
 }
 
 /**
+ * A JSON record's prose value, as the harness's tools/new.mjs writes it (12.8.2): one line, and refused when it starts
+ * with `|`, holds a status line or, outside code, `<details>`, which check:work refuses in prose.
+ */
+function prose(value: string): string {
+  const line = value.trim().replace(/\s*\n\s*/g, ' ');
+  const outsideCode = line.replace(/\\`/g, '').replace(/`[^`\n]*`/g, '');
+  if (/^\|/.test(line) || /Human action required/.test(line) || /<details>/.test(outsideCode))
+    throw new Error(
+      `"${line.slice(0, 60)}" holds what a JSON record's prose refuses (a leading |, a status line or <details>)`,
+    );
+  return line;
+}
+
+/**
  * The record and its first step, as the harness generator writes them (P3, no human action, 1 h). F-166-T17: from an
  * accepted Gap review proposal, the Issue cites its evidence. F-190-T01: for a project whose records are JSON (harness
  * 12.5.0 new.mjs), the record is its JSON fields plus prose (Issue, Reproduce, Check, Notes); derived values are not
@@ -83,7 +97,7 @@ export function draftRecord(
   const reproduce = `Not yet written: drafted from the ${source}.`;
   const next = `${date}: drafted from the NERV ${source}; first step ${id}-T01 plans it.`;
   const record = asJson
-    ? `# ${id}\n\n## Issue\n\n${issue}\n\n## Reproduce\n\n${reproduce}\n\n## Check\n\n${check}\n\n## Notes\n\n${next}\n`
+    ? `# ${id}\n\n## Issue\n\n${prose(issue)}\n\n## Reproduce\n\n${prose(reproduce)}\n\n## Check\n\n${prose(check)}\n\n## Notes\n\n${prose(next)}\n`
     : `### ${id}
 
 **${title}**
