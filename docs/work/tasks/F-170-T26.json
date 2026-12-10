@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-170-T26",
+  "parent": "F-170",
+  "title": "Not scheduled sorts by Proposed day",
+  "goal": "The Not scheduled table sorts by the proposed day, not by its text",
+  "status": "planned",
+  "acceptance": [
+    "F-170-T21 left Proposed unsortable: bx-data-table sorts by cell text, so '1 Jan' would come before '11 Dec'",
+    "Once 🧱 Bricks:F-003-T08 (a cell's sort value) is released and NERV moves to it: Proposed is sortable and sorts by the ISO day; a browser test committed failing first; Italian and English"
+  ],
+  "dependsOn": [
+    "bricks:F-003-T08",
+    "F-170-T21"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1445,
+      "note": "batch 4"
+    }
+  ]
+}

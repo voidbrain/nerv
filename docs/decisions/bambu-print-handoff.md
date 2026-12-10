@@ -5,6 +5,7 @@ Status: Accepted (decision for F-087)
 
 ## 1. Base & Slicer CLI
 
+- **Printer**: a Bambu Lab A1 on the home Wi-Fi (owner 2026-12-10); it takes jobs over Wi-Fi or from its microSD card.
 - **Target base**: `NERV-02` (Tabgha, Windows 11), where Bambu Connect is installed and signed in, dispatched via `F-050` whole-job handoff.
 - **Slicer CLI & profiles**: Use Bambu Studio / OrcaSlicer CLI (`--slice 0 --load-settings <machineProfile> --load-filaments <materialProfile> --export-3mf <out.gcode.3mf> <input.stl>`).
   - Material and machine profiles must match the base's explicit allowlist; any unknown profile is **refused** before slicing.

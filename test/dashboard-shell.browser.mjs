@@ -135,6 +135,24 @@ test(
             await choose(evaluate, SELECT.accent, accent);
             assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe eva · ${mode} · ${accent}`);
           }
+        // F-194-T01: Mono in both themes, dark and light: greys only, Bricks' status tokens included, and axe clean.
+        for (const theme of ['simple', 'eva'])
+          for (const mode of ['dark', 'light']) {
+            await choose(evaluate, SELECT.theme, theme);
+            await choose(evaluate, SELECT.mode, mode);
+            await choose(evaluate, SELECT.accent, 'mono');
+            await until(`document.querySelector('nerv-dashboard').dataset.accent === 'mono'`);
+            const tones = await evaluate(
+              `(() => { const s = getComputedStyle(document.querySelector('nerv-dashboard')); return ['--ok', '--danger', '--accent', '--eva01', '--bx-ok', '--bx-series-blue'].map((k) => s.getPropertyValue(k).trim()); })()`,
+            );
+            for (const tone of tones)
+              assert.match(
+                tone,
+                /^#([0-9a-f]{2})\1\1$|^#([0-9a-f])\2\2$/i,
+                `${theme} · ${mode} · mono: ${tone} is a grey`,
+              );
+            assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe ${theme} · ${mode} · mono`);
+          }
 
         // A hidden page pauses the feed; visible again, it reconnects.
         await evaluate(

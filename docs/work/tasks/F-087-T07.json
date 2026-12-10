@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-087-T07",
+  "parent": "F-087",
+  "title": "Print agent: watch the A1's print over the local network and report when it ends or fails",
+  "goal": "Print agent: watch the A1's print over the local network and report when it ends or fails",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat: the print agent does \"both, dev mode later\". Only after the owner turns on Developer Mode (F-087-T06): Tabgha reads the A1's state on the local network (progress, layer, time left, errors), and NERV sends one inbox item when the print ends or fails, with the time and grams against the slice's estimate; nothing starts or stops a print by itself; tests against a fake printer"
+  ],
+  "dependsOn": [
+    "F-087-T06"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1465,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

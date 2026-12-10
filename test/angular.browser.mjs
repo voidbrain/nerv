@@ -1008,7 +1008,7 @@ test(
       );
       for (const theme of ['eva', 'simple'])
         for (const mode of ['dark', 'light'])
-          for (const accent of ['orange', 'blue', 'green', 'violet', 'ochre'])
+          for (const accent of ['orange', 'blue', 'green', 'violet', 'ochre', 'mono'])
             for (const crt of theme === 'eva' ? [false, true] : [false]) {
               await pick('theme', theme);
               await pick('mode', mode);
