@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-184",
+  "kind": "bug",
+  "title": "`nerv open` cannot land on the full dashboard: typing /full reloads and asks for pairing again",
+  "priority": "P3",
+  "opened": "2026-11-27",
+  "reviewed": "2026-12-02"
+}

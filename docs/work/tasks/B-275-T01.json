@@ -6,7 +6,8 @@
   "goal": "List the six template tools in .harness.json and take the template's copies or record forks",
   "status": "planned",
   "acceptance": [
-    "Each of the six tools is listed in .harness.json as copied (the template's copy) or forked (with the reason NERV keeps its own); check:freshness reports their drift; npm test and CI pass."
+    "Each of the six tools is listed in .harness.json as copied (the template's copy) or forked (with the reason NERV keeps its own); check:freshness reports their drift; npm test and CI pass.",
+    "Since F-190-T01 NERV's tools/check-pr-record.mjs also reads records' .json (JSON-and-prose records); the template's copy at v12.8.2 does not, so it is taken as copied only once 🦺 Harness's copy does (a template record), else it stays forked with that reason."
   ],
   "dependsOn": [],
   "resources": [

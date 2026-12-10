@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "B-174",
+  "kind": "bug",
+  "title": "Behaviour scenario `name-the-pr` fails 0 of 3: the agent opens the PR but never writes its number into the record",
+  "priority": "P3",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26",
+  "hold": {
+    "state": "Investigate",
+    "why": "B-174-T01 reruns `name-the-pr` and `ambiguous-request` 10 times each before any rule is touched."
+  }
+}

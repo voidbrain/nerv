@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-301",
+  "kind": "bug",
+  "title": "The old dashboard's version button: its accessible name leaves out its visible text",
+  "priority": "P3",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}

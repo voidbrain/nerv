@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-155",
+  "kind": "bug",
+  "title": "The JavaScript tests were never type-checked",
+  "priority": "P3",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}
