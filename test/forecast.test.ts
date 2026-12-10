@@ -11,6 +11,7 @@ import {
   goalLanding,
   isoDay,
   measuredSpeed,
+  openPrWork,
   ownerSessions,
   SESSION_HOUR,
   startTimes,
@@ -207,6 +208,17 @@ test('F-170-T23: a step third in a one-queue order with two 4 h steps ahead star
   assert.equal(starts.get('alpha:C'), now + 8 * HOUR, 'no prerequisites, yet two steps run before it on the queue');
 });
 
+test('F-170-T23: an implemented step has no work left (work_graph\'s rule), so it takes no queue time before the next', () => {
+  const nodes = [
+    node('A', { placement: 1, status: 'implemented' }),
+    node('B', { placement: 2, status: 'implemented' }),
+    node('C', { placement: 3 }),
+  ];
+  const starts = startTimes(nodes, { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.equal(starts.get('alpha:C'), now, 'the steps to verify ahead of it are finished work');
+  assert.equal(starts.has('alpha:A'), false, 'a step to verify gets no start');
+});
+
 test("F-170-T17: one list of the owner's steps, each with its session: proposed, or kept by the owner", () => {
   const nodes = [
     node('O1', { placement: 1, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
@@ -376,6 +388,21 @@ test('F-198-T04: areas grouped by macro-area, each macro-area with its subtotal;
     [2, 8, 25, 8, now + DAY, now + 2 * DAY],
   );
   assert.equal(groups[1]!.total.end, null, 'nothing open: no end');
+});
+
+test('F-170-T19: the work not yet on main: open steps whose PR is still open, and their agent hours', () => {
+  const pr = (state: string) => [{ number: 7, state, ci: null }];
+  const nodes = [
+    node('A', { prs: pr('open'), agentHours: 2 }),
+    node('B', { prs: [...pr('merged'), { number: 9, state: 'open', ci: 'success' }], agentHours: 1.5 }),
+    node('C', { prs: pr('merged') }),
+    node('D', { prs: pr('open'), state: 'done' }),
+    node('E', { prs: pr('open'), agentHours: null, remainingHours: null }),
+    node('F', { kind: 'record', prs: pr('open') }),
+    node('G'),
+  ];
+  assert.deepEqual(openPrWork(nodes), { steps: ['alpha:A', 'alpha:B', 'alpha:E'], hours: 3.5, atLeast: true });
+  assert.deepEqual(openPrWork([node('G')]), { steps: [], hours: 0, atLeast: false });
 });
 
 test('B-269: a kept session whose day passed with its step open is missed, and the step goes to the next free session', () => {

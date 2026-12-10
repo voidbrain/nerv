@@ -4,10 +4,11 @@
   "parent": "B-296",
   "title": "Rename Your turn's Now to Ready for you (Pronto per te)",
   "goal": "Rename Your turn's Now to Ready for you (Pronto per te)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09: \"now not the best section title\": three things are called Now (this group, the Timeline's Now, the Workshop's Now pins). Assumption, cheap to change: \"Ready for you (N)\" / \"Pronto per te (N)\"; the saved open state keeps its key; the Timeline's Now and the Now pins keep their word",
-    "i18n en and it; STYLE-GUIDE Your turn groups updated; browser test reads the new summary"
+    "i18n en and it; STYLE-GUIDE Your turn groups updated; browser test reads the new summary",
+    "2026-12-10, implemented (Queue A, 2026-12-10): Your turn's Now reads Ready for you / Pronto per te; the saved open state keeps its key; test/workshop-turn-lines.browser.mjs reads the new summary in English and Italian; STYLE-GUIDE updated; both browser tests and npm test green"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,10 @@
     {
       "pr": 1402,
       "note": "recorded"
+    },
+    {
+      "pr": 1434,
+      "note": "implemented"
     }
   ],
   "areas": [

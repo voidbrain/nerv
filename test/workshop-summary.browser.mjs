@@ -55,6 +55,7 @@ for (const [language, words] of /** @type {const} */ ([
       hoursLeft: 'Hours left by project, area and record',
       solutionWord: 'Solution',
       back: 'Back:',
+      openPr: 'Not yet on main: 1 h of agent work, in steps with an open PR: 1.',
     },
   ],
   [
@@ -80,6 +81,7 @@ for (const [language, words] of /** @type {const} */ ([
       hoursLeft: 'Ore rimaste per progetto, area e scheda',
       solutionWord: 'Soluzione',
       back: 'Indietro:',
+      openPr: 'Non ancora su main: 1 h di lavoro degli agenti, nei passi con una PR aperta: 1.',
     },
   ],
 ])) {
@@ -105,7 +107,8 @@ for (const [language, words] of /** @type {const} */ ([
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
-        node('alpha:F-001-T01', 'available'),
+        // F-170-T19: a step with an open PR: its work is done but not on main yet.
+        { ...node('alpha:F-001-T01', 'available'), prs: [{ number: 7, state: 'open', ci: 'pending' }] },
         node('alpha:F-001-T02', 'locked', 'decision'),
         node('beta:F-002-T01', 'done'),
       ],
@@ -185,6 +188,11 @@ for (const [language, words] of /** @type {const} */ ([
           `[...${table}.querySelectorAll('th')].map((h) => [...h.querySelectorAll('button, .hint-head')].map((b) => b.textContent.trim()).join('') || h.textContent.trim())`,
         );
         assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
+        // F-170-T19: the work in open PRs, not yet on main, said in hours.
+        const openPr = await evaluate(
+          `document.querySelector('[data-testid="li-summary-open-pr"]')?.textContent.trim()`,
+        );
+        assert.ok(openPr?.startsWith(words.openPr), `open PR work: ${openPr}`);
         const shared = heads.indexOf(words.audit);
         const some = heads.findIndex((h) => h.endsWith('*'));
         assert.ok(shared > 0 && some > shared, `the shared procedure before the project-only one, marked: ${heads}`);

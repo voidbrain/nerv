@@ -243,6 +243,7 @@
         "test/workshop-list-layout.browser.mjs",
         "test/workshop-list-lines.browser.mjs",
         "test/workshop-move.browser.mjs",
+        "test/workshop-card-menu.browser.mjs",
         "test/workshop-prioritise.browser.mjs",
         "test/workshop-new-record.browser.mjs",
         "test/workshop-page.browser.mjs",
