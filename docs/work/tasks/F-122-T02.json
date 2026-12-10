@@ -34,17 +34,21 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3.5 h agent",
-    "basis": "Estimated 2026-11-24 when opened from the coordinator gap review. Not a measurement. Reassessed 2026-11-25 after the owner decisions: +0.5 h for classifying alerts by kind (probe kinds from grover_overview, the serious/minor table, its test) and the single listing message for the first poll; the unreachable messages and the F-004-T10 order were already in the design.",
-    "reviewed": "2026-11-25",
-    "agentHours": 3.5,
+    "estimate": "2.25 h agent",
+    "basis": "Estimated 2026-11-24 when opened from the coordinator gap review. Not a measurement. Reassessed 2026-11-25 after the owner decisions: +0.5 h for classifying alerts by kind (probe kinds from grover_overview, the serious/minor table, its test) and the single listing message for the first poll; the unreachable messages and the F-004-T10 order were already in the design. Re-estimated 2026-12-10 from 3.5 h to 2.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2.25,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 3.5
+    "estimateAgentHours": 2.25
   },
   "prs": [
     {
       "pr": 775,
       "note": "owner decisions recorded in the design"
+    },
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
     }
   ],
   "areas": [

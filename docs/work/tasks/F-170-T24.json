@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-170-T24",
+  "parent": "F-170",
+  "title": "The forecast adds the measured landing time after each batch",
+  "goal": "The forecast counts the time a batch's PRs take to land on main, not agent hours alone",
+  "status": "planned",
+  "acceptance": [
+    "Split 2026-12-10 by Queue B from F-170-T19, which shows the work in open PRs on the Summary: the landing time (PR ready to merge, per batch PR or merge train; owner 2026-12-09: \"was landing time, about 12min, included in agent speed?\") is not served anywhere NERV reads; Coordinator F-043-T01's trend_stats serves PR lead time per week and repository; this step reads it and adds the median landing time after each batch of a queue (10 steps, docs/agents/parallel-work.md), says it in the forecast's basis line, and says when it is not served",
+    "Tests on a fixed graph and lead-time answer, committed failing first; Italian and English"
+  ],
+  "dependsOn": [
+    "F-170-T19",
+    "coordinator:F-043-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1439,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-170-T19",
+      "kind": "distinct",
+      "why": "split from F-170-T19 on 2026-12-10: T19 shows the agent work still in open PRs on the Summary; T24 adds the measured landing time per batch to the forecast, once Coordinator F-043-T01 serves PR lead times"
+    }
+  ]
+}

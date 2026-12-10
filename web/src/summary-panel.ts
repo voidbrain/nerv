@@ -62,7 +62,7 @@ import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { WorkshopStatus } from './workshop-status.ts';
-import { areaForecast, forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
+import { areaForecast, forecast, forecastSettings, isoDay, measuredSpeed, openPrWork } from '../../src/forecast.ts';
 import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
@@ -134,6 +134,10 @@ export const underDialog = (html: string): string =>
             </p>
           }
         }
+      }
+      @if (openPr(); as o) {
+        <!-- Work done in open PRs: the forecast's measured speed counts it only once it merges. -->
+        <p class="meta" data-testid="li-summary-open-pr">{{ o }}</p>
       }
       @switch (view()?.state) {
         @case (undefined) {
@@ -1149,6 +1153,15 @@ export class SummaryPanel {
   readonly retry = output<'health' | 'merged' | 'gaps'>();
   protected readonly chainOpen = signal('');
   protected readonly nodeIds = computed(() => new Set(this.nodes().map((n) => n.id)));
+  /** F-170-T19: the agent hours done in open PRs and not yet on main, in one sentence; empty with none. */
+  protected readonly openPr = computed(() => {
+    const w = openPrWork(this.nodes());
+    if (!w.steps.length) return '';
+    const t = this.t();
+    return t.smOpenPr
+      .replace('{h}', `${w.atLeast ? t.wgAtLeast + ' ' : ''}${w.hours}`)
+      .replace('{n}', String(w.steps.length));
+  });
   readonly charts = input<{
     records: DonutChartSlice[];
     repos: string[];
