@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-166-T30",
+  "parent": "F-166",
+  "title": "Summary areas table: colour square, plain title with an Open button at the end, forecast start, done areas hidden",
+  "goal": "Summary areas table: colour square, plain title with an Open button at the end, forecast start, done areas hidden",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat on the Summary tab: \"dont link the title, use button / link at end\", \"add a square with color / area theme\", \"forecast start?\", \"hide done\"",
+    "Each row: a square in the area's colour (B-213's one colour per area) before its name, the name as plain text, then project, macro-area (F-198-T04), steps done of total, hours left, forecast start and forecast end (F-170-T23's wording), and an Open button at the end (bx-data-table actions cell, its name naming the area); closed areas hidden while Show done is off (F-166-T33's one setting)",
+    "Browser tests committed failing first; axe in every theme; en and it; STYLE-GUIDE Summary entry"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1406,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

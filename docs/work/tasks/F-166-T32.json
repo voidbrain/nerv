@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-166-T32",
+  "parent": "F-166",
+  "title": "Procedures explained: each with what it checks, its last result and links to its guide and report, for every project and the whole solution",
+  "goal": "Procedures explained: each with what it checks, its last result and links to its guide and report, for every project and the whole solution",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat on the Summary tab: \"Projects compared procedures ... has explanation for each procedure and link to doc/result. would add for Whole solution too\"",
+    "Each procedure column (audit, maintenance, reviews …) gets a one-line explanation (from its guide's first sentence, read from the project), its last date and result, a link to its guide and one to its latest report; the Whole solution row shows the coordinator's solution procedures (cross-project review, gap review) the same way; relates to F-166-T24 and F-166-T26",
+    "Browser tests committed failing first; en and it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1406,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
