@@ -149,6 +149,7 @@ import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
+import { LiveIndexCache } from './live-index-cache.ts';
 import { QueueStore } from './queue-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
@@ -1568,6 +1569,13 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!);
     return this.findingDecisionStore;
+  }
+  private indexCacheStore?: LiveIndexCache;
+  /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
+  indexCache(): LiveIndexCache {
+    this.orderDrafts();
+    this.indexCacheStore ??= new LiveIndexCache(this.healthDb!);
+    return this.indexCacheStore;
   }
   private forecastSettingsStore?: ForecastSettingsStore;
   /** F-170-T10: the forecast settings the owner saved, on the same connection as the order draft. */

@@ -4,13 +4,14 @@
   "parent": "B-235",
   "title": "The Workshop fills the window in every theme; the page never scrolls",
   "goal": "The F-164-T68 layout holds in the Simple theme too",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat, with a screenshot: \"page scrollable, on \\\"simple view\\\" background\"",
     "In every theme (simple, eva, base, plain) and in light and dark, the Workshop page height equals the window: document scrollHeight equals the viewport height, only the panels scroll, no page background shows below the Workshop",
     "A failing browser test committed first that loops over the themes (extend the F-164-T68 test); axe clean; phone width keeps its own layout",
     "2026-12-06, implemented: cause: visually hidden text (`.wg-sr`, position: absolute) out of view inside the Workshop had the page itself as its containing box, so it stretched the document below the window whatever the theme; the shell's Workshop host (`:host(.ws)`, overflow hidden) is now positioned, so such text is clipped there. test/workshop-side-sticky.browser.mjs loops over Simple and Eva, dark and light, at 1440x900 and 800x600: document scrollHeight equals the window height; axe clean; the phone keeps its scrolling column. Committed failing first",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1132 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "resources": [
     "web/src/**",
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-05",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -42,7 +43,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1132,
+      "note": "found by the closing sweep"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

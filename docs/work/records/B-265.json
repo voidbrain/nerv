@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-265",
-  "kind": "bug",
-  "title": "The Kanban counts a step with an expired claim as in progress",
-  "priority": "P2",
-  "opened": "2026-12-08",
-  "reviewed": "2026-12-08"
-}

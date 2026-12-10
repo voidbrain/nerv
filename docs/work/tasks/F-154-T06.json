@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "F-154-T06",
+  "parent": "F-154",
+  "title": "Agent check: the role and model picker at phone width",
+  "goal": "Agent check: the role and model picker at phone width",
+  "status": "planned",
+  "acceptance": [
+    "On a development NERV built from main (as F-167-T02), the Models picker shows the roles and the three cloud models with prices at 390 px with no sideways scroll, Plain and Eva; evidence is the screenshots"
+  ],
+  "dependsOn": [
+    "F-154-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": []
+}

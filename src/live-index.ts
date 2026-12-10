@@ -1,7 +1,8 @@
 /**
  * F-147: the coordinator's live index (every project's backlog, rebuilt from git) on NERV's dashboard. It is read
  * through NERV's MCP registry like any server: registered as `coordinator`, its read tools granted as reads (Green),
- * called by the tools process only while the grant's fingerprint holds. NERV keeps no copy: each read asks the index.
+ * called by the tools process only while the grant's fingerprint holds. Each read asks the index; F-196-T01: NERV keeps
+ * the last good answer of each read and serves it marked stale when a read fails (src/live-index-cache.ts).
  * The interface is the "Live index contract" (version 1) in the coordinator's docs/SOLUTION.md. This file is the
  * answer's shape and reading, shared by the service and the card; the service's read is `readLiveIndex` (runtime-tools).
  */
@@ -471,7 +472,8 @@ export type LiveIndexRecordView =
       /** F-164-T10: a step's acceptance list, for the panel's checklist; empty for a record. */
       acceptance?: string[];
     }
-  | { state: 'missing'; reason: string };
+  /** F-196-T01: `failed` when the index did not answer, so the service serves its last good copy. */
+  | { state: 'missing'; reason: string; failed?: true };
 
 /** F-164-T23: the ownerLink of a step's task JSON, only as a docs/ Markdown path inside the repository; else null. */
 export function ownerLinkOf(json: string): string | null {
@@ -549,7 +551,8 @@ export interface SearchHit {
 
 /** The search box's answer: hits, or why it cannot search. */
 export type LiveIndexSearchView =
-  { state: 'ready'; hits: SearchHit[]; truncated: boolean; skipped: string[] } | { state: 'missing'; reason: string };
+  | { state: 'ready'; hits: SearchHit[]; truncated: boolean; skipped: string[] }
+  | { state: 'missing'; reason: string; failed?: true };
 
 /** F-169-T05: the scope chips: which kinds of item, and which of their fields, a search reads. */
 export const SEARCH_KINDS = ['records', 'steps', 'areas', 'ideas'] as const;

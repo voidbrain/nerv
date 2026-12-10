@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-223",
-  "kind": "bug",
-  "title": "A step to verify still reads as active work: it stays in the Now lane, and its task panel says Available",
-  "priority": "P2",
-  "opened": "2026-12-05",
-  "reviewed": "2026-12-05"
-}

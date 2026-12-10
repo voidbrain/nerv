@@ -4,9 +4,10 @@
   "parent": "B-294",
   "title": "nextInQueue skips merged steps; the batch shows them as waiting for verification",
   "goal": "nextInQueue skips merged steps; the batch shows them as waiting for verification",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-294-T01: a test committed failing first: a merged (Implemented) step or one with 0 h left is never next; the queue skips it and the batch shows it as waiting for verification, not as work to run; the river, the Timeline's Batches rows and the agents panel agree (one source)"
+    "B-294-T01: a test committed failing first: a merged (Implemented) step or one with 0 h left is never next; the queue skips it and the batch shows it as waiting for verification, not as work to run; the river, the Timeline's Batches rows and the agents panel agree (one source)",
+    "2026-12-10, implemented (Queue A, 2026-12-10): src/queues.ts awaitsVerification (Implemented, or 0 h left) is never next in nextInQueue; riverPlan marks such steps verify and the river reads \"· to verify\" / \"· da verificare\"; the river and the queue tool read the one rule. Tests committed failing first (test/queues.test.ts, test/batch-river.test.ts \"B-294\"); npm test green"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1397,
       "note": "recorded"
+    },
+    {
+      "pr": 1423,
+      "note": "implemented"
     }
   ],
   "areas": [

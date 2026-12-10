@@ -70,6 +70,7 @@ import {
   positionsAfterPrioritise,
 } from '../../src/workshop-positions.ts';
 import { PositionsDraft } from './positions-draft.ts';
+import { WorkshopStatus } from './workshop-status.ts';
 import { ForecastStore } from './forecast-store.ts';
 import {
   areaTokens,
@@ -83,9 +84,12 @@ import {
   startsAfter,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
+import { stepCategoryWords } from '../../src/live-index-charts.ts';
+import { STEP_CATEGORIES } from '../../src/live-index.ts';
 import {
   BxDraftBar,
   BxDisclosure,
+  BxIcon,
   BxIconButton,
   BxWorkGraph,
   type WorkGraphHighlight,
@@ -204,6 +208,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
   imports: [
     StepNote,
     BxDisclosure,
+    BxIcon,
     BxIconButton,
     BxWorkGraph,
     NgTemplateOutlet,
@@ -318,8 +323,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
           [compact]="true"
           [hasDraft]="!!positionsDraft.draft()"
           [busy]="positionsDraft.busy()"
+          [commitDisabled]="!!prWaits()"
           [state]="positionsDraft.state()"
-          [draftText]="t().wgPosDraftShort"
+          [draftText]="prWaits() || t().wgPosDraftShort"
           [commitLabel]="t().wgPosCommit"
           [dropLabel]="t().liOrderDrop"
           [savingText]="t().liOrderSaving"
@@ -540,6 +546,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         <nerv-backlog [graph]="graph()" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
+          <ng-container *ngTemplateOutlet="catLegendTpl" />
           @if (goals().length > 1) {
             <label class="wg-bar-label wg-tree-goal">
               {{ t().wgFilterGoal }}
@@ -590,6 +597,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     @if (r.critical) {
                       <span class="wg-tree-star" aria-hidden="true" [attr.title]="t().wgCritical"></span>
                       <span class="wg-sr">{{ t().wgCritical }}</span>
+                    }
+                    @if (r.node.category; as c) {
+                      <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
                     }
                     <span class="wg-node-id">{{ r.node.id }}</span>
                     <span class="wg-node-title" [attr.title]="r.node.title">@for (part of titleParts(r.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
@@ -665,6 +675,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
             {{ blockText(t().wgStackBefore, b) }}
           </button>
         }
+          <ng-container *ngTemplateOutlet="catLegendTpl" />
           @if (layoutChoice().kind === 'treemap' || layoutChoice().kind === 'matrix') {
           <div class="wg-legend" data-testid="wg-legend">
             @if (working().size) {
@@ -969,6 +980,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     @let repo = repoMark(graph().repos, p.node.repo);
                     <span class="wg-sr">{{ repo.name }}</span>
                     <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
+                    @if (p.node.category; as c) {
+                      <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
+                    }
                     <span class="wg-node-id">{{ p.node.stepId }}</span>
                     @if (areaPos().get(p.node.id); as k) {
                       @let place = t().wgAreaPos.replace('{n}', '' + k.n).replace('{of}', '' + k.of);
@@ -1301,6 +1315,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
               (remove)="removeNote(sel.id)"
               [count]="notes().size"
               [commitState]="noteCommit()"
+              [waits]="prWaits()"
               (commit)="commitNotes()"
             />
           }
@@ -1329,6 +1344,18 @@ function readLines(): { dependency: boolean; flow: boolean } {
         </div>
       }
     </div>
+      <!-- The categories of the steps on screen, each icon with its name. -->
+    <ng-template #catLegendTpl>
+      @if (catLegend().length) {
+        <p class="wg-cat-legend" data-testid="wg-cat-legend">
+          @for (c of catLegend(); track c) {
+            <span class="wg-cat-legend-item" data-testid="wg-cat-legend-item"
+              ><bx-icon class="wg-cat" [name]="c" /> {{ catWords()[c] }}</span
+            >
+          }
+        </p>
+      }
+    </ng-template>
   `,
   styles: `
     .wg-root {
@@ -1835,6 +1862,25 @@ function readLines(): { dependency: boolean; flow: boolean } {
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
       --bx-surface-raised: var(--panel2);
+    }
+    /* A step's category icon: muted beside the ID, its name as tooltip and accessible name; a legend names each one. */
+    .wg-cat {
+      --bx-icon-size: 12px;
+      --bx-icon-stroke: 2;
+      color: var(--muted);
+    }
+    .wg-cat-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      margin: 0 0 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .wg-cat-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
     .wg-legend {
       display: flex;
@@ -2888,6 +2934,9 @@ export class WorkGraphView {
 
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
+  private readonly indexStatus = inject(WorkshopStatus);
+  /** F-196-T02: why a PR action waits (the index shown is stale), else empty; drafts and notes stay. */
+  protected readonly prWaits = computed(() => (this.indexStatus.stale() ? this.t().liStaleWaits : ''));
   /** Cards per row: one on the phone (top to bottom), four on the Mac (left to right, then the next row). */
   private readonly narrow = signal(typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches);
   protected readonly selectedId = linkedSignal<WorkGraphData, string>({
@@ -2946,6 +2995,13 @@ export class WorkGraphView {
       ...this.openBlocks(),
       size: this.windowSize,
     });
+  });
+  /** F-164-T22: the category words, and the categories of the steps on screen in the set's order, for the legend. */
+  protected readonly catWords = computed(() => stepCategoryWords(this.t()));
+  protected readonly catLegend = computed(() => {
+    if (this.layoutChoice().kind === 'treemap') return [];
+    const on = new Set(this.shown().visible.map((n) => n.category));
+    return STEP_CATEGORIES.filter((c) => on.has(c));
   });
   /** F-164-T49: open steps and hours in the graph, in what the filters and the area pick leave, and selected. */
   protected readonly counts = computed(() =>
@@ -3633,6 +3689,8 @@ export class WorkGraphView {
   /** F-169-T04: sending every note into its step's record: one PR per repository, behind the owner's Orange card. */
   protected readonly noteCommit = signal('');
   protected async commitNotes(): Promise<void> {
+    // F-196-T02: the notes PR waits for a fresh index, never queued; the notes stay saved in NERV.
+    if (this.prWaits()) return;
     const t = this.t();
     this.noteCommit.set(t.wgNotesSending);
     try {

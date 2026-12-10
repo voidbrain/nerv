@@ -6,6 +6,7 @@ import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
+import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
@@ -1098,6 +1099,12 @@ export class Store {
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
     return readWorkshopDoc(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
+  }
+  private indexCacheStore?: LiveIndexCache;
+  /** F-196-T01: the last good answer of each index read, in this database. */
+  indexCache(): LiveIndexCache {
+    this.indexCacheStore ??= new LiveIndexCache(this.db);
+    return this.indexCacheStore;
   }
   /** F-164: the Workshop's order draft, in this database. */
   orderDrafts(): OrderDraftStore {

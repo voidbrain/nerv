@@ -150,3 +150,15 @@ test('riverDays lists the next days with their future batches, nights and free h
   const off = riverDays([], { nights: [], sessions: [] }, { now, perNight: null, count: 1 });
   assert.deepEqual(off, [{ day: '2026-12-10', batches: [], night: null, session: null }]);
 });
+
+test('B-294: the river shows a merged step as waiting for verification, never as next', () => {
+  const nodes = [node('MERGED', { placement: 1, status: 'implemented' }), node('WORK', { placement: 2 })];
+  const [batch] = riverPlan(nodes, { queues: 1 });
+  assert.deepEqual(
+    batch!.steps.map((s) => [s.id, s.next, s.verify]),
+    [
+      ['alpha:MERGED', false, true],
+      ['alpha:WORK', true, false],
+    ],
+  );
+});

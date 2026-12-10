@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-096",
-  "kind": "bug",
-  "title": "Sephirot flow: a sortie that stops at Misato's apartment has no route to Debrief",
-  "priority": "P3",
-  "opened": "2026-11-18",
-  "reviewed": "2026-11-19"
-}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-307",
+  "kind": "bug",
+  "title": "The Workshop search says no open work for a step ID the index finds",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
