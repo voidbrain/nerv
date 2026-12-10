@@ -25,6 +25,7 @@ import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { FastestOrderPanel } from './fastest-order-panel.ts';
 
 /**
  * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
@@ -34,7 +35,7 @@ import { Language } from './language.ts';
  */
 @Component({
   selector: 'nerv-timeline',
-  imports: [BxGantt, BxCalendar, BxDataTable],
+  imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel],
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar">
@@ -77,6 +78,7 @@ import { Language } from './language.ts';
           <bx-gantt [label]="t().tlLabel" [items]="items()" [markers]="markers()" [emptyText]="t().tlEmpty" [(zoom)]="zoom" />
         </div>
       </details>
+      <nerv-fastest-order [nodes]="allNodes()" [settings]="settings()" [speed]="speed()" [goal]="goal()" />
       <details class="tl-sec" data-testid="tl-sec-calendar" open>
       <summary class="tl-h">{{ t().tlCalendar }}</summary>
       <p class="tl-bar">

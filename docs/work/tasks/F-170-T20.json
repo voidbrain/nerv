@@ -4,10 +4,11 @@
   "parent": "F-170",
   "title": "Fastest delivery: propose an order that ends soonest, as a draft",
   "goal": "Fastest delivery: propose an order that ends soonest, as a draft",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 (\"can have a reorganize for best overall delivery? till this goal? 1 month or 1 day?\"): measured on the 2026-12-09 graph (810 open steps, 779 agent hours, 111 owner steps), one queue ends Sun 28 Feb in today's order and Fri 29 Jan when every dependency is respected and the longest chains (owner steps on them first) go first. A Fastest order button computes that order, within a goal the owner picks (an area, a record or everything) and keeping the area order unless the owner lets it move; it opens as a draft (F-170-T13) showing the days gained per area; Confirm sends the reorder proposal; tests on a fixed graph",
-    "Owner 2026-12-09 (\"Fri 29 Jan, what would be areas order to this?\"): none that keeps the priorities: the 29 Jan order mixes all areas by longest chain, so top areas finish near the end (one version 9 Dec -> 29 Jan, live index 11 Dec -> 29 Jan, Workshop 18 Dec -> 4 Feb). The default order stays the area order with blockers pulled forward (🚦 Coordinator:B-020); Fastest order is offered only for a goal the owner picks, never as the default"
+    "Owner 2026-12-09 (\"Fri 29 Jan, what would be areas order to this?\"): none that keeps the priorities: the 29 Jan order mixes all areas by longest chain, so top areas finish near the end (one version 9 Dec -> 29 Jan, live index 11 Dec -> 29 Jan, Workshop 18 Dec -> 4 Feb). The default order stays the area order with blockers pulled forward (🚦 Coordinator:B-020); Fastest order is offered only for a goal the owner picks, never as the default",
+    "2026-12-10, implemented (Queue B batch 5): the Timeline's folded Fastest order section (web/src/fastest-order-panel.ts, src/fastest-order.ts). For a goal the owner picks (Everything, the Workshop goal record, or one area) it proposes positions that end it soonest: the goal's steps and their unfinished prerequisites first in their areas, the longest remaining chain first (the owner's step first at an equal chain), never a step before its prerequisite; Now pins and areas outside the goal keep their positions; the area order is kept unless \"Let the area order move\" is ticked (then the goal's areas go first, longest chain first). It saves the proposal as the Workshop's one positions draft (no draft kind of its own) and shows the goal's days gained and a table of each area's landing now and with the draft; Confirm sends the same positions reorder proposal as Commit positions (Orange card), Discard drops the draft. It opens in the Timeline on the positions draft, not on F-170-T13's Timeline drag draft (still planned). Tests: test/fastest-order.test.ts (fixed graph), test/workshop-fastest-order.browser.mjs (en and it, axe, Confirm to the PR link). Owner question: with the area order free, areas move as whole blocks (the coordinator places area by area), so the fully mixed order of the 29 Jan measure cannot be expressed without Now pins. Is moving whole areas enough, or should Fastest order also pin the goal's chain heads in Now?"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,13 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 3
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "baselineAgentHours": 3,
+    "actualAgentHours": 1.5,
+    "actualSource": "stated"
   },
   "category": "code",
   "prs": [
