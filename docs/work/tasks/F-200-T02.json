@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-200-T02",
+  "parent": "F-200",
+  "title": "Backlog view: the steps meter on the record's line, once Bricks' disclosure takes a rich summary",
+  "goal": "Backlog view: the steps meter on the record's line, once Bricks' disclosure takes a rich summary",
+  "status": "planned",
+  "acceptance": [
+    "Found in F-200-T01 (2026-12-10): 🧱 Bricks' bx-disclosure summary is text only, so the Backlog view's steps meter sits inside the opened row. Bricks first: a 🧱 Bricks step for a bx-disclosure summary slot (or a record row part) is recorded in Bricks before this starts; then the meter shows on each record's line, the browser test asserts it closed, Italian and English, axe"
+  ],
+  "dependsOn": [
+    "F-200-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1410,
+      "note": "batch 2"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

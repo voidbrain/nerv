@@ -259,6 +259,7 @@
         "test/workshop-timeline-goal.browser.mjs",
         "test/workshop-timeline.browser.mjs",
         "test/workshop-river.browser.mjs",
+        "test/workshop-backlog.browser.mjs",
         "test/workshop-toolbar.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",

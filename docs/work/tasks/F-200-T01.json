@@ -4,13 +4,16 @@
   "parent": "F-200",
   "title": "Backlog view: pick a project, see its records by priority, each with status, area, progress and its steps",
   "goal": "Backlog view: pick a project, see its records by priority, each with status, area, progress and its steps",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A Workshop layout beside Graph, Tree and List, or the Summary row's project opening it: a project's records in the solution order (rank, then priority), each a row with the project icon, ID, title, kind (B or F), priority, status in words, area, steps done of total with a meter, hours left and its forecast end (F-170-T23's wording); a row opens to its steps as bx-step-card rows; done records folded at the end; read from the live index's work_graph and records, never the files",
     "Bricks first: a bx-disclosure list of bx-step-card rows; a Bricks step first if a part is missing (F-139)",
-    "Browser tests committed failing first; axe; Italian and English; STYLE-GUIDE entry; relates to F-164-T25 (areas panel) and the treemap drill-down, which stay"
+    "Browser tests committed failing first; axe; Italian and English; STYLE-GUIDE entry; relates to F-164-T25 (areas panel) and the treemap drill-down, which stay",
+    "2026-12-10 (NERV Queue B batch 4): Backlog is a Workshop view beside Graph, Tree and List (web/src/backlog-view.ts, rows in src/backlog-records.ts, records parsed and validated in src/live-index.ts); its records come from the work_graph answer's records, which 🚦 Coordinator:F-033-T34 adds (title, kind, priority, status, step counts; live once the owner fast-forwards the Coordinator service). A unit test and a browser test (Italian and English, axe) were committed failing first; the toolbar test gains the Backlog button (deliberate: the picker has one more view). Interim: bx-disclosure's summary is text only, so the steps meter sits inside the opened row, not on its line."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "coordinator:F-033-T34"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -36,6 +39,10 @@
     {
       "pr": 1405,
       "note": "recorded"
+    },
+    {
+      "pr": 1410,
+      "note": "batch 2"
     }
   ],
   "areas": [

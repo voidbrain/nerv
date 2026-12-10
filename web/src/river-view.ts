@@ -1,22 +1,22 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { BxRiver, type RiverBatch, type RiverLane } from '@voidbrain/bricks/components';
-import { riverBlocks, riverPlan, type RiverPlanBatch } from '../../src/batch-river.ts';
-import { formatDate } from '../../src/dates.ts';
+import { BxRiver, type RiverBatch, type RiverDay } from '@voidbrain/bricks/components';
+import { riverBlocks, riverDays, riverPlan, type RiverPlanBatch } from '../../src/batch-river.ts';
+import { dayLabel, formatDate } from '../../src/dates.ts';
 import { forecast, forecastSettings, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 
-/** How many night runs and owner sessions the future zone shows. */
-const LANES_EACH = 3;
+/** How many days the future zone shows, from today (F-181-T05). */
+const DAYS = 7;
 
 /**
  * F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04), drawn by 🧱 Bricks bx-river: one column per
  * queue (the saved queue count, F-164-T12), each queue's closed batch running now and the batches its refill makes
- * after it (src/batch-river.ts), each labelled with its forecast start; the forecast's night runs and owner sessions
- * as lanes in the future (planned when the night queue or the session is kept, dotted when only proposed), and the
- * blocks open steps reach across the river. A batch click opens its steps beside the river; a step opens the task
+ * after it (src/batch-river.ts), each labelled with its forecast start; the future zone by day (F-181-T05): a date line
+ * per day for a week, the future batches that start that day, its night with the hours the night queue still has free,
+ * and the owner's session as a mark (proposed until kept); and the blocks open steps reach across the river. A batch click opens its steps beside the river; a step opens the task
  * panel. Past batches wait on the batch reports (F-185-T05).
  */
 @Component({
@@ -29,7 +29,7 @@ const LANES_EACH = 3;
         [queues]="queueNames()"
         [batches]="batches()"
         [nowLabel]="nowLabel()"
-        [lanes]="lanes()"
+        [days]="days()"
         [blockers]="blockers()"
         [labels]="labels()"
         [(selected)]="selected"
@@ -200,6 +200,16 @@ export class RiverView {
   protected label(b: RiverPlanBatch): string {
     return `Q${b.queue}·${b.round}`;
   }
+  private readonly dayPlan = computed(() =>
+    riverDays(this.plan(), this.forecast(), {
+      now: this.now,
+      perNight: this.settings().night?.hours ?? null,
+      count: DAYS,
+    }),
+  );
+  private readonly dayOf = computed(
+    () => new Map(this.dayPlan().flatMap((d) => d.batches.map((id) => [id, d.day] as const))),
+  );
   protected readonly batches = computed<RiverBatch[]>(() =>
     this.plan().map((b) => ({
       id: b.id,
@@ -212,6 +222,7 @@ export class RiverView {
       status: b.status,
       steps: b.steps.map((s) => ({ id: s.id })),
       dependsOn: b.dependsOn,
+      day: this.dayOf().get(b.id),
     })),
   );
   protected readonly picked = computed(() => this.plan().find((b) => b.id === this.selected()) ?? null);
@@ -230,20 +241,31 @@ export class RiverView {
     () => `${this.t().rvNow} ${formatDate(new Date(this.now).toISOString(), this.language()).time}`,
   );
 
-  protected readonly lanes = computed<RiverLane[]>(() => {
+  protected readonly days = computed<RiverDay[]>(() => {
     const t = this.t();
-    const f = this.forecast();
-    const nights = f.nights.slice(0, LANES_EACH).map((n) => ({
-      id: 'night-' + n.day,
-      label: `${t.rvNight} ${this.when(this.atHour(n.day, NIGHT_HOUR))} · ${n.hours} h`,
-      planned: true,
+    const time = (day: string, hour: number) =>
+      formatDate(new Date(this.atHour(day, hour)).toISOString(), this.language()).time;
+    return this.dayPlan().map((d) => ({
+      id: d.day,
+      label: dayLabel(d.day, this.language()),
+      night: d.night
+        ? {
+            label: `${t.rvNight} ${time(d.day, NIGHT_HOUR)}`,
+            planned: true,
+            free: t.rvFree.replace('{n}', String(d.night.free)),
+          }
+        : undefined,
+      marks: d.session
+        ? [
+            {
+              id: 'session-' + d.day,
+              label:
+                `${t.rvSession} ${time(d.day, SESSION_HOUR)} · ${d.session.minutes} min` +
+                (d.session.confirmed ? '' : ` (${t.rvUnplanned})`),
+            },
+          ]
+        : [],
     }));
-    const sessions = f.sessions.slice(0, LANES_EACH).map((s) => ({
-      id: 'session-' + s.day,
-      label: `${t.rvSession} ${this.when(this.atHour(s.day, SESSION_HOUR))} · ${s.minutes} min`,
-      planned: s.confirmed,
-    }));
-    return [...nights, ...sessions];
   });
 
   protected readonly blockers = computed(() =>
@@ -261,6 +283,13 @@ export class RiverView {
       blocked: t.rvBlocked,
       planned: t.rvPlanned,
       unplanned: t.rvUnplanned,
+      zoom: t.rvZoom,
+      zoomIn: t.rvZoomIn,
+      zoomOut: t.rvZoomOut,
+      hours: t.rvHours,
+      day: t.rvDay,
+      week: t.rvWeek,
+      genes: t.rvGenes,
     };
   });
 }

@@ -21,6 +21,7 @@ const CONTROLS = [
   'wg-layout-list',
   'wg-view-timeline',
   'wg-view-river',
+  'wg-view-backlog',
   'wg-collapse-all',
   'wg-expand-all',
   'wg-show-done',
@@ -135,6 +136,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ['wg-view-tree', ['wg-lines-deps', 'wg-zoom-in']],
             ['wg-view-timeline', ['wg-lines-deps', 'wg-zoom-in']],
             ['wg-view-river', ['wg-lines-deps', 'wg-zoom-in']],
+            ['wg-view-backlog', ['wg-lines-deps', 'wg-zoom-in']],
             ['wg-view-graph', []],
           ])) {
             await evaluate(`${button(id)}.click()`);
