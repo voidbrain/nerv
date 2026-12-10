@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-305-T01",
+  "parent": "B-305",
+  "title": "Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal",
+  "goal": "Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal",
+  "status": "planned",
+  "acceptance": [
+    "B-305-T01: alert 69 traced to its source: if real, a failing test first and the fix (no stack or internal path in a reply); every test alert listed with its reason in docs/verification.md#codeql-alert-triage with the dismissal commands for the owner (as B-152-T02); a proposal for keeping test-only alerts from piling up again (owner decides); the open count on main is then 0 or only alerts the record names."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/server.ts",
+    "test/**",
+    "docs/verification.md",
+    "docs/work/records/B-305.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI",
+    "gh api code-scanning open-alert count on main"
+  ],
+  "escalation": [
+    "Dismissing an alert is the owner's (AGENTS.md, asks first)",
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1424,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

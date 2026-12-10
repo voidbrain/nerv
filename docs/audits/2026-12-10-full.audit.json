@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "full",
+  "reviewed": "2026-12-10T11:10:00.000Z",
+  "baseline": "c29eb1d03f9bc0226c8f374ba391645150ab884e",
+  "report": "docs/audits/2026-12-10-full.md",
+  "areas": {
+    "code": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-10-full.md: code row and findings",
+      "limits": "no line-by-line read of the week's changes; checks and an injection-shape read"
+    },
+    "logic": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-10-full.md: logic row and findings",
+      "limits": "one end-to-end path sampled; cross-project contracts are the Coordinator's"
+    },
+    "tests": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-10-full.md: tests row and findings",
+      "limits": "one local run, not repeated under load; browser suite from CI"
+    },
+    "documentation": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-10-full.md: documentation row and findings",
+      "limits": "screenshots, clips and field procedures not re-recorded"
+    },
+    "harness": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-10-full.md: harness row and findings",
+      "limits": "no harness file changed; reconciliation waits on the template backlog"
+    },
+    "security": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-10-full.md: security row and findings",
+      "limits": "no penetration testing; CodeQL alert 69 not traced to its source (B-305)"
+    },
+    "delivery": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-10-full.md: delivery row and findings",
+      "limits": "installed service revision not read; scheduling observed through run history"
+    },
+    "backlog": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-10-full.md: backlog row and findings",
+      "limits": "steps judged by metadata; the verification sweep is F-195"
+    }
+  }
+}

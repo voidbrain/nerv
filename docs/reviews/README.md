@@ -25,14 +25,14 @@ The configured interval is 7 days. Due dates below are policy thresholds, not bo
 
 | Area | Latest actual review | Report | Due / earlier condition |
 |---|---|---|
-| code | 2026-11-13 17:30 CET | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-20 17:30 CET; changed risk/request earlier |
-| logic | 2026-11-13 17:30 CET | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-20 17:30 CET; changed risk/request earlier |
-| tests | 2026-11-13 17:30 CET | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-20 17:30 CET; changed risk/request earlier |
-| documentation | 2026-11-13 17:30 CET | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-20 17:30 CET; changed risk/request earlier |
-| harness | 2026-11-13 17:30 CET | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-20 17:30 CET; changed risk/request earlier |
-| security | 2026-11-13 17:30 CET | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-20 17:30 CET; changed risk/request earlier |
-| delivery | 2026-11-13 17:30 CET | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-20 17:30 CET; changed risk/request earlier |
-| backlog | 2026-11-13 17:30 CET | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-20 17:30 CET; changed risk/request earlier |
+| code | 2026-12-10 12:10 CET | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-17 12:10 CET; changed risk/request earlier |
+| logic | 2026-12-10 12:10 CET | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-17 12:10 CET; changed risk/request earlier |
+| tests | 2026-12-10 12:10 CET | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-17 12:10 CET; changed risk/request earlier |
+| documentation | 2026-12-10 12:10 CET | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-17 12:10 CET; changed risk/request earlier |
+| harness | 2026-12-10 12:10 CET | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-17 12:10 CET; changed risk/request earlier |
+| security | 2026-12-10 12:10 CET | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-17 12:10 CET; changed risk/request earlier |
+| delivery | 2026-12-10 12:10 CET | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-17 12:10 CET; changed risk/request earlier |
+| backlog | 2026-12-10 12:10 CET | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-17 12:10 CET; changed risk/request earlier |
 
 ## Audit and architecture reports
 
@@ -53,6 +53,10 @@ Every report is retained. Historical rows are evidence of that review, not separ
 | [2026-11-08-architecture-reassessment.md](../audits/2026-11-08-architecture-reassessment.md) | 2026-11-08 20:53 CET | scoped: logic, documentation, backlog; `1869340` | Current area threshold above; affected changes/request |
 | [2026-11-13-full.md](../audits/2026-11-13-full.md) | 2026-11-13 17:30 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `ee11385` | Current area threshold above; affected changes/request |
 | [2026-11-13-full-addendum.md](../audits/2026-11-13-full-addendum.md) | 2026-11-13 (correction) | Corrects the full report: proposal 3 (template path from a worktree) is not resolved; no area refresh | Template change resolving `template.path` from the common git dir |
+| [2026-11-20-full.md](../audits/2026-11-20-full.md) | 2026-11-20 21:06 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `b12c442` | Superseded by later full audits |
+| [2026-11-26-full.md](../audits/2026-11-26-full.md) | 2026-11-26 11:02 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `4a0df33` | Superseded by later full audits |
+| [2026-12-03-full.md](../audits/2026-12-03-full.md) | 2026-12-03 11:51 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `2575593` | Superseded by later full audits |
+| [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-10 12:10 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `c29eb1d` | Current area threshold above; affected changes/request |
 
 ## Acceptance evidence
 
