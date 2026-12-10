@@ -13,6 +13,19 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
+const UNSCHEDULED = {
+  en: {
+    heads: ['Project', 'Step', 'Title', 'Hours', 'Proposed', 'Session'],
+    phone: ['Title', 'Step', 'Proposed'],
+    keep: 'Keep',
+  },
+  it: {
+    heads: ['Progetto', 'Passo', 'Titolo', 'Ore', 'Proposto', 'Sessione'],
+    phone: ['Titolo', 'Passo', 'Proposto'],
+    keep: 'Tieni',
+  },
+};
+
 const PLANNED = {
   en: [
     'Planned: 1 queue (set here, not read from running agents)',
@@ -128,11 +141,33 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(planned), PLANNED[language][1]);
 
         // F-170-T03: the owner's step waits under Not scheduled with its proposed session until kept.
-        const list = `document.querySelector('[data-testid="tl-unscheduled"]').innerText`;
+        // F-170-T21: as a table: Project, Step (it opens the task panel), Title, Hours, Proposed and Keep; on a phone
+        // Title, Step and Proposed, the rest in the row's panel.
+        const table = `document.querySelector('[data-testid="tl-unscheduled"]')`;
+        const list = `${table}.innerText`;
         await until(`${list}.includes('Invented owner check')`, 5000);
         assert.equal(await evaluate(`document.querySelectorAll('nerv-timeline bx-calendar').length`), 1);
-        await evaluate(`document.querySelector('[data-testid="tl-unscheduled"] button').click()`);
+        const heads = `[...${table}.querySelectorAll('thead th')].map((h) => h.textContent.trim())`;
+        assert.deepEqual(await evaluate(heads), UNSCHEDULED[language].heads);
+        const cells = await evaluate(
+          `[...${table}.querySelector('tbody tr').cells].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`,
+        );
+        assert.deepEqual(cells.slice(0, 4), ['Alpha', 'F-001-T04', 'Invented owner check', '0.25 h']);
+        assert.ok(cells[4] && !/\d{4}-\d{2}-\d{2}/.test(cells[4]), `a proposed day in words: ${cells[4]}`);
+        assert.equal(cells[5], UNSCHEDULED[language].keep);
+        const press = (scope, text) =>
+          `[...${scope}.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}).click()`;
+        await evaluate(press(table, 'F-001-T04'));
+        await until(`document.querySelector('[data-testid="wg-detail"]')?.innerText.includes('Invented owner check')`, 5000);
+        await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+        await until(`${JSON.stringify(UNSCHEDULED[language].phone)} === JSON.stringify(${heads})`, 5000);
+        await evaluate(press(table, 'Invented owner check'));
+        const panel = `${table}.querySelector('[data-testid="bx-dt-panel"]')`;
+        await until(`!!${panel}`, 5000);
+        assert.match(await evaluate(`${panel}.innerText`), /Alpha[\s\S]*0\.25 h/);
+        await evaluate(press(panel, UNSCHEDULED[language].keep));
         await until(`!${list}.includes('Invented owner check')`, 5000);
+        await page('Emulation.clearDeviceMetricsOverride', {});
         for (let i = 0; i < 50 && !store.forecastSettings().get().confirmed; i++)
           await new Promise((d) => setTimeout(d, 100));
         assert.equal(Object.keys(store.forecastSettings().get().confirmed ?? {}).length, 1);
