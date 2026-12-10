@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-087-T06",
+  "parent": "F-087",
+  "title": "Owner: decide when to turn on the A1's Developer Mode",
+  "goal": "Owner: decide when to turn on the A1's Developer Mode",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat: the printer is a Bambu Lab A1 (\"the printer F-087 was built for\"), and the print agent does \"both, dev mode later\". Developer Mode lets NERV read the print's progress over the local network, but it turns off Bambu's cloud, Bambu Handy and Bambu Connect (docs/decisions/bambu-print-handoff.md, section 2); the owner decides when, or never; until then NERV only hands off"
+  ],
+  "dependsOn": [
+    "F-087-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-087-T07",
+      "kind": "distinct",
+      "why": "the owner decides on Developer Mode; F-087-T07 is the agent building the watch once it is on"
+    }
+  ]
+}
