@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "B-135-T02",
+  "parent": "B-135",
+  "title": "Agent check: a slow health check is named as such during an update",
+  "goal": "Agent check: a slow health check is named as such during an update",
+  "status": "planned",
+  "acceptance": [
+    "The owner check this record's cue named until 2026-12-10, now the agent's: After the update reaches the service, press Update now in the dashboard while the Mac is busy (for example during a full `npm test` in another checkout): the update either goes through, or, if NERV is slower than 2 × 5 s, the refusal reads \"NERV did not answer its health check within 5.0 s (2 attempts, … s in all; the machine may be busy) … Nothing was stopped; try again in a minute.\" and never \"Service or runtime ownership is unknown or belongs elsewhere.\".",
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.5
+  },
+  "prs": []
+}

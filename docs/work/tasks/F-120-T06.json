@@ -11,7 +11,8 @@
     "Run in the development checkout, never ~/.nerv-app; not while the owner uses the local model"
   ],
   "dependsOn": [
-    "F-120-T04"
+    "F-120-T04",
+    "F-120-T20"
   ],
   "resources": [
     "evals/gauntlet/**",
