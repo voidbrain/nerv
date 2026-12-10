@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-205",
+  "kind": "feature",
+  "title": "Expand all and Collapse all act on groups in every view",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
