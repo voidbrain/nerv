@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-182",
-  "kind": "feature",
-  "title": "Run all browser acceptance tests in CI through parallel browser groups",
-  "priority": "P2",
-  "opened": "2026-12-06",
-  "reviewed": "2026-12-06"
-}

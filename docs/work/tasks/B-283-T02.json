@@ -4,10 +4,11 @@
   "parent": "B-283",
   "title": "Split the measured speed between the queues that ran",
   "goal": "Split the measured speed between the queues that ran",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 (\"B-283: yes, split\"): the speed per queue is the measured total divided by the average number of queues that ran in the 14-day window, not the full total per queue; the forecast for N queues is that times N. The queues that ran come from NERV's queue history (nerv queue); days before it from the evening queue file's history, kept as a dated constant. A failing test first; forecastBasis states the total, the queues that ran and the speed per queue, and the Timeline, Calendar and Summary say it",
-    "2026-12-09, implemented (Queue A batch 7): measuredSpeed(nodes, now, queuesRan) gives one queue's speed, the 14-day total over the average number of queues that ran; forecastBasis returns measuredTotal and queuesRan with the queues and hours used, and the Timeline, Calendar and Summary line reads, for example, \"Queues in parallel: 2 × 12.6 h = 25.2 h a day (measured over the last 14 days: 18.9 h ÷ 1.5 queues on average = 12.6 h, per queue)\", in Italian too. The queues that ran come from QueueStore.queuesRan (a queue ran on a day it froze a batch or moved a step, a day counts at least one; days before NERV's history: 6 Dec 2026 one queue, 7 and 8 Dec two, from the evening queue file), served at GET /api/live-index/queues-ran. Tests: test/forecast.test.ts \"B-283-T02\" (replaces B-283-T01's full-speed expectation, by the owner's decision) and test/queue-store.test.ts \"B-283-T02\" (the average, the file days, the endpoint), committed failing first"
+    "2026-12-09, implemented (Queue A batch 7): measuredSpeed(nodes, now, queuesRan) gives one queue's speed, the 14-day total over the average number of queues that ran; forecastBasis returns measuredTotal and queuesRan with the queues and hours used, and the Timeline, Calendar and Summary line reads, for example, \"Queues in parallel: 2 × 12.6 h = 25.2 h a day (measured over the last 14 days: 18.9 h ÷ 1.5 queues on average = 12.6 h, per queue)\", in Italian too. The queues that ran come from QueueStore.queuesRan (a queue ran on a day it froze a batch or moved a step, a day counts at least one; days before NERV's history: 6 Dec 2026 one queue, 7 and 8 Dec two, from the evening queue file), served at GET /api/live-index/queues-ran. Tests: test/forecast.test.ts \"B-283-T02\" (replaces B-283-T01's full-speed expectation, by the owner's decision) and test/queue-store.test.ts \"B-283-T02\" (the average, the file days, the endpoint), committed failing first",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #1373 (landed in train #1394, green) merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [
     "B-283-T01"
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-09",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

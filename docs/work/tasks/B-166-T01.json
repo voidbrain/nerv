@@ -4,9 +4,10 @@
   "parent": "B-166",
   "title": "Failing test: no npm script symlinks node_modules",
   "goal": "A committed test fails on main because worktree:link creates a node_modules symlink",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Test committed before the fix and failing on main"
+    "Test committed before the fix and failing on main",
+    "2026-12-10, verified (𖣂 NERV:F-195-T02): #1314 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h",
-    "basis": "Estimated 2026-11-26: read package.json scripts in a test. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: read package.json scripts in a test. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25
   },

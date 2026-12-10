@@ -4,14 +4,15 @@
   "parent": "F-145",
   "title": "Panel renders the real skills by stage, with an honest empty state",
   "goal": "Kaji's watermelons · skills shows the real store, or says there is none",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"y\" to the skills panel and pre-flight skill plan (earlier: \"pre flight check, ok\", real data).",
     "renderSkills in web/public/dashboard/dashboard.js (about line 892) fetches /api/skills and lists the skills of the chosen tab (Seed | Sprout | Ripe | Dropped, Create | Try | Use | Dropped in the simple theme) with the stage counts on the tabs, each row showing id, version, status, and the latest evaluation as with-skill against baseline counts; the \"Planned · not connected yet\" text is gone",
     "With no skills the panel says exactly \"No skills yet. Create one with nerv skills stage <package.json>\"; a failed request shows the error, not an empty state; no fake skills outside tests (the demo data of the old dashboard is not reused)",
     "A test across the join (failing first): a skill staged in a temporary home with src/skills.ts shows in the served dashboard's panel on its stage tab, and an empty home shows the empty-state text; it follows the existing dashboard test pattern and the style guide (docs/STYLE-GUIDE.md: tokens, voice) with no new literal colour",
     "The panel stays read-only: promotion and rollback stay on the CLI (owner approval), no buttons are added",
-    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #846 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main"
   ],
   "dependsOn": [
     "F-145-T01"
@@ -40,14 +41,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-26: one render function, one fetch and a join test, following renderMelons. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: no PR is recorded on the step; the panel needs a visual check.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: one render function, one fetch and a join test, following renderMelons. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: no PR is recorded on the step; the panel needs a visual check. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 846,
+      "note": "found by the closing sweep"
+    }
   ]
 }

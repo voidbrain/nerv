@@ -21,11 +21,12 @@
   "parent": "B-258",
   "title": "A late views read never undoes a Workshop view change made meanwhile",
   "goal": "Show done and Expand all stay as the owner set them when they click before the first read returns",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test that fails first: test/work-graph.browser.mjs sends the first views read at once and answers it after the Show done click; the done card disappeared (3 cards, not 4)",
     "The component keeps the changes made since the read was asked on top of what it answers",
-    "work-graph.browser.mjs passes its B-221 \"cards drawn\" assertion on CI without reruns"
+    "work-graph.browser.mjs passes its B-221 \"cards drawn\" assertion on CI without reruns",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1242 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-07",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "prs": [
     {

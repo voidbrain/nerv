@@ -11,7 +11,8 @@
     "Commit order with a newly ranked record creates no card and says the Coordinator must accept new records; the hand-off is written in the record",
     "Commit order and Drop the draft align; Commit order's outcome or the reason it is disabled shows beside it, in Italian and English",
     "A pointer drag moves the passed rows out of the way live (no drop line), back on cancel or drop",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, kept implemented (𖣂 NERV:F-195-T02): #941 merged with every check green; test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; the check moves to B-197-T03"
   ],
   "resources": [
     "src/workshop-order.ts",
@@ -49,7 +50,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 941,
+      "note": "found by the closing sweep"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]

@@ -9,7 +9,8 @@
     "Owner 2026-12-04: \"object behind blinks. what about creating projection of \\\"to be dropped\\\" obj for its volume?\"",
     "A placeholder with the dragged row height and the STYLE-GUIDE drop tokens sits at the drop position; the other rows move only when the target slot changes, not on every pointer move; reduced motion respected",
     "A browser test committed failing first (rows do not change transform between pointer moves inside one slot); axe clean in Simple and Eva, dark and light; keyboard and touch reordering unchanged",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, kept implemented (𖣂 NERV:F-195-T02): #1001, #1004 merged with every check green; test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; the check moves to B-206-T03"
   ],
   "dependsOn": [],
   "resources": [

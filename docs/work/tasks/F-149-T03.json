@@ -4,12 +4,13 @@
   "parent": "F-149",
   "title": "Charts tab: the charts side by side where there is room",
   "goal": "On a wide screen the Charts tab shows its charts in two columns, the steps chart as vertical bars (the owner keeps vertical as the default); one column on a phone",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "From two 320 px columns up the records donut and the steps chart share a row; at 320 px they stack with no sideways scroll",
     "The steps chart uses bricks' vertical (column) orientation, with the label rotation of bricks 0.8.0",
     "Axe and SVG text contrast pass side by side in dark and light, Italian and English (test/work-graph.browser.mjs)",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #956 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; the look is F-149-T02, an agent check closed on #1002; the later charts (T03 to T06) have their browser tests in CI, green on main"
   ],
   "dependsOn": [
     "F-149-T01"
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "One CSS grid and an orientation input; requested by the owner 2026-12-02 (bricks:F-019). Estimated 2026-12-03. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "One CSS grid and an orientation input; requested by the owner 2026-12-02 (bricks:F-019). Estimated 2026-12-03. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-03",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

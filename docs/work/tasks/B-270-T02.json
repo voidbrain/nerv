@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-270-T02",
+  "parent": "B-270",
+  "title": "Live check: the next nerv update leaves the service running",
+  "goal": "Live check: the next nerv update leaves the service running",
+  "status": "planned",
+  "acceptance": [
+    "The next nerv update after #1373 (train #1394) completes with io.nerv.agent running and no unresolved lifecycle fence; evidence is nerv doctor's revision and the lifecycle log line",
+    "Read only; waits for an agent allowed to read the live service (queue agents may not, 2026-12-09 queue rules)"
+  ],
+  "dependsOn": [
+    "B-270-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": []
+}
