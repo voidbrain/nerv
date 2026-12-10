@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { draftRecord, nextRecordId, parseNewRecordRequest } from '../src/new-record.ts';
-import { proposeNewRecordFromOrigin } from '../src/solution-order-job.ts';
+import { openNewRecordPr, proposeNewRecordFromOrigin } from '../src/solution-order-job.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import type { OwnerAction } from '../src/runtime-api.ts';
@@ -61,6 +61,49 @@ describe('F-169-T07 the draft', () => {
     const t = JSON.parse(step);
     assert.deepEqual([t.id, t.parent, t.status, t.effort.agentHours], ['F-008-T01', 'F-008', 'planned', 1]);
     assert.ok(step.endsWith('}\n'));
+    assert.equal(draftRecord('F-008', 'Paint the shed', '2026-12-05').json, undefined);
+  });
+
+  it('F-190-T01: writes a JSON-and-prose record for a project whose records are JSON', () => {
+    const { record, json, step } = draftRecord('F-008', 'Paint the shed', '2026-12-05', undefined, undefined, true);
+    assert.deepEqual(JSON.parse(json!), {
+      version: 1,
+      id: 'F-008',
+      kind: 'feature',
+      title: 'Paint the shed',
+      priority: 'P3',
+      opened: '2026-12-05',
+      reviewed: '2026-12-05',
+    });
+    assert.ok(json!.endsWith('}\n'));
+    assert.match(record, /^# F-008\n\n## Issue\n\nOwner 2026-12-05 in the NERV Workshop: "Paint the shed"/);
+    assert.match(record, /\n## Reproduce\n\nNot yet written: drafted from the Workshop search\.\n/);
+    assert.match(
+      record,
+      /\n## Notes\n\n2026-12-05: drafted from the NERV Workshop search; first step F-008-T01 plans it\.\n$/,
+    );
+    assert.doesNotMatch(record, /\||<details>|Human action/);
+    assert.equal(JSON.parse(step).id, 'F-008-T01');
+  });
+
+  it("F-190-T01 review: a JSON record's prose is one line per value and refuses what check:work refuses", () => {
+    // As the harness's tools/new.mjs (12.8.2): each value one line, no leading |, no status line, no <details>.
+    // Every value here starts with NERV's own words, so a leading | cannot reach it; the other two can.
+    const { record } = draftRecord('F-008', 'Paint\nthe shed', '2026-12-05', 'seen in\n  the log', undefined, true);
+    assert.match(record, /\n## Issue\n\nOwner 2026-12-05 accepted a NERV Gap review proposal: "Paint the shed"\. /);
+    assert.match(record, /Evidence: seen in the log\n/);
+    for (const evidence of ['a <details> block', 'Human action required: Procedure']) {
+      assert.throws(
+        () => draftRecord('F-008', 'Paint the shed', '2026-12-05', evidence, undefined, true),
+        /holds what a JSON record's prose refuses/,
+        evidence,
+      );
+    }
+    // inside code, <details> is text, as in the template
+    assert.match(
+      draftRecord('F-008', 'Paint the shed', '2026-12-05', 'the `<details>` tag', undefined, true).record,
+      /`<details>`/,
+    );
   });
 });
 
@@ -153,6 +196,34 @@ describe('F-169-T07 the join: HTTP -> Orange gate -> one PR to the picked projec
       });
       store.close();
     }
+  });
+
+  it('F-190-T01: opens the PR with a JSON-and-prose record when the project keeps its records as JSON', () => {
+    const fake = makeFakeSolution();
+    roots.push(fake.root);
+    const git = (...args: string[]) => execFileSync('git', ['-C', fake.alpha.dir, ...args], { encoding: 'utf8' });
+    mkdirSync(join(fake.alpha.dir, 'docs/work/records'), { recursive: true });
+    writeFileSync(join(fake.alpha.dir, '.harness.json'), JSON.stringify({ workItems: { enabled: true } }) + '\n');
+    writeFileSync(
+      join(fake.alpha.dir, 'docs/work/records/F-001.json'),
+      JSON.stringify({ version: 1, id: 'F-001', kind: 'feature', title: 'Paint the fence', priority: 'P3' }) + '\n',
+    );
+    writeFileSync(join(fake.alpha.dir, 'docs/work/records/F-001.md'), '# F-001\n\n## Issue\n\nThe fence.\n');
+    git('add', '.');
+    git('commit', '-qm', 'records');
+    git('push', '-q', 'origin', 'main');
+    const result = openNewRecordPr({
+      checkout: fake.coordinator.dir,
+      opener: () => 'https://github.com/example/alpha/pull/10',
+      repo: 'alpha',
+      title: 'Paint the shed',
+    });
+    assert.equal(result.id, 'F-002');
+    const show = (path: string) =>
+      execFileSync('git', ['-C', fake.alpha.remote, 'show', `${result.branch}:${path}`], { encoding: 'utf8' });
+    assert.equal(JSON.parse(show('docs/work/records/F-002.json')).title, 'Paint the shed');
+    assert.match(show('docs/work/records/F-002.md'), /^# F-002\n\n## Issue\n/);
+    assert.equal(JSON.parse(show('docs/work/tasks/F-002-T01.json')).parent, 'F-002');
   });
 
   it('refuses a project that keeps no record sources', () => {

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-256",
+  "kind": "bug",
+  "title": "Eight Workshop browser tests never ran in CI and fail on main",
+  "priority": "P2",
+  "opened": "2026-12-07",
+  "reviewed": "2026-12-07"
+}

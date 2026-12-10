@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-173",
+  "kind": "feature",
+  "title": "Agents wait for answers, PRs as event threads, agent identity, and discussion threads on records",
+  "priority": "P3",
+  "opened": "2026-12-03",
+  "reviewed": "2026-12-03"
+}

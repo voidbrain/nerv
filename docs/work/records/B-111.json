@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-111",
+  "kind": "bug",
+  "title": "The live service never records health samples: \"No health samples yet\" forever",
+  "priority": "P2",
+  "opened": "2026-11-23",
+  "reviewed": "2026-11-23"
+}

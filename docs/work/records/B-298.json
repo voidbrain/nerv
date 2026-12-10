@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-298",
+  "kind": "bug",
+  "title": "Workshop hover flashes: moving between cards resets every card for a moment",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}
