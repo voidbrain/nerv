@@ -36,5 +36,11 @@
   "validation": [
     "npm run check:work"
   ],
-  "ownerLink": "docs/decisions/summary-v2.md"
+  "ownerLink": "docs/decisions/summary-v2.md",
+  "prs": [
+    {
+      "pr": 1417,
+      "note": "recorded"
+    }
+  ]
 }
