@@ -4,7 +4,7 @@
  * again. The Summary tab counts the results without a mark for their run.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import type { ProjectHealth, ReviewRun } from './workshop-health.ts';
+import { latestFindings, type ProjectHealth, type ReviewRun } from './workshop-health.ts';
 
 export interface ReviewMark {
   repo: string;
@@ -104,10 +104,23 @@ export function markOf(
   return marks.find((m) => m.repo === repo && m.file === review.result && m.last === review.last) ?? null;
 }
 
-/** How many reviews have a result whose run the owner has not marked yet. */
-export function resultsToCheck(projects: readonly ProjectHealth[], marks: readonly ReviewMark[]): number {
+/**
+ * What is left to check: F-166-T18, each undecided finding of a review's latest run (`decided` holds the keys the owner
+ * decided since the view was read); a review whose run lists no findings counts once while its result has no mark.
+ */
+export function resultsToCheck(
+  projects: readonly ProjectHealth[],
+  marks: readonly ReviewMark[],
+  decided: ReadonlySet<string> = new Set(),
+): number {
   return projects.reduce(
-    (n, p) => n + p.reviews.filter((r) => r.result && r.last && !markOf(marks, p.repo, r)).length,
+    (n, p) =>
+      n +
+      p.reviews.reduce((m, r) => {
+        const findings = latestFindings(r);
+        if (findings) return m + findings.filter((f) => !f.decision && !(f.key && decided.has(f.key))).length;
+        return m + (r.result && r.last && !markOf(marks, p.repo, r) ? 1 : 0);
+      }, 0),
     0,
   );
 }
