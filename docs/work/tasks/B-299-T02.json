@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-299-T02",
+  "parent": "B-299",
+  "title": "One Bricks token map per theme in styles.css; the twelve copies go",
+  "goal": "One Bricks token map per theme in styles.css; the twelve copies go",
+  "status": "planned",
+  "acceptance": [
+    "The --bx-… tokens are set once per theme, mode and accent at the document root from the workspace tokens; every component's copy is removed (no dead code); a check fails on a --bx- token assignment outside styles.css; T01's test passes in every combination; Bricks' own token list read so a new token is mapped (one-version area)"
+  ],
+  "dependsOn": [
+    "B-299-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-09",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

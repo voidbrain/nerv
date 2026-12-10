@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-166-T33",
+  "parent": "F-166",
+  "title": "One Show done setting for every view, and harness opt-ins as columns in Projects",
+  "goal": "One Show done setting for every view, and harness opt-ins as columns in Projects",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat on the Summary tab: \"hide done to come? overall setting?\" and \"worth add optins/out too?\"",
+    "Show done becomes one saved setting (Settings and a switch in each view that reads and writes the same value): Workshop, Summary areas, river, calendar; default off",
+    "Projects gains a column per harness opt-in (built views, JSON records, axe per route, entities, audit enforced, coverage enforced, pinned CI actions, work order and estimates) as marks with the name and what it does on hover, read from each project's .harness.json through the live index; a missing one reads Not adopted, never blank (relates to F-166-T25 and F-166-T26)",
+    "Browser tests committed failing first; en and it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
