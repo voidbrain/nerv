@@ -48,5 +48,11 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "category": "code"
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1457,
+      "note": "Clay move"
+    }
+  ]
 }
