@@ -74,11 +74,11 @@ export interface NowNode {
 
 /**
  * The Now lane: pinned nodes in placement order, each with its home area ("repo:area"). B-223: a step that only waits
- * to be verified is not active work, so it leaves the lane.
+ * to be verified is not active work, so it leaves the lane. B-284: nor is a done one, so Now counts open steps only.
  */
 export function nowLane(nodes: readonly NowNode[]): (NowNode & { home: string })[] {
   return nodes
-    .filter((n) => n.pinned && !toVerify({ state: n.state ?? '', status: n.status }))
+    .filter((n) => n.pinned && n.state !== 'done' && !toVerify({ state: n.state ?? '', status: n.status }))
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id))
     .map((n) => ({ ...n, home: `${n.repo}:${n.area}` }));
 }
