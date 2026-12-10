@@ -6,7 +6,8 @@
   "goal": "Each batch ends with a closing sweep and a short report; the next batch is generated at once",
   "status": "planned",
   "acceptance": [
-    "NERV adds the closing sweep step itself: an implemented step closes when its acceptance is automated and its PR merged on green CI (PR and run as evidence, test not flaky); a live, visual or owner check stays To verify with the reason; the report lists what landed, failed and waits on the owner and the next batch's list; the next batch starts in a fresh agent context with a short brief"
+    "NERV adds the closing sweep step itself: an implemented step closes when its acceptance is automated and its PR merged on green CI (PR and run as evidence, test not flaky); a live, visual or owner check stays To verify with the reason; the report lists what landed, failed and waits on the owner and the next batch's list; the next batch starts in a fresh agent context with a short brief",
+    "Owner 2026-12-10 (\"shouldnt be on nerv db instead of antigravity queue?\"): the batch report is stored in NERV with its batch (nerv queue N report, and over MCP with F-185-T08) and shown under that batch on the Queues page; today it is a section of ~/nerv-nights/antigravity-queue.md"
   ],
   "dependsOn": [
     "F-185-T01"
@@ -35,6 +36,10 @@
   "prs": [
     {
       "pr": 1258
+    },
+    {
+      "pr": 1409,
+      "note": "recorded"
     }
   ],
   "areas": [
