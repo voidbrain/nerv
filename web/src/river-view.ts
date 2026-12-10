@@ -52,7 +52,7 @@ const DAYS = 7;
         <form class="rv-find" role="search" (submit)="find($event)">
           <label class="rv-field"
             >{{ t().rvSearch }}
-            <input data-testid="rv-search" type="search" name="q" placeholder="F-181-T03" autocomplete="off"
+            <input data-testid="rv-search" type="search" name="q" [placeholder]="t().rvSearchHint" autocomplete="off"
           /></label>
           <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
         </form>
