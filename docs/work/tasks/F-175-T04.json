@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-175-T04",
+  "parent": "F-175",
+  "title": "NERV hosts the 🗿 Clay page: boards and mocks open in the Workshop, each mock linked to its step",
+  "goal": "NERV hosts the 🗿 Clay page: boards and mocks open in the Workshop, each mock linked to its step",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat (\"standalone + page in nerv\"; \"Clay, capital, 🗿, public\"; \"plan but dont change priority\"): NERV adds a Clay page through @voidbrain/clay: the repository's boards and mocks open in the Workshop; a mock names its backlog step, and the step's panel opens it; approving a mock marks the step's design as approved so its build can start",
+    "Italian and English; axe clean; browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "clay:F-001-T02",
+    "clay:F-002-T01"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/work-graph.ts",
+    "web/src/i18n.ts",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-164.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h",
+    "basis": "Estimated 2026-12-10 from the owner's chat; not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 3,
+    "ownerHours": 0
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1457,
+      "note": "Clay move"
+    }
+  ]
+}

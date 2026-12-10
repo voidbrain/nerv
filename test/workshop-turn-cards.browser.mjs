@@ -27,7 +27,11 @@ test(
       stepId: `F-001-T0${n}`,
       parent: 'F-001',
       kind: 'step',
-      title: `Invented owner check number ${n}`,
+      // B-296-T02: one title long enough to wrap past two lines.
+      title:
+        n === 2
+          ? 'Invented owner check number 2 with a title long enough to wrap over more than two lines of a card'
+          : `Invented owner check number ${n}`,
       state: 'available',
       areas: ['core'],
       area: 'core',
@@ -85,6 +89,20 @@ test(
         // Hidden: 4 per row.
         await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').click()`);
         await until(`${perRow} === 4`, 5000);
+        // B-296-T02: the cards of a row share one height; a title clamps at two lines, its whole text in the tooltip.
+        assert.equal(
+          await evaluate(
+            `(() => { const h = ${rows}.slice(0, 4).map((r) => Math.round(r.getBoundingClientRect().height)); return Math.max(...h) - Math.min(...h); })()`,
+          ),
+          0,
+          'one height per row',
+        );
+        assert.deepEqual(
+          await evaluate(
+            `(() => { const t = ${rows}[1].querySelector('.wg-node-title'); const s = getComputedStyle(t); return [t.title, Math.round(t.getBoundingClientRect().height) <= Math.ceil(2 * parseFloat(s.lineHeight)) + 1]; })()`,
+          ),
+          ['Invented owner check number 2 with a title long enough to wrap over more than two lines of a card', true],
+        );
         // The phone: one per row, no sideways scroll.
         await page(...size(390));
         await until(`innerWidth === 390 && ${perRow} === 1`, 10000);

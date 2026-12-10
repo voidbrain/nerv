@@ -8,6 +8,8 @@
   "acceptance": [
     "Owner 2026-12-10 in chat on the Summary tab: \"dont link the title, use button / link at end\", \"add a square with color / area theme\", \"forecast start?\", \"hide done\"",
     "Each row: a square in the area's colour (B-213's one colour per area) before its name, the name as plain text, then project, macro-area (F-198-T04), steps done of total, hours left, forecast start and forecast end (F-170-T23's wording), and an Open button at the end (bx-data-table actions cell, its name naming the area); closed areas hidden while Show done is off (F-166-T33's one setting)",
+    "Owner 2026-12-10 in chat: \"this is what should show areas table in Summary, but can't order columns, cant filter out completed, to verify and waits on your session on the dates columns\": the start and end columns hold dates only; the steps to verify and an end that waits on the owner's session are marks of their own (the Done column's count, and the \"waits on you\" mark of F-181-T12), each named in the cell's accessible name; sorting by any column is F-198-T04's, hiding done areas this step's",
+    "Owner 2026-12-10 in chat, on the forecast: \"the more you go, the less precise. yes, i think it is more honest\": the start and end of an area are said with less precision the farther away they are, through one formatter in src/dates.ts beside startWhen (F-170-T23): within the week the day (\"Fri 12 Dec\"), within about four weeks the part of the month (\"late Dec\", \"early Jan\"), further the month (\"January\"), further still the quarter; a low–high range in the coarser of its two precisions (\"late Dec – early Jan\"); the full date and the range in days stay in the tooltip and the screen-reader line; unit-tested at each boundary with a fixed clock, en and it",
     "Browser tests committed failing first; axe in every theme; en and it; STYLE-GUIDE Summary entry"
   ],
   "dependsOn": [],
@@ -26,16 +28,26 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-10: +1 h agent for the less precise far dates (owner).",
     "reviewed": "2026-12-10",
-    "agentHours": 2
+    "agentHours": 2.5,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2.5
   },
   "category": "code",
   "prs": [
     {
       "pr": 1406,
       "note": "recorded"
+    },
+    {
+      "pr": 1464,
+      "note": "owner notes 2026-12-10"
+    },
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
     }
   ],
   "areas": [

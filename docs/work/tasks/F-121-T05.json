@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-121-T05",
+  "parent": "F-121",
+  "title": "Print by chat reads the part file through FPVBuddy and Blueprints' part_file",
+  "goal": "\"Print Smoke's left foot\" asks FPVBuddy for the drone's blueprint and colour and Blueprints' part_file for the file, count, material and profile name, then slices and hands off as today",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat: \"blueprints all yes\", yes to Q5 of the Blueprints evaluation (coordinator docs/ideas/blueprints.md, \"Evaluation (F-027-T05, 2026-12-10)\"): \"Printing stays in NERV, the file to print comes from the blueprint, and you enter the AOS 5 parts there instead of in NERV\"",
+    "Serves blueprints:F-002-T01 (part_file) and fpvbuddy:F-027-T03 (printed spares name the blueprint part): fleet.print resolves the build in FPVBuddy (blueprint id and version, colour), asks Blueprints' part_file (part, side, position, count, material, profile name) and asks which part when a position names more than one",
+    "A test across the join with fake FPVBuddy and Blueprints MCP servers: a chat request resolves the part file and reaches the slice and approval card; an unreachable server or an unknown part replies with nothing sliced and no hand-off",
+    "Printing (slicer, profile allowlist of F-087, Kaji transfer by SHA-256, Bambu hand-off, approval) stays in NERV; the drone model's printed parts retire with NERV's FPV data (F-101-T11), with no dead code left"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/print-job.ts",
+    "src/runtime-tools.ts",
+    "src/mcp.ts",
+    "test/misato.test.ts",
+    "docs/work/records/F-121.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented fixtures only; the owner part list and file paths stay in the private blueprint data, never in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-10 in the F-027-T05 evaluation; not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1458,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "fpv"
+  ],
+  "relates": [
+    {
+      "step": "F-121-T03",
+      "kind": "distinct",
+      "why": "F-121-T05 builds the read of the part file through FPVBuddy and Blueprints; F-121-T03 is the owner printing one part once it works"
+    }
+  ]
+}

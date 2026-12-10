@@ -11,7 +11,7 @@
     "Italian and English; axe clean; tests committed failing first"
   ],
   "dependsOn": [
-    "F-175-T01",
+    "F-175-T04",
     "F-004-T11"
   ],
   "resources": [
@@ -39,13 +39,13 @@
     "A material scope or effort increase goes to the owner"
   ],
   "effort": {
-    "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Rough 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 2,
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Rough 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 1.5
   },
   "areas": [
     "workshop-and-planning"
@@ -54,6 +54,10 @@
     {
       "pr": 993,
       "note": "Plan"
+    },
+    {
+      "pr": 1451,
+      "note": "re-estimate 2026-12-10"
     }
   ]
 }

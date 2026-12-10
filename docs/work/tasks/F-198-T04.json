@@ -7,6 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"list macros and areas, with progress and completion (summary area table too?)\", then \"the hell, a col for areas too\": the Summary areas table (F-166-T28) has separate columns Macro-area, Project, Area, Done (of all), %, Hours left and Forecast end; rows group under their macro-area, each macro-area row with its subtotal (its end is the latest of its areas)",
+    "Owner 2026-12-10 in chat again: \"can't order columns\": every column of the Summary areas table sorts both ways (bx-data-table's sort), the order kept while the page is open",
     "Sortable by any column; Italian and English; axe; a browser test committed failing first"
   ],
   "dependsOn": [],
@@ -35,6 +36,10 @@
     {
       "pr": 1390,
       "note": "recorded"
+    },
+    {
+      "pr": 1464,
+      "note": "owner notes 2026-12-10"
     }
   ],
   "areas": [
