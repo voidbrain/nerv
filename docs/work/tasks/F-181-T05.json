@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River future zone by day: date lines, nights with their free slots, owner sessions, and time zoom",
   "goal": "Scrolling down shows the coming days, each with its nights and slots",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"scrolling down ... will i see a big future zone (how planned tasks, nights, humans handled) or the strip, day by day, every one with its nites and slots? will have a zoom in out/day-week-...?\"",
     "The future zone is one long zone divided by day: a date line with the weekday (\"Wed 10 Dec\"), each day's batches per queue, its night as a band with the night queue's free slot (F-170-T15), and the owner's session at 19:00 as a mark; planned dashed, unplanned dotted (F-181-T01)",

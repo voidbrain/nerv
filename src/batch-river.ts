@@ -3,6 +3,7 @@
  * the Workshop order as src/queues.ts freezes it (F-164-T12), runs; the batches its refill would make after it come
  * next, each taking the steps the earlier batches finish. Plain TypeScript, no I/O.
  */
+import { isoDay, type Forecast } from './forecast.ts';
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { BATCH_SIZE, freezeBatch, nextInQueue } from './queues.ts';
 import type { StepBlock } from './workshop-runway.ts';
@@ -111,4 +112,42 @@ export function riverBlocks(nodes: readonly WorkGraphNode[]): StepBlock[] {
     if (!seen.has(key)) seen.set(key, n.block);
   }
   return [...seen.values()];
+}
+
+/** F-181-T05: one day of the river's future zone. */
+export interface RiverDayPlan {
+  /** Local calendar day, YYYY-MM-DD. */
+  day: string;
+  /** The future batches that start that day. */
+  batches: string[];
+  /** The night run's hours used and left; null when the night queue is off. */
+  night: { used: number; free: number } | null;
+  /** The owner's session that day, if the forecast proposes or keeps one. */
+  session: { minutes: number; confirmed: boolean } | null;
+}
+
+/**
+ * F-181-T05: the future zone by day, from today for `count` days: each day's future batches (by forecast start), its
+ * night with the hours its queue still has free (`perNight` is the night queue's hours, null when it is off) and its
+ * owner session.
+ */
+export function riverDays(
+  batches: readonly { id: string; zone: string; start: number | null }[],
+  forecast: Pick<Forecast, 'nights' | 'sessions'>,
+  { now, perNight, count }: { now: number; perNight: number | null; count: number },
+): RiverDayPlan[] {
+  const today = new Date(now);
+  return Array.from({ length: count }, (_, i) => {
+    const day = isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i).getTime());
+    const used = forecast.nights.find((n) => n.day === day)?.hours ?? 0;
+    const session = forecast.sessions.find((s) => s.day === day);
+    return {
+      day,
+      batches: batches
+        .filter((b) => b.zone === 'future' && b.start !== null && isoDay(b.start) === day)
+        .map((b) => b.id),
+      night: perNight === null ? null : { used, free: Math.max(0, Math.round((perNight - used) * 10) / 10) },
+      session: session ? { minutes: session.minutes, confirmed: session.confirmed } : null,
+    };
+  });
 }

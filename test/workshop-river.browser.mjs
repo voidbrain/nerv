@@ -25,6 +25,7 @@ const WORDS = {
     session: 'Owner session',
     blocked: 'Blocked',
     free: '3 h free',
+    freeAny: /· [\d.]+ h free$/,
     zoom: 'Zoom out',
     day: 'Day',
   },
@@ -35,6 +36,7 @@ const WORDS = {
     session: 'Sessione tua',
     blocked: 'Bloccato',
     free: '3 h liberi',
+    freeAny: /· [\d.]+ h liberi$/,
     zoom: 'Riduci',
     day: 'Giorno',
   },
@@ -135,8 +137,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...${river}.querySelectorAll('.bx-rv-night')].map((n) => n.dataset.planned + ' ' + n.textContent.replace(/\\s+/g, ' ').trim())`,
           );
           assert.equal(nights.length, 7, JSON.stringify(nights));
+          // The night queue's work fills the first nights; the later ones keep all 3 h free.
           assert.ok(
-            nights.every((n) => n.startsWith('true ') && n.endsWith(words.free)),
+            nights.every((n) => n.startsWith('true ') && words.freeAny.test(n)),
+            JSON.stringify(nights),
+          );
+          assert.ok(
+            nights.some((n) => n.endsWith(words.free)),
             JSON.stringify(nights),
           );
           const marks = await evaluate(
