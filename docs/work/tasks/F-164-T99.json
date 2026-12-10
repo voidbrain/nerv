@@ -19,7 +19,7 @@
   "parent": "F-164",
   "title": "A card menu: ⋯ button, right-click, long press and the Menu key",
   "goal": "Select, Prioritise this and Pin to Now from a card without Select mode",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-02 (Workshop v2 decision, the card) via F-164-T04: a context menu from a visible ⋯ button, right-click, long press on the phone, the Menu key and Shift+F10",
     "Uses the 🧱 Bricks menu popup (bricks:F-030-T01) in the Bricks release that ships it; items Select / Deselect, Prioritise this, Pin to Now / Unpin",
@@ -50,6 +50,10 @@
     {
       "pr": 1412,
       "note": "batch 3"
+    },
+    {
+      "pr": 1440,
+      "note": "implemented (Queue B, 2026-12-10)"
     }
   ],
   "areas": [
