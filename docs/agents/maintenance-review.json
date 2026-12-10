@@ -109,9 +109,15 @@
     },
     {
       "kind": "tool",
-      "disposition": "backlog",
-      "target": "F-190",
-      "evidence": "work-items migrate refuses 23 NERV records (owner cues without an ownerKind step, one unknown row, one repeated step): F-190-T02; axe pass per route: F-190-T03"
+      "disposition": "implemented",
+      "target": "tools/work-items.mjs",
+      "evidence": "work-items migrate converted all 235 NERV records to JSON and prose after the 23 it refused were fixed (owner cues backed by owner steps or turned into agent check steps, B-197's hand-off row, F-007's slice table) (F-190-T01)"
+    },
+    {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": "tools/axe-routes.mjs",
+      "evidence": "Copied from angular/tools/axe-routes.mjs; test/axe-routes.browser.mjs runs it on NERV's CDP driver over /, /full, /workshop and /dashboard/ in the browser evaluation group; findings B-301, B-302 (fixed) and B-303 (F-190-T01)"
     },
     {
       "kind": "tool",

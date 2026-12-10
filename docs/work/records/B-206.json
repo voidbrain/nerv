@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-206",
+  "kind": "bug",
+  "title": "Dragging in the order list makes the rows behind blink; a drop placeholder the size of the dragged row",
+  "priority": "P3",
+  "opened": "2026-12-04",
+  "reviewed": "2026-12-04"
+}

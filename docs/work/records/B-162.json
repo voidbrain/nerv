@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-162",
+  "kind": "bug",
+  "title": "service.log grows without rotation and nothing warns before the disk fills",
+  "priority": "P1",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}

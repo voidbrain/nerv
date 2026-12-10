@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-297",
+  "kind": "bug",
+  "title": "Timeline week view: session labels spill past the grid as overlapping text",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-189",
+  "kind": "feature",
+  "title": "Task panel history: Back and Forward between records and steps",
+  "priority": "P3",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-076",
+  "kind": "bug",
+  "title": "CI 2026-11-18: scattered one-off failures in unrelated tests on Windows and Linux",
+  "priority": "P3",
+  "opened": "2026-11-18",
+  "reviewed": "2026-12-02"
+}

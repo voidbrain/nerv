@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-161",
+  "kind": "bug",
+  "title": "Nightly backup and off-host copy failures repeat silently; no owner notice",
+  "priority": "P1",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}
