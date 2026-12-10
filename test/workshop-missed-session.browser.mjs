@@ -83,12 +83,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('[data-testid="wg-turn-now"]')), { violations: [], undecided: [] });
 
-        // The Timeline lists it under Not scheduled with the same mark.
+        // The Timeline lists it under Not scheduled with the same mark: since F-170-T21 that list is a table, and the
+        // step's row says Missed, with the icon, in its Proposed cell.
         await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
         await until(`!!${q('[data-testid="wg-view-timeline"] button')}`, 10000);
         await evaluate(`${q('[data-testid="wg-view-timeline"] button')}.click()`);
-        await until(`!!${q('[data-testid="tl-missed"]')}`, 10000);
-        assert.match(await evaluate(text('[data-testid="tl-unscheduled"]')), new RegExp(`⚠ ${w.missed} .*F-001-T01`));
+        const missedRow = `[...document.querySelectorAll('[data-testid="tl-unscheduled"] tbody tr')].find((r) => r.textContent.includes('F-001-T01'))`;
+        await until(`!!${missedRow}`, 10000);
+        assert.match(
+          await evaluate(`${missedRow}.textContent.replace(/\\s+/g, ' ')`),
+          new RegExp(`F-001-T01.*⚠ ${w.missed} `),
+        );
         assert.deepEqual(await evaluate(axeRun('[data-testid="tl-sec-unscheduled"]')), {
           violations: [],
           undecided: [],

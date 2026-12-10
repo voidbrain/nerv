@@ -13,6 +13,30 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
+const UNSCHEDULED = {
+  en: {
+    heads: ['Project', 'Step', 'Title', 'Hours', 'Proposed', 'Session'],
+    phone: ['Title', 'Step', 'Proposed'],
+    keep: 'Keep',
+  },
+  it: {
+    heads: ['Progetto', 'Passo', 'Titolo', 'Ore', 'Proposto', 'Sessione'],
+    phone: ['Titolo', 'Passo', 'Proposto'],
+    keep: 'Tieni',
+  },
+};
+
+const PLANNED = {
+  en: [
+    'Planned: 1 queue (set here, not read from running agents)',
+    'Planned: 2 queues (set here, not read from running agents)',
+  ],
+  it: [
+    'Prevista: 1 coda (impostata qui, non letta dagli agenti in esecuzione)',
+    'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
+  ],
+};
+
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`the Timeline forecasts every open step with a what-if (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-timeline-web-'));
@@ -72,8 +96,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${button('wg-view-graph')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
 
+        // F-170-T09 (owner 3a): the side column folds while the Timeline shows; one click brings it back, and the saved
+        // choice is untouched when another view shows.
+        const side = `document.querySelector('[data-testid="wg-side-toggle"]')`;
+        assert.equal(await evaluate(`${side}.getAttribute('aria-expanded')`), 'true');
         await evaluate(`${button('wg-view-timeline')}.click()`);
         await until(`document.querySelectorAll('[data-testid="wg-timeline"] bx-gantt').length === 1`, 10000);
+        await until(
+          `${side}.getAttribute('aria-expanded') === 'false' && !document.querySelector('nerv-areas-panel')`,
+          5000,
+        );
+        await evaluate(`${side}.click()`);
+        await until(
+          `${side}.getAttribute('aria-expanded') === 'true' && !!document.querySelector('nerv-areas-panel')`,
+          5000,
+        );
+        await evaluate(`${button('wg-view-graph')}.click()`);
+        await until(`${side}.getAttribute('aria-expanded') === 'true'`, 5000);
+        await evaluate(`${button('wg-view-timeline')}.click()`);
+        await until(`${side}.getAttribute('aria-expanded') === 'false'`, 5000);
+        assert.equal(
+          await evaluate(`localStorage.getItem('nerv.workshop.sideHidden')`),
+          null,
+          'the saved choice stays',
+        );
         const text = `document.querySelector('[data-testid="wg-timeline"]').innerText`;
         await until(`${text}.includes('Invented step 3')`, 10000);
         const all = await evaluate(text);
@@ -94,6 +140,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!document.querySelector('nerv-timeline bx-calendar').checkVisibility()`, 5000);
         await evaluate(`document.querySelector('[data-testid="tl-sec-calendar"] summary').click()`);
         const summary = `document.querySelector('[data-testid="tl-summary"]').innerText`;
+        // F-170-T22: the queue count is a plan, said in words until the running queues drive it.
+        const planned = `document.querySelector('[data-testid="tl-planned"]').textContent.trim()`;
+        assert.equal(await evaluate(planned), PLANNED[language][0]);
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="tl-whatif"]')`), false);
         // What if two queues: the new last landing shows beside the current one until Save.
         await evaluate(
@@ -111,13 +160,47 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // B-283: the settings line and the Calendar state the queues and the hours a day the forecast uses.
         for (const id of ['tl-speed', 'tl-cal-basis'])
           await until(`document.querySelector('[data-testid="${id}"]').innerText.includes(': 2 × 4 h = 8 h')`, 5000);
+        assert.equal(await evaluate(planned), PLANNED[language][1]);
 
         // F-170-T03: the owner's step waits under Not scheduled with its proposed session until kept.
-        const list = `document.querySelector('[data-testid="tl-unscheduled"]').innerText`;
+        // F-170-T21: as a table: Project, Step (it opens the task panel), Title, Hours, Proposed and Keep; on a phone
+        // Title, Step and Proposed, the rest in the row's panel.
+        const table = `document.querySelector('[data-testid="tl-unscheduled"]')`;
+        const list = `${table}.innerText`;
         await until(`${list}.includes('Invented owner check')`, 5000);
         assert.equal(await evaluate(`document.querySelectorAll('nerv-timeline bx-calendar').length`), 1);
-        await evaluate(`document.querySelector('[data-testid="tl-unscheduled"] button').click()`);
+        const heads = `[...${table}.querySelectorAll('thead th')].map((h) => h.textContent.trim())`;
+        assert.deepEqual(await evaluate(heads), UNSCHEDULED[language].heads);
+        const cells = await evaluate(
+          `[...${table}.querySelector('tbody tr').cells].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`,
+        );
+        assert.deepEqual(cells.slice(0, 4), ['Alpha', 'F-001-T04', 'Invented owner check', '0.25 h']);
+        assert.ok(cells[4] && !/\d{4}-\d{2}-\d{2}/.test(cells[4]), `a proposed day in words: ${cells[4]}`);
+        assert.equal(cells[5], UNSCHEDULED[language].keep);
+        const press = (scope, text) =>
+          `[...${scope}.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}).click()`;
+        await evaluate(press(table, 'F-001-T04'));
+        await until(
+          `document.querySelector('[data-testid="wg-detail"]')?.innerText.includes('Invented owner check')`,
+          5000,
+        );
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+        await until(
+          `${JSON.stringify(JSON.stringify(UNSCHEDULED[language].phone))} === JSON.stringify(${heads})`,
+          5000,
+        );
+        await evaluate(press(table, 'Invented owner check'));
+        const panel = `${table}.querySelector('[data-testid="bx-dt-panel"]')`;
+        await until(`!!${panel}`, 5000);
+        assert.match(await evaluate(`${panel}.innerText`), /Alpha[\s\S]*0\.25 h/);
+        await evaluate(press(panel, UNSCHEDULED[language].keep));
         await until(`!${list}.includes('Invented owner check')`, 5000);
+        await page('Emulation.clearDeviceMetricsOverride', {});
         for (let i = 0; i < 50 && !store.forecastSettings().get().confirmed; i++)
           await new Promise((d) => setTimeout(d, 100));
         assert.equal(Object.keys(store.forecastSettings().get().confirmed ?? {}).length, 1);
