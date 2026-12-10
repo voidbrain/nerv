@@ -1,8 +1,8 @@
 // @ts-check
 // F-166-T18 (owner 2026-12-05: "1 accept decline per each finding", then "ok" to one PR per panel), in Chrome (run
 // `npm run build` first): a project's panel lists each review's findings, each with Accept, Decline (an optional
-// reason) and Inspect (reads the evidence only); "Send N decisions" sends the panel's decisions as one new record
-// request behind one approval card, the declines kept at once; an accepted finding shows its PR, a declined one its
+// reason) and Inspect (reads the evidence only); "Send N decisions" sends the panel's accepted findings as one new
+// record request behind one approval card, then saves the declines; a failing send saves nothing and keeps the choices; an accepted finding shows its PR, a declined one its
 // reason; the "to check" count counts undecided findings and a review whose findings are all decided reads ✓.
 // Italian and English; axe clean; phone width. Neutral invented data.
 import { test } from 'node:test';
@@ -49,6 +49,7 @@ for (const [language, words] of /** @type {const} */ ([
       declined: 'Declined',
       reason: 'Why (optional)',
       send: 'Send 2 decisions',
+      saved: 'Declines saved: 1',
       waiting: /Waiting on your approval/,
       count: (/** @type {number} */ n) => `To check: ${n}`,
       left: (/** @type {number} */ n) => `${n} to check`,
@@ -66,6 +67,7 @@ for (const [language, words] of /** @type {const} */ ([
       declined: 'Rifiutato',
       reason: 'Perché (facoltativo)',
       send: 'Invia 2 decisioni',
+      saved: 'Rifiuti salvati: 1',
       waiting: /In attesa della tua approvazione/,
       count: (/** @type {number} */ n) => `Da controllare: ${n}`,
       left: (/** @type {number} */ n) => `${n} da controllare`,
@@ -153,7 +155,10 @@ for (const [language, words] of /** @type {const} */ ([
           : { state: 'missing', reason: 'no such file' },
       proposeNewRecord: (/** @type {unknown} */ input) => {
         proposed.push(input);
-        return { ok: true, id: 'F-002', title: 'docs(F-002): new record from a NERV review finding' };
+        // the first Send fails (origin moved), the second goes through
+        return proposed.length === 1
+          ? { ok: false, message: 'origin moved' }
+          : { ok: true, id: 'F-002', title: 'docs(F-002): new record from a NERV review finding' };
       },
       act: (/** @type {{ tool: string; args: any; request: string }} */ action) => {
         acted.push(action);
@@ -161,12 +166,13 @@ for (const [language, words] of /** @type {const} */ ([
       },
     });
     // decided before: A1 accepted with its PR, A2 declined with a reason, the maintenance finding declined
-    const key = (/** @type {{ id: string; evidence: string | null }} */ f) => findingKey('alpha', f);
+    const key = (/** @type {{ id: string; text: string; evidence: string | null }} */ f, review = 'audit') =>
+      findingKey('alpha', review, f);
     store.findingDecisions().accepted([key(AUDIT[0])], 'https://github.com/example/alpha/pull/41');
     store.findingDecisions().decline({
       declines: [
         { key: key(AUDIT[1]), reason: 'fine as is' },
-        { key: key(MAINTENANCE[0]), reason: '' },
+        { key: key(MAINTENANCE[0], 'maintenance'), reason: '' },
       ],
     });
     const token = 's'.repeat(32);
@@ -251,19 +257,28 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with decisions made');
 
-        // Send: the decline kept at once, the accepted finding one record request behind one approval card
-        // Bricks' bx-button: the native button inside it
+        // A failing Send saves nothing and keeps every choice. Bricks' bx-button: the native button inside it.
+        const before = store.findingDecisions().list().length;
+        await evaluate(`(${send}.querySelector('button') ?? ${send}).click()`);
+        await until(`/origin moved/.test(${card}.textContent)`, 10000);
+        assert.equal(store.findingDecisions().list().length, before, 'no decline saved');
+        assert.equal(acted.length, 0, 'no card');
+        assert.equal(await evaluate(`${button('A3', words.accept)}.getAttribute('aria-pressed')`), 'true');
+        assert.equal(await evaluate(`${reason}.value`), 'not ours');
+
+        // Send again: the accepted finding one record request behind one approval card, then the decline saved
         await evaluate(`(${send}.querySelector('button') ?? ${send}).click()`);
         await until(`${words.waiting}.test(${finding('A3')}.textContent)`, 10000);
         assert.match(await evaluate(`${finding('A4')}.textContent`), new RegExp(`${words.declined}: not ours`));
+        assert.equal(
+          await evaluate(`${card}.querySelector('[data-testid="li-summary-declines-saved"]')?.textContent.trim()`),
+          words.saved,
+        );
         const args = {
           repo: 'alpha',
-          findings: {
-            accepted: [{ key: key(AUDIT[2]), review: 'audit', text: AUDIT[2].text, evidence: AUDIT[2].evidence }],
-            declined: [{ key: key(AUDIT[3]), review: 'audit', text: AUDIT[3].text, reason: 'not ours' }],
-          },
+          findings: [{ key: key(AUDIT[2]), review: 'audit', text: AUDIT[2].text, evidence: AUDIT[2].evidence }],
         };
-        assert.deepEqual(proposed, [args]);
+        assert.deepEqual(proposed, [args, args]);
         assert.equal(acted.length, 1, 'one approval card');
         assert.equal(acted[0].tool, 'solution.new_record_pr');
         assert.deepEqual(acted[0].args, args);
@@ -277,7 +292,7 @@ for (const [language, words] of /** @type {const} */ ([
             [key(AUDIT[0]), 'accepted', ''],
             [key(AUDIT[1]), 'declined', 'fine as is'],
             [key(AUDIT[3]), 'declined', 'not ours'],
-            [key(MAINTENANCE[0]), 'declined', ''],
+            [key(MAINTENANCE[0], 'maintenance'), 'declined', ''],
           ].sort(),
         );
         // the accepted one counts until its PR exists; the declined one is decided

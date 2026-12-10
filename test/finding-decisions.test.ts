@@ -1,7 +1,7 @@
 // F-166-T18 (owner 2026-12-05: "1 accept decline per each finding", then "ok" to one PR per panel): a review result
 // lists its findings (coordinator:F-033-T33 serves them per run), each with Accept, Decline and Inspect; "Send N
-// decisions" sends the panel's decisions as one PR behind one approval card: each accepted finding a record with its
-// first step in the project that owns it, the declined ones kept in NERV and listed in the PR. A declined finding
+// decisions" sends the panel's accepted findings as one PR behind one approval card, a record with its first step
+// each in the project that owns it; the declines are kept in NERV once the card is proposed. A declined finding
 // does not come back while its evidence is unchanged. Unit tests for the parse, the key, the store and the count, and
 // the join across HTTP, the gate, git and the health route. Neutral invented data.
 import assert from 'node:assert/strict';
@@ -20,6 +20,7 @@ import { draftRecord, parseNewRecordRequest } from '../src/new-record.ts';
 import { proposeNewRecordFromOrigin } from '../src/solution-order-job.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from '../src/workshop-health.ts';
 import { resultsToCheck } from '../src/review-marks.ts';
+import { SEND_LIMITS } from '../src/finding-send.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import type { OwnerAction } from '../src/runtime-api.ts';
@@ -87,17 +88,44 @@ describe('F-166-T18 the findings of a review run', () => {
       assert.throws(() => readHealthAnswer(answer(bad)), /malformed finding/, JSON.stringify(bad));
   });
 
-  it('keys a finding by its project, id and evidence: reworded it keeps its decision, new evidence brings it back', () => {
-    const key = findingKey('alpha', FINDINGS[0]!);
+  // Review of #1417 (deliberate change): an id is unique only within one manifest and evidence may be null, so the key
+  // takes the project, the review, the id, the text and the evidence; a reworded finding comes back.
+  it('keys a finding by its project, review, id, text and evidence', () => {
+    const key = findingKey('alpha', 'audit', FINDINGS[0]!);
     assert.match(key, /^[0-9a-f]{16}$/);
-    assert.equal(findingKey('alpha', { ...FINDINGS[0]!, text: 'reworded' }), key);
-    assert.notEqual(findingKey('alpha', { ...FINDINGS[0]!, evidence: 'docs/audits/2026-12-08-audit.md' }), key);
-    assert.notEqual(findingKey('beta', FINDINGS[0]!), key);
-    assert.notEqual(findingKey('alpha', FINDINGS[1]!), key);
+    assert.equal(findingKey('alpha', 'audit', { ...FINDINGS[0]! }), key);
+    assert.notEqual(findingKey('alpha', 'audit', { ...FINDINGS[0]!, text: 'reworded' }), key);
+    assert.notEqual(
+      findingKey('alpha', 'audit', { ...FINDINGS[0]!, evidence: 'docs/audits/2026-12-08-audit.md' }),
+      key,
+    );
+    assert.notEqual(findingKey('beta', 'audit', FINDINGS[0]!), key);
+    assert.notEqual(findingKey('alpha', 'maintenance', FINDINGS[0]!), key);
+    assert.notEqual(findingKey('alpha', 'audit', FINDINGS[1]!), key);
+  });
+
+  it('a declined finding does not hide another with the same id and no evidence, in a later run or another review', () => {
+    const db = new DatabaseSync(':memory:');
+    const store = new FindingDecisionStore(db);
+    const backups = { id: 'A1', text: 'Backups are never restore-tested', evidence: null };
+    store.decline({ declines: [{ key: findingKey('alpha', 'audit', backups) }] });
+    const secrets = { id: 'A1', text: 'Secrets show in the logs', evidence: null };
+    const two = answer('list', [secrets]);
+    const review = two.projects[0]!.reviews[0]!;
+    two.projects[0]!.reviews.push({
+      ...review,
+      kind: 'maintenance',
+      runs: [{ ...review.runs[0]!, findings: [backups] }],
+    } as typeof review);
+    const view = applyFindingDecisions({ state: 'ready', ...readHealthAnswer(two) }, store.list());
+    const listed =
+      view.state === 'ready' ? view.projects[0]!.reviews.map((r) => r.runs![0]!.findings![0]!.decision) : [];
+    assert.deepEqual(listed, [undefined, undefined], 'neither the later audit finding nor the maintenance one');
+    db.close();
   });
 
   it('takes declines with optional reasons, and refuses anything else', () => {
-    const key = findingKey('alpha', FINDINGS[0]!);
+    const key = findingKey('alpha', 'audit', FINDINGS[0]!);
     assert.deepEqual(parseFindingDeclines({ declines: [{ key }, { key: '0123456789abcdef', reason: '  fine  ' }] }), [
       { key, reason: '' },
       { key: '0123456789abcdef', reason: 'fine' },
@@ -111,7 +139,7 @@ describe('F-166-T18 the findings of a review run', () => {
       { declines: [{ key, reason: 'a'.repeat(501) }] },
       { declines: [{ key, extra: 1 }] },
       { declines: [{ key }], extra: 1 },
-      { declines: Array.from({ length: 51 }, () => ({ key })) },
+      { declines: Array.from({ length: 21 }, () => ({ key })) },
     ])
       assert.throws(() => parseFindingDeclines(bad), Error, JSON.stringify(bad));
   });
@@ -119,7 +147,7 @@ describe('F-166-T18 the findings of a review run', () => {
   it('keeps decisions and puts them on the findings: declined with its reason, accepted with its PR', () => {
     const db = new DatabaseSync(':memory:');
     const store = new FindingDecisionStore(db);
-    const [a, b] = FINDINGS.map((f) => findingKey('alpha', f));
+    const [a, b] = FINDINGS.map((f) => findingKey('alpha', 'audit', f));
     store.decline({ declines: [{ key: a, reason: 'fine as is' }] });
     store.accepted([b!], 'https://github.com/example/alpha/pull/41');
     assert.throws(() => store.accepted([b!], 'not a link'), Error);
@@ -130,7 +158,7 @@ describe('F-166-T18 the findings of a review run', () => {
     assert.deepEqual(findings, [
       { ...FINDINGS[0], key: a, decision: 'declined', reason: 'fine as is' },
       { ...FINDINGS[1], key: b, decision: 'accepted', pr: 'https://github.com/example/alpha/pull/41' },
-      { ...FINDINGS[2], key: findingKey('alpha', FINDINGS[2]!) },
+      { ...FINDINGS[2], key: findingKey('alpha', 'audit', FINDINGS[2]!) },
     ]);
     const failed: LiveIndexHealthView = { state: 'failed', reason: 'down' };
     assert.deepEqual(applyFindingDecisions(failed, store.list()), failed);
@@ -140,12 +168,16 @@ describe('F-166-T18 the findings of a review run', () => {
   it('counts the undecided findings to check, and a result without a findings list as before', () => {
     const db = new DatabaseSync(':memory:');
     const store = new FindingDecisionStore(db);
-    const [a] = FINDINGS.map((f) => findingKey('alpha', f));
+    const [a] = FINDINGS.map((f) => findingKey('alpha', 'audit', f));
     store.decline({ declines: [{ key: a }] });
     const ready = applyFindingDecisions({ state: 'ready', ...readHealthAnswer(answer('list')) }, store.list());
     const projects = ready.state === 'ready' ? ready.projects : [];
     assert.equal(resultsToCheck(projects, []), 2, 'two findings undecided');
-    assert.equal(resultsToCheck(projects, [], new Set([findingKey('alpha', FINDINGS[1]!)])), 1, 'one declined here');
+    assert.equal(
+      resultsToCheck(projects, [], new Set([findingKey('alpha', 'audit', FINDINGS[1]!)])),
+      1,
+      'one declined here',
+    );
     const none = readHealthAnswer(answer([])).projects;
     assert.equal(resultsToCheck(none, []), 0, 'a run with no findings has nothing to check');
     const unlisted = readHealthAnswer(answer(null)).projects;
@@ -153,49 +185,46 @@ describe('F-166-T18 the findings of a review run', () => {
     db.close();
   });
 
-  it('takes the decisions of one panel as one new record request: the accepted findings and the declined ones', () => {
-    const [a, b, c] = FINDINGS.map((f) => findingKey('alpha', f));
+  // Review of #1417 (deliberate change): the card authorises only the records; the declines are saved by NERV, never
+  // listed on the card, and the limits come from src/finding-send.ts.
+  it('takes the accepted findings of one panel as one new record request, within the shared limits', () => {
+    const [a, , c] = FINDINGS.map((f) => findingKey('alpha', 'audit', f));
     const request = parseNewRecordRequest({
       repo: 'alpha',
-      findings: {
-        accepted: [
-          { key: a, review: 'audit', text: ' Backups  are never\nrestore-tested ', evidence: FINDINGS[0]!.evidence },
-          { key: c, review: 'audit', text: 'The token | review is missing', evidence: null },
-        ],
-        declined: [{ key: b, review: 'audit', text: 'Two CI jobs are unpinned', reason: 'pinned elsewhere' }],
-      },
+      findings: [
+        { key: a, review: 'audit', text: ' Backups  are never\nrestore-tested ', evidence: FINDINGS[0]!.evidence },
+        { key: c, review: 'audit', text: 'The token | review is missing', evidence: null },
+      ],
     });
     assert.deepEqual(request, {
       repo: 'alpha',
       title: 'review findings',
-      findings: {
-        accepted: [
-          {
-            key: a,
-            review: 'audit',
-            text: 'Backups are never restore-tested',
-            evidence: 'docs/audits/2026-12-01-audit.md',
-          },
-          { key: c, review: 'audit', text: 'The token | review is missing', evidence: null },
-        ],
-        declined: [{ key: b, review: 'audit', text: 'Two CI jobs are unpinned', reason: 'pinned elsewhere' }],
-      },
+      findings: [
+        {
+          key: a,
+          review: 'audit',
+          text: 'Backups are never restore-tested',
+          evidence: 'docs/audits/2026-12-01-audit.md',
+        },
+        { key: c, review: 'audit', text: 'The token | review is missing', evidence: null },
+      ],
     });
     const ok = { key: a, review: 'audit', text: 'x', evidence: null };
     for (const findings of [
       null,
-      { accepted: [] },
-      { accepted: [], declined: [] },
-      { accepted: [{ ...ok, key: 'x' }], declined: [] },
-      { accepted: [{ ...ok, review: '../x' }], declined: [] },
-      { accepted: [{ ...ok, text: '' }], declined: [] },
-      { accepted: [{ ...ok, evidence: 3 }], declined: [] },
-      { accepted: [{ ...ok, extra: 1 }], declined: [] },
-      { accepted: Array.from({ length: 21 }, () => ok), declined: [] },
-      { accepted: [ok], declined: [{ key: b, review: 'audit', text: 'x', reason: 'a'.repeat(501) }] },
+      [],
+      { accepted: [ok] },
+      [{ ...ok, key: 'x' }],
+      [{ ...ok, review: '../x' }],
+      [{ ...ok, text: '' }],
+      [{ ...ok, text: 'x'.repeat(SEND_LIMITS.text + 1) }],
+      [{ ...ok, evidence: 3 }],
+      [{ ...ok, evidence: 'e'.repeat(SEND_LIMITS.evidence + 1) }],
+      [{ ...ok, extra: 1 }],
+      Array.from({ length: SEND_LIMITS.accepted + 1 }, () => ok),
     ])
       assert.throws(() => parseNewRecordRequest({ repo: 'alpha', findings }), Error, JSON.stringify(findings));
-    assert.throws(() => parseNewRecordRequest({ repo: 'alpha', title: 'Both', findings: { accepted: [ok] } }), Error);
+    assert.throws(() => parseNewRecordRequest({ repo: 'alpha', title: 'Both', findings: [ok] }), Error);
   });
 
   it('drafts a record from an accepted finding: a short title, the whole finding and its evidence in the Issue', () => {
@@ -282,15 +311,12 @@ describe('F-166-T18 the join: findings -> Decline, Accept -> one Orange card -> 
       // Send: the checks name the first free ID; nothing is pushed before the owner approves the one card.
       const args = {
         repo: 'alpha',
-        findings: {
-          accepted: [a, c].map((f) => ({
-            key: f.key,
-            review: 'audit',
-            text: f.text,
-            evidence: FINDINGS.find((x) => x.text === f.text)!.evidence,
-          })),
-          declined: [{ key: b.key, review: 'audit', text: b.text, reason: 'pinned elsewhere' }],
-        },
+        findings: [a, c].map((f) => ({
+          key: f.key,
+          review: 'audit',
+          text: f.text,
+          evidence: FINDINGS.find((x) => x.text === f.text)!.evidence,
+        })),
       };
       const proposal = (await call('POST', '/api/live-index/records/propose', args)).data;
       assert.deepEqual(proposal, {
