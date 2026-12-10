@@ -30,5 +30,10 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": []
+  "prs": [
+    {
+      "pr": 1449,
+      "note": "Queue C batch 1, recorded"
+    }
+  ]
 }

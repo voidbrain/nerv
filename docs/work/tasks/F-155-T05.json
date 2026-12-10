@@ -48,5 +48,11 @@
   },
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 1449,
+      "note": "Queue C batch 1, copy-paste"
+    }
   ]
 }
