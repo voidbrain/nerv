@@ -12,12 +12,32 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { dayLabel } from '../src/dates.ts';
+import { isoDay } from '../src/forecast.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { queue: 'Queue 2', now: /^now \d\d:\d\d$/, from: 'from', session: 'Owner session', blocked: 'Blocked' },
-  it: { queue: 'Coda 2', now: /^adesso \d\d:\d\d$/, from: 'dal', session: 'Sessione tua', blocked: 'Bloccato' },
+  en: {
+    queue: 'Queue 2',
+    now: /^now \d\d:\d\d$/,
+    from: 'from',
+    session: 'Owner session',
+    blocked: 'Blocked',
+    free: '3 h free',
+    zoom: 'Zoom out',
+    day: 'Day',
+  },
+  it: {
+    queue: 'Coda 2',
+    now: /^adesso \d\d:\d\d$/,
+    from: 'dal',
+    session: 'Sessione tua',
+    blocked: 'Bloccato',
+    free: '3 h liberi',
+    zoom: 'Riduci',
+    day: 'Giorno',
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -104,13 +124,34 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
             new RegExp(`Q1·2 · ${words.from} `),
           );
-          // The night queue is a planned lane; the owner's session a lane, dotted until kept.
-          const lanes = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-lane')].map((l) => l.dataset.planned + ' ' + l.textContent.trim())`,
+          // F-181-T05: the future zone by day: a date line per day from today, each night a planned band with its free
+          // hours, the owner's session a mark on its day; the zoom in the page's words.
+          const days = await evaluate(
+            `[...${river}.querySelectorAll('.bx-rv-day')].map((d) => d.querySelector('.bx-rv-day-line').textContent.trim())`,
+          );
+          assert.equal(days.length, 7, JSON.stringify(days));
+          assert.equal(days[0], dayLabel(isoDay(Date.now()), language));
+          const nights = await evaluate(
+            `[...${river}.querySelectorAll('.bx-rv-night')].map((n) => n.dataset.planned + ' ' + n.textContent.replace(/\\s+/g, ' ').trim())`,
+          );
+          assert.equal(nights.length, 7, JSON.stringify(nights));
+          assert.ok(
+            nights.every((n) => n.startsWith('true ') && n.endsWith(words.free)),
+            JSON.stringify(nights),
+          );
+          const marks = await evaluate(
+            `[...${river}.querySelectorAll('.bx-rv-mark')].map((m) => m.textContent.trim())`,
           );
           assert.ok(
-            lanes.some((l) => l.startsWith('false ' + words.session)),
-            JSON.stringify(lanes),
+            marks.some((m) => m.startsWith(words.session)),
+            JSON.stringify(marks),
+          );
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-lane').length`), 0, 'days replace the lanes');
+          assert.equal(await evaluate(`${river}.querySelector('.bx-rv-zoom-level').textContent.trim()`), words.day);
+          assert.equal(
+            await evaluate(`!!${river}.querySelector('.bx-rv-zoom-btn[aria-label="${words.zoom}"]')`),
+            true,
+            'the zoom buttons in the page words',
           );
 
           // A batch click opens its steps; a step opens the task panel.
