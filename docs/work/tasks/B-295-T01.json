@@ -4,9 +4,10 @@
   "parent": "B-295",
   "title": "River panels show references with the project icon and name",
   "goal": "River panels show references with the project icon and name",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-295-T01: a test committed failing first; the river's panels use the one shared reference formatter the Workshop uses (icon, capitalised project name, ID), with the title beside it; Italian and English; axe"
+    "B-295-T01: a test committed failing first; the river's panels use the one shared reference formatter the Workshop uses (icon, capitalised project name, ID), with the title beside it; Italian and English; axe",
+    "2026-12-10, implemented (Queue A, 2026-12-10): refLabel in src/workshop-cards.ts is the one reference formatter (🚦 Coordinator:B-020-T01); the river's side panel and the Workshop's step panel use it, the title beside it. Tests committed failing first (test/workshop-cards.test.ts, test/workshop-river.browser.mjs in English and Italian, axe unchanged); npm test and the river browser test green"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1397,
       "note": "recorded"
+    },
+    {
+      "pr": 1429,
+      "note": "implemented"
     }
   ],
   "areas": [
