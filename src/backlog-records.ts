@@ -55,3 +55,38 @@ export function backlogRows(
   );
   return rows.map(({ first: _first, ...row }) => row);
 }
+
+/** F-201-T01: the share of a record's steps that are done, in whole percent; null for a record with no steps. */
+export function percentDone(r: { steps: number; stepsDone: number }): number | null {
+  return r.steps > 0 ? Math.round((r.stepsDone / r.steps) * 100) : null;
+}
+
+/** F-201-T01: the words a Backlog table row is written with, in the page's language. */
+export interface BacklogWords {
+  mark: string;
+  feature: string;
+  bug: string;
+  status: Readonly<Record<string, string>>;
+  steps: string;
+  hoursLeft: string;
+  atLeast: string;
+  none: string;
+  date: (ms: number) => string;
+}
+
+/** F-201-T01: a record as one table row, a text per column, so % done reads without opening the row. */
+export function backlogCells(r: BacklogRow, w: BacklogWords): Record<string, string> {
+  const percent = percentDone(r);
+  return {
+    id: `${w.mark} ${r.recordId}`,
+    title: r.title,
+    kind: r.kind === 'B' ? w.bug : w.feature,
+    priority: r.priority ?? w.none,
+    status: w.status[r.status] ?? r.status,
+    area: r.area ?? w.none,
+    steps: w.steps.replace('{done}', String(r.stepsDone)).replace('{total}', String(r.steps)),
+    percent: percent === null ? w.none : `${percent}%`,
+    hours: r.done ? w.none : w.hoursLeft.replace('{h}', String(Math.round(r.hoursLeft * 10) / 10)),
+    ends: r.endHigh === null ? w.none : (r.atLeast ? w.atLeast + ' ' : '') + w.date(r.endHigh),
+  };
+}

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { backlogRows } from '../src/backlog-records.ts';
+import { backlogCells, backlogRows, percentDone, type BacklogRow } from '../src/backlog-records.ts';
 import type { Forecast } from '../src/forecast.ts';
 
 const step = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -155,5 +155,75 @@ describe('F-200-T01 backlog rows', () => {
     assert.deepEqual([b002.area, b002.hoursLeft, b002.atLeast], ['speed', 1.5, true]);
     const f005 = rows.find((r) => r.recordId === 'F-005')!;
     assert.deepEqual([f005.area, f005.end, f005.stepIds], [null, null, []]);
+  });
+});
+
+describe('F-201-T01 backlog table cells', () => {
+  const row = (extra: Partial<BacklogRow> = {}): BacklogRow => ({
+    id: 'alpha:F-001',
+    repo: 'alpha',
+    recordId: 'F-001',
+    title: 'Invented F-001',
+    kind: 'F',
+    priority: 'P2',
+    status: 'Open',
+    steps: 3,
+    stepsDone: 1,
+    area: 'core',
+    hoursLeft: 2.25,
+    end: 0,
+    endHigh: Date.UTC(2026, 11, 14),
+    atLeast: true,
+    done: false,
+    stepIds: [],
+    ...extra,
+  });
+  const words = {
+    mark: '🌱',
+    feature: 'feature',
+    bug: 'bug',
+    status: { Open: 'Open' },
+    steps: '{done} of {total} steps',
+    hoursLeft: '{h} h',
+    atLeast: 'at least',
+    none: '–',
+    date: (ms: number) => new Date(ms).toISOString().slice(0, 10),
+  };
+
+  it('gives one cell per column, % done among them', () => {
+    assert.deepEqual(backlogCells(row(), words), {
+      id: '🌱 F-001',
+      title: 'Invented F-001',
+      kind: 'feature',
+      priority: 'P2',
+      status: 'Open',
+      area: 'core',
+      steps: '1 of 3 steps',
+      percent: '33%',
+      hours: '2.3 h',
+      ends: 'at least 2026-12-14',
+    });
+  });
+
+  it('marks what a record does not have, and a done record has no hours left', () => {
+    const cells = backlogCells(
+      row({
+        kind: 'B',
+        priority: null,
+        status: 'Closed',
+        area: null,
+        steps: 0,
+        stepsDone: 0,
+        done: true,
+        endHigh: null,
+      }),
+      words,
+    );
+    assert.deepEqual(
+      [cells.kind, cells.priority, cells.status, cells.area, cells.percent, cells.hours, cells.ends],
+      ['bug', '–', 'Closed', '–', '–', '–', '–'],
+    );
+    assert.equal(percentDone({ steps: 2, stepsDone: 2 }), 100);
+    assert.equal(percentDone({ steps: 0, stepsDone: 0 }), null);
   });
 });

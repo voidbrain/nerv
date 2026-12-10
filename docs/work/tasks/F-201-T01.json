@@ -4,10 +4,11 @@
   "parent": "F-201",
   "title": "Backlog view as a real table, % done visible without opening a row",
   "goal": "Backlog view as a real table, % done visible without opening a row",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first: the Backlog view renders a table (Bricks bx-data-table) with one row per record and the columns ID, title, kind, status, area, steps done/total, % done, hours left, ends; % done is visible without opening the row; Italian and English; axe; 320 px reflows to the text list",
-    "It covers F-200-T02 (the steps meter on the record's line): F-200-T02 closes with this step, as superseded"
+    "It covers F-200-T02 (the steps meter on the record's line): F-200-T02 closes with this step, as superseded",
+    "2026-12-10 (queue 1, batch 11), implemented: wider than 640 px the Backlog view is a Bricks bx-data-table, one row per record with ID (project icon and ID, a button that opens the row's meter and step cards in place), title, kind, priority (kept from F-200-T01's line), status, area, steps done of total, % done, hours left and ends; done records are a second table inside the Done (N) disclosure; at 640 px or less (and so at 320 px) it reflows to F-200-T01's disclosure rows. Cells from backlogCells and percentDone in src/backlog-records.ts (test/backlog-records.test.ts, committed with the code); test/workshop-backlog.browser.mjs (Italian and English) reads the table's cells and % done, opens a row's steps, checks the 320 px list and that nothing scrolls sideways, axe at both widths. Found: an open bx-step-card row fails axe label-content-name-mismatch (also on main since F-200-T01, whose test ran axe with the rows closed): recorded 🧱 bricks:B-025-T01; axe runs before a row opens until a release carries it, F-201-T02 adds the open rows."
   ],
   "dependsOn": [],
   "resources": [

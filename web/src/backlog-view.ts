@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import {
   BxDisclosure,
   BxMeter,
@@ -8,7 +8,8 @@ import {
   type SelectOption,
   type StepCardItem,
 } from '@voidbrain/bricks/components';
-import { backlogRows, type BacklogRow } from '../../src/backlog-records.ts';
+import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { backlogCells, backlogRows, type BacklogRow, type BacklogWords } from '../../src/backlog-records.ts';
 import { formatDate } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed, stepHours } from '../../src/forecast.ts';
 import type { WorkGraphData } from '../../src/live-index.ts';
@@ -22,10 +23,12 @@ import { Language } from './language.ts';
  * step), then by priority: each a disclosure whose line gives its ID, title, kind, priority, status, area, steps done,
  * hours left and forecast end, and which opens to its steps' meter and step cards. Done records fold at the end. Data
  * only from the index's work_graph answer (coordinator:F-033-T34).
+ * F-201-T01: on a wide screen the records are a Bricks table, one row each with % done in its own column, and the ID
+ * opens the row's steps in place; at 640 px or less the table reflows to the list of disclosures.
  */
 @Component({
   selector: 'nerv-backlog',
-  imports: [BxDisclosure, BxMeter, BxSelect, BxStepCard, NgTemplateOutlet],
+  imports: [BxDataTable, BxDisclosure, BxMeter, BxSelect, BxStepCard, NgTemplateOutlet],
   template: `
     <section class="bl-view" data-testid="wg-backlog" [attr.aria-label]="t().wgViewBacklog">
       <div class="bl-head">
@@ -39,7 +42,30 @@ import { Language } from './language.ts';
         />
       </div>
       <p class="bl-what">{{ t().blWhat }}</p>
-      @if (open().length || done().length) {
+      @if (!narrow() && (open().length || done().length)) {
+        @if (open().length) {
+          <bx-data-table
+            data-testid="bl-table"
+            [label]="t().blTable"
+            [columns]="columns()"
+            [rows]="openTable()"
+            [rowPanel]="panel"
+          />
+        }
+        @if (done().length) {
+          <div class="bl-done" data-testid="bl-done">
+            <bx-disclosure [summary]="t().blDone + ' (' + done().length + ')'">
+              <bx-data-table
+                data-testid="bl-done-table"
+                [label]="t().blDone"
+                [columns]="columns()"
+                [rows]="doneTable()"
+                [rowPanel]="panel"
+              />
+            </bx-disclosure>
+          </div>
+        }
+      } @else if (open().length || done().length) {
         <ol class="bl-list">
           @for (r of open(); track r.id) {
             <li data-testid="bl-record" [attr.data-record]="r.id">
@@ -65,21 +91,29 @@ import { Language } from './language.ts';
       }
       <ng-template #row let-r>
         <bx-disclosure [summary]="line(r)">
-          <bx-meter
-            [label]="meterLabel(r)"
-            [value]="r.stepsDone"
-            [max]="r.steps || 1"
-            [valueText]="stepsText(r)"
-            tone="ok"
-          />
-          <ul class="bl-steps">
-            @for (id of r.stepIds; track id) {
-              @if (card(id); as item) {
-                <li><bx-step-card size="row" [item]="item" (open)="stepOpen.emit($event)" /></li>
-              }
-            }
-          </ul>
+          <ng-container *ngTemplateOutlet="steps; context: { $implicit: r }" />
         </bx-disclosure>
+      </ng-template>
+      <ng-template #panel let-row>
+        @if (record(row.id); as r) {
+          <ng-container *ngTemplateOutlet="steps; context: { $implicit: r }" />
+        }
+      </ng-template>
+      <ng-template #steps let-r>
+        <bx-meter
+          [label]="meterLabel(r)"
+          [value]="r.stepsDone"
+          [max]="r.steps || 1"
+          [valueText]="stepsText(r)"
+          tone="ok"
+        />
+        <ul class="bl-steps">
+          @for (id of r.stepIds; track id) {
+            @if (card(id); as item) {
+              <li><bx-step-card size="row" [item]="item" (open)="stepOpen.emit($event)" /></li>
+            }
+          }
+        </ul>
       </ng-template>
     </section>
   `,
@@ -105,6 +139,13 @@ import { Language } from './language.ts';
       --bx-warn: var(--warn);
       --bx-danger: var(--danger);
       --bx-disclosure-fg: var(--text);
+      --bx-focus: var(--accent);
+      --bx-data-table-bg: var(--panel2);
+      --bx-data-table-fg: var(--text);
+      --bx-data-table-border: var(--border);
+      --bx-data-table-header-fg: var(--muted);
+      --bx-data-table-sort: var(--accent);
+      --bx-data-table-padding: 4px 8px;
     }
     .bl-head {
       display: flex;
@@ -158,6 +199,58 @@ export class BacklogView {
   });
   protected readonly open = computed(() => this.rows().filter((r) => !r.done));
   protected readonly done = computed(() => this.rows().filter((r) => r.done));
+  /** F-201-T01: at 640 px or less (the Workshop's phone width) the table reflows to the list of disclosures. */
+  protected readonly narrow = signal(false);
+  protected readonly columns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'id', label: t.blColId },
+      { id: 'title', label: t.blColTitle },
+      { id: 'kind', label: t.blColKind },
+      { id: 'priority', label: t.blColPriority },
+      { id: 'status', label: t.blColStatus },
+      { id: 'area', label: t.blColArea },
+      { id: 'steps', label: t.blColSteps },
+      { id: 'percent', label: t.blColPercent, align: 'end' },
+      { id: 'hours', label: t.blColHours, align: 'end' },
+      { id: 'ends', label: t.blColEnds },
+    ];
+  });
+  protected readonly openTable = computed(() => this.table(this.open()));
+  protected readonly doneTable = computed(() => this.table(this.done()));
+  private readonly byId = computed(() => new Map(this.rows().map((r) => [r.id, r])));
+
+  constructor() {
+    if (typeof matchMedia !== 'function') return;
+    const media = matchMedia('(max-width: 640px)');
+    const update = () => this.narrow.set(media.matches);
+    update();
+    media.addEventListener('change', update);
+    inject(DestroyRef).onDestroy(() => media.removeEventListener('change', update));
+  }
+
+  protected record(id: string): BacklogRow | undefined {
+    return this.byId().get(id);
+  }
+  private table(rows: readonly BacklogRow[]): TableRow[] {
+    const t = this.t();
+    const lang = this.language.lang();
+    const words: Omit<BacklogWords, 'mark'> = {
+      feature: t.blKindFeature,
+      bug: t.blKindBug,
+      status: this.statusWords(),
+      steps: t.blSteps,
+      hoursLeft: t.blHours,
+      atLeast: t.wgAtLeast,
+      none: '–',
+      date: (ms) => formatDate(isoDay(ms), lang).short,
+    };
+    return rows.map((r) => ({
+      id: r.id,
+      cells: backlogCells(r, { ...words, mark: repoMark(this.graph().repos, r.repo).mark }),
+      expandable: r.stepIds.length > 0,
+    }));
+  }
   private readonly nodes = computed(() => new Map(this.graph().nodes.map((n) => [n.id, n])));
 
   protected stepsText(r: BacklogRow): string {
@@ -166,15 +259,12 @@ export class BacklogView {
   protected meterLabel(r: BacklogRow): string {
     return this.t().blMeter.replace('{id}', r.recordId);
   }
-  private statusWord(status: string): string {
+  private statusWords(): Record<string, string> {
     const t = this.t();
-    const words: Record<string, string> = {
-      Open: t.blStatusOpen,
-      Blocked: t.blStatusBlocked,
-      Closed: t.blStatusClosed,
-      Verified: t.blStatusVerified,
-    };
-    return words[status] ?? status;
+    return { Open: t.blStatusOpen, Blocked: t.blStatusBlocked, Closed: t.blStatusClosed, Verified: t.blStatusVerified };
+  }
+  private statusWord(status: string): string {
+    return this.statusWords()[status] ?? status;
   }
   protected line(r: BacklogRow): string {
     const t = this.t();
