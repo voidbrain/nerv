@@ -5,11 +5,13 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import {
   afterRenderEffect,
   Component,
+  afterNextRender,
   computed,
   DestroyRef,
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -91,7 +93,10 @@ import {
   BxDisclosure,
   BxIcon,
   BxIconButton,
+  BxMenu,
   BxWorkGraph,
+  type MenuItem,
+  type MenuPoint,
   type WorkGraphHighlight,
   type WorkGraphLabels,
   type WorkGraphNode as BxCard,
@@ -129,6 +134,8 @@ interface LayoutChoice {
   size: TreemapSize;
 }
 const LAYOUT_KEY = 'nerv.workshop.layout';
+/** F-164-T99: how long a touch holds a card before its menu opens. */
+const LONG_PRESS_MS = 500;
 
 const HIGHLIGHT_KEY = 'nerv.workshop.highlight';
 
@@ -210,6 +217,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
     BxDisclosure,
     BxIcon,
     BxIconButton,
+    BxMenu,
     BxWorkGraph,
     NgTemplateOutlet,
     TimelineView,
@@ -588,6 +596,12 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     [class.outside]="outside(r.node)"
                     [attr.aria-haspopup]="'dialog'"
                     (click)="openNode(r.node.id, $event)"
+                    (contextmenu)="menuAt($event, r.node)"
+                    (keydown)="menuKey($event, r.node)"
+                    (pointerdown)="pressStart($event, r.node)"
+                    (pointerup)="pressEnd()"
+                    (pointercancel)="pressEnd()"
+                    (pointerleave)="pressEnd()"
                     (focus)="focusedId.set(r.node.id)"
                     (blur)="focusedId.set('')"
                     (mouseenter)="focusedId.set(r.node.id)"
@@ -634,6 +648,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
                         [label]="t().wgMoveLater + ' ' + r.node.stepId"
                         [disabled]="!canMove(r.node.id, 1)"
                         (pressed)="move(r.node.id, 1)"
+                      />
+                      <bx-icon-button
+                        size="sm"
+                        data-testid="wg-menu"
+                        icon="more"
+                        [label]="t().wgMenu + ' ' + r.node.stepId"
+                        (click)="menuFrom($event, r.node.id)"
                       />
                     </span>
                   }
@@ -891,7 +912,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     data-testid="wg-move"
                     role="group"
                     [attr.aria-label]="t().wgMove + ' ' + p.node.stepId"
-                    [style.left.px]="p.x + p.width - 58"
+                    [style.left.px]="p.x + p.width - 86"
                     [style.top.px]="p.y + p.height - 28"
                   >
                     <bx-icon-button
@@ -909,6 +930,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       [label]="t().wgMoveLater + ' ' + p.node.stepId"
                       [disabled]="!canMove(p.node.id, 1)"
                       (pressed)="move(p.node.id, 1)"
+                    />
+                    <bx-icon-button
+                      size="sm"
+                      data-testid="wg-menu"
+                      icon="more"
+                      [label]="t().wgMenu + ' ' + p.node.stepId"
+                      (click)="menuFrom($event, p.node.id)"
                     />
                   </span>
                 }
@@ -936,6 +964,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   [attr.aria-haspopup]="'dialog'"
                   [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node) + startTip(p.node)"
                   (click)="openNode(p.node.id, $event)"
+                  (contextmenu)="menuAt($event, p.node)"
+                  (pointerdown)="pressStart($event, p.node)"
+                  (pointerup)="pressEnd()"
+                  (pointercancel)="pressEnd()"
+                  (pointerleave)="pressEnd()"
                   (keydown)="onNodeKey($event, p.node.id)"
                   (focus)="focusedId.set(p.node.id)"
                   (mouseenter)="focusedId.set(p.node.id)"
@@ -1343,6 +1376,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
           </section>
         </div>
       }
+      <bx-menu
+        data-testid="wg-card-menu"
+        [items]="menuItems()"
+        [(open)]="menuOpen"
+        [anchor]="menuAnchor()"
+        [point]="menuPoint()"
+        [label]="t().wgMenu + ' ' + stepIdOf(menuFor())"
+        (chosen)="onMenu($event)"
+      />
     </div>
       <!-- The categories of the steps on screen, each icon with its name. -->
     <ng-template #catLegendTpl>
@@ -1917,6 +1959,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
       --bx-surface-raised: var(--panel2);
+    }
+    /* A card's menu reads the Bricks list tokens: mapped to the workspace's. */
+    bx-menu {
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-listbox-bg: var(--panel2);
+      --bx-listbox-border: var(--border);
+      --bx-listbox-active: var(--accent);
+      --bx-focus: var(--accent);
     }
     /* Select mode's checkbox on a card's bottom-left corner, with the pick's number. */
     .wg-pick {
@@ -2833,6 +2884,84 @@ export class WorkGraphView {
     if (!(await this.positionsDraft.ready())) return;
     await this.positionsDraft.save({ positions: positionsAfterPin(this.positionsDraft.positions(), id, on) });
   }
+  /**
+   * F-164-T99: a card's menu (Bricks bx-menu), from its ⋯ button, a right click, a long press on the phone, the Menu
+   * key or Shift+F10; only an open step's card, in the views with move buttons, has one.
+   */
+  protected readonly menuFor = signal('');
+  protected readonly menuOpen = signal(false);
+  protected readonly menuAnchor = signal<HTMLElement | null>(null);
+  protected readonly menuPoint = signal<MenuPoint | null>(null);
+  private pressTimer: ReturnType<typeof setTimeout> | undefined;
+  private longPressed = false;
+  protected readonly menuItems = computed((): MenuItem[] => {
+    const id = this.menuFor();
+    const t = this.t();
+    return [
+      { value: 'pick', label: this.picked().includes(id) ? t.wgMenuDeselect : t.wgPick },
+      { value: 'prioritise', label: t.wgMenuPrioritise },
+      { value: 'pin', label: this.pinned(id) ? t.wgUnpin : t.wgPinNow },
+    ];
+  });
+  private hasMenu(node: WorkGraphNode): boolean {
+    return this.moveUsed() && node.state !== 'done';
+  }
+  private openMenu(id: string, anchor: HTMLElement | null, point: MenuPoint | null): void {
+    this.menuFor.set(id);
+    this.menuAnchor.set(anchor);
+    this.menuPoint.set(point);
+    this.menuOpen.set(true);
+  }
+  protected menuFrom(ev: Event, id: string): void {
+    this.openMenu(id, ev.currentTarget as HTMLElement, null);
+  }
+  protected menuAt(ev: MouseEvent, node: WorkGraphNode): void {
+    if (!this.hasMenu(node)) return;
+    ev.preventDefault();
+    this.openMenu(node.id, ev.currentTarget as HTMLElement, { x: ev.clientX, y: ev.clientY });
+  }
+  /** The Menu key or Shift+F10 on a card opens its menu under the card; true when it did. */
+  protected menuKey(ev: KeyboardEvent, node: WorkGraphNode): boolean {
+    if (!(ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10')) || !this.hasMenu(node)) return false;
+    ev.preventDefault();
+    this.openMenu(node.id, ev.currentTarget as HTMLElement, null);
+    return true;
+  }
+  protected pressStart(ev: PointerEvent, node: WorkGraphNode): void {
+    this.pressEnd();
+    if (ev.pointerType !== 'touch' || !this.hasMenu(node)) return;
+    const at = { x: ev.clientX, y: ev.clientY };
+    const card = ev.currentTarget as HTMLElement;
+    this.pressTimer = setTimeout(() => {
+      this.longPressed = true;
+      this.openMenu(node.id, card, at);
+    }, LONG_PRESS_MS);
+  }
+  protected pressEnd(): void {
+    clearTimeout(this.pressTimer);
+  }
+  protected async onMenu(value: string): Promise<void> {
+    const id = this.menuFor();
+    if (value === 'pick') {
+      this.picking.set(true);
+      this.togglePick(id);
+    } else if (value === 'pin') {
+      await this.pin(id, !this.pinned(id));
+    } else if (value === 'prioritise' && (await this.positionsDraft.ready())) {
+      const r = positionsAfterPrioritise(this.positionsDraft.positions(), this.graph().nodes, [id]);
+      await this.positionsDraft.save({ positions: r.positions });
+      this.pickAdded.set(r.added);
+    }
+    // A card that moved lanes is drawn anew, so the focus the menu gave back is lost: it goes to the new card.
+    afterNextRender(
+      () => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+  private readonly injector = inject(Injector);
   /** F-164-T04: Select mode: a checkbox on each open card; the steps picked, in the order picked (numbered 1..n). */
   protected readonly picking = signal(false);
   protected readonly picked = signal<readonly string[]>([]);
@@ -3742,6 +3871,10 @@ export class WorkGraphView {
   }
 
   protected openNode(id: string, ev: Event): void {
+    if (this.longPressed) {
+      this.longPressed = false; // the click that ends a long press opened the menu, not the panel
+      return;
+    }
     this.opener = ev.currentTarget as HTMLElement | null;
     this.selectNode(id);
   }
@@ -3931,6 +4064,8 @@ export class WorkGraphView {
    * (each falls back to the next or previous in the queue), Right and Left to the next and previous in the queue.
    */
   protected onNodeKey(ev: KeyboardEvent, id: string): void {
+    const node = this.graph().nodes.find((n) => n.id === id);
+    if (node && this.menuKey(ev, node)) return;
     if (ev.key === 'Escape') {
       this.focusedId.set('');
       return;
