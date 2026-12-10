@@ -2,17 +2,18 @@
   "version": 1,
   "id": "F-121-T03",
   "parent": "F-121",
-  "title": "Owner: enter the parts and print one",
-  "goal": "The owner's printed parts are in the fleet and one part prints from chat",
+  "title": "Owner: print one part and confirm the hand-off",
+  "goal": "One part of a build prints from chat, with the file that comes from its blueprint",
   "status": "planned",
   "acceptance": [
-    "Owner adds the AOS 5 and Pavo20 Pro parts (file paths, TPU profile) via import or chat",
-    "Owner asks to print one part and confirms the Bambu Connect hand-off opens with the right file, count and profile"
+    "Owner asks to print one part and confirms the Bambu Connect hand-off opens with the right file, count and profile",
+    "Reduced 2026-12-10 to \"print one\" as the Blueprints evaluation table says (coordinator docs/ideas/blueprints.md, \"Evaluation (F-027-T05, 2026-12-10)\"); owner 2026-12-10 in chat: \"blueprints all yes\", yes to Q5: \"Printing stays in NERV, the file to print comes from the blueprint, and you enter the AOS 5 parts there instead of in NERV\". Entering the AOS 5 and Pavo20 Pro parts moves to blueprints:F-001-T04"
   ],
   "dependsOn": [
     "F-121-T02",
     "F-121-T04",
-    "B-133-T01"
+    "B-133-T01",
+    "F-121-T05"
   ],
   "resources": [
     "docs/work/records/F-121.md"
@@ -41,5 +42,11 @@
   },
   "areas": [
     "fpv"
+  ],
+  "prs": [
+    {
+      "pr": 1458,
+      "note": "reduced to print one"
+    }
   ]
 }

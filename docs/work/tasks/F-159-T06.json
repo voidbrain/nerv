@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-159-T06",
+  "parent": "F-159",
+  "title": "Register Blueprints' MCP server and its read tools in the planner",
+  "goal": "Blueprints is one more MCP module: NERV lists it, the planner is offered its read tools under read grants, and its switch turns it off and on like Grover",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat: \"blueprints all yes\", yes to Q0 of the Blueprints evaluation (coordinator docs/ideas/blueprints.md, \"Evaluation (F-027-T05, 2026-12-10)\"): \"Create Blueprints now, starting with the data and the read tools\"",
+    "Serves blueprints:F-002-T01 (blueprint_lookup, part_file) and blueprints:F-002-T02 (bom_check): the server is registered with nerv tools add, its read tools are Green read grants offered to the planner, its write tools (upload, unlink) are never granted as reads",
+    "nerv modules lists Blueprints with on or off, reachable and its tool count; a test with a fake Blueprints MCP server lists, grants and calls a read tool, and an unreachable server is reported"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/mcp.ts",
+    "src/runtime-tools.ts",
+    "src/packs.ts",
+    "test/modules.test.ts",
+    "docs/guides/remote-mcp.md",
+    "docs/work/records/F-159.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented fixtures only; no part list, file path or server address of the owner in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-10 in the F-027-T05 evaluation; not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1458,
+      "note": "planned"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-121-T05",
+      "kind": "distinct",
+      "why": "F-159-T06 registers the Blueprints server and grants its read tools; F-121-T05 uses part_file in print by chat"
+    }
+  ]
+}

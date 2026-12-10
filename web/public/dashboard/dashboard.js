@@ -1483,16 +1483,26 @@ document.getElementById("slash-menu").addEventListener("click", e => {
 document.getElementById("chat-form").addEventListener("submit", e => { e.preventDefault(); const m = document.getElementById("slash-menu"); if (m) { m.hidden = true; m.innerHTML = ""; } const i = document.getElementById("chat-in"); const v = i.value.trim(); if (v) { chat(v); i.value = ""; } });
 function guessPreset(t) { t = t.toLowerCase(); if (/mail|inbox|summar/.test(t)) return "brief"; if (/reply|tell|write to|email/.test(t)) return "reply"; if (/branch|repo/.test(t)) return "branches"; if (/charg|battery|fpv/.test(t)) return "charger"; if (/note|clip|page|web/.test(t)) return "note"; return null; }
 /* palette:start · F-047: Theme (eva | simple) × Mode (dark | light) × Accent. Every colour a text sits on reaches WCAG AA
-   (test/dashboard.test.ts checks all 20); Eva · Dark · Orange is the original EVA Full, also the stylesheet's :root. */
+   (test/dashboard.test.ts checks all 24); Eva · Dark · Orange is the original EVA Full, also the stylesheet's :root. */
 const ACCENTS = {
   orange:{ base:"#ff6600", tint:"#ffaa66", soft:"#a67c52", deep:"#b34700" },
   blue:{ base:"#2a7fff", tint:"#9cc4ff", soft:"#7d97bd", deep:"#1d5fd1" },
   green:{ base:"#22c55e", tint:"#8ef0b0", soft:"#74a888", deep:"#166534" },
   violet:{ base:"#a855f7", tint:"#d5b0ff", soft:"#9d88bf", deep:"#7e3fc4" },
-  ochre:{ base:"#d4a017", tint:"#f0cf7a", soft:"#a8925f", deep:"#7a5d00" }
+  ochre:{ base:"#d4a017", tint:"#f0cf7a", soft:"#a8925f", deep:"#7a5d00" },
+  mono:{ base:"#e5e5e5", tint:"#f5f5f5", soft:"#a3a3a3", deep:"#404040" }
+};
+/* F-194-T01: Mono, greys only (Bricks' mono): every token that held a hue becomes a grey; equal to src/dashboard-theme.ts. */
+const MONO = {
+  dark:{ status:{ ok:"#e5e5e5", warn:"#bdbdbd", danger:"#ffffff", info:"#9e9e9e", green:"#f5f5f5", orange:"#c7c7c7", blue:"#9e9e9e" }, base:{ "on-danger":"#000", kanji:"#ffffff", eva00:"#d4d4d4", eva01:"#b0b0b0", eva02:"#f5f5f5", eva03:"#8a8a8a" }, surface:{ bg:"#0a0a0a", panel:"#141414", panel2:"#0f0f0f", land:"#161616", sea:"#0a0a0a" }, simple:{ border:"#3a3a3a", text:"#ededed", muted:"#a3a3a3", "hdr-fg":"#a3a3a3", title:"#ededed", topo:"#333333" } },
+  light:{ status:{ ok:"#262626", warn:"#525252", danger:"#000000", info:"#6b6b6b", green:"#000000", orange:"#333333", blue:"#525252" }, base:{ "on-danger":"#fff", kanji:"#000000", eva00:"#262626", eva01:"#404040", eva02:"#000000", eva03:"#5f5f5f" }, surface:{ bg:"#f5f5f5", panel:"#ffffff", panel2:"#fafafa", land:"#e8e8e8", sea:"#f5f5f5" }, simple:{ border:"#d4d4d4", text:"#171717", muted:"#525252", "hdr-fg":"#525252", title:"#171717", topo:"#c4c4c4" } }
 };
 function palette(theme, mode, accent) {
-  const a = ACCENTS[accent] || ACCENTS.orange, eva = theme !== "simple", dark = mode !== "light";
+  if (accent === "mono") { const m = mode !== "light" ? MONO.dark : MONO.light; return Object.assign(hued(theme, mode, ACCENTS.mono), m.surface, theme !== "simple" ? {} : m.simple, m.status, m.base); }
+  return hued(theme, mode, ACCENTS[accent] || ACCENTS.orange);
+}
+function hued(theme, mode, a) {
+  const eva = theme !== "simple", dark = mode !== "light";
   const rgba = (hex, al) => "rgba(" + [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(",") + "," + String(al).replace(/^0\./, ".") + ")";
   const mix = (hex, to, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + parseInt(to.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
   const status = dark ? { ok:"#22c55e", warn:eva ? "#ffcc00" : "#f59e0b", danger:eva ? "#ff0033" : "#ef4444", info:eva ? "#00aaff" : "#38bdf8", green:"#22c55e", orange:eva ? "#ff8800" : "#f59e0b", blue:eva ? "#2a7fff" : "#3b82f6" }

@@ -4,9 +4,10 @@
   "parent": "F-200",
   "title": "Backlog view: the steps meter on the record's line, once Bricks' disclosure takes a rich summary",
   "goal": "Backlog view: the steps meter on the record's line, once Bricks' disclosure takes a rich summary",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Found in F-200-T01 (2026-12-10): 🧱 Bricks' bx-disclosure summary is text only, so the Backlog view's steps meter sits inside the opened row. Bricks first: a 🧱 Bricks step for a bx-disclosure summary slot (or a record row part) is recorded in Bricks before this starts; then the meter shows on each record's line, the browser test asserts it closed, Italian and English, axe"
+    "Found in F-200-T01 (2026-12-10): 🧱 Bricks' bx-disclosure summary is text only, so the Backlog view's steps meter sits inside the opened row. Bricks first: a 🧱 Bricks step for a bx-disclosure summary slot (or a record row part) is recorded in Bricks before this starts; then the meter shows on each record's line, the browser test asserts it closed, Italian and English, axe",
+    "2026-12-10 (queue 1, batch 11), closed as superseded by F-201-T01 (as F-201-T01's acceptance says): the Backlog view is a Bricks table whose % done and steps columns show the progress on each record's row without opening it, so no meter is needed on a disclosure line and no Bricks summary slot is needed; the 640 px list keeps the meter inside the opened row. No actual effort recorded (superseded)."
   ],
   "dependsOn": [
     "F-200-T01"
@@ -26,16 +27,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 1
+    "agentHours": 0,
+    "baselineAgentHours": 1
   },
   "category": "code",
   "prs": [
     {
       "pr": 1410,
       "note": "batch 2"
+    },
+    {
+      "pr": 1444,
+      "note": "batch 11"
     }
   ],
   "areas": [

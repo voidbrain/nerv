@@ -4,11 +4,12 @@
   "parent": "F-194",
   "title": "Offer Mono as a colour beside the accents, in Simple and EVA, and turn NERV's own colours grey under it",
   "goal": "Offer Mono and turn NERV's own colours grey under it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "F-194-T01: Mono is a third theme choice in /full (and the simple page, if it has the choice), dark and light, from Bricks' mono theme; NERV's own colours (project icons and emoji, the mark, charts, status chips, the river and graph lines, the old dashboard's palette() where it still renders) turn to greys under Mono, with status still readable by icon or word; Italian and English; axe and the WCAG AA contrast checks in every view at phone and desktop width",
     "Waits for a Bricks release with F-038 (owner OK for the release)",
-    "Owner 2026-12-09 in chat (\"simple theme is rounded, eva is squared. mono at least squared\", then \"mono as color ok\"): Mono is a colour choice beside the accents, so Simple Mono keeps rounded corners and EVA Mono square ones; the colour picker offers it for both themes; NERV's own colours (project icons and emoji, the mark, charts, status chips, river and graph lines, the old page's palette() where it still renders) turn grey under it in both; WCAG AA and axe in all four Mono combinations"
+    "Owner 2026-12-09 in chat (\"simple theme is rounded, eva is squared. mono at least squared\", then \"mono as color ok\"): Mono is a colour choice beside the accents, so Simple Mono keeps rounded corners and EVA Mono square ones; the colour picker offers it for both themes; NERV's own colours (project icons and emoji, the mark, charts, status chips, river and graph lines, the old page's palette() where it still renders) turn grey under it in both; WCAG AA and axe in all four Mono combinations",
+    "2026-12-10 (queue 1, batch 11), implemented: Mono is a sixth colour in /full's Colour menu (Mono / Monocromo) for Simple and EVA, dark and light, with Bricks' mono greys (styles/themes/accents.css of 0.20.0): src/dashboard-theme.ts turns every hued token (status, green/orange/blue, the EVA cages eva00..03, kanji, the surfaces and Simple's tinted text) grey, so project and area colours, chips, the river, graph lines and charts built on them turn grey; under Mono tokenStyle also sets Bricks' --bx-ok/warn/danger/info/accent/focus and --bx-series-* tokens; .dash[data-accent='mono'] asks for emoji's text glyph (font-variant-emoji: text) and greys pictures. The old dashboard's palette() gains the same Mono (test/dashboard-theme.test.ts keeps them equal; test/dashboard.test.ts checks WCAG AA in all 24 combinations). Browser: test/dashboard-shell.browser.mjs checks greys and axe in all four Mono combinations; test/angular.browser.mjs adds Mono to the old page's MAGI contrast loop. Assumptions (cheap to undo): NERV keeps @voidbrain/bricks 0.19.0 and copies the mono values, since the workspace sets its own tokens and no data-bx-theme; the simple page (/) has no colour choice, so it is unchanged. Limit: Safari and Firefox versions without font-variant-emoji keep colour emoji."
   ],
   "dependsOn": [
     "bricks:F-038-T01"
@@ -44,6 +45,10 @@
     {
       "pr": 1379,
       "note": "mono as a colour"
+    },
+    {
+      "pr": 1444,
+      "note": "batch 11"
     }
   ],
   "areas": [
