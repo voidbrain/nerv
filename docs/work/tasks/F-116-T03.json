@@ -7,6 +7,7 @@
   "status": "planned",
   "acceptance": [
     "The owner names the model, size and quantisation the colleague used",
+    "2026-12-10, the owner named the model: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp (Qwen4 35B-A3B, a mixture of experts with 3B active; oQ 4-bit quantisation with an MTP head; 7 safetensors files, 35.2 GB on disk per the Hugging Face API, more than the 36 GB Mac can hold in memory beside macOS, hence the SSD)",
     "A measured run on Neo Tokyo-3 (M3 Pro, 36 GB): tokens per second, time to first token, memory and SSD reads, the Mac's responsiveness during the run, and a Gauntlet pack score; written in docs/evaluations/ and added to model-splitting.md's comparison table, as input for the owner's decision F-116-T02"
   ],
   "dependsOn": [],

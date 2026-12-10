@@ -4,9 +4,10 @@
   "parent": "B-096",
   "title": "Owner live check: the apartment to Debrief route on the old dashboard",
   "goal": "Owner live check: the apartment to Debrief route on the old dashboard",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A sortie that asked the owner and ran no action draws the apartment → Debrief route in the decision colour; Entry Plug and EVA cages read as skipped"
+    "A sortie that asked the owner and ran no action draws the apartment → Debrief route in the decision colour; Entry Plug and EVA cages read as skipped",
+    "2026-12-10, closed as superseded (owner decision 2026-12-10: \"replaced by the new /full workspace (dont lose, report in new /full or superseed\"): the old dashboard is being retired (F-130-T13), so this look moves to the /full workspace: carried into F-130-T07 and 𖣂 NERV:F-130-T14, which supersedes it; no look at the old dashboard"
   ],
   "dependsOn": [
     "B-096-T01"
@@ -27,10 +28,10 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T01. Not a measurement.",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T01. Not a measurement. 2026-12-10: superseded by F-130-T14; no actual: superseded, nothing was done.",
     "reviewed": "2026-12-10",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "owner-check",
