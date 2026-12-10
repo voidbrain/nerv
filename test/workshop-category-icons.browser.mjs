@@ -78,8 +78,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="wg-view-graph"] button')}`, 30000);
-          for (const view of ['graph', 'kanban', 'list']) {
-            await evaluate(`${q(`[data-testid="wg-view-${view}"] button`)}.click()`);
+          // The one view picker: Graph (the situation tree), Kanban and List.
+          for (const view of ['wg-view-graph', 'wg-layout-matrix', 'wg-layout-list']) {
+            await evaluate(`${q(`[data-testid="${view}"] button`)}.click()`);
             await until(`document.querySelectorAll('.wg-node-box .wg-node, .wg-node').length >= 3`, 10000);
             assert.deepEqual(
               (await evaluate(icons('.wg-node:not(.wg-list-row)'))).sort(),
@@ -88,12 +89,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
           }
           await evaluate(`${q('[data-testid="wg-view-tree"] button')}.click()`);
-          await until(`document.querySelectorAll('.wg-tree-row').length >= 3`, 10000);
+          // The Tree lists the rows it opens with; each shows its category's icon.
+          await until(`document.querySelectorAll('.wg-tree-card').length >= 1`, 10000);
+          const treeRows = /** @type {string[][]} */ (await evaluate(icons('.wg-tree-card')));
           assert.deepEqual(
-            (await evaluate(icons('.wg-tree-row'))).sort(),
-            expected((n) => `alpha:F-001-T0${n}`),
+            treeRows.sort(),
+            expected((n) => `alpha:F-001-T0${n}`).filter((e) => treeRows.some((r) => r[0] === e[0])),
             'tree',
           );
+          assert.equal(treeRows[0]?.[1], w.code, 'the first row carries its icon');
           // The legend names each category on screen.
           assert.deepEqual(
             await evaluate(

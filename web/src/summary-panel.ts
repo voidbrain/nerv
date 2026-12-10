@@ -25,6 +25,7 @@ import {
   hoursLeftTree,
   MACRO_AREA_TONE,
   STEP_CATEGORY_TONE,
+  stepCategoryWords,
   summaryCharts,
   type ChartBreakdown,
   type ChartMetric,
@@ -1152,17 +1153,7 @@ export class SummaryPanel {
       done: 'ok',
     };
     const stateWords = stepStateWords(t);
-    const catWord: Record<StepCategoryKey, string> = {
-      code: t.liChartCatCode,
-      docs: t.liChartCatDocs,
-      research: t.liChartCatResearch,
-      evaluation: t.liChartCatEvaluation,
-      'owner-check': t.liChartCatOwnerCheck,
-      'night-run': t.liChartCatNightRun,
-      purchase: t.liChartCatPurchase,
-      hardware: t.liChartCatHardware,
-      none: t.liChartCatNone,
-    };
+    const catWord = stepCategoryWords(t);
     const macroWord: Record<MacroAreaKey, string> = {
       'ui-bricks': t.liChartMacroUi,
       'ops-security': t.liChartMacroOps,
