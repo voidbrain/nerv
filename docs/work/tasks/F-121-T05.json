@@ -39,7 +39,12 @@
     "estimateAgentHours": 2.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1458,
+      "note": "planned"
+    }
+  ],
   "areas": [
     "fpv"
   ],

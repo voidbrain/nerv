@@ -42,5 +42,11 @@
   },
   "areas": [
     "fpv"
+  ],
+  "prs": [
+    {
+      "pr": 1458,
+      "note": "reduced to print one"
+    }
   ]
 }
