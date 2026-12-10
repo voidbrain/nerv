@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-191-T04",
+  "parent": "F-191",
+  "title": "Trains and landings on the Timeline calendar too, at their expected merge time",
+  "goal": "Trains and landings on the Timeline calendar too, at their expected merge time",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 in chat (\"will i see landing trains on calendar / river? all the situations?\"): F-191-T03 puts trains in the river's Landing zone only; the Timeline's calendar and Gantt show each merge train or single landing PR as an item at its expected merge time (from F-170-T19's measured landing time), naming its PRs, its checks' state in words and its batch; a landed train shows at its merge time; the same group panel as the river (F-181-T10)",
+    "Italian and English; axe; browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T03",
+    "F-170-T19"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1453,
+      "note": "recorded"
+    }
+  ]
+}
