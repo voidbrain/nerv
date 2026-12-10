@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "F-170-T29",
+  "parent": "F-170",
+  "title": "A step that is sure to start reads \"starts now\"; one that may wait stays \"ready\"",
+  "goal": "A step that is sure to start reads \"starts now\"; one that may wait stays \"ready\"",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-10 (on F-170-T23's question whether a Ready step with nothing ahead reads \"ready\" or \"starts now\"): \"'ready' or 'starts now' can stay in that state for long? ready in that case. sure it's starting? starts now\". A Ready step reads \"starts now\" / \"parte ora\" only when the forecast is sure it starts: it is next in a queue that is free now (no running step ahead of it and the queue's hours left today cover it); every other Ready step, which may wait for long, keeps \"ready\" (F-164-T59). Cards, tooltips and the task panel use the same rule; tests on a fixed graph for both cases, en and it"
+  ],
+  "dependsOn": [
+    "F-170-T23"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": []
+}
