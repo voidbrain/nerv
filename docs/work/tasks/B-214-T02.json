@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-214-T02",
+  "parent": "B-214",
+  "title": "Live look: in the Eva theme every card keeps its area colour on its leading edge",
+  "goal": "Live look: in the Eva theme every card keeps its area colour on its leading edge",
+  "status": "planned",
+  "acceptance": [
+    "On the live Workshop after the update that carries the fix: in the Eva theme every card keeps its area colour on its leading edge",
+    "Waits for an agent allowed to read the live service or the live index (queue agents may not, 2026-12-09 queue rules), or a development NERV built from main with the live index as F-167-T02 did; evidence is the screenshot and what it shows"
+  ],
+  "dependsOn": [
+    "B-214-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T03. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": []
+}

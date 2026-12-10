@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 2 | 20 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 7 | 56 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -9706,6 +9706,1407 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
 | Impact | Report risk rank S10 of 12 (proposal 14). |
+
+</details>
+
+---
+
+### B-166
+
+**The worktree:link script makes the node_modules symlink the install rules forbid**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#1314) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | `package.json:75` has `"worktree:link": "ln -sfn ../NERV/node_modules node_modules"`, and `docs/INSTALL.md` mentions it, while `tools/install-deps.mjs` (B-098) refuses `npm ci` through a symlinked `node_modules` and the owner's rule is `npm ci` in each worktree, never a symlink. |
+| **Reproduce** | `npm run worktree:link` in a worktree creates the symlink; a later `npm ci` there is refused. |
+| **Check** | No npm script creates a `node_modules` symlink (a test fails first, B-166-T01); the script and its INSTALL mention are gone (B-166-T02). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#1314) merged with every check green; tests pass on main; no flake record open against them. 2026-12-09: B-166-T01 and T02 implemented (Queue B, batch 3): `test/no-symlink-script.test.ts` failed on main (`worktree:link`); the script and its INSTALL.md mention are removed. 2026-11-26: Owner decision 2026-11-26 in chat: "NERV practices inventory accept all" (all 22 proposals of the coordinator's [practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md)). Opened from the report's A5 (proposal 22). Planned: B-166-T01, B-166-T02.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), A5, proposal 22); `package.json:75`; `docs/INSTALL.md`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1314](https://github.com/voidbrain/nerv/pull/1314) |
+| Opened | 2026-11-26 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-11-26 |
+| Impact | Report proposal 22 (A5): the script contradicts the guarded install (B-098) and the worktree rule. |
+
+</details>
+
+---
+
+### B-189
+
+**The Workshop cannot read the whole-solution work graph: the tools process drops the ~1.6 MB structured answer**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#910) merged with every check green; tests pass on main; no flake record open against them; the single local failure of test/work-graph.test.ts on 2026-12-08 did not recur: it passed in this sweep's full local run and in every main CI run since; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner report (2026-12-02, `/full` Central Dogma · Work index): "The index could not be read: work_graph sent no structured answer". Cause: `src/tools-process.ts` `STRUCTURED_BYTES = MAX_FRAME_BYTES - 33_000` (~31 KB) silently drops any `structuredContent` above it, and the coordinator's whole-solution `work_graph` answer is ~1.6 MB (841 nodes), so the Workshop never receives it. |
+| **Reproduce** | Register and grant `coordinator/work_graph` as a read, open `/full` → Work index → Workshop tab with no filter: the whole-solution answer exceeds the cap and the card shows "work_graph sent no structured answer" instead of the graph. |
+| **Check** | `test/work-graph.test.ts` (B-189 join: fake coordinator → real tools process → `GET /api/live-index/graph`) and `test/work-graph.browser.mjs` (B-189: 841 nodes render, axe clean, phone text fallback), both committed failing first and passing without edit; cross-repo edges survive. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#910) merged with every check green; tests pass on main; no flake record open against them; the single local failure of test/work-graph.test.ts on 2026-12-08 did not recur: it passed in this sweep's full local run and in every main CI run since; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-02: B-189-T01 implemented. Failing tests committed first (`7ae2bd7b`): the join test failed with `work_graph sent no structured answer`, the browser test timed out waiting for 841 nodes. Fix (`429c2ec3`): a bounded raise of only the tools reply path to 4 MiB (`MAX_TOOL_REPLY_BYTES` in `src/rpc.ts`); `STRUCTURED_BYTES` and the tools-process reply check use it, and `ProcessClient` accepts it for the `tools` role only. Requests, the browser/worker WebSockets and the brain/nervous replies keep `MAX_FRAME_BYTES` (65536). Both tests pass without edit.
+
+**Chosen option and why (smallest change):** option (b), a deliberate bounded raise of the tools structured-reply cap. Measured against the live coordinator (read-only, 2026-12-02): the unfiltered `work_graph` `structuredContent` is 770,663 B (861 nodes, 787 edges, 58 cross-repo); the owner's ~1.6 MB is the whole MCP answer (text + structuredContent). Option (a) (per-repo fan-out + client merge) cannot work: 8 of 9 repo-filtered answers still exceed the old 32,536 B cap (nerv 393,555; fpvbuddy 77,648; grover 73,534; gauntlet-protocol 47,433; project-harness 44,209; coordinator 42,935; hobo 41,026; bricks 36,366; only openbando 16,393 fits), and every repo-filtered answer keeps 0 of the 58 cross-repo edges (`buildWorkGraph` filters edges to kept nodes), so a merge would lose them. Option (c) (coordinator compact/paged mode) is therefore unnecessary; the coordinator is untouched. 4 MiB bounds one tools reply at ~5× today's structured answer and ~2.5× the owner's figure, with room to grow; the bytes are transient (parsed, served over HTTP, freed), the tools queue holds at most `MAX_CHILD_REQUESTS` (32) calls, and the card reads one graph at a time. The test fixture is 1,695,359 B (1.62 MB, 841 nodes, 840 edges, 8 cross-repo).
+
+**Estimates:** No remaining effort.
+
+**Local checks (2026-12-02):** `check:fast`, `npm run build` and the browser tests pass; `npm test` 1775 pass, the only failure the darwin-only `eva-job-user.test.ts` (B-185/#903, unrelated). Coverage run with that one file excluded locally: 92.7 % lines / 83.3 % branches, `coverage-table.mjs --check` passes under enforce (baseline 92.8 / 83.2, drop 2); the page is not rewritten — the shift is within noise and its file-count drift predates this change (coverage guide, "never as a side effect").
+
+| Field | Value |
+|---|---|
+| PR / evidence | — (no PR yet; branch `fix/b-workgraph-structured`, commits `7ae2bd7b` test, `429c2ec3` fix). Test: `test/work-graph.test.ts` and `test/work-graph.browser.mjs` (B-189), fixture `test/fixtures/big-work-graph.ts`. ; fix: [#910](https://github.com/voidbrain/nerv/pull/910) |
+| Opened | 2026-12-02 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### B-201
+
+**Workshop hover: the card border grows and the dimming flashes**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#981, #1002) merged with every check green; tests pass on main; no flake record open against them; the look is B-201-T02, an agent check closed on #1002; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 on the Workshop graph: hovering a card changes its border width, and the other cards dim abruptly. `web/src/work-graph.ts`: `.wg-node` has a 1.5px border; `.lineage` and `.critical` set 2.5px and `.selected` 3px, so the card's content shifts on hover; `.dim` switches the border to dashed and the text to `--muted` with no transition (only border-color and opacity have one), so the change is instant. |
+| **Reproduce** | Open the Workshop matrix on the dashboard and move the pointer across cards: the hovered lineage's borders thicken and the content moves by about 1 px; the other cards turn dashed and muted at once. |
+| **Check** | Highlight without changing any border width (constant border, emphasis by colour and an inset shadow or outline), so nothing moves; dimming eases out (about 200 ms, colour included, no instant style switch) and respects prefers-reduced-motion; a committed test fails first on the changing width; the owner sees it on the Mac. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#981, #1002) merged with every check green; tests pass on main; no flake record open against them; the look is B-201-T02, an agent check closed on #1002; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-201-T02 done by the agent in headless Chrome on invented data: hovering moves no card (0 of 8 boxes changed, border widths constant) and a card leaving the lineage fades its title over about 100 ms. 2026-12-03: opened from the owner's feedback on the Workshop. B-201-T01 first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Plan: [#961](https://github.com/voidbrain/nerv/pull/961); fix: [#981](https://github.com/voidbrain/nerv/pull/981); [#1155](https://github.com/voidbrain/nerv/pull/1155) |
+| Opened | 2026-12-03 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+
+### B-202
+
+**Implemented steps pile up: 48 CI-provable steps older than a week stay open**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#1046) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | Full audit 2026-12-03, finding 1 (third audit in a row: 2026-11-20 finding 2, 2026-11-26 finding 4). 131 steps are implemented; 60 were last reviewed on or before 2026-11-26, and 48 of those are not owner, device or live checks by their title or owner link. Open work and the Workshop view are overstated. |
+| **Reproduce** | Count implemented steps whose `effort.reviewed` is 2026-11-26 or earlier (`docs/work/tasks/*.json`). |
+| **Check** | B-202-T01: each of the 48 is closed on merged green CI with its acceptance met (flake history and live wiring checked), or kept with a dated reason, or split into an owner step. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#1046) merged with every check green; tests pass on main; no flake record open against them. 2026-12-04: B-202-T01 swept in [#1046](https://github.com/voidbrain/nerv/pull/1046): 30 steps closed, 12 records archived, 21 kept with dated reasons (see the step). 2026-12-03: opened in [#963](https://github.com/voidbrain/nerv/pull/963) by the full audit ([report](../audits/2026-12-03-full.md), finding 1). Next: B-202-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-03 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+
+### B-203
+
+**Workshop tree: each row is a full card, so only 4 or 5 fit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#976, #982) merged with every check green; tests pass on main; no flake record open against them; test/work-graph.browser.mjs asserts tree rows at most 32 px at desktop and phone widths; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 on the Workshop tree (F-164-T07): "elements occupy all the row and the working area is small. i barely can see 4-5". `web/src/work-graph.ts` renders each `.wg-tree-row` with a full `.wg-node` card (title, meta lines), so a row is several lines tall. |
+| **Reproduce** | Open the Workshop, switch to Tree: on the Mac about 4 or 5 rows are visible without scrolling. |
+| **Check** | A committed test fails first on the row height; rows are one line (state dot, ID, title cut with a tooltip, hours), at most 32 px; details open in the side panel; about 20 rows fit on the Mac and 12 on the phone. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#976, #982) merged with every check green; tests pass on main; no flake record open against them; test/work-graph.browser.mjs asserts tree rows at most 32 px at desktop and phone widths; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-03: opened from the owner's feedback on the Workshop tree. B-203-T01 first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Plan: [#976](https://github.com/voidbrain/nerv/pull/976); fix: [#982](https://github.com/voidbrain/nerv/pull/982) |
+| Opened | 2026-12-03 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+
+### B-207
+
+**The phone-width browser test sometimes times out waiting for the signed-out start page**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#1017) merged with every check green; tests pass on main; no flake record open against them; test/mobile-viewport.browser.mjs runs in CI, green on main.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-04 while checking F-164-T29 and F-164-T23: `test/mobile-viewport.browser.mjs` (B-182) times out on `nerv-nodo .connect input` at `/` signed out, at the last width, on unchanged code: on `main` (dfc1f4bb) it failed once and passed once; on the F-164-T23 branch it failed twice and passed once in a row, alone and with other browser tests. CI passed it on the same commits. |
+| **Reproduce** | `npm run build`, then run `node --test test/mobile-viewport.browser.mjs` three times in a row on a Mac under ordinary load: at least one run times out at line 119. |
+| **Check** | The cause found and named (the page left signed in by the earlier `/full` sign-ins, or a slow load); the fix makes 10 runs in a row pass locally; the assertion is unchanged; a failing run committed first, or the runs named here as the evidence when it does not reproduce on demand. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#1017) merged with every check green; tests pass on main; no flake record open against them; test/mobile-viewport.browser.mjs runs in CI, green on main. 2026-12-04: recorded while landing F-164-T23 (not fixed there: unrelated to the Workshop). B-207-T01. 2026-12-04: cause: B-195 keeps a signed-in tab's session in sessionStorage, so `/` after the earlier `/full` sign-in was signed in; it passed only when the server had dropped that session. Fix: the test clears the tab's session first; 10 local runs in a row pass. It failed on every run of the F-164-T30 branch, so it was fixed ahead of that step.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Recorded in [#1016](https://github.com/voidbrain/nerv/pull/1016); fix: [#1017](https://github.com/voidbrain/nerv/pull/1017) |
+| Opened | 2026-12-04 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+
+### B-220
+
+**Workshop cards: the meta line sits 2 px apart between cards on macOS Chrome**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1053) merged with every check green; tests pass on main; no flake record open against them; the cause was layout (an emoji project mark); the fix was checked on macOS locally and test/work-graph.browser.mjs passes on Linux CI.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-05 while running `test/work-graph.browser.mjs` locally on the owner's Mac (Chrome, main at aebc6a5d, also with F-164-T18's change): the F-160 test fails at line 388, "meta line": the meta line's offset from the card top is 41, 39, 39, 41 px across four cards (title heights 30, 15, 15, 15), while B-218 requires one offset for every card. CI (Linux Chrome) passes the same test, so on macOS either the cards really differ by 2 px (visible to the owner) or the measurement rounds sub-pixel positions differently. |
+| **Reproduce** | On a Mac: `npm run build && node --test test/work-graph.browser.mjs`: "meta line: [[30,3,41],[15,3,39],[15,3,39],[15,3,41]]". |
+| **Check** | B-220-T01: the cause found (layout or measurement); if layout, every card's meta line at one offset on macOS and Linux, with the browser test passing on both; if measurement, the test measures without platform rounding and still fails when a card's meta line moves. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1053) merged with every check green; tests pass on main; no flake record open against them; the cause was layout (an emoji project mark); the fix was checked on macOS locally and test/work-graph.browser.mjs passes on Linux CI. 2026-12-05: recorded from a local browser run (F-164-T18's PR). 2026-12-05: B-220-T01 implemented: the cause was layout (an emoji project mark made its card's top line 5 px taller on macOS); fixed with a set line height on the mark. Next: CI, then close.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Local run 2026-12-05 on the owner's Mac (assertion above) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-222
+
+**The weekly CodeQL run fails: its Swift analysis is cancelled after 15 minutes**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1321) merged with every check green; tests pass on main; no flake record open against them; the next scheduled CodeQL run, 47906120671 on 2026-12-07, completed Analyze (swift).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-05 by 🚦 Coordinator's `scheduled-workflows` health entry (🚦 Coordinator:F-033-T23): the scheduled CodeQL run of 2026-11-30 ([run 46496911792](https://github.com/voidbrain/nerv/actions/runs/46496911792)) failed: Analyze (swift) was cancelled after 15 minutes (19:35:46Z to 19:50:48Z) while actions and javascript-typescript passed; the push runs are green (B-139 runs Swift only when Swift changed). So the weekly Swift scan never completes and the health entry shows it overdue. |
+| **Reproduce** | `gh run view 46496911792 --json jobs`: Analyze (swift) cancelled. |
+| **Check** | B-222-T01: the cause found (a job timeout, a runner limit or a build step); the next scheduled run completes Swift, or the schedule leaves Swift out with the reason recorded. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1321) merged with every check green; tests pass on main; no flake record open against them; the next scheduled CodeQL run, 47906120671 on 2026-12-07, completed Analyze (swift). 2026-12-09: B-222-T01 implemented (Queue B, batch 4), no code change: the cause was a runner limit, not the workflow. The cancelled Analyze (swift) job of run 46496911792 (job 142124260422) has no steps and its annotations read "The job was not acquired by Runner of type hosted even after multiple attempts" and "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times": GitHub gave up queueing a hosted macOS runner after 15 minutes; the job timeout is 45 minutes and no other CodeQL run overlapped. The next scheduled run, 47906120671 on 2026-12-07, completed Analyze (swift) in about 14 minutes (19:59:55Z to 20:13:40Z). Swift stays in the weekly schedule; a repeat is a capacity event, visible in 🚦 Coordinator's scheduled-workflows entry. 2026-12-05: recorded from 🚦 Coordinator's health report (F-169-T04's PR).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [Run 46496911792](https://github.com/voidbrain/nerv/actions/runs/46496911792); [#1068](https://github.com/voidbrain/nerv/pull/1068); [#1321](https://github.com/voidbrain/nerv/pull/1321) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-223
+
+**A step to verify still reads as active work: it stays in the Now lane, and its task panel says Available**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1142) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a Workshop screenshot: "nerv:F-164-T59 is to verify, is still in the active tasks, details says Available". F-164-T59 made implemented steps read "to verify" on their cards, but two places were left out: the Now lane (`nowLane` in src/workshop-areas.ts lists every pinned step, so a pinned step stays there once implemented) and the task panel's state word (it prints the graph state, `available`, not "To verify"). |
+| **Reproduce** | Pin a step in Now, mark it implemented: it stays in Now; open it: the panel says Available. |
+| **Check** | B-223-T01: a step to verify leaves the Now lane (or shows there as to verify, never as active), and its task panel says To verify; tests committed failing first; Italian and English. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1142) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-223-T01 implemented: `nowLane` (src/workshop-areas.ts) leaves out a pinned step that only waits to be verified (`toVerify`), and the task panel's state word reads To verify / Da verificare for such a step. Unit test and browser test test/workshop-verify-now.browser.mjs committed failing first (Italian and English, axe). Owner check of F-164-T59 in the live Workshop pending. 2026-12-05: recorded from the owner's report.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1142](https://github.com/voidbrain/nerv/pull/1142) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-224
+
+**Picking an area in the side column does not update the Area filter**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1143) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in the Your turn tab: a click on an area in the side column filters the content, but the toolbar's Area dropdown keeps its old value, so the page shows two different area choices. |
+| **Reproduce** | Open Your turn (or Steps), click an area in the side column: the steps filter to it, the Area dropdown still shows its old value. |
+| **Check** | B-224-T01: one area choice, shown in the side column and the Area filter alike, both ways, in Steps and Your turn. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1143) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-224-T01 implemented (web/src/live-index-card.ts): picking one area in the side column sets the toolbar Area filter to its ID, clearing it (or picking several with Shift, which the filter cannot name) sets All; choosing an area in the filter picks it in the side column in every project that has it, All clears the pick; in Steps and Your turn. Browser test test/workshop-area-sync.browser.mjs committed failing first (Italian and English); workshop-area-pick still passes. Assumption: several picked areas show All in the filter. 2026-12-05: recorded from the owner's chat.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1143](https://github.com/voidbrain/nerv/pull/1143) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-225
+
+**The focused search box covers its scope chips**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1144) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat: "when i select search, it overlaps chips": with the Workshop search box focused, its box covers the Records · Steps · Areas · ID · Title · Description chips under it. |
+| **Reproduce** | Open the Workshop on a wide window and click into "Words from a record or step": the chips below are partly covered. |
+| **Check** | B-225-T01: the chips stay visible and clickable while the box is focused; browser test committed failing first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1144) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-225-T01 implemented (web/src/live-index-search.ts): cause: the search line's 4 px row gap was narrower than the 5 px focus ring (3 px outline, 2 px offset), so where the chips wrap under the box (the phone) the ring met them; the row gap is now the ring plus 2 px, from the Bricks focus tokens. Browser test test/workshop-search-chips.browser.mjs committed failing first (wide and phone, Italian and English, axe). 2026-12-05: recorded from the owner's chat; F-169-T09 (one compact line for box and chips) may remove the overlap too: the B-225 test stays either way.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1144](https://github.com/voidbrain/nerv/pull/1144) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-227
+
+**The Workshop counters read as white chips on their own line in the dark theme**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1146) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat: "why white, why there, why a whole line". The counters ("638 steps · 822.3 h · 275 to verify", "shown 638 · …") show as white boxes on a line of their own in the dark theme, and "shown" repeats the total when nothing is filtered. |
+| **Reproduce** | Open the Workshop in the dark theme with no filter: two white chips on a line under the toolbar, with the same numbers. |
+| **Check** | B-227-T01: theme tokens, no light box, "shown" only when filtered; browser test committed failing first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1146) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-227-T01 implemented: the counters are plain spans in muted text (`var(--muted)`), no Bricks tag boxes; "shown" appears only when its steps, hours or to-verify differ from the total. test/workshop-counts.browser.mjs committed failing first (two light boxes on the dark page; "shown" with no filter); its old expectation that "shown" always appears changed with this requirement. Next: an owner look in the dark theme. 2026-12-05: recorded from the owner's chat; their place in one toolbar line is F-164-T70.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshots in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1146](https://github.com/voidbrain/nerv/pull/1146) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### B-228
+
+**Summary Launch says "Reading the work graph…" while it proposes, and calls a refused launch an unreadable index**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1147) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Agent check F-166-T04, 2026-12-05, on a development NERV: pressing Launch on the Summary tab shows "Reading the work graph…" while the proposal is made (`launch` in web/src/summary-panel.ts says `wgLoading`), and a refused launch reads "The index could not be read: Repository \"hobo\" is not in codingRepos …" (prefixed with `liFailed`), although nothing failed to read: the gate refused the job. The first launch after a cold start also showed that pending word for minutes while the local model loaded. |
+| **Reproduce** | On a NERV whose config has no codingRepos entry for a project, open Workshop, Summary, press Launch beside a procedure: the word under it reads "Reading the work graph…", then "The index could not be read: …". |
+| **Check** | B-228-T01: while proposing, Launch says it is proposing (Italian and English); a refusal says the launch was not proposed and why, never that the index could not be read; tests committed failing first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1147) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-228-T01 implemented: Launch says "Proposing…" / "Proposta in corso…" while the proposal is made and "Not proposed: <reason>" / "Non proposto: <motivo>" on a refusal (the New record words); the success line stays. test/workshop-summary-launch.browser.mjs committed failing first. 2026-12-05: recorded from the agent check F-166-T04.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | F-166-T04 agent check 2026-12-05 (screenshots in that session); [#1088](https://github.com/voidbrain/nerv/pull/1088); [#1147](https://github.com/voidbrain/nerv/pull/1147) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### B-229
+
+**The page reader test sometimes finds its read tab still open (flaky in CI)**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1148) merged with every check green; tests pass on main; no flake record open against them; no CI failure of test/diyfpv-build.test.ts since.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-05, CI validate on [#1085](https://github.com/voidbrain/nerv/pull/1085) (run 47524828534): `test/diyfpv-read.browser.mjs` "F-099-T04: the page reader reads a client-rendered build page in a new tab and closes it" failed with "the read tab is closed" (expected true, got false), on a change that does not touch the page reader. A timing race between closing the tab and the check is the likely cause; not yet shown. |
+| **Reproduce** | Not reproduced on demand: run `node --test test/diyfpv-read.browser.mjs` in a loop on a loaded machine and count failures. |
+| **Check** | B-229-T01: the cause is found and fixed (the test waits for the close, or the reader closes before it answers); the test passes 50 runs in a row; the fix keeps the test's requirement. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1148) merged with every check green; tests pass on main; no flake record open against them; no CI failure of test/diyfpv-build.test.ts since. 2026-12-06: B-229-T01 implemented: the race was the page reader returning as soon as Chrome answered /json/close ("Target is closing") while the tab could still be in /json/list; the reader now waits until /json/list no longer lists the tab (within its timeout). A unit test with a stand-in debugging port (test/diyfpv-build.test.ts) committed failing first; test/diyfpv-read.browser.mjs unchanged, 50 runs in a row passed locally. 2026-12-05: recorded from a CI failure on #1085 (the job was rerun).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | CI run 47524828534 on #1085; [#1148](https://github.com/voidbrain/nerv/pull/1148) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### B-231
+
+**The Kanban Done column is empty while the live index counts closed steps**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1150) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat: "coordinator live index area says 8 closed. none on kanban close col". Done steps are filtered out while Show done is off, so the Done column is empty with no word why. |
+| **Reproduce** | Kanban by State with Show done off: the Done column is empty although the area counts 8 closed. |
+| **Check** | B-231-T01: the column shows them or says how many are hidden, with Show done; failing browser test first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1150) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-231-T01 implemented: with Show done off, the Done column head (by State and in the Kanban preset) says how many done steps the filters would show ("8 hidden" / "8 nascosti") with a Show done button in place. test/workshop-done-column.browser.mjs committed failing first. 2026-12-05: recorded from the owner's chat.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1089](https://github.com/voidbrain/nerv/pull/1089); [#1150](https://github.com/voidbrain/nerv/pull/1150) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### B-232
+
+**Hovering a card underlines the other cards' titles, as if they matched a search**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1096) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat: "when i hover a card, other underlined?" Hovering or focusing a card dims the cards outside its lineage, but a merge joined the dimmed rule to the search-match rule, so they turn bold with an orange underline instead of muted. |
+| **Reproduce** | Workshop, Situation tree: hover any card; the other cards' titles are underlined in orange. |
+| **Check** | B-232-T01: dimmed titles muted, no underline; test/workshop-dim.browser.mjs committed failing first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1096) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-05: recorded from the owner's chat; fix and test in one PR.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1074](https://github.com/voidbrain/nerv/pull/1074); [#1096](https://github.com/voidbrain/nerv/pull/1096) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-233
+
+**Your turn rows cut the hours to "0…" and show the area's ID instead of its name**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1130) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a screenshot of Your turn: "remaining estimate not readable" and "area still id". The hours column is too narrow, so the remaining hours end in an ellipsis ("0…") on a third line; the area column shows the area ID (fleet-and-mcp, live-index-migration) instead of the area's name. |
+| **Reproduce** | Workshop, Your turn, Now: any row; desktop width. |
+| **Check** | B-233-T01: hours readable in full on one line; area name shown; failing browser test committed first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T03 closing sweep: its steps' PRs (#1130) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06 B-233-T01 implemented: the hours stay whole in their column on the row's first line (the why line had pushed them into the icon column of a third line) and the area shows its name from the areas list; `test/workshop-turn.browser.mjs` committed failing first. Next: the owner sees it on the Mac after the next update. 2026-12-05: recorded from the owner's chat; fix and test in one PR. The rows may later become cards (F-164-T82); this fix ships first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1121](https://github.com/voidbrain/nerv/pull/1121); [#1130](https://github.com/voidbrain/nerv/pull/1130) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-234
+
+**Workshop filter menus: option names and descriptions overlap, names show the area ID**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1131, #1164) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a screenshot of the Area filter: "issues on rich ui selects". In the open menu of the Area filter (bx-combobox, F-164-T62, #1109) each option's name (the area ID: adoption, alerts, app, backlog-integration) and its description (What bricks ships for each project; Alerts for NERV) are drawn on top of each other and of the next option; names are muted grey like disabled options; descriptions wrap but rows do not grow. |
+| **Reproduce** | Workshop, Area filter: open it; desktop width. |
+| **Check** | B-234-T01: names in body colour; the area's name shown, its ID only as a fallback; failing browser test committed first. B-234-T02 (after 🧱 Bricks:B-006-T01): each option's name and description on their own lines, no overlap, at desktop and phone width. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1131, #1164) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-234-T02 implemented: Bricks 0.11.0 adopted; filter menu rows never overlap and descriptions sit under names, axe with nothing accepted. 2026-12-06 B-234-T01 implemented: NERV's part (names in the body colour through `--bx-text`, area options by name); the overlap and the description's line are Bricks' listbox, recorded as 🧱 Bricks:B-006-T01 ([bricks#113](https://github.com/voidbrain/bricks/pull/113)); B-234-T02 adopts its release. 2026-12-05: recorded from the owner's chat. First find whether the cause is NERV's styles leaking into the menu or bricks' listbox; a bricks cause is fixed in bricks first (record a bricks B- step) and NERV adopts it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122); [#1131](https://github.com/voidbrain/nerv/pull/1131); [#1164](https://github.com/voidbrain/nerv/pull/1164) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-235
+
+**Simple theme: the Workshop page still scrolls, showing empty background below the panels**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1132) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a screenshot: "page scrollable, on \"simple view\" background". F-164-T68 made the Workshop fill the window with only its panels scrolling, but in the Simple theme the page itself scrolls past the Workshop and shows a large empty area of the page background below it. |
+| **Reproduce** | Theme Simple, Workshop page, desktop width: scroll the page down. |
+| **Check** | B-235-T01: in every theme (simple, eva, base, plain; light and dark) the Workshop page does not scroll and nothing shows below it; failing browser test committed first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1132) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06 B-235-T01 implemented: visually hidden text out of view in a panel stretched the page; the Workshop host is now positioned so it is clipped there; browser test over both themes and modes committed failing first. Next: the owner sees it on the Mac after the next update. 2026-12-05: recorded from the owner's chat. F-164-T68's test runs one theme only; the fix tests every theme.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1122](https://github.com/voidbrain/nerv/pull/1122); [#1132](https://github.com/voidbrain/nerv/pull/1132) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-236
+
+**Card top line cuts the hours and slack to "2h r… can …"**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1134) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-05 of the Graph view: on every card the top line holds the number, state dot, project icon, step ID, "⏱ 2h", the wait before it and "can wait …" (F-164-T77), so the time text ends in ellipses ("⏱ 2h r… can …", "1… ca…") and says nothing. |
+| **Reproduce** | Workshop, Graph view, desktop width: any card with a wait before it. |
+| **Check** | B-236-T01: the card's own hours stay whole on the top line; the wait and slack move to a line of their own (or the tooltip) and are never cut mid-word; failing browser test committed first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1134) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06 B-236-T01 implemented: the hours stay whole on the top line; the wait and slack sit on their own line under the title; browser test committed failing first. Next: the owner sees it on the Mac after the next update. 2026-12-05: recorded from the owner's screenshot. Next: B-236-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1125](https://github.com/voidbrain/nerv/pull/1125); [#1134](https://github.com/voidbrain/nerv/pull/1134) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-237
+
+**Step panel scrolls sideways: the record shows as raw Markdown, labels run into paths, and the panel cannot be resized**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1139) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05 in chat, with a screenshot of the step panel (🦺 Harness:F-125-T02): "details panel scrolls. adapt text to panel and make it resizable. reopen on default size". The record part shows its Markdown as plain text (table pipes, `<br />`), whose long lines push the panel into a sideways scroll; "Open on GitHub" and "Record" run into their paths with no space ("Open on GitHubdocs/work/tasks/…", "Recorddocs/work/records/…"); refs read `project-harness:F-125-T01` instead of the project's icon and name; the panel has a fixed width. |
+| **Reproduce** | Workshop, open any step with a record (e.g. 🦺 Harness:F-125-T02); scroll the panel down to Record. |
+| **Check** | B-237-T01: no sideways scroll at any panel width; the record Markdown rendered; spaces between labels and paths; refs with icon and project name; the panel resizable by dragging its edge, back to its default width when reopened; failing browser test committed first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1139) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-237-T01 implemented. `renderMarkdown` (src/coding-job-view.ts) renders pipe tables as tables, `<br />` as a break and a `<details>` section as its summary and text (unit tests failing first); the task panel wraps long words, paths, table cells and code so nothing scrolls sideways; the Record and Open on GitHub paths sit on their own line; Depends on, Unlocks, Needs and Waits on it show refs as project icon, name and ID; a focusable separator on the leading edge resizes the panel by drag or Left and Right arrows (320 px to 90% of the window), and closing returns it to 440 px; the phone keeps the full-screen panel. Browser test test/workshop-step-panel.browser.mjs (Italian and English, axe; the panel title, which axe cannot decide over the page the fixed panel covers, is measured with textContrast). Owner check of the screenshot pending. 2026-12-05: recorded from the owner's chat. Assumption (cheap to undo): rendering the record's Markdown moves here from F-164-T10, which waits on F-164-T03 for data the rendering does not need; F-164-T10 keeps the rest. Next: B-237-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-05; [#1126](https://github.com/voidbrain/nerv/pull/1126); [#1139](https://github.com/voidbrain/nerv/pull/1139) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-238
+
+**List view lines: cut off, segmented, wrongly joined and looping**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1138) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat, with a screenshot of the List view around cards 266-270: "dep line cut out". An orange dependency line ends abruptly in the empty gutter instead of reaching its card. Owner 2026-12-06: it is a drawing glitch (lines that end on screen, segmented, wrongly joined, looping), not an off-screen end. |
+| **Reproduce** | Workshop, List view, all steps shown: lines near cards 175-177, 250 and 266-271. |
+| **Check** | B-238-T01: every line drawn whole, edge to edge, arrowhead on the target, no gaps or loops; cards fixed at the left in two lines, lines in a right gutter; failing tests committed first; B-217 frame times kept. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1138) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: B-238-T01 implemented. Causes, each with a layout test committed failing first (test/workshop-list-layout.test.ts): the loops were Bézier arcs between neighbouring rows; the wrong joint was each arrowhead ending on the rows' left edge under the area stripe; the cut and segmented lines were thin lines on a canvas drawn at one pixel per CSS pixel on a two-pixel screen, passing beside the area stripes. Now the rows start at the left with one width (the scroll bar's room kept), two lines each with the whole title; the lines run in a fixed right gutter with rounded corners and arrowheads on the rows' right edges; neighbours join with one straight line; the line canvas draws at the screen's pixel ratio (Graph, Tree and List). Browser test test/workshop-list-lines.browser.mjs (left edge with 10 and every step shown, no cut text, sharp canvas, axe; Italian and English). The Graph view's routed lines come with the Bricks adoption (F-164-T48, bricks:F-017-T08). Owner check of the screenshots' places pending. 2026-12-06: recorded from the owner's chat. Next: B-238-T01; the bricks lines component (bricks:F-017-T08) meets the same rule.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner screenshot in chat 2026-12-06; [#1128](https://github.com/voidbrain/nerv/pull/1128); [#1129](https://github.com/voidbrain/nerv/pull/1129); [#1138](https://github.com/voidbrain/nerv/pull/1138) |
+| Opened | 2026-12-06 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### B-239
+
+**On the phone the Workshop page scrolls sideways: the side column's Now strip is wider than the screen**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1133, #1136) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-05 by F-164-T39's browser test on main: at 390 px the page is 569 px wide; the areas panel's Now section (its `bx-disclosure` content, the `.now` strip and its "what" line) reaches 569 px instead of scrolling inside itself. The STYLE-GUIDE says no page is wider than the screen at 320–430 px (B-182). |
+| **Reproduce** | The fixture of `test/workshop-area-pick.browser.mjs` (three areas, an empty Now lane, a solution order) at 390 × 844: `document.documentElement.scrollWidth` is 569. |
+| **Check** | B-239-T01: the page fits 390 px with that fixture; a browser test committed failing first; the strip scrolls inside itself. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1133, #1136) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-06: #1133 and its batch (#1132, #1135) left backlog IDs in style and template strings, failing `test/user-text-ids.test.ts` on main; removed in #1136 (CI's selected tests did not run that guard: B-240). 2026-12-06 B-239-T01 implemented: the areas panel's grid track no longer takes its content's width, so the Now strip scrolls inside the column; F-164-T39's test checks the phone again, committed failing first. 2026-12-05: recorded from F-164-T39 (queue 1); not fixed there (another area).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1120](https://github.com/voidbrain/nerv/pull/1120); [#1133](https://github.com/voidbrain/nerv/pull/1133) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-05 |
+
+</details>
+
+---
+
+### B-245
+
+**Your turn's browser test fails in CI: it reads the count before the graph arrives**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1219) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07: CI failed "Your turn: Now, Waiting and Blocked, Now by slack" on three unrelated PRs (#1213, #1215, #1217) with "Your turn (0)" where "Your turn (2)" was expected; it passed locally. The test read the tab's count once, as soon as the tab existed, before the graph arrived. The page meanwhile shows "Your turn (0)" while it loads, which reads as nothing to do: noted here, not changed. |
+| **Reproduce** | Make the graph answer late (the fixture now waits 1 s): the count is read as 0. |
+| **Check** | B-245-T01: a test committed failing first (late graph) and passing after the fix (the test waits for the count). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1219) merged with every check green; tests pass on main; no flake record open against them. 2026-12-07: B-245-T01 implemented ([#1219](https://github.com/voidbrain/nerv/pull/1219)): the test waits for the count; the late-graph reproduction stays.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1219](https://github.com/voidbrain/nerv/pull/1219) |
+| Opened | 2026-12-07 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-253
+
+**CI flake: the combobox test measures the page before the content above it has loaded**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1230) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | test/combobox-popover.browser.mjs failed on NERV#1217's CI (2026-12-07): every element below the Misato picker read 257 px lower after the popup opened. The rects are document-relative, so content above the Models panel finished loading between the two reads; the popup itself moved nothing. Main was green on the same code. |
+| **Reproduce** | Run the combobox browser test under CI load, so that a panel above the Models panel renders after the first read. |
+| **Check** | B-253-T01: the test reads the rows below until two reads 300 ms apart agree before it opens the popup; a late panel no longer fails it, and a popup that pushes content down still does. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1230) merged with every check green; tests pass on main; no flake record open against them. 2026-12-07: recorded from NERV#1217's CI; B-253-T01 implemented (the test waits for a settled layout; an in-flow popup still fails it). Related: [B-219](../work/records/B-253.md#b-219) (other CI flakes).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1230](https://github.com/voidbrain/nerv/pull/1230) |
+| Opened | 2026-12-07 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-257
+
+**push-first reads the Telegram outcome before it is recorded**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1241) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, NERV#1232 CI: F-004-T09's no-device case failed with `push off: Telegram only` (delivery state `[]`): it waits for the Telegram message, then reads the delivery state before the outcome is written. The same race B-198 fixed for the push outcome. |
+| **Reproduce** | CI run 47885572593, `test/push-first.test.ts:218`; timing only, not on demand. |
+| **Check** | `B-257-T01`: the case waits for the recorded telegram entry, then asserts it is the only one. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1241) merged with every check green; tests pass on main; no flake record open against them. 2026-12-07: recorded from NERV#1232's CI. `B-257-T01` implemented; closes when CI on main stays green on it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | #1241; failure: CI run 47885572593 (NERV#1232) |
+| Opened | 2026-12-07 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-258
+
+**A late Workshop views read undoes Show done clicked meanwhile**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1242) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07, NERV#1234 CI (run 47887363130) and run 47854638687: `work-graph.browser.mjs` B-221 assertion, `alpha:F-001-T01` (done) not drawn. `web/src/work-graph.ts` reads `live-index/views` once in the constructor and sets the answer whenever it arrives; a Show done click before it returns is overwritten with `showDone: false` while the service keeps `true` (the test checks the service, not the screen). The owner's click is undone the same way. Shown by a test that answers the read late (B-258-T01). #1234 adds a file to the same CI browser group, which slows the read; #1232 passed the same job three times. |
+| **Reproduce** | Delay the views GET, click Show done before it answers: done cards disappear when it does. |
+| **Check** | `B-258-T01`: a test with a delayed read keeps done cards drawn; the B-221 assertion stops failing on CI. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1242) merged with every check green; tests pass on main; no flake record open against them. 2026-12-07: B-258-T01 implemented in #1242 (failing test first, then the fix). Closes when #1234's browser group passes on CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | #1242; failures: CI runs 47887363130, 47854638687 |
+| Opened | 2026-12-07 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-263
+
+**The B-150 midnight test takes its midnight from the real clock**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1323) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-08 00:30 CET: `test/instrumentality.test.ts:201` (B-150, a daily run crossing local midnight) failed once in a local `npm test` that ran across real midnight; it passes alone. It builds its fake midnight from `Date.now()`, so the code under test and the fixture can disagree when the real day turns during the run. |
+| **Reproduce** | Timing only: a run that crosses local midnight. |
+| **Check** | `B-263-T01`: the test takes a fixed time, not Date.now(); it passes when run at 23:59:59. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1323) merged with every check green; tests pass on main; no flake record open against them. 2026-12-09: B-263-T01 implemented (Queue B, batch 4). Cause: consolidation reads the 24 hours before its clock, and the fixture took the next Rome midnight after the real clock plus 60 s; when the exchange happened in the last minute before a Rome midnight, the chosen midnight was a day later and the exchange fell outside both windows, so no digest was asked. The first commit pins the exchange at 23:59:30 Rome (2030-01-14) and fails with the old midnight; the fix writes the exchange through the store at that fixed instant and takes the fixed midnight right after it: no `Date.now()` in the test, the asserts unchanged (the defect was in the fixture, so the fixture is what the fix changes). Passes 3 runs alone and in `npm test`. 2026-12-08: recorded; B-263-T01 next.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | #1251 (records); [#1323](https://github.com/voidbrain/nerv/pull/1323) |
+| Opened | 2026-12-07 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-264
+
+**The Models panel browser test failed once on CI**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1253, #1342) merged with every check green; tests pass on main; no flake record open against them; cause named: a duplicate of B-267, fixed in #1274.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-07 23:20 UTC, CI validate on #1246 (feat/f-184-t09-readers, run 47941227772): 'F-161-T02 join: Models panel groups, filters, sorts strongest first, saves roles and pilots …' failed; the rerun passed. Once in the 30 most recent failed CI runs. |
+| **Reproduce** | Not reproduced; CI only, once. |
+| **Check** | B-264-T01: the failure's first error read from the run log and the cause named, or ten CI runs without it closes it as not reproduced |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T04 closing sweep: its steps' PRs (#1253, #1342) merged with every check green; tests pass on main; no flake record open against them; cause named: a duplicate of B-267, fixed in #1274. 2026-12-09: B-264-T01 implemented (Queue B, batch 5), 𖣂 NERV#1342: the first error in run 47941227772 is `'thinking off · reply cap: 4096 · context: 8192'` where the test expected the Italian line: the language switch was asserted before the save and re-render finished. The same failure, found again on 2026-12-08, is B-267, fixed by 𖣂 NERV#1274 (merged): `choose()` now waits for the language save. Test: B-267's failing-first test (the language save made to take 400 ms), in NERV#1274. B-264 is a duplicate of B-267; nothing else to change. 2026-12-08: opened; first step B-264-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-08 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-265
+
+**The Kanban counts a step with an expired claim as in progress**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1263, #1341) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-08 building F-164-T05: src/live-index.ts inProgress (and so stepState, the Kanban In progress column and its counts) treats any claim as live, while the working marker (src/working-marker.ts) drops a claim whose lease has expired, so a card can sit in In progress with no marker. |
+| **Reproduce** | A step whose claim expires in the past: the Kanban puts it in In progress; the card shows no being-worked-on marker |
+| **Check** | B-265-T01: a failing test first; inProgress takes the time and ignores an expired lease, the same rule as the marker; the Kanban and the marker agree |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1263, #1341) merged with every check green; tests pass on main; no flake record open against them. 2026-12-09: B-265-T01 implemented (Queue B, batch 5), 𖣂 NERV#1341: `liveClaim` in `src/live-index.ts` is the one rule (a lease not yet expired, or no expiry); `inProgress`, `stepState`, `kanbanColumn` and the working marker all use it, with the time passed in (default now). Test: `test/expired-claim.test.ts`, committed failing first (an expired lease, a live one and none: the marker, inProgress, the step state and the Kanban agree). Requirement change: `test/step-category.test.ts`'s claim fixture had a lease that expired on 2026-12-07 10:00 and stood for a live claim; it now has no expiry. To verify: a claimed step whose lease expired leaves the Workshop Kanban's In progress column. 2026-12-08: opened; first step B-265-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-08 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-279
+
+**The old Health panel's "Now in the new dashboard" link is default blue on the Eva header**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1294) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-09 fixing NERV#1215 (F-130-T03): in the old dashboard (`/dashboard/`) the panel header links to the new sections draw the browser's default link blue (#0000ee). On the Eva theme's orange header that measures 3.2:1, under the 4.5:1 AA minimum. #1215 fixed the Settings link; the Health link of F-130-T02 (`#health-moved`) has the same markup and is visible in the F-152-T07 screenshots; no test runs axe on `#p-health`. |
+| **Reproduce** | Open `/dashboard/` signed in, Eva theme: axe on `#p-health` reports color-contrast on `#health-moved`. |
+| **Check** | B-279-T01: a failing axe check on `#p-health` in the Eva theme first (test/evaluation.browser.mjs, as for `#p-settings`), then the link takes the header's text colour; axe clean. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1294) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-12-09: B-279-T01 implemented. Test: test/evaluation.browser.mjs "health panel header accessibility" (failed first). Opened from NERV#1215.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1294](https://github.com/voidbrain/nerv/pull/1294) |
+| Opened | 2026-12-09 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-282
+
+**The forecast ignores a blocker placed later in the order**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1359, #1366, #1368) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, found answering the owner ("are we sure about the tasks dispositions, opening / closing dates and blockers are correct?"): src/forecast.ts schedule() places open steps in the Workshop order and waits only on dependencies already placed; a dependency placed later is skipped, so the step is drawn before its blocker. In the 2026-12-09 graph 46 open steps depend on a step placed after them (for example coordinator:F-033-T15 at #72 needs project-harness:F-126-T01 at #1404). |
+| **Reproduce** | forecast() on a graph where step A (placement 1) depends on step B (placement 2): A starts at now, before B ends. |
+| **Check** | B-282-T01: a failing test first (A after B), then the scheduler places steps in an order that respects every dependency (the Workshop order where it already does); the 46 steps start after their blockers. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1359, #1366, #1368) merged with every check green; tests pass on main; no flake record open against them. 2026-12-09: opened; first step B-282-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-09 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-283
+
+**More queues multiply the measured speed**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1359, #1368, #1373) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, found answering the owner ("when i try timeline with 1 or 2 agents, what happens?"): measuredSpeed is every agent's landed hours over 14 days (18.9 h/day), the total of all queues that ran; the scheduler then gives each queue that speed, so 2 queues assume 37.8 h/day. |
+| **Reproduce** | forecastSettings(speed, {queues: 2}) with measured 18.9 h/day: each queue finishes 18.9 h of steps per day. |
+| **Check** | B-283-T01: a failing test first; speed per queue is the measured total divided by the queues that actually ran in the window (from the job history), or the forecast says which assumption it uses; Timeline, Calendar and the Summary table show the queues and h/day used. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1359, #1368, #1373) merged with every check green; tests pass on main; no flake record open against them. 2026-12-09: opened; first step B-283-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-09 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-285
+
+**One failed live-index read closes the shared connection, so the other cards read 'MCP server is not connected'**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1371, #1375) merged with every check green; tests pass on main; no flake record open against them.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in the app: "The index could not be read: MCP server is not connected." The tools process keeps one MCP connection per server (src/tools-process.ts, clients map) and, when a tools.call fails (a timeout while the coordinator's index rebuilds after a merge or the hourly refresh), forget(id) closes that connection; every other read already holding it (the Workshop and Summary cards read several tools at once) then throws 'MCP server is not connected.' (src/mcp.ts post, closed flag). A reload works because the next read opens a new connection. Related: B-243 (busy index, one retry for listings). |
+| **Reproduce** | Two concurrent tools.call reads on the live index where the first fails (a stub server that times out once): the second fails with 'MCP server is not connected.' instead of its own answer or its own error. |
+| **Check** | B-285-T01: a test committed failing first with two concurrent reads, one failing; the fix closes a connection only when nothing else uses it (or the other read reopens it), so a read fails only for its own reason; the card offers Try again |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1371, #1375) merged with every check green; tests pass on main; no flake record open against them. 2026-12-09: B-285-T01 implemented (Queue A batch 8): a failed read closes its connection only once no other read holds it; the Steps card has Try again. Next: the closing sweep after the batch PR merges. 2026-12-09: opened; first step B-285-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1375](https://github.com/voidbrain/nerv/pull/1375) |
+| Opened | 2026-12-09 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-291
+
+**Machines · mesh, Pilots and Skills: Bricks' tab panel picks up the page's global .panel frame, so rows touch its border**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1381) merged with every check green; tests pass on main; no flake record open against them; #1381 carries the screenshots before and after; the generic fix is recorded in Bricks as 🧱 Bricks:B-016; test/bases-panel.browser.mjs runs in CI.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "MACHINES · MESH cards and buttons in cards wrong spacing". bx-tabs names its tab panel class="panel"; the old page's global .panel rule (web/public/dashboard/index.html: background, 1 px border, radius, EVA glow) and web/src/styles.css's .panel (border, background, 8 px radius) reach it, so a framed box appears under the tabs with 0 inline padding (the tab panel's own padding is 12px 0): names and badges touch its left and right borders, and the tabs sit on its top edge. Same in every panel that uses bx-tabs (Bases, Pilots, Skills). |
+| **Reproduce** | Open /full, Machines · mesh: the base rows touch the frame under the Bases and Chronicle tabs. |
+| **Check** | B-291-T01: test/bases-panel.browser.mjs asserts the tab panel computes no border, no radius and a transparent background (committed failing first); both global .panel rules skip [role=tabpanel]; screenshots before and after; the generic Bricks fix (internal class names that cannot meet a host's global rules) recorded in Bricks |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1381) merged with every check green; tests pass on main; no flake record open against them; #1381 carries the screenshots before and after; the generic fix is recorded in Bricks as 🧱 Bricks:B-016; test/bases-panel.browser.mjs runs in CI. 2026-12-09: opened; first step B-291-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Opened | 2026-12-09 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### F-145
+
+**Skills panel shows real skills**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#846) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-11-26 in chat: "y". The dashboard panel "Kaji's watermelons · skills" (`web/public/dashboard/dashboard.js`, `renderSkills`, about line 892) is a hard-coded placeholder ("Planned · not connected yet") although the skills backend exists: F-007-T06 … T09 are closed (package format, isolated storage, versions, evaluation against a baseline with held-out cases, owner promotion and rollback; CLI `nerv skills` (list, inspect, stage, evaluate, promote)). NERV-01 has no skills today (`nerv skills list` prints `[]`). [F-130-T10](../work/records/F-130.md) moves "EVA cages, pilots, tools and skills" to Angular but does not require live skill data; this record makes the panel real first and carries the requirement into the migration. |
+| **Reproduce** | Open the dashboard: the skills panel shows only the placeholder text and never a skill, even after `nerv skills stage <package.json>`. |
+| **Check** | A read-only `GET /api/skills` returns the real store (packages, versions, stage seed, sprout, ripe or dropped, latest evaluation against the baseline); the panel lists them by stage tab and, with none, says "No skills yet. Create one with nerv skills stage <package.json>"; no fake data outside tests; the join test (store, endpoint, panel) failed first; F-130-T10's acceptance keeps live skill data in Angular (T01 … T03). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#846) merged with every check green; tests pass on main; no flake record open against them; its browser test now runs in CI (evals/suite.json, F-182-T02 and B-256-T01), green on main. 2026-11-26, F-145-T01 … F-145-T03 implemented: `GET /api/skills` (`skillsOverview` in `src/skills.ts`, next to `GET /api/pilots`) returns each skill's id, title, domain, stage, active version and every version's status, stage and latest evaluation numbers, never instructions or scripts; seed = staged, not evaluated; sprout = staged and evaluated; ripe = active; dropped = retired or rolled back; a corrupt registry is an error. The panel (`renderSkills`, loaded by `live.js` every minute and redrawn only when the store changed) lists one row per version on its stage tab with the counts, "with the skill n/N · without m/N", the exact empty state, and the request's error; read-only, no buttons. F-130-T10 already carried the live-data line (added when this was planned). Documented in [models and pilots](../guides/models-and-pilots.md); `docs/test-capability-index.md` is generated from the Gauntlet packs, so the join test is named here instead. Test: `test/skills-panel.test.ts` (store → endpoint → served panel; failing first). Next: close on green CI; the owner sees a real skill with [F-146](../work/records/F-146.md). Earlier: planned from the owner decision above: F-145-T01 … F-145-T03. Planning only: no code changed. The stage mapping (seed, sprout, ripe, dropped from the version status and evaluation) is fixed in F-145-T01. Unblocks the owner seeing the first real skill ([F-146](../work/records/F-146.md)).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Plan: pending; [#832](https://github.com/voidbrain/nerv/pull/832); [#846](https://github.com/voidbrain/nerv/pull/846) |
+| Opened | 2026-11-26 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-11-27 |
+
+</details>
+
+---
+
+### F-149
+
+**Charts on the live index card: records per status, steps per repo, PR throughput**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#857, #918, #920, #956, #976, #988, #1002, #1158, #1181) merged with every check green; tests pass on main; no flake record open against them; the look is F-149-T02, an agent check closed on #1002; the later charts (T03 to T06) have their browser tests in CI, green on main.
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-26 (late evening): 🧱 bricks plans shared charts (line, bar, stacked bar, donut) in bricks:F-014, with 🚦 the coordinator's numbers as one consumer. The coordinator has no UI of its own; its live index shows in NERV through the MCP surface card F-147. NERV owns this adoption. Waits on F-147 and the bricks release with the charts (bricks:F-014-T07). The numbers come from the coordinator's live index MCP read tools (coordinator:F-024-T04); if a figure is not served there, that is a coordinator record, not work here. |
+| **Reproduce** | The F-147 card plan shows the live index as text and tables; no chart. |
+| **Check** | The live index card shows records per status (donut), open steps per repository by status (stacked bar) and merged PRs per day or week (bar or line), each from the MCP read tools, with the data-table alternative bricks provides, in light and dark (F-149-T01); the owner looks at it in chat (F-149-T02). |
+
+<details>
+<summary>Next action, estimates and PR history</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#857, #918, #920, #956, #976, #988, #1002, #1158, #1181) merged with every check green; tests pass on main; no flake record open against them; the look is F-149-T02, an agent check closed on #1002; the later charts (T03 to T06) have their browser tests in CI, green on main. 2026-12-06: F-149-T05 implemented ([#1181](https://github.com/voidbrain/nerv/pull/1181)): the steps chart shows each project's icon under its column, the name on hover. 2026-12-06: F-149-T05 now depends on bricks:F-023-T02 (the icon axis release). 2026-12-06: F-149-T06 implemented: the Summary's charts read work_stats through a read grant (GET /api/live-index/merged, src/workshop-merged.ts) and draw merged PRs per week and project as a bricks stacked bar with its data table; not set up shows `nerv tools grant coordinator/work_stats`; the "not served yet" note is gone. Assumption, cheap to undo: per week only (28 days give four or five columns; per day would crowd the axis). test/live-index-merged.test.ts (fake index → tools process → API) and test/workshop-summary.browser.mjs committed failing first; test/work-graph.browser.mjs's "does not serve merged PRs yet" expectation changed deliberately (the requirement removes that note). 2026-12-06: F-149-T04 implemented: the Summary's charts add a bricks 0.10.0 sunburst of hours left, solution → project → area → record (open steps only; areas by their title), with its data table, click to zoom into a branch and the centre to go back; test/live-index-charts.test.ts and test/workshop-summary.browser.mjs committed failing first; axe and SVG text contrast clean in Simple and Eva, dark and light, Italian and English. 2026-12-05: F-149-T06 added: the merged-PRs chart, now unblocked (coordinator:F-029-T01 serves work_stats). 2026-12-05: F-149-T02 done by the agent in Chrome on real live index data, dark and light. 2026-12-03: F-149-T03 implemented: the Charts tab puts the donut and the steps chart side by side where two 320 px columns fit, the steps chart as vertical bars (bricks 0.8.0 column labels), one column on a phone ([#956](https://github.com/voidbrain/nerv/pull/956)). 2026-12-02: F-149-T01 implemented in [PR #920](https://github.com/voidbrain/nerv/pull/920) (Charts tab: records by state donut, steps per repository by state stacked bar, real bricks 0.6.0 charts with their data tables, Italian and English, axe and SVG text contrast in Simple and Eva, dark and light). 🚦 Hand-off to the coordinator (a proposal for its backlog, not an edit there): (1) serve merged PRs per day or week in a read tool, so the third chart can be drawn; (2) serve a status for every open record (today `work_graph` carries one only for records without steps), so the donut shows record status rather than a state derived from steps. Next: F-149-T02, the owner looks at it. 2026-12-02: blocked on F-130-T18 by the owner's choice A ("first move": adopt the bricks package with the Angular upgrade, then real bricks charts); PR throughput to be requested from the coordinator; live data needs the work_graph fix (#910). 2026-11-27: 🧱 bricks 0.5.0 (npm publish waiting on the owner's approval) contains the line, bar, stacked bar and donut charts this record adopts. 2026-11-26: opened as a planned reference to bricks:F-014, no code changed. Starts after F-147-T01 and bricks:F-014-T07.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#971](https://github.com/voidbrain/nerv/pull/971) (bricks 0.9.1, readable bar charts); [#918](https://github.com/voidbrain/nerv/pull/918) (plan); Plan: [#857](https://github.com/voidbrain/nerv/pull/857); [#867](https://github.com/voidbrain/nerv/pull/867) (bricks 0.5.0 holds the charts); [#1070](https://github.com/voidbrain/nerv/pull/1070); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1157](https://github.com/voidbrain/nerv/pull/1157); [#1158](https://github.com/voidbrain/nerv/pull/1158); [#1165](https://github.com/voidbrain/nerv/pull/1165); [#1181](https://github.com/voidbrain/nerv/pull/1181) |
+| Opened | 2026-11-26 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### F-167
+
+**One language control in the header, saved for NERV and applied to the page**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#929, #1002, #1292) merged with every check green; tests pass on main; no flake record open against them; F-167-T02 is the agent check on a development NERV built from main (#1292).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-02 in chat: drop the header's per-page "Lingua / Language" switch and keep only NERV's saved language, moved into the header; changing it also switches the current page. |
+| **Reproduce** | The header switch changes only the current page; Settings → Language saves NERV's language in config.json; the two overlap and confuse. |
+| **Check** | The header has one control that saves NERV's language (config.json: chat, brief, dashboard) and switches the page at once; the Settings language panel and the per-page switch are removed; Italian and English. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#929, #1002, #1292) merged with every check green; tests pass on main; no flake record open against them; F-167-T02 is the agent check on a development NERV built from main (#1292). 2026-12-06: F-167-T01 closed: #1171 merged on green CI (run 47641441088, second attempt); its acceptance is automated (test/language-control.browser.mjs: the header control saves through the validated settings API, the page follows the saved language, the per-page panel removed). Its earlier attempts failed only on three unrelated tests, each passing on a rerun, now B-242; test/language-control.browser.mjs did not fail. 2026-12-06: F-167-T01 implemented: the dashboard and Workshop header's language select is NERV's saved language (`web/src/language-control.ts`): a choice goes through PUT /api/settings/language (the API Settings used) and the page switches to what was saved; the page follows the saved language from the status; the Settings language panel, the per-page switch and its state (`Language.settled`, `adopt`) are removed. Assumption, cheap to undo: signed out, the control switches the sign-in page only (nothing to save to). The simple page (/) keeps its own switch: split to F-167-T03. test/language-control.browser.mjs committed failing first; tests that switched the page language now give their invented service a language setting. Next: the owner's F-167-T02. 2026-12-02: owner request in chat; planned only.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Plan: [#929](https://github.com/voidbrain/nerv/pull/929); [#1171](https://github.com/voidbrain/nerv/pull/1171) |
+| Opened | 2026-12-02 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### F-180
+
+**Two more periodic reviews: improvements from outside, and suitable models**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1154, #1212, #1231, #1243, #1256, #1270) merged with every check green; tests pass on main; no flake record open against them; the design (T01) was decided by the owner (T02) and built (T03); no live wiring applies.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-05: "missing something? like the 'find interesting improvements, check others...', 'find suitable models'?" The periodic reviews today are audit, maintenance, token, architecture and skills; none looks outside the projects for ideas, and none looks for better models for NERV's roles. |
+| **Reproduce** | Open the Summary tab: the periodic reviews listed are audit, maintenance, token, architecture and skills only. |
+| **Check** | F-180-T01 design written; F-180-T02 the owner says yes or no per review; each yes becomes build steps. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1154, #1212, #1231, #1243, #1256, #1270) merged with every check green; tests pass on main; no flake record open against them; the design (T01) was decided by the owner (T02) and built (T03); no live wiring applies. 2026-12-07: F-180-T03 implemented: added `docs/agents/models-review.md` (30-day Suitable models review, measured first, proposals only) and `docs/periodic-procedures.md` (permanent shared + project-only periodic procedures table), linked from `README.md`. 2026-12-07: F-180-T02 closed — owner approved both reviews (Improvements from outside + Suitable models) and asked to keep the full periodic procedures list in permanent docs; opened F-180-T03 for NERV's build step. 2026-12-06: F-180-T01 implemented: [docs/decisions/more-reviews.md](../decisions/more-reviews.md) defines both reviews (what they read, how often, proposals only, owner of the procedure, result document, Summary place), names dependency updates and security alerts no and cost per month yes as an activity, and lists every periodic procedure per project or once per solution. Next: F-180-T02, the owner's yes or no. 2026-12-05: F-180-T01 also lists every project-only periodic procedure (owner in chat). 2026-12-05: recorded from the owner's chat.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Owner chat 2026-12-05; [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1083](https://github.com/voidbrain/nerv/pull/1083); [#1154](https://github.com/voidbrain/nerv/pull/1154); [#1212](https://github.com/voidbrain/nerv/pull/1212); [#1231](https://github.com/voidbrain/nerv/pull/1231) |
+| Opened | 2026-12-05 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### F-182
+
+**Run all browser acceptance tests in CI through parallel browser groups**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟡 Medium |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1209, #1233, #1333) merged with every check green; tests pass on main; no flake record open against them; the two browser tests still outside CI are tracked as B-256-T02 (sortable-order) and B-256-T03 (workshop-top).
+
+| | |
+|---|---|
+| **Issue** | `evals/suite.json` listed only 29 of the 87 `test/*.browser.mjs` files, so 58 browser tests never ran in CI and the steps relying on them could not be closed in verify sweeps. Meanwhile the single `browser` group was already near its 180 s timeout. |
+| **Reproduce** | Compare `test/*.browser.mjs` against the `browser` group in `evals/suite.json`: 58 files are absent. |
+| **Check** | Every `test/*.browser.mjs` file runs in CI through `evals/suite.json` across balanced parallel browser groups without exceeding the per-group timeout; failing legacy browser tests are either fixed or tracked with explicit backlog steps. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T05 closing sweep: its steps' PRs (#1209, #1233, #1333) merged with every check green; tests pass on main; no flake record open against them; the two browser tests still outside CI are tracked as B-256-T02 (sortable-order) and B-256-T03 (workshop-top). 2026-12-06: recorded F-182-T01 and F-182-T02 from the owner's handover batch. Ran all 58 previously unrun `test/*.browser.mjs` files locally against the fresh Angular build: 45 passed and 13 failed (`test/sortable-order.browser.mjs`, `test/work-graph.browser.mjs`, `test/workshop-done-column.browser.mjs`, `test/workshop-filters.browser.mjs`, `test/workshop-layouts.browser.mjs`, `test/workshop-list-layout.browser.mjs`, `test/workshop-list.browser.mjs`, `test/workshop-notes.browser.mjs`, `test/workshop-page.browser.mjs`, `test/workshop-summary-gaps.browser.mjs`, `test/workshop-summary-launch.browser.mjs`, `test/workshop-summary-result.browser.mjs`, `test/workshop-top.browser.mjs`).
+
+2026-12-06: F-182-T01 implemented: added `browser-workshop-a` and `browser-workshop-b` groups to `evals/suite.json` covering all 45 passing browser tests (rebalancing `browser` to 24 files so every group stays well under the 180 s timeout), updated `tools/evaluate.mjs` so all `browser*` groups include `dist/web/browser` in their evidence revision, added the parallel `browser-extended` job to `.github/workflows/ci.yml` wired into `full-suite`, and updated the deliberate `full-suite.needs` check in `test/verification-policy.test.mjs`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#1209](https://github.com/voidbrain/nerv/pull/1209) |
+| Opened | 2026-12-06 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### B-184
+
+**`nerv open` cannot land on the full dashboard: typing /full reloads and asks for pairing again**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#880, #1002, #1174) merged with every check green; tests pass on main; no flake record open against them; the look is B-184-T02, an agent check on a throwaway service recorded in #1174.
+
+| | |
+|---|---|
+| **Issue** | Owner finding 2026-11-27: `nerv open` lands on `/` with the sign-in held only in page memory (F-130-T01), so typing `/full` in the address bar reloads the page and asks for pairing or a code again. The guides told the owner to open `/full` by hand. |
+| **Reproduce** | `nerv open`, then type `/full` after the address in the same tab: the full dashboard shows its sign-in box. |
+| **Check** | `nerv open full` opens the full dashboard already signed in; `nerv open`, `nerv open dashboard` and `--print` behave as before. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-10: 𖣂 NERV:F-195-T02 closing sweep: its steps' PRs (#880, #1002, #1174) merged with every check green; tests pass on main; no flake record open against them; the look is B-184-T02, an agent check on a throwaway service recorded in #1174. 2026-12-06: B-184-T02 closed by the agent on a throwaway service (main at the time, a temporary NERV_HOME made with `nerv init`, port 4391 through NERV_PORT, no real data, never the owner's token or ~/.nerv-app): `nerv open full --print` printed `http://127.0.0.1:4391/full#code=…`; that address in Chrome (the test browser) landed on `/full` with the `#code` part gone, signed in, the dashboard's glance cards shown and no sign-in box, no page errors (screenshot checked, not committed). `nerv open --print` printed one line `http://127.0.0.1:4391/#code=` with 32 hex characters, as before. The port differs from NERV-01's 4317 by design; the step that opens the system browser (`open` on macOS) was not run, to keep the owner's browser untouched, and is covered by test/cli-open.test.ts. 2026-11-27: B-184-T01 implemented. `nerv open full` mints the same one-time login code and lands on `/full#code=…` (`src/cli-commands.ts`, `src/cli.ts`); help lists it. Tests first: `test/cli-open.test.ts` (the command picks `/full`, `/` and `/dashboard/`, with `--print`) and `test/headless.integration.ts` (the running service prints `/full#code=…` and serves `/full` as the workspace app). Guides now say `nerv open full` ([remote MCP](../guides/remote-mcp.md#the-coordinators-live-index), [channels and watches](../guides/channels-and-watches.md)) and F-130-T14's owner check names it. Next: B-184-T02, the owner's check.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [#880](https://github.com/voidbrain/nerv/pull/880) (merged 2026-11-27 on green CI). Test: `test/cli-open.test.ts`, `test/headless.integration.ts` (committed failing first) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915); [#1174](https://github.com/voidbrain/nerv/pull/1174) |
+| Opened | 2026-11-27 |
+| Verification | Verified 2026-12-10 (closing sweep) |
+| Reviewed | 2026-12-02 |
 
 </details>
 

@@ -4,11 +4,12 @@
   "parent": "B-245",
   "title": "Your turn's browser test waits for the count instead of reading it once",
   "goal": "The Your turn test passes whenever the page is right, however late the graph answers",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-07: CI failed 'Your turn: Now, Waiting and Blocked, Now by slack' on #1213, #1215 and #1217 (three unrelated branches) with 'Your turn (0)' for 'Your turn (2)'; it passes locally: the test read the tab's count once, as soon as the tab existed, before the graph arrived",
     "A test committed failing first: the fixture's graph answers 1 s late and the test fails as in CI; the fix waits for the count (until, 10 s). The defect is the test's race, so the fix is in the test: the red commit adds the reproduction, which stays",
-    "2026-12-07, implemented: test/workshop-turn.browser.mjs waits for 'Your turn (2)'; with the late graph it passes"
+    "2026-12-07, implemented: test/workshop-turn.browser.mjs waits for 'Your turn (2)'; with the late graph it passes",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1219 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,7 +33,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "2026-12-07 at agent speed. Not a measurement.",
+    "basis": "2026-12-07 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-07",
     "agentHours": 0,
     "baselineAgentHours": 0.5,

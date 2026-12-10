@@ -4,11 +4,12 @@
   "parent": "B-253",
   "title": "The combobox test waits for a settled layout before it measures",
   "goal": "A late panel above the Models panel no longer fails the combobox browser test",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/combobox-popover.browser.mjs reads the rows below the Misato picker until two reads 300 ms apart agree, then opens the popup and compares",
     "A popup that pushes the rows down still fails the check (shown by a temporary in-flow popup during the change)",
-    "2026-12-07, implemented: the test reads the rows below until two reads 300 ms apart agree (up to 20 tries), then opens the popup; it passes locally, and with the popup made in-flow for the check it fails with \"opening the popup moves nothing below it\". A flake has no failing run to commit first; that in-flow check stands in for it"
+    "2026-12-07, implemented: the test reads the rows below until two reads 300 ms apart agree (up to 20 tries), then opens the popup; it passes locally, and with the popup made in-flow for the check it fails with \"opening the popup moves nothing below it\". A flake has no failing run to commit first; that in-flow check stands in for it",
+    "2026-12-10, verified (𖣂 NERV:F-195-T04): #1230 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -31,8 +32,8 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-07",
     "agentHours": 0
   },

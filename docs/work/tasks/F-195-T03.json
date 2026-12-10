@@ -4,9 +4,10 @@
   "parent": "F-195",
   "title": "Verify and close NERV records, part 3 of 5: B-214, B-216, B-217, B-218, B-220, B-222, B-223, B-224, B-225, B-227, B-228, B-229, B-231, B-232, B-233",
   "goal": "Verify and close NERV records, part 3 of 5: B-214, B-216, B-217, B-218, B-220, B-222, B-223, B-224, B-225, B-227, B-228, B-229, B-231, B-232, B-233",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "F-195-T03: each record listed is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes (npm run work:close), or a missing piece becomes a step on it; an owner check stays the owner's"
+    "F-195-T03: each record listed is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes (npm run work:close), or a missing piece becomes a step on it; an owner check stays the owner's",
+    "2026-12-10, implemented (Queue A, 2026-12-10) on branch qa/f195-t02: every record checked (PRs merged with every check green, tests on main 2360 pass and 0 fail, browser tests in CI, flake records, the Check's live part). Closed and archived: B-220, B-222, B-223, B-224, B-225, B-227, B-228, B-229, B-231, B-232, B-233. Kept: B-214, B-216, B-217, B-218 (a T02 live look each). The push waits on B-306 (the guard misreads the archive past 1 MiB)"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1412,
       "note": "batch 3"
+    },
+    {
+      "pr": 1441,
+      "note": "closing sweep"
     }
   ],
   "relates": [

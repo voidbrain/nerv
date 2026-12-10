@@ -4,11 +4,12 @@
   "parent": "F-167",
   "title": "The simple page's language: the saved control once signed in",
   "goal": "The simple page follows NERV's saved language too",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split 2026-12-06 from F-167-T01 (queue 1 batch 11): T01 put the saved control in the dashboard and Workshop header; the simple page (/) keeps its own switch, used before sign-in",
     "A committed failing test first; signed in, the simple page's header control saves through PUT /api/settings/language and the page follows the saved language; signed out it switches the page only, as on the dashboard",
-    "2026-12-09 (Queue A, Queue 2 batch 3): implemented: the simple page's header uses nerv-language-control (saved through PUT /api/settings/language when signed in, page only when signed out) in place of its own select; the header gives the control its colours (--hdr-fg, --border, --warn from the page's own tokens). test/simple-page-language.browser.mjs committed failing first (signed out, signed in, a fresh visit, axe, 320 px)"
+    "2026-12-09 (Queue A, Queue 2 batch 3): implemented: the simple page's header uses nerv-language-control (saved through PUT /api/settings/language when signed in, page only when signed out) in place of its own select; the header gives the control its colours (--hdr-fg, --border, --warn from the page's own tokens). test/simple-page-language.browser.mjs committed failing first (signed out, signed in, a fresh visit, axe, 320 px)",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #1292 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; F-167-T02 is the agent check on a development NERV built from main (#1292)"
   ],
   "dependsOn": [
     "F-167-T01"
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-06 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-06",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

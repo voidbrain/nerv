@@ -4,10 +4,11 @@
   "parent": "B-285",
   "title": "Failing test, then a failed read no longer closes the connection under the other reads",
   "goal": "Failing test, then a failed read no longer closes the connection under the other reads",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-285-T01: a test committed failing first with two concurrent reads, one failing; the fix closes a connection only when nothing else uses it (or the other read reopens it), so a read fails only for its own reason; the card offers Try again",
-    "2026-12-09, implemented (Queue A batch 8): a read that fails takes its connection out of the tools process's map, so the next read opens a new one, but closes it only once no other read still holds it (src/tools-process.ts hold/release/retire); the other reads answer or fail for their own reason. Test committed failing first: test/tools-process-shared.test.ts (a stand-in index fails one call while a second read is in flight; before the fix the second read got 'MCP server is not connected.'). The Steps card's failed read now has Try again, as the Summary cards have since B-243: test/steps-retry.browser.mjs (Italian and English, axe clean)"
+    "2026-12-09, implemented (Queue A batch 8): a read that fails takes its connection out of the tools process's map, so the next read opens a new one, but closes it only once no other read still holds it (src/tools-process.ts hold/release/retire); the other reads answer or fail for their own reason. Test committed failing first: test/tools-process-shared.test.ts (a stand-in index fails one call while a second read is in flight; before the fix the second read got 'MCP server is not connected.'). The Steps card's failed read now has Try again, as the Summary cards have since B-243: test/steps-retry.browser.mjs (Italian and English, axe clean)",
+    "2026-12-10, verified (𖣂 NERV:F-195-T05): #1371, #1375 (landed in train #1384, green) merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-12-09",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

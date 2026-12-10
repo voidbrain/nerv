@@ -4,11 +4,12 @@
   "parent": "F-154",
   "title": "Italian cases for the Consultant and cloud-routed chat",
   "goal": "Gauntlet cases in Italian and English for the Consultant advice and for a chat answer on a cloud route, run once on the routes the owner turns on",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Italian and English cases added to the Gauntlet pack (invented neutral data); a case that the Consultant is never sent a local-only note",
     "Real-model run only with the owner's yes and a cloud key (F-157); until then the cases run on fakes",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T05): #922 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it; the phone-width check moves to F-154-T06 and the real-model Italian cases to F-154-T07"
   ],
   "dependsOn": [
     "F-154-T02"
@@ -37,14 +38,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-27",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 922,
+      "note": "found by the closing sweep"
+    }
   ]
 }

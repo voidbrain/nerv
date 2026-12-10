@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-229",
-  "kind": "bug",
-  "title": "The page reader test sometimes finds its read tab still open (flaky in CI)",
-  "priority": "P3",
-  "opened": "2026-12-05",
-  "reviewed": "2026-12-06"
-}
