@@ -1,0 +1,204 @@
+// @ts-check
+// F-164-T99: a card's menu (Bricks bx-menu) on the Graph and Tree: its ⋯ button, a right click, the Menu key, Shift+F10
+// and a long touch each open it with Select, Prioritise this and Pin to Now; focus moves into it and back, Escape
+// closes it, and each item acts (Select picks the step in Select mode, the other two save the positions draft). In
+// Chrome (run `npm run build` first), Italian and English, axe clean, at 390 px. Neutral invented data with the fake
+// coordinator.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { parsePositionsRequest } from '../src/workshop-positions.ts';
+import { proposePositionsFromOrigin, showPositionsFromOrigin } from '../src/solution-order-job.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { makeFakeCoordinator, writeSolutionHome } from './fixtures/solution-order.ts';
+
+const AXE = axeRun('nerv-live-index-card');
+const NO_FINDINGS = { violations: [], undecided: [] };
+const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`;
+const card = (id) => `[data-node-id="${id}"]`;
+
+for (const [language, words] of /** @type {const} */ ([
+  ['en', { menu: 'Actions for F-001-T01', items: ['Select', 'Prioritise this', 'Pin to Now'], deselect: 'Deselect' }],
+  [
+    'it',
+    {
+      menu: 'Azioni per F-001-T01',
+      items: ['Seleziona', 'Dai priorità a questo', 'Fissa in Ora'],
+      deselect: 'Deseleziona',
+    },
+  ],
+])) {
+  test(
+    `a card menu opens from its button, a right click, the keys and a long press (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-cardmenu-web-'));
+      const fake = makeFakeCoordinator();
+      const home = writeSolutionHome(fake.root, fake.checkout);
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const step = (id, area) => ({
+        id,
+        repo: 'alpha',
+        parent: id.slice(6, 11),
+        stepId: id.slice(6),
+        kind: 'step',
+        state: 'available',
+        areas: [area],
+        area,
+        dependsOn: [],
+      });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [step('alpha:F-001-T01', 'core'), step('alpha:F-001-T02', 'core'), step('alpha:F-002-T01', 'docs')],
+        edges: [],
+      });
+      const store = new Store(':memory:', undefined, { home });
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
+        liveIndexPositions: () => showPositionsFromOrigin({ checkout: fake.checkout }),
+        proposePositions: (input) =>
+          proposePositionsFromOrigin({ checkout: fake.checkout, ...parsePositionsRequest(input) }),
+        act: (action) => {
+          const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
+          return store.runAction(sortieId, {
+            tool: action.tool,
+            args: action.args,
+            stage: action.stage ?? 'production',
+          });
+        },
+      });
+      const token = 'q'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const draft = `fetch('/api/live-index/positions/draft', { headers: { authorization: 'Bearer ${token}' } }).then((r) => r.json()).then((d) => d.draft?.request.positions ?? null)`;
+      const menu = `document.querySelector('[role="menu"]')`;
+      const items = `[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => i.textContent.trim())`;
+      const item = (n) => `document.querySelectorAll('[role="menu"] [role="menuitem"]')[${n}]`;
+      const inMenu = `document.activeElement?.getAttribute('role') === 'menuitem'`;
+      const key = (target, k, shift = false) =>
+        `${target}.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, shiftKey: ${shift}, bubbles: true, cancelable: true }))`;
+      const node = (id) => `document.querySelector('nerv-work-graph ${card(id)}')`;
+      const more = (id) =>
+        `document.querySelector('[data-testid="wg-menu"] button[aria-label$=${JSON.stringify(id.slice(6))}]')`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
+          await evaluate(click('[data-testid="li-tab-graph"]'));
+          await evaluate(click('[data-testid="wg-view-graph"]'));
+          await until(`!!${more('alpha:F-001-T01')}`, 30000);
+
+          // The ⋯ button: the menu opens with the three items, focus moves in; Escape closes it and focus comes back.
+          await evaluate(`${more('alpha:F-001-T01')}.focus(); ${more('alpha:F-001-T01')}.click()`);
+          await until(`!!${menu} && ${inMenu}`, 10000);
+          assert.equal(await evaluate(`${menu}.getAttribute('aria-label')`), words.menu);
+          assert.deepEqual(await evaluate(items), words.items);
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the menu open');
+          await evaluate(key('document.activeElement', 'Escape'));
+          await until(`!${menu}`, 5000);
+          assert.equal(
+            await evaluate(`document.activeElement === ${more('alpha:F-001-T01')}`),
+            true,
+            'focus back on ⋯',
+          );
+
+          // A right click opens it at the pointer; Pin to Now saves the draft.
+          await evaluate(
+            `${node('alpha:F-001-T02')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }))`,
+          );
+          await until(`!!${menu} && ${inMenu}`, 10000);
+          await evaluate(`${item(2)}.click()`);
+          await until(`!${menu}`, 5000);
+          await until(`${draft}.then((p) => p?.now.join() === 'alpha:F-001-T02')`, 10000);
+
+          // The Menu key on a focused card; Prioritise this puts the step first in Now.
+          await evaluate(`${node('alpha:F-002-T01')}.focus()`);
+          await evaluate(key(node('alpha:F-002-T01'), 'ContextMenu'));
+          await until(`!!${menu} && ${inMenu}`, 10000);
+          await evaluate(`${item(1)}.click()`);
+          await until(`${draft}.then((p) => p?.now[0] === 'alpha:F-002-T01')`, 10000);
+          assert.equal(
+            await evaluate(`document.activeElement === ${node('alpha:F-002-T01')}`),
+            true,
+            'focus back on the card',
+          );
+
+          // A long touch opens it; Select turns Select mode on with the step picked, and the item then reads Deselect.
+          await evaluate(
+            `${node('alpha:F-001-T01')}.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: 20, clientY: 20 }))`,
+          );
+          await until(`!!${menu}`, 5000);
+          await evaluate(
+            `${node('alpha:F-001-T01')}.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }))`,
+          );
+          await evaluate(`${item(0)}.click()`);
+          await until(`document.querySelector('[data-testid="wg-pick-n"]')?.textContent.trim() === '1'`, 5000);
+          assert.equal(
+            await evaluate(`!!document.querySelector('#wg-panel-title')`),
+            false,
+            'the long press opened no panel',
+          );
+          await evaluate(`${more('alpha:F-001-T01')}.click()`);
+          await until(`!!${menu}`, 5000);
+          assert.equal(await evaluate(`${item(0)}.textContent.trim()`), words.deselect);
+          await evaluate(key('document.activeElement', 'Escape'));
+          await until(`!${menu}`, 5000);
+
+          // Shift+F10 on a Tree row.
+          await evaluate(click('[data-testid="wg-view-tree"] button'));
+          const row = `document.querySelector('.wg-tree [data-node-id="alpha:F-001-T01"]')`;
+          await until(`!!${row}`, 10000);
+          await evaluate(`${row}.focus()`);
+          await evaluate(key(row, 'F10', true));
+          await until(`!!${menu} && ${inMenu}`, 10000);
+          await evaluate(key('document.activeElement', 'Escape'));
+          await until(`!${menu}`, 5000);
+          assert.equal(await evaluate(`document.activeElement === ${row}`), true, 'focus back on the row');
+
+          // At 390 px the menu stays inside the screen.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 2,
+            mobile: true,
+          });
+          await until(`innerWidth === 390`, 10000);
+          await evaluate(click('[data-testid="wg-view-graph"] button'));
+          await until(`!!${more('alpha:F-002-T01')}`, 10000);
+          await evaluate(`${more('alpha:F-002-T01')}.click()`);
+          await until(`!!${menu}`, 5000);
+          const box = await evaluate(
+            `(() => { const r = ${menu}.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; })()`,
+          );
+          assert.deepEqual(box, [true, true], 'the menu inside the screen');
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the menu open at 390 px');
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(fake.root, { recursive: true, force: true });
+      }
+    },
+  );
+}
