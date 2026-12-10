@@ -4,11 +4,12 @@
   "parent": "F-178",
   "title": "UI families: list every panel, card, step card, group, block and dialog, and name the one Bricks part each family uses",
   "goal": "UI families: list every panel, card, step card, group, block and dialog, and name the one Bricks part each family uses",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"how many panels, cards, task cards, queues ui, trains ui, blocks, dialogs, do we have in nerv? are they all bricks? are they really different?\". Count on origin/main that day: 44 Angular components in web/src, 26 with no Bricks part; 20 panels on NERV's own nerv-panel frame, 11 of them with no Bricks part; a step drawn at least seven ways (Workshop graph, Kanban, Tree and List on NERV's own stage in work-graph.ts, 4,149 lines; Your turn; Now lane and Done; river rows; calendar items; Gantt bars; search results) while bricks bx-step-card is used nowhere; side panels drawn three ways (task panel, river panel, the planned calendar card); no trains UI",
     "docs/design/ui-families.md: each piece with its page, what it shows and its code; grouped into families (a step: full, row and gene sizes; a group of steps: batch, session, night, Kanban column, Your turn group; a panel shell; a side panel or dialog; a table; a chart); for each family the one Bricks part, what differs only by size or data, and what is truly different with the reason; the owner picks the merges",
-    "Each merge the owner picks becomes a step with an estimate in this record in the same change"
+    "Each merge the owner picks becomes a step with an estimate in this record in the same change",
+    "2026-12-10 (queue 1, batch 12): docs/design/ui-families.md lists every piece on origin/main by family (a step in its sizes, a group of steps, a panel shell, a side panel or dialog, a table and a chart, blocks inside panels), with its page, what it shows, its code and the Bricks part it uses today, and for each family what differs only by size or data and what is truly different. Two merges are already steps: one step card (F-178-T07) and one panel shell (F-178-T08). Owner question: which of merges 3 (one Bricks step-group part for session, night, Your turn group, area and record), 4 (a Bricks side-panel part for the task panel and the river side panel) and 5 (problem lines, empty states, health rows and needs cards onto bx-alert, bx-empty-state, bx-status-row, bx-approval-card) to adopt? Each one picked becomes a step with an estimate in F-178 (Bricks first)."
   ],
   "dependsOn": [],
   "resources": [
