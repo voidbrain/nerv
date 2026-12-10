@@ -11,6 +11,8 @@ export class WorkshopStatus {
   readonly age = signal<number | null>(null);
   readonly screen = signal<string | null>(null);
   readonly busy = signal(false);
+  /** F-196-T03: a refresh is reading while the page shows data: the header's spinner. */
+  readonly refreshing = signal(false);
   /** F-196-T02: the oldest answer the page shows from the service's last good copy; null while the index is fresh. */
   readonly stale = signal<IndexStale | null>(null);
   refresh: () => void = () => undefined;

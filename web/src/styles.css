@@ -18,3 +18,5 @@ time{white-space:nowrap}
 bx-sortable-list{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-sortable-item-bg:var(--panel);--bx-sortable-border:var(--border);--bx-sortable-active:var(--accent);--bx-control-bg:var(--panel2);--bx-control-fg:var(--text);--bx-control-border:var(--border)}
 /* F-130-T23: Bricks' draft bar reads the Bricks tokens: map them to the workspace's, where the bar sits. */
 bx-draft-bar{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-control-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent);--bx-on-accent:var(--brand-fg);--bx-danger:var(--warn)}
+/* F-196-T03: the loading skeleton and the refresh spinner on the workspace tokens. */
+bx-skeleton,bx-spinner{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent)}

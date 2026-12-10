@@ -95,7 +95,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-      const card = `document.querySelector('.wg-node-box[data-node-id="alpha:F-001-T02"]')`;
+      // On the phone the Steps tab opens on its Tree view: any step drawn will do.
+      const card = `document.querySelector('nerv-work-graph [data-node-id]')`;
       const skeleton = `document.querySelector('nerv-live-index-card bx-skeleton')`;
       const spinner = `document.querySelector('.ws-status bx-spinner')`;
       const q = (/** @type {string} */ id) => `document.querySelector('[data-testid="${id}"]')`;
@@ -150,7 +151,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${spinner}`, 5000);
           assert.equal(await evaluate(`!!${skeleton}`), false, 'no skeleton on a refresh');
           assert.ok(await evaluate(`!!${q('wg-timeline')}`), 'the view keeps its data');
-          const busy = await evaluate(AXE);
+          // The header line with its spinner (the Timeline's own axe pass is test/workshop-timeline.browser.mjs).
+          const busy = await evaluate(axeRun('header.dash-head'));
           assert.deepEqual(busy, NO_FINDINGS, `axe with the spinner: ${JSON.stringify(busy)}`);
           open();
           await until(`!${spinner}`, 10000);

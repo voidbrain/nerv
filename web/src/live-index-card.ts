@@ -1,6 +1,7 @@
 import {
   BxCombobox,
   BxDraftBar,
+  BxSkeleton,
   BxSortableList,
   type ChartTone,
   type SortableItem,
@@ -124,6 +125,7 @@ function readSideHidden(): boolean {
     RunwayPanel,
     SummaryPanel,
     BxDraftBar,
+    BxSkeleton,
     LiveIndexSearch,
     LiveIndexSearchOutside,
     BxSortableList,
@@ -220,7 +222,9 @@ function readSideHidden(): boolean {
         <div role="status" aria-live="polite" data-testid="wg-status">
           @switch (graphView()?.state) {
             @case (undefined) {
-              <p class="meta">{{ graphProblem() || t().wgLoading }}</p>
+              @if (graphProblem()) {
+                <p class="meta">{{ graphProblem() }}</p>
+              }
             }
             @case ('offline') {
               <p class="warn">{{ t().liOffline }}</p>
@@ -249,6 +253,10 @@ function readSideHidden(): boolean {
             }
           }
         </div>
+        @if (!graphView() && !graphProblem()) {
+          <!-- F-196-T03: the first load draws the view's shape; its label is the one polite status line. -->
+          <bx-skeleton class="li-skeleton" [label]="t().wgLoading" shape="card" [count]="3" />
+        }
         @if (shownGraph(); as gr) {
           @if (gr.unknown.length) {
             <p class="warn" data-testid="wg-unknown">
@@ -1198,11 +1206,14 @@ export class LiveIndexCard implements OnInit {
     effect(() => {
       const age = this.age();
       const screen = this.ready()?.screen ?? null;
-      const busy = this.reading() || this.graphReading();
+      const busy = this.reading() || this.graphReading() || this.refreshing();
+      const shown = !!this.graphView();
       if (!this.page()) return;
       this.status.age.set(age);
       this.status.screen.set(screen);
       this.status.busy.set(busy);
+      // F-196-T03: the spinner beside the snapshot time is for a refresh; the first load has its skeleton.
+      this.status.refreshing.set(busy && shown);
     });
     void this.read();
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
@@ -1217,6 +1228,10 @@ export class LiveIndexCard implements OnInit {
   ngOnInit(): void {
     if (!this.page()) return;
     this.switchTab('graph');
+    // F-196-T03: the Summary's reads start with the page too, so every tab shows its data at once.
+    if (!this.healthView()) void this.readHealth();
+    if (!this.gapsView()) void this.readGaps();
+    if (!this.mergedView()) void this.readMerged();
     this.status.refresh = () => void this.refresh();
   }
 
@@ -1356,30 +1371,32 @@ export class LiveIndexCard implements OnInit {
     void this.readGraph();
   }
 
-  /** Refresh reads the current tab; the periodic read (force false) never discards unsaved moves or a waiting card. */
+  /** F-196-T03: a refresh running, for the header's spinner. */
+  private readonly refreshing = signal(false);
+
+  /**
+   * Refresh reads every tab's data (F-196-T03); the periodic read (force false) never discards unsaved moves or a
+   * waiting card, so the order is read on its tab, or when it shows the last good copy (F-196-T02).
+   */
   protected async refresh(force = true): Promise<void> {
     await this.read();
     if (!this.page()) return;
-    const graphTab = this.tab() === 'graph' || this.tab() === 'todo';
-    if (graphTab) await this.readGraph();
-    if (graphTab) await this.readAreas();
-    if (this.tab() === 'summary')
-      await Promise.all([this.readHealth(), this.readGaps(), this.readMerged(), this.readGraph(), this.readRunway()]);
-    const settled =
-      this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
-    if (this.tab() === 'order' && (force || settled)) await this.readOrder();
-    // F-196-T02: a view another tab shows from the last good copy is read again too, so the line goes when it is back.
-    const summary = this.tab() === 'summary';
-    const again: [unknown, boolean, () => Promise<void>][] = [
-      [this.graphView(), graphTab || summary, () => this.readGraph()],
-      [this.areasView(), graphTab, () => this.readAreas()],
-      [this.runwayView(), summary, () => this.readRunway()],
-      [this.healthView(), summary, () => this.readHealth()],
-      [this.gapsView(), summary, () => this.readGaps()],
-      [this.mergedView(), summary, () => this.readMerged()],
-      [this.orderView(), this.tab() === 'order' || !(force || settled), () => this.readOrder()],
-    ];
-    await Promise.all(again.filter(([v, read]) => !read && staleOf(v)).map(([, , read]) => read()));
+    this.refreshing.set(true);
+    try {
+      await Promise.all([
+        this.readGraph(),
+        this.readAreas(),
+        this.readRunway(),
+        this.readHealth(),
+        this.readGaps(),
+        this.readMerged(),
+      ]);
+      const settled =
+        this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
+      if ((force || settled) && (this.tab() === 'order' || staleOf(this.orderView()))) await this.readOrder();
+    } finally {
+      this.refreshing.set(false);
+    }
   }
 
   protected async read(): Promise<void> {

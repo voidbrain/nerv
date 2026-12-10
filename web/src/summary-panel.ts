@@ -4,6 +4,7 @@ import {
   BxDonutChart,
   BxInput,
   BxSelect,
+  BxSkeleton,
   BxStackedBarChart,
   BxSunburstChart,
   type DonutChartSlice,
@@ -74,7 +75,7 @@ export const underDialog = (html: string): string =>
 
 @Component({
   selector: 'nerv-summary-panel',
-  imports: [BxDataTable, BxDialog, BxInput, BxSelect, BxDonutChart, BxStackedBarChart, BxSunburstChart],
+  imports: [BxDataTable, BxDialog, BxInput, BxSelect, BxSkeleton, BxDonutChart, BxStackedBarChart, BxSunburstChart],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
       @if (chain(); as c) {
@@ -112,7 +113,7 @@ export const underDialog = (html: string): string =>
       }
       @switch (view()?.state) {
         @case (undefined) {
-          <p class="meta">{{ t().wgLoading }}</p>
+          <bx-skeleton [label]="t().wgLoading" shape="row" [count]="3" />
         }
         @case ('not-set-up') {
           <p class="meta">{{ t().liNotSetUp }}</p>
@@ -300,7 +301,7 @@ export const underDialog = (html: string): string =>
               <h3>{{ t().liChartPrs }}</h3>
               @switch (merged()?.state) {
                 @case (undefined) {
-                  <p class="meta">{{ t().wgLoading }}</p>
+                  <bx-skeleton [label]="t().wgLoading" shape="card" [count]="1" />
                 }
                 @case ('not-set-up') {
                   <p class="meta">{{ t().liNotSetUp }}</p>
@@ -476,7 +477,7 @@ export const underDialog = (html: string): string =>
         <p class="meta">{{ t().smGapsNote }}</p>
         @switch (gaps()?.state) {
           @case (undefined) {
-            <p class="meta">{{ t().wgLoading }}</p>
+            <bx-skeleton [label]="t().wgLoading" shape="lines" [count]="3" />
           }
           @case ('not-set-up') {
             <p class="meta">{{ t().liNotSetUp }}</p>
