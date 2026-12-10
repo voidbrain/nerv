@@ -1358,3 +1358,17 @@ test('pilot interface stores, validates, updates and clears call name and second
   );
   assert.throws(() => updatePilot(renamed, 'scout', { id: 'other' } as unknown as { name: string }), /Invalid pilot/);
 });
+
+// B-274-T01: a pilot's Gauntlet pack is the owner's local choice for the model proposal: validated, kept on update,
+// removable, and never offered to another base (a peer on an older NERV would refuse the unknown key).
+test('B-274-T01: a pilot keeps its Gauntlet pack locally and never offers it', () => {
+  const base = { id: 'rina', name: 'Rina', domain: 'reminders', keywords: ['remind'], model: 'm' };
+  const [withPack] = validatePilots([{ ...base, pack: 'reminders' }]);
+  assert.equal(withPack!.pack, 'reminders');
+  assert.throws(() => validatePilots([{ ...base, pack: 'Not A Pack' }]), /pack/);
+  assert.equal(updatePilot([withPack!], 'rina', { pack: 'tool-use' })[0]!.pack, 'tool-use');
+  assert.equal('pack' in updatePilot([withPack!], 'rina', { pack: null })[0]!, false);
+  const [offer] = toPilotOffers([withPack!]);
+  assert.equal('pack' in offer!, false);
+  assert.equal(sanitizePilotOffers([{ ...offer, pack: 'reminders' }]), undefined, 'a pack is not a peer offer key');
+});
