@@ -1,0 +1,135 @@
+// F-185-T11: a queue takes no new step while the step's repository has more than 10 open PRs (a setting), resumes by
+// itself at 10 or fewer, and waits, saying why, when the count cannot be read. Invented repositories and steps only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { OPEN_PR_LIMIT, nextInQueue, prWait } from '../src/queues.ts';
+import { QueueStore, batchPrWait, queueBatchText } from '../src/queue-store.ts';
+import { countOpenPrs } from '../src/open-prs.ts';
+import { readConfig } from '../src/config.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+
+const node = (id: string, repo: string): WorkGraphNode =>
+  ({
+    id: `${repo}:${id}`,
+    repo,
+    kind: 'step',
+    state: 'available',
+    dependsOn: [],
+    category: 'code',
+    placement: 1,
+  }) as unknown as WorkGraphNode;
+
+test('F-185-T11: above the limit the queue waits and takes nothing; at the limit it resumes', () => {
+  assert.equal(OPEN_PR_LIMIT, 10);
+  const nodes = [node('A1', 'alpha'), node('B1', 'beta')];
+  const batches = new Map([[1, ['alpha:A1', 'beta:B1']]]);
+  const busy = nextInQueue(1, nodes, { batches, running: new Map(), openPrs: new Map([['alpha', { open: 11 }]]) });
+  assert.deepEqual(busy, {
+    step: null,
+    waiting: [],
+    done: false,
+    prWait: { repo: 'alpha', open: 11, limit: 10 },
+  });
+  const caught = nextInQueue(1, nodes, { batches, running: new Map(), openPrs: new Map([['alpha', { open: 10 }]]) });
+  assert.equal(caught.step, 'alpha:A1');
+  assert.equal(caught.prWait, undefined);
+  const lower = nextInQueue(1, nodes, {
+    batches,
+    running: new Map(),
+    openPrs: new Map([['alpha', { open: 4 }]]),
+    prLimit: 3,
+  });
+  assert.equal(lower.prWait?.limit, 3, 'the limit is a setting');
+});
+
+test('F-185-T11: a count that cannot be read makes the queue wait and say why', () => {
+  assert.deepEqual(prWait('alpha', { open: null, why: 'gh is not installed' }), {
+    repo: 'alpha',
+    open: null,
+    limit: 10,
+    why: 'gh is not installed',
+  });
+  const nodes = [node('A1', 'alpha')];
+  const next = nextInQueue(1, nodes, { batches: new Map([[1, ['alpha:A1']]]), running: new Map(), openPrs: new Map() });
+  assert.equal(next.step, null);
+  assert.equal(next.prWait?.open, null);
+});
+
+test('F-185-T11: nerv queue names the wait and the count, and resumes', () => {
+  const q = new QueueStore(new DatabaseSync(':memory:'));
+  const b = q.freeze(1, ['alpha:F-001-T01', 'beta:F-002-T01'], new Date('2030-01-07T09:00:00Z'));
+  const asked: string[] = [];
+  const count = (repo: string) => (asked.push(repo), { open: 12 });
+  const wait = batchPrWait(b, count, 10);
+  assert.deepEqual(asked, ['alpha'], 'the repository of the first open step');
+  assert.match(
+    queueBatchText(b, 1, wait),
+    /Waiting: merging catches up\. alpha has 12 open PRs \(limit 10\): the queue takes no new step and resumes at 10 or fewer\./,
+  );
+  assert.equal(batchPrWait(b, () => ({ open: 10 }), 10), null);
+  assert.match(
+    queueBatchText(b, 1, batchPrWait(b, () => ({ open: null, why: 'gh failed' }), 10)),
+    /Waiting: the open PRs of alpha cannot be counted \(gh failed\): the queue takes no new step until they can\./,
+  );
+  q.progress(1, 'alpha:F-001-T01', { state: 'done' });
+  q.progress(1, 'beta:F-002-T01', { state: 'done' });
+  assert.equal(batchPrWait(q.current(1), count, 10), null, 'a finished batch counts nothing');
+});
+
+test('F-185-T11: the GitHub CLI count of open PRs, and a plain reason when it fails', () => {
+  const calls: string[][] = [];
+  const ok = countOpenPrs('alpha', (args) => (calls.push(args), JSON.stringify([{ number: 1 }, { number: 2 }])));
+  assert.deepEqual(ok, { open: 2 });
+  assert.deepEqual(calls[0]!.slice(0, 5), ['pr', 'list', '--repo', 'voidbrain/alpha', '--state']);
+  const missing = countOpenPrs('alpha', () => {
+    throw Object.assign(new Error('spawn gh ENOENT'), { code: 'ENOENT' });
+  });
+  assert.deepEqual(missing, { open: null, why: 'the GitHub CLI (gh) is not installed' });
+  assert.equal(countOpenPrs('alpha', () => 'not json').open, null);
+  assert.equal(countOpenPrs('alpha', () => '{"number":1}').open, null);
+});
+
+test('F-185-T11: the open PR limit is a checked setting', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pr-limit-'));
+  const base = { port: 4317, language: 'en', timeZone: 'Europe/Rome' };
+  try {
+    writeFileSync(join(home, 'config.json'), JSON.stringify(base));
+    assert.equal(readConfig(home).queueOpenPrLimit, undefined);
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ ...base, queueOpenPrLimit: 20 }));
+    assert.equal(readConfig(home).queueOpenPrLimit, 20);
+    for (const bad of [0, 1001, 2.5, '10', null]) {
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ ...base, queueOpenPrLimit: bad }));
+      assert.throws(() => readConfig(home), /The open PR limit is a whole number from 1 to 1000/);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-185-T11 across the join: nerv queue --json carries the wait when gh cannot count', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pr-limit-cli-'));
+  const cli = (...a: string[]) =>
+    new Promise<{ status: number; stdout: string; stderr: string }>((done) =>
+      execFile(
+        process.execPath,
+        ['src/cli.ts', ...a],
+        // An unreachable GitHub host: gh refuses at once, without the network.
+        { env: { ...process.env, NERV_HOME: home, NERV_PORT: '9', GH_HOST: 'nerv-test.invalid', GH_TOKEN: '' } },
+        (err, stdout, stderr) => done({ status: err ? Number(err.code ?? 1) : 0, stdout, stderr }),
+      ),
+    );
+  try {
+    assert.equal((await cli('queue', '3', 'freeze', 'alpha:F-001-T01')).status, 0);
+    const shown = JSON.parse((await cli('queue', '3', '--json')).stdout) as { prWait: { repo: string; open: null } };
+    assert.equal(shown.prWait.repo, 'alpha');
+    assert.equal(shown.prWait.open, null);
+    assert.match((await cli('queue', '3')).stdout, /Waiting: the open PRs of alpha cannot be counted/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
