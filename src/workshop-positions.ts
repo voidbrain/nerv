@@ -203,6 +203,19 @@ export function positionsAfterPin(positions: Positions, id: string, pin: boolean
 }
 
 /**
+ * B-284: the positions with the done steps taken out of Now (open pins keep their order), or null when no pin is done.
+ * Arrange offers it as a draft, so the Coordinator gets one reorder proposal; a pin's place in its area is kept.
+ */
+export function positionsWithoutDonePins(
+  positions: Positions,
+  nodes: readonly { id: string; state: string }[],
+): Positions | null {
+  const done = new Set(nodes.filter((n) => n.state === 'done').map((n) => n.id));
+  const now = positions.now.filter((r) => !done.has(r));
+  return now.length === positions.now.length ? null : { ...positions, now };
+}
+
+/**
  * F-164-T41: the views' numbers follow a positions draft at once, before the coordinator places it: the open Now pins
  * first, in their order; then each area's other steps take the places its steps hold in the order, in the draft's
  * order for that area (a local approximation of the coordinator's placement until the PR merges).
