@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-170",
+  "kind": "bug",
+  "title": "A tapped push notification is never recorded as opened, so every pushed item also reaches Telegram",
+  "priority": "P1",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-27"
+}

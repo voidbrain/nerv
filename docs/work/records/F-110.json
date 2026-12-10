@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-110",
+  "kind": "feature",
+  "title": "Owner settings in the dashboard for values that are fixed today",
+  "priority": "P3",
+  "opened": "2026-11-18",
+  "reviewed": "2026-11-19"
+}

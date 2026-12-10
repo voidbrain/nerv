@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-129",
+  "kind": "feature",
+  "title": "The sortie view shows model thinking time next to EVA activity",
+  "priority": "P3",
+  "opened": "2026-11-25",
+  "reviewed": "2026-11-25"
+}

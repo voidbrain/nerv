@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-210",
+  "kind": "bug",
+  "title": "Graph view lines run behind the cards between their ends, so they seem to join the wrong cards",
+  "priority": "P3",
+  "opened": "2026-12-04",
+  "reviewed": "2026-12-04"
+}

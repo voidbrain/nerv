@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-301-T01",
+  "parent": "B-301",
+  "title": "Start the version button's accessible name with its visible text",
+  "goal": "Start the version button's accessible name with its visible text",
+  "status": "implemented",
+  "acceptance": [
+    "test/axe-routes.browser.mjs passes on /dashboard/ with no label-content-name-mismatch; the aria-label starts with the visible text (test/dashboard.test.ts).",
+    "2026-12-10, implemented in #1415: the aria-label is the visible text, then the commit and how to copy it (web/public/dashboard/dashboard.js showBuild); test/axe-routes.browser.mjs and test/dashboard.test.ts pass"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1415,
+      "note": "fix"
+    }
+  ]
+}

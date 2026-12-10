@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-130-T02",
+  "parent": "B-130",
+  "title": "Agent check: an unused Misato's Apt keeps its normal look on the live dashboard",
+  "goal": "Owner live check: an unused Misato's Apt keeps its normal look on the live dashboard",
+  "status": "planned",
+  "acceptance": [
+    "After the update reaches the service, on the Mac run `nerv open dashboard` and select a finished sortie the MAGI granted without asking you (S-6AD9 or a new one): Misato's Apt looks like MAGI, Sync, Plug and EVA when unvisited (no dashed border, no \"· skipped\"), and the line from Sync goes straight to the plug.",
+    "2026-12-10, owner (\"all agents\"): this live check is the agent's (browser automation with screenshots, the CLI and logs on this Mac)."
+  ],
+  "dependsOn": [
+    "B-130-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Owner 2026-12-10: owner live check became agent work. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25,
+    "ownerHours": 0
+  },
+  "category": "evaluation",
+  "prs": []
+}
