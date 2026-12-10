@@ -1,13 +1,17 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { BxRiver, type RiverBatch, type RiverDay } from '@voidbrain/bricks/components';
-import { riverBlocks, riverDays, riverPlan, type RiverPlanBatch } from '../../src/batch-river.ts';
+import { BxRiver, workGraphAreaStyle, type RiverBatch, type RiverDay } from '@voidbrain/bricks/components';
+import { riverBlocks, riverDays, riverPlan, type KeptStep, type RiverPlanBatch } from '../../src/batch-river.ts';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { forecast, forecastSettings, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import { refLabel, type RepoName } from '../../src/workshop-cards.ts';
+import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
+import { areaOrder, refLabel, type RepoName } from '../../src/workshop-cards.ts';
 import { ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
+import { Session } from './session.ts';
+import { workingFull, workingShort } from './working-words.ts';
 
 /** How many days the future zone shows, from today (F-181-T05). */
 const DAYS = 7;
@@ -18,7 +22,9 @@ const DAYS = 7;
  * after it (src/batch-river.ts), each labelled with its forecast start; the future zone by day (F-181-T05): a date line
  * per day for a week, the future batches that start that day, its night with the hours the night queue still has free,
  * and the owner's session as a mark (proposed until kept); and the blocks open steps reach across the river. A batch click opens its steps beside the river; a step opens the task
- * panel. Past batches wait on the batch reports (F-185-T05).
+ * panel. Past batches wait on the batch reports (F-185-T05). F-181-T07: a queue's batch kept in NERV's queue state
+ * runs as it is, its done steps counted; each band's genes take their step's area colour, a waiting one hatched; in the
+ * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
  */
 @Component({
   selector: 'nerv-river',
@@ -47,13 +53,33 @@ const DAYS = 7;
           <p class="rv-panel-meta">{{ meta(b) }}</p>
           <ul class="rv-steps">
             @for (s of b.steps; track s.id) {
+              @let w = working().get(s.id);
+              @let active = s.id === activeStep().get(b.id);
               <li>
-                <button type="button" class="rv-step" data-testid="rv-step" (click)="stepOpen.emit(s.id)">
+                <button
+                  type="button"
+                  class="rv-step"
+                  data-testid="rv-step"
+                  [class.rv-step-active]="active"
+                  [attr.aria-current]="active ? 'step' : null"
+                  [attr.title]="w ? workingFull(w) : null"
+                  (click)="stepOpen.emit(s.id)"
+                >
                   <span class="rv-step-id">{{ refLabel(repos(), s.id) }}</span>
                   <span class="rv-step-title">{{ s.title }}</span>
                   <span class="rv-step-meta"
-                    >{{ s.hours === null ? '—' : s.hours + ' h' }}{{ s.next ? ' · ' + t().rvNext : '' }}{{ s.verify ? ' · ' + t().rvVerify : '' }}</span
+                    >{{ s.done ? t().rvStepDone : s.hours === null ? '—' : s.hours + ' h'
+                    }}{{ s.next && !active ? ' · ' + t().rvNext : '' }}{{ s.verify ? ' · ' + t().rvVerify : ''
+                    }}{{ s.waiting ? ' · ' + t().rvWaiting : '' }}</span
                   >
+                  @if (active || w) {
+                    <span class="rv-step-working">
+                      @if (active) {
+                        <span aria-hidden="true">▶</span> {{ t().rvActive }}
+                      }
+                      {{ active && w ? '·' : '' }} {{ w ? workingShort(w) : '' }}
+                    </span>
+                  }
                 </button>
               </li>
             }
@@ -156,6 +182,13 @@ const DAYS = 7;
     .rv-step-meta {
       color: var(--muted);
     }
+    .rv-step-active {
+      border-color: var(--accent);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .rv-step-working {
+      color: var(--accent);
+    }
   `,
 })
 export class RiverView {
@@ -163,6 +196,8 @@ export class RiverView {
   readonly nodes = input.required<readonly WorkGraphNode[]>();
   /** B-295: the projects' icons and names, so a step reads "🚦 Coordinator:B-020-T01". */
   readonly repos = input<readonly RepoName[]>([]);
+  /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
+  readonly jobs = input<readonly CodingJobSummary[]>([]);
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
@@ -170,7 +205,22 @@ export class RiverView {
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   private readonly store = inject(ForecastStore);
+  private readonly session = inject(Session);
   private readonly now = Date.now();
+  /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
+  private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
+
+  constructor() {
+    void this.session
+      .request('live-index/queue-batches')
+      .then((r) => {
+        const batches = (r as { batches?: { queue: number; steps: KeptStep[] }[] }).batches ?? [];
+        this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
+      })
+      .catch(() => {
+        /* not read: every queue's batch is frozen from the order, as before */
+      });
+  }
   protected readonly selected = signal<string | null>(null);
 
   private readonly settings = computed(() =>
@@ -183,8 +233,38 @@ export class RiverView {
     riverPlan(this.nodes(), {
       queues: this.settings().queues,
       starts: new Map(this.forecast().items.map((i) => [i.id, i.start])),
+      current: this.kept(),
     }),
   );
+  /** F-164-T05: what runs on each step, from evidence only. */
+  protected readonly working = computed(() => {
+    const now = new Date(this.now);
+    const out = new Map<string, WorkingMarker>();
+    for (const n of this.nodes()) {
+      const w = workingMarker(n, this.jobs(), now);
+      if (w) out.set(n.id, w);
+    }
+    return out;
+  });
+  /** F-181-T07: each running batch's step an agent's job or claim runs, else none. */
+  protected readonly activeStep = computed(() => {
+    const working = this.working();
+    return new Map(
+      this.plan()
+        .filter((b) => b.zone === 'running')
+        .flatMap((b) => {
+          const s = b.steps.find((x) => !x.done && (working.get(x.id)?.source ?? 'pr') !== 'pr');
+          return s ? [[b.id, s.id] as const] : [];
+        }),
+    );
+  });
+  protected workingShort(w: WorkingMarker): string {
+    return workingShort(w, this.t(), this.lang.lang());
+  }
+  protected workingFull(w: WorkingMarker): string {
+    return workingFull(w, this.t(), this.lang.lang());
+  }
+  private readonly areas = computed(() => areaOrder(this.nodes()));
 
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
   private when(t: number): string {
@@ -227,11 +307,11 @@ export class RiverView {
       label: b.start === null ? this.label(b) : `${this.label(b)} · ${this.t().rvFrom} ${this.when(b.start)}`,
       queue: this.queueNames()[b.queue - 1]!,
       zone: b.zone,
-      done: 0,
+      done: b.done,
       total: b.steps.length,
       hoursLeft: b.hoursLeft,
       status: b.status,
-      steps: b.steps.map((s) => ({ id: s.id })),
+      steps: b.steps.map((s) => ({ id: s.id, area: workGraphAreaStyle(s.area, this.areas()), waiting: s.waiting })),
       dependsOn: b.dependsOn,
       day: this.dayOf().get(b.id),
     })),
@@ -242,7 +322,8 @@ export class RiverView {
     const parts = [
       this.queueNames()[b.queue - 1]!,
       t.rvSteps.replace('{n}', String(b.steps.length)),
-      `${b.hoursLeft} h`,
+      t.rvDoneOf.replace('{n}', String(b.done)).replace('{total}', String(b.steps.length)),
+      `${b.hoursLeft} ${t.rvHoursLeft}`,
     ];
     if (b.start !== null) parts.push(`${t.rvFrom} ${this.when(b.start)}`);
     return parts.join(' · ');
@@ -301,6 +382,9 @@ export class RiverView {
       day: t.rvDay,
       week: t.rvWeek,
       genes: t.rvGenes,
+      status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvDone, blocked: t.rvBlocked },
+      done: t.rvDone,
+      hoursLeft: t.rvHoursLeft,
     };
   });
 }

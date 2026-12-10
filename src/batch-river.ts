@@ -17,6 +17,10 @@ export interface RiverPlanStep {
   next: boolean;
   /** B-294: merged or 0 h left: it waits for verification, not for an agent. */
   verify: boolean;
+  /** F-181-T07: closed or implemented (or done in NERV's queue state): it counts as done in its batch. */
+  done: boolean;
+  /** F-181-T07: it cannot start yet, its prerequisites not done: a hatched gene. */
+  waiting: boolean;
 }
 
 export interface RiverPlanBatch {
@@ -27,6 +31,9 @@ export interface RiverPlanBatch {
   zone: 'running' | 'queued' | 'future';
   status: 'running' | 'waiting';
   steps: RiverPlanStep[];
+  /** F-181-T07: how many of its steps are done. */
+  done: number;
+  /** B-294: the open steps' remaining estimates only. */
   hoursLeft: number;
   /** The earliest forecast start of its steps (ms), or null when the forecast has none. */
   start: number | null;
@@ -39,18 +46,48 @@ const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
 
 const hoursOf = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours;
 
+/** F-181-T07: a step of a queue's batch as NERV's queue state keeps it (src/queue-store.ts). */
+export interface KeptStep {
+  step: string;
+  state: string;
+}
+
 /**
  * `rounds` batches per queue at most: round 1 is each queue's batch now, round 2 the next refill, later rounds the
- * future. A later round takes the agent steps whose prerequisites are done or in an earlier round's batch.
+ * future. A later round takes the agent steps whose prerequisites are done or in an earlier round's batch. F-181-T07:
+ * a queue's batch kept in NERV's queue state (`current`) is its round 1 while it has an open step, done steps included.
  */
 export function riverPlan(
   nodes: readonly WorkGraphNode[],
-  { queues, rounds = 4, starts = new Map() }: { queues: number; rounds?: number; starts?: ReadonlyMap<string, number> },
+  {
+    queues,
+    rounds = 4,
+    starts = new Map(),
+    current = new Map(),
+  }: {
+    queues: number;
+    rounds?: number;
+    starts?: ReadonlyMap<string, number>;
+    current?: ReadonlyMap<number, readonly KeptStep[]>;
+  },
 ): RiverPlanBatch[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const taken = new Set<string>();
   const holder = new Map<string, string>();
   const plan: RiverPlanBatch[] = [];
+  const doneInStore = new Set<string>();
+  const isDone = (n: WorkGraphNode) => n.state === 'done' || awaitsVerification(n) || doneInStore.has(n.id);
+  const kept = new Map<number, string[]>();
+  for (let queue = 1; queue <= queues; queue++) {
+    const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
+    own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
+    if (own.some((s) => !isDone(byId.get(s.step)!)))
+      kept.set(
+        queue,
+        own.map((s) => s.step),
+      );
+  }
+  [...kept.values()].flat().forEach((id) => taken.add(id));
   for (let round = 1; round <= rounds; round++) {
     const finished = new Set(taken);
     const ready = (n: WorkGraphNode) =>
@@ -63,7 +100,7 @@ export function riverPlan(
     for (let queue = 1; queue <= queues; queue++) {
       const batch =
         round === 1
-          ? freezeBatch(nodes, { taken })
+          ? (kept.get(queue) ?? freezeBatch(nodes, { taken }))
           : nodes
               .filter((n) => !taken.has(n.id) && (agentCanStart(n) || ready(n)))
               .sort(byOrder)
@@ -79,7 +116,8 @@ export function riverPlan(
       batch.forEach((s) => holder.set(s, id));
       const next = round === 1 ? nextInQueue(queue, nodes, { batches: frozen, running: new Map() }).step : null;
       const own = batch.map((s) => byId.get(s)!);
-      const known = own.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);
+      const open = own.filter((n) => !isDone(n));
+      const known = open.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);
       plan.push({
         id,
         queue,
@@ -93,8 +131,11 @@ export function riverPlan(
           hours: hoursOf(n),
           next: n.id === next,
           verify: awaitsVerification(n),
+          done: isDone(n),
+          waiting: !isDone(n) && !agentCanStart(n),
         })),
-        hoursLeft: Math.round(own.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
+        done: own.length - open.length,
+        hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
         start: known.length ? Math.min(...known) : null,
         dependsOn: [],
       });

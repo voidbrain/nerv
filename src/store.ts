@@ -1,4 +1,4 @@
-import { QueueStore } from './queue-store.ts';
+import { QueueStore, type QueueBatch } from './queue-store.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -1094,6 +1094,11 @@ export class Store {
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {
     return this.queues().queuesRan();
+  }
+  /** F-181-T07: each queue's latest batch, for the batch river. */
+  queueBatches(): QueueBatch[] {
+    const q = this.queues();
+    return [...q.batches().keys()].map((n) => q.current(n)!);
   }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */

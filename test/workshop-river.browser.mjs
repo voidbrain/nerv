@@ -148,6 +148,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(await evaluate(zone('queued')), ['q1-b2']);
           assert.match(await evaluate(`${river}.querySelector('.bx-rv-now').textContent.trim()`), words.now);
           // F-181-T07: the kept batch counts its done step; its hours left are its open steps' estimates, said so.
+          await until(`/1\\/10/.test(${river}.querySelector('[data-batch-id="q1-b1"]').textContent)`, 5000);
           assert.match(await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`), words.kept);
           // Each batch says when it starts.
           assert.match(

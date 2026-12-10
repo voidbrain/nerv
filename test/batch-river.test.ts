@@ -166,7 +166,7 @@ test('B-294: the river shows a merged step as waiting for verification, never as
 test("F-181-T07: a queue's batch kept in NERV's store runs as it is, its closed and implemented steps counted done", () => {
   const nodes = [
     node('A', { placement: 0, state: 'done', status: 'closed' }),
-    node('B', { placement: 1, status: 'implemented', state: 'in-progress', remainingHours: 2 }),
+    node('B', { placement: 1, status: 'implemented', remainingHours: 2 }),
     node('C', { placement: 2, agentHours: 3 }),
     node('D', { placement: 3, agentHours: 1.5 }),
     node('E', { placement: 4 }),
@@ -205,7 +205,7 @@ test('F-181-T07: a kept batch with no open step left is replaced by the batch fr
 test('F-181-T07: a step that waits on a step of an earlier batch is marked waiting, a startable one is not', () => {
   const nodes = [
     node('A', { placement: 0 }),
-    node('B', { placement: 1, state: 'waiting', agentReady: false, dependsOn: ['alpha:A'] }),
+    node('B', { placement: 1, state: 'locked', agentReady: false, dependsOn: ['alpha:A'] }),
   ];
   const plan = riverPlan(nodes, { queues: 1 });
   assert.deepEqual(
