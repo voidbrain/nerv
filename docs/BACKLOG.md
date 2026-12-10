@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 17 | 2 | 57 | 20 |
+| **This week** | 18 | 2 | 57 | 20 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 98 | 130 |
+| **Open** | 99 | 130 |
 | **Require Human 🧑** | 28 | 33 |
 
 ### Require Human 🧑
@@ -57,7 +57,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 837.5 h agent + 28.25 h owner across 648 open steps of 98 features and 126 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 843 h agent + 28.25 h owner across 651 open steps of 99 features and 126 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -9103,6 +9103,46 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
+
+</details>
+
+---
+### <a id="f-201"></a>[✨ F-201](#top)
+
+**Backlog view: a real table, the standard step cards, all projects together**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🔴 Large | 5.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-201-T01 — Backlog view as a real table, % done visible without opening a row (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner feedback 2026-12-10 on the new Backlog view (F-200-T01, #1410), marked low priority by the owner: a record such as 'F-194 · The mono theme in NERV … · feature · Open · old-dashboard-migration · 0 of 1 steps · 3 h left · ends 10 Dec' should be a real table row with % complete visible outside the expandable section; the steps inside should use the standard step cards, as in the List view; and all projects should be shown together too. The owner asked whether priority conflicts with the projects' areas order, and whether a feature's steps can be in two areas: priority only orders records inside an area; 11 of 508 records have steps in two areas (live index, 2026-12-10). |
+| **Reproduce** | Open the Workshop's Backlog view, pick NERV: each record is a disclosure line; % done and the steps show only inside it, in their own rendering; there is no All projects choice. |
+| **Check** | F-201-T01: table rows with % done visible; F-201-T02: steps as the List view's bx-step-card rows; F-201-T03: All projects, ordered by area rank, Workshop order, then priority |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-201-t01"></a>F-201-T01 — Backlog view as a real table, % done visible without opening a row | — | 0 h | 2 h | Planned | backlog-integration | [PR #1418](https://github.com/voidbrain/nerv/pull/1418) recorded |
+| 🟡 Medium | <a id="f-201-t02"></a>F-201-T02 — Steps inside a Backlog row as the standard step cards of the List view | — | 0 h | 1.5 h | Planned | backlog-integration | [PR #1418](https://github.com/voidbrain/nerv/pull/1418) recorded |
+| 🟡 Medium | <a id="f-201-t03"></a>F-201-T03 — All projects together in the Backlog view | — | 0 h | 2 h | Planned | backlog-integration | [PR #1418](https://github.com/voidbrain/nerv/pull/1418) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 5.5 h | 0 of 3 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-201.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-201-T01: [PR #1418](https://github.com/voidbrain/nerv/pull/1418) recorded · F-201-T02: [PR #1418](https://github.com/voidbrain/nerv/pull/1418) recorded · F-201-T03: [PR #1418](https://github.com/voidbrain/nerv/pull/1418) recorded. — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
 
 </details>
 
