@@ -48,6 +48,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1473,
+      "note": "Queue B batch 6"
     }
   ],
   "areas": [

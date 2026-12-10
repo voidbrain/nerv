@@ -45,6 +45,10 @@
     {
       "pr": 1401,
       "note": "rescoped: Blocked group"
+    },
+    {
+      "pr": 1473,
+      "note": "Queue B batch 6"
     }
   ],
   "areas": [
