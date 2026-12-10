@@ -62,7 +62,16 @@ import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap
 import { stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { WorkshopStatus } from './workshop-status.ts';
-import { areaForecast, forecast, forecastSettings, isoDay, measuredSpeed, openPrWork } from '../../src/forecast.ts';
+import {
+  areaForecast,
+  forecast,
+  forecastSettings,
+  isoDay,
+  macroAreaForecast,
+  measuredSpeed,
+  openPrWork,
+  type AreaForecast,
+} from '../../src/forecast.ts';
 import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
@@ -1107,37 +1116,66 @@ export class SummaryPanel {
   protected readonly areaColumns = computed((): TableColumn[] => {
     const t = this.t();
     return [
-      { id: 'area', label: t.smArea },
-      { id: 'project', label: t.smProject },
-      { id: 'done', label: t.smAreaDone, align: 'end', hint: t.smAreaDoneHint },
-      { id: 'hours', label: t.smAreaHours, align: 'end' },
-      { id: 'end', label: t.smAreaEnd, hint: t.smAreaEndHint },
+      { id: 'macro', label: t.smMacro, sortable: true },
+      { id: 'project', label: t.smProject, sortable: true },
+      { id: 'area', label: t.smArea, sortable: true },
+      { id: 'done', label: t.smAreaDone, align: 'end', hint: t.smAreaDoneHint, sortable: true },
+      { id: 'percent', label: '%', align: 'end', sortable: true },
+      { id: 'hours', label: t.smAreaHours, align: 'end', sortable: true },
+      { id: 'end', label: t.smAreaEnd, hint: t.smAreaEndHint, sortable: true },
     ];
   });
+  /** F-198-T04: each macro-area's subtotal row, then its areas in the Workshop order. */
   protected readonly areaRows = computed((): TableRow[] => {
     const v = this.areaView();
     if (v?.state !== 'ready') return [];
     const t = this.t();
     const f = forecast(this.nodes(), this.settings(), this.speed(), this.now);
     const date = (at: number) => this.day(isoDay(at)).short;
-    return areaForecast(v.areas, f).map((a) => {
+    const macroOf = new Map<string, string>();
+    for (const n of this.nodes()) if (n.macroArea) macroOf.set(`${n.repo}:${n.area}`, n.macroArea);
+    const words = this.macroWords();
+    const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>) => {
       let end = '–';
       if (a.end !== null && a.endHigh !== null) {
         const range = date(a.end) === date(a.endHigh) ? date(a.end) : `${date(a.end)}–${date(a.endHigh)}`;
         end = `${a.atLeast ? t.wgAtLeast + ' ' : ''}${range}${a.owner ? ` · ${t.smAreaOwner}` : ''}`;
       }
       return {
-        id: a.ref,
-        cells: {
-          area: { kind: 'actions', actions: [{ id: 'open', label: a.title }] },
-          project: repoMark(this.repos(), a.repo).name,
-          // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
-          done: `${a.done + a.implemented} / ${a.total} · ${a.percent}%${a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : ''}`,
-          hours: `${Math.round(a.hoursLeft * 10) / 10} h`,
-          end,
-        },
+        // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
+        done: `${a.done + a.implemented} / ${a.total}${a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : ''}`,
+        percent: `${a.percent}%`,
+        hours: `${Math.round(a.hoursLeft * 10) / 10} h`,
+        end,
       };
+    };
+    return macroAreaForecast(areaForecast(v.areas, f), (ref) => macroOf.get(ref) ?? 'unmapped').flatMap((g) => {
+      const macro = words[g.macro as MacroAreaKey] ?? g.macro;
+      return [
+        { id: 'macro:' + g.macro, cells: { macro, project: '', area: t.smMacroAll, ...cells(g.total) } },
+        ...g.areas.map((a) => ({
+          id: a.ref,
+          cells: {
+            macro,
+            project: repoMark(this.repos(), a.repo).name,
+            area: { kind: 'actions' as const, actions: [{ id: 'open', label: a.title }] },
+            ...cells(a),
+          },
+        })),
+      ];
     });
+  });
+  /** The macro-areas in words (the charts' breakdown and the areas table). */
+  private readonly macroWords = computed((): Record<MacroAreaKey, string> => {
+    const t = this.t();
+    return {
+      'ui-bricks': t.liChartMacroUi,
+      'ops-security': t.liChartMacroOps,
+      'domain-hardware': t.liChartMacroDomain,
+      'index-planning': t.liChartMacroIndex,
+      'agents-models': t.liChartMacroAgents,
+      unmapped: t.liChartMacroUnmapped,
+    };
   });
   protected readonly chartMetric = signal<ChartMetric>('steps');
   protected readonly chartBreakdown = signal<ChartBreakdown>('status');
@@ -1200,14 +1238,7 @@ export class SummaryPanel {
     };
     const stateWords = stepStateWords(t);
     const catWord = stepCategoryWords(t);
-    const macroWord: Record<MacroAreaKey, string> = {
-      'ui-bricks': t.liChartMacroUi,
-      'ops-security': t.liChartMacroOps,
-      'domain-hardware': t.liChartMacroDomain,
-      'index-planning': t.liChartMacroIndex,
-      'agents-models': t.liChartMacroAgents,
-      unmapped: t.liChartMacroUnmapped,
-    };
+    const macroWord = this.macroWords();
     const labelOf = (key: string): string =>
       breakdown === 'status'
         ? stepStateWord(key, stateWords)

@@ -7,6 +7,7 @@
  */
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
+import { sessionAllowed } from './availability.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -25,6 +26,14 @@ export interface ForecastSettings {
   night?: { hours: number; model: string } | null;
   /** F-170-T03: the owner's own session days (YYYY-MM-DD) by step id: confirmed, never moved by the forecast. */
   confirmed?: Readonly<Record<string, string>>;
+  /** F-186-T02: days (YYYY-MM-DD) the owner marked off (true) or made available against the weekly pattern (false). */
+  off?: Readonly<Record<string, boolean>>;
+  /** F-186-T02: weekdays off every week, 0 Sunday to 6 Saturday. */
+  weeklyOff?: readonly number[];
+  /** F-186-T02: days marked a holiday (true) or a public holiday unmarked (false); shown, never off by themselves. */
+  holidays?: Readonly<Record<string, boolean>>;
+  /** F-186-T02: evenings the owner emptied by moving their session away: no session is proposed there again. */
+  emptied?: readonly string[];
 }
 
 /** F-170-T03: night runs start at 23:00 local time. */
@@ -201,8 +210,12 @@ function schedule(
       const missed = kept !== undefined && kept < isoDay(now) ? kept : undefined;
       const fixed = missed ? undefined : kept;
       let session = fixed ? sessionOn(fixed) : sessionAt(ready);
+      // F-186-T02: never on a day off or an evening the owner emptied (at most 6 weekdays are off, so one is free).
       if (!fixed)
-        while ((sessionUsed.get(session) ?? 0) > 0 && (sessionUsed.get(session) ?? 0) + minutes > SESSION_MINUTES)
+        while (
+          !sessionAllowed(settings, isoDay(session)) ||
+          ((sessionUsed.get(session) ?? 0) > 0 && (sessionUsed.get(session) ?? 0) + minutes > SESSION_MINUTES)
+        )
           session += DAY;
       sessionUsed.set(session, (sessionUsed.get(session) ?? 0) + minutes);
       out.set(n.id, {
@@ -248,7 +261,8 @@ export function forecast(
   now: number,
 ): Forecast {
   const placed = nodes
-    .filter((n) => n.kind === 'step' && n.state !== 'done')
+    // F-170-T23: an implemented step has no work left (work_graph's rule, F-166-T34), so it is not scheduled.
+    .filter((n) => n.kind === 'step' && n.state !== 'done' && n.status !== 'implemented')
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
   // B-282: a blocker placed after what waits on it takes that step's place (its own blockers before it), so no step is
   // scheduled before its blocker; the rest keeps the committed order.
@@ -312,14 +326,17 @@ export function forecast(
   };
 }
 
-/** F-164-T37: the forecast day (YYYY-MM-DD) each open step can start, from the same forecast as the Timeline. */
-export function startDays(
+/**
+ * F-164-T37, F-170-T23: when each open step can start, from the same forecast as the Timeline: its queue, the steps
+ * ahead of it in the order and its prerequisites, not its prerequisites alone.
+ */
+export function startTimes(
   nodes: readonly WorkGraphNode[],
   settings: ForecastSettings,
   speed: Speed,
   now: number,
-): Map<string, string> {
-  return new Map(forecast(nodes, settings, speed, now).items.map((i) => [i.id, isoDay(i.start)]));
+): Map<string, number> {
+  return new Map(forecast(nodes, settings, speed, now).items.map((i) => [i.id, i.start]));
 }
 
 /** F-170-T17: the forecast's settings: one queue at the measured speed (or the stated assumption), then what is saved. */
@@ -406,6 +423,45 @@ export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaF
       endHigh: lastOne?.endHigh ?? null,
       atLeast: items.some((i) => i.atLeast),
       owner: lastOne?.lane === 'owner',
+    };
+  });
+}
+
+/** F-198-T04: a macro-area's areas in the Summary, with the subtotal row: counts and hours summed, the latest end. */
+export interface MacroAreaForecast {
+  macro: string;
+  areas: AreaForecast[];
+  total: Omit<AreaForecast, 'ref' | 'repo' | 'title'>;
+}
+
+/** F-198-T04: the areas grouped under their macro-area, macro-areas in the order of their first area. */
+export function macroAreaForecast(
+  areas: readonly AreaForecast[],
+  macroOf: (ref: string) => string,
+): MacroAreaForecast[] {
+  const groups = new Map<string, AreaForecast[]>();
+  for (const a of areas) groups.set(macroOf(a.ref), [...(groups.get(macroOf(a.ref)) ?? []), a]);
+  return [...groups].map(([macro, list]) => {
+    const sum = (f: (a: AreaForecast) => number) => list.reduce((n, a) => n + f(a), 0);
+    const total = sum((a) => a.total);
+    const done = sum((a) => a.done);
+    const implemented = sum((a) => a.implemented);
+    const ends = list.filter((a) => a.endHigh !== null);
+    const last = ends.reduce<AreaForecast | null>((m, a) => (m === null || a.endHigh! > m.endHigh! ? a : m), null);
+    return {
+      macro,
+      areas: list,
+      total: {
+        done,
+        implemented,
+        total,
+        percent: total ? Math.round(((done + implemented) / total) * 100) : 100,
+        hoursLeft: sum((a) => a.hoursLeft),
+        end: ends.length ? Math.max(...ends.map((a) => a.end!)) : null,
+        endHigh: last?.endHigh ?? null,
+        atLeast: list.some((a) => a.atLeast),
+        owner: last?.owner ?? false,
+      },
     };
   });
 }

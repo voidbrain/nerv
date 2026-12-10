@@ -4,12 +4,13 @@
   "parent": "F-186",
   "title": "NERV: days and evenings off stored and used by the forecast; an emptied evening stays empty",
   "goal": "NERV: days and evenings off stored and used by the forecast; an emptied evening stays empty",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Availability (days off, evenings off, holidays, the weekend rule the owner chose in F-186-T01) lives in NERV's SQLite with the kept sessions; the forecast places no owner session on an unavailable day; moving the only step out of an evening keeps it empty instead of refilling it; tests committed failing first",
     "The calendar shows days off and holidays through 🧱 Bricks' bx-calendar marks (bricks:F-034-T01) and small day squares in the month view; Italian and English; axe; phone width",
     "Not this step: weekday names and dates in the week view are F-170-T10 (via bricks:B-010); kept sessions in the service's store are F-170-T10 and F-170-T17",
-    "Builds the owner's choice in F-186-T01: (1) time off both ways: tap a day or evening on the calendar, and a weekly pattern; (2) holidays are not off by default: only the days the owner marks are off, but Italian public holidays are shown on the calendar; (3) weekends have sessions like weekdays; (4) a step moved out of tonight leaves tonight empty, filled only when the owner adds something back; Owner added in chat: \"(and let edit so i can mark days as holydays)\": the owner can mark any day as a holiday on the calendar, and unmark one"
+    "Builds the owner's choice in F-186-T01: (1) time off both ways: tap a day or evening on the calendar, and a weekly pattern; (2) holidays are not off by default: only the days the owner marks are off, but Italian public holidays are shown on the calendar; (3) weekends have sessions like weekdays; (4) a step moved out of tonight leaves tonight empty, filled only when the owner adds something back; Owner added in chat: \"(and let edit so i can mark days as holydays)\": the owner can mark any day as a holiday on the calendar, and unmark one",
+    "2026-12-10, implemented (Queue B batch 5): src/availability.ts and the forecast settings in NERV's SQLite (forecast-settings-store.ts, checked input) hold days off (a day marked off, or one made available against the weekly pattern), the weekly pattern of evenings off (at most six weekdays), holidays marked or unmarked, and the evenings the owner emptied. The forecast proposes no owner session on a day off or an emptied evening; a session the owner kept stays where they put it; weekends have sessions like weekdays; a public holiday is shown, never off by itself. Moving a session on the calendar, or the only step of an evening in Your turn, leaves that evening empty; adding a session to an evening frees it again. The Timeline's calendar: bx-calendar marks (Italian public holidays named, Easter Monday included) and its mark mode to toggle a day off or a holiday both ways; an \"Evenings off every week\" checkbox row. Tests: test/availability.test.ts and test/forecast-settings-store.test.ts (committed with the code, written first and run failing), test/timeline-days-off.browser.mjs (en and it, axe, 320 px). Evenings and days are one thing here, as every session is an evening."
   ],
   "dependsOn": [
     "F-186-T01",
@@ -30,15 +31,22 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
-    "agentHours": 2.5
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "baselineAgentHours": 2.5,
+    "actualAgentHours": 2,
+    "actualSource": "stated"
   },
   "category": "code",
   "prs": [
     {
       "pr": 1276
+    },
+    {
+      "pr": 1450,
+      "note": "Queue B batch 5"
     }
   ],
   "relates": [
