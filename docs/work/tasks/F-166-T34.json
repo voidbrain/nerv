@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "F-166-T34",
+  "parent": "F-166",
+  "title": "Areas read solution_areas' implemented count: the total includes it and % done counts it finished, as work_graph",
+  "goal": "Areas read solution_areas' implemented count: the total includes it and % done counts it finished, as work_graph",
+  "status": "implemented",
+  "acceptance": [
+    "F-166-T34: the Summary areas table and the Areas panel read solution_areas' implemented (🚦 Coordinator:B-021-T01): total is done + implemented + open, % done counts implemented as finished (work_graph's rule) and the steps to verify are said in words; an index without the field reads 0",
+    "2026-12-10, implemented (Queue B batch 3): readSolutionAreasAnswer reads implemented (0 from an older index); areaForecast's total is done + implemented + open and its % counts implemented as finished; the Summary areas cell reads \"3 / 5 · 60% · 1 to verify\" and the Areas panel line adds \"· N to verify\". Tests: test/workshop-areas.test.ts, test/forecast.test.ts (failing first), test/workshop-summary-areas.browser.mjs (IT/EN, axe). Live once 🚦 Coordinator#324 is fast-forwarded by the owner."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": []
+}

@@ -925,7 +925,8 @@ export class SummaryPanel {
         cells: {
           area: { kind: 'actions', actions: [{ id: 'open', label: a.title }] },
           project: repoMark(this.repos(), a.repo).name,
-          done: `${a.done} / ${a.total} · ${a.percent}%`,
+          // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
+          done: `${a.done + a.implemented} / ${a.total} · ${a.percent}%${a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : ''}`,
           hours: `${Math.round(a.hoursLeft * 10) / 10} h`,
           end,
         },
