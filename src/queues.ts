@@ -21,12 +21,34 @@ export interface QueueWait {
   queue: number | 'parked';
 }
 
+/** F-185-T11: a queue takes no new step while the step's repository has more than this many open PRs (a setting). */
+export const OPEN_PR_LIMIT = 10;
+
+/** A repository's open PR count, or why it cannot be read. */
+export type OpenPrCount = { open: number } | { open: null; why: string };
+
+/** F-185-T11: the queue waits for merging to catch up (`open` above `limit`), or for a count it cannot read. */
+export interface PrWait {
+  repo: string;
+  open: number | null;
+  limit: number;
+  why?: string;
+}
+
+/** The wait the count asks for, or null when the queue may take the step. */
+export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
+  if (count.open === null) return { repo, open: null, limit, why: count.why };
+  return count.open > limit ? { repo, open: count.open, limit } : null;
+}
+
 export interface NextInQueue {
   /** The step the queue starts next, or null. */
   step: string | null;
   waiting: QueueWait[];
   /** Every step of the batch is done: the next batch can be frozen. */
   done: boolean;
+  /** F-185-T11: the step's repository has too many open PRs, or their count cannot be read: the queue takes nothing. */
+  prWait?: PrWait;
 }
 
 /** B-294: a merged (Implemented) step, or one with 0 h left, waits for verification: it is never work to run. */
@@ -69,10 +91,15 @@ export function nextInQueue(
     batches,
     running,
     parked = new Set(),
+    openPrs,
+    prLimit = OPEN_PR_LIMIT,
   }: {
     batches: ReadonlyMap<number, readonly string[]>;
     running: ReadonlyMap<string, RunningJob>;
     parked?: ReadonlySet<string>;
+    /** F-185-T11: each repository's open PR count; a repository missing here has a count that cannot be read. */
+    openPrs?: ReadonlyMap<string, OpenPrCount>;
+    prLimit?: number;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -92,6 +119,8 @@ export function nextInQueue(
     }
     const busy = running.get(n.repo);
     if (busy && busy.step !== id && !(busy.docsOnly && n.category === 'docs')) continue;
+    const wait = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
+    if (wait) return { step: null, waiting, done: false, prWait: wait };
     return { step: id, waiting, done: false };
   }
   return { step: null, waiting, done: open.length === 0 };
