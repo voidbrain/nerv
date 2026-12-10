@@ -4,13 +4,14 @@
   "parent": "F-175",
   "title": "Boards saved in repositories; the agent edits them by validated operations",
   "goal": "Plan, brainstorm and read code on a board both edit",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-03 in chat (\"flow chart elements for planning, brainstorming ... etc? other? human and agent create, genui chat\", \"can also be used to visualize code?\", then \"ok\")",
     "Boards as JSON in the owning repository (docs/boards/<name>.json), schema-checked; open in the Workshop and in chat through bricks' board surface",
     "The agent edits only through operations (add box or note, connect, move, group, label), validated and attributed; the owner edits by pointer or keys; both see each other's changes",
     "Italian and English; axe clean; tests committed failing first",
-    "2026-12-06, not started (queue batch, carried to the next batch): its Bricks prerequisite is released (bricks 0.12.0: the board surface, boardSurfaceSchema, BOARD_OP_KINDS and applyBoardOps validate an agent's operations), so NERV needs the repository file format and check, the agent's operation tool with attribution, and the owner's edits saved back; it depends on F-004-T11's catalogue and answer route, so it follows it"
+    "2026-12-06, not started (queue batch, carried to the next batch): its Bricks prerequisite is released (bricks 0.12.0: the board surface, boardSurfaceSchema, BOARD_OP_KINDS and applyBoardOps validate an agent's operations), so NERV needs the repository file format and check, the agent's operation tool with attribution, and the owner's edits saved back; it depends on F-004-T11's catalogue and answer route, so it follows it",
+    "2026-12-10, closed as superseded (owner 2026-12-10 in chat: \"still feel like it should be separate, since Blueprints ... will use that too. standalone + page in nerv\", then \"Clay, capital, 🗿, public\"): boards and mocks move to the new project 🗿 Clay (voidbrain/Clay); this step's board is 🗿 Clay:F-002-T01; NERV hosts the Clay page in F-175-T04"
   ],
   "dependsOn": [
     "bricks:F-021-T07",
@@ -43,11 +44,12 @@
   "effort": {
     "size": "small",
     "estimate": "4 h agent",
-    "basis": "Rough 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 4,
+    "basis": "Rough 2026-12-03 at agent speed. Not a measurement. 2026-12-10: superseded by clay:F-002-T01; no actual: nothing was done here.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
     "baselineAgentHours": 4,
-    "estimateAgentHours": 4
+    "estimateAgentHours": 4,
+    "ownerHours": 0
   },
   "areas": [
     "workshop-and-planning"
@@ -56,6 +58,13 @@
     {
       "pr": 993,
       "note": "Plan"
+    }
+  ],
+  "relates": [
+    {
+      "step": "clay:F-002-T01",
+      "kind": "supersedes",
+      "why": "🗿 Clay owns boards and mocks from 2026-12-10 (owner); NERV only hosts the page (F-175-T04)"
     }
   ]
 }
