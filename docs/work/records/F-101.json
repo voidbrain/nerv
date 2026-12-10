@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-101",
+  "kind": "feature",
+  "title": "Share the FPV battery manager outside NERV",
+  "priority": "P3",
+  "opened": "2026-11-14",
+  "reviewed": "2026-11-26"
+}

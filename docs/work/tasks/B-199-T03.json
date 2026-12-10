@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-199-T03",
+  "parent": "B-199",
+  "title": "Owner: approve the codex job's Blue card",
+  "goal": "Owner 2026-12-10 (\"split it\"): an agent never approves its own card",
+  "status": "planned",
+  "acceptance": [
+    "The owner approves the Blue card B-199-T02 opened, in the dashboard or by Telegram"
+  ],
+  "dependsOn": [
+    "B-199-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-10: approving one card. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "ownerKind": "procedure",
+    "ownerHours": 0.25
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

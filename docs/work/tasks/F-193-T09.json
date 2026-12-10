@@ -27,10 +27,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0.5 h owner",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. 2026-12-10 (F-190-T01): an owner procedure, so owner hours.",
     "reviewed": "2026-12-09",
-    "agentHours": 0.5
+    "agentHours": 0,
+    "ownerKind": "procedure",
+    "ownerHours": 0.5
   },
   "category": "owner-check",
   "prs": [

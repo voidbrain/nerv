@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-222",
+  "kind": "bug",
+  "title": "The weekly CodeQL run fails: its Swift analysis is cancelled after 15 minutes",
+  "priority": "P3",
+  "opened": "2026-12-05",
+  "reviewed": "2026-12-05"
+}

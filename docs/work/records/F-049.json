@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-049",
+  "kind": "feature",
+  "title": "EVA instances: an EVA is a class, each job gets a fresh sandbox",
+  "priority": "P2",
+  "opened": "2026-11-05",
+  "reviewed": "2026-11-18"
+}

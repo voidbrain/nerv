@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-284",
+  "kind": "bug",
+  "title": "The Now lane keeps finished steps: Now (9) has one open step",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-212",
+  "kind": "bug",
+  "title": "The steps chart names projects by their repository IDs, not their names",
+  "priority": "P3",
+  "opened": "2026-12-04",
+  "reviewed": "2026-12-04"
+}

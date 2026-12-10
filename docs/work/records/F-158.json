@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-158",
+  "kind": "feature",
+  "title": "Live model routing graph in the dashboard: which pilot, role, route and model a sortie took, and why",
+  "priority": "P3",
+  "opened": "2026-11-27",
+  "reviewed": "2026-11-27"
+}
