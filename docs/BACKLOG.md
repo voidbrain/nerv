@@ -47,7 +47,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 877.5 h agent + 29.75 h owner across 673 open steps of 101 features and 137 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 878.5 h agent + 29.75 h owner across 674 open steps of 101 features and 137 other records. 176.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1394,7 +1394,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 128 h agent + 0.5 h owner | [B-203-T01](#b-203-t01), [F-170-T02](#f-170-t02), [F-185-T02](#f-185-t02), [F-185-T06](#f-185-t06), [F-185-T04](#f-185-t04), `project-harness:F-137-T02`, `coordinator:F-042-T01`, `bricks:F-017-T15`, `coordinator:F-032-T01`, `coordinator:F-032-T04`, `bricks:F-006-T17`, `bricks:F-006-T18`, `coordinator:F-035-T06`, `coordinator:F-035-T08`, `coordinator:F-035-T07`, `coordinator:F-033-T13`, `coordinator:F-033-T08`, `coordinator:F-033-T11`, `coordinator:F-033-T12`, `bricks:F-006-T09`, `bricks:F-018-T03`, `coordinator:F-033-T28`, `coordinator:F-033-T15`, `bricks:F-030-T01` | [B-210-T01](#b-210-t01), [F-174-T07](#f-174-t07) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 128 h agent + 0.5 h owner | [B-203-T01](#b-203-t01), [F-170-T02](#f-170-t02), [F-185-T02](#f-185-t02), [F-185-T06](#f-185-t06), [F-185-T04](#f-185-t04), `project-harness:F-137-T02`, `coordinator:F-042-T01`, `bricks:F-017-T15`, `coordinator:F-032-T01`, `coordinator:F-032-T04`, `bricks:F-006-T17`, `bricks:F-006-T18`, `coordinator:F-035-T06`, `coordinator:F-035-T08`, `coordinator:F-035-T07`, `coordinator:F-033-T13`, `coordinator:F-033-T08`, `coordinator:F-033-T11`, `coordinator:F-033-T12`, `bricks:F-006-T09`, `bricks:F-018-T03`, `coordinator:F-033-T28`, `coordinator:F-033-T15`, `bricks:F-030-T01` | [B-210-T01](#b-210-t01), [B-213-T02](#b-213-t02), [F-174-T07](#f-174-t07) | 🤖 | — | — |
 
 💻 **→** Next: F-164-T01 — Design: categories, areas, priority on the graph, in progress, views (Implemented; verification pending).
 
@@ -1439,7 +1439,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-164-t40"></a>F-164-T40 — A legend for the area colours on the cards | 1 h | 0 h | 1 h | Implemented; verification pending | [F-164-T28](#f-164-t28) | — | workshop-and-planning | 🤖 | — |
 | 🟡 Medium | <a id="f-164-t42"></a>F-164-T42 — Side panel sections fold, and say what they are | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | [F-164-T26](#f-164-t26) | — | workshop-and-planning | 🤖 | — |
 | 🟡 Medium | <a id="f-164-t43"></a>F-164-T43 — Edit an area from an Edit button and a dialog | 2 h | 0 h | 2 h | Implemented; verification pending | [F-164-T27](#f-164-t27) | [F-164-T45](#f-164-t45) | workshop-and-planning | 🤖 | — |
-| 🟡 Medium | <a id="f-164-t48"></a>F-164-T48 — The Workshop draws with the Bricks graph component | 3 h | 0 h | 3 h | Planned | — | [B-210-T01](#b-210-t01), [F-164-T13](#f-164-t13), [F-164-T38](#f-164-t38), [F-164-T44](#f-164-t44), [F-164-T45](#f-164-t45), [F-164-T51](#f-164-t51) | workshop-and-planning | 🤖 | [PR #1239](https://github.com/voidbrain/nerv/pull/1239); [PR #1255](https://github.com/voidbrain/nerv/pull/1255); [PR #1412](https://github.com/voidbrain/nerv/pull/1412) batch 3 |
+| 🟡 Medium | <a id="f-164-t48"></a>F-164-T48 — The Workshop draws with the Bricks graph component | 3 h | 0 h | 3 h | Planned | — | [B-210-T01](#b-210-t01), [B-213-T02](#b-213-t02), [F-164-T13](#f-164-t13), [F-164-T38](#f-164-t38), [F-164-T44](#f-164-t44), [F-164-T45](#f-164-t45), [F-164-T51](#f-164-t51) | workshop-and-planning | 🤖 | [PR #1239](https://github.com/voidbrain/nerv/pull/1239); [PR #1255](https://github.com/voidbrain/nerv/pull/1255); [PR #1412](https://github.com/voidbrain/nerv/pull/1412) batch 3 |
 | 🟡 Medium | <a id="f-164-t49"></a>F-164-T49 — Counters: total, filtered and selected steps with their hours | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | — | workshop-and-planning | 🤖 | [PR #1032](https://github.com/voidbrain/nerv/pull/1032) recorded |
 | 🟢 Small | <a id="f-164-t50"></a>F-164-T50 — The Workshop's side column (areas, order, runway) stays in view while the page scrolls | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | — | [F-164-T51](#f-164-t51) | workshop-and-planning | 🤖 | [PR #1035](https://github.com/voidbrain/nerv/pull/1035) recorded |
 | 🟡 Medium | <a id="f-164-t52"></a>F-164-T52 — Your to-do leaves the Workshop switch for its own tab; the switch is Graph · Tree | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | — | workshop-and-planning | 🤖 | [PR #1036](https://github.com/voidbrain/nerv/pull/1036) recorded |
@@ -4314,9 +4314,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-269-T01 — Missed kept sessions: mark them and move their open steps to the next free session (Planned).
+💻 **→** Next: B-269-T01 — Missed kept sessions: mark them and move their open steps to the next free session (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4328,7 +4328,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-269-t01"></a>B-269-T01 — Missed kept sessions: mark them and move their open steps to the next free session | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1276](https://github.com/voidbrain/nerv/pull/1276) |
+| 🟡 Medium | <a id="b-269-t01"></a>B-269-T01 — Missed kept sessions: mark them and move their open steps to the next free session | — | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1428](https://github.com/voidbrain/nerv/pull/1428) implemented (Queue B, 2026-12-10) |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -4338,7 +4338,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-269-T01: [PR #1276](https://github.com/voidbrain/nerv/pull/1276). — |
+| PR / evidence | Steps: B-269-T01: [PR #1276](https://github.com/voidbrain/nerv/pull/1276); [PR #1428](https://github.com/voidbrain/nerv/pull/1428) implemented (Queue B, 2026-12-10). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-08 |
@@ -7863,47 +7863,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-213"></a>[🐞 B-213](#top)
-
-**Area colours repeat: 44 areas share 7 colours, keyed by area ID across projects**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-213-T01 — Each area keeps one colour of its own, shown in the areas panel too (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-04 in chat: "card panel color is area. but then area should have the same color. how many areas rn and how many colors? duplications? (ok if no, evaluate larger to use like done in graphs)". Measured 2026-12-04: 44 areas in 9 projects (NERV 15, Grover 5, Coordinator 4, Hobo 4, OpenBando 4, Harness 3, Bricks 3, FPVBuddy 3, Gauntlet 3) and 7 colours (`AREA_TOKENS` in web/src/work-graph.ts), so each colour marks about six areas. The colour is keyed by the area ID alone, so `maintenance` (6 projects), `bricks-adoption` (3), `live-index-migration` and `grover-alerts` (2 each) share one colour across projects; it is assigned in the order areas first appear in the queue, so a reorder recolours areas; two of the seven are state colours (`--ok`, `--warn`) that the state dot also uses; the areas panel shows no colour. |
-| **Reproduce** | Workshop, Graph: cards of NERV's areas and other projects' areas share edge colours; the areas panel names areas without colours. |
-| **Check** | B-213-T01: no two areas of one project look alike; the panel shows each area's colour; the owner looks once after the update. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-213-t01"></a>B-213-T01 — Each area keeps one colour of its own, shown in the areas panel too | 1 h | 0 h | 1 h | Planned | workshop-and-planning | [PR #1026](https://github.com/voidbrain/nerv/pull/1026) area band in the panel recorded |
-| 🟢 Small | **Total** | 1 h | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-213.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-213-T01: [PR #1026](https://github.com/voidbrain/nerv/pull/1026) area band in the panel recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-04 |
-| Verification | Pending |
-| Reviewed | 2026-12-04 |
-
-</details>
-
----
-
 ### <a id="b-214"></a>[🐞 B-214](#top)
 
 **In the Eva theme every card's edge is the state colour, not the area colour**
@@ -8525,9 +8484,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-295-T01 — River panels show references with the project icon and name (Planned).
+💻 **→** Next: B-295-T01 — River panels show references with the project icon and name (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8539,7 +8498,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-295-t01"></a>B-295-T01 — River panels show references with the project icon and name | — | 0 h | 0.5 h | Planned | workshop-and-planning | [PR #1397](https://github.com/voidbrain/nerv/pull/1397) recorded |
+| 🟢 Small | <a id="b-295-t01"></a>B-295-T01 — River panels show references with the project icon and name | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1397](https://github.com/voidbrain/nerv/pull/1397) recorded; [PR #1429](https://github.com/voidbrain/nerv/pull/1429) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
 
 <details>
@@ -8549,7 +8508,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-295-T01: [PR #1397](https://github.com/voidbrain/nerv/pull/1397) recorded. — |
+| PR / evidence | Steps: B-295-T01: [PR #1397](https://github.com/voidbrain/nerv/pull/1397) recorded; [PR #1429](https://github.com/voidbrain/nerv/pull/1429) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-09 |
@@ -9092,6 +9051,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-210-T01: [PR #1412](https://github.com/voidbrain/nerv/pull/1412) batch 3. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+
+### <a id="b-213"></a>[🐞 B-213](#top)
+
+**Area colours repeat: 44 areas share 7 colours, keyed by area ID across projects**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | [F-164-T48](#f-164-t48) | — | 🤖 | — | — |
+
+💻 **→** Next: B-213-T01 — Each area keeps one colour of its own, shown in the areas panel too (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in chat: "card panel color is area. but then area should have the same color. how many areas rn and how many colors? duplications? (ok if no, evaluate larger to use like done in graphs)". Measured 2026-12-04: 44 areas in 9 projects (NERV 15, Grover 5, Coordinator 4, Hobo 4, OpenBando 4, Harness 3, Bricks 3, FPVBuddy 3, Gauntlet 3) and 7 colours (`AREA_TOKENS` in web/src/work-graph.ts), so each colour marks about six areas. The colour is keyed by the area ID alone, so `maintenance` (6 projects), `bricks-adoption` (3), `live-index-migration` and `grover-alerts` (2 each) share one colour across projects; it is assigned in the order areas first appear in the queue, so a reorder recolours areas; two of the seven are state colours (`--ok`, `--warn`) that the state dot also uses; the areas panel shows no colour. |
+| **Reproduce** | Workshop, Graph: cards of NERV's areas and other projects' areas share edge colours; the areas panel names areas without colours. |
+| **Check** | B-213-T01: no two areas of one project look alike; the panel shows each area's colour; the owner looks once after the update. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-213-t01"></a>B-213-T01 — Each area keeps one colour of its own, shown in the areas panel too | 1 h | 0 h | 1 h | Implemented; verification pending | — | [B-213-T02](#b-213-t02) | workshop-and-planning | [PR #1026](https://github.com/voidbrain/nerv/pull/1026) area band in the panel recorded; [PR #1425](https://github.com/voidbrain/nerv/pull/1425) implemented (Queue B, 2026-12-10) |
+| 🟢 Small | <a id="b-213-t02"></a>B-213-T02 — The area zone with the project icon and a pattern, from Bricks' card | — | 0 h | 1 h | Planned | [B-213-T01](#b-213-t01), [F-164-T48](#f-164-t48) | — | workshop-and-planning | [PR #1425](https://github.com/voidbrain/nerv/pull/1425) split from T01 |
+| 🟡 Medium | **Total** | 1 h (1 of 2 steps) | 0 h (0 of 2 steps recorded) | 2 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-213.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-213-T01: [PR #1026](https://github.com/voidbrain/nerv/pull/1026) area band in the panel recorded; [PR #1425](https://github.com/voidbrain/nerv/pull/1425) implemented (Queue B, 2026-12-10) · B-213-T02: [PR #1425](https://github.com/voidbrain/nerv/pull/1425) split from T01. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-04 |
