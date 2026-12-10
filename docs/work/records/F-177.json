@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-177",
+  "kind": "feature",
+  "title": "Docker for NERV and the live index: architecture review",
+  "priority": "P3",
+  "opened": "2026-12-04",
+  "reviewed": "2026-12-04"
+}

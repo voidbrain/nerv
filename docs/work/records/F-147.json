@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-147",
+  "kind": "feature",
+  "title": "Live index card: show the coordinator's live index through MCP",
+  "priority": "P3",
+  "opened": "2026-11-26",
+  "reviewed": "2026-12-02"
+}

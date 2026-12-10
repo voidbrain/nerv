@@ -93,4 +93,24 @@ describe("F-169-T13 the record's latest next action", () => {
     assert.ok(long?.text.endsWith('…'));
     assert.equal(nextActionOf('### F-001\n\nNo next action here.'), null);
   });
+
+  it('F-190-T01: reads a JSON-and-prose record: the first entry of its Notes, newest first', () => {
+    const prose = [
+      '# F-001',
+      '',
+      '## Issue',
+      '',
+      'Something is missing.',
+      '',
+      '## Notes',
+      '',
+      '2026-12-09: **F-001-T02** waits on `beta:F-010-T01`. Then the plan.',
+      '',
+      '2026-12-01: opened; first step F-001-T01.',
+      '',
+    ].join('\n');
+    assert.deepEqual(nextActionOf(prose), { day: '2026-12-09', text: 'F-001-T02 waits on beta:F-010-T01.' });
+    assert.equal(nextActionOf('# F-001\n\n## Issue\n\nNo notes.\n'), null);
+    assert.equal(nextActionOf('# F-001\n\n## Notes\n\n## Other\n'), null);
+  });
 });

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-129",
+  "kind": "bug",
+  "title": "Health → Run doctor logs a canned \"all ok\" line and never asks the service",
+  "priority": "P2",
+  "opened": "2026-11-24",
+  "reviewed": "2026-11-24"
+}
