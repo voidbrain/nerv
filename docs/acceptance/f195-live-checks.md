@@ -5,6 +5,8 @@ tests passing on `main`; what is left is a look at the live service, which only 
 owner step on its record. Open the pages on the Mac where NERV runs, after the update that carries the fix has reached
 the service (`nerv doctor` shows the revision).
 
+**Superseded 2026-12-10.** The owner decided that the `/full` workspace replaces the old dashboard for these looks ("replaced by the new /full workspace (dont lose, report in new /full or superseed"). None of the nine below is checked on the old dashboard any more: each is a line of 𖣂 NERV:F-130-T14, the owner's walk through `/full` after F-130-T13 retires the old dashboard, and the Sephirot routes (B-096, B-112) are also in F-130-T07's acceptance. The sections below stay as the record of what each look was.
+
 The old dashboard is the **Old dashboard** link on the `/full` page header, or `/dashboard/`.
 
 ## B-096
