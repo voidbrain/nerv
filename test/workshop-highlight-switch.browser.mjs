@@ -84,6 +84,33 @@ test('the highlight switch: chain, area or record, remembered', { timeout: 18000
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the area lit');
       await evaluate(`${card('alpha:F-001-T01')}.dispatchEvent(new MouseEvent('mouseleave'))`);
+      // B-298: leaving a card keeps its highlight for 150 ms; entering another card within it switches straight to it,
+      // with no frame where nothing is lit; over empty space the normal state returns after 150 ms.
+      const nodes = `[...document.querySelectorAll('.wg-node[data-node-id]')]`;
+      const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
+      await until(`!${nodes}.some((c) => c.classList.contains('lineage'))`, 5000);
+      assert.deepEqual(
+        await evaluate(`(async () => {
+          ${card('alpha:F-001-T01')}.dispatchEvent(new MouseEvent('mouseenter'));
+          await ${frames};
+          let gap = false;
+          const watch = new MutationObserver(() => {
+            if (!${nodes}.some((c) => c.classList.contains('lineage'))) gap = true;
+          });
+          watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+          ${card('alpha:F-001-T01')}.dispatchEvent(new MouseEvent('mouseleave'));
+          await ${frames};
+          const held = ${lit('alpha:F-002-T01')};
+          ${card('alpha:F-001-T02')}.dispatchEvent(new MouseEvent('mouseenter'));
+          await ${frames};
+          watch.disconnect();
+          return { held, gap, next: ${lit('alpha:F-001-T01')} };
+        })()`),
+        { held: true, gap: false, next: true },
+        'held after leaving, then straight to the next card',
+      );
+      await evaluate(`${card('alpha:F-001-T02')}.dispatchEvent(new MouseEvent('mouseleave'))`);
+      await until(`!${nodes}.some((c) => c.classList.contains('lineage'))`, 5000);
 
       // Record: keyboard focus lights the other steps of F-001, not F-002.
       await evaluate(`document.querySelector('[data-testid="wg-hl-record"] button').click()`);

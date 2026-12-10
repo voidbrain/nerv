@@ -293,3 +293,72 @@ describe('F-196-T01 the join across HTTP', () => {
     }
   });
 });
+
+describe('F-196-T04 a late probe or one failing route never blocks proposals while the index is up', () => {
+  const BROKEN = { state: 'failed', reason: 'work_graph raised an error', failed: true };
+
+  it('a probe sent while the index was down that answers after a good read does not mark it down again', async () => {
+    const clock = fakeClock(Date.parse('2026-12-10T18:00:00.000Z'));
+    const cache = new LiveIndexCache(new DatabaseSync(':memory:'));
+    let answerProbe: (a: unknown) => void = () => {};
+    const probe = { ...STATUS, read: () => new Promise((done) => (answerProbe = done)) };
+    const reads = new LastGoodReads(cache, { clock, probe });
+    await reads.read('graph', '{}', async () => READY);
+    await reads.read('graph', '{}', async () => DOWN);
+    assert.equal(reads.down()?.reason, DOWN.reason);
+    await clock.fire(); // the probe goes out while the index is down, and waits for its answer
+    await reads.read('graph', '{}', async () => READY); // meanwhile a read reaches the index
+    assert.equal(reads.down(), null);
+    answerProbe(DOWN); // the late probe answers with what it saw before
+    await new Promise((done) => setImmediate(done));
+    assert.equal(reads.down(), null, 'the late answer does not mark the index down again');
+    assert.deepEqual(clock.pending(), [], 'and schedules no probe');
+  });
+
+  it('one route failing on its own, with the index up, serves its copy and does not mark the index down', async () => {
+    const clock = fakeClock(Date.parse('2026-12-10T18:00:00.000Z'));
+    const cache = new LiveIndexCache(new DatabaseSync(':memory:'));
+    const reads = new LastGoodReads(cache, { clock, probe: { ...STATUS, read: async () => READY } });
+    await reads.read('graph', '{}', async () => READY);
+    const answer = await reads.read('graph', '{}', async () => BROKEN);
+    assert.equal(staleOf(answer)?.reason, BROKEN.reason, 'the route still shows its copy');
+    assert.equal(reads.down(), null, 'the index answered the probe: it is up');
+    assert.deepEqual(clock.pending(), []);
+    // With the probe failing too, the index is down.
+    const both = new LastGoodReads(cache, { clock, probe: { ...STATUS, read: async () => DOWN } });
+    await both.read('graph', '{}', async () => BROKEN);
+    assert.equal(both.down()?.reason, BROKEN.reason);
+    assert.deepEqual(clock.pending(), [30_000]);
+  });
+
+  it('across HTTP: a broken graph tool does not answer 409 to every proposal', async () => {
+    const store = new Store(':memory:');
+    let proposed = 0;
+    Object.assign(store, {
+      liveIndex: async () => READY,
+      liveIndexGraph: async () => BROKEN,
+      proposeNewRecord: async () => (proposed++, { ok: true, id: 'F-001', title: 'feat: Invented record' }),
+    });
+    const token = 't'.repeat(32);
+    const http = makeServer(store, token);
+    await new Promise<void>((done) => http.listen(0, '127.0.0.1', done));
+    const port = (http.address() as { port: number }).port;
+    const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    try {
+      await fetch(`http://127.0.0.1:${port}/api/live-index/graph`, { headers }).then((r) => r.json());
+      const r = await fetch(`http://127.0.0.1:${port}/api/live-index/records/propose`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ repo: 'alpha', title: 'Invented record' }),
+      });
+      assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+      assert.equal(proposed, 1);
+    } finally {
+      await new Promise((done) => {
+        http.close(done);
+        http.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+});
