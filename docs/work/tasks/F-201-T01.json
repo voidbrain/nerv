@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-201-T01",
+  "parent": "F-201",
+  "title": "Backlog view as a real table, % done visible without opening a row",
+  "goal": "Backlog view as a real table, % done visible without opening a row",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: the Backlog view renders a table (Bricks bx-data-table) with one row per record and the columns ID, title, kind, status, area, steps done/total, % done, hours left, ends; % done is visible without opening the row; Italian and English; axe; 320 px reflows to the text list",
+    "It covers F-200-T02 (the steps meter on the record's line): F-200-T02 closes with this step, as superseded"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

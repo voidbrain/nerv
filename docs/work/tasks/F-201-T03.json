@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-201-T03",
+  "parent": "F-201",
+  "title": "All projects together in the Backlog view",
+  "goal": "All projects together in the Backlog view",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: the project picker offers All projects; the table then lists every repository's records with a project column, ordered by area rank, then Workshop order, then priority; a record whose steps span two areas sits under its first-ranked area and names the other; a join test across the API and the page"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

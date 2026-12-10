@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-201-T02",
+  "parent": "F-201",
+  "title": "Steps inside a Backlog row as the standard step cards of the List view",
+  "goal": "Steps inside a Backlog row as the standard step cards of the List view",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: opening a record in the Backlog view shows its steps as bx-step-card size row, the same component and the same src/ item-model function the List view uses; axe in Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
