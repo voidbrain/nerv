@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   areaForecast,
+  macroAreaForecast,
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastBasis,
@@ -13,7 +14,7 @@ import {
   openPrWork,
   ownerSessions,
   SESSION_HOUR,
-  startDays,
+  startTimes,
 } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -194,11 +195,28 @@ test('F-164-T37: the forecast day each open step can start, weekends counted, fr
     node('B', { placement: 2, state: 'locked', agentHours: 2, dependsOn: ['alpha:A'] }),
     node('D', { state: 'done', placement: 0 }),
   ];
-  const days = startDays(nodes, { queues: 1, hoursPerDay: 4 }, flat, friday);
+  const starts = startTimes(nodes, { queues: 1, hoursPerDay: 4 }, flat, friday);
   // A takes the whole Friday (4 h at 4 h a day); B starts on Saturday: weekends are working days.
-  assert.equal(days.get('alpha:A'), '2030-01-11');
-  assert.equal(days.get('alpha:B'), '2030-01-12');
-  assert.equal(days.has('alpha:D'), false, 'a done step has no start');
+  assert.equal(isoDay(starts.get('alpha:A')!), '2030-01-11');
+  assert.equal(isoDay(starts.get('alpha:B')!), '2030-01-12');
+  assert.equal(starts.has('alpha:D'), false, 'a done step has no start');
+});
+
+test('F-170-T23: a step third in a one-queue order with two 4 h steps ahead starts 8 h ahead, not now', () => {
+  const nodes = [node('A', { placement: 1 }), node('B', { placement: 2 }), node('C', { placement: 3 })];
+  const starts = startTimes(nodes, { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.equal(starts.get('alpha:C'), now + 8 * HOUR, 'no prerequisites, yet two steps run before it on the queue');
+});
+
+test("F-170-T23: an implemented step has no work left (work_graph's rule), so it takes no queue time before the next", () => {
+  const nodes = [
+    node('A', { placement: 1, status: 'implemented' }),
+    node('B', { placement: 2, status: 'implemented' }),
+    node('C', { placement: 3 }),
+  ];
+  const starts = startTimes(nodes, { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.equal(starts.get('alpha:C'), now, 'the steps to verify ahead of it are finished work');
+  assert.equal(starts.has('alpha:A'), false, 'a step to verify gets no start');
 });
 
 test("F-170-T17: one list of the owner's steps, each with its session: proposed, or kept by the owner", () => {
@@ -330,6 +348,46 @@ test('F-166-T28: each area in the area order: steps done of all, hours left and 
     [1, 5, 8, 75],
     'F-166-T34: the total counts the implemented steps, and % done counts them finished as work_graph does',
   );
+});
+
+test('F-198-T04: areas grouped by macro-area, each macro-area with its subtotal; its end is the latest of its areas', () => {
+  const area = (ref: string, done: number, total: number, hoursLeft: number, end: number | null) => ({
+    ref,
+    repo: ref.slice(0, ref.indexOf(':')),
+    title: ref,
+    done,
+    implemented: 0,
+    total,
+    percent: Math.round((done / total) * 100),
+    hoursLeft,
+    end,
+    endHigh: end === null ? null : end + DAY,
+    atLeast: false,
+    owner: false,
+  });
+  const macro = new Map([
+    ['alpha:core', 'ui-bricks'],
+    ['alpha:docs', 'ops-security'],
+    ['beta:core', 'ui-bricks'],
+  ]);
+  const groups = macroAreaForecast(
+    [area('alpha:core', 1, 4, 6, now), area('alpha:docs', 2, 2, 0, null), area('beta:core', 1, 4, 2, now + DAY)],
+    (ref) => macro.get(ref) ?? 'unmapped',
+  );
+  assert.deepEqual(
+    groups.map((g) => [g.macro, g.areas.map((a) => a.ref)]),
+    [
+      ['ui-bricks', ['alpha:core', 'beta:core']],
+      ['ops-security', ['alpha:docs']],
+    ],
+    'macro-areas in the order of their first area; areas keep their order',
+  );
+  const ui = groups[0]!.total;
+  assert.deepEqual(
+    [ui.done, ui.total, ui.percent, ui.hoursLeft, ui.end, ui.endHigh],
+    [2, 8, 25, 8, now + DAY, now + 2 * DAY],
+  );
+  assert.equal(groups[1]!.total.end, null, 'nothing open: no end');
 });
 
 test('F-170-T19: the work not yet on main: open steps whose PR is still open, and their agent hours', () => {

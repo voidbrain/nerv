@@ -26,6 +26,8 @@ import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
 import { basisText, ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { calendarMarks } from '../../src/availability.ts';
+import { FastestOrderPanel } from './fastest-order-panel.ts';
 
 /**
  * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
@@ -35,7 +37,7 @@ import { Language } from './language.ts';
  */
 @Component({
   selector: 'nerv-timeline',
-  imports: [BxGantt, BxCalendar, BxDataTable],
+  imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel],
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar">
@@ -79,6 +81,7 @@ import { Language } from './language.ts';
           <bx-gantt [label]="t().tlLabel" [items]="items()" [markers]="markers()" [emptyText]="t().tlEmpty" [(zoom)]="zoom" />
         </div>
       </details>
+      <nerv-fastest-order [nodes]="allNodes()" [settings]="settings()" [speed]="speed()" [goal]="goal()" />
       <details class="tl-sec" data-testid="tl-sec-calendar" open>
       <summary class="tl-h">{{ t().tlCalendar }}</summary>
       <p class="tl-bar">
@@ -104,13 +107,25 @@ import { Language } from './language.ts';
           /></label>
         }
       </p>
+      <fieldset class="tl-week" data-testid="tl-weekly-off">
+        <legend>{{ t().tlWeeklyOff }}</legend>
+        @for (d of weekdays(); track d.day) {
+          <label
+            ><input type="checkbox" [checked]="d.off" (change)="toggleWeekday(d.day)" />
+            {{ d.name }}</label
+          >
+        }
+      </fieldset>
       <bx-calendar
         [label]="t().tlCalendarLabel"
         [anchorDate]="today"
         [(view)]="calView"
         [sessions]="calSessions()"
         [nightSlots]="calNights()"
+        [marks]="calMarks()"
+        [markLabels]="markLabels()"
         (sessionMove)="move($event)"
+        (dayToggle)="store.toggleDay($event.date, $event.kind)"
       />
       <p class="meta" data-testid="tl-cal-basis">{{ basisText() }}</p>
       </details>
@@ -220,6 +235,18 @@ import { Language } from './language.ts';
     }
     input[type='checkbox'] {
       width: auto;
+    }
+    .tl-week {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      margin: 0 0 8px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    .tl-week legend {
+      color: var(--muted);
     }
     .tl-h {
       font-size: 0.9rem;
@@ -444,10 +471,42 @@ export class TimelineView {
   }
 
   /** A session moved on the calendar: each of its steps is placed on that day (kept at once, not a what-if). */
+  /** A session moved on the calendar: its steps are kept on that day, and the evening it left stays empty (F-186-T02). */
   protected move(e: { id: string; date: string }): void {
     const from = e.id.replace(/^session-/, '');
     const session = this.shownForecast().sessions.find((s) => s.day === from);
-    if (session) this.confirm(session.items, e.date);
+    if (session) this.store.confirm(session.items, e.date, from);
+  }
+
+  /** F-186-T02: days off and holidays on the calendar, from a week before this month to six weeks on. */
+  protected readonly calMarks = computed(() => {
+    const first = new Date(this.today.slice(0, 8) + '01T00:00:00Z').getTime();
+    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    return calendarMarks(
+      this.store.saved(),
+      day(first - 7 * 86_400_000),
+      day(first + 42 * 86_400_000),
+      this.lang.lang() === 'it' ? 'it' : 'en',
+    );
+  });
+  protected readonly markLabels = computed(() => ({
+    off: this.t().tlOff,
+    holiday: this.t().tlHoliday,
+    mark: this.t().tlMark,
+  }));
+  /** F-186-T02: the weekly pattern, Monday first, each weekday with its name and whether its evening is off. */
+  protected readonly weekdays = computed(() => {
+    const off = this.store.saved().weeklyOff ?? [];
+    return [1, 2, 3, 4, 5, 6, 0].map((day) => ({
+      day,
+      name: this.t().tlWeekdays.split(',')[(day + 6) % 7]!,
+      off: off.includes(day),
+    }));
+  });
+  protected toggleWeekday(day: number): void {
+    const off = this.store.saved().weeklyOff ?? [];
+    const next = off.includes(day) ? off.filter((d) => d !== day) : [...off, day];
+    if (next.length <= 6) this.store.setWeeklyOff(next);
   }
 
   protected confirm(ids: readonly string[], day: string): void {
