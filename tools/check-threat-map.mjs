@@ -9,8 +9,13 @@ const NAMED_GAP_RE = /\bgap\b[^|]*\b[BF]-\d{3}\b/i;
 // B-163-T02: each record a gap names (`gap, \`F-123\``), checked to be open in docs/work/records.
 const GAP_RECORD_RE = /\bgap\b,?\s*`?([BF]-\d{3})\b/gi;
 
-/** A record is open when its source is active and its status cell does not say Closed. */
+/**
+ * A record is open when its source is active and its status cell does not say Closed. F-190-T01: a JSON-and-prose
+ * record (harness 12.4.0) has no status cell; its status is derived and closing moves it to the archive, so an active
+ * one is open.
+ */
 function openRecord(rootDir, id) {
+  if (existsSync(resolve(rootDir, 'docs/work/records', `${id}.json`))) return true;
   const file = resolve(rootDir, 'docs/work/records', `${id}.md`);
   if (!existsSync(file)) return false;
   const row = readFileSync(file, 'utf8')

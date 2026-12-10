@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "12.2.2",
+  "version": "12.9.1",
   "stacks": [
     "core",
     "angular"
@@ -72,7 +72,8 @@
     ".github/workflows/backlog-views.yml": "core/.github/workflows/backlog-views.yml",
     "tools/overlap.mjs": "core/tools/overlap.mjs",
     "tools/new.mjs": "core/tools/new.mjs",
-    "tools/dependency-audit.mjs": "core/tools/dependency-audit.mjs"
+    "tools/dependency-audit.mjs": "core/tools/dependency-audit.mjs",
+    "tools/axe-routes.mjs": "angular/tools/axe-routes.mjs"
   },
   "forked": {},
   "freshness": {
@@ -792,8 +793,8 @@
       "sha": "3d3c42e5aac5ba805825da76410c181273ba90b1"
     },
     "actions/setup-node": {
-      "release": "v7.1.0",
-      "sha": "949feb2413d6458794dcd2491c4babbbce0c15c1"
+      "release": "v7.2.0",
+      "sha": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
     },
     "actions/upload-artifact": {
       "release": "v7.0.2",

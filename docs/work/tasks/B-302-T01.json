@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-302-T01",
+  "parent": "B-302",
+  "title": "Blink the badge's tint, not its text",
+  "goal": "Blink the badge's tint, not its text",
+  "status": "implemented",
+  "acceptance": [
+    "The badge pulses its tint, never its text; test/axe-routes.browser.mjs passes on /dashboard/ with an active sortie, run three times.",
+    "2026-12-10, implemented in #1415: @keyframes blink pulses the badge background to transparent, the text keeps its colour (web/public/dashboard/index.html); test/axe-routes.browser.mjs passed three runs in a row"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1415,
+      "note": "fix"
+    }
+  ]
+}

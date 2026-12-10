@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-211",
+  "kind": "bug",
+  "title": "A dimmed card keeps its number, area place and area edge bright",
+  "priority": "P3",
+  "opened": "2026-12-04",
+  "reviewed": "2026-12-04"
+}

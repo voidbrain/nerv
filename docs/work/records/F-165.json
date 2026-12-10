@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-165",
+  "kind": "feature",
+  "title": "Services status: GitHub, cloud model providers, Tailscale and npm on the dashboard and in doctor",
+  "priority": "P3",
+  "opened": "2026-12-02",
+  "reviewed": "2026-12-02"
+}
