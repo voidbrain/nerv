@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 7 | 68 | 65 |
+| **This week** | 21 | 7 | 69 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 97 | 97 |
+| **Open** | 97 | 98 |
 | **Require Human 🧑** | 17 | 15 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 777 h agent + 30 h owner across 644 open steps of 97 features and 96 other records. 174.5 h of actual effort recorded on 153 steps. Generated from the task files.
+**Remaining effort:** 778 h agent + 30 h owner across 645 open steps of 97 features and 97 other records. 174.5 h of actual effort recorded on 153 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2760,6 +2760,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-311-T01: [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### <a id="b-313"></a>[🐞 B-313](#top)
+
+**Card menu: axe cannot decide an Italian menu item's contrast at 390 px on macOS**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-313-T01 — Find what the second Italian menu item overlaps at 390 px on macOS and fix the menu's layout (test failing first) (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-10 while landing #1433: test/workshop-card-menu.browser.mjs fails on main in Italian only, on a Mac (axe with the menu open at 390 px: the second menu item: background could not be determined because it partially overlaps other elements); English passes, and CI (Linux) passes both, so the Mac's fonts make the longer Italian labels overlap. From F-164-T99 (#1440). |
+| **Reproduce** | On a Mac, on origin/main: npm ci, npm run build, node --test test/workshop-card-menu.browser.mjs: the (it) case fails four runs out of four, the (en) case passes. |
+| **Check** | The card menu's items never overlap at 390 px in either language on macOS and on Linux; the browser test passes in both on a Mac; a test that fails without the fix first |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-313-t01"></a>B-313-T01 — Find what the second Italian menu item overlaps at 390 px on macOS and fix the menu's layout (test failing first) | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1469](https://github.com/voidbrain/nerv/pull/1469) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-313.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-313-T01: [PR #1469](https://github.com/voidbrain/nerv/pull/1469) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-10 |
