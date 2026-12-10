@@ -71,3 +71,34 @@ describe('F-164-T85 one colour per project', () => {
     assert.equal(tree?.children?.find((c) => c.label === 'alpha')?.tone, 'blue');
   });
 });
+
+describe('B-271 a fixed colour per project', () => {
+  // The solution's nine projects, as the index lists them.
+  const SOLUTION = [
+    'coordinator',
+    'nerv',
+    'gauntlet-protocol',
+    'project-harness',
+    'fpvbuddy',
+    'grover',
+    'openbando',
+    'hobo',
+    'bricks',
+  ];
+  const list = (ids: readonly string[]) => ids.map((id) => ({ id }));
+
+  it('gives a project the same token and chart tone whatever list it is in', () => {
+    const tokens = projectTokens(list(SOLUTION));
+    const tones = projectChartTones(list(SOLUTION));
+    for (const id of SOLUTION) {
+      assert.equal(projectTokens(list([id])).get(id), tokens.get(id), `${id} alone`);
+      assert.equal(projectTokens(list([...SOLUTION].reverse())).get(id), tokens.get(id), `${id} reversed`);
+      assert.equal(projectChartTones(list([id])).get(id), tones.get(id), `${id} tone alone`);
+    }
+  });
+
+  it("gives no two of the solution's projects the same token", () => {
+    const tokens = projectTokens(list(SOLUTION));
+    assert.equal(new Set(tokens.values()).size, SOLUTION.length, JSON.stringify([...tokens]));
+  });
+});
