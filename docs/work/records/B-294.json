@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-294",
+  "kind": "bug",
+  "title": "A queue's next step can be one already merged: the river shows coordinator:B-020-T01 (Implemented, 0 h) as next in Q1",
+  "priority": "P2",
+  "opened": "2026-12-09",
+  "reviewed": "2026-12-09"
+}

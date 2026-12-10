@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-193",
+  "kind": "bug",
+  "title": "A failed approved action shows only the Sync Ratio, not why it failed",
+  "priority": "P3",
+  "opened": "2026-12-02",
+  "reviewed": "2026-12-02"
+}

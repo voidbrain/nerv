@@ -33,7 +33,8 @@
     "reviewed": "2026-12-08",
     "agentHours": 0,
     "ownerHours": 0.25,
-    "baselineAgentHours": 0
+    "baselineAgentHours": 0,
+    "ownerKind": "procedure"
   },
   "areas": [
     "old-dashboard-migration"

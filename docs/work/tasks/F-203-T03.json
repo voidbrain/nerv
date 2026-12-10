@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-203-T03",
+  "parent": "F-203",
+  "title": "server.ts under 1,000 lines again, one route module per area, and a size ratchet",
+  "goal": "server.ts under 1,000 lines again, one route module per area, and a size ratchet",
+  "status": "planned",
+  "acceptance": [
+    "src/server.ts under 1,000 lines with route modules per area; the same tests, unchanged, pass before and after (tools/check-source-sizes.mjs is NERV's own tool, not a harness file)",
+    "check:source-sizes fails when a file grows past its recorded ceiling (today's size for files already over 600, 600 for the rest) (tools/check-source-sizes.mjs is NERV's own tool, not a harness file)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1426,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

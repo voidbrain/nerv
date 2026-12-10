@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-169",
+  "kind": "bug",
+  "title": "The `nerv` command is missing from PATH, or runs the development checkout instead of the installed copy the service runs",
+  "priority": "P1",
+  "opened": "2026-11-26",
+  "reviewed": "2026-11-26"
+}

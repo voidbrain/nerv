@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-234",
+  "kind": "bug",
+  "title": "Workshop filter menus: option names and descriptions overlap, names show the area ID",
+  "priority": "P2",
+  "opened": "2026-12-05",
+  "reviewed": "2026-12-05"
+}
