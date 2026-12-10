@@ -437,6 +437,7 @@ export const underDialog = (html: string): string =>
                                 <button
                                   type="button"
                                   class="open"
+                                  data-testid="li-summary-finding-accept"
                                   [attr.aria-pressed]="draftOf(f.key)?.decision === 'accepted'"
                                   (click)="choose(r.repo, v.kind, f, 'accepted')"
                                 >
@@ -445,6 +446,7 @@ export const underDialog = (html: string): string =>
                                 <button
                                   type="button"
                                   class="open"
+                                  data-testid="li-summary-finding-decline"
                                   [attr.aria-pressed]="draftOf(f.key)?.decision === 'declined'"
                                   (click)="choose(r.repo, v.kind, f, 'declined')"
                                 >

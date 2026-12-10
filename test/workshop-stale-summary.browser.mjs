@@ -125,14 +125,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const q = (/** @type {string} */ id) => `document.querySelector('[data-testid="${id}"]')`;
       const card = `document.querySelector('[data-testid="li-summary-project"][data-repo="alpha"]')`;
       const finding = `${card}.querySelector('[data-testid="li-summary-finding"][data-finding="A1"]')`;
-      const findingButton = (/** @type {string} */ label) =>
-        `[...${finding}.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
+      const findingAccept = `${finding}.querySelector('[data-testid="li-summary-finding-accept"]')`;
       const send = `${card}.querySelector('[data-testid="li-summary-send-decisions"]')`;
       const row = `${q('li-gap-table')}.querySelector('tbody tr:not(.panel-row)')`;
-      const gapButton = (/** @type {string} */ label) =>
-        `[...${row}.querySelectorAll('button.action')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
+      // The row's action labels, compared here: no label text goes into the page's code.
+      const gapActions = `[...(${row}?.querySelectorAll('button.action') ?? [])].map((b) => b.textContent.trim())`;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
+          /** Waits until the gap row's actions do (or do not) offer Accept. */
+          const acceptOffered = async (/** @type {boolean} */ offered) => {
+            for (let i = 0; i < 50; i++) {
+              if ((await evaluate(gapActions)).includes(words.accept) === offered) return;
+              await new Promise((done) => setTimeout(done, 200));
+            }
+            assert.fail(`Accept ${offered ? 'never offered' : 'still offered'}`);
+          };
           const login = await (
             await fetch(origin + '/api/session/codes', {
               method: 'POST',
@@ -143,12 +150,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q('li-tab-summary')}`, 30000);
           await evaluate(`${q('li-tab-summary')}.click()`);
           // A fresh index: Accept is offered, and an accepted finding can be sent.
-          await until(`!!${row} && !!${gapButton(words.accept)}`, 15000);
+          await until(`!!${row}`, 15000);
+          await acceptOffered(true);
           const choose = `[...document.querySelectorAll('[data-testid="li-summary-projects"] tbody tr')].find((r) => r.textContent.includes('Alpha'))?.querySelector('button')`;
           await until(`!!${choose}`, 10000);
           await evaluate(`${choose}.click()`);
           await until(`!!${finding}`, 10000);
-          await evaluate(`${findingButton(words.accept)}.click()`);
+          await evaluate(`${findingAccept}.click()`);
           await until(`!!${send}`, 5000);
           const sendDisabled = `(${send}.querySelector('button') ?? ${send}).disabled`;
           assert.equal(await evaluate(sendDisabled), false);
@@ -158,13 +166,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${q('ws-refresh')}.click()`);
           await until(`!!${q('li-stale')}`, 15000);
           // Gap review: Accept waits and says why; Decline stays on.
-          await until(`!${gapButton(words.accept)}`, 5000);
-          assert.ok(await evaluate(`!!${gapButton(words.decline)}`), 'Decline stays on');
+          await acceptOffered(false);
+          assert.ok((await evaluate(gapActions)).includes(words.decline), 'Decline stays on');
           assert.equal(await evaluate(`${q('li-gap-waits')}?.textContent.trim()`), words.waits);
           // The findings: the choice stays, Send waits and says why.
-          assert.equal(await evaluate(`${findingButton(words.accept)}.getAttribute('aria-pressed')`), 'true');
+          assert.equal(await evaluate(`${findingAccept}.getAttribute('aria-pressed')`), 'true');
           assert.equal(await evaluate(sendDisabled), true, 'Send waits');
-          assert.match(await evaluate(`${card}.textContent`), new RegExp(words.waits.replace(/[.()]/g, '\\$&')));
+          assert.ok((await evaluate(`${card}.textContent`)).includes(words.waits), 'Send says why');
           await evaluate(`(${send}.querySelector('button') ?? ${send}).click()`);
           assert.equal(proposed, 0, 'nothing proposed while stale');
           await evaluate(AXE_SOURCE);
@@ -175,7 +183,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           up = true;
           await evaluate(`${q('ws-refresh')}.click()`);
           await until(`!${q('li-stale')}`, 15000);
-          await until(`!!${gapButton(words.accept)}`, 5000);
+          await acceptOffered(true);
           await until(`${sendDisabled} === false`, 5000);
           assert.deepEqual(errors, [], 'no page errors');
         });
