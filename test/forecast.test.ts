@@ -330,3 +330,30 @@ test('F-166-T28: each area in the area order: steps done of all, hours left and 
     'F-166-T34: the total counts the implemented steps, and % done counts them finished as work_graph does',
   );
 });
+
+test('B-269: a kept session whose day passed with its step open is missed, and the step goes to the next free session', () => {
+  const nodes = [
+    node('O1', { placement: 1, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
+    node('O2', { placement: 2, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
+  ];
+  // Today is 2030-01-07: O1 was kept for two days ago and is still open; O2 is kept for this evening.
+  const confirmed = { 'alpha:O1': '2030-01-05', 'alpha:O2': '2030-01-07' };
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8, confirmed }, flat, now);
+  assert.deepEqual(f.sessions, [{ day: '2030-01-07', items: ['alpha:O1', 'alpha:O2'], minutes: 30, confirmed: false }]);
+  assert.deepEqual(
+    [...ownerSessions(f, confirmed)],
+    [
+      ['alpha:O1', { day: '2030-01-07', kept: false, missed: '2030-01-05' }],
+      ['alpha:O2', { day: '2030-01-07', kept: true }],
+    ],
+  );
+  // Kept again on a day still to come, it is no longer missed.
+  const again = { ...confirmed, 'alpha:O1': '2030-01-09' };
+  assert.deepEqual(
+    ownerSessions(forecast(nodes, { queues: 1, hoursPerDay: 8, confirmed: again }, flat, now), again).get('alpha:O1'),
+    {
+      day: '2030-01-09',
+      kept: true,
+    },
+  );
+});
