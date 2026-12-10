@@ -269,6 +269,7 @@
         "test/workshop-turn-cards.browser.mjs",
         "test/workshop-turn-lines.browser.mjs",
         "test/workshop-turn-sessions.browser.mjs",
+        "test/workshop-missed-session.browser.mjs",
         "test/workshop-turn.browser.mjs",
         "test/workshop-verify-now.browser.mjs",
         "test/workshop-verify.browser.mjs",

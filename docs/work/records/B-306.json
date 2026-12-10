@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-306",
+  "kind": "bug",
+  "title": "The push guard refuses every branch once an archive passes 1 MiB: it reads the file through git show with the default buffer",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
