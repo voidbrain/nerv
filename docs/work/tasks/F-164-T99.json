@@ -23,7 +23,8 @@
   "acceptance": [
     "Owner 2026-12-02 (Workshop v2 decision, the card) via F-164-T04: a context menu from a visible ⋯ button, right-click, long press on the phone, the Menu key and Shift+F10",
     "Uses the 🧱 Bricks menu popup (bricks:F-030-T01) in the Bricks release that ships it; items Select / Deselect, Prioritise this, Pin to Now / Unpin",
-    "Browser test committed failing first: each way opens the menu, keyboard focus moves into it and back, Escape closes it; en and it, axe clean, 390 px"
+    "Browser test committed failing first: each way opens the menu, keyboard focus moves into it and back, Escape closes it; en and it, axe clean, 390 px",
+    "2026-12-10 (Queue B batch 3): not started (agent context, at the end of the batch). Ready: 🧱 bx-menu is in Bricks 0.18.0, which NERV pins (^0.18.0), and bx-step-card already has a ⋯ button that emits menuRequest; NERV's Graph, Tree, Kanban and List cards are its own markup in web/src/work-graph.ts, so the menu goes on each of them."
   ],
   "dependsOn": [
     "F-164-T04",
