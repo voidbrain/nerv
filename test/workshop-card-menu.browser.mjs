@@ -161,7 +161,7 @@ for (const [language, words] of /** @type {const} */ ([
 
           // Shift+F10 on a Tree row.
           await evaluate(click('[data-testid="wg-view-tree"] button'));
-          const row = `document.querySelector('.wg-tree [data-node-id="alpha:F-001-T01"]')`;
+          const row = `document.querySelector('.wg-tree .wg-tree-card:not([data-state="done"])')`;
           await until(`!!${row}`, 10000);
           await evaluate(`${row}.focus()`);
           await evaluate(key(row, 'F10', true));
