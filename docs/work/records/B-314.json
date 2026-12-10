@@ -2,7 +2,7 @@
   "version": 1,
   "id": "B-314",
   "kind": "bug",
-  "title": "The Now row shows steps that start hours later",
+  "title": "The pin list is called Now but holds steps that start hours later",
   "priority": "P1",
   "opened": "2026-12-10",
   "reviewed": "2026-12-10"

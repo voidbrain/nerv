@@ -2,15 +2,15 @@
   "version": 1,
   "id": "B-314-T01",
   "parent": "B-314",
-  "title": "Now is only what is running or starts now: a Now step that waits is not drawn in the Now row",
-  "goal": "Now is only what is running or starts now: a Now step that waits is not drawn in the Now row",
+  "title": "Rename Now to Pinned (Fissati) everywhere; the Pinned row starts at its steps' real forecast start",
+  "goal": "Rename Now to Pinned (Fissati) everywhere; the Pinned row starts at its steps' real forecast start",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-11 in chat: \"now cant be in the future. now is now. doing now. otherwise is not now.\", then \"you dont put in a now bar / section a task that will start in 4 hours. that is faking\"",
-    "The Timeline's Now row holds only steps running now or whose forecast start is now (a free queue, nothing open before them); its bar starts now",
-    "A step pinned to Now that waits (on a prerequisite, or behind other steps in the queues) is drawn in its own area's row at its real forecast start, with what it waits on in its tooltip and screen-reader line; nothing is pulled into Now to fill it",
-    "With no step running or starting now, the Now row is not drawn",
-    "A failing test first in test/forecast.test.ts or the Timeline's view model (a pinned step behind a prerequisite is not in Now), and a Timeline browser test in en and it"
+    "Owner 2026-12-11 in chat: \"now cant be in the future. now is now. doing now. otherwise is not now.\", then \"you dont put in a now bar / section a task that will start in 4 hours. that is faking\"; told that Now is the pin list (F-164-T25, a name from Claude's option B the owner okayed as a whole, never chosen by name), the owner chose: \"rename. pinned, priority bucket, choose something\": Claude chose Pinned",
+    "Every user-facing Now that names the pin list reads Pinned in English and Fissati in Italian: the Workshop's lane, its empty line, the arrange dialog and its divider line, Pin to Now (Fissa in cima / Pin to the top), Remove done steps from Pinned, the Timeline's row, the task panel; the live-index field `now` in docs/solution-positions.json and the node's `pinned` stay as they are (data, not words)",
+    "Words that mean the current time stay (Running now, Starts now, Fastest order's Now column)",
+    "The Timeline's Pinned row starts at its first step's real forecast start; nothing is drawn earlier than it starts",
+    "Browser tests that assert the old words change deliberately, named in the PR; en and it; docs/STYLE-GUIDE.md and the Workshop guide use the new name"
   ],
   "dependsOn": [],
   "resources": [
