@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-134",
+  "kind": "bug",
+  "title": "Every Web Push to Apple fails with 403 BadJwtToken, and the failure is invisible",
+  "priority": "P2",
+  "opened": "2026-11-25",
+  "reviewed": "2026-11-25"
+}

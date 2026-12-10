@@ -63,9 +63,12 @@ const MAX_NEXT = 280;
 /**
  * The record's latest next action: the first entry of its "Next action / closure evidence" line, as one sentence
  * without Markdown, and its day when the entry starts with one; null when the record has no such line.
+ * F-190-T01: a JSON-and-prose record (harness 12.4.0) keeps it as the first line of its `## Notes`, newest first.
  */
 export function nextActionOf(markdown: string): { day: string | null; text: string } | null {
-  const line = /^\*\*Next action[^*\n]*:\*\*[ \t]*(.+)$/m.exec(markdown)?.[1];
+  const line =
+    /^\*\*Next action[^*\n]*:\*\*[ \t]*(.+)$/m.exec(markdown)?.[1] ??
+    /^## Notes[ \t]*\n(?:[ \t]*\n)*(?!#)([^\n]*\S[^\n]*)$/m.exec(markdown)?.[1];
   if (!line) return null;
   const plain = line
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')

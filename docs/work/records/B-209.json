@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-209",
+  "kind": "bug",
+  "title": "The Workshop's numbers ignore the coordinator's placement, so Arrange moves never change them",
+  "priority": "P3",
+  "opened": "2026-12-04",
+  "reviewed": "2026-12-04"
+}

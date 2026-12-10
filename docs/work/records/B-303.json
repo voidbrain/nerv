@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-303",
+  "kind": "bug",
+  "title": "The old dashboard's simulation banner sits outside every landmark",
+  "priority": "P3",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}

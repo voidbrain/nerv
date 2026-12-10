@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-113",
+  "kind": "feature",
+  "title": "Compact tool index with details on request",
+  "priority": "P3",
+  "opened": "2026-11-20",
+  "reviewed": "2026-11-26"
+}

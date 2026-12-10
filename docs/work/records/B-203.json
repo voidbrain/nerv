@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-203",
+  "kind": "bug",
+  "title": "Workshop tree: each row is a full card, so only 4 or 5 fit",
+  "priority": "P3",
+  "opened": "2026-12-03",
+  "reviewed": "2026-12-03"
+}

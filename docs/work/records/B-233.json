@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-233",
+  "kind": "bug",
+  "title": "Your turn rows cut the hours to \"0…\" and show the area's ID instead of its name",
+  "priority": "P2",
+  "opened": "2026-12-05",
+  "reviewed": "2026-12-05"
+}
