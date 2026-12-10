@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-314-T01",
+  "parent": "B-314",
+  "title": "Now starts now: a Now step's open prerequisites count as Now in the forecast, the Timeline's Now row and the Now lane",
+  "goal": "Now starts now: a Now step's open prerequisites count as Now in the forecast, the Timeline's Now row and the Now lane",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 in chat: \"now cant be in the future. now is now. doing now. otherwise is not now.\": with any Now step open, the Timeline's Now row starts now",
+    "A Now step's open prerequisites, outside Now, count as Now: the forecast schedules them first (B-282 already orders them first), the Timeline draws them in the Now row and the Now lane lists them, each marked as needed by the Now step it serves",
+    "Assumption, cheap to undo (recorded because the words read two ways): the prerequisites are pulled into Now; the other reading, dropping a waiting step out of Now, is not built",
+    "A failing test first in test/forecast.test.ts (a Now step behind a prerequisite outside Now starts the Now row at now), and a Timeline browser test in en and it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": []
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-314",
+  "kind": "bug",
+  "title": "The Now row starts in the future: Now steps wait behind prerequisites outside Now",
+  "priority": "P1",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
