@@ -140,6 +140,8 @@ export class LastGoodReads {
   private downState: { reason: string; since: string } | null = null;
   private probeHandle: unknown = undefined;
   private closed = false;
+  /** F-196-T04: how many answers reached the index; a probe answer older than the latest one is ignored. */
+  private ups = 0;
   constructor(cache: LiveIndexCache, options: { probe?: IndexProbe; clock?: RetryClock } = {}) {
     this.cache = cache;
     this.clock = options.clock ?? realClock;
@@ -163,7 +165,7 @@ export class LastGoodReads {
       this.keep(route, key, answer);
       return answer;
     }
-    this.fail(reason);
+    await this.fail(reason, answer);
     const copy = this.cache.get(route, key);
     if (!copy) return answer;
     const stale: IndexStale = { reason, readAt: copy.readAt, snapshot: copy.snapshot, commit: copy.commit };
@@ -185,11 +187,25 @@ export class LastGoodReads {
   private keep(route: string, key: string, answer: unknown): void {
     if ((answer as { state?: unknown }).state === 'ready')
       this.cache.put(route, key, answer, new Date(this.now()).toISOString());
+    this.ups++;
     this.downState = null;
     this.cancelProbe();
   }
 
-  private fail(reason: string): void {
+  /**
+   * F-196-T04: a route that fails on its own while the index answers the probe (a broken tool) serves its copy without
+   * marking the whole index down; an unreachable index (offline) or no probe marks it down at once.
+   */
+  private async fail(reason: string, answer: unknown): Promise<void> {
+    const probe = this.probe;
+    if (!this.downState && probe && (answer as { state?: unknown }).state !== 'offline') {
+      const sent = this.ups;
+      const probed = await probe
+        .read()
+        .catch((e: unknown) => failedRead(e instanceof Error ? e.message : 'read failed'));
+      if (failedReadReason(probed) === null) return this.keep(probe.route, probe.key, probed);
+      if (sent !== this.ups) return;
+    }
     this.downState = { reason, since: this.downState?.since ?? new Date(this.now()).toISOString() };
     if (this.probeHandle === undefined) this.schedule(FIRST_RETRY_MS);
   }
@@ -199,12 +215,14 @@ export class LastGoodReads {
     if (!probe || this.closed) return;
     this.probeHandle = this.clock.later(() => {
       this.probeHandle = undefined;
+      const sent = this.ups;
       void probe
         .read()
         .catch((e: unknown) => failedRead(e instanceof Error ? e.message : 'read failed'))
         .then((answer) => {
           const reason = failedReadReason(answer);
           if (reason === null) return this.keep(probe.route, probe.key, answer);
+          if (sent !== this.ups) return;
           this.downState = { reason, since: this.downState?.since ?? new Date(this.now()).toISOString() };
           this.schedule(Math.min(delay * 2, MAX_RETRY_MS));
         });

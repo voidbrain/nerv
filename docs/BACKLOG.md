@@ -2571,9 +2571,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-298-T01 — Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it (Planned).
+💻 **→** Next: B-298-T01 — Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -2585,7 +2585,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-298-t01"></a>B-298-T01 — Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1403](https://github.com/voidbrain/nerv/pull/1403) recorded |
+| 🟢 Small | <a id="b-298-t01"></a>B-298-T01 — Keep the highlight for 150 ms after leaving a card; entering another card switches straight to it | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1403](https://github.com/voidbrain/nerv/pull/1403) recorded; [PR #1433](https://github.com/voidbrain/nerv/pull/1433) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -2595,7 +2595,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-298-T01: [PR #1403](https://github.com/voidbrain/nerv/pull/1403) recorded. — |
+| PR / evidence | Steps: B-298-T01: [PR #1403](https://github.com/voidbrain/nerv/pull/1403) recorded; [PR #1433](https://github.com/voidbrain/nerv/pull/1433) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-09 |
@@ -4814,7 +4814,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 5.5 h | `bricks:F-039-T01` | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🔴 Large | 5.5 h | `bricks:F-039-T01` | — | 🤖 | — | — |
 
 💻 **→** Next: F-196-T01 — Serve the last good index answer, marked stale, when a read fails (Implemented; verification pending).
 
@@ -4831,7 +4831,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-196-t01"></a>F-196-T01 — Serve the last good index answer, marked stale, when a read fails | — | 0 h | 2 h | Implemented; verification pending | — | [F-196-T02](#f-196-t02), [F-196-T03](#f-196-t03) | backlog-integration | [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states |
 | 🟡 Medium | <a id="f-196-t02"></a>F-196-T02 — The page says it shows an older index; local changes stay on, PR actions wait for a fresh index | — | 0 h | 1.5 h | Implemented; verification pending | [F-196-T01](#f-196-t01) | — | backlog-integration | [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded; [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states |
 | 🟢 Small | <a id="f-196-t03"></a>F-196-T03 — Read Workshop, Summary and Timeline at the start; a skeleton on first load, a spinner on refresh | — | 0 h | 1 h | Implemented; verification pending | [F-196-T01](#f-196-t01), `bricks:F-039-T01` | — | backlog-integration | [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states |
-| 🟢 Small | <a id="f-196-t04"></a>F-196-T04 — A late probe or one failing route never blocks proposals while the index is up | — | 0 h | 1 h | Planned | — | — | backlog-integration | [PR #1419](https://github.com/voidbrain/nerv/pull/1419) recorded (review follow-up) |
+| 🟢 Small | <a id="f-196-t04"></a>F-196-T04 — A late probe or one failing route never blocks proposals while the index is up | — | 0 h | 1 h | Implemented; verification pending | — | — | backlog-integration | [PR #1419](https://github.com/voidbrain/nerv/pull/1419) recorded (review follow-up); [PR #1467](https://github.com/voidbrain/nerv/pull/1467) batch 2 |
 | 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 5.5 h | 0 of 4 completed | | | | |
 
 <details>
@@ -4841,7 +4841,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-196-T01: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states · F-196-T02: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded; [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states · F-196-T03: [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states · F-196-T04: [PR #1419](https://github.com/voidbrain/nerv/pull/1419) recorded (review follow-up). — |
+| PR / evidence | Steps: F-196-T01: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states · F-196-T02: [PR #1385](https://github.com/voidbrain/nerv/pull/1385) recorded; [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states · F-196-T03: [PR #1387](https://github.com/voidbrain/nerv/pull/1387) recorded; [PR #1419](https://github.com/voidbrain/nerv/pull/1419) loading states · F-196-T04: [PR #1419](https://github.com/voidbrain/nerv/pull/1419) recorded (review follow-up); [PR #1467](https://github.com/voidbrain/nerv/pull/1467) batch 2. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-09 |
