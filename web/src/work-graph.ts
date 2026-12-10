@@ -77,6 +77,7 @@ import {
   depStatus,
   projectTokens,
   type DepStatus,
+  refLabel,
   repoMark,
   slackOf,
   startsAfter,
@@ -525,7 +526,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         <!-- every step the filters leave: the 10-step window pages the list views only -->
         <nerv-timeline [nodes]="filtered()" [allNodes]="graph().nodes" [goal]="graph().goal" />
       } @else if (mode() === 'river') {
-        <nerv-river [nodes]="graph().nodes" (stepOpen)="openKeepingFocus($event)" />
+        <nerv-river [nodes]="graph().nodes" [repos]="graph().repos" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'backlog') {
         <nerv-backlog [graph]="graph()" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'tree') {
@@ -3760,10 +3761,7 @@ export class WorkGraphView {
   }
   /** A step named in the panel as its project's icon and name and its ID (🚦 Alpha:F-001-T01), never the slug. */
   protected refLabel(id: string): string {
-    const at = id.indexOf(':');
-    if (at < 0) return id;
-    const repo = repoMark(this.graph().repos, id.slice(0, at));
-    return `${repo.mark === repo.name ? '' : repo.mark + ' '}${repo.name}:${id.slice(at + 1)}`;
+    return refLabel(this.graph().repos, id);
   }
 
   protected readonly copiedId = signal<string | null>(null);
