@@ -31,7 +31,12 @@
     "agentHours": 2
   },
   "category": "research",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1421,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "multi-node"
   ]
