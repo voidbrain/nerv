@@ -801,6 +801,11 @@ export const underDialog = (html: string): string =>
       --bx-text-muted: var(--muted);
       --bx-accent: var(--accent);
       --bx-surface-sunken: var(--bg);
+      /* The action buttons on the theme's raised surface, text and border, never Bricks' light defaults. */
+      --bx-surface-raised: var(--panel2);
+      --bx-text: var(--text);
+      --bx-border: var(--border);
+      --bx-on-accent: var(--brand-fg);
       --bx-data-table-padding: 4px 8px;
     }
     .summary > p {
@@ -1005,9 +1010,19 @@ export const underDialog = (html: string): string =>
       color: var(--text);
       white-space: pre-wrap;
     }
-    /* The project column stays on one line; the other columns wrap. */
-    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:first-child {
+    /* The project and Fix-in columns and each action's label stay on one line; the actions wrap as whole
+       buttons; Missing is the row's title, Evidence its muted body. */
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:first-child,
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(4),
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(5) .action {
       white-space: nowrap;
+    }
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(2) {
+      font-weight: 600;
+      color: var(--text);
+    }
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(3) {
+      color: var(--muted);
     }
     .gap-panel {
       display: grid;
@@ -1667,7 +1682,6 @@ export class SummaryPanel {
           missingParts: gapRecordParts(missing, proj.id),
           evidenceParts: gapRecordParts(g.evidence, proj.id),
           recordRef,
-          url: this.nodes().find((n) => n.id === g.where)?.source.url ?? null,
           ownerName: named(g.owner),
         };
       });
@@ -1710,7 +1724,8 @@ export class SummaryPanel {
         cells: {
           project: `${g.projectEmoji ? g.projectEmoji + ' ' : ''}${g.projectName}`,
           missing: `${g.kind} · ${g.missing}`,
-          evidence: g.url ? { kind: 'link', label: g.evidence, href: g.url, external: true } : g.evidence,
+          // B-292-T02: the evidence is plain text; its record and step IDs are links in the row's panel.
+          evidence: g.evidence,
           fix: g.ownerName ?? '–',
           decision: g.pr
             ? { kind: 'link', label: this.prLabel(g.pr), href: g.pr, external: true }
