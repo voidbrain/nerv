@@ -426,6 +426,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 </button>
                 @if (turnSessions().get(n.id); as s) {
                   <span class="wg-turn-sess bx-cluster bx-gap-2" data-testid="wg-turn-session">
+                    @if (s.missed; as m) {
+                      <span class="wg-turn-missed" data-testid="wg-turn-missed"
+                        ><span aria-hidden="true">⚠</span> {{ t().wgTurnMissed }}
+                        <time aria-hidden="true" [attr.datetime]="m" [title]="day(m).full">{{ day(m).short }}</time
+                        ><span class="bx-sr-only">{{ day(m).full }}</span></span
+                      >
+                    }
                     <span>{{ s.kept ? t().wgTurnSession : t().wgTurnUnscheduled + ' · ' + t().wgTurnProposed }}</span>
                     <time
                       aria-hidden="true"
@@ -1535,6 +1542,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-turn-sess {
       font-size: 12px;
       color: var(--muted);
+    }
+    /* A kept session that passed with the step open: an icon and the word, not colour alone. */
+    .wg-turn-missed {
+      color: var(--warn);
+      font-weight: 600;
     }
     .wg-turn-cards .wg-list-row {
       flex: 1;
