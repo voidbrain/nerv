@@ -9,9 +9,12 @@
     "Owner 2026-12-10 in chat: \"in flow river there is no queue panel scroll so whole page scrolls (i think draggable planned, check if already)\": not planned before; F-181-T08 only notes that the river can be scrolled and zoomed",
     "Owner 2026-12-10, clarifying: \"in river, queue details panel has no internal scroll so to see bottom of queue whole page scrolls\". First and most important: the details panel (aside.rv-panel, web/src/river-view.ts) stays in view beside the river, as tall as the window below the header at most, and scrolls inside itself, its head (queue name, close) fixed at its top; reaching its bottom never scrolls the page; a browser test with a long batch committed failing first. Until F-181-T10's one group panel replaces it, the same rule binds that panel",
     "The river fills the window below the Workshop header and scrolls inside its own area, both ways; pressing on empty river space and dragging pans it (a click on a band still opens it; a move under 4 px is a click); the wheel and trackpad scroll it; arrow keys and Page Up/Down scroll it when it has focus; the header, tabs and side column stay still",
-    "Bricks first: bx-river gains the scroll area and the drag (a bricks step recorded and released first if it lacks them, then this step adopts it); browser tests committed failing first; axe; no horizontal page scroll at 390 px"
+    "Bricks first: bx-river gains the scroll area and the drag (a bricks step recorded and released first if it lacks them, then this step adopts it); browser tests committed failing first; axe; no horizontal page scroll at 390 px",
+    "2026-12-10: the scroll and drag to pan are Bricks parts (bx-river): bricks:F-041-T01 builds them and this step adopts its release (bricks-first)"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "bricks:F-041-T01"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -38,6 +41,10 @@
   "prs": [
     {
       "pr": 1406,
+      "note": "recorded"
+    },
+    {
+      "pr": 1408,
       "note": "recorded"
     }
   ],
