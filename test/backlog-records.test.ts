@@ -16,6 +16,7 @@ const step = (id: string, extra: Record<string, unknown> = {}) => ({
   title: `Invented ${id}`,
   state: 'available',
   areas: ['core'],
+  area: 'core',
   remainingHours: 2,
   ...extra,
 });
@@ -78,7 +79,7 @@ describe('F-200-T01 backlog rows', () => {
     nodes: [
       step('F-001-T02', { placement: 5 }),
       step('F-001-T01', { state: 'done', remainingHours: 0 }),
-      step('B-002-T01', { placement: 2, remainingHours: 1.5, areas: ['speed'] }),
+      step('B-002-T01', { placement: 2, remainingHours: 1.5, areas: ['speed'], area: 'speed' }),
       step('F-003-T01', { placement: 5 }),
       step('beta-F', { repo: 'beta', id: 'beta:F-009-T01', stepId: 'F-009-T01', parent: 'F-009' }),
     ],

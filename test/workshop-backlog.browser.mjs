@@ -23,6 +23,7 @@ const node = (repo, id, extra = {}) => ({
   title: `Invented ${id}`,
   state: 'available',
   areas: ['core'],
+  area: 'core',
   remainingHours: 2,
   dependsOn: [],
   ...extra,
@@ -56,7 +57,7 @@ for (const [language, says] of /** @type {const} */ ([
         nodes: [
           node('alpha', 'F-001-T02', { placement: 3 }),
           node('alpha', 'F-001-T01', { state: 'done', remainingHours: 0 }),
-          node('alpha', 'B-002-T01', { placement: 1, areas: ['speed'] }),
+          node('alpha', 'B-002-T01', { placement: 1, areas: ['speed'], area: 'speed' }),
           node('beta', 'F-009-T01', { placement: 2 }),
         ],
         edges: [],
