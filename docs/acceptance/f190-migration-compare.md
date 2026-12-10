@@ -19,6 +19,7 @@ How it was made:
   - 7 owner marks that now show ⏳ because their owner step waits for its turn;
   - 7 owner marks removed because main's own step for that check is the agent's or is closed (the cue text is kept in the record's notes);
   - 11 hour, effort or agent cells changed by a step this PR adds or moves.
+- After the comparison, main added B-305 (the 2026-12-10 audit, #1424). It is migrated the same way, and its row is unchanged: 🔴 Open, P2, 🟡 Medium, 2 h, 🤖, no owner mark.
 - Steps: 14 differ, all listed under "Steps".
 - **Unexplained differences: 0.**
 - **Lost owner cues: 0.** Before, 62 owner marks show. After, 55 of them still show, as the face or as ⏳ before it. The other 7 are the stale cues below, and their text is kept word for word. Every owner step keeps its card.
