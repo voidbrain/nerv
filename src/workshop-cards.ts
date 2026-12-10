@@ -131,37 +131,41 @@ export function depDay(
 export const AREA_TOKENS = ['--eva00', '--eva01', '--eva02', '--info', '--ok', '--warn', '--eva03'] as const;
 
 /** Chart tone names matching `@voidbrain/bricks` `ChartTone`, one per project colour token. */
-export type ProjectChartTone = 'orange' | 'blue' | 'violet' | 'danger' | 'info' | 'ok' | 'warn';
+export type ProjectChartTone = 'orange' | 'blue' | 'violet' | 'danger' | 'info' | 'ok' | 'warn' | 'green';
 
 /**
- * Each project's colour token, kept here for every per-project view (treemap, sunburst, merged PRs chart):
- * NERV keeps orange (`--orange`); the other projects take the remaining palette tokens in turn, in the order
- * the index lists them, so NERV never shares orange with another project.
+ * B-271: each project's fixed colour, the one table every per-project view reads (treemap, sunburst, merged PRs
+ * chart): a theme token and the Bricks chart tone that draws it. A project keeps its colour whatever list it is in,
+ * and no two of the solution's projects share one. Bricks has no chart tone for `--eva03` yet (bricks:F-042-T01), so
+ * Bricks' charts colour that project by its place until it does.
  */
-export const PROJECT_TOKENS: Readonly<Record<string, string>> = { nerv: '--orange' };
-
-const PROJECT_TOKEN_TONE: Readonly<Record<string, ProjectChartTone>> = {
-  '--orange': 'orange',
-  '--blue': 'blue',
-  '--eva01': 'violet',
-  '--danger': 'danger',
-  '--info': 'info',
-  '--ok': 'ok',
-  '--warn': 'warn',
+export const PROJECT_COLOURS: Readonly<Record<string, { token: string; tone?: ProjectChartTone }>> = {
+  nerv: { token: '--orange', tone: 'orange' },
+  coordinator: { token: '--blue', tone: 'blue' },
+  'project-harness': { token: '--eva01', tone: 'violet' },
+  'gauntlet-protocol': { token: '--danger', tone: 'danger' },
+  fpvbuddy: { token: '--info', tone: 'info' },
+  grover: { token: '--ok', tone: 'ok' },
+  openbando: { token: '--warn', tone: 'warn' },
+  hobo: { token: '--green', tone: 'green' },
+  bricks: { token: '--eva03' },
 };
 
-const PROJECT_PALETTE = ['--blue', '--eva01', '--danger', '--info', '--ok', '--warn', '--orange'] as const;
+/** The colour of a project the table does not know yet: muted, so it never looks like a listed project. */
+const UNLISTED_PROJECT_TOKEN = '--muted';
 
 export function projectTokens(repos: readonly { id: string }[]): Map<string, string> {
-  const reserved = new Set(Object.values(PROJECT_TOKENS));
-  const free = PROJECT_PALETTE.filter((t) => !reserved.has(t));
-  let next = 0;
-  return new Map(repos.map((r) => [r.id, PROJECT_TOKENS[r.id] ?? free[next++ % free.length]!]));
+  return new Map(repos.map((r) => [r.id, PROJECT_COLOURS[r.id]?.token ?? UNLISTED_PROJECT_TOKEN]));
 }
 
-/** The Bricks `ChartTone` for each project, derived from `projectTokens` so every chart uses the same colour. */
+/** The Bricks `ChartTone` for each project from the same table, so every chart uses the same colour. */
 export function projectChartTones(repos: readonly { id: string }[]): Map<string, ProjectChartTone> {
-  return new Map([...projectTokens(repos)].map(([id, token]) => [id, PROJECT_TOKEN_TONE[token] ?? 'blue']));
+  return new Map(
+    repos.flatMap((r) => {
+      const tone = PROJECT_COLOURS[r.id]?.tone;
+      return tone ? [[r.id, tone] as const] : [];
+    }),
+  );
 }
 
 /** F-164-T40: each area's token, in the order the areas first appear in the queue (`order`, node IDs). */
