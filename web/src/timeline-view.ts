@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import {
   BxCalendar,
   BxGantt,
@@ -20,7 +20,8 @@ import {
 } from '../../src/forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
-import { BxDataTable, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
 import { basisText, ForecastStore, plannedText } from './forecast-store.ts';
@@ -115,16 +116,28 @@ import { Language } from './language.ts';
       </details>
       <details class="tl-sec" data-testid="tl-sec-unscheduled" open>
       <summary class="tl-h">{{ t().tlUnscheduled }} ({{ unscheduled().length }})</summary>
-      <ul class="tl-list" data-testid="tl-unscheduled">
-        @for (u of unscheduled(); track u.id) {
-          <li>
-            <span>{{ u.id }} · {{ u.title }} · {{ u.minutes }} min · {{ t().tlProposed }} {{ dayText(u.day) }}</span>
+      @if (unscheduled().length) {
+        <bx-data-table
+          data-testid="tl-unscheduled"
+          [label]="t().tlUnscheduled"
+          [columns]="unscheduledColumns()"
+          [rows]="unscheduledRows()"
+          [rowPanel]="narrow() ? unscheduledPanel : null"
+          [(panelOpen)]="unscheduledOpen"
+          (cellAction)="unscheduledAction($event)"
+        />
+      } @else {
+        <p class="meta" data-testid="tl-unscheduled">{{ t().tlAllScheduled }}</p>
+      }
+      <ng-template #unscheduledPanel let-row>
+        @if (unscheduledById().get(row.id); as u) {
+          <p class="tl-bar">
+            <span>{{ t().tlPvaRepo }}: {{ u.project }}</span>
+            <span>{{ t().tlColHours }}: {{ u.hours }}</span>
             <button type="button" class="btn" (click)="confirm([u.id], u.day)">{{ t().tlKeep }}</button>
-          </li>
-        } @empty {
-          <li class="meta">{{ t().tlAllScheduled }}</li>
+          </p>
         }
-      </ul>
+      </ng-template>
       </details>
       <details class="tl-sec" data-testid="tl-sec-baseline" open>
         <summary class="tl-h">{{ t().tlPva }}</summary>
@@ -222,19 +235,6 @@ import { Language } from './language.ts';
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
-    .tl-list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-    }
-    .tl-list li {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      padding: 2px 0;
-      border-bottom: 1px solid var(--border);
-    }
     .btn {
       background: var(--panel2);
       color: var(--text);
@@ -268,6 +268,19 @@ export class TimelineView {
   readonly allNodes = input.required<readonly WorkGraphNode[]>();
   /** F-170-T04: the graph's goal, so a baseline and plan versus actual can group by it. */
   readonly goal = input<WorkGraphGoal | null>(null);
+  /** F-170-T21: the projects' icons and names, for Not scheduled's Project column. */
+  readonly repos = input<readonly RepoName[]>([]);
+  /** F-170-T21: a step's ID was pressed in Not scheduled: the Workshop opens its task panel. */
+  readonly stepOpen = output<string>();
+  /** F-170-T21: a phone keeps three columns of Not scheduled and folds the rest into the row's panel. */
+  protected readonly narrow = signal(typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches);
+  private readonly narrowWatch = (() => {
+    if (typeof matchMedia !== 'function') return;
+    const media = matchMedia('(max-width: 640px)');
+    const onChange = () => this.narrow.set(media.matches);
+    media.addEventListener('change', onChange);
+    inject(DestroyRef).onDestroy(() => media.removeEventListener('change', onChange));
+  })();
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly zoom = signal<GanttZoom>('month');
@@ -363,15 +376,63 @@ export class TimelineView {
   /** The owner's steps with no session the owner kept: the forecast only proposes one (F-170-T17: Your turn's list). */
   protected readonly unscheduled = computed(() => {
     const sessions = ownerSessions(this.shownForecast(), this.settings().confirmed);
+    const repoOf = new Map(this.allNodes().map((n) => [n.id, n.repo]));
     return this.shownForecast()
       .items.filter((i) => i.lane === 'owner' && !sessions.get(i.id)?.kept)
-      .map((i) => ({
-        id: i.id,
-        title: i.title,
-        day: sessions.get(i.id)?.day ?? isoDay(i.start),
-        minutes: Math.max(1, Math.round((i.end - i.start) / 60_000)),
-      }));
+      .map((i) => {
+        const r = this.repos().find((x) => x.id === repoOf.get(i.id));
+        const minutes = Math.max(1, Math.round((i.end - i.start) / 60_000));
+        return {
+          id: i.id,
+          title: i.title,
+          day: sessions.get(i.id)?.day ?? isoDay(i.start),
+          project: r?.emoji ? `${r.emoji} ${r.label}` : repoMark(this.repos(), repoOf.get(i.id) ?? '').name,
+          hours: `${Math.round((minutes / 60) * 100) / 100} h`,
+        };
+      });
   });
+
+  /**
+   * F-170-T21: Not scheduled as a table, one row per step: Project, Step (opens the task panel), Title, Hours, Proposed
+   * and Keep; on a phone Title (it opens the row's panel with the rest), Step and Proposed.
+   */
+  protected readonly unscheduledColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    const step = { id: 'step', label: t.tlPvaStep };
+    const title = { id: 'title', label: t.tlColTitle };
+    const proposed = { id: 'proposed', label: t.tlColProposed };
+    return this.narrow()
+      ? [title, step, proposed]
+      : [
+          { id: 'project', label: t.tlPvaRepo },
+          step,
+          title,
+          { id: 'hours', label: t.tlColHours, sortable: true, align: 'end' },
+          proposed,
+          { id: 'keep', label: t.tlColSession },
+        ];
+  });
+  protected readonly unscheduledRows = computed((): TableRow[] =>
+    this.unscheduled().map((u) => ({
+      id: u.id,
+      expandable: this.narrow(),
+      cells: {
+        project: u.project,
+        step: { kind: 'actions', actions: [{ id: 'open', label: u.id.slice(u.id.indexOf(':') + 1) }] },
+        title: u.title,
+        hours: u.hours,
+        proposed: this.dayText(u.day),
+        keep: { kind: 'actions', actions: [{ id: 'keep', label: this.t().tlKeep, tone: 'accent' }] },
+      },
+    })),
+  );
+  protected readonly unscheduledById = computed(() => new Map(this.unscheduled().map((u) => [u.id, u])));
+  protected readonly unscheduledOpen = signal<{ rowId: string; columnId: string | null } | null>(null);
+  protected unscheduledAction(e: TableCellActionEvent): void {
+    if (e.actionId === 'open') this.stepOpen.emit(e.rowId);
+    const u = this.unscheduledById().get(e.rowId);
+    if (e.actionId === 'keep' && u) this.confirm([u.id], u.day);
+  }
 
   protected dayText(day: string): string {
     const [y, m, d] = day.split('-').map(Number);

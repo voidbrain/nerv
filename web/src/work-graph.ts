@@ -523,7 +523,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
         </div>
       } @else if (mode() === 'timeline') {
         <!-- every step the filters leave: the 10-step window pages the list views only -->
-        <nerv-timeline [nodes]="filtered()" [allNodes]="graph().nodes" [goal]="graph().goal" />
+        <nerv-timeline
+          [nodes]="filtered()"
+          [allNodes]="graph().nodes"
+          [goal]="graph().goal"
+          [repos]="graph().repos"
+          (stepOpen)="openKeepingFocus($event)"
+        />
       } @else if (mode() === 'river') {
         <nerv-river [nodes]="graph().nodes" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'backlog') {

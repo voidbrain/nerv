@@ -158,9 +158,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const press = (scope, text) =>
           `[...${scope}.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}).click()`;
         await evaluate(press(table, 'F-001-T04'));
-        await until(`document.querySelector('[data-testid="wg-detail"]')?.innerText.includes('Invented owner check')`, 5000);
-        await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-        await until(`${JSON.stringify(UNSCHEDULED[language].phone)} === JSON.stringify(${heads})`, 5000);
+        await until(
+          `document.querySelector('[data-testid="wg-detail"]')?.innerText.includes('Invented owner check')`,
+          5000,
+        );
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+        await until(
+          `${JSON.stringify(JSON.stringify(UNSCHEDULED[language].phone))} === JSON.stringify(${heads})`,
+          5000,
+        );
         await evaluate(press(table, 'Invented owner check'));
         const panel = `${table}.querySelector('[data-testid="bx-dt-panel"]')`;
         await until(`!!${panel}`, 5000);
