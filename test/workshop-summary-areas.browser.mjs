@@ -15,8 +15,8 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { tab: 'Summary', owner: 'waits on your session' }],
-  ['it', { tab: 'Riepilogo', owner: 'attende una tua sessione' }],
+  ['en', { tab: 'Summary', owner: 'waits on your session', verify: '1 to verify' }],
+  ['it', { tab: 'Riepilogo', owner: 'attende una tua sessione', verify: '1 da verificare' }],
 ])) {
   test(
     `the Summary lists the areas with their progress and forecast end (${language})`,
@@ -58,7 +58,7 @@ for (const [language, words] of /** @type {const} */ ([
         edges: [{ from: 'alpha:F-001-T02', to: 'alpha:F-001-T03', kind: 'dependency' }],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });
-      const area = (rank, id, done, open, hoursLeft) => ({
+      const area = (rank, id, done, open, hoursLeft, implemented = 0) => ({
         rank,
         ref: `alpha:${id}`,
         repo: 'alpha',
@@ -66,6 +66,7 @@ for (const [language, words] of /** @type {const} */ ([
         title: `Invented ${id}`,
         known: true,
         done,
+        implemented,
         open,
         hoursLeft,
       });
@@ -75,7 +76,7 @@ for (const [language, words] of /** @type {const} */ ([
         liveIndexAreas: () => ({
           state: 'ready',
           problems: [],
-          areas: [area(1, 'core', 1, 1, 2), area(2, 'docs', 2, 2, 2.25)],
+          areas: [area(1, 'core', 1, 1, 2), area(2, 'docs', 2, 2, 2.25, 1)],
         }),
       });
       const token = 'a'.repeat(32);
@@ -105,7 +106,10 @@ for (const [language, words] of /** @type {const} */ ([
           const texts = await evaluate(`${rows}.map((r) => r.innerText.replace(/\\s+/g, ' ').trim())`);
           assert.match(texts[0], /Invented core.*Alpha.*1 \/ 2 · 50%.*2 h/);
           assert.ok(!texts[0].includes(words.owner), texts[0]);
-          assert.match(texts[1], /Invented docs.*Alpha.*2 \/ 4 · 50%.*2\.3 h/);
+          // F-166-T34: an implemented step counts in the total and as finished, and is said to wait for verification.
+          assert.match(texts[1], /Invented docs.*Alpha.*3 \/ 5 · 60%.*2\.3 h/);
+          assert.ok(texts[1].includes(words.verify), texts[1]);
+          assert.ok(!texts[0].includes(words.verify), texts[0]);
           assert.ok(texts[1].includes(words.owner), texts[1]);
 
           // The queues and hours a day it assumes, changed in place and saved as the Timeline's.

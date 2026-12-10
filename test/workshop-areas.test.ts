@@ -38,6 +38,17 @@ describe('F-164-T25 solution_areas answer', () => {
       ],
     );
     assert.deepEqual(v.problems, ['p']);
+    assert.deepEqual(
+      v.areas.map((a) => a.implemented),
+      [0, 0],
+      'F-166-T34: an index without implemented reads 0',
+    );
+    const withVerify = readSolutionAreasAnswer({
+      items: [
+        { rank: 1, ref: 'beta:core', known: true, title: 'Core', done: 1, implemented: 3, open: 2, hoursLeft: 2 },
+      ],
+    });
+    assert.equal(withVerify.areas[0]!.implemented, 3, 'F-166-T34: the implemented steps are read apart');
   });
   it('refuses a malformed answer', () => {
     for (const bad of [null, {}, { items: [{ ref: 'no colon' }] }, { items: [], problems: 'x' }])
@@ -191,6 +202,7 @@ describe('B-254 view-aware area counts and F-164-T96 finished areas split', () =
       title: id,
       known: true,
       done: 5,
+      implemented: 0,
       open,
       hoursLeft: open * 2,
     });

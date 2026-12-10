@@ -16,6 +16,8 @@ export interface WorkshopArea {
   title: string;
   known: boolean;
   done: number;
+  /** F-166-T34: steps implemented and waiting for verification (coordinator:B-021); 0 from an older index. */
+  implemented: number;
   open: number;
   hoursLeft: number;
 }
@@ -46,6 +48,7 @@ export function readSolutionAreasAnswer(value: unknown): { areas: WorkshopArea[]
       title: typeof item.title === 'string' && item.title ? item.title.slice(0, 120) : id,
       known: item.known === true,
       done: count(item.done),
+      implemented: count(item.implemented),
       open: count(item.open),
       hoursLeft: count(item.hoursLeft),
     };

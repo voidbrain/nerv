@@ -4,12 +4,13 @@
   "parent": "B-111",
   "title": "Record health samples in serve, where the server is given a Runtime",
   "goal": "The live service records a local health sample every minute and the dashboard shows it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: a server given a real Runtime records samples that /api/health/metrics returns",
     "A failed sample never stops the service",
     "The live dashboard shows a Service sample after the update",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #681 merged with every check green; test/health-sampler-runtime.test.ts passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live check is B-111-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,14 +36,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Fixed 2026-11-23 from the owner question on the live dashboard. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the live dashboard showing a Service sample; no PR is recorded on the step.",
+    "estimate": "0 remaining",
+    "basis": "Fixed 2026-11-23 from the owner question on the live dashboard. Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the live dashboard showing a Service sample; no PR is recorded on the step. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.25
   },
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
   ]
 }

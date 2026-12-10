@@ -4,14 +4,15 @@
   "parent": "B-112",
   "title": "Sephirot: routes light only when taken; answer route after planning; full map; loops when taken",
   "goal": "The flow map shows the path the sortie really took, the whole map with no sortie, and the loops back to Misato when used",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first: a shortcut (Detection → Gendo, Sync Ratio → Entry Plug) lights only when the step it bypasses did not run",
     "The answer route appears only once Misato planned without an action",
     "With no sortie selected every route is on the map, conditional ones dashed and dimmed",
     "MAGI → Misato, Misato apartment → Misato and EVA Cage → Misato light when the sortie took them",
     "Owner looks at a few live sorties (S-6AD9 among them)",
-    "2026-12-06, kept implemented (verify sweep): needs a visual check"
+    "2026-12-06, kept implemented (verify sweep): needs a visual check",
+    "2026-12-10, closed (𖣂 NERV:F-195-T01): #682 merged with every check green; test/dashboard.test.ts passes on main (local run of the sweep's 119 tests, and every main CI run since 2026-12-09 20:48 green on its first attempt); no flake record open against it; the live look is the owner's, B-112-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,14 +36,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Fixed 2026-11-23 from the owner review of S-6AD9; owner decisions 2a (full map) and 4c (loops lit when taken). Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner looking at live sorties.",
+    "estimate": "0 remaining",
+    "basis": "Fixed 2026-11-23 from the owner review of S-6AD9; owner decisions 2a (full map) and 4c (loops lit when taken). Kept open 2026-12-04 in the B-202-T01 sweep: acceptance includes the owner looking at live sorties. Closed 2026-12-10.",
     "reviewed": "2026-12-04",
-    "agentHours": 0.25,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 0.25
   },
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
   ]
 }

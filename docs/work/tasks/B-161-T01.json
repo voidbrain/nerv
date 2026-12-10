@@ -4,7 +4,7 @@
   "parent": "B-161",
   "title": "Failing test: two failed nightly snapshots produce no owner notice",
   "goal": "A committed test fails on main: snapshot and off-host copy failures on two consecutive nights leave no owner notice",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test committed before the fix and failing on main for both the snapshot and the off-host copy"
   ],
@@ -30,16 +30,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-26: fake clock, failing snapshot folder, inbox assertion. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: fake clock, failing snapshot folder, inbox assertion. Not a measurement. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
   "prs": [
     {
       "pr": 1310
+    },
+    {
+      "pr": 1412,
+      "note": "batch 3"
     }
   ],
   "areas": [
