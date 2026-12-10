@@ -472,6 +472,8 @@ export const messages = {
     smProjects: 'Progetti a confronto',
     smAreas: 'Aree',
     smArea: 'Area',
+    smMacro: 'Macro-area',
+    smMacroAll: 'Tutte le sue aree',
     smAreaDone: 'Fatti',
     smAreaDoneHint:
       'Passi fatti su tutti i passi dell’area; un passo implementato conta come fatto ed è detto da verificare',
@@ -1557,6 +1559,8 @@ export const messages = {
     smProjects: 'Projects compared',
     smAreas: 'Areas',
     smArea: 'Area',
+    smMacro: 'Macro-area',
+    smMacroAll: 'All its areas',
     smAreaDone: 'Done',
     smAreaDoneHint: 'Steps done of all the area’s steps; an implemented step counts as done and is said to verify',
     smAreaHours: 'Hours left',

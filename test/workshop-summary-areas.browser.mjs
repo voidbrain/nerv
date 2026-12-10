@@ -15,8 +15,26 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { tab: 'Summary', owner: 'waits on your session', verify: '1 to verify' }],
-  ['it', { tab: 'Riepilogo', owner: 'attende una tua sessione', verify: '1 da verificare' }],
+  [
+    'en',
+    {
+      tab: 'Summary',
+      owner: 'waits on your session',
+      verify: '1 to verify',
+      ui: 'UI & Bricks',
+      ops: 'Ops, Security & Maintenance',
+    },
+  ],
+  [
+    'it',
+    {
+      tab: 'Riepilogo',
+      owner: 'attende una tua sessione',
+      verify: '1 da verificare',
+      ui: 'UI & Bricks',
+      ops: 'Ops, Sicurezza & Manutenzione',
+    },
+  ],
 ])) {
   test(
     `the Summary lists the areas with their progress and forecast end (${language})`,
@@ -39,6 +57,8 @@ for (const [language, words] of /** @type {const} */ ([
         placement,
         remainingHours: 2,
         dependsOn: [],
+        // F-198-T04: each area's macro-area, from the index (coordinator:F-038-T01).
+        macroArea: area === 'core' ? 'ui-bricks' : 'ops-security',
         source: { file: `docs/work/tasks/F-001-T0${n}.json`, url: null },
         ...extra,
       });
@@ -100,17 +120,21 @@ for (const [language, words] of /** @type {const} */ ([
             10000,
           );
           await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-          await until(`${rows}.length === 2`, 15000);
+          // F-198-T04 (owner 2026-12-09, deliberate): each macro-area's subtotal row, then its areas.
+          await until(`${rows}.length === 4`, 15000);
 
-          // In the Workshop order, done of all and hours left; docs ends on the owner's session.
+          // In the Workshop order, done of all, % and hours left; docs ends on the owner's session.
           const texts = await evaluate(`${rows}.map((r) => r.innerText.replace(/\\s+/g, ' ').trim())`);
-          assert.match(texts[0], /Invented core.*Alpha.*1 \/ 2 · 50%.*2 h/);
-          assert.ok(!texts[0].includes(words.owner), texts[0]);
+          assert.ok(texts[0].startsWith(words.ui), texts[0]);
+          assert.match(texts[0], /1 \/ 2.*50%.*2 h/);
+          assert.match(texts[1], new RegExp(`^${words.ui}.*Alpha.*Invented core.*1 \\/ 2.*50%.*2 h`));
+          assert.ok(!texts[1].includes(words.owner), texts[1]);
           // F-166-T34: an implemented step counts in the total and as finished, and is said to wait for verification.
-          assert.match(texts[1], /Invented docs.*Alpha.*3 \/ 5 · 60%.*2\.3 h/);
-          assert.ok(texts[1].includes(words.verify), texts[1]);
-          assert.ok(!texts[0].includes(words.verify), texts[0]);
-          assert.ok(texts[1].includes(words.owner), texts[1]);
+          assert.ok(texts[2].startsWith(words.ops), texts[2]);
+          assert.match(texts[3], /Alpha.*Invented docs.*3 \/ 5.*60%.*2\.3 h/);
+          assert.ok(texts[3].includes(words.verify), texts[3]);
+          assert.ok(!texts[1].includes(words.verify), texts[1]);
+          assert.ok(texts[3].includes(words.owner), texts[3]);
 
           // The queues and hours a day it assumes, changed in place and saved as the Timeline's.
           assert.ok((await evaluate(basis)).includes(': 1 × 4 h = 4 h'), await evaluate(basis));
@@ -130,7 +154,7 @@ for (const [language, words] of /** @type {const} */ ([
           );
 
           // A row opens its area in the Workshop.
-          await evaluate(`${rows}[1].querySelector('button').click()`);
+          await evaluate(`${rows}[3].querySelector('button').click()`);
           await until(
             `document.querySelector('[data-area="alpha:docs"]')?.getAttribute('aria-pressed') === 'true'`,
             10000,

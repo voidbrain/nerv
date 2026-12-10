@@ -418,6 +418,45 @@ export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaF
   });
 }
 
+/** F-198-T04: a macro-area's areas in the Summary, with the subtotal row: counts and hours summed, the latest end. */
+export interface MacroAreaForecast {
+  macro: string;
+  areas: AreaForecast[];
+  total: Omit<AreaForecast, 'ref' | 'repo' | 'title'>;
+}
+
+/** F-198-T04: the areas grouped under their macro-area, macro-areas in the order of their first area. */
+export function macroAreaForecast(
+  areas: readonly AreaForecast[],
+  macroOf: (ref: string) => string,
+): MacroAreaForecast[] {
+  const groups = new Map<string, AreaForecast[]>();
+  for (const a of areas) groups.set(macroOf(a.ref), [...(groups.get(macroOf(a.ref)) ?? []), a]);
+  return [...groups].map(([macro, list]) => {
+    const sum = (f: (a: AreaForecast) => number) => list.reduce((n, a) => n + f(a), 0);
+    const total = sum((a) => a.total);
+    const done = sum((a) => a.done);
+    const implemented = sum((a) => a.implemented);
+    const ends = list.filter((a) => a.endHigh !== null);
+    const last = ends.reduce<AreaForecast | null>((m, a) => (m === null || a.endHigh! > m.endHigh! ? a : m), null);
+    return {
+      macro,
+      areas: list,
+      total: {
+        done,
+        implemented,
+        total,
+        percent: total ? Math.round(((done + implemented) / total) * 100) : 100,
+        hoursLeft: sum((a) => a.hoursLeft),
+        end: ends.length ? Math.max(...ends.map((a) => a.end!)) : null,
+        endHigh: last?.endHigh ?? null,
+        atLeast: list.some((a) => a.atLeast),
+        owner: last?.owner ?? false,
+      },
+    };
+  });
+}
+
 /** F-170-T17: an owner's step's session: its day, and whether the owner kept it (otherwise the forecast proposes it). */
 export interface OwnerSession {
   day: string;

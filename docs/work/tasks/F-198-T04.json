@@ -4,10 +4,11 @@
   "parent": "F-198",
   "title": "Summary areas table grouped by macro-area, with a Macro-area column and subtotals",
   "goal": "Summary areas table grouped by macro-area, with a Macro-area column and subtotals",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"list macros and areas, with progress and completion (summary area table too?)\", then \"the hell, a col for areas too\": the Summary areas table (F-166-T28) has separate columns Macro-area, Project, Area, Done (of all), %, Hours left and Forecast end; rows group under their macro-area, each macro-area row with its subtotal (its end is the latest of its areas)",
-    "Sortable by any column; Italian and English; axe; a browser test committed failing first"
+    "Sortable by any column; Italian and English; axe; a browser test committed failing first",
+    "2026-12-10, implemented (Queue B batch 5): the Summary areas table (web/src/summary-panel.ts) has the columns Macro-area, Project, Area, Done (of all), %, Hours left and Forecast end, all sortable; rows group under their macro-area (from the index's node.macroArea, coordinator:F-038-T01; \"Not mapped\" otherwise), each macro-area row first with its subtotal (counts and hours summed, its end the latest of its areas; Area reads \"All its areas\"); macroAreaForecast in src/forecast.ts. Tests: test/forecast.test.ts (grouping and subtotals), test/workshop-summary-areas.browser.mjs (changed deliberately for the new columns and rows, run failing first; en and it, axe). bx-data-table 0.19 sorts the cell text, so Done, %, Hours left and Forecast end do not sort by value yet and a sort mixes the subtotal rows with the areas: 𖣂 NERV:F-198-T05, after 🧱 Bricks:F-003-T08."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 1
+    "reviewed": "2026-12-10",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "actualAgentHours": 1,
+    "actualSource": "stated"
   },
   "category": "code",
   "prs": [

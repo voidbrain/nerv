@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   areaForecast,
+  macroAreaForecast,
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastBasis,
@@ -335,4 +336,44 @@ test('F-166-T28: each area in the area order: steps done of all, hours left and 
     [1, 5, 8, 75],
     'F-166-T34: the total counts the implemented steps, and % done counts them finished as work_graph does',
   );
+});
+
+test('F-198-T04: areas grouped by macro-area, each macro-area with its subtotal; its end is the latest of its areas', () => {
+  const area = (ref: string, done: number, total: number, hoursLeft: number, end: number | null) => ({
+    ref,
+    repo: ref.slice(0, ref.indexOf(':')),
+    title: ref,
+    done,
+    implemented: 0,
+    total,
+    percent: Math.round((done / total) * 100),
+    hoursLeft,
+    end,
+    endHigh: end === null ? null : end + DAY,
+    atLeast: false,
+    owner: false,
+  });
+  const macro = new Map([
+    ['alpha:core', 'ui-bricks'],
+    ['alpha:docs', 'ops-security'],
+    ['beta:core', 'ui-bricks'],
+  ]);
+  const groups = macroAreaForecast(
+    [area('alpha:core', 1, 4, 6, now), area('alpha:docs', 2, 2, 0, null), area('beta:core', 1, 4, 2, now + DAY)],
+    (ref) => macro.get(ref) ?? 'unmapped',
+  );
+  assert.deepEqual(
+    groups.map((g) => [g.macro, g.areas.map((a) => a.ref)]),
+    [
+      ['ui-bricks', ['alpha:core', 'beta:core']],
+      ['ops-security', ['alpha:docs']],
+    ],
+    'macro-areas in the order of their first area; areas keep their order',
+  );
+  const ui = groups[0]!.total;
+  assert.deepEqual(
+    [ui.done, ui.total, ui.percent, ui.hoursLeft, ui.end, ui.endHigh],
+    [2, 8, 25, 8, now + DAY, now + 2 * DAY],
+  );
+  assert.equal(groups[1]!.total.end, null, 'nothing open: no end');
 });
