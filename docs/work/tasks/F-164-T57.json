@@ -10,7 +10,8 @@
     "The Workshop adopts 🧱 bricks:F-006-T09 (bx-chat-popover): the button opens a chat that sends to the existing admin /api/chat (the same Misato and gate as the dashboard chat); the selected card, if any, is the context chip and goes with the message (\"About: nerv:F-164-T49\")",
     "Misato answers the two example questions from the live index: \"what step is the counter panel?\" names nerv:F-164-T49 with its status (record_lookup / work_graph read grants, named in the step's PR with the `nerv tools grant` command the owner runs if one is missing); \"when will the fix be on?\" answers the step's state and its earliest start in hours (coordinator:F-033-T12) and, once F-170-T02 lands, a date",
     "Assumption (cheap to undo): one conversation per page load, not kept; actions Misato proposes go through the usual approval cards",
-    "Gauntlet cases in Italian and English for both questions; tests across the popover, /api/chat and the context committed failing first; axe clean; phone width (a bottom sheet)"
+    "Gauntlet cases in Italian and English for both questions; tests across the popover, /api/chat and the context committed failing first; axe clean; phone width (a bottom sheet)",
+    "2026-12-10 (queue 1, batch 12), skipped: NERV is on 🧱 Bricks 0.20.0, which has no bx-chat or bx-chat-popover; they are on Bricks main (bricks#225, 🧱 bricks:F-006-T09) and wait for a release, which needs the owner's OK. This step starts once NERV is on the release that carries them."
   ],
   "dependsOn": [
     "bricks:F-006-T09"
