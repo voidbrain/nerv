@@ -44,6 +44,17 @@ export function refName(repos: readonly RepoName[], ref: string): string {
 }
 
 /**
+ * B-295: the one reference formatter: a step or record as its project's icon and name and its ID ("🚦 Coordinator:B-020-T01"),
+ * the name alone when the project has no icon, a ref with no or an unknown project as given; never the repository slug.
+ */
+export function refLabel(repos: readonly RepoName[], ref: string): string {
+  const at = ref.indexOf(':');
+  if (at < 0) return ref;
+  const repo = repoMark(repos, ref.slice(0, at));
+  return `${repo.mark === repo.name ? '' : repo.mark + ' '}${repo.name}${ref.slice(at)}`;
+}
+
+/**
  * F-164-T35: when a step can start: now when it is Ready, else after the hours of unfinished work on its longest chain
  * of prerequisites (at least that, when one has no estimate); null when done or the index sends no start.
  */
