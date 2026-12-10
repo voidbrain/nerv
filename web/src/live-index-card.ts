@@ -81,6 +81,8 @@ import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import { areaHereCounts, doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { filterOptions } from '../../src/workshop-filters.ts';
 import { ForecastStore } from './forecast-store.ts';
+import { oldestStale, staleOf } from '../../src/live-index-cache.ts';
+import { formatDate } from '../../src/dates.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
@@ -188,6 +190,17 @@ function readSideHidden(): boolean {
         </span>
       }
 
+      @if (stale(); as s) {
+        <!-- F-196-T02: the views show the service's last good index; this one line says how old it is and why. -->
+        <p class="warn stale" role="status" data-testid="li-stale">
+          {{ staleLine() }}
+          @if (canRegrant(s.reason)) {
+            <button type="button" class="wg-btn" data-testid="li-stale-grant-again" [disabled]="regranting()" (click)="grantAgain()">
+              {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+            </button>
+          }
+        </p>
+      }
       @if (page()) {
       <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. -->
       <div class="li-head" [class.li-head-off]="tab() !== 'graph' && tab() !== 'todo'">
@@ -423,7 +436,7 @@ function readSideHidden(): boolean {
                   : saveMessage()
             "
             [errorAlert]="!!saveFailure()"
-            [idleNote]="saveDisabled() ? t().liOrderNothing : ''"
+            [idleNote]="saveDisabled() ? (stale() ? t().liStaleWaits : t().liOrderNothing) : ''"
             commitTestId="li-order-save"
             reapplyTestId="li-order-reapply"
             dropTestId="li-order-drop"
@@ -1022,6 +1035,27 @@ export class LiveIndexCard implements OnInit {
     };
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));
+  /** F-196-T02: the oldest view shown from the service's last good copy, and the line that says so. */
+  protected readonly stale = computed(() =>
+    oldestStale([
+      this.view(),
+      this.graphView(),
+      this.areasView(),
+      this.runwayView(),
+      this.orderView(),
+      this.healthView(),
+      this.gapsView(),
+      this.mergedView(),
+    ]),
+  );
+  protected readonly staleLine = computed(() => {
+    const s = this.stale();
+    if (!s) return '';
+    return this.t()
+      .liStale.replace('{time}', formatDate(s.readAt, this.lang()).time)
+      .replace('{age}', String(liveIndexAgeMinutes(s.readAt, Math.max(this.readAt(), Date.parse(s.readAt))) ?? 0))
+      .replace('{reason}', s.reason);
+  });
   protected readonly viewReason = computed(() => {
     const v = this.view();
     return v && 'reason' in v ? v.reason : '';
@@ -1122,6 +1156,8 @@ export class LiveIndexCard implements OnInit {
     const state = this.saveState();
     return (
       !this.orderReady() ||
+      // F-196-T02: a reorder PR waits for a fresh index, never queued; the draft stays.
+      !!this.stale() ||
       this.draftConflict() ||
       this.order().join('\u0000') === this.orderBaseline().join('\u0000') ||
       state === 'saving' ||
@@ -1155,6 +1191,10 @@ export class LiveIndexCard implements OnInit {
       if (id) untracked(() => this.openFromSummary(id));
     });
     // F-169-T10: on the Workshop page the header shows the snapshot line and Refresh.
+    effect(() => {
+      const stale = this.stale();
+      this.status.stale.set(stale);
+    });
     effect(() => {
       const age = this.age();
       const screen = this.ready()?.screen ?? null;
@@ -1328,6 +1368,18 @@ export class LiveIndexCard implements OnInit {
     const settled =
       this.saveState() !== 'waiting' && this.order().join('\u0000') === this.orderBaseline().join('\u0000');
     if (this.tab() === 'order' && (force || settled)) await this.readOrder();
+    // F-196-T02: a view another tab shows from the last good copy is read again too, so the line goes when it is back.
+    const summary = this.tab() === 'summary';
+    const again: [unknown, boolean, () => Promise<void>][] = [
+      [this.graphView(), graphTab || summary, () => this.readGraph()],
+      [this.areasView(), graphTab, () => this.readAreas()],
+      [this.runwayView(), summary, () => this.readRunway()],
+      [this.healthView(), summary, () => this.readHealth()],
+      [this.gapsView(), summary, () => this.readGaps()],
+      [this.mergedView(), summary, () => this.readMerged()],
+      [this.orderView(), this.tab() === 'order' || !(force || settled), () => this.readOrder()],
+    ];
+    await Promise.all(again.filter(([v, read]) => !read && staleOf(v)).map(([, , read]) => read()));
   }
 
   protected async read(): Promise<void> {

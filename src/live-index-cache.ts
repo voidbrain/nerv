@@ -34,6 +34,16 @@ export function staleOf(answer: unknown): IndexStale | null {
   return s && typeof s === 'object' && typeof s.readAt === 'string' ? s : null;
 }
 
+/** F-196-T02: of the answers a page shows, the stale one read longest ago, which its one line on top names; else null. */
+export function oldestStale(answers: readonly unknown[]): IndexStale | null {
+  let oldest: IndexStale | null = null;
+  for (const a of answers) {
+    const s = staleOf(a);
+    if (s && (!oldest || Date.parse(s.readAt) < Date.parse(oldest.readAt))) oldest = s;
+  }
+  return oldest;
+}
+
 const MAX_KEYS = 200;
 const FIRST_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 5 * 60_000;

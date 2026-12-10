@@ -166,6 +166,7 @@ import { PositionsDraft } from './positions-draft.ts';
               [hasDraft]="!!draft()"
               [showActions]="!!draft()"
               [commitDisabled]="busy()"
+              [idleNote]="positionsDraft.waits()"
               [state]="state()"
               [draftText]="t().wgPosDraft"
               [commitLabel]="t().wgPosCommit"
@@ -347,7 +348,8 @@ export class PositionsArranger {
     if (this.open()) void this.positionsDraft.load();
   }
 
-  protected readonly busy = this.positionsDraft.busy;
+  /** F-196-T02: an area edit or positions PR also waits while the index shown is stale. */
+  protected readonly busy = computed(() => this.positionsDraft.busy() || !!this.positionsDraft.waits());
   /** F-164-T27: the picked area, the repositories that own areas, and a pinned step dropped into another area. */
   protected readonly pickedArea = computed(() => this.areas().find((a) => a.ref === this.selected()) ?? null);
   protected readonly repos = computed(() => [...new Set(this.areas().map((a) => a.repo))]);

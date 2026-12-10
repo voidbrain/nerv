@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { LastGoodReads, LiveIndexCache, failedReadReason, staleOf } from '../src/live-index-cache.ts';
+import { LastGoodReads, LiveIndexCache, failedReadReason, oldestStale, staleOf } from '../src/live-index-cache.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
@@ -162,6 +162,20 @@ describe('F-196-T01 reading through the last good copy', () => {
     assert.ok(staleOf(await reads.read('graph', '{}', async () => DOWN)));
     reads.close();
     assert.deepEqual(clock.pending(), [], 'close cancels the retries');
+  });
+});
+
+describe('F-196-T02 the page names the oldest stale answer', () => {
+  it('picks the stale answer read longest ago, and none when every answer is fresh', () => {
+    const at = (readAt: string, reason = 'down') => ({
+      ...READY,
+      stale: { reason, readAt, snapshot: null, commit: null },
+    });
+    assert.equal(oldestStale([READY, null, undefined, { state: 'failed', reason: 'x' }]), null);
+    assert.deepEqual(
+      oldestStale([at('2026-12-09T17:50:00.000Z'), READY, at('2026-12-09T17:42:00.000Z', 'older'), null]),
+      { reason: 'older', readAt: '2026-12-09T17:42:00.000Z', snapshot: null, commit: null },
+    );
   });
 });
 

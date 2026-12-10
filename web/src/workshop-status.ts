@@ -1,4 +1,5 @@
 import { Service, signal } from '@angular/core';
+import type { IndexStale } from '../../src/live-index-cache.ts';
 
 /**
  * F-169-T10 (owner 2026-12-05: "Refresh can go in the header"): what the Workshop card knows about its snapshot (the
@@ -10,5 +11,7 @@ export class WorkshopStatus {
   readonly age = signal<number | null>(null);
   readonly screen = signal<string | null>(null);
   readonly busy = signal(false);
+  /** F-196-T02: the oldest answer the page shows from the service's last good copy; null while the index is fresh. */
+  readonly stale = signal<IndexStale | null>(null);
   refresh: () => void = () => undefined;
 }

@@ -101,6 +101,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q('li-stale')}`, 10000);
           assert.match(await evaluate(`${q('li-stale')}.textContent.trim()`), words.line);
           assert.ok(await evaluate(`!!${card}`), 'the views keep the last good index');
+          await evaluate(AXE_SOURCE);
+          const axe = await evaluate(axeRun('nerv-live-index-card'));
+          assert.deepEqual(axe, { violations: [], undecided: [] }, `axe: ${JSON.stringify(axe)}`);
 
           // A change NERV keeps itself stays on: a note is saved.
           await evaluate(`${card}.click()`);
@@ -125,8 +128,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${q('wg-notes-commit')}.click()`);
           assert.equal(proposed.length, 0, 'nothing is sent or queued');
 
-          await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
+          // The note goes again (a local change too), so axe reads the page as it was.
+          await evaluate(`${q('wg-note-remove')}.click()`);
+          await until(`!${q('wg-note-text')}`, 10000);
 
           // The order's PR waits too, saying so.
           await evaluate(`${q('li-tab-order')}.click()`);
@@ -143,11 +147,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`matchMedia('(max-width: 640px)').matches`, 5000);
           const right = await evaluate(`${q('li-stale')}.getBoundingClientRect().right`);
           assert.ok(right <= 320, `the line fits 320 px: ${right}`);
-          assert.deepEqual(
-            await evaluate(axeRun('nerv-live-index-card')),
-            { violations: [], undecided: [] },
-            'axe at 320 px',
-          );
+          const phone = await evaluate(axeRun('nerv-live-index-card'));
+          assert.deepEqual(phone, { violations: [], undecided: [] }, `axe at 320 px: ${JSON.stringify(phone)}`);
 
           // The index is back: the line goes and the PR actions work again.
           up = true;
