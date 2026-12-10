@@ -4,7 +4,7 @@
   "parent": "B-161",
   "title": "Push delivery and update check join the tracker; dashboard row",
   "goal": "Repeated push delivery failures and update-check failures notify the owner the same way, and the dashboard lists every failing class",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "One failing-first test per class (push, update check)",
     "The dashboard health view shows each class that is failing now, with its first failure time",
@@ -37,7 +37,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: two classes on the T02 tracker and one view row. Not a measurement. Implemented 2026-12-09.",
+    "basis": "Estimated 2026-11-26: two classes on the T02 tracker and one view row. Not a measurement. Implemented 2026-12-09. Closed 2026-12-10.",
     "reviewed": "2026-11-26",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
@@ -47,6 +47,10 @@
     {
       "pr": 1375,
       "note": "batch 8"
+    },
+    {
+      "pr": 1412,
+      "note": "batch 3"
     }
   ],
   "areas": [

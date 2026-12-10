@@ -8,7 +8,8 @@
   "acceptance": [
     "F-190-T01: after 🚦 Coordinator:F-041-T01, NERV is on 🦺 Harness 12.5.0 or later; the Summary, task panel, live-index search and check-pr-record read JSON-and-prose records and Markdown records alike (a test with one of each); work-items migrate run on NERV's records; check:fast and npm test pass; the Workshop shows the same records, owner cues and hours before and after.",
     "NERV owner 2026-12-10 \"yes\" to the optional harness parts: in this reconcile also add the axe pass per route (Harness 12.0.0, tools/axe-routes.mjs) to the browser suite; if project-harness:F-140-T01's release is out, reconcile to it (built views are already on here)",
-    "2026-12-10 (NERV Queue B batch 4): not started (agent context; rolls to the next batch). Since 🚦 coordinator#321 (Coordinator:F-041-T01) the Coordinator's records are JSON and prose, and 🦺 Harness is at 12.8.0 (12.8.1 prepared in project-harness's Queue B batch 2 PR): reconcile to the latest tag, and the readers this step names must read the Coordinator's JSON records too."
+    "2026-12-10 (NERV Queue B batch 4): not started (agent context; rolls to the next batch). Since 🚦 coordinator#321 (Coordinator:F-041-T01) the Coordinator's records are JSON and prose, and 🦺 Harness is at 12.8.0 (12.8.1 prepared in project-harness's Queue B batch 2 PR): reconcile to the latest tag, and the readers this step names must read the Coordinator's JSON records too.",
+    "2026-12-10 (Queue B batch 3): skipped again, with what it needs: NERV is on 🦺 Harness 12.2.2, so the reconcile to 12.8.1 spans six releases with adapted files (AGENTS.md, BACKLOG-RULES, docs/backlog/) that need a fresh-context design review, which the queue rules leave out of a queue batch; and work-items migrate rewrites all 231 NERV records, which conflicts with every other open NERV PR. It needs its own session, run when no other NERV PR is open, with the review in the same PR."
   ],
   "dependsOn": [
     "coordinator:F-041-T01"
@@ -46,6 +47,10 @@
     {
       "pr": 1410,
       "note": "batch 2"
+    },
+    {
+      "pr": 1412,
+      "note": "batch 3"
     }
   ],
   "areas": [

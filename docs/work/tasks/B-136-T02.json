@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-136-T02",
+  "parent": "B-136",
+  "title": "Live check: no invalid-reply line in a chat on the default local model",
+  "goal": "Live check: no invalid-reply line in a chat on the default local model",
+  "status": "planned",
+  "acceptance": [
+    "A plain chat question to the live service on the default local model plans on its first turn: its sortie log shows no (invalid reply) line",
+    "Evidence is the sortie id and time, no chat text",
+    "Waits for an agent allowed to read the live service (queue agents may not, 2026-12-09 queue rules)"
+  ],
+  "dependsOn": [
+    "B-136-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T01. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 1412,
+      "note": "batch 3"
+    }
+  ]
+}
