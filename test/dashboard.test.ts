@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, OWNER_SOURCE } from '../src/store.ts';
@@ -97,6 +97,35 @@ test('the service serves /dashboard from its own index.html, and every other rou
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test(
+  'B-310: a web file that cannot be read answers 404 once, never a second reply after the 200 (CI run 48539378118)',
+  { skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'file modes do not stop this reader' : false },
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-web-'));
+    writeFileSync(join(dir, 'index.html'), '<nerv-app></nerv-app>');
+    // A file that is there but cannot be read: as when a test removes the web folder while Chrome still asks for it.
+    writeFileSync(join(dir, 'chunk.js'), '//');
+    chmodSync(join(dir, 'chunk.js'), 0);
+    const rejected: unknown[] = [];
+    const onRejection = (e: unknown) => rejected.push(e);
+    process.on('unhandledRejection', onRejection);
+    const store = new Store(':memory:');
+    try {
+      await serve(store, dir, async (base) => {
+        const r = await fetch(base + '/chunk.js', { signal: AbortSignal.timeout(5000) });
+        assert.equal(r.status, 404);
+        assert.deepEqual(await r.json(), { error: 'Not found.' });
+      });
+      await new Promise((done) => setImmediate(done));
+      assert.deepEqual(rejected, [], 'no reply after the first');
+    } finally {
+      process.off('unhandledRejection', onRejection);
+      store.close();
+      chmodSync(join(dir, 'chunk.js'), 0o644);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
 test('the shipped dashboard loads no remote script or font and has no inline script, so it runs under the service CSP', () => {
   const html = readFileSync('web/public/dashboard/index.html', 'utf8');
   assert.doesNotMatch(html, /<script>(?!<\/script>)/);
