@@ -130,3 +130,17 @@ describe('F-168-T01 project display names', () => {
     assert.equal(refName(repos, 'F-001'), 'F-001');
   });
 });
+
+describe('B-295 a reference reads as its project icon and name, then the ID', () => {
+  it('🚦 Coordinator:B-020-T01, the name alone when the project has no icon, an unknown project as given', async () => {
+    const { refLabel } = await import('../src/workshop-cards.ts');
+    const repos = [
+      { id: 'coordinator', emoji: '🚦', label: 'Coordinator' },
+      { id: 'alpha', emoji: null, label: 'Alpha' },
+    ];
+    assert.equal(refLabel(repos, 'coordinator:B-020-T01'), '🚦 Coordinator:B-020-T01');
+    assert.equal(refLabel(repos, 'alpha:F-001-T01'), 'Alpha:F-001-T01');
+    assert.equal(refLabel(repos, 'zeta:F-003-T01'), 'zeta:F-003-T01');
+    assert.equal(refLabel(repos, 'F-001'), 'F-001');
+  });
+});

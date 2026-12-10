@@ -4,13 +4,14 @@
   "parent": "B-213",
   "title": "Each area keeps one colour of its own, shown in the areas panel too",
   "goal": "An area's colour names it: one area, one colour, the same everywhere",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"card panel color is area. but then area should have the same color. how many areas rn and how many colors? duplications? (ok if no, evaluate larger to use like done in graphs)\"",
     "Scheme, owner-amended 2026-12-04 (Owner 2026-12-04 in chat: \"what if colored zone includes project icon, so name / icon can be removed from title line. same area in different projects keep the same color\"): the card's coloured edge widens into a zone that holds the project icon, and the title line drops the project name and icon (room for the ID, hours and start); the colour follows the area ID, so the same area in different projects keeps the same colour (35 distinct area IDs among the 44 areas: maintenance in 6 projects, bricks-adoption in 3, live-index-migration and grover-alerts in 2); colours come from the Bricks chart palette without the state colours (the state dot keeps --ok and --warn), with a pattern in the zone as the second channel past the palette, so every area ID looks different (6 colours by 6 patterns, 36 looks for 35 IDs; a 37th area reuses one and is named in the areas panel); the assignment is stable: by the area IDs' first place in the solution area order, never by the queue",
     "The areas panel shows each area's colour and pattern beside its name (F-164-T40); the project's name stays the icon's tooltip and accessible name; built in Bricks first (bricks:F-017-T12), then NERV passes the areas; failing tests first; axe clean",
     "Owner 2026-12-04 in chat: \"icon on colored band of areas too\": in the areas panel each area shows the same coloured band with its pattern and the project icon as its cards, beside its name",
-    "Owner 2026-12-04 in chat: \"Graph and Tree are visualiations of same thing, list is the list of owner todo. at least that's what i see. should not be mixed. icon on colored area instead of title here too, will be draggable?\": the list rows (the owner's to-do) carry the same coloured area zone with the project icon, and drop the project name from the row (its name stays for screen readers and on hover)"
+    "Owner 2026-12-04 in chat: \"Graph and Tree are visualiations of same thing, list is the list of owner todo. at least that's what i see. should not be mixed. icon on colored area instead of title here too, will be draggable?\": the list rows (the owner's to-do) carry the same coloured area zone with the project icon, and drop the project name from the row (its name stays for screen readers and on hover)",
+    "2026-12-10 (Queue B): scoped to the stable colour, shared with B-271's approach: one colour per area ID by its first place in the solution area order (areaRank), never the queue, the same ID alike in every project, six tokens apart from --ok and --warn; the zone with the project icon, the patterns and the list rows' band moved to B-213-T02, which takes them from Bricks' card after F-164-T48 (building them again in NERV's own card markup would copy Bricks)"
   ],
   "resources": [
     "web/src/**",
@@ -45,6 +46,10 @@
     {
       "pr": 1026,
       "note": "area band in the panel recorded"
+    },
+    {
+      "pr": 1425,
+      "note": "implemented (Queue B, 2026-12-10)"
     }
   ],
   "areas": [

@@ -21,8 +21,8 @@ const AXE = axeRun('nerv-dashboard');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { refresh: 'Refresh', project: 'Project', goal: 'Goal', names: ['Project', 'Lane', 'Goal'] }],
-  ['it', { refresh: 'Aggiorna', project: 'Progetto', goal: 'Obiettivo', names: ['Progetto', 'Corsia', 'Obiettivo'] }],
+  ['en', { refresh: 'Refresh', lane: 'Lane', goal: 'Goal', names: ['Lane', 'Goal'] }],
+  ['it', { refresh: 'Aggiorna', lane: 'Corsia', goal: 'Obiettivo', names: ['Corsia', 'Obiettivo'] }],
 ])) {
   test(`the Workshop top takes few lines (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-top-web-'));
@@ -106,24 +106,24 @@ for (const [language, words] of /** @type {const} */ ([
           bar: false,
         });
 
-        // The tabs on the panel's title line; the search and the three filters on one line, named (F-164-T86, deliberate:
-        // no Area filter).
+        // The tabs on the panel's title line; the search and the two filters on one line, named (F-164-T86, deliberate:
+        // no Area filter; F-169-T15, deliberate: no Project filter).
         assert.equal(await evaluate(`!!document.querySelector('.panel-head [data-testid="li-tab-graph"]')`), true);
         const line = await evaluate(`(() => {
           const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
           const search = mid(document.querySelector('nerv-live-index-search input'));
-          const boxes = ['repo', 'lane', 'goal'].map((f) => document.querySelector('[data-testid="wg-filter-' + f + '"] input'));
+          const boxes = ['lane', 'goal'].map((f) => document.querySelector('[data-testid="wg-filter-' + f + '"] input'));
           return {
             sameLine: boxes.every((b) => Math.abs(mid(b) - search) < 8),
             names: boxes.map((b) => [b.getAttribute('placeholder'), b.getAttribute('aria-label')]),
           };
         })()`);
         assert.equal(line.sameLine, true, 'search and filters share one line');
-        assert.deepEqual(line.names[0], [words.project, words.project]);
-        assert.deepEqual(line.names[2], [words.goal, words.goal]);
+        assert.deepEqual(line.names[0], [words.lane, words.lane]);
+        assert.deepEqual(line.names[1], [words.goal, words.goal]);
         // B-241 (owner 2026-12-06, four pickers reading "All", "All", "All", "None (full graph)": "all, all, all. all
         // what?"): each filter shows its name beside its value, as visible text, not only as a placeholder or label.
-        const shown = await evaluate(`['repo', 'lane', 'goal'].map((f) => {
+        const shown = await evaluate(`['lane', 'goal'].map((f) => {
           const box = document.querySelector('[data-testid="wg-filter-' + f + '"]').closest('.wg-filters > *');
           const name = [...box.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim() && !e.closest('[role="listbox"]'));
           const r = name?.getBoundingClientRect();
