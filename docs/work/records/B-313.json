@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-313",
+  "kind": "bug",
+  "title": "Card menu: axe cannot decide an Italian menu item's contrast at 390 px on macOS",
+  "priority": "P2",
+  "opened": "2026-12-10",
+  "reviewed": "2026-12-10"
+}
