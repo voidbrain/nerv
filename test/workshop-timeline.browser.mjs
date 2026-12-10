@@ -96,8 +96,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${button('wg-view-graph')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
 
+        // F-170-T09 (owner 3a): the side column folds while the Timeline shows; one click brings it back, and the saved
+        // choice is untouched when another view shows.
+        const side = `document.querySelector('[data-testid="wg-side-toggle"]')`;
+        assert.equal(await evaluate(`${side}.getAttribute('aria-expanded')`), 'true');
         await evaluate(`${button('wg-view-timeline')}.click()`);
         await until(`document.querySelectorAll('[data-testid="wg-timeline"] bx-gantt').length === 1`, 10000);
+        await until(
+          `${side}.getAttribute('aria-expanded') === 'false' && !document.querySelector('nerv-areas-panel')`,
+          5000,
+        );
+        await evaluate(`${side}.click()`);
+        await until(
+          `${side}.getAttribute('aria-expanded') === 'true' && !!document.querySelector('nerv-areas-panel')`,
+          5000,
+        );
+        await evaluate(`${button('wg-view-graph')}.click()`);
+        await until(`${side}.getAttribute('aria-expanded') === 'true'`, 5000);
+        await evaluate(`${button('wg-view-timeline')}.click()`);
+        await until(`${side}.getAttribute('aria-expanded') === 'false'`, 5000);
+        assert.equal(
+          await evaluate(`localStorage.getItem('nerv.workshop.sideHidden')`),
+          null,
+          'the saved choice stays',
+        );
         const text = `document.querySelector('[data-testid="wg-timeline"]').innerText`;
         await until(`${text}.includes('Invented step 3')`, 10000);
         const all = await evaluate(text);
