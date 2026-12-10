@@ -42,5 +42,17 @@
       "pr": 1002,
       "note": "owner check became agent work"
     }
+  ],
+  "relates": [
+    {
+      "step": "B-200-T02",
+      "kind": "distinct",
+      "why": "B-199-T02 starts a codex job that should run; B-200-T02 checks a repository outside codingRepos is refused before any card"
+    },
+    {
+      "step": "F-165-T03",
+      "kind": "distinct",
+      "why": "F-165-T03 checks the services card, not a coding job"
+    }
   ]
 }
