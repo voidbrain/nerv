@@ -6,11 +6,10 @@
   "goal": "Owner: the iPhone shows a nerv remind push and Health reads the Phone push line",
   "status": "planned",
   "acceptance": [
-    "The owner check this record's cue named until 2026-12-10, kept the owner's because only the subscribed iPhone can show it: After the update reaches the service, follow [the phone push procedure](../../acceptance/f004-t06-phone-push-procedure.md) with the `nerv remind` command there: the iPhone shows the notification, and `nerv open dashboard` → Health reads \"Phone push · 1 device · last ok (201) · <time>\"."
+    "The owner check this record's cue named until 2026-12-10, kept the owner's because only the subscribed iPhone can show it: After the update reaches the service, follow [the phone push procedure](../../acceptance/f004-t06-phone-push-procedure.md) with the `nerv remind` command there: the iPhone shows the notification, and `nerv open dashboard` → Health reads \"Phone push · 1 device · last ok (201) · <time>\".",
+    "2026-12-10 (F-190-T01): no longer depends on B-134-T01: B-134-T01 is implemented and merged, and this owner check is what verifies it, so waiting for B-134-T01 to be verified first would never end; the record cue named this check as the owner's turn"
   ],
-  "dependsOn": [
-    "B-134-T01"
-  ],
+  "dependsOn": [],
   "resources": [
     "AGENTS.md"
   ],

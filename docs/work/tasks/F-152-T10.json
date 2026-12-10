@@ -7,11 +7,10 @@
   "status": "planned",
   "acceptance": [
     "Found 2026-12-08 by the agent check F-152-T07: on a development NERV with no subscribed phone the line reads 'Phone push · no device subscribed'; the devices count and the last delivered and opened times need a subscribed phone and the owner's live session",
-    "Copy-paste: on the phone with push on, open the full dashboard (/dashboard/) of your NERV-01, scroll to the NERV-01 base card. Expected: under the Telegram lines, 'Phone push · 1 device' (or your count) with the last delivery result and time and the last opened time (or 'not opened yet'). Reply 'ok' or what looks wrong"
+    "Copy-paste: on the phone with push on, open the full dashboard (/dashboard/) of your NERV-01, scroll to the NERV-01 base card. Expected: under the Telegram lines, 'Phone push · 1 device' (or your count) with the last delivery result and time and the last opened time (or 'not opened yet'). Reply 'ok' or what looks wrong",
+    "2026-12-10 (F-190-T01): no longer depends on F-152-T07: F-152-T07 is implemented and merged, and this owner check is what verifies it, so waiting for F-152-T07 to be verified first would never end; the record cue named this check as the owner's turn"
   ],
-  "dependsOn": [
-    "F-152-T07"
-  ],
+  "dependsOn": [],
   "resources": [
     "docs/work/records/F-152.md",
     "generated:backlog-views"
@@ -43,5 +42,6 @@
     {
       "pr": 1286
     }
-  ]
+  ],
+  "ownerLink": "docs/work/records/F-152.md"
 }

@@ -6,11 +6,10 @@
   "goal": "On the iPhone app, / and /full fill the screen at the smallest pinch and a field does not zoom in",
   "status": "planned",
   "acceptance": [
-    "Owner confirms both steps of the phone check on the record"
+    "Owner confirms both steps of the phone check on the record",
+    "2026-12-10 (F-190-T01): no longer depends on B-182-T02: B-182-T02 is implemented and merged, and this owner check is what verifies it, so waiting for B-182-T02 to be verified first would never end; the record cue named this check as the owner's turn"
   ],
-  "dependsOn": [
-    "B-182-T02"
-  ],
+  "dependsOn": [],
   "resources": [
     "docs/work/records/**",
     "generated:backlog-views"
@@ -38,5 +37,6 @@
   },
   "areas": [
     "old-dashboard-migration"
-  ]
+  ],
+  "ownerLink": "docs/work/records/B-182.md"
 }
