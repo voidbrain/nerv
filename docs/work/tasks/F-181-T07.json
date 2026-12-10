@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Batch river: the gene stacks, the running step marked, real done counts",
   "goal": "Batch river: the gene stacks, the running step marked, real done counts",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat, screenshot of the river: \"the 'gene' stacks\"; today web/src/river-view.ts passes each step as { id } only and done: 0, so a band shows a bare bar and 0/10 done",
     "Each band shows its steps as bx-batch-band genes (one cell per step, coloured by area as F-181-T04 assumed, a waiting step hatched); the running batch opens as step cards with the running step marked active (owner 2026-12-07, F-181-T03's acceptance not met yet); done counts the batch's closed or implemented steps",
@@ -12,7 +12,8 @@
     "2026-12-09: this completes what docs/design/batch-river.md planned (\"Zoomed out (genes)\") and F-181-T03 did not wire. The genes zoom level itself comes with F-181-T05 (Bricks 0.19.0's RIVER_ZOOMS); this step gives the cells their area and the bands their real progress",
     "Owner 2026-12-09 in chat: \"do i see something like doing if agent on it?\": in the batch panel and the queue panels each step shows what runs on it, as the Workshop cards and the Now lane do (F-164-T05 markers, F-164-T65): the agent and its start, a claim, or the PR; a merged step reads waiting for verification (B-294)",
     "Owner 2026-12-09 (\"q1 17.5 h left?\"): a band's hours left counts only its open steps' remaining estimates, never a merged step's (B-294), and says it is an estimate",
-    "2026-12-10, not started (Queue B batch 5): NERV#1423 was still open (#1429 merged); the batch said to start only once both are on main."
+    "2026-12-10, not started (Queue B batch 5): NERV#1423 was still open (#1429 merged); the batch said to start only once both are on main.",
+    "2026-12-10, implemented (Queue B batch 6): a queue's batch kept in NERV's queue state (GET /api/live-index/queue-batches, from `nerv queue`) is its running band as it is, its closed and implemented steps counted done; hours left count only open steps and say they are an estimate; genes in their step's area colour and pattern (Bricks workGraphAreaStyle in the solution area order), a waiting step hatched; in the panel each step says what runs on it (shared web/src/working-words.ts), the step a job or live claim runs is marked running now (aria-current). Assumption (cheap to undo): with no job or claim on a running batch, no step is marked running; the queue's next step keeps its 'next' word. Unit and browser tests committed failing first."
   ],
   "dependsOn": [],
   "resources": [
