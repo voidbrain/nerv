@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-307-T01",
+  "parent": "B-307",
+  "title": "Find where the Workshop search drops a hit the index returns, and fix it",
+  "goal": "Find where the Workshop search drops a hit the index returns, and fix it",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: a browser test across /api/live-index/search and the page, with the search answer holding bricks:F-029-T11, shows the hit in the popover; then the fix; Italian and English; axe",
+    "Also check why the index's search answers 'calendar' with every repository skipped and no hits; if that is the Coordinator's, record a 🚦 Coordinator step instead of fixing it here"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1431,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}
