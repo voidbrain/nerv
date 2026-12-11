@@ -189,6 +189,27 @@ test('F-181-T07: a step that waits on a step of an earlier batch is marked waiti
   );
 });
 
+test("F-181-T16: a kept batch's owner step is marked the owner's, an agent step waiting on an open owner step waits on you", () => {
+  const nodes = [
+    node('O', { placement: 0, ownerKind: 'check', agentHours: 0, ownerHours: 0.5 }),
+    node('A', { placement: 1, state: 'locked', agentReady: false, dependsOn: ['alpha:O'] }),
+    node('D', { placement: 2, state: 'done', status: 'closed', ownerKind: 'check' }),
+    node('B', { placement: 3, dependsOn: ['alpha:D'] }),
+  ];
+  const current = new Map([[1, ['O', 'A', 'D', 'B'].map((id) => ({ step: 'alpha:' + id, state: 'open' }))]]);
+  const [b1] = riverPlan(nodes, { queues: 1, current });
+  assert.deepEqual(
+    b1!.steps.map((s) => [s.id.split(':')[1], s.owner, s.waitsOnOwner]),
+    [
+      ['O', true, false],
+      ['A', false, true],
+      ['D', true, false],
+      ['B', false, false],
+    ],
+    'a done owner step is waited on by nobody',
+  );
+});
+
 test('F-181-T09: a searched step finds the batch that holds it and the work before it in its queue', () => {
   const nodes = Array.from({ length: 25 }, (_, i) =>
     node('S' + String(i).padStart(2, '0'), { placement: i, agentHours: 2 }),

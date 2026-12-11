@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-10T12:04:34.030Z",
+  "reviewed": "2026-12-11T22:34:48.032Z",
   "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
     "AGENTS.md": "cc6f125b3fd28fd781ceda38020c38d5d94f70066edd42f90edcc846ae04fd04",
@@ -11,10 +11,10 @@
     "docs/agents/behaviour-checks.md": "83e85b2aac7707839d4577dcca5394f41091222ccd6e2f36a2d779b74581b2ec",
     "docs/agents/change-impact.md": "dc1c473e274f76bd70a87ff57bbc53fc75dc75a35d121cf67baf163a2fd2e975",
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
-    "docs/agents/maintenance.md": "610dc91d22a60d9f7c0131f0f360101ef75667ae21be7d714ef0a50a6cb0b26b",
+    "docs/agents/maintenance.md": "79aa7907fb54f3ef001b8a823dd9fadc560f32c6d6a686aa4b02c25a3b7928d4",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work.md": "7713aa4187a9e240e01980b7dd74759ab917586b41e3b9ea735cd8289c6983ab",
+    "docs/agents/parallel-work.md": "655a0acb19370253e22c0b22f25680b82204e10261b84730e45461b3bcc9b79d",
     "docs/agents/procedures.md": "97bd21552f434c4557de4ac23cda28d9c11d09699e7da93430c2e6dde8b70891",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
@@ -28,23 +28,23 @@
     "docs/backlog/documentation.md": "fdcf09f3fa8fe177b01a2dae3039fa8176d0a03dd997bf50576b3f76e681dde5",
     "docs/backlog/estimates.md": "464a51ccad0db3958a2afa36caa2ffd79e780c49fe66cab01d1a7d0793411912",
     "docs/backlog/evaluations.md": "7540bf69b6b5d40dc09dc9ce82138218525733c5f602945bdaa58d5c3a743f37",
-    "docs/backlog/feature-plans.md": "f2377140ce4f2f38b449516498dd5ff6ba58ca04287aa92381a1029f7416f85b",
+    "docs/backlog/feature-plans.md": "c62f0a478249e8f471095ae756f5833d4d8b40fc32f4dfe4887c27153f8988ba",
     "docs/backlog/human-action.md": "b260512f54a80f0cda65e7b3ff9a45d3b8005de8653071d62b285bd57637c68a",
     "docs/backlog/ledger-header.md": "fd567f899c50abc9980af3351d5f475db62df57c52299e2d2021dd08b7d48996",
     "docs/backlog/ordering.md": "35ec769581d2b76853238f098133b7300ae9260cab518b3915aa5b451cf20c42",
     "docs/backlog/outcomes.md": "c6f1d8e4ac3afd85e6d90ac7cef8ae39fba765b13c821522fb005edd2b5b88e4",
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
     "docs/backlog/records.md": "011e155b90a3cd80b258447f14dbe627ec85d1cba9f79fceffaed647c4c8ed8a",
-    "docs/backlog/review.md": "31e5355b18733bd5b4dac6c3428cc3aceab03026b9ac306f955c29630dba9046",
-    "docs/backlog/steps.md": "e7f97ae5dac9bc509e9e16e55e3a769124d2fb39a3fe023d28b0058c6260ec1a",
+    "docs/backlog/review.md": "9f492461b0b4162000926ccbefe01d8c43572bf9ad000bfbf7bbfbb5e7f61244",
+    "docs/backlog/steps.md": "13f566ae19e049bd1858719ca686ebcc5f23b55f99fbbe8e1520a9baf15b61ea",
     "tools/task-claims.mjs": "31ca11a11fbc489fe041f5afb59b330d7855d3519098002707f14628e22715f7",
     "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
-    "tools/work-items.mjs": "58e3a1179b6b90f82da6f6ff9bea3bc007eebcf7cfb80f02a7ae1bf6c5688661",
+    "tools/work-items.mjs": "ba7cdd74052b26c2836dc6fbc4eada4ac0c5c079d6b98a0a492edbd351adcb6b",
     "tools/work-usage.mjs": "780c9ca35d2057e6ac86ca1f6168a8e315622919215dc317ae6238e875bcf023"
   },
   "measurements": {
-    "samples": 26,
-    "latestAt": "2026-12-10T12:04:29.680Z",
+    "samples": 27,
+    "latestAt": "2026-12-11T22:34:46.705Z",
     "operations": {
       "adoption": {
         "samples": 0,
@@ -70,25 +70,25 @@
         }
       },
       "reconciliation": {
-        "samples": 26,
+        "samples": 27,
         "durationMs": {
-          "observed": 26,
+          "observed": 27,
           "missing": 0,
-          "median": 263898
+          "median": 263408
         },
         "conflicts": {
-          "observed": 13,
+          "observed": 14,
           "missing": 13,
           "median": 0
         },
         "unnecessaryPrompts": {
           "observed": 8,
-          "missing": 18,
+          "missing": 19,
           "median": 0
         },
         "repeatedContextLoads": {
           "observed": 8,
-          "missing": 18,
+          "missing": 19,
           "median": 0.5
         }
       }
@@ -98,32 +98,26 @@
     {
       "kind": "rule",
       "disposition": "implemented",
-      "target": "AGENTS.md",
-      "evidence": "Reconciled AGENTS.md (landing in merge trains, --one for exceptions), BACKLOG-RULES (Records kept as JSON) and docs/backlog/records.md and steps.md (unchanged here since v12.2.2, taken whole) from project-harness v12.2.2 to v12.8.2; copied parallel-work.md, rule-review.md and audit.md from v12.8.2 (F-190-T01)"
+      "target": "docs/backlog/steps.md",
+      "evidence": "Reconciled from project-harness v12.9.1 to v13.0.0: steps.md (a step names its area, B-150), feature-plans.md (at most 99 steps per record), review.md (built views are the default); copied maintenance.md, parallel-work.md, session-start.md and audit-findings.md from v13.0.0 (B-335-T01, #1529)"
     },
     {
       "kind": "tool",
       "disposition": "implemented",
       "target": "tools/work-items.mjs",
-      "evidence": "13 copied files updated from v12.8.2 (work-items migrate and JSON records, notBefore, merge trains, proposals blocks, audit findings); maintenance.requireMeasurement kept on (owner 2026-12-10, \"keep it on\"); NERV's readers read JSON-and-prose records, with tests (F-190-T01)"
+      "evidence": "13 copied tools updated from v13.0.0 (unset views read as built, one landing queue per repository and --expect in merge-when-green, new.mjs --area, enforced audit error, removed copies named); CI views step reads an unset views as built; views kept explicit \"built\" for Coordinator checkouts on 12.x (B-335-T01)"
     },
     {
       "kind": "tool",
       "disposition": "backlog",
-      "target": "F-190",
-      "evidence": "work-items migrate refuses 23 NERV records (owner cues without an ownerKind step, one unknown row, one repeated step): F-190-T02; axe pass per route: F-190-T03"
+      "target": "B-335",
+      "evidence": "check:backlog's new warning lists 64 open steps without an area: B-335-T02"
     },
     {
       "kind": "tool",
       "disposition": "backlog",
       "target": "B-275",
-      "evidence": "tools/verification.mjs differs from its v12.2.2 copy by B-155-T03's JSDoc: B-275-T02; check-pr-record now reads JSON records, which the template's copy does not: noted on B-275-T01"
-    },
-    {
-      "kind": "tool",
-      "disposition": "implemented",
-      "target": "tools/guard.mjs",
-      "evidence": "Reconciled to v12.9.1 (B-157): the push guard reads archives over 1 MiB; NERV's archive passed that limit and blocked Queue A's F-195 push (B-306)."
+      "evidence": "tools/verification.mjs still differs from its template copy by B-155-T03's JSDoc: B-275-T02, unchanged by this reconcile"
     }
   ]
 }

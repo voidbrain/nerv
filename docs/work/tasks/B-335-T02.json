@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-335-T02",
+  "parent": "B-335",
+  "title": "Give NERV's 64 open steps without an area one of docs/areas.json's areas",
+  "goal": "check:backlog (🦺 Harness 12.10.0, B-150) warns on every open step with no area; NERV had 64 at the 13.0.0 reconcile",
+  "status": "planned",
+  "acceptance": [
+    "npm run check:backlog prints no 'open step with no area' warning",
+    "Each area chosen from the step's record and its other steps; a doubtful one is named in the PR"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
