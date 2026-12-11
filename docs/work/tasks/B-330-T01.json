@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-330-T01",
+  "parent": "B-330",
+  "title": "The running batch card shows when it started and counts only open steps as hours left",
+  "goal": "The running batch card shows when it started and counts only open steps as hours left",
+  "status": "planned",
+  "acceptance": [
+    "A test committed failing first: a running batch shows 'since <frozen time>' (today), never a forecast date; hours left count only open steps (skipped and done count 0); Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1521,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
