@@ -4,7 +4,7 @@
   "parent": "B-315",
   "title": "Measure the Graph with every card on a quiet machine, then draw only what is on screen (or the measured cause), keeping each card's place",
   "goal": "Measure the Graph with every card on a quiet machine, then draw only what is on screen (or the measured cause), keeping each card's place",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "With every step shown, the Graph scrolls and hovers without visible stalls on a quiet machine (a measured budget in the PR), and cards keep their place while it loads",
     "F-205 (Collapse all folds groups) may make the full view rarer, not faster: this step is about the full view itself"
