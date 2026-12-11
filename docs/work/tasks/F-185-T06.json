@@ -7,11 +7,13 @@
   "status": "planned",
   "acceptance": [
     "A queue mark (runner icon and name) on cards, tree and list rows; Matrix rows by queue and by lane (agent, night, owner); a queue filter in every view; a Timeline row per queue (F-170-T02); drawn by the Bricks graph component",
-    "2026-12-09 (Queue A, batch 1): waits on 🧱 bricks:F-017-T16 (Bricks first). Bricks shows the queue as bare text on full cards only, has no runner icon, and its Matrix groups by area, project or queue, not by lane; F-017-T16 adds the runner-icon queue mark on cards, tree and list rows and Matrix rows by lane"
+    "2026-12-09 (Queue A, batch 1): waits on 🧱 bricks:F-017-T16 (Bricks first). Bricks shows the queue as bare text on full cards only, has no runner icon, and its Matrix groups by area, project or queue, not by lane; F-017-T16 adds the runner-icon queue mark on cards, tree and list rows and Matrix rows by lane",
+    "2026-12-10, skipped (Queue B batch 6): bricks:F-017-T16 merged in bricks#225 after 0.20.0, which NERV has; it waits for the next Bricks release (🧱 Bricks:F-017-T05, an owner OK)"
   ],
   "dependsOn": [
     "F-164-T12",
-    "bricks:F-017-T16"
+    "bricks:F-017-T16",
+    "bricks:F-017-T05"
   ],
   "resources": [
     "AGENTS.md"
@@ -46,6 +48,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1473,
+      "note": "Queue B batch 6"
     }
   ],
   "areas": [

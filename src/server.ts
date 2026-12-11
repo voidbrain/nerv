@@ -750,6 +750,14 @@ export function makeServer(
           return;
         }
         reply(200, { average: store.queuesRan() });
+      } else if (req.method === 'GET' && path === '/api/live-index/queue-batches') {
+        // F-181-T07: each queue's latest batch from NERV's queue state, so the batch river counts its done steps.
+        if (url.search) throw new Error('Unknown queue batches query.');
+        if (!store.queueBatches) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        reply(200, { batches: store.queueBatches() });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
         if (!store.baselines) {
