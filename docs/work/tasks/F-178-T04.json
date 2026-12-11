@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
-    "The Workshop task panel uses bx-dialog (a side-sheet variant added in Bricks first if missing): focus return, Escape, full screen on the phone; the hand-built dialog, its styles and tests are removed; axe clean"
+    "The Workshop task panel uses bx-dialog (a side-sheet variant added in Bricks first if missing): focus return, Escape, full screen on the phone; the hand-built dialog, its styles and tests are removed; axe clean",
+    "Skipped 2026-12-11 (Queue A batch 18): bx-dialog in Bricks 0.21.0 is modal only (showModal makes the page inert), and the task panel is a non-modal side panel beside the graph (other cards and the chat stay usable, it resizes); the side-sheet variant is 🧱 Bricks:F-006-T21, then a Bricks release"
   ],
   "resources": [
     "web/src/**",
@@ -37,7 +38,8 @@
     "estimateAgentHours": 1.5
   },
   "dependsOn": [
-    "F-178-T01"
+    "F-178-T01",
+    "bricks:F-006-T21"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [
