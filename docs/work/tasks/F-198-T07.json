@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-198-T07",
+  "parent": "F-198",
+  "title": "Summary areas table: each macro-area row folds its areas, with Expand all and Collapse all",
+  "goal": "Summary areas table: each macro-area row folds its areas, with Expand all and Collapse all",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 with a screenshot of the Summary's Areas section: \"All its areas open close?\". Each macro-area row has a chevron button (aria-expanded) that shows or hides its areas; Expand all and Collapse all above the table (the Graph's words wgExpandAll and wgCollapseAll); all open by default, the folds kept per macro-area across reloads like the section folds; the sort keeps each area under its macro-area (F-198-T05); a browser test committed failing first; Italian and English; axe. Assumption, cheap to undo: open by default, so nothing hides until the owner folds it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1497,
+      "note": "owner 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

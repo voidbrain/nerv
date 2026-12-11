@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-319",
+  "kind": "bug",
+  "title": "Summary Areas settings row: the two field labels sit at different heights",
+  "priority": "P3",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}
