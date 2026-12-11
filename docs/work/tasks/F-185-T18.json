@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-185-T18",
+  "parent": "F-185",
+  "title": "Parked steps in the views: dependents show 'waits on X, parked', and Park and Move to queue N in the river's batch panel",
+  "goal": "The rest of F-185-T02 (split 2026-12-11, Queue B batch 9): the views say why a dependent cannot move, and the river's batch panel parks or moves a step",
+  "status": "planned",
+  "acceptance": [
+    "A step that waits on a parked step shows 'waits on X, parked' (Italian and English) in the Workshop views and the river",
+    "Owner 2026-12-09 in chat (\"can pause/stop/remove from a queue?\"): Park (remove from the queue) and Move to queue N on each step in the river's batch panel, through the same positions draft as the card menu (src/workshop-positions.ts positionsAfterPark, positionsAfterQueue)",
+    "Browser test in both languages; axe clean"
+  ],
+  "dependsOn": [
+    "F-185-T02",
+    "F-181-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": []
+}
