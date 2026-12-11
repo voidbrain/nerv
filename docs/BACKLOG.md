@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 27 | 7 | 90 | 65 |
+| **This week** | 27 | 7 | 91 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 103 | 118 |
+| **Open** | 103 | 119 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 869.25 h agent + 29.5 h owner across 710 open steps of 102 features and 117 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 870.75 h agent + 29.5 h owner across 711 open steps of 102 features and 118 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -517,7 +517,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-299-T01 — A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode (Planned).
+💻 **→** Next: B-299-T01 — A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -529,7 +529,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-299-t01"></a>B-299-T01 — A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode | — | 0 h | 1 h | Planned | — | [B-299-T02](#b-299-t02) | old-dashboard-migration | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded; [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11 |
+| 🟢 Small | <a id="b-299-t01"></a>B-299-T01 — A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode | — | 0 h | 1 h | Implemented; verification pending | — | [B-299-T02](#b-299-t02) | old-dashboard-migration | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded; [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33 |
 | 🟡 Medium | <a id="b-299-t02"></a>B-299-T02 — One Bricks token map per theme in styles.css; the twelve copies go | — | 0 h | 2 h | Planned | [B-299-T01](#b-299-t01) | — | old-dashboard-migration | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3 h | 0 of 2 completed | | | | |
 
@@ -540,7 +540,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-299-T01: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded; [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11 · B-299-T02: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded. — |
+| PR / evidence | Steps: B-299-T01: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded; [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33 · B-299-T02: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-09 |
@@ -587,6 +587,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-10 |
 | Verification | Pending |
 | Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### <a id="b-334"></a>[🐞 B-334](#top)
+
+**River: a queue with no batch shows a planned batch as Running, and planned batches count merged steps as done**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-334-T01 — River: Running only for a store batch; planned batches hold only work left (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11 22:10, River screenshot: 'this the real situation?'. No: Q3·1 'Running · 8/10 done' while queue 3 has no batch in the store (nerv queue 3: 'Queue 3 has no batch'): the column comes from the Timeline's Queues in parallel (3), a plan, yet its first batch is labelled Running (F-170-T22 says the count is a plan). Queued and Future batches show '9/10 done', '10/10 done · 0 h left' (Q3·3): planned batches still hold steps awaiting verification (merged, only closing left) and count them as done, so a future batch can be all done |
+| **Reproduce** | Queues in parallel 3 with two store queues; implemented steps not yet closed in the order |
+| **Check** | A browser test committed failing first: a queue with no store batch shows its first batch as planned (never Running, no progress bar of done steps); planned batches leave out steps awaiting verification, as the freeze does since B-323 (deliberate change of B-294's river expectation: to-verify steps show only on the running batch that holds them and in the verify list, not in future batches) |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-334-t01"></a>B-334-T01 — River: Running only for a store batch; planned batches hold only work left | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1526](https://github.com/voidbrain/nerv/pull/1526) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-334.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-334-T01: [PR #1526](https://github.com/voidbrain/nerv/pull/1526) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
 
 </details>
 
@@ -3046,9 +3087,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.75 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-324-T01 — Queues in parallel shows the saved count on first render, in the river and the Timeline (Planned).
+💻 **→** Next: B-324-T01 — Queues in parallel shows the saved count on first render, in the river and the Timeline (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -3060,7 +3101,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-324-t01"></a>B-324-T01 — Queues in parallel shows the saved count on first render, in the river and the Timeline | — | 0 h | 0.75 h | Planned | workshop-and-planning | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11 |
+| 🟢 Small | <a id="b-324-t01"></a>B-324-T01 — Queues in parallel shows the saved count on first render, in the river and the Timeline | — | 0 h | 0.75 h | Implemented; verification pending | workshop-and-planning | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33 |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.75 h | 0 of 1 completed | | |
 
 <details>
@@ -3070,7 +3111,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-324-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11. — |
+| PR / evidence | Steps: B-324-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
@@ -4465,9 +4506,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-325-T01 — Plan column group panel: a real Back control, no sideways scroll, rows show the title and hours in full (Planned).
+💻 **→** Next: B-325-T01 — Plan column group panel: a real Back control, no sideways scroll, rows show the title and hours in full (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4479,7 +4520,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-325-t01"></a>B-325-T01 — Plan column group panel: a real Back control, no sideways scroll, rows show the title and hours in full | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11 |
+| 🟡 Medium | <a id="b-325-t01"></a>B-325-T01 — Plan column group panel: a real Back control, no sideways scroll, rows show the title and hours in full | — | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33 |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -4489,7 +4530,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-325-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11. — |
+| PR / evidence | Steps: B-325-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
@@ -4548,7 +4589,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2.5 h | `bricks:F-049-T01` | — | ⏳ | — | — |
 
 💻 **→** Next: B-327-T01 — Timeline: one vertical scroll, the Forecast title once, a compact settings row (Planned).
 
@@ -4560,10 +4601,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-327-t01"></a>B-327-T01 — Timeline: one vertical scroll, the Forecast title once, a compact settings row | — | 0 h | 2.5 h | Planned | workshop-and-planning | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11 |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2.5 h | 0 of 1 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-327-t01"></a>B-327-T01 — Timeline: one vertical scroll, the Forecast title once, a compact settings row | — | 0 h | 2.5 h | Planned | `bricks:F-049-T01` | — | workshop-and-planning | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33 |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2.5 h | 0 of 1 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -4572,7 +4613,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-327-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11. — |
+| PR / evidence | Steps: B-327-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |

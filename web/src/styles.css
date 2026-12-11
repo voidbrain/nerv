@@ -16,6 +16,8 @@ input[type=checkbox]{display:inline-block;width:auto;margin:0;padding:0;accent-c
 time{white-space:nowrap}
 /* F-130-T20: Bricks' sortable list reads the Bricks tokens: map them to the workspace's, where the list sits. */
 bx-sortable-list{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-sortable-item-bg:var(--panel);--bx-sortable-border:var(--border);--bx-sortable-active:var(--accent);--bx-control-bg:var(--panel2);--bx-control-fg:var(--text);--bx-control-border:var(--border)}
+/* B-299-T01: Bricks declares its tab tokens on :root, so they keep its light base and blue accent whatever the panel maps; declared again on the tabs, they read the panel's --bx-… map (Pilots, Skills, Bases). */
+bx-tabs{--bx-tabs-tab-bg:var(--bx-surface-raised);--bx-tabs-tab-fg:var(--bx-text);--bx-tabs-tab-border:var(--bx-border);--bx-tabs-active-bg:var(--bx-accent);--bx-tabs-active-fg:var(--bx-on-accent);--bx-tabs-active-border:var(--bx-accent)}
 /* F-130-T23: Bricks' draft bar reads the Bricks tokens: map them to the workspace's, where the bar sits. */
 bx-draft-bar{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-control-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent);--bx-on-accent:var(--brand-fg);--bx-danger:var(--warn)}
 /* F-194-T01: under Mono (Bricks' mono) emoji take their text glyph where the platform has one, and pictures render in greys. */
