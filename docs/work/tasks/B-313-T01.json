@@ -43,7 +43,10 @@
       "pr": 1474,
       "note": "batch 12"
     },
-    1482
+    {
+      "pr": 1482,
+      "note": "fails on Linux too; waits for Bricks 0.22.0"
+    }
   ],
   "areas": [
     "workshop-and-planning"
