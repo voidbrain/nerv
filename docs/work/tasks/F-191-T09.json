@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "F-191-T09",
+  "parent": "F-191",
+  "title": "coding.push_pr onto an existing PR branch, for Send to an agent",
+  "goal": "coding.push_pr onto an existing PR branch, for Send to an agent",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 5): coding.push_pr can push an agent's resolution onto the open PR's own branch (never a force-push, never main), behind the same card; the two comments that say it never does are updated; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": []
+}

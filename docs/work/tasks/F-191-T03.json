@@ -10,10 +10,12 @@
     "The batch river gains a Landing zone between Running and Past: each merge train (a train/* branch, project-harness F-136-T02's tool) or single landing PR as a band naming its PRs (project icon and name, ID, title), each CI job by name with its state in words (queued, running, passed, failed, rerun, cancelled with no runner), the reruns so far and the expected merge time; a merged train moves to Past with its batch steps; a failed check says which test and opens the run",
     "Read through the Coordinator's GitHub fetch (5 minutes) and refreshed at once when NERV itself starts or reruns a landing (F-191-T02); drawn by bricks bx-river and bx-batch-band (Bricks first; a Bricks step first if a part is missing); Italian and English; axe; browser tests committed failing first",
     "Relates to F-170-T19 (the forecast counts landing): the expected merge time shown here is that step's estimate",
-    "Owner 2026-12-09 (\"we already had something landing panel, wrong?\"): the home Agenda card already lists what landed today, what is in progress and what is next; trains in flight are not there. One source, two shapes: the river's Landing zone draws them as bands, and the Agenda card adds one line per train in flight (\"Train 11: 4 PRs, Windows rerunning\") that opens the river at the Landing zone, beside what landed today; no third landing view (project-harness F-139)"
+    "Owner 2026-12-09 (\"we already had something landing panel, wrong?\"): the home Agenda card already lists what landed today, what is in progress and what is next; trains in flight are not there. One source, two shapes: the river's Landing zone draws them as bands, and the Agenda card adds one line per train in flight (\"Train 11: 4 PRs, Windows rerunning\") that opens the river at the Landing zone, beside what landed today; no third landing view (project-harness F-139)",
+    "2026-12-11 (Queue B batch 7): F-191-T02 closed as split; the landing NERV starts is F-191-T07 and the rerun F-191-T06, so this step depends on them instead"
   ],
   "dependsOn": [
-    "F-191-T02"
+    "F-191-T06",
+    "F-191-T07"
   ],
   "resources": [
     "AGENTS.md"

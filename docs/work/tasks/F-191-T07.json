@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-191-T07",
+  "parent": "F-191",
+  "title": "NERV's lander: landings table, one lander per repository, per-PR results, Land and Add to train as the owner's card",
+  "goal": "NERV's lander: landings table, one lander per repository, per-PR results, Land and Add to train as the owner's card",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 3): a landings table (additive, created at construction); one lander child per repository running the installed tools/merge-when-green.mjs with --expect, sharing the Harness per-repository lock; after any exit each PR's row read from GitHub; restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own; github.land_pr and github.train_add always the owner's Blue card, head-bound to the merge; a join test with the real tool; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T05",
+    "project-harness:F-141-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": []
+}

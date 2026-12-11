@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-191-T08",
+  "parent": "F-191",
+  "title": "PR buttons in the task panel and the coding job view, Send to an agent for a conflict",
+  "goal": "PR buttons in the task panel and the coding job view, Send to an agent for a conflict",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 4): on each open PR Land, Add to train, Update from main and Rerun failed check; a conflicting PR shows Send to an agent instead of Land and Update, never an automatic resolution; each result in words in a polite live region ('Waiting for your approval', 'In the train with #12, #14', 'Landed', 'Stopped: check lint failed'); Italian and English; a browser test with axe committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T06",
+    "F-191-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": []
+}
