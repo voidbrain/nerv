@@ -4,7 +4,7 @@
   "parent": "B-309",
   "title": "Make the pilots panel's axe check wait for the tab colours to settle",
   "goal": "Make the pilots panel's axe check wait for the tab colours to settle",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-309-T01: the test waits for the tab's colour to settle before axe runs (or the cause is named otherwise), committed failing first where it can be made to fail; the selected tab's settled colours meet 4.5:1; the assertion keeps axe's contrast rule."
   ],
