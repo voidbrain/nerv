@@ -980,7 +980,7 @@ export const underDialog = (html: string): string =>
       --bx-disclosure-fg: var(--title);
     }
     /* The two settings one size: a select draws a pixel taller than an input of the same Bricks style. */
-    /* B-319: the two fields side by side at every width, each up to 12rem; a longer label wraps to more lines, so
+    /* The two fields side by side at every width, each up to 12rem; a longer label wraps to more lines, so
        each field fills the row's height with its label on top and its control at the bottom: labels and controls
        line up (bx-form-field's .field and .label are its label-over-control column). */
     .sm-area-fields {
