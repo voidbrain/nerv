@@ -1968,7 +1968,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       color: var(--accent);
       white-space: nowrap;
     }
-    /* F-198-T01: a step's macro-area as a short tag, muted, framed by a hairline. */
+    /* A step's macro-area as a short tag, muted, framed by a hairline. */
     .wg-macro {
       padding: 0 3px;
       border: 1px solid var(--border);
@@ -1976,7 +1976,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       color: var(--muted);
       white-space: nowrap;
     }
-    /* F-185-T06: the queue a step is in: the runner icon beside the queue's name, muted. */
+    /* The queue a step is in: the runner icon beside the queue's name, muted. */
     .wg-queue {
       display: inline-flex;
       align-items: center;
@@ -2639,7 +2639,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       clip: rect(0 0 0 0);
       white-space: nowrap;
     }
-    /* F-197-T01: a project, area or record row: its chevron, name, open steps and hours left. */
+    /* A Tree project, area or record row: its chevron, name, open steps and hours left. */
     .wg-tree-group {
       display: inline-flex;
       align-items: center;

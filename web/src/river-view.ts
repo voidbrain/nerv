@@ -210,7 +210,7 @@ const DAYS = 7;
         font-size: 16px;
       }
     }
-    /* F-181-T11: the panel stays in view beside the river, no taller than the area that scrolls it (panelMax), and its
+    /* The panel stays in view beside the river, no taller than the area that scrolls it (panelMax), and its
        steps scroll inside it, the head and meta still; the list's end never scrolls the page. */
     .rv-panel {
       align-self: start;
