@@ -118,3 +118,30 @@ it('F-170-T23: the full date and time for the tooltip and screen readers', () =>
   assert.equal(startWhen(wed, wed, 'en', { timeZone: tz, running: true }).full, 'Running now');
   assert.equal(startWhen(wed, wed, 'it', { timeZone: tz }).full, 'Può partire ora');
 });
+
+it('B-315: formatting the same kind of date again builds no new Intl.DateTimeFormat', () => {
+  const real = Intl.DateTimeFormat;
+  let built = 0;
+  const counting = new Proxy(real, {
+    construct(target, args) {
+      built++;
+      return Reflect.construct(target, args);
+    },
+  });
+  const now = Date.UTC(2026, 11, 11, 9, 0);
+  const run = () => {
+    formatDate('2026-12-15T18:30:00Z', 'en', { now: new Date(now), timeZone: 'Europe/Rome', relative: true });
+    formatDate('2026-12-15', 'it', { now: new Date(now) });
+    startWhen(now + 3 * 86_400_000, now, 'en', { timeZone: 'Europe/Rome' });
+    startWhen(now + 20 * 86_400_000, now, 'it', { timeZone: 'Europe/Rome' });
+  };
+  Intl.DateTimeFormat = counting;
+  try {
+    run();
+    built = 0;
+    run();
+  } finally {
+    Intl.DateTimeFormat = real;
+  }
+  assert.equal(built, 0, 'each formatter is built once and reused (the Graph formats a date for every card)');
+});

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-300-T02",
+  "parent": "B-300",
+  "title": "A change reads only the dashboard pages whose part changed",
+  "goal": "A change reads only the dashboard pages whose part changed",
+  "status": "planned",
+  "acceptance": [
+    "Split from B-300-T01 (Queue A batch 18): the stream names what changed, or the server keeps a revision per page, and the feed re-reads only those pages; failing tests first across the server and the feed",
+    "Design review first: the server's one dashboard revision is SQLite's data_version and total_changes for the whole database; a revision per page needs change tracking in the local store (triggers or per-table counters), a private data store change",
+    "The safety read and the fallback poll are unchanged"
+  ],
+  "dependsOn": [
+    "B-300-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1483,
+      "note": "Queue A batch 18"
+    }
+  ]
+}

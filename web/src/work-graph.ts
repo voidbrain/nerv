@@ -129,6 +129,12 @@ import {
  * slack, node detail panel, and optional Eva skill-tree skin. Mirrors bricks `bx-work-graph`
  * contract and uses CSS tokens only so it swaps into `@voidbrain/bricks` cleanly when F-130-T18 lands.
  */
+/** F-170-T23: a card's forecast start: short on the card, full in the tooltip, and as an instant. */
+interface StartWords {
+  short: string;
+  full: string;
+  iso: string;
+}
 /** F-164-T29: the graph's layout, kept in this browser ('matrix' is the Kanban layout, F-164-T54). */
 interface LayoutChoice {
   kind: 'tree' | 'matrix' | 'treemap' | 'list';
@@ -3654,7 +3660,7 @@ export class WorkGraphView {
       const { x: seenX, y: seenY } = this.seen();
       const ratio = this.pixelRatio();
       const roles = this.lineRoles();
-      this.theme.choice();
+      this.theme.tokens();
       const canvas = this.edgesCanvas()?.nativeElement;
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx) return;
@@ -4303,8 +4309,22 @@ export class WorkGraphView {
   });
   /** F-170-T23, F-170-T22: the queue count behind the forecast start is a plan until the real queues drive it. */
   protected readonly startsPlan = computed(() => this.t().wgStartsPlan.replace('{n}', String(this.startOf().queues)));
+  /** B-315: each card's forecast start in words, worked out once per forecast, language and running steps: a card asks
+   * for it several times on every redraw, and a hover redraws every card. */
+  private readonly startWords = computed(() => {
+    this.language.lang();
+    this.startOf();
+    this.working();
+    return new Map<string, StartWords | null>();
+  });
   /** F-170-T23: the forecast start in words (running for a step an agent works on); null when done, to verify or not forecast. */
-  protected startAt(n: WorkGraphNode): { short: string; full: string; iso: string } | null {
+  protected startAt(n: WorkGraphNode): StartWords | null {
+    const words = this.startWords();
+    let at = words.get(n.id);
+    if (at === undefined) words.set(n.id, (at = this.startIn(n)));
+    return at;
+  }
+  private startIn(n: WorkGraphNode): StartWords | null {
     const lang = this.language.lang();
     const { now, starts } = this.startOf();
     if (this.cardWorking(n.id))
