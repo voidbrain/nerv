@@ -4,14 +4,17 @@
   "parent": "B-318",
   "title": "Find why the chat popover ignores the theme and shows blank fields, and fix it",
   "goal": "Find why the chat popover ignores the theme and shows blank fields, and fix it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A browser test committed failing first: the open popover's panel background and text follow the theme's tokens in every theme and mode (dark and light), its input has a visible label or placeholder, the empty log says how to start, in Italian and English; axe; the cause named (NERV's theme scope or a Bricks token; a Bricks fix is a 🧱 Bricks step first)",
-    "Owner 2026-12-11, same screenshot: the Send button and the floating chat button are blue instead of the theme's primary (accent) colour, in every theme but Mono: the popover takes Bricks' default tokens rather than NERV's theme and accent; the test also checks both buttons use the accent token in each theme and accent"
+    "Owner 2026-12-11, same screenshot: the Send button and the floating chat button are blue instead of the theme's primary (accent) colour, in every theme but Mono: the popover takes Bricks' default tokens rather than NERV's theme and accent; the test also checks both buttons use the accent token in each theme and accent",
+    "2026-12-11 (Queue B batch 8): cause: NERV's theme scope. Bricks components read their own --bx-… tokens and NERV maps them where each component is used; web/src/workshop-chat.ts mapped none, so bx-chat-popover and bx-chat took Bricks' defaults (a light panel, Bricks' blue accent). No Bricks fix needed. Fixed: the chat's host maps surface, text, border, accent, on-accent, focus, control and danger tokens to NERV's; the message box has a placeholder and an empty log shows a --muted line saying how to start (en, it). Browser test test/workshop-chat-theme.browser.mjs committed failing first: Simple and EVA, dark and light, four accents and Mono: the panel's colour and text, the floating button and Send on the accent, the placeholder, the start line, axe"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "web/src/workshop-chat.ts",
+    "test/workshop-chat-theme.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
