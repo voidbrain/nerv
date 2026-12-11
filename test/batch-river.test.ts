@@ -230,7 +230,7 @@ test('B-334: a store batch holding only steps awaiting verification runs on, so 
 });
 
 // F-185-T16: a skipped step is never next in the batch that skipped it; it goes first into its queue's next batch.
-test('B-330, F-185-T16: a skipped step is never next; it goes first into its queue\'s next batch', () => {
+test("B-330, F-185-T16: a skipped step is never next; it goes first into its queue's next batch", () => {
   const nodes = [
     node('W', { placement: 0 }),
     node('M1', { placement: 1, status: 'implemented' }),
