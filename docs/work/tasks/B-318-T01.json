@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-318-T01",
+  "parent": "B-318",
+  "title": "Find why the chat popover ignores the theme and shows blank fields, and fix it",
+  "goal": "Find why the chat popover ignores the theme and shows blank fields, and fix it",
+  "status": "planned",
+  "acceptance": [
+    "A browser test committed failing first: the open popover's panel background and text follow the theme's tokens in every theme and mode (dark and light), its input has a visible label or placeholder, the empty log says how to start, in Italian and English; axe; the cause named (NERV's theme scope or a Bricks token; a Bricks fix is a 🧱 Bricks step first)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
