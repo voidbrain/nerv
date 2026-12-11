@@ -70,6 +70,14 @@ const nameSizeBillions = (model: string): number | undefined => {
   return m ? Number(m[1]) : undefined;
 };
 
+/** B-333-T01: each column padded to its widest cell, a cell past 32 characters cut with …; the last column runs on. */
+function alignColumns(rows: readonly (readonly string[])[]): string[] {
+  const cut = (cell: string) => (cell.length > 32 ? `${cell.slice(0, 31).trimEnd()}…` : cell);
+  const cells = rows.map((row) => row.map((cell, i) => (i < row.length - 1 ? cut(cell) : cell)));
+  const widths = cells[0]!.map((_, i) => Math.max(...cells.map((row) => row[i]?.length ?? 0)));
+  return cells.map((row) => row.map((cell, i) => (i < row.length - 1 ? cell.padEnd(widths[i]!) : cell)).join('  '));
+}
+
 export function runPilotChoice(input: PilotChoiceInputs): { text: string; applied: false } {
   const roster = input.map.trim() ? undefined : input.pilots;
   const mapped = input.map
@@ -147,16 +155,20 @@ export function runPilotChoice(input: PilotChoiceInputs): { text: string; applie
   });
   const table = proposalTable(choices, roster && new Map(roster.map((p) => [p.id, p.does])));
   const byId = new Map(choices.map((c, i) => [c.pilotId, table[i]!]));
-  // B-274-T01: in roster order; a pilot with no pack says how to give it one.
-  const lines = roster
-    ? roster.map((p) => byId.get(p.id) ?? `${p.id}\t${p.does}\tno Gauntlet pack: nerv pilots set ${p.id} --pack PACK`)
-    : table;
+  // B-274-T01: in roster order. B-333-T01: a pilot with no pack shows '—', and the hint is said once below.
+  const rowsOut = roster ? roster.map((p) => byId.get(p.id) ?? [p.id, p.does, '—', '—', '—', '—', '—']) : table;
+  const noPack = roster?.filter((p) => !p.pack).map((p) => p.id) ?? [];
   return {
     text: [
-      roster
-        ? 'Pilot\tWhat it does\tPack\tChosen model\tPass rate\tDate\tWhy'
-        : 'Pilot\tPack\tChosen model\tPass rate\tDate\tWhy',
-      ...lines,
+      ...alignColumns([
+        roster
+          ? ['Pilot', 'What it does', 'Pack', 'Chosen model', 'Pass rate', 'Date', 'Why']
+          : ['Pilot', 'Pack', 'Chosen model', 'Pass rate', 'Date', 'Why'],
+        ...rowsOut,
+      ]),
+      ...(noPack.length
+        ? [`No Gauntlet pack: ${noPack.join(', ')}. Give one with nerv pilots set ID --pack PACK.`]
+        : []),
       // F-155-T04: with a previous applied-choice table, the proposal also says what went stale since.
       ...(input.previous && existsSync(input.previous) ? staleLines(input.previous, rows, candidates) : []),
       "Proposal only — nothing is applied without the owner's yes.",

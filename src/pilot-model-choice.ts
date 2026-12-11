@@ -205,12 +205,13 @@ export function pilotChoiceStaleness(
 
 /** F-155-T02: the owner-facing table — pilot, pack, choice with route, pass rate, newest run. It applies nothing. */
 /** One row per choice; with `does` (B-274-T01) each row also says what the pilot does, after its id. */
-export function proposalTable(choices: readonly PilotChoice[], does?: ReadonlyMap<string, string>): string[] {
-  return choices.map(
-    (c) =>
-      `${c.pilotId}\t${does ? `${does.get(c.pilotId) ?? ''}\t` : ''}${c.pack}\t` +
-      (c.model && c.route && c.passRate !== null
-        ? `${c.route} ${c.model}\t${Math.round(c.passRate * 100)} %\t${c.finished?.slice(0, 10) ?? ''}\t${c.reason}`
-        : `no choice — ${c.reason}`),
-  );
+export function proposalTable(choices: readonly PilotChoice[], does?: ReadonlyMap<string, string>): string[][] {
+  return choices.map((c) => [
+    c.pilotId,
+    ...(does ? [does.get(c.pilotId) ?? ''] : []),
+    c.pack,
+    ...(c.model && c.route && c.passRate !== null
+      ? [`${c.route} ${c.model}`, `${Math.round(c.passRate * 100)} %`, c.finished?.slice(0, 10) ?? '', c.reason]
+      : ['—', '—', '—', `no choice — ${c.reason}`]),
+  ]);
 }
