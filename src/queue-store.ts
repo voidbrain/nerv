@@ -5,7 +5,15 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { agentCanStart, type WorkGraphNode } from './live-index.ts';
-import { BATCH_SIZE, freezeBatch, OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './queues.ts';
+import {
+  BATCH_SIZE,
+  awaitsVerification,
+  freezeBatch,
+  OPEN_PR_LIMIT,
+  prWait,
+  type OpenPrCount,
+  type PrWait,
+} from './queues.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -251,7 +259,9 @@ export class QueueStore {
       else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
-    const steps = [...carry, ...freezeBatch(nodes, { taken, size: BATCH_SIZE - carry.length })];
+    // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
+    const open = nodes.filter((n) => !awaitsVerification(n));
+    const steps = [...carry, ...freezeBatch(open, { taken, size: BATCH_SIZE - carry.length })];
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
     const batch = this.freeze(queue, steps, now);

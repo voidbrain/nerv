@@ -194,6 +194,42 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     }
   });
 
+  // B-323: the next batch leaves out steps awaiting verification (merged, only closing left), as the queue's next step
+  // does (B-294); the river's planned batches still show them, as to verify (freezeBatch, test/batch-river.test.ts).
+  it('B-323: the next batch leaves out steps already implemented or with no hours left', () => {
+    const store = new Store(':memory:');
+    const step = (id: string, placement: number, over: object = {}) => ({
+      id: `alpha:${id}`,
+      kind: 'step',
+      state: 'available',
+      status: 'planned',
+      agentReady: true,
+      remainingHours: 2,
+      placement,
+      ownerKind: null,
+      category: 'code',
+      ...over,
+    });
+    try {
+      const q = store.queues();
+      q.freeze(1, [T(1)]);
+      q.progress(1, T(1), { state: 'done', pr: 11 });
+      q.sweep(1, 'done', 'records PR 12');
+      q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
+      const nodes = [
+        step('IMPL', 0, { status: 'implemented', remainingHours: 0 }),
+        step('ZERO', 1, { remainingHours: 0 }),
+        step('OPEN', 2),
+      ];
+      assert.deepEqual(
+        q.next(1, nodes as never).batch!.steps.map((s) => s.step),
+        ['alpha:OPEN'],
+      );
+    } finally {
+      store.close();
+    }
+  });
+
   it('carries a skipped step once: skipped twice, it stays out and the note says why', () => {
     const store = new Store(':memory:');
     const nodes = GRAPH.nodes.map((n) => ({ ...n, kind: 'step' })) as never;
