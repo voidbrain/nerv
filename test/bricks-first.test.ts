@@ -38,7 +38,8 @@ function unlisted(files: ReadonlyMap<string, string>, record: string): string[] 
 function webSources(dir = 'web/src'): Map<string, string> {
   const files = new Map<string, string>();
   for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, e.name);
+    // Forward slashes on every platform: the record lists the files as web/src/<name>.ts (Windows joins with \).
+    const path = join(dir, e.name).replaceAll('\\', '/');
     if (e.isDirectory()) for (const [p, t] of webSources(path)) files.set(p, t);
     else if (e.name.endsWith('.ts')) files.set(path, readFileSync(path, 'utf8'));
   }
