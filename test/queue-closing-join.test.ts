@@ -1,0 +1,213 @@
+// F-185-T14 the join: a queue's batch closed through the CLI (steps, sweep, report), then the CLI asks the running
+// service for the next batch, planned from work_graph against the other queues' open steps. Invented steps only.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { databasePath } from '../src/config.ts';
+import { fingerprint } from '../src/mcp.ts';
+import { ProcessClient } from '../src/process-client.ts';
+import { readQueueNext } from '../src/runtime-tools.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+
+const step = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  repo: id.split(':')[0],
+  parent: id.split(':')[1]!.slice(0, 5),
+  title: `Invented ${id}`,
+  state: 'available',
+  areas: ['core'],
+  remainingHours: 1,
+  ...extra,
+});
+const T = (n: number) => `alpha:F-001-T${String(n).padStart(2, '0')}`;
+const tool = (name: string) => ({
+  name,
+  description: `Invented ${name}.`,
+  inputSchema: { type: 'object', properties: {}, additionalProperties: true },
+  annotations: { readOnlyHint: true, destructiveHint: false },
+});
+// Queue 1's first batch (T01, T02) is done; queue 2 holds T03 and T04 open; T05 to T08 are ready.
+const GRAPH = {
+  version: 1,
+  snapshot: '2026-12-11T09:00:00.000Z',
+  nodes: Array.from({ length: 8 }, (_, i) => step(T(i + 1), { placement: i + 1, ...(i < 2 ? { state: 'done' } : {}) })),
+  edges: [],
+  repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+};
+
+function fakeIndex(): Promise<Server> {
+  const s = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      const m = JSON.parse(raw);
+      if (m.id === undefined) return res.writeHead(202).end();
+      const json = (result: unknown) =>
+        res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
+      if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
+      if (m.method === 'tools/list') return json({ tools: [tool('work_graph')] });
+      json({ content: [{ type: 'text', text: JSON.stringify(GRAPH) }], structuredContent: GRAPH });
+    });
+  });
+  return new Promise((done) => s.listen(0, '127.0.0.1', () => done(s)));
+}
+
+describe('F-185-T14 the join: the next batch is frozen by the service once the batch is closed', () => {
+  const roots: string[] = [];
+  after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+
+  it('report through the CLI, next through the running server: none of queue 2 open steps; queue-batches serves the report', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-queue-closing-'));
+    roots.push(home);
+    const index = await fakeIndex();
+    const url = `http://127.0.0.1:${(index.address() as AddressInfo).port}/mcp`;
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        tools: {
+          mcp: [{ id: 'coordinator', url }],
+          grants: [
+            {
+              server: 'coordinator',
+              tool: 'work_graph',
+              effect: 'read',
+              eva: '00',
+              fingerprint: fingerprint(tool('work_graph')),
+            },
+          ],
+        },
+      }),
+    );
+    const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
+    const store = new Store(databasePath(home), undefined, { home });
+    Object.assign(store, {
+      queueNext: (queue: number) => readQueueNext({ home, toolsProcess: () => tools }, store.queues(), queue),
+    });
+    const token = 'q'.repeat(32);
+    const api = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
+    const port = String((api.address() as AddressInfo).port);
+    const cli = (...a: string[]) =>
+      new Promise<{ status: number; stdout: string; stderr: string }>((done) =>
+        execFile(
+          process.execPath,
+          ['src/cli.ts', ...a],
+          {
+            env: {
+              ...process.env,
+              NERV_HOME: home,
+              NERV_PORT: port,
+              NERV_TOKEN: token,
+              GH_HOST: 'nerv-test.invalid',
+              GH_TOKEN: '',
+            },
+          },
+          (err, stdout, stderr) => done({ status: err ? Number(err.code ?? 1) : 0, stdout, stderr }),
+        ),
+      );
+    const ok = async (...a: string[]) => {
+      const r = await cli(...a);
+      assert.equal(r.status, 0, `${a.join(' ')}: ${r.stderr}`);
+      return r.stdout;
+    };
+    try {
+      await ok('queue', '1', 'freeze', T(1), T(2));
+      await ok('queue', '2', 'freeze', T(3), T(4));
+      await ok('queue', '1', 'done', T(1), '--pr', '11');
+      await ok('queue', '1', 'done', T(2), '--pr', '11');
+      // Before the closing, next is refused and nothing is frozen.
+      const early = await fetch(`http://127.0.0.1:${port}/api/queues/1/next`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token },
+      });
+      assert.equal(early.status, 400);
+      assert.match(((await early.json()) as { error: string }).error, /batch 1 is not closed/);
+      await ok('queue', '1', 'sweep', 'done', '--note', 'records PR 12');
+      const report = join(home, 'report.md');
+      writeFileSync(
+        report,
+        '## Landed\nInvented PR 11.\n## Failed\nNone.\n## Waiting on the owner\nNone.\n## Next batch\nFrozen.\n',
+      );
+      const out = await ok('queue', '1', 'report', '--file', report);
+      assert.match(out, /Queue 1, batch 2: 4 steps/);
+      const shown = JSON.parse(await ok('queue', '1', '--json')) as { batch: number; steps: { step: string }[] };
+      assert.equal(shown.batch, 2);
+      assert.deepEqual(
+        shown.steps.map((s) => s.step),
+        [T(5), T(6), T(7), T(8)],
+      );
+      // Idempotent: the batch is open, so next freezes nothing more.
+      assert.match(await ok('queue', '1', 'next'), /batch 2 is open: nothing to freeze/);
+      const served = (await (
+        await fetch(`http://127.0.0.1:${port}/api/live-index/queue-batches`, {
+          headers: { authorization: 'Bearer ' + token },
+        })
+      ).json()) as {
+        batches: {
+          queue: number;
+          batch: number;
+          closing: { sweep: string } | null;
+          previous: { report: string } | null;
+        }[];
+      };
+      const one = served.batches.find((b) => b.queue === 1)!;
+      assert.equal(one.batch, 2);
+      assert.equal(one.closing?.sweep, 'open');
+      assert.match(one.previous?.report ?? '', /Invented PR 11/);
+      assert.equal(served.batches.find((b) => b.queue === 2)!.previous, null);
+    } finally {
+      await new Promise<void>((done) => {
+        api.close(() => done());
+        api.closeAllConnections();
+      });
+      await new Promise<void>((done) => {
+        index.close(() => done());
+        index.closeAllConnections();
+      });
+      await tools.close();
+      store.close();
+    }
+  });
+
+  it('says next batch not frozen after a crash, and next retries', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-queue-closing-down-'));
+    roots.push(home);
+    const cli = (...a: string[]) =>
+      new Promise<{ status: number; stdout: string; stderr: string }>((done) =>
+        execFile(
+          process.execPath,
+          ['src/cli.ts', ...a],
+          // Port 9: no service answers, as after a crash between the report and the next batch.
+          {
+            env: {
+              ...process.env,
+              NERV_HOME: home,
+              NERV_PORT: '9',
+              NERV_TOKEN: 'q'.repeat(32),
+              GH_HOST: 'nerv-test.invalid',
+              GH_TOKEN: '',
+            },
+          },
+          (err, stdout, stderr) => done({ status: err ? Number(err.code ?? 1) : 0, stdout, stderr }),
+        ),
+      );
+    await cli('queue', '1', 'freeze', T(5));
+    await cli('queue', '1', 'skip', T(5), '--note', 'invented reason');
+    await cli('queue', '1', 'sweep', 'skip', '--note', 'nothing to sweep');
+    const report = join(home, 'report.md');
+    writeFileSync(report, 'Landed none. Failed none. Waiting on the owner none. Next batch next.');
+    const r = await cli('queue', '1', 'report', '--file', report);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Next batch not frozen/);
+    assert.match((await cli('queue', '1')).stdout, /Next batch not frozen: nerv queue 1 next/);
+    const retry = await cli('queue', '1', 'next');
+    assert.notEqual(retry.status, 0);
+    assert.match(retry.stderr, /not running/);
+  });
+});
