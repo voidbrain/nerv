@@ -873,7 +873,7 @@ export const underDialog = (html: string): string =>
       align-items: center;
       flex-wrap: wrap;
       margin: 0;
-      /* F-166-T33: the Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
+      /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
