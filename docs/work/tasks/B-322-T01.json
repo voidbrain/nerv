@@ -4,7 +4,7 @@
   "parent": "B-322",
   "title": "Rebuild the interleaved archive region and guard it with a test",
   "goal": "Rebuild the interleaved archive region and guard it with a test",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/archive-blocks.test.ts committed failing first; the region rebuilt as the two commits' own additions in landing order (every line kept, 161 shared lines restored); the Coordinator's reader reads 319 records; the cause goes to the Harness (merge=union on archives)"
   ],
@@ -30,7 +30,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1510,
+      "note": "test committed failing first, then the archive rebuilt"
+    }
+  ],
   "areas": [
     "local-core"
   ]

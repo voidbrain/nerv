@@ -30,7 +30,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1510,
+      "note": "owner 2026-12-11"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
