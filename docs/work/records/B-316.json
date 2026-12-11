@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-316",
+  "kind": "bug",
+  "title": "Kanban: a column's hover card draws behind the column",
+  "priority": "P3",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}
