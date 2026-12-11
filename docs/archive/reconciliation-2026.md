@@ -868,3 +868,7 @@ Merge train #1528: #1520, #1526, merged together from main and tested by one CI 
 ## 2026-12-11 — 🦺 Harness 13.0.0 reconcile (#1529)
 
 Owner 2026-12-11 in chat: "Update NERV to 🦺 Harness 13.0.0", an exception to the usual rule of reconciling only when the template backlog is empty. B-335-T01 in #1529: 12.9.1 → 13.0.0, 17 copied files from the tag, three adapted backlog pages and CI's views step by hand; built views were already on, `views: "built"` kept explicit. Not reconciled: tools/verification.mjs (B-275-T02). Follow-up B-335-T02 (64 open steps without an area).
+
+## 2026-12-11 — merge train #1531
+
+Merge train #1531: #1529, #1524, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
