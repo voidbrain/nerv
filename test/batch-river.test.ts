@@ -74,7 +74,8 @@ test("F-181-T03, B-334: a queue's store batch runs; a queue with none plans its 
   assert.equal(plan[2]!.steps.filter((s) => s.next).length, 0);
 });
 
-test('F-181-T03: a later batch takes the steps whose prerequisites an earlier batch finishes, and says so', () => {
+// B-334-T01: with no store batch, the first batch is planned (queued), never Running.
+test('F-181-T03, B-334: a later batch takes the steps whose prerequisites an earlier batch finishes, and says so', () => {
   const nodes = [
     node('A', { placement: 1 }),
     node('B', { placement: 2, state: 'locked', dependsOn: ['alpha:A'] }),
