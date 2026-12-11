@@ -55,7 +55,7 @@ import { PlanColumn } from './plan-column.ts';
           >{{ t().tlQueues }}
           <select data-testid="rv-queues" [value]="'' + settings().queues" (change)="setQueues($event)">
             @for (q of [1, 2, 3, 4]; track q) {
-              <option [value]="'' + q">{{ q }}</option>
+              <option [value]="'' + q" [selected]="q === settings().queues">{{ q }}</option>
             }
           </select></label
         >

@@ -4,12 +4,13 @@
   "parent": "B-324",
   "title": "Queues in parallel shows the saved count on first render, in the river and the Timeline",
   "goal": "Queues in parallel shows the saved count on first render, in the river and the Timeline",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner screenshots 2026-12-11 (~18:40), river and Timeline: \"Queues in parallel [1]\" beside \"Planned: 3 queues (set here, not read from running agents)\" and \"Queues in parallel: 3 × 23.3 h = 69.9 h a day\"; owner: \"i know we already planned Queues in parallel Find a step fixing\"",
     "Cause found in the code on 2026-12-11: both views read one saved value (river-view.ts settings().queues, timeline-view.ts draft().queues; plannedText and the basis line use the same number). The select binds [value] on the <select> before its @for options exist, so the browser falls back to the first option, 1; the bound value does not change afterwards, so Angular never sets it again. The forecast uses 3; only the select is wrong",
     "A browser test committed failing first: with 3 queues saved, rv-queues and tl-queues show 3 on first render and after a reload (the existing tests set the value by script, so they never saw the first render); then the fix (each option selected by [selected], or the value set after the options, or bx-select, which already marks [selected] per option)",
-    "Relates: F-170-T22 (the Planned line) and F-181-T09 (the river select) checked: neither covers the wrong first render; F-181-T17 later moves the river setting into the Run block"
+    "Relates: F-170-T22 (the Planned line) and F-181-T09 (the river select) checked: neither covers the wrong first render; F-181-T17 later moves the river setting into the Run block",
+    "2026-12-11 (Queue A batch 33): browser test test/workshop-queues-select.browser.mjs committed failing first (with 3 saved, rv-queues showed 1 on first render): rv-queues and tl-queues show 3 on first render and after a reload. Fixed: each option is marked by [selected] (river-view.ts, timeline-view.ts). Same pattern seen, not checked or changed: tl-baseline (timeline-view.ts) and ff-goal (fastest-order-panel.ts) bind [value] on a select whose options come from @for or @if"
   ],
   "dependsOn": [],
   "resources": [
