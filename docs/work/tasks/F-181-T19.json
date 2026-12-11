@@ -7,9 +7,12 @@
   "status": "planned",
   "acceptance": [
     "Found by F-181-T12 in the 390 px screenshot (docs/design/river-v2.md): the Workshop's side sections (Now, Done, Areas, Arrange, Agent runway) come before the river, about one screen of scrolling; on a phone they fold while the river is open, and the fold button opens them",
-    "No horizontal scroll at 390 px; Italian and English; axe; a browser test committed failing first"
+    "No horizontal scroll at 390 px; Italian and English; axe; a browser test committed failing first",
+    "2026-12-11: kept unchanged by the second design pass F-181-T20"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-181-T20"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -35,6 +38,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1486,
+      "note": "river v2 second pass"
     }
   ]
 }

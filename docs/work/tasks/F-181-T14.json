@@ -2,17 +2,19 @@
   "version": 1,
   "id": "F-181-T14",
   "parent": "F-181",
-  "title": "River v2: the bottom pool of unassigned work under estimate labels; date lines leave the river",
-  "goal": "River v2: the bottom pool of unassigned work under estimate labels; date lines leave the river",
+  "title": "River v2: the future below the queues: Workshop order under estimate labels, project icons, owner steps, expanding groups and milestones; date strips leave the river",
+  "goal": "River v2: the future below the queues: Workshop order under estimate labels, project icons, owner steps, expanding groups and milestones; date strips leave the river",
   "status": "planned",
   "acceptance": [
-    "Planned by F-181-T12 (docs/design/river-v2.md, build step 2), for the owner to choose: under the queues, the work in no batch in Workshop order, grouped by estimate labels (~22:00 today, tomorrow ~01:00, 12 Dec, next week, later), less precise further down (steps, then counts); folded Blocked and Parked groups close it (replaces the blocker bands, B-293); lines to a step in no batch end at its chip (replaces F-181-T08's outside column)",
-    "The future zone's date lines go (no dead code); adopts the Bricks release with bricks:F-033-T08",
-    "Italian and English; axe; unit and browser tests committed failing first"
+    "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: the work in no batch, in Workshop order, under estimate labels, in the layout the owner picks (a flow on the river's time axis with day lines, proposed, or the grouped list; owner question in docs/design/river-v2.md); every chip carries its project icon; owner steps (🧑) show alongside the agents' work (owner 2026-12-11); a count group (\"next week\", \"later\") expands on click; milestones (an area or a feature complete, for example \"~18 Dec · area workshop-and-planning complete\") drawn where the forecast places them; folded Blocked and Parked close it (replaces the blocker bands, B-293); lines to a step in no batch end at its chip",
+    "The future zone's date strips go (no dead code); the milestone dates come from the forecast in src/ (unit tested); adopts the Bricks release with bricks:F-033-T08",
+    "Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); unit and browser tests committed failing first",
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
   ],
   "dependsOn": [
     "bricks:F-033-T08",
-    "F-181-T08"
+    "F-181-T08",
+    "F-181-T20"
   ],
   "resources": [
     "AGENTS.md"
@@ -29,16 +31,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 2.5
+    "agentHours": 3
   },
   "category": "code",
   "prs": [
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1486,
+      "note": "river v2 second pass"
     }
   ]
 }

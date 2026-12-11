@@ -9,13 +9,16 @@
     "Split from F-185-T01 on 2026-12-08: the CLI (`nerv queue`) is built; NERV serves no MCP server to agents yet",
     "Two tools, queue_batch (read) and queue_progress (done, skipped with why, open; PR and note), over the same QueueStore and its checks; refused input named",
     "Tests across the join: an MCP client reads a batch and writes progress, and the CLI shows it",
+    "design: docs/design/F-185-T08.md",
+    "Design review 2026-12-11 (fresh context, design-reviewer, Queue A batch 23): 9 findings folded into the note (--home so the join test never opens the real database, Store and lifecycle checks per call, gh best effort, note and PR checks in QueueStore.progress, the local-core Ledger rule quoted); stays planned. Owner questions in the note: keep queue progress outside the Ledger as the CLI is, and adopt about 3 to 3.5 h?",
     "2026-12-11 (Queue A batch 17): skipped for a design review: NERV serves no MCP server to agents yet, so queue_batch and queue_progress mean a new tool surface agents can call (who may call it, how a session is named, which writes it may make, its transport); security behaviour needs a fresh-context design first"
   ],
   "dependsOn": [
     "F-185-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "docs/design/F-185-T08.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -50,6 +53,10 @@
     {
       "pr": 1482,
       "note": "Queue A batch 17"
+    },
+    {
+      "pr": 1487,
+      "note": "Queue A batch 23: design note and review"
     }
   ],
   "areas": [
