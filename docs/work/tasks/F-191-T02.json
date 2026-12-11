@@ -4,14 +4,15 @@
   "parent": "F-191",
   "title": "PR buttons: Land, Add to train, Update from main, Rerun failed check; conflicts go to an agent",
   "goal": "PR buttons: Land, Add to train, Update from main, Rerun failed check; conflicts go to an agent",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 (\"manually (buttons?) commit and merge when green? swipe\"): on each open PR NERV shows Land (merge when every check passed, through the one lander), Add to train (🦺 Harness:F-136), Update from main and Rerun failed check; a swipe on the phone lands it; a conflicting PR shows Send to an agent, never an automatic resolution; each action goes through the approval cards; browser test en and it",
     "Owner 2026-12-09 (\"automatic handling with train is going to be default, correct?\"): yes. NERV runs the lander itself, in trains (🦺 Harness:F-136), whenever green PRs wait; F-191-T01 tells the owner when it cannot; these buttons are for exceptions",
     "design: docs/design/F-191-T02.md",
     "Design review 2026-12-11 (fresh context, design-reviewer, Queue A batch 23): 11 findings folded into the note (head bound to the merge with a Harness --expect, per-PR results read from GitHub, a lander lock shared with sessions, automatic landing only for approved pushes, Telegram cards, rerun bound to the PR head); stays planned. Security: Land and Add to train are always the owner's card; what NERV cannot enforce is said. Owner questions in the note: adopt about 14 h as steps (one in Harness, one in Bricks), automatic landing on or off by default and for which PRs",
     "2026-12-11 (Queue A batch 17): skipped for a design review: Land, Add to train, Update from main and Rerun failed check make GitHub writes from the dashboard (merge, push, rerun) through the approval cards; that is security behaviour (what NERV may do to a repository and with whose token), and the lander runs outside NERV today; a design first",
-    "2026-12-11, owner decision in chat: adopted and split as the design note proposes (docs/design/F-191-T02.md, about 14 h: one 🦺 Harness step, one 🧱 Bricks swipe step, NERV steps); automatic landing on by default, only for pushes the owner approved; the phone swipe to confirm stays (from the owner's 2026-12-09 words), with a tap on Approve as the other way"
+    "2026-12-11, owner decision in chat: adopted and split as the design note proposes (docs/design/F-191-T02.md, about 14 h: one 🦺 Harness step, one 🧱 Bricks swipe step, NERV steps); automatic landing on by default, only for pushes the owner approved; the phone swipe to confirm stays (from the owner's 2026-12-09 words), with a tap on Approve as the other way",
+    "2026-12-11 (Queue B batch 7), closed as split, as the owner adopted (docs/design/F-191-T02.md, Build split; auto-landing on by default for approved pushes, the swipe kept with a tap on Approve): part 0 🦺 Harness:F-141-T01 (one landing queue per repository, --expect, a lock every lander shares; P2, with the owner's 2026-12-11 words that NERV be forced to land in trains), parts 1 to 5 and 7 𖣂 NERV:F-191-T05 (PR state read), F-191-T06 (Update from main, Rerun failed check), F-191-T07 (NERV's lander, Land, Add to train), F-191-T08 (the buttons, Send to an agent), F-191-T09 (push onto a PR branch), F-191-T11 (automatic landing), part 6 🧱 Bricks:F-046-T01 (bx-swipe-confirm) then 𖣂 NERV:F-191-T10 (the swipe on the Land card). This step's acceptance moves to them; docs only."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.75 h agent",
+    "estimate": "0 h left: split into F-191-T05 to F-191-T11, 🦺 Harness:F-141-T01 and 🧱 Bricks:F-046-T01",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 2.75,
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 2.75
   },
@@ -62,6 +63,10 @@
     {
       "pr": 1488,
       "note": "owner decisions"
+    },
+    {
+      "pr": 1498,
+      "note": "Queue B batch 7"
     }
   ],
   "areas": [
