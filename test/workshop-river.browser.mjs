@@ -14,6 +14,7 @@ import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { formatDate } from '../src/dates.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
@@ -41,6 +42,7 @@ const WORDS = {
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
     plannedBand: /0\/10 done/,
     runningBand: 'Running',
+    since: 'since',
     claimed: /claimed · \d\d:\d\d/,
     running: 'running now',
     doneStep: /Invented step 1\b[\s\S]*done/,
@@ -70,6 +72,7 @@ const WORDS = {
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
     plannedBand: /0\/10 fatti/,
     runningBand: 'In corso',
+    since: 'avviato',
     claimed: /preso · \d\d:\d\d/,
     running: 'in corso ora',
     doneStep: /Invented step 1\b[\s\S]*fatto/,
@@ -194,6 +197,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // F-181-T07: the kept batch counts its done step; its hours left are its open steps' estimates, said so.
           await until(`/1\\/10/.test(${river}.querySelector('[data-batch-id="q1-b1"]').textContent)`, 5000);
           assert.match(await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`), words.kept);
+          // B-330-T01: the running batch says since when it runs (its frozen time, today), never a forecast start.
+          const today = formatDate(new Date().toISOString(), language).short;
+          const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
+          assert.match(kept, new RegExp(`Q1·1 · ${words.since} ${today}`));
+          assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
           // Each batch says when it starts.
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
@@ -214,6 +222,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           // F-181-T10: the batch opens in the one group panel (🧱 Bricks bx-group-panel), its kind in words.
           assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), words.batch);
+          assert.match(
+            await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`),
+            new RegExp(`${words.since} ${today}`),
+          );
           const rows = `[...document.querySelectorAll('[data-testid="rv-panel"] bx-step-card')].map((c) => c.innerText)`;
           const active = (await evaluate(rows)).filter((r) => r.includes(words.running));
           assert.equal(active.length, 1, JSON.stringify(active));

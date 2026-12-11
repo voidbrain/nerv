@@ -225,3 +225,34 @@ test('F-181-T09: a searched step finds the batch that holds it and the work befo
   assert.equal(riverFind(plan, 'S99'), null);
   assert.equal(riverFind(plan, ' '), null);
 });
+
+// B-330-T01 (owner 2026-12-11, a pasted Q1·1 card): a running batch says since when it runs, its frozen time, never a
+// forecast date; a skipped step moves on and is not work left in it.
+test('B-330: a store batch runs since its frozen time; skipped and done steps count no hours left', () => {
+  const nodes = [
+    node('A', { placement: 0, agentHours: 1 }),
+    node('B', { placement: 1, agentHours: 2.5 }),
+    node('C', { placement: 2, agentHours: 3 }),
+    node('D', { placement: 3, agentHours: 4 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:A', state: 'done' },
+        { step: 'alpha:B', state: 'skipped' },
+        { step: 'alpha:C', state: 'open' },
+      ],
+    ],
+  ]);
+  const frozen = new Map([[1, Date.UTC(2026, 11, 11, 18, 48)]]);
+  const starts = new Map([['alpha:C', Date.UTC(2026, 11, 13, 22, 6)]]);
+  const [b1, b2] = riverPlan(nodes, { queues: 1, current, frozen, starts });
+  assert.equal(b1!.hoursLeft, 3, 'only the open step: the skipped one moves on');
+  assert.equal(b1!.done, 1);
+  assert.equal(b1!.since, Date.UTC(2026, 11, 11, 18, 48));
+  assert.equal(b2!.since, null, 'a planned batch has no since');
+  // Once its last open step is done, the skipped one keeps no batch running.
+  const finished = new Map([[1, current.get(1)!.map((s) => ({ ...s, state: s.state === 'open' ? 'done' : s.state }))]]);
+  assert.equal(riverPlan(nodes, { queues: 1, current: finished, frozen })[0]!.since, null);
+});
