@@ -228,6 +228,29 @@ test('B-334: a store batch holding only steps awaiting verification runs on, so 
   assert.deepEqual(steps(b2!), ['B']);
 });
 
+// F-185-T16: a skipped step is never next in the batch that skipped it; it goes first into its queue's next batch.
+test('B-330, F-185-T16: a skipped step is never next; it goes first into its queue\'s next batch', () => {
+  const nodes = [
+    node('W', { placement: 0 }),
+    node('M1', { placement: 1, status: 'implemented' }),
+    node('X', { placement: 2 }),
+    node('Y', { placement: 3 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:W', state: 'skipped' },
+        { step: 'alpha:M1', state: 'open' },
+        { step: 'alpha:X', state: 'open' },
+      ],
+    ],
+  ]);
+  const [b1, b2] = riverPlan(nodes, { queues: 1, current });
+  assert.equal(b1!.steps.find((s) => s.next)?.id, 'alpha:X');
+  assert.deepEqual(steps(b2!), ['W', 'Y']);
+});
+
 test('F-181-T07: a step that waits on a step of an earlier batch is marked waiting, a startable one is not', () => {
   const nodes = [
     node('A', { placement: 0 }),
