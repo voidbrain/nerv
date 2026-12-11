@@ -2,8 +2,9 @@ name: Backlog views
 
 # F-096-T03 (owner decision 2026-11-25, option A): with workItems.views "built", publish the built backlog views of each
 # push to main on the backlog-views branch. Never on a pull request: no PR code runs with write access. The only job with
-# contents: write is `publish`; it fast-forwards refs/heads/backlog-views and nothing else, never with --force. Copy this
-# workflow only when the project sets workItems.views to "built"; PRs get the views as a CI artifact instead.
+# contents: write is `publish`; it fast-forwards refs/heads/backlog-views and nothing else, never with --force. Every
+# project with workItems enabled and built views (an unset workItems.views, the default from 13.0.0, F-140) copies this
+# workflow; one that sets views to "committed" or "live" does not. PRs get the views as a CI artifact instead.
 # F-100: the views are built, and the project's workItems.publishHooks run, in `build`, which has contents: read and no
 # stored credentials. `publish` only pushes the ledger `build` prepared; it never runs a hook.
 on:

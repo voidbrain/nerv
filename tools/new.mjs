@@ -55,8 +55,28 @@ export function nextId(root, kind) {
   return `${kind}-${String(max + 1).padStart(3, '0')}`;
 }
 
+// B-150: the areas docs/areas.json lists, or null when the project plans without them.
+function areaIds(root) {
+  try {
+    const ids = JSON.parse(readFileSync(join(root, 'docs/areas.json'), 'utf8')).areas.map((a) => a.id);
+    return ids.length ? ids : null;
+  } catch {
+    return null;
+  }
+}
+// The step's area: --area, else (inherit) its record's other steps' newest, checked against docs/areas.json.
+function areaOf(root, o, inherited) {
+  const ids = areaIds(root);
+  const area = o.area?.at(-1);
+  if (area !== undefined && ids && !ids.includes(area))
+    throw Error(`--area is one of docs/areas.json's areas: ${ids.join(', ')}`);
+  const areas = area !== undefined ? [area] : inherited;
+  if (!areas?.length && ids) throw Error(`--area is required (one of docs/areas.json's areas: ${ids.join(', ')})`);
+  return areas;
+}
+
 export function step(root, parent, args, date = today()) {
-  const o = options(args, ['title', 'goal', 'acceptance', 'depends', 'hours', 'category']);
+  const o = options(args, ['title', 'goal', 'acceptance', 'depends', 'hours', 'category', 'area']);
   const { records, tasks } = paths(root);
   // F-127-T01: the step's kind of work; required once the project records workItems.categoryRequired.
   const category = o.category?.at(-1);
@@ -67,7 +87,25 @@ export function step(root, parent, args, date = today()) {
   if (!/^[BF]-\d{3}$/.test(parent) || !existsSync(join(records, parent + '.md')))
     throw Error(`No record ${parent} to add a step to`);
   const taken = existsSync(tasks) ? readdirSync(tasks).filter((f) => f.startsWith(parent + '-T')) : [];
-  const id = `${parent}-T${String(taken.length ? Math.max(...taken.map((f) => Number(f.slice(7, 9)))) + 1 : 1).padStart(2, '0')}`;
+  const inherited = taken
+    .sort()
+    .map((f) => {
+      try {
+        return JSON.parse(readFileSync(join(tasks, f), 'utf8')).areas;
+      } catch {
+        return undefined;
+      }
+    })
+    .filter((a) => Array.isArray(a) && a.length)
+    .at(-1);
+  const areas = areaOf(root, o, inherited);
+  const next = taken.length ? Math.max(...taken.map((f) => Number(f.slice(7, 9)))) + 1 : 1;
+  // B-147: a step ID has two digits (T01..T99), so a record holds at most 99 steps.
+  if (next > 99)
+    throw Error(
+      `${parent} has used its 99 step numbers: continue in a new record (node tools/new.mjs record …) that names ${parent}`,
+    );
+  const id = `${parent}-T${String(next).padStart(2, '0')}`;
   const hours = hoursOf(o);
   const task = {
     version: 1,
@@ -92,6 +130,7 @@ export function step(root, parent, args, date = today()) {
     },
     ...(category === undefined ? {} : { category }),
     prs: [],
+    ...(areas?.length ? { areas } : {}),
   };
   const file = join(tasks, id + '.json');
   if (existsSync(file)) throw Error(`${file} exists`);
@@ -124,6 +163,7 @@ export function record(root, kind, args, date = today()) {
     'step',
     'hours',
     'category',
+    'area',
   ]);
   const priority = one(o, 'priority', 'P3');
   if (!PRIORITY[priority]) throw Error('--priority is P1, P2 or P3');
@@ -141,6 +181,8 @@ export function record(root, kind, args, date = today()) {
     throw Error(`--category is required (one of ${TASK_CATEGORIES.join(', ')})`);
   if (category.length && !TASK_CATEGORIES.includes(category[1]))
     throw Error(`--category is one of ${TASK_CATEGORIES.join(', ')}`);
+  // B-150: refuse a missing or unknown area before writing the record; its first step takes it.
+  const area = (areaOf(root, o) ?? []).flatMap((a) => ['--area', a]);
   // F-125-T05: once the repository keeps a record as JSON, a new one is JSON and prose too, so the forms do not mix.
   const dir = paths(root).records;
   if (existsSync(dir) && readdirSync(dir).some((f) => /^[BF]-\d{3}\.json$/.test(f))) {
@@ -178,7 +220,7 @@ export function record(root, kind, args, date = today()) {
     const first = step(
       root,
       id,
-      ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category],
+      ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...area],
       date,
     );
     return { id, file, step: first.id };
@@ -223,7 +265,7 @@ ${human === 'No' ? '💻' : '🧑'} **→ Human action required: ${human}**<br /
   const first = step(
     root,
     id,
-    ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category],
+    ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...area],
     date,
   );
   return { id, file, step: first.id };
@@ -763,10 +805,12 @@ export function handoff(args, date = today()) {
 
 const USAGE = `node tools/new.mjs <kind> [options]
   record B|F --title T --issue I --reproduce R --check C [--priority P1|P2|P3] [--human No|Procedure|Decision|Both]
-             [--next N] [--step "first step title"] [--hours H] [--category C]   writes the record and its T01 step
-  step <ID> --title T [--goal G] --acceptance A… [--depends STEP…] [--hours H] [--category C]
+             [--next N] [--step "first step title"] [--hours H] [--category C] [--area A]
+             writes the record and its T01 step
+  step <ID> --title T [--goal G] --acceptance A… [--depends STEP…] [--hours H] [--category C] [--area A]
              writes the next step of <ID>; C is code, docs, research, evaluation, owner-check, night-run, purchase or
-             hardware, required once workItems.categoryRequired is true
+             hardware, required once workItems.categoryRequired is true; A is one of docs/areas.json's areas, required
+             there unless the record's other steps have one (the step takes the newest)
   pr --ids ID,… --summary S (--test T… | --no-test N…) --agent A [--change C…] [--owner O…] [--verify V…]
              [--review R…]                                         prints the PR description
   brief --repo OWNER/NAME --task T [--land yes|no] [--report R]  prints the standard sub-agent rules
