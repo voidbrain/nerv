@@ -221,6 +221,7 @@
         "test/workshop-kept-focus.browser.mjs",
         "test/workshop-layouts.browser.mjs",
         "test/workshop-queues.browser.mjs",
+        "test/workshop-macro.browser.mjs",
         "test/workshop-gap-project.browser.mjs",
         "test/workshop-summary-gaps.browser.mjs",
         "test/workshop-gap-table-style.browser.mjs",
