@@ -422,8 +422,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await until(`!!${plan}.querySelector('[data-testid="group-panel"]')`, 5000);
           assert.match(await evaluate(`${plan}.querySelector('[data-testid="group-panel"]').innerText`), words.night);
-          const back = `${plan}.querySelector('[data-testid="group-panel"] .bx-gp-head bx-icon-button button')`;
-          assert.equal(await evaluate(`${back}.getAttribute('aria-label')`), words.back);
+          // B-325-T01: Back is a text button with an arrow; the X says Close.
+          const back = `[...${plan}.querySelectorAll('[data-testid="group-panel"] .bx-gp-actions button')].find((b) => b.innerText.trim() === '← ' + ${JSON.stringify(words.back)})`;
+          assert.equal(await evaluate(`!!(${back})`), true);
           await evaluate(`${back}.click()`);
           await until(
             `!!${plan}.querySelector('bx-calendar') && !${plan}.querySelector('[data-testid="group-panel"]')`,

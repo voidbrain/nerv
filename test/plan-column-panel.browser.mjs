@@ -1,0 +1,162 @@
+// @ts-check
+// B-325-T01 (owner screenshots 2026-12-11, an owner session opened from the river's plan column: "back? anyway not
+// clickable." and "items can say more, be bigger"): at 1440 px and 390 px, the group panel in the plan column has one
+// visible, named Back button that returns to the plan, the close X is named Close (no tooltip reads Back under it),
+// the column never scrolls sideways, and each row shows its whole title and its hours. Italian and English; axe. In
+// Chrome (run `npm run build` first). Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { databasePath } from '../src/config.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const WORDS = {
+  en: { back: 'Back', close: 'Close', session: 'Owner session' },
+  it: { back: 'Indietro', close: 'Chiudi', session: 'Sessione tua' },
+};
+// A long invented title, as real step titles are.
+const LONG = 'Owner confirms the invented check on the phone and writes down what they saw';
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `the plan column's group panel: a Back button, no sideways scroll, whole rows (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const w = WORDS[language];
+      const root = mkdtempSync(join(tmpdir(), 'nerv-pcol-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-pcol-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const id = (n) => `F-001-T${String(n).padStart(2, '0')}`;
+      const node = (n, over = {}) => ({
+        id: `alpha:${id(n)}`,
+        repo: 'alpha',
+        stepId: id(n),
+        parent: 'F-001',
+        kind: 'step',
+        title: `Invented step ${n}`,
+        status: 'planned',
+        state: 'available',
+        areas: ['core'],
+        area: 'core',
+        remainingHours: 1,
+        dependsOn: [],
+        placement: n,
+        source: { file: `docs/work/tasks/${id(n)}.json`, url: null },
+        ...over,
+      });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [
+          ...Array.from({ length: 6 }, (_, i) => node(i + 1)),
+          { ...node(40), title: LONG, ownerKind: 'check', ownerHours: 0.25, agentHours: 0 },
+          { ...node(41), title: 'Invented owner look', ownerKind: 'check', ownerHours: 0.5, agentHours: 0 },
+        ],
+        edges: [],
+        repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+      });
+      const store = new Store(databasePath(home), undefined, { home });
+      store.forecastSettings().save({ queues: 2, hoursPerDay: 4, night: { hours: 3, model: 'local' } });
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      });
+      const token = 'p'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const plan = `document.querySelector('[data-testid="rv-plan"]')`;
+      const panel = `${plan}.querySelector('[data-testid="group-panel"]')`;
+      const SIZES = [
+        { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false },
+        { width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
+      ];
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
+          await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
+          await evaluate(AXE_SOURCE);
+          for (const size of SIZES) {
+            const at = `${size.width} px`;
+            await page('Emulation.setDeviceMetricsOverride', size);
+            if (size.width < 900) {
+              await until(`!!document.querySelector('[data-testid="rv-plan-open"]')`, 10000);
+              await evaluate(`document.querySelector('[data-testid="rv-plan-open"]').click()`);
+            }
+            await until(`!!${plan}?.querySelector('[data-testid="rv-plan-planned"] [data-testid="rv-slot"]')`, 10000);
+            await evaluate(
+              `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] [data-testid="rv-slot"]')].find((b) => b.innerText.startsWith(${JSON.stringify(w.session)})).click()`,
+            );
+            await until(`!!${panel}?.querySelector('bx-step-card')`, 5000);
+            // Back: one visible text button with an arrow, in the page's words; the X says Close, never Back.
+            const backs = await evaluate(
+              `[...${panel}.querySelectorAll('button')].filter((b) => b.getClientRects().length && b.innerText.includes(${JSON.stringify(w.back)})).map((b) => b.innerText.trim())`,
+            );
+            assert.deepEqual(backs, ['← ' + w.back], `${at}: one visible Back button`);
+            const x = `${panel}.querySelector('.bx-gp-head bx-icon-button button')`;
+            assert.equal(await evaluate(`${x}.getAttribute('aria-label')`), w.close, `${at}: the X is Close`);
+            // Hovered or focused, no tooltip in the panel reads Back.
+            await evaluate(`${x}.focus()`);
+            assert.equal(
+              await evaluate(
+                `[...${panel}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden && t.textContent.includes(${JSON.stringify(w.back)}))`,
+              ),
+              false,
+              `${at}: no tooltip reads Back`,
+            );
+            await evaluate(`${x}.blur()`);
+            // No sideways scroll in the column or the page.
+            assert.deepEqual(
+              await evaluate(
+                `[${plan}.scrollWidth <= ${plan}.clientWidth + 1, document.documentElement.scrollWidth <= innerWidth + 1]`,
+              ),
+              [true, true],
+              `${at}: no sideways scroll`,
+            );
+            // Each row shows its whole title and its hours: nothing in it is cut.
+            const cut = await evaluate(
+              `[...${panel}.querySelectorAll('bx-step-card .bx-sc-title, bx-step-card .bx-sc-meta-text')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > ${plan}.getBoundingClientRect().right + 1).map((e) => e.textContent)`,
+            );
+            assert.deepEqual(cut, [], `${at}: no row text is cut`);
+            const rows = await evaluate(`[...${panel}.querySelectorAll('bx-step-card')].map((c) => c.innerText)`);
+            assert.ok(
+              rows.some((r) => r.includes(LONG) && /\b15 min\b|0\.25 h/.test(r)),
+              `${at}: ${JSON.stringify(rows)}`,
+            );
+            assert.deepEqual(
+              await evaluate(axeRun('[data-testid="rv-plan"]')),
+              { violations: [], undecided: [] },
+              `${at}: axe`,
+            );
+            // Back returns to the plan.
+            await evaluate(
+              `[...${panel}.querySelectorAll('button')].find((b) => b.innerText.includes(${JSON.stringify(w.back)})).click()`,
+            );
+            await until(`!!${plan}.querySelector('bx-calendar') && !${panel}`, 5000);
+            if (size.width < 900) await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);
+          }
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}
