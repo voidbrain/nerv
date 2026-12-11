@@ -14,6 +14,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { holdRequests } from './fixtures/hold-requests.mjs';
 import { AXE_SOURCE, axeRun, svgStill, textContrast } from './fixtures/axe.mjs';
 
 // F-166-T13: the Summary draws the charts; axe cannot decide their SVG text, which test/work-graph.browser.mjs measures
@@ -169,6 +170,8 @@ for (const [language, words] of /** @type {const} */ ([
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    // B-320: the views (Show done) the Summary reads when it opens are answered late, as under load.
+    const views = holdRequests(server, (req) => req.method === 'GET' && req.url === '/api/live-index/views');
     const card = (repo) => `document.querySelector('[data-testid="li-summary-project"][data-repo="${repo}"]')`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
@@ -334,6 +337,10 @@ for (const [language, words] of /** @type {const} */ ([
           `[...${sun}.querySelectorAll('g.datum')].find(g => g.getAttribute('aria-label').startsWith('Alpha')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
         );
         await until(`${sun}.querySelector('.centre-label')?.textContent.trim() === 'Alpha'`, 5000);
+        // An answer that changes nothing drawn (the late views) keeps the zoom.
+        await views.release();
+        await new Promise((done) => setTimeout(done, 500));
+        assert.equal(await evaluate(`${sun}.querySelector('.centre-label').textContent.trim()`), 'Alpha');
         // The centre's label follows its text: wait for it rather than read it once (null on a slow Windows run).
         await until(`!!${sun}.querySelector('g.centre')?.getAttribute('aria-label')`, 5000);
         assert.ok(

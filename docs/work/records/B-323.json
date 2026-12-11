@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-323",
+  "kind": "bug",
+  "title": "The next-batch freeze picks steps already implemented (merged, only closing left)",
+  "priority": "P1",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}

@@ -29,6 +29,8 @@ export class PositionsDraft {
   readonly message = signal('');
   readonly prUrls = signal<string[]>([]);
   private quietTimer: ReturnType<typeof setTimeout> | null = null;
+  /** B-320: the last save sent; the next goes once it is answered, so an older draft never lands after a newer one. */
+  private lastSave: Promise<unknown> = Promise.resolve();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private pending: {
     sortieId: string;
@@ -102,7 +104,11 @@ export class PositionsDraft {
     if (this.state() === 'done' || this.state() === 'error') this.state.set('idle');
     if (this.quietTimer !== null) clearTimeout(this.quietTimer);
     try {
-      await this.session.request('live-index/positions/draft', { method: 'PUT', body: JSON.stringify(request) });
+      const put = this.lastSave.then(() =>
+        this.session.request('live-index/positions/draft', { method: 'PUT', body: JSON.stringify(request) }),
+      );
+      this.lastSave = put.catch(() => undefined);
+      await put;
       this.quietTimer = setTimeout(() => {
         this.quietTimer = null;
         if (this.state() === 'idle') void this.commit();
