@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-208-T01",
+  "parent": "F-208",
+  "title": "Step details: what to do or decide first, Needs and Waits on removed, Acceptance folded",
+  "goal": "Step details: what to do or decide first, Needs and Waits on removed, Acceptance folded",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 (~18:40): \"the dialog details still not convince me at 100%. not really clear. probably we can dump Needs and waits no it since already Depends on and Unlocks. Acceptance if this is useful for you, not really for me. anyway the to do and decide cards details dont clearly tell what the problem is and what to do / decide.\"",
+    "Needs and Waits on it (the branch tree of F-164-T78, web/src/work-graph.ts and its tests test/workshop-branches.test.ts and test/workshop-branches.browser.mjs) are removed with their state and helpers; Depends on and Unlocks (B-237) stay",
+    "Acceptance is folded (closed by default) under a disclosure; agents still read it in the step file",
+    "An owner to-do or decide step opens with two short lines on top: what the problem is and what to do (the commands to paste, F-207) or what to decide (the options, each in one line); the rest under it",
+    "Browser test committed failing first; axe; Italian and English. Placement is F-208-T02, the owner choice",
+    "Searched 2026-12-11: B-237 (closed, made the refs readable), F-164-T90 (closed, the 40% bottom sheet), F-164-T78 (built the tree), F-178-T04 (Bricks dialog) and F-178-T10 (do and decide icons) do not cover the content"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-branches.test.ts",
+    "test/workshop-branches.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

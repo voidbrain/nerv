@@ -49,6 +49,7 @@ From top to bottom:
   - **Run** N agents (1, 2, 3, …) for 1 h, 1 day, without end, until tonight, from 01:00, or until a named step is ready. The forecast and the river follow it at once.
   - Find a step, the zoom and **+ Queue**.
   - A line under the toolbar says in words that the Run setting is a plan until F-185-T04 drives it.
+  - Owner 2026-12-11 (screenshot of the built toolbar): "can you pleas stop concatenate and give a proprer organizazion?" "i know we already planned Queues in parallel Find a step fixing, all that wasted space too?": one organised row with token gaps and no wide empty spaces; that line becomes a word in the Run block with its explanation behind an info button (F-181-T17, F-181-T18).
 - **Past.** Scroll up for older work, one row per train, with a date line between days.
 - **Landing.** The train now in CI, with its PRs as cells. Each cell names its state in words (passed, running with its checks, waiting).
 - **Now line.**

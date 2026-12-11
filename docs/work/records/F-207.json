@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-207",
+  "kind": "feature",
+  "title": "The text to paste lives inside each owner step: code blocks with a copy button, the project icon and the step formatting",
+  "priority": "P2",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}

@@ -14,7 +14,8 @@
     "Italian and English weekdays once bricks:B-010 is released; axe",
     "2026-12-08, partly built (stays planned): kept sessions, queues, hours a day and the night setting live in NERV's SQLite (src/forecast-settings-store.ts, GET/PUT /api/live-index/forecast-settings; settings left in a browser by an older page move there once), and Not scheduled is a filter of the List view with its hours. Tests: test/forecast-settings-store.test.ts (committed failing first), test/workshop-turn-sessions.browser.mjs and test/workshop-timeline.browser.mjs (en and it, axe). Still to do: each session's copy-paste commands (one record read per owner step through /api/live-index/record) and moving a step into or out of a night, which waits on 🧱 bricks:F-029-T08 and bricks:F-029-T10 with 𖣂 NERV F-170-T15; weekdays wait on bricks:B-010",
     "Owner 2026-12-09 in chat: \"drag and drop still not active? what am i supposed to do?\": a proposed session can be dragged to another day today (or moved with the arrow keys); night blocks and single steps cannot yet: this step adds moving a step into or out of a night, and the calendar says in one line what can be dragged",
-    "2026-12-11 (Queue A batch 15), implemented, tests failing first (test/workshop-calendar-paste.browser.mjs, en and it, axe): the calendar says in one visible line what can be dragged (also its move hint), names its weekdays in the page's language, and lists each shown session's text to paste per step (its acceptance's code spans, read from the agenda's owner to-dos: the steps whose turn it is, first ten; a session whose steps are not yet the owner's turn shows none). Steps in and out of nights: superseded by F-170-T15, as its acceptance says"
+    "2026-12-11 (Queue A batch 15), implemented, tests failing first (test/workshop-calendar-paste.browser.mjs, en and it, axe): the calendar says in one visible line what can be dragged (also its move hint), names its weekdays in the page's language, and lists each shown session's text to paste per step (its acceptance's code spans, read from the agenda's owner to-dos: the steps whose turn it is, first ten; a session whose steps are not yet the owner's turn shows none). Steps in and out of nights: superseded by F-170-T15, as its acceptance says",
+    "2026-12-11, owner: \"To paste in each session shouldnt be inside their items?\": the separate list moves into each owner step as code blocks with a copy button (F-207-T01)"
   ],
   "dependsOn": [
     "F-170-T03",
@@ -74,6 +75,10 @@
     {
       "pr": 1480,
       "note": "Queue A batch 15"
+    },
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
     }
   ]
 }

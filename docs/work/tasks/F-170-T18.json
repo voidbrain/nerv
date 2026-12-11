@@ -9,7 +9,8 @@
     "Owner 2026-12-07 (screenshot): \"maybe needs a refinement / explanation. 2 queues what if 21 Feb, 3 queues what if 21 Feb?\"; \"a way to see all the selection (week, month) in page without scroll\"",
     "Beside the last landing, what sets it: the longest chain of prerequisites (named, with its hours), your sessions (how many evenings your steps need), or the queues (more would help). When more queues cannot help, say so: \"3 queues: the same 21 Feb, set by <chain>\"",
     "Unit tests for the reason in src/forecast.ts (a chain-bound, a session-bound and a queue-bound case)",
-    "The chosen window (week, month, 3 months …) fits the page width with no sideways scroll (🧱 Bricks:F-029-T01); scrolling or Previous and Next moves the window"
+    "The chosen window (week, month, 3 months …) fits the page width with no sideways scroll (🧱 Bricks:F-029-T01); scrolling or Previous and Next moves the window",
+    "2026-12-11, owner (Timeline screenshot, ~18:40): \"can you pleas stop concatenate and give a proprer organizazion?\" and \"a lot of text not needed \"(measured over the last 14 days...\"\": the bar shows the result only (\"69.9 h a day\", the last landing); the basis (\"measured over the last 14 days: 32.6 h ÷ 1.4 queues on average = 23.3 h, per queue · landing time not served, not counted · actual / estimated hours ×1–×1.5\") moves behind an info button or tooltip, one fact per line there, never one concatenated line; the \"Planned: 3 queues\" sentence joins that info. The layout defects (three scrollbars, the Forecast title twice, the gaps) are B-327"
   ],
   "dependsOn": [
     "F-170-T11"
@@ -59,6 +60,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
     }
   ]
 }
