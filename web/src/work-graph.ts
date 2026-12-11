@@ -71,8 +71,10 @@ import { turnLines, yourTurn } from '../../src/workshop-turn.ts';
 import {
   orderAfterPositions,
   positionsAfterMove,
+  positionsAfterPark,
   positionsAfterPin,
   positionsAfterPrioritise,
+  positionsAfterQueue,
 } from '../../src/workshop-positions.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { hoverHold } from '../../src/hover-hold.ts';
@@ -3010,10 +3012,19 @@ export class WorkGraphView {
   protected readonly menuItems = computed((): MenuItem[] => {
     const id = this.menuFor();
     const t = this.t();
+    const pick = { value: 'pick', label: this.picked().includes(id) ? t.wgMenuDeselect : t.wgPick };
+    const { queues = [], parked = [] } = this.positionsDraft.positions();
+    // F-185-T02: a parked step leaves every queue and prioritising until it is unparked.
+    if (parked.includes(id)) return [pick, { value: 'unpark', label: t.wgMenuUnpark }];
     return [
-      { value: 'pick', label: this.picked().includes(id) ? t.wgMenuDeselect : t.wgPick },
+      pick,
       { value: 'prioritise', label: t.wgMenuPrioritise },
       { value: 'pin', label: this.pinned(id) ? t.wgUnpin : t.wgPinNow },
+      ...queues.flatMap((q, i) =>
+        q.includes(id) ? [] : [{ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', String(i + 1)) }],
+      ),
+      { value: `queue:${queues.length}`, label: t.wgMenuQueueNew },
+      { value: 'park', label: t.wgMenuPark },
     ];
   });
   private hasMenu(node: WorkGraphNode): boolean {
@@ -3060,6 +3071,16 @@ export class WorkGraphView {
       this.togglePick(id);
     } else if (value === 'pin') {
       await this.pin(id, !this.pinned(id));
+    } else if (
+      (value === 'park' || value === 'unpark' || value.startsWith('queue:')) &&
+      (await this.positionsDraft.ready())
+    ) {
+      const positions = this.positionsDraft.positions();
+      await this.positionsDraft.save({
+        positions: value.startsWith('queue:')
+          ? positionsAfterQueue(positions, id, Number(value.slice(6)))
+          : positionsAfterPark(positions, id, value === 'park'),
+      });
     } else if (value === 'prioritise' && (await this.positionsDraft.ready())) {
       const r = positionsAfterPrioritise(this.positionsDraft.positions(), this.graph().nodes, [id]);
       await this.positionsDraft.save({ positions: r.positions });

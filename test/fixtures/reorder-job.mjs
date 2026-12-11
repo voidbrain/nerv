@@ -86,11 +86,16 @@ if (o.command.endsWith('-areas')) {
 }
 if (o.command.endsWith('-positions')) {
   const file = resolve(o.checkout, 'docs/solution-positions.json');
-  /** @param {{now: string[], areas: Record<string, string[]>}} p */
-  const layout = ({ now, areas }) => JSON.stringify({ now, areas }, null, 2) + '\n';
+  // F-185-T02, as coordinator:F-040-T03: queues and parked are written only when they hold something, and a proposal
+  // that does not name them keeps the file's.
+  /** @param {{now: string[], areas: Record<string, string[]>, queues?: string[][], parked?: string[]}} p */
+  const layout = ({ now, areas, queues = [], parked = [] }) =>
+    JSON.stringify({ now, areas, ...(queues.length ? { queues } : {}), ...(parked.length ? { parked } : {}) }, null, 2) +
+    '\n';
   const current = JSON.parse(existsSync(file) ? readFileSync(file, 'utf8') : '{"now": [], "areas": {}}');
   const base = hash(layout(current));
-  if (o.command === 'show-positions') answer({ ok: true, now: current.now, areas: current.areas, base });
+  if (o.command === 'show-positions')
+    answer({ ok: true, now: current.now, areas: current.areas, queues: current.queues ?? [], parked: current.parked ?? [], base });
   if (o.base !== base) answer({ ok: false, message: 'the positions changed since the card loaded it; reload them and try again' });
   const proposal = JSON.parse(readFileSync(/** @type {string} */ (o.positionsFile), 'utf8'));
   const areaRefs = JSON.parse(readFileSync(resolve(o.checkout, 'docs/solution-areas.json'), 'utf8')).items.map(
@@ -98,7 +103,7 @@ if (o.command.endsWith('-positions')) {
   );
   for (const area of Object.keys(proposal.areas))
     if (!areaRefs.includes(area)) answer({ ok: false, message: `${area} is not in docs/solution-areas.json` });
-  const content = layout(proposal);
+  const content = layout({ queues: current.queues, parked: current.parked, ...proposal });
   answer({ ok: true, content, base: hash(content), title: 'Reorder solution positions and Now pins' });
 }
 const manifest = JSON.parse(readFileSync(resolve(o.checkout, '.solution.json'), 'utf8'));

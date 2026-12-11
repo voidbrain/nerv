@@ -4,7 +4,8 @@
  * batch holds comes from src/queues.ts; this module only keeps them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { BATCH_SIZE, OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './queues.ts';
+import { agentCanStart, type WorkGraphNode } from './live-index.ts';
+import { BATCH_SIZE, freezeBatch, OPEN_PR_LIMIT, prWait, type OpenPrCount, type PrWait } from './queues.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -35,6 +36,21 @@ export interface QueueClosing {
   updated: string | null;
   report: string | null;
   written: string | null;
+}
+
+/** F-185-T14: a served batch, with its closing and the closing (with its report) of the batch before. */
+export interface ServedQueueBatch extends QueueBatch {
+  closing: QueueClosing | null;
+  previous: QueueClosing | null;
+  /** F-185-T16: the steps skipped in the batch before and carried into this one, with that skip's reason. */
+  carried: { step: string; from: number; reason: string | null }[];
+}
+
+/** F-185-T14: what `next` did: the batch it froze, or why it froze nothing (`batch` is then the latest). */
+export interface QueueNext {
+  frozen: boolean;
+  batch: QueueBatch | null;
+  note: string;
 }
 
 /** The headings a batch report holds (docs/design/F-185-T05.md); `nerv queue N report --template` prints them. */
@@ -133,11 +149,15 @@ export class QueueStore {
     return this.closing(queue)!;
   }
 
-  /** The queue's latest batch, or null before its first. */
-  current(queue: number): QueueBatch | null {
-    const b = this.db
-      .prepare('SELECT batch, frozen FROM queue_batches WHERE queue = ? ORDER BY batch DESC LIMIT 1')
-      .get(queue) as { batch: number; frozen: string } | undefined;
+  /** The queue's latest batch (or batch `n`), or null before its first. */
+  current(queue: number, n?: number): QueueBatch | null {
+    const b = (
+      n === undefined
+        ? this.db
+            .prepare('SELECT batch, frozen FROM queue_batches WHERE queue = ? ORDER BY batch DESC LIMIT 1')
+            .get(queue)
+        : this.db.prepare('SELECT batch, frozen FROM queue_batches WHERE queue = ? AND batch = ?').get(queue, n)
+    ) as { batch: number; frozen: string } | undefined;
     if (!b) return null;
     const steps = this.db
       .prepare('SELECT step, state, pr, note, updated FROM queue_steps WHERE queue = ? AND batch = ? ORDER BY position')
@@ -162,12 +182,7 @@ export class QueueStore {
     if (bad) throw new Error(`${bad} is not a step reference (repository:ID).`);
     const last = this.current(queue);
     if (last?.steps.some((s) => s.state === 'open')) throw new Error(`queue ${queue} still has open steps.`);
-    // F-185-T05: the one freeze gate. A batch frozen before closings has no row and is not gated.
-    const closing = last && this.closing(queue, last.batch);
-    if (closing && (closing.sweep === 'open' || !closing.report))
-      throw new Error(
-        `batch ${last.batch} is not closed: ${[closing.sweep === 'open' && 'the sweep is open', !closing.report && 'no report'].filter(Boolean).join(' and ')} (the owner may skip the sweep with a reason and write a one-line report).`,
-      );
+    this.refuseUnclosed(queue, last);
     for (const [other, list] of this.batches()) {
       if (other === queue) continue;
       const open = new Set(
@@ -195,6 +210,73 @@ export class QueueStore {
       throw e;
     }
     return this.current(queue)!;
+  }
+
+  /** F-185-T05: the one freeze gate. A batch frozen before closings has no row and is not gated. */
+  private refuseUnclosed(queue: number, last: QueueBatch | null): void {
+    const closing = last && this.closing(queue, last.batch);
+    if (closing && (closing.sweep === 'open' || !closing.report))
+      throw new Error(
+        `batch ${last.batch} is not closed: ${[closing.sweep === 'open' && 'the sweep is open', !closing.report && 'no report'].filter(Boolean).join(' and ')} (the owner may skip the sweep with a reason and write a one-line report).`,
+      );
+  }
+
+  /**
+   * F-185-T14: freezes the queue's next batch once its batch is closed, planned from the work graph against the open
+   * steps of every other queue's stored batch. Nothing to do while its latest batch is open; an empty plan freezes
+   * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
+   * longer lets an agent start them (blocked or parked); a step skipped twice stays out, and the note says why.
+   */
+  next(queue: number, nodes: readonly WorkGraphNode[], now = new Date()): QueueNext {
+    checkQueue(queue);
+    const last = this.current(queue);
+    if (last?.steps.some((s) => s.state === 'open'))
+      return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
+    this.refuseUnclosed(queue, last);
+    const taken = new Set<string>();
+    for (const other of this.batches().keys())
+      if (other !== queue) for (const s of this.current(other)!.steps) if (s.state === 'open') taken.add(s.step);
+    const carry: string[] = [];
+    const notes: string[] = [];
+    const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
+    const node = new Map(nodes.map((n) => [n.id, n]));
+    for (const s of last?.steps ?? []) {
+      if (s.state !== 'skipped' || taken.has(s.step)) continue;
+      const n = node.get(s.step);
+      if (before?.steps.some((b) => b.step === s.step && b.state === 'skipped')) {
+        notes.push(`${s.step} skipped twice: ${s.note ?? 'no reason'}`);
+        taken.add(s.step);
+      } else if (!n || n.kind !== 'step' || !agentCanStart(n))
+        notes.push(`${s.step} not carried: blocked or parked now`);
+      else carry.push(s.step);
+    }
+    carry.forEach((s) => taken.add(s));
+    const steps = [...carry, ...freezeBatch(nodes, { taken, size: BATCH_SIZE - carry.length })];
+    const said = notes.length ? ` ${notes.join('; ')}.` : '';
+    if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
+    const batch = this.freeze(queue, steps, now);
+    return {
+      frozen: true,
+      batch,
+      note: `batch ${batch.batch} frozen: ${steps.length} steps${carry.length ? `, ${carry.length} carried from batch ${last!.batch}` : ''}.${said}`,
+    };
+  }
+
+  /** F-185-T14: each queue's latest batch with its closing and the closing of the batch before, as the service serves them. */
+  served(): ServedQueueBatch[] {
+    return [...this.batches().keys()].map((n) => {
+      const b = this.current(n)!;
+      const before = b.batch > 1 ? this.current(n, b.batch - 1) : null;
+      const skipped = new Map(before?.steps.filter((s) => s.state === 'skipped').map((s) => [s.step, s.note]) ?? []);
+      return {
+        ...b,
+        closing: this.closing(n, b.batch),
+        previous: before ? this.closing(n, before.batch) : null,
+        carried: b.steps
+          .filter((s) => skipped.has(s.step))
+          .map((s) => ({ step: s.step, from: before!.batch, reason: skipped.get(s.step) ?? null })),
+      };
+    });
   }
 
   /**
@@ -291,6 +373,8 @@ export function queueBatchText(
       ? [
           `Closing sweep: ${closing.sweep}${closing.note ? ` · ${closing.note}` : ''}`,
           `Report: ${closing.report ? closing.report.trim().split('\n')[0] : 'not written'}`,
+          // F-185-T14: a closed latest batch has no next one yet (the service was down, or nothing could start).
+          ...(closing.sweep !== 'open' && closing.report ? [`Next batch not frozen: nerv queue ${queue} next`] : []),
         ]
       : []),
   ].join('\n');
