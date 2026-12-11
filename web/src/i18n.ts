@@ -728,6 +728,7 @@ export const messages = {
     tlEnds: 'finisce il',
     tlNow: 'Ora',
     tlYou: 'tu',
+    tlRowYou: 'Tu',
     tlAtLeast: 'almeno',
     tlLegend:
       'Ogni barra va dall’inizio previsto all’arrivo più tardi; l’etichetta dà l’intervallo d’arrivo. Q1, Q2: la coda; notte: la corsa notturna; tu: una sessione serale di 30 minuti. Rosso: percorso critico; ambra: un tuo passo; grigio: dopo un passo senza stima (almeno).',
@@ -940,6 +941,8 @@ export const messages = {
     wgTabGraphEva: 'Albero abilità',
     wgFilterRepo: 'Progetto',
     wgFilterLane: 'Corsia',
+    wgFilterQueue: 'Coda',
+    wgQueueNone: 'In nessuna coda',
     wgFilterGoal: 'Obiettivo',
     wgAll: 'Tutti',
     wgNoGoal: 'Nessuno (intero grafo)',
@@ -1875,6 +1878,7 @@ export const messages = {
     tlEnds: 'ends',
     tlNow: 'Now',
     tlYou: 'you',
+    tlRowYou: 'You',
     tlAtLeast: 'at least',
     tlLegend:
       'Each bar runs from the forecast start to the latest landing; its label gives the landing range. Q1, Q2: the queue; night: the night run; you: a 30-minute evening session. Red: critical path; amber: your step; grey: after a step with no estimate (at least).',
@@ -2087,6 +2091,8 @@ export const messages = {
     wgTabGraphEva: 'Skill tree',
     wgFilterRepo: 'Project',
     wgFilterLane: 'Lane',
+    wgFilterQueue: 'Queue',
+    wgQueueNone: 'In no queue',
     wgFilterGoal: 'Goal',
     wgAll: 'All',
     wgNoGoal: 'None (full graph)',

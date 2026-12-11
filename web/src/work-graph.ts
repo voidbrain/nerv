@@ -160,7 +160,7 @@ function readLayoutChoice(): LayoutChoice {
     const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
     return {
       kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
-      rows: v?.rows === 'project' ? 'project' : fallback.rows,
+      rows: v?.rows === 'project' || v?.rows === 'queue' || v?.rows === 'lane' ? v.rows : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
       colour: v?.colour === 'project' || v?.colour === 'category' ? v.colour : fallback.colour,
       size: v?.size === 'steps' ? 'steps' : fallback.size,
@@ -675,6 +675,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       }}</span>
                     }
                     <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
+                    @if (queues().get(r.node.id); as q) {
+                      <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
+                    }
                     @if (working().get(r.node.id); as w) {
                       <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)" aria-hidden="true"
                         ><span>▶</span> {{ workingShort(w) }}</span
@@ -813,6 +816,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 <select class="wg-btn" data-testid="wg-matrix-rows" [value]="layoutChoice().rows" (change)="onMatrix('rows', $event)">
                   <option value="area">{{ t().wgByArea }}</option>
                   <option value="project">{{ t().wgByProject }}</option>
+                  <option value="queue">{{ t().wgFilterQueue }}</option>
+                  <option value="lane">{{ t().wgFilterLane }}</option>
                 </select>
               </label>
               <label class="wg-bar-label">
@@ -1091,8 +1096,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
-                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id)) {
+                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id)) {
                     <span class="wg-node-time" aria-hidden="true">
+                      @if (queues().get(p.node.id); as q) {
+                        <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
+                      }
                       @if (cardWorking(p.node.id); as w) {
                         <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
                           ><span aria-hidden="true">▶</span> {{ workingShort(w) }}</span
@@ -1113,7 +1121,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
                   }
                   <span class="wg-sr"
-                    >{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}@if (
+                    >{{ p.node.title }} · {{ stateWord(p.node.state) }}@if (queues().get(p.node.id); as q) { · {{ queueWord(q) }}} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}@if (
                       working().get(p.node.id);
                       as w
                     ) {
@@ -1951,6 +1959,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
     /* The marker of a step being worked on. */
     .wg-working {
       color: var(--accent);
+      white-space: nowrap;
+    }
+    /* F-185-T06: the queue a step is in: the runner icon beside the queue's name, muted. */
+    .wg-queue {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      color: var(--muted);
       white-space: nowrap;
     }
     .wg-working-legend {
@@ -3099,6 +3115,8 @@ export class WorkGraphView {
   readonly query = input('');
   /** F-164-T29: the steps a NERV coding job is running on ("repo:STEP"), In progress in the Kanban preset. */
   readonly running = input<readonly string[]>([]);
+  /** F-185-T06: each step's queue from NERV's queue state ("repo:ID" to the queue number). */
+  readonly queues = input<ReadonlyMap<string, number>>(new Map());
   /** F-164-T05: the coding jobs, so a step a job runs on says which job and since when. */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
   /** F-164-T05: the minute the markers are measured against, so an expired claim drops without a reload. */
@@ -3299,6 +3317,7 @@ export class WorkGraphView {
         // the wrap's padding and border, and room for a vertical scroll bar that may appear once the cards are in
         (this.wrapWidth() - 28) / this.zoom(),
         { cols: new Set(this.folded().cols), rows: new Set(this.folded().rows) },
+        this.queues(),
       );
     if (c.kind === 'treemap')
       return layoutTreemap(
@@ -4424,7 +4443,8 @@ export class WorkGraphView {
 
   protected onMatrix(which: 'rows' | 'cols', ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
-    if (which === 'rows' && (value === 'area' || value === 'project')) this.setLayout({ rows: value });
+    if (which === 'rows' && (value === 'area' || value === 'project' || value === 'queue' || value === 'lane'))
+      this.setLayout({ rows: value });
     if (which === 'cols' && (value === 'state' || value === 'kanban')) this.setLayout({ cols: value });
   }
 
@@ -4444,7 +4464,7 @@ export class WorkGraphView {
 
   /** A project heading's icon, beside its name; none when the project has no icon. */
   protected headMark(h: LayoutHead): string {
-    if (h.kind !== 'project' && !(h.kind === 'row' && !h.key.includes(':'))) return '';
+    if (h.kind !== 'project' && !(h.kind === 'row' && this.layoutChoice().rows === 'project')) return '';
     const r = repoMark(this.graph().repos, h.key);
     return r.mark === r.name ? '' : r.mark;
   }
@@ -4459,9 +4479,18 @@ export class WorkGraphView {
       done: t.wgKanbanDone,
     };
     if (h.kind === 'col') return kanban[h.key] ?? this.stateWord(h.key as WorkGraphNodeState);
+    // F-185-T06: a queue row in words; a lane row by the lane's name, as the Lane filter shows it.
+    const rows = this.layoutChoice().rows;
+    if (h.kind === 'row' && rows === 'queue') return h.key === 'none' ? t.wgQueueNone : this.queueWord(Number(h.key));
+    if (h.kind === 'row' && rows === 'lane') return h.key;
     if (h.kind === 'project' || (h.kind === 'row' && !h.key.includes(':')))
       return repoMark(this.graph().repos, h.key).name;
     return h.kind === 'row' ? h.key : h.key.slice(h.key.indexOf(':') + 1);
+  }
+
+  /** F-185-T06: a queue's name, "Queue 1". */
+  protected queueWord(q: number): string {
+    return this.t().rvQueue.replace('{n}', String(q));
   }
 
   /** F-164-T61: where a step named in the panel stands, in words; its icon comes from the stylesheet. */

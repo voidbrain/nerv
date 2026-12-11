@@ -4,12 +4,13 @@
   "parent": "F-185",
   "title": "Every view shows and filters by queue",
   "goal": "Every view shows and filters by queue",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A queue mark (runner icon and name) on cards, tree and list rows; Matrix rows by queue and by lane (agent, night, owner); a queue filter in every view; a Timeline row per queue (F-170-T02); drawn by the Bricks graph component",
     "2026-12-09 (Queue A, batch 1): waits on 🧱 bricks:F-017-T16 (Bricks first). Bricks shows the queue as bare text on full cards only, has no runner icon, and its Matrix groups by area, project or queue, not by lane; F-017-T16 adds the runner-icon queue mark on cards, tree and list rows and Matrix rows by lane",
     "2026-12-10, skipped (Queue B batch 6): bricks:F-017-T16 merged in bricks#225 after 0.20.0, which NERV has; it waits for the next Bricks release (🧱 Bricks:F-017-T05, an owner OK)",
-    "2026-12-11 (Queue A batch 15): its wait on 🧱 Bricks:F-017-T05 stood for the next Bricks release; 🧱 Bricks 0.21.0 (2026-12-11) ships F-017-T16 (the queue mark), so that dependency is replaced by this note; NERV moves to ^0.21.0 in 𖣂 NERV#1479"
+    "2026-12-11 (Queue A batch 15): its wait on 🧱 Bricks:F-017-T05 stood for the next Bricks release; 🧱 Bricks 0.21.0 (2026-12-11) ships F-017-T16 (the queue mark), so that dependency is replaced by this note; NERV moves to ^0.21.0 in 𖣂 NERV#1479",
+    "2026-12-11 (Queue A batch 17): implemented. A step in a queue's current batch (NERV's queue state, live-index/queue-batches) shows the runner icon and the queue's name on its Graph, Kanban and List card and its Tree row (and in the card's accessible name); a Queue filter (All, each queue, In no queue) beside Lane and Goal narrows the graph every view draws (src/workshop-filters.ts narrowGraph, lines through removed steps bridged); Kanban rows by queue and by lane (the index's lane); the Timeline's rows by area or by queue (You, Queue n, Night). Unit tests and test/workshop-queues.browser.mjs (en and it, axe). The NERV graph draws its own cards, so the mark is NERV's, with the Bricks runner icon; the Your turn lists (bx-work-graph) hold owner steps, which no queue takes. A night lane shows once the index sends one (night queues: 𖣂 NERV:F-170-T15)"
   ],
   "dependsOn": [
     "F-164-T12",
