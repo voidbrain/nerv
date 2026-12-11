@@ -6,7 +6,8 @@
   "goal": "NERV's lander: landings table, one lander per repository, per-PR results, Land and Add to train as the owner's card",
   "status": "planned",
   "acceptance": [
-    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 3): a landings table (additive, created at construction); one lander child per repository running the installed tools/merge-when-green.mjs with --expect, sharing the Harness per-repository lock; after any exit each PR's row read from GitHub; restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own; github.land_pr and github.train_add always the owner's Blue card, head-bound to the merge; a join test with the real tool; tests committed failing first"
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 3): a landings table (additive, created at construction); one lander child per repository running the installed tools/merge-when-green.mjs with --expect, sharing the Harness per-repository lock; after any exit each PR's row read from GitHub; restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own; github.land_pr and github.train_add always the owner's Blue card, head-bound to the merge; a join test with the real tool; tests committed failing first",
+    "2026-12-11, from the second review of 🦺 harness#468 (🦺 Harness:F-141-T01, the lander's lock per repository and user): NERV's lander runs the Harness tool tools/merge-when-green.mjs as a child process and never lands inside the service process, because the tool counts a lock whose PID's command line lacks merge-when-green as stale (taken over by the next lander); it reads exit 10 (another lander holds the repository: names its PID and PRs) and 130/143 (stopped) and shows them in words; or, if NERV must land in-process, 🦺 Harness:F-141-T03 first teaches the liveness check to accept NERV's named lander"
   ],
   "dependsOn": [
     "F-191-T05",
