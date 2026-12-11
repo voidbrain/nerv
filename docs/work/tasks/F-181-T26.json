@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-181-T26",
+  "parent": "F-181",
+  "title": "River plan column like the batch panel: the calendar stays on top, only the day sections scroll, expandable, room kept for the day",
+  "goal": "River plan column like the batch panel: the calendar stays on top, only the day sections scroll, expandable, room kept for the day",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 on the River (screenshots of the plan column): \"river, calendar panel. keep calendar always on, scroll only section. make it expandable. close batch panel once i click out. once i click a day i cannot deselect. make calendar panel like batch panel borders, fix paddings, reserve plus zone for the day selected so the queue dont move.\"",
+    "Found 2026-12-11 (web/src/plan-column.ts): the column scrolls as a whole, so the calendar scrolls away; its day and Planned sections are bare (no border, uneven padding) unlike the batch panel (nerv-group-panel); a slot is a native button whose text is cut ('Owner session · 12 Dec 19:00 · 45 min · pl…'); the Nights and Me toggles are native buttons; picking a day inserts a section and the queues move",
+    "The column has the batch panel's frame (border, radius, header, padding tokens); bx-calendar stays fixed at the top, the day and Planned sections scroll below it; an expand control widens the column (and collapses it back, remembered on the device); the selected day's zone is always reserved (an empty hint when no day is picked), so selecting a day moves nothing; slots are bx-step-card rows with their full text wrapped, the toggles bx-toggle (Bricks first, F-178-T11: no new native control); a day clicked again, or Escape, clears it once 🧱 Bricks:B-042 ships; a browser test committed failing first at 1440 and 390 px: the calendar's top stays put while the sections scroll, and the queues' x positions are equal before and after a day is selected; Italian and English; axe",
+    "The deselect part waits on 🧱 Bricks:B-042 (bx-calendar); the rest needs no Bricks change; the narrow month chips (\"O.\") show icon and time once 🧱 Bricks:B-039 ships in 0.25.0"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1525,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
