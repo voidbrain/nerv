@@ -10,7 +10,8 @@
     "The future zone's date strips go (no dead code); the milestone dates come from the forecast in src/ (unit tested); adopts the Bricks release with bricks:F-033-T08",
     "Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); unit and browser tests committed failing first",
     "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
-    "2026-12-11, owner decision in chat: the future is a flow on the time axis (mock2-1440.png), not the grouped list; the grouped list is not built"
+    "2026-12-11, owner decision in chat: the future is a flow on the time axis (mock2-1440.png), not the grouped list; the grouped list is not built",
+    "2026-12-11 (Queue A batch 31), skipped: not started after F-181-T10 and F-181-T13 to keep the batch within one agent's context; it needs a new pure forecast for the pool groups and milestones in src/ (unit tests first), the river's pool, parked and milestone inputs on Bricks 0.23.0 (bx-river pool, RiverPoolGroup, RiverMilestone) and a browser test first; its lines still wait on F-181-T08. Bricks 0.23.0 is in NERV now (this batch's PR), so it can start from main once that PR lands."
   ],
   "dependsOn": [
     "bricks:F-033-T08",
