@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-198-T08",
+  "parent": "F-198",
+  "title": "Summary areas table: the % column shows a progress bar beside the number, on area and macro-area rows",
+  "goal": "Summary areas table: the % column shows a progress bar beside the number, on area and macro-area rows",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11: \"a visual progress bar/ block to visually show completation too?\" The % column uses 🧱 Bricks:F-044-T03's meter cell (after a Bricks release): each area's bar by done hours over all hours, each macro-area row's bar over its areas together, in the area's colour (F-166-T30's colour token) or the accent; still sorted by value (F-198-T05); words for screen readers; a browser test committed failing first; Italian and English; axe; 320 px. Assumption, cheap to undo: the bar sits in the % column rather than a column of its own"
+  ],
+  "dependsOn": [
+    "F-198-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1497,
+      "note": "owner 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
