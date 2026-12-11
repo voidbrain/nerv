@@ -31,7 +31,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1525,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]
