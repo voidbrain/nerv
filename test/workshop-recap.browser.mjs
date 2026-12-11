@@ -39,7 +39,7 @@ for (const [language, words] of /** @type {const} */ ([
       waitingOn: 'In attesa di',
       owner: 'Tocca a te',
       available: 'Disponibile',
-      tooltip: /^Disponibile · (Può partire ora|Parte \S+dì.*19:00)$/,
+      tooltip: /^Disponibile · (Può partire ora|Parte (\S+dì|sabato|domenica).*19:00)$/,
       next: 'Prossima azione',
       day: '5 dic',
     },
