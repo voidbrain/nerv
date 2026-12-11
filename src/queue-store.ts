@@ -256,6 +256,8 @@ export class QueueStore {
         taken.add(s.step);
       } else if (!n || n.kind !== 'step' || !agentCanStart(n))
         notes.push(`${s.step} not carried: blocked or parked now`);
+      // B-331: merged, only its closing left: no more work for a queue (B-323 applies to carried steps too).
+      else if (awaitsVerification(n)) notes.push(`${s.step} not carried: awaiting verification`);
       else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));

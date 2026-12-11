@@ -230,6 +230,41 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     }
   });
 
+  // B-331: a skipped step awaiting verification is not carried either (B-323 checked only the new picks; queue 2
+  // batch 13 on 2026-12-11 carried nine merged steps back from batch 12).
+  it('B-331: a skipped step already implemented is not carried into the next batch', () => {
+    const store = new Store(':memory:');
+    const step = (id: string, placement: number, over: object = {}) => ({
+      id: `alpha:${id}`,
+      kind: 'step',
+      state: 'available',
+      status: 'planned',
+      agentReady: true,
+      remainingHours: 2,
+      placement,
+      ownerKind: null,
+      category: 'code',
+      ...over,
+    });
+    try {
+      const q = store.queues();
+      q.freeze(1, ['alpha:IMPL', 'alpha:OPEN']);
+      q.progress(1, 'alpha:IMPL', { state: 'skipped', note: 'invented' });
+      q.progress(1, 'alpha:OPEN', { state: 'skipped', note: 'invented' });
+      q.sweep(1, 'skipped', 'invented');
+      q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
+      const nodes = [step('IMPL', 0, { status: 'implemented', remainingHours: 0 }), step('OPEN', 1)];
+      const r = q.next(1, nodes as never);
+      assert.deepEqual(
+        r.batch!.steps.map((s) => s.step),
+        ['alpha:OPEN'],
+      );
+      assert.match(r.note ?? '', /alpha:IMPL not carried: awaiting verification/);
+    } finally {
+      store.close();
+    }
+  });
+
   it('carries a skipped step once: skipped twice, it stays out and the note says why', () => {
     const store = new Store(':memory:');
     const nodes = GRAPH.nodes.map((n) => ({ ...n, kind: 'step' })) as never;
