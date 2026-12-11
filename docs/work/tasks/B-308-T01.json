@@ -6,7 +6,8 @@
   "goal": "Nine distinct project hues in every theme",
   "status": "planned",
   "acceptance": [
-    "B-308-T01: a test fails first: the nine projects' tokens resolve to nine colours that differ from each other in every theme, mode and accent (a minimum colour distance, named in the test); new tokens, if needed, keep WCAG AA in all 20 combinations and the STYLE-GUIDE lists them"
+    "B-308-T01: a test fails first: the nine projects' tokens resolve to nine colours that differ from each other in every theme, mode and accent (a minimum colour distance, named in the test); new tokens, if needed, keep WCAG AA in all 20 combinations and the STYLE-GUIDE lists them",
+    "2026-12-11 (Queue A batch 16), skipped, not started: agent context (B-271-T01 is implemented, so it can start): nine distinct hues touch src/dashboard-theme.ts and its twin palette() in web/public/dashboard/dashboard.js across 20 combinations; note for it: Mono turns every hue grey by the owner's rule (F-194-T01), so the test's \"every accent\" can only mean the five colour accents, or nine distinct greys (an owner question)"
   ],
   "dependsOn": [
     "B-271-T01"
@@ -36,6 +37,10 @@
     {
       "pr": 1422,
       "note": "recorded"
+    },
+    {
+      "pr": 1481,
+      "note": "Queue A batch 16"
     }
   ],
   "areas": [

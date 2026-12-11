@@ -155,11 +155,21 @@ export interface SummaryChartsData {
  * Summary chart figures switched by metric (`steps` count or `hours` remaining) and breakdown
  * (`status`, `category` = harness step category, or `area` = coordinator's solution macro-areas).
  */
+/**
+ * F-166-T29: a step's hours in a chart: what is left of an open step; with the history (Show done), what a done step
+ * took, its actual hours, else its estimate; without it a done step weighs nothing.
+ */
+function chartHours(n: WorkGraphNode, history: boolean): number {
+  if (n.state !== 'done') return n.remainingHours ?? 0;
+  return history ? (n.actualHours ?? n.agentHours ?? 0) : 0;
+}
+
 export function summaryCharts(
   nodes: readonly WorkGraphNode[],
-  options: { metric: ChartMetric; breakdown: ChartBreakdown },
+  options: { metric: ChartMetric; breakdown: ChartBreakdown; history?: boolean },
 ): SummaryChartsData {
   const { metric, breakdown } = options;
+  const history = options.history ?? false;
   if (metric === 'steps' && breakdown === 'status') {
     const base = liveIndexCharts(nodes);
     return {
@@ -177,7 +187,7 @@ export function summaryCharts(
   const perRepo = new Map<string, Map<string, number>>();
   for (const n of nodes) {
     if (n.kind !== 'step') continue;
-    const weight = metric === 'hours' ? (n.state === 'done' ? 0 : (n.remainingHours ?? 0)) : 1;
+    const weight = metric === 'hours' ? chartHours(n, history) : 1;
     if (weight <= 0) continue;
     const k = keyOf(n);
     totals.set(k, (totals.get(k) ?? 0) + weight);
@@ -227,15 +237,16 @@ export function hoursLeftTree(
     tone?: (repo: string) => ProjectChartTone | undefined;
     macroArea?: (id: string) => string;
   },
-  options: { metric?: ChartMetric; breakdown?: ChartBreakdown } = {},
+  options: { metric?: ChartMetric; breakdown?: ChartBreakdown; history?: boolean } = {},
 ): HoursNode | null {
   const metric = options.metric ?? 'hours';
   const breakdown = options.breakdown ?? 'status';
+  const history = options.history ?? false;
   if (breakdown === 'area') {
     const byMacro = new Map<string, Map<string, Map<string, number>>>();
     for (const n of nodes) {
-      if (n.state === 'done') continue;
-      const weight = metric === 'hours' ? (n.remainingHours ?? 0) : 1;
+      if (n.state === 'done' && !history) continue;
+      const weight = metric === 'hours' ? chartHours(n, history) : 1;
       if (weight <= 0) continue;
       const macro = n.macroArea ?? 'unmapped';
       const areaKey = `${names.project(n.repo)} · ${names.area(n.repo, n.area)}`;
@@ -269,8 +280,8 @@ export function hoursLeftTree(
 
   const hours = new Map<string, Map<string, Map<string, number>>>();
   for (const n of nodes) {
-    if (n.state === 'done') continue;
-    const weight = metric === 'hours' ? (n.remainingHours ?? 0) : 1;
+    if (n.state === 'done' && !history) continue;
+    const weight = metric === 'hours' ? chartHours(n, history) : 1;
     if (weight <= 0) continue;
     const record = n.kind === 'record' ? n.id.slice(n.repo.length + 1) : (n.parent ?? n.id);
     const areas = hours.get(n.repo) ?? new Map<string, Map<string, number>>();

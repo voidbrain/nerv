@@ -110,7 +110,9 @@ for (const [language, words] of /** @type {const} */ ([
         // F-170-T19: a step with an open PR: its work is done but not on main yet.
         { ...node('alpha:F-001-T01', 'available'), prs: [{ number: 7, state: 'open', ci: 'pending' }] },
         node('alpha:F-001-T02', 'locked', 'decision'),
-        node('beta:F-002-T01', 'done'),
+        // F-166-T29 (deliberate): the charts count open steps unless Show done is on, so Beta's step is open, with
+        // no hours left (it was done, which the charts now leave out).
+        { ...node('beta:F-002-T01', 'locked'), remainingHours: 0 },
       ],
       edges: [],
       repos: [
@@ -272,12 +274,13 @@ for (const [language, words] of /** @type {const} */ ([
           `!!document.querySelector('[data-testid="li-summary"] [data-testid="li-charts"] bx-donut-chart')`,
           10000,
         );
+        // F-166-T31 (deliberate, owner 2026-12-10, "charts projects areas"): the charts come before the tables.
         assert.equal(
           await evaluate(
-            `!!(document.querySelector('[data-testid="li-summary-solution"]').compareDocumentPosition(document.querySelector('[data-testid="li-charts"]')) & Node.DOCUMENT_POSITION_FOLLOWING)`,
+            `!!(document.querySelector('[data-testid="li-summary-solution"]').compareDocumentPosition(document.querySelector('[data-testid="li-charts"]')) & Node.DOCUMENT_POSITION_PRECEDING)`,
           ),
           true,
-          'the charts follow the solution-wide table',
+          'the charts come before the solution-wide table',
         );
         // F-149-T05 (owner 2026-12-04: "can use just the proj icon so dont need to rotate (proper proj name on hover)"):
         // the steps chart draws a project's icon unrotated under its column, its name on hover; a project without an

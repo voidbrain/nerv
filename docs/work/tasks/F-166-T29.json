@@ -4,14 +4,15 @@
   "parent": "F-166",
   "title": "Summary charts: Open or All (history) toggle",
   "goal": "Summary charts: Open or All (history) toggle",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat, on the Types of jobs chart: \"an option to see history / open?\"",
     "Beside Steps/Hours and Status/Type/Area, a third toggle: Open (default: steps not yet closed) or All (closed and verified steps included, the history); it applies to every Summary chart and its table, and the chart's title says which",
     "The choice is kept like the other chart toggles; Italian and English; axe; a browser test committed failing first",
     "Owner 2026-12-09 in chat: \"top level of charts i'd say so sunburst (OPEN STEPS BY PROJECT, AREA AND RECORD) and other pick too\", then \"close to other charts section buttons\": the Open/All toggle sits in the same row as the other chart buttons (Steps/Hours, Status/Type/Area) at the top of the charts section and applies to all of them; the sunburst's title follows it (Open steps … / All steps …)",
     "The Open or All choice is F-166-T33's one Show done setting, not a separate toggle",
-    "2026-12-10 (queue 1, batch 11), skipped, not started: by its own last line the Open or All choice is F-166-T33's one Show done setting, which is still planned; today Show done lives only in the Workshop graph's own copy of the saved views (web/src/work-graph.ts, live-index/views), so a Summary toggle now would be a second copy that drifts from it within the page. Added dependsOn F-166-T33; once T33 makes Show done one setting, T29 reads it in the chart controls row. Open question for the step (not the owner's): with All and the Hours metric, a done step has no hours left, so the hours charts need a history measure (actualHours, else the estimate) or keep counting hours left only"
+    "2026-12-10 (queue 1, batch 11), skipped, not started: by its own last line the Open or All choice is F-166-T33's one Show done setting, which is still planned; today Show done lives only in the Workshop graph's own copy of the saved views (web/src/work-graph.ts, live-index/views), so a Summary toggle now would be a second copy that drifts from it within the page. Added dependsOn F-166-T33; once T33 makes Show done one setting, T29 reads it in the chart controls row. Open question for the step (not the owner's): with All and the Hours metric, a done step has no hours left, so the hours charts need a history measure (actualHours, else the estimate) or keep counting hours left only",
+    "2026-12-11 (Queue A batch 16): implemented on F-166-T33's one Show done setting (on main), tests committed failing first (test/live-index-charts.test.ts, test/workshop-summary-layout.browser.mjs; en and it): a Show done switch ends the chart buttons row; off, every chart counts open steps only, titled \"Open ·\"; on, \"All (history) ·\" and done steps count, a done step's hours being its actual hours, else its estimate (the open question above, answered this way: cheap to change in chartHours in src/live-index-charts.ts). The live index card now passes only the chart icons; the panel builds every chart from the graph's nodes. test/workshop-summary.browser.mjs's done Beta step became an open one with no hours left, deliberately: the default charts leave done steps out."
   ],
   "dependsOn": [
     "F-166-T33"
@@ -49,6 +50,10 @@
     {
       "pr": 1444,
       "note": "batch 11"
+    },
+    {
+      "pr": 1481,
+      "note": "Queue A batch 16"
     }
   ],
   "areas": [

@@ -222,3 +222,41 @@ test('F-184-T06: summaryCharts reads step category and coordinator macroArea wit
   );
   assert.equal(areaTree?.children?.[0]?.tone, 'violet');
 });
+
+test('F-166-T29: with the history, a done step counts by its actual hours (else its estimate) in the hours charts', () => {
+  const step = (id: string, state: WorkGraphNode['state'], extra: Partial<WorkGraphNode>) =>
+    ({
+      id,
+      repo: 'alpha',
+      parent: id.split(':')[1].slice(0, 5),
+      kind: 'step',
+      state,
+      area: 'core',
+      ...extra,
+    }) as WorkGraphNode;
+  const nodes = [
+    step('alpha:F-001-T01', 'done', { remainingHours: 0, actualHours: 1.5, agentHours: 3 }),
+    step('alpha:F-001-T02', 'done', { remainingHours: 0, actualHours: null, agentHours: 2 }),
+    step('alpha:F-002-T01', 'available', { remainingHours: 4 }),
+  ];
+  const names = { solution: 'S', project: String, area: String };
+  // Open (the default): hours left only, a done step weighs nothing.
+  assert.deepEqual(summaryCharts(nodes, { metric: 'hours', breakdown: 'status' }).donut, [
+    { key: 'available', value: 4 },
+  ]);
+  assert.deepEqual(summaryCharts(nodes, { metric: 'hours', breakdown: 'status', history: true }).donut, [
+    { key: 'available', value: 4 },
+    { key: 'done', value: 3.5 },
+  ]);
+  assert.deepEqual(hoursLeftTree(nodes, names, { history: true })?.children?.[0]?.children?.[0]?.children, [
+    { label: 'F-001', value: 3.5 },
+    { label: 'F-002', value: 4 },
+  ]);
+  assert.deepEqual(
+    hoursLeftTree(nodes, names, { breakdown: 'area', history: true })?.children?.[0]?.children?.[0]?.children,
+    [
+      { label: 'F-001', value: 3.5 },
+      { label: 'F-002', value: 4 },
+    ],
+  );
+});

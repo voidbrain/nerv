@@ -4,7 +4,6 @@ import {
   BxDraftBar,
   BxSkeleton,
   BxSortableList,
-  type ChartTone,
   type SortableItem,
   type SortableLabels,
 } from '@voidbrain/bricks/components';
@@ -23,15 +22,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { WorkshopStatus } from './workshop-status.ts';
-import { hoursLeftTree, liveIndexCharts } from '../../src/live-index-charts.ts';
-import {
-  areaTokens,
-  chainGaps,
-  type ChainGap,
-  projectChartTones,
-  refName,
-  repoMark,
-} from '../../src/workshop-cards.ts';
+import { areaTokens, chainGaps, type ChainGap, refName, repoMark } from '../../src/workshop-cards.ts';
 import {
   isOwnersStep,
   inProjects,
@@ -64,7 +55,6 @@ import {
 } from '../../src/workshop-order.ts';
 import { groupProblems, type ProblemGroup } from '../../src/graph-problems.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
-import { stepStateWords } from '../../src/step-state.ts';
 import { Language } from './language.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
@@ -93,13 +83,6 @@ import { formatDate } from '../../src/dates.ts';
 const READ_EVERY_MS = 5 * 60_000;
 /** F-164: a draft with no change for this long is committed as one reorder PR (still behind the Orange card). */
 const QUIET_COMMIT_MS = 15 * 60_000;
-/** One tone per state in every chart; bricks adds a pattern per series, so states differ without colour too. */
-const STATE_TONE: Record<'done' | 'available' | 'locked' | 'blocked', ChartTone> = {
-  available: 'accent',
-  blocked: 'warn',
-  locked: 'info',
-  done: 'ok',
-};
 
 /**
  * F-147 & F-160: the coordinator's live index on the dashboard: the owner's turn across every project (List view),
@@ -377,7 +360,7 @@ function readSideHidden(): boolean {
           [nodes]="graphNodes()"
           [repos]="graphRepos()"
           [areas]="areaList()"
-          [charts]="charts()"
+          [chartIcons]="chartIcons()"
           [merged]="mergedView()"
           [chain]="chainView()"
           [areaView]="areasView()"
@@ -1098,29 +1081,13 @@ export class LiveIndexCard implements OnInit {
     return parts.length || !this.graphReady()?.graph.partial ? parts.join(', ') : this.t().wgGoalLeftOut;
   });
   /** F-149-T01: records by state (donut) and steps per repository by state (stacked bar), from the work graph read. */
-  protected readonly charts = computed(() => {
+  /** F-149-T05: each project's icon under its chart column, its name on hover; one without an icon keeps its name. */
+  protected readonly chartIcons = computed(() => {
     const gr = this.graphReady();
     if (!gr) return null;
-    const t = this.t();
-    const word = stepStateWords(t);
-    const c = liveIndexCharts(gr.graph.nodes);
-    const tones = projectChartTones(gr.graph.repos);
-    return {
-      records: c.records.map((r) => ({ label: word[r.state], value: r.value, tone: STATE_TONE[r.state] })),
-      // B-212: each project by the name the coordinator serves, not its repository ID.
-      repos: c.repos.map((id) => repoMark(gr.graph.repos, id).name),
-      // F-149-T05: each project's icon under its column, its name on hover; one without an icon keeps its name.
-      icons: Object.fromEntries(
-        gr.graph.repos.filter((r) => r.emoji).map((r) => [repoMark(gr.graph.repos, r.id).name, r.emoji as string]),
-      ),
-      steps: c.steps.map((s) => ({ name: word[s.state], values: s.values, tone: STATE_TONE[s.state] })),
-      hours: hoursLeftTree(gr.graph.nodes, {
-        solution: t.liChartSolution,
-        project: (id) => repoMark(gr.graph.repos, id).name,
-        area: (repo, id) => this.areaList().find((a) => a.repo === repo && a.id === id)?.title ?? id,
-        tone: (id) => tones.get(id),
-      }),
-    };
+    return Object.fromEntries(
+      gr.graph.repos.filter((r) => r.emoji).map((r) => [repoMark(gr.graph.repos, r.id).name, r.emoji as string]),
+    );
   });
   protected readonly age = computed(() => liveIndexAgeMinutes(this.ready()?.snapshot ?? null, this.readAt()));
   /** F-196-T02: the oldest view shown from the service's last good copy, and the line that says so. */
