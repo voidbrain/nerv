@@ -55,6 +55,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const store = new Store(':memory:', undefined, { home });
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        agenda: async () => ({
+          state: 'ready',
+          agenda: { todo: [{ id: 'alpha:F-001-T01', paste: ['nerv doctor', 'open the invented page'] }] },
+          repos: [],
+        }),
       });
       const token = 's'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });

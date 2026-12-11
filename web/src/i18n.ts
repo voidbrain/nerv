@@ -624,6 +624,9 @@ export const messages = {
     tlCalendar: 'Sessioni e notti',
     tlBox: 'Previsione, scorre in orizzontale e in verticale',
     tlCalendarLabel: 'Le tue sessioni e le corse notturne',
+    tlMoveHint:
+      'Trascina una sessione su un altro giorno, o spostala con le frecce; le notti e i singoli passi non si spostano ancora.',
+    tlPasteHeading: 'Da incollare in ogni sessione',
     tlNight: 'Corse notturne',
     tlNightHours: 'Ore per notte dalle 23:00',
     tlNightModel: 'Modello',
@@ -1762,6 +1765,9 @@ export const messages = {
     tlCalendar: 'Sessions and nights',
     tlBox: 'Forecast, scrolls across and down',
     tlCalendarLabel: 'Your sessions and the night runs',
+    tlMoveHint:
+      'Drag a session to another day, or move it with the arrow keys; night runs and single steps do not move yet.',
+    tlPasteHeading: 'To paste in each session',
     tlNight: 'Night runs',
     tlNightHours: 'Hours a night from 23:00',
     tlNightModel: 'Model',
