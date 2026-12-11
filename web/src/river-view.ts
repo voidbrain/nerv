@@ -141,6 +141,9 @@ import { PlanColumn } from './plan-column.ts';
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
       --bx-control-border: var(--border);
+      /* the Zoom select (bx-select) paints these; Bricks resolves them on :root to its light base (B-299) */
+      --bx-control-bg: var(--bg);
+      --bx-control-fg: var(--text);
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
       --bx-surface-sunken: var(--bg);

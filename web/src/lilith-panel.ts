@@ -107,6 +107,10 @@ const POLL_MS = 15_000;
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
       --bx-disclosure-fg: var(--accent);
+      /* the fact fields (bx-input) paint these; Bricks resolves them on :root to its light base (B-299) */
+      --bx-control-bg: var(--bg);
+      --bx-control-fg: var(--text);
+      --bx-control-border: var(--border);
     }
     /* A phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {
