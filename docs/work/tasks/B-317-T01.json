@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-317-T01",
+  "parent": "B-317",
+  "title": "Find the unresolved lifecycle operation, give agents the full nerv command, and bring queue 1 up to date",
+  "goal": "Find the unresolved lifecycle operation, give agents the full nerv command, and bring queue 1 up to date",
+  "status": "planned",
+  "acceptance": [
+    "B-317-T01: find why the CLI says 'Lifecycle operation is unresolved' (the owner runs nerv queue 1; never edit ~/.nerv by hand) and resolve it through the lifecycle; the queue briefs call the CLI by its full command; a test that a batch an agent freezes and ticks shows in the river",
+    "2026-12-11: the owner ran nerv queue 1 from their shell: it answered (queue 1, batch 5 of 2026-12-10, no lifecycle refusal), so the main cause is the agents' missing command. The same day the main session froze the running batch (Queue A batch 24) as queue 1 batch 6 with the full command, and the briefs now tick through it. Left for this step: why agents once got 'Lifecycle operation is unresolved', a stable command for agents (a script on PATH, not the alias), and the browser test"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1493,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
