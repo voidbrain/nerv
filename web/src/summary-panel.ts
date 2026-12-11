@@ -20,6 +20,7 @@ import {
   type TableColumn,
   type TableMarkState,
   type TableRow,
+  type TableSort,
 } from '@voidbrain/bricks/patterns';
 import { projectChartTones, repoMark, type ProjectChartTone, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
@@ -107,6 +108,16 @@ const STATE_TONE: Record<WorkGraphNodeState, ChartTone> = {
 };
 
 type SummarySection = 'charts' | 'projects' | 'areas';
+/** F-198-T05: the value each sortable number or day column of the Summary areas table sorts by (no end last). */
+const AREA_SORT_VALUES: Record<
+  string,
+  (a: Pick<AreaForecast, 'done' | 'implemented' | 'percent' | 'hoursLeft' | 'end'>) => number
+> = {
+  done: (a) => a.done + a.implemented,
+  percent: (a) => a.percent,
+  hours: (a) => a.hoursLeft,
+  end: (a) => a.end ?? Number.MAX_SAFE_INTEGER,
+};
 const SECTION_KEYS = { charts: 'summaryCharts', projects: 'summaryProjects', areas: 'summaryAreas' } as const;
 
 export const underDialog = (html: string): string =>
@@ -427,6 +438,7 @@ export const underDialog = (html: string): string =>
             [label]="t().smAreas"
             [columns]="areaColumns()"
             [rows]="areaRows()"
+            (sortChange)="areaSort.set($event)"
             (cellAction)="openArea.emit($event.rowId)"
           />
         </bx-disclosure>
@@ -1255,6 +1267,8 @@ export class SummaryPanel {
       { id: 'end', label: t.smAreaEnd, hint: t.smAreaEndHint, sortable: true },
     ];
   });
+  /** F-198-T05: the table's sort, so Done, %, Hours left and Forecast end sort by value inside their macro-area. */
+  protected readonly areaSort = signal<TableSort | null>(null);
   /** F-198-T04: each macro-area's subtotal row, then its areas in the Workshop order. */
   protected readonly areaRows = computed((): TableRow[] => {
     const v = this.areaView();
@@ -1280,11 +1294,20 @@ export class SummaryPanel {
       };
     };
     const shown = areasToShow(areaForecast(v.areas, f), this.views().showDone);
+    // F-198-T05: a value column sorts each macro-area's areas by number or day under their subtotal row: the table
+    // sorts by each row's place in that order (negated going down, so the table's own descending sort keeps it).
+    const by = this.areaSort();
+    const value = by && AREA_SORT_VALUES[by.column];
+    const down = by?.direction === 'descending';
+    let place = 0;
+    const sort = () => (value ? { [by.column]: down ? -place++ : place++ } : undefined);
     return macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped').flatMap((g) => {
       const macro = words[g.macro as MacroAreaKey] ?? g.macro;
+      const areas = value ? [...g.areas].sort((a, b) => (down ? value(b) - value(a) : value(a) - value(b))) : g.areas;
       return [
-        { id: 'macro:' + g.macro, cells: { macro, project: '', area: t.smMacroAll, ...cells(g.total) } },
-        ...g.areas.map((a) => ({
+        { id: 'macro:' + g.macro, sort: sort(), cells: { macro, project: '', area: t.smMacroAll, ...cells(g.total) } },
+        ...areas.map((a) => ({
+          sort: sort(),
           id: a.ref,
           cells: {
             macro,

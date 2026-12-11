@@ -506,7 +506,8 @@ export class TimelineView {
     const t = this.t();
     const step = { id: 'step', label: t.tlPvaStep };
     const title = { id: 'title', label: t.tlColTitle };
-    const proposed = { id: 'proposed', label: t.tlColProposed };
+    // F-170-T26: Proposed sorts by the ISO day (the row's sort value), not by its words.
+    const proposed = { id: 'proposed', label: t.tlColProposed, sortable: true };
     return this.narrow()
       ? [title, step, proposed]
       : [
@@ -522,6 +523,7 @@ export class TimelineView {
     this.unscheduled().map((u) => ({
       id: u.id,
       expandable: this.narrow(),
+      sort: { proposed: u.day },
       cells: {
         project: u.project,
         step: { kind: 'actions', actions: [{ id: 'open', label: u.id.slice(u.id.indexOf(':') + 1) }] },
