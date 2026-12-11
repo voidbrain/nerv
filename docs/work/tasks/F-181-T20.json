@@ -10,7 +10,8 @@
     "(6) 'A and B pick from the top' goes: it names no queues (there may be one, or A, C…); (7) + Queue: a new queue starts at the now line beside the others by default; assumption: its add form takes Start now, at a time (tomorrow 01:00) or after a step, and a queue that starts later shows its column head dashed with 'starts tomorrow 01:00' and its first batch below the now line at that time; (8) queues stay compact, with a button that shows each queue's batches stacked as full step cards (project icon, category colour, the usual card details); (9) no dependency or follower lines between queues, or from queues to the rest of the river (this reverses F-181-T08 for the river and changes 🧱 Bricks:F-033-T05)",
     "(10) the future section: every step chip carries its project icon; 'later N steps' and 'next week' groups expand on click; owner doubt: 'nice but not really a flow': the design proposes the future as a flow (for example a time axis with the pool's labels as positions) beside the current grouped list, for the owner to pick; (11) key points in the future: milestones such as 'area workshop-and-planning complete ~20 Dec' drawn where the forecast places them; (12) the Run toolbar moves into the right column as its own block with several rows ('Run 2 agents until tonight 07:00', 'Start an agent at midnight'), each expandable to show which agents run, with links to ask Misato and to the code page once it exists; (13) '− Day +' is the zoom (hours, day, week, genes): the design names it as Zoom with its current value, or replaces it with a select",
     "(14) what-if: assumption (main session), a what-if (for example '+1 agent now') redraws the river in place with change labels on what moved ('starts 2 h earlier', 'ready tomorrow 07:00, was 11:00') and a short summary line, and Apply or Discard; an A/B split page is drawn as the alternative for the owner to choose; (15) the build steps F-181-T13 to F-181-T19 are re-cut from the revised design (at most 1–2 days each, with estimates), with the Bricks steps first; (16) the two open questions from the first pass (owner steps in the pool or only under Me; the Run setting replacing the Timeline's Queues in parallel) stay listed until answered",
-    "relates distinct F-181-T12: this is the second pass on its output after the owner reviewed it; F-181-T12 stays the first pass"
+    "relates distinct F-181-T12: this is the second pass on its output after the owner reviewed it; F-181-T12 stays the first pass",
+    "Owner answers 2026-12-11 (second message): (8) the stack button also has a global version that stacks every queue at once; (9) reversed: dependency lines between queues stay (the owner's 'no' was a question), so F-181-T08's lines and 🧱 Bricks:F-033-T05 keep their scope; owner suggestion: narrower queue columns, so the river has room; (16) first-pass question 1 answered: owner steps (🧑) show in the pool alongside the agents' work; question 2 (the Run setting also replacing the Timeline's 'Queues in parallel') asked again in plain words"
   ],
   "dependsOn": [
     "F-181-T12"
@@ -40,6 +41,10 @@
     {
       "pr": 1484,
       "note": "recorded"
+    },
+    {
+      "pr": 1485,
+      "note": "owner answers"
     }
   ],
   "areas": [
