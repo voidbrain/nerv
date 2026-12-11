@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-191-T05",
+  "parent": "F-191",
+  "title": "PR state read for the PR buttons: pure parser, gh reader, read route",
+  "goal": "PR state read for the PR buttons: pure parser, gh reader, read route",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 1; adopted by the owner 2026-12-11): GET /api/github/pr?repo=&pr= (dashboard session) from gh pr view --json state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup, cached 30 s; the parsing pure TypeScript in src/ with table tests; repo must be a solution repository and in the coding allowlist; tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1498,
+      "note": "Queue B batch 7"
+    }
+  ]
+}
