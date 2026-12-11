@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-322",
+  "kind": "bug",
+  "title": "Archive blocks interleaved by a union merge: seven records lost their summary row, the live index refuses NERV's archive",
+  "priority": "P1",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}

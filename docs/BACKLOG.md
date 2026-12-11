@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 23 | 7 | 76 | 65 |
+| **This week** | 23 | 7 | 79 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 99 | 105 |
+| **Open** | 99 | 107 |
 | **Require Human 🧑** | 17 | 15 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 839.75 h agent + 29.75 h owner across 687 open steps of 99 features and 104 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 843.25 h agent + 29.75 h owner across 690 open steps of 99 features and 106 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -422,6 +422,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-08 |
 | Verification | Pending |
 | Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### <a id="b-322"></a>[🐞 B-322](#top)
+
+**Archive blocks interleaved by a union merge: seven records lost their summary row, the live index refuses NERV's archive**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-322-T01 — Rebuild the interleaved archive region and guard it with a test (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11 (left column, Source problems): "nerv:B-096: unsupported multiple/missing summary rows". 512f8518b and 99e2bc5a6 both appended closed records after line 9712 of docs/archive/backlog-2026.md; merge 955db4cca (merge=union) interleaved them, so B-096, B-107, B-110, B-112, B-113, B-134 and B-141 have no summary row and the Coordinator's records() reader stops on the first |
+| **Reproduce** | node -e with coordinator tools/solution.mjs records(<archive>, 'nerv', f, true) on main: fails on B-096 |
+| **Check** | test/archive-blocks.test.ts committed failing first; the region rebuilt as the two commits' own additions in landing order (every line kept, 161 shared lines restored); the Coordinator's reader reads 319 records; the cause goes to the Harness (merge=union on archives) |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-322-t01"></a>B-322-T01 — Rebuild the interleaved archive region and guard it with a test | — | 0 h | 0.5 h | Implemented; verification pending | local-core | [PR #1510](https://github.com/voidbrain/nerv/pull/1510) test committed failing first, then the archive rebuilt |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-322.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-322-T01: [PR #1510](https://github.com/voidbrain/nerv/pull/1510) test committed failing first, then the archive rebuilt. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
 
 </details>
 
@@ -2978,6 +3019,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-10 |
 | Verification | Pending |
 | Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### <a id="b-321"></a>[🐞 B-321](#top)
+
+**Workshop chat popover covers the open step panel**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-321-T01 — Keep the chat popover clear of the open step panel (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11: "chat, Ask Misato: write below and press Send. The selected step goes with the message. but if i select items dialog overlaps": with a step selected, the step panel (side dialog) and the chat popover open in the same bottom-right corner, so one covers the other |
+| **Reproduce** | Workshop, select a step (its panel opens), open the chat button |
+| **Check** | A browser test committed failing first at 1440, 1024 and 390 px: with a step panel open, the chat popover and the panel never overlap (the popover opens beside the panel, or the panel's own Ask Misato opens the chat inside the panel), the floating button stays reachable, focus order panel then chat; Italian and English; axe |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-321-t01"></a>B-321-T01 — Keep the chat popover clear of the open step panel | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1510](https://github.com/voidbrain/nerv/pull/1510) owner 2026-12-11 |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-321.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-321-T01: [PR #1510](https://github.com/voidbrain/nerv/pull/1510) owner 2026-12-11. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
 
 </details>
 
@@ -6423,7 +6505,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔹 P3 | 🟡 Medium | 2 h | — | [F-198-T03](#f-198-t03) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 4 h | — | [F-198-T03](#f-198-t03) | 🤖 | — | — |
 
 💻 **→** Next: F-197-T01 — Tree: all open work as project › area › record › step, goals as a filter (Implemented; verification pending).
 
@@ -6438,7 +6520,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-197-t01"></a>F-197-T01 — Tree: all open work as project › area › record › step, goals as a filter | — | 0 h | 2 h | Implemented; verification pending | — | [F-198-T03](#f-198-t03) | workshop-and-planning | [PR #1389](https://github.com/voidbrain/nerv/pull/1389) recorded; [PR #1450](https://github.com/voidbrain/nerv/pull/1450) Queue B batch 5; [PR #1481](https://github.com/voidbrain/nerv/pull/1481) Queue A batch 16; [PR #1482](https://github.com/voidbrain/nerv/pull/1482) Queue A batch 17 |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | | | |
+| 🟡 Medium | <a id="f-197-t02"></a>F-197-T02 — Tree: area and record rows move too, by Move up/down and drag, through the same reorder draft | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | [PR #1510](https://github.com/voidbrain/nerv/pull/1510) owner 2026-12-11 |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6447,7 +6530,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-197-T01: [PR #1389](https://github.com/voidbrain/nerv/pull/1389) recorded; [PR #1450](https://github.com/voidbrain/nerv/pull/1450) Queue B batch 5; [PR #1481](https://github.com/voidbrain/nerv/pull/1481) Queue A batch 16; [PR #1482](https://github.com/voidbrain/nerv/pull/1482) Queue A batch 17. — |
+| PR / evidence | Steps: F-197-T01: [PR #1389](https://github.com/voidbrain/nerv/pull/1389) recorded; [PR #1450](https://github.com/voidbrain/nerv/pull/1450) Queue B batch 5; [PR #1481](https://github.com/voidbrain/nerv/pull/1481) Queue A batch 16; [PR #1482](https://github.com/voidbrain/nerv/pull/1482) Queue A batch 17 · F-197-T02: [PR #1510](https://github.com/voidbrain/nerv/pull/1510) owner 2026-12-11. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-09 |
