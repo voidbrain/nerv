@@ -41,6 +41,10 @@
     {
       "pr": 1483,
       "note": "Queue A batch 18"
+    },
+    {
+      "pr": 1487,
+      "note": "Queue A batch 23: design note and review"
     }
   ]
 }
