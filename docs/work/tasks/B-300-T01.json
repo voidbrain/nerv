@@ -4,9 +4,10 @@
   "parent": "B-300",
   "title": "Read each dashboard page once at load, and on a change only the pages that changed",
   "goal": "Read each dashboard page once at load, and on a change only the pages that changed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-300-T01: failing tests first: a page load reads each page once (the stream's first refresh after a read already in flight or just done does not read again); a change reads only the pages whose part changed (the stream names what changed, or a revision per page); the safety read and the fallback poll are unchanged"
+    "B-300-T01: failing tests first: a page load reads each page once (the stream's first refresh after a read already in flight or just done does not read again); a change reads only the pages whose part changed (the stream names what changed, or a revision per page); the safety read and the fallback poll are unchanged",
+    "Split 2026-12-11 (Queue A batch 18): this step reads each page once at load; a change reading only the pages it touches is B-300-T02 (a revision per page needs change tracking in the local SQLite store: design review first)"
   ],
   "dependsOn": [],
   "resources": [
