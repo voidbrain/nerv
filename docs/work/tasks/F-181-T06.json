@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Found 2026-12-09 by F-181-T03 (Queue B batch 6): the page shows bx-batch-band's English words, its axe run leaves out label-content-name-mismatch on the bands, and its queue names carry a non-breaking space for valid phone tab ids",
-    "Once 🧱 bricks:F-033-T04, bricks:B-013 and bricks:B-014 are released: pass the Italian band words through bx-river, drop the axe exception in test/workshop-river.browser.mjs and the non-breaking space in web/src/river-view.ts; Italian and English; axe clean"
+    "Once 🧱 bricks:F-033-T04, bricks:B-013 and bricks:B-014 are released: pass the Italian band words through bx-river, drop the axe exception in test/workshop-river.browser.mjs and the non-breaking space in web/src/river-view.ts; Italian and English; axe clean",
+    "2026-12-11 (Queue A batch 16), skipped, not started: web/src/river-view.ts is changed by NERV#1480 (landing); starts once #1480 is on main (Bricks 0.21.0 has the fixes)"
   ],
   "dependsOn": [
     "F-181-T03",
