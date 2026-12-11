@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-155-T06",
+  "parent": "F-155",
+  "title": "Give each active pilot its Gauntlet pack, or record that none exists, so the pilot table has models to confirm",
+  "goal": "Give each active pilot its Gauntlet pack, or record that none exists, so the pilot table has models to confirm",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 ran 'nerv models pilot-choice': all six active pilots (coder, printer, file-system-access, file-management, time-request, fpv-inventory) say 'no Gauntlet pack', so no model is chosen and F-155-T05 has nothing to confirm. NERV consumes neutral-smoke, neutral-smoke-schema, general-assistant-expanded, nerv-system-flows and nerv-planner (docs/evaluations/gauntlet.md); match each pilot to the pack that tests its work (coder: Gauntlet's coding pack or nerv-planner's coding-job cases), set it with 'nerv pilots set ID --pack PACK', and run the pack where the ledger has no result; a pilot with no fitting pack is listed with the pack it needs (a Gauntlet or NERV record, Italian and English cases, owner-speaks-Italian rule), never given an unrelated one",
+    "Evidence: 'nerv models pilot-choice' shows a chosen model, pass rate and date for every pilot that has a pack; F-155-T05's copy-paste then names that output"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1525,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
