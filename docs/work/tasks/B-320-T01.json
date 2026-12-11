@@ -4,9 +4,10 @@
   "parent": "B-320",
   "title": "Find why the positions arrange draft wait and the Summary sunburst label time out under load, and fix them",
   "goal": "Find why the positions arrange draft wait and the Summary sunburst label time out under load, and fix them",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The cause named for each (what the wait races with), fixed in the test or the code, then each file passes 20 runs in a row under load locally and in CI; no wait simply lengthened without a named cause"
+    "The cause named for each (what the wait races with), fixed in the test or the code, then each file passes 20 runs in a row under load locally and in CI; no wait simply lengthened without a named cause",
+    "2026-12-11 (Queue A batch 32), implemented. Causes, each shown by a browser test committed failing first (test/fixtures/hold-requests.mjs answers a named request late, as under load): (1) positions-arrange: the Arrange lane's two moves sent two draft saves at once; when the first was answered last it overwrote the newer draft, so the saved areaOrder never matched; web/src/positions-draft.ts now sends each save once the one before it is answered. (2) workshop-summary (it): the Summary re-reads the views (Show done) when it opens; a late answer recomputed the charts and handed bx-sunburst-chart a new, equal tree, and the sunburst resets its zoom when its data changes, so the centre lost its aria-label; web/src/summary-panel.ts keeps the tree while it is the same. Both files then passed 20 runs each, 4 at a time with 4 busy CPU loops beside them (40 of 40); CI evidence follows on the batch PR"
   ],
   "dependsOn": [],
   "resources": [
