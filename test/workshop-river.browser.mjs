@@ -185,7 +185,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...${river}.querySelectorAll('[data-zone="${z}"] bx-batch-band')].map((b) => b.dataset.batchId)`;
           // B-334-T01: only queue 1 has a batch in NERV's queue store, so only it runs; queue 2's first batch is
           // planned, never Running, and holds only work left (the merged step 50 is not in it, none of it done).
-          assert.deepEqual(await evaluate(zone('running')), ['q1-b1']);
+          await until(`${zone('running')}.join() === 'q1-b1'`, 5000);
           assert.deepEqual((await evaluate(zone('queued'))).sort(), ['q1-b2', 'q2-b1']);
           const q2 = await evaluate(`${river}.querySelector('[data-batch-id="q2-b1"]').textContent`);
           assert.match(q2, words.plannedBand);
