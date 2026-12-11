@@ -102,7 +102,11 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(click('[data-testid="wg-layout-treemap"] button'));
         await until(`!document.querySelector('[data-testid="wg-move"]')`, 10000);
         await evaluate(click('[data-testid="wg-view-tree"] button'));
-        await until(`document.querySelectorAll('.wg-tree [data-testid="wg-move"]').length > 0`, 10000);
+        // F-197-T01: the Tree is folded by default; its open rows show the steps.
+        await until(
+          `(() => { document.querySelector('.wg-tree-toggle[aria-expanded="false"]')?.click(); return document.querySelectorAll('.wg-tree [data-testid="wg-move"]').length > 0; })()`,
+          10000,
+        );
         // Pin to Now from the task panel; it then reads Unpin.
         await evaluate(click('[data-testid="wg-view-graph"] button'));
         await until(`!!document.querySelector('${card('alpha:F-002-T01')}')`, 10000);
