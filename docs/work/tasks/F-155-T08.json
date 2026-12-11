@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "F-155-T08",
+  "parent": "F-155",
+  "title": "Gauntlet packs for the pilots with none: file work, time requests and FPV inventory, Italian and English",
+  "goal": "Gauntlet packs for the pilots with none: file work, time requests and FPV inventory, Italian and English",
+  "status": "planned",
+  "acceptance": [
+    "Found in F-155-T06 (Queue A batch 36): no consumed pack tests file-system-access, file-management (beyond multi-step-agent's generic inspect-then-update), time-request or fpv-inventory. Write the pack each needs, as a NERV pack beside nerv-planner (evals/gauntlet/, built and checked like it) or a Gauntlet record if it is common work, with Italian and English cases (the owner speaks Italian to modules; FPV is flying in abandoned places), neutral invented data; then the owner sets each with nerv pilots set ID --pack PACK and the pack runs where the ledger has no result"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 3
+  },
+  "category": "evaluation",
+  "prs": []
+}
