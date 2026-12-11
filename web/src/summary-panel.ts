@@ -11,9 +11,7 @@ import {
   BxStackedBarChart,
   BxSunburstChart,
   BxToggle,
-  type DonutChartSlice,
-  type StackedBarSeries,
-  type SunburstNode,
+  type ChartTone,
 } from '@voidbrain/bricks/components';
 import {
   BxDataTable,
@@ -27,6 +25,7 @@ import { projectChartTones, repoMark, type ProjectChartTone, type RepoName } fro
 import type { WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import {
   hoursLeftTree,
+  liveIndexCharts,
   MACRO_AREA_TONE,
   STEP_CATEGORY_TONE,
   stepCategoryWords,
@@ -99,6 +98,14 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
  * said in words. Data only from the live index (`project_health`, `runway`, `work_graph`).
  */
 /** F-166-T08: the document's headings go under the dialog's h2 title (h1 becomes h3, deeper ones down to h6). */
+/** One tone per state in the steps-by-state charts; bricks adds a pattern per series, so states differ without colour too. */
+const STATE_TONE: Record<WorkGraphNodeState, ChartTone> = {
+  available: 'accent',
+  blocked: 'warn',
+  locked: 'info',
+  done: 'ok',
+};
+
 type SummarySection = 'charts' | 'projects' | 'areas';
 const SECTION_KEYS = { charts: 'summaryCharts', projects: 'summaryProjects', areas: 'summaryAreas' } as const;
 
@@ -225,6 +232,13 @@ export const underDialog = (html: string): string =>
                 {{ t().liChartByArea }}
               </button>
             </div>
+            <!-- F-166-T29: Open or All (history) is the Workshop's one Show done setting, for every chart. -->
+            <bx-toggle
+              data-testid="sm-chart-show-done"
+              [checked]="views().showDone"
+              (checkedChange)="viewsStore.set({ showDone: $event })"
+              >{{ t().wgShowDone }}</bx-toggle
+            >
           </div>
           <div class="charts" data-testid="li-charts">
             <bx-donut-chart
@@ -788,6 +802,15 @@ export const underDialog = (html: string): string =>
       align-items: center;
       gap: 8px 16px;
       margin-top: 8px;
+      /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
     }
     .switch-group {
       display: inline-flex;
@@ -1308,45 +1331,58 @@ export class SummaryPanel {
       .replace('{h}', `${w.atLeast ? t.wgAtLeast + ' ' : ''}${w.hours}`)
       .replace('{n}', String(w.steps.length));
   });
-  readonly charts = input<{
-    records: DonutChartSlice[];
-    repos: string[];
-    icons: Record<string, string>;
-    steps: StackedBarSeries[];
-    hours: SunburstNode | null;
-  } | null>(null);
+  /** Each project's icon under its chart column, by name; null until the graph is read. */
+  readonly chartIcons = input<Record<string, string> | null>(null);
 
   protected readonly activeCharts = computed(() => {
-    const base = this.charts();
-    if (!base) return null;
+    const icons = this.chartIcons();
+    if (!icons) return null;
     const t = this.t();
     const metric = this.chartMetric();
     const breakdown = this.chartBreakdown();
+    // F-166-T29: Show done is the one Open or All choice: without it every chart counts the open steps only; with it
+    // the history too, a done step by the hours it took.
+    const history = this.views().showDone;
+    const nodes = history ? this.nodes() : this.nodes().filter((n) => n.state !== 'done');
+    const scope = history ? t.smChartAll : t.smChartOpen;
+    const repos = this.repos();
+    const areaList = this.areas();
+    const repoTones = projectChartTones(repos);
+    const macroWord = this.macroWords();
+    const names = {
+      solution: t.liChartSolution,
+      project: (id: string) => repoMark(repos, id).name,
+      area: (repo: string, id: string) => areaList.find((a) => a.repo === repo && a.id === id)?.title ?? id,
+      tone: (id: string) => repoTones.get(id),
+      macroArea: (id: string) => macroWord[id as MacroAreaKey] ?? id,
+    };
+    const stateWords = stepStateWords(t);
     if (metric === 'steps' && breakdown === 'status') {
+      const c = liveIndexCharts(nodes);
       return {
-        ...base,
-        donutLabel: t.liChartRecords,
-        barLabel: t.liChartSteps,
+        records: c.records.map((r) => ({ label: stateWords[r.state], value: r.value, tone: STATE_TONE[r.state] })),
+        // B-212: each project by the name the coordinator serves, not its repository ID.
+        repos: c.repos.map((id) => repoMark(repos, id).name),
+        icons,
+        steps: c.steps.map((s) => ({ name: stateWords[s.state], values: s.values, tone: STATE_TONE[s.state] })),
+        hours: hoursLeftTree(nodes, names, { history }),
+        donutLabel: `${scope} · ${t.liChartRecords}`,
+        barLabel: `${scope} · ${t.liChartSteps}`,
         sliceHeader: t.liChartState,
         valueHeader: t.liChartCount,
-        treeLabel: t.liChartHours,
+        treeLabel: history ? t.liChartHoursAll : t.liChartHours,
         treeUnit: 'h',
         treeValueHeader: t.liChartHoursHeader,
       };
     }
-    const nodes = this.nodes();
-    const repos = this.repos();
-    const areaList = this.areas();
-    const data = summaryCharts(nodes, { metric, breakdown });
+    const data = summaryCharts(nodes, { metric, breakdown, history });
     const stateTone: Record<WorkGraphNodeState, ProjectChartTone> = {
       available: 'info',
       blocked: 'danger',
       locked: 'warn',
       done: 'ok',
     };
-    const stateWords = stepStateWords(t);
     const catWord = stepCategoryWords(t);
-    const macroWord = this.macroWords();
     const labelOf = (key: string): string =>
       breakdown === 'status'
         ? stepStateWord(key, stateWords)
@@ -1359,32 +1395,33 @@ export class SummaryPanel {
         : breakdown === 'category'
           ? STEP_CATEGORY_TONE[key as StepCategoryKey]
           : MACRO_AREA_TONE[key as MacroAreaKey];
-    const repoTones = projectChartTones(repos);
-    const tree = hoursLeftTree(
-      nodes,
-      {
-        solution: t.liChartSolution,
-        project: (id) => repoMark(repos, id).name,
-        area: (repo, id) => areaList.find((a) => a.repo === repo && a.id === id)?.title ?? id,
-        tone: (id) => repoTones.get(id),
-        macroArea: (id) => macroWord[id as MacroAreaKey] ?? id,
-      },
-      { metric, breakdown },
-    );
+    const tree = hoursLeftTree(nodes, names, { metric, breakdown, history });
     const breakdownWord =
       breakdown === 'status' ? t.liChartByStatus : breakdown === 'category' ? t.liChartByCategory : t.liChartByArea;
     const metricWord = metric === 'hours' ? t.liChartMetricHours : t.liChartMetricSteps;
+    const treeLabel =
+      breakdown === 'area'
+        ? history
+          ? t.liChartAreasTreeAll
+          : t.liChartAreasTree
+        : metric === 'hours'
+          ? history
+            ? t.liChartHoursAll
+            : t.liChartHours
+          : history
+            ? t.liChartStepsTreeAll
+            : t.liChartStepsTree;
     return {
       records: data.donut.map((d) => ({ label: labelOf(d.key), value: d.value, tone: toneOf(d.key) })),
       repos: data.repos.map((id) => repoMark(repos, id).name),
-      icons: base.icons,
+      icons,
       steps: data.bars.map((b) => ({ name: labelOf(b.key), values: b.values, tone: toneOf(b.key) })),
       hours: tree,
-      donutLabel: `${metricWord} · ${breakdownWord}`,
-      barLabel: `${metricWord} · ${t.liChartRepo} · ${breakdownWord}`,
+      donutLabel: `${scope} · ${metricWord} · ${breakdownWord}`,
+      barLabel: `${scope} · ${metricWord} · ${t.liChartRepo} · ${breakdownWord}`,
       sliceHeader: breakdownWord,
       valueHeader: metric === 'hours' ? t.liChartHoursHeader : t.liChartCount,
-      treeLabel: breakdown === 'area' ? t.liChartAreasTree : metric === 'hours' ? t.liChartHours : t.liChartStepsTree,
+      treeLabel,
       treeUnit: metric === 'hours' ? 'h' : '',
       treeValueHeader: metric === 'hours' ? t.liChartHoursHeader : t.liChartCount,
     };

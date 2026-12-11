@@ -110,7 +110,9 @@ for (const [language, words] of /** @type {const} */ ([
         // F-170-T19: a step with an open PR: its work is done but not on main yet.
         { ...node('alpha:F-001-T01', 'available'), prs: [{ number: 7, state: 'open', ci: 'pending' }] },
         node('alpha:F-001-T02', 'locked', 'decision'),
-        node('beta:F-002-T01', 'done'),
+        // F-166-T29 (deliberate): the charts count open steps unless Show done is on, so Beta's step is open, with
+        // no hours left (it was done, which the charts now leave out).
+        { ...node('beta:F-002-T01', 'locked'), remainingHours: 0 },
       ],
       edges: [],
       repos: [
