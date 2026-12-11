@@ -71,6 +71,10 @@
     {
       "pr": 1440,
       "note": "skipped in batch 3: far over 3 h, reason in acceptance"
+    },
+    {
+      "pr": 1521,
+      "note": "recorded"
     }
   ],
   "externalMet": [
