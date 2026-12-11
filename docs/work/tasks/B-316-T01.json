@@ -6,7 +6,8 @@
   "goal": "Kanban column hover card draws above the column",
   "status": "planned",
   "acceptance": [
-    "A browser test committed failing first: the column's hover card is the topmost element at its centre (elementFromPoint) in every column, Italian and English; axe"
+    "A browser test committed failing first: the column's hover card is the topmost element at its centre (elementFromPoint) in every column, Italian and English; axe",
+    "2026-12-11 (Queue A batch 28): skipped, not reproduced. In a built Workshop (Kanban, Stages columns, dark, 1440 px, invented steps) hovering the To verify head shows no card; folding the column draws its recap ('3 steps', '4.5 h', dashed border), and elementFromPoint at the recap's centre is the recap itself. Owner question, in plain words: \"Which view did the card sit behind: was To verify folded, which Rows choice (Area, Project, Queue or Lane), and which theme (Simple or EVA)? A screenshot path helps.\""
   ],
   "dependsOn": [],
   "resources": [
