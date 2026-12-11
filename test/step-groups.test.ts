@@ -1,0 +1,100 @@
+// F-181-T10: one group of steps for the one group panel: a river batch, an owner session or a night run, each with
+// its kind, start and length and its steps in order. Invented steps only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { batchGroup, nightGroup, sessionGroup } from '../src/step-groups.ts';
+import type { RiverPlanBatch } from '../src/batch-river.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+
+const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode =>
+  ({
+    id: 'alpha:' + id,
+    repo: 'alpha',
+    stepId: id,
+    kind: 'step',
+    title: 'Step ' + id,
+    lane: 'agent',
+    remainingHours: null,
+    agentHours: 2,
+    ownerHours: null,
+    state: 'available',
+    ...over,
+  }) as WorkGraphNode;
+
+const at = (day: string, hour: number) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y!, m! - 1, d!, hour).getTime();
+};
+
+test('F-181-T10: a batch keeps its queue, round, start, counts and steps as the river plans them', () => {
+  const batch: RiverPlanBatch = {
+    id: 'q1-b2',
+    queue: 1,
+    round: 2,
+    zone: 'queued',
+    status: 'waiting',
+    steps: [
+      {
+        id: 'alpha:S1',
+        title: 'Step S1',
+        area: 'misc',
+        hours: 2,
+        next: true,
+        verify: false,
+        done: false,
+        waiting: false,
+      },
+    ],
+    done: 0,
+    hoursLeft: 2,
+    start: 1000,
+    dependsOn: [],
+  };
+  const g = batchGroup(batch);
+  assert.equal(g.kind, 'batch');
+  assert.equal(g.id, 'q1-b2');
+  assert.deepEqual([g.queue, g.round, g.start, g.done, g.hoursLeft], [1, 2, 1000, 0, 2]);
+  assert.deepEqual(g.steps, [
+    { id: 'alpha:S1', title: 'Step S1', hours: 2, done: false, next: true, verify: false, waiting: false },
+  ]);
+});
+
+test("F-181-T10: a session starts at its kept time, else the evening's, and lists its steps from the graph", () => {
+  const nodes = [
+    node('S1', { lane: 'owner', ownerHours: 0.5, title: 'Look at it' }),
+    node('S2', { state: 'done', lane: 'owner', ownerHours: 0.25 }),
+  ];
+  const s = sessionGroup(
+    { day: '2026-12-12', items: ['alpha:S1', 'alpha:S2', 'alpha:GONE'], minutes: 45, confirmed: false },
+    nodes,
+  );
+  assert.equal(s.kind, 'session');
+  assert.equal(s.id, 'session-2026-12-12');
+  assert.equal(s.start, at('2026-12-12', 19));
+  assert.deepEqual([s.minutes, s.kept], [45, false]);
+  assert.deepEqual(
+    s.steps.map((x) => [x.id, x.title, x.hours, x.done]),
+    [
+      ['alpha:S1', 'Look at it', 0.5, false],
+      ['alpha:S2', 'Step S2', 0.25, true],
+      ['alpha:GONE', 'alpha:GONE', null, false],
+    ],
+  );
+  const kept = sessionGroup({ day: '2026-12-13', time: '09:30', items: [], minutes: 30, confirmed: true }, nodes);
+  assert.equal(kept.kind, 'session');
+  assert.equal(kept.id, 'session-2026-12-13T09:30');
+  assert.equal(kept.start, at('2026-12-13', 9) + 30 * 60_000);
+  assert.equal(kept.kept, true);
+});
+
+test('F-181-T10: a night starts at the night hour and keeps its hours', () => {
+  const n = nightGroup({ day: '2026-12-12', items: ['alpha:S3'], hours: 2.5 }, [node('S3', { remainingHours: 1.5 })]);
+  assert.equal(n.kind, 'night');
+  assert.equal(n.id, 'night-2026-12-12');
+  assert.equal(n.start, at('2026-12-12', 23));
+  assert.equal(n.hours, 2.5);
+  assert.deepEqual(
+    n.steps.map((x) => [x.id, x.hours]),
+    [['alpha:S3', 1.5]],
+  );
+});

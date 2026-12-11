@@ -23,6 +23,9 @@ const WORDS = {
     now: /^now \d\d:\d\d$/,
     from: 'from',
     blocked: 'Blocked',
+    batch: /^Batch$/m,
+    night: /^Night run$/m,
+    session: 'Owner session',
     zoom: 'Zoom',
     day: 'Day',
     stack: 'Stack Queue 2',
@@ -39,6 +42,9 @@ const WORDS = {
     now: /^adesso \d\d:\d\d$/,
     from: 'dal',
     blocked: 'Bloccato',
+    batch: /^Lotto$/m,
+    night: /^Notte$/m,
+    session: 'Sessione tua',
     zoom: 'Zoom',
     day: 'Giorno',
     stack: 'Impila Coda 2',
@@ -179,14 +185,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
-          const active = await evaluate(
-            `[...document.querySelectorAll('[data-testid="rv-step"][aria-current="step"]')].map((b) => b.innerText)`,
-          );
+          // F-181-T10: the batch opens in the one group panel (🧱 Bricks bx-group-panel), its kind in words.
+          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), words.batch);
+          const rows = `[...document.querySelectorAll('[data-testid="rv-panel"] bx-step-card')].map((c) => c.innerText)`;
+          const active = (await evaluate(rows)).filter((r) => r.includes(words.running));
           assert.equal(active.length, 1, JSON.stringify(active));
           assert.match(active[0], /Invented step 3\b/);
           assert.match(active[0], words.claimed);
           assert.ok(active[0].includes(words.running), active[0]);
-          assert.match(await evaluate(`document.querySelector('[data-testid="rv-step"]').innerText`), words.doneStep);
+          assert.match((await evaluate(rows))[0], words.doneStep);
 
           // A batch click opens its steps; a step opens the task panel.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"] button').click()`);
@@ -217,8 +224,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const fit = await evaluate(`(() => {
             const p = document.querySelector('[data-testid="rv-panel"]');
             p.scrollIntoView({ block: 'start' });
-            const list = p.querySelector('.rv-steps');
-            const head = p.querySelector('.rv-panel-head');
+            const list = p.querySelector('.bx-gp-steps');
+            const head = p.querySelector('.bx-gp-head');
             const top = head.getBoundingClientRect().top;
             list.scrollTop = list.scrollHeight;
             return {
@@ -282,7 +289,43 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`document.documentElement.scrollWidth <= 391`, 10000);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe on the phone');
 
-          await evaluate(`document.querySelector('[data-testid="rv-step"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="rv-panel"] bx-step-card button').click()`);
+          await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
+
+          // F-181-T10: the Timeline's calendar opens the same panel for a night run and for an owner session; a row
+          // opens the task panel there too.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(`${button('wg-view-timeline')}.click()`);
+          await until(`!!document.querySelector('nerv-timeline bx-calendar [data-cal-night] button')`, 10000);
+          await evaluate(`document.querySelector('nerv-timeline bx-calendar [data-cal-night] button').click()`);
+          await until(`!!document.querySelector('nerv-timeline [data-testid="group-panel"]')`, 5000);
+          const night = await evaluate(`document.querySelector('nerv-timeline [data-testid="group-panel"]').innerText`);
+          assert.match(night, words.night);
+          assert.match(night, /Alpha:F-001-T\d\d/);
+          await until(`!!document.querySelector('nerv-timeline bx-calendar [data-cal-session] button')`, 10000);
+          await evaluate(`document.querySelector('nerv-timeline bx-calendar [data-cal-session] button').click()`);
+          await until(
+            `document.querySelector('nerv-timeline [data-testid="group-panel"]').innerText.includes(${JSON.stringify(words.session)})`,
+            5000,
+          );
+          assert.match(
+            await evaluate(`document.querySelector('nerv-timeline [data-testid="group-panel"]').innerText`),
+            /Invented owner check/,
+          );
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(
+            await evaluate(axeRun('nerv-timeline [data-testid="group-panel"]')),
+            { violations: [], undecided: [] },
+            'axe on the calendar group panel',
+          );
+          await evaluate(
+            `document.querySelector('nerv-timeline [data-testid="group-panel"] bx-step-card button').click()`,
+          );
           await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
           assert.deepEqual(errors, [], 'no page errors');
         });
