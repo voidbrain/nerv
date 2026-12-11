@@ -18,7 +18,8 @@
     "2026-12-08 (queue 2 batch 2): skipped, Bricks first: one calendar with two lanes a day is 🧱 bricks:F-029-T08 and a night's free hours as a slot to fill is bricks:F-029-T10 (recorded in bricks#177); neither is built or released",
     "Owner 2026-12-09 in chat: \"sessions and nights should show / position at starting time (nights should end at day after morning?); the night runs are blocks of 6 hours with a list of features in the description; this is not following tasks items inside queues\": a night shows from its start (23:00) to its end the next morning (bricks:F-029-T11), and lists the steps of the night queue's real batch (NERV's queue state, F-185-T01), not a forecast of any step that would end sooner at night; until a night queue exists, no night block is drawn",
     "2026-12-10, skipped (Queue B batch 6): its Bricks pieces are built but not released: bricks:F-029-T10 and F-029-T11 merged in bricks#224 after 0.20.0, which NERV has; it waits for the next Bricks release (🧱 Bricks:F-017-T05, an owner OK)",
-    "2026-12-11 (Queue A batch 15): its wait on 🧱 Bricks:F-017-T05 stood for the next Bricks release; 🧱 Bricks 0.21.0 (2026-12-11) ships F-029-T10 and F-029-T11, so that dependency is replaced by this note; NERV moves to ^0.21.0 in 𖣂 NERV#1479"
+    "2026-12-11 (Queue A batch 15): its wait on 🧱 Bricks:F-017-T05 stood for the next Bricks release; 🧱 Bricks 0.21.0 (2026-12-11) ships F-029-T10 and F-029-T11, so that dependency is replaced by this note; NERV moves to ^0.21.0 in 𖣂 NERV#1479",
+    "2026-12-11 (Queue A batch 17): skipped for a design review and two owner questions. The Bricks pieces are now in 0.21.0, but NERV queues (src/queue-store.ts) have no night kind, model or hours, so \"several night queues, each with its own model\" whose night lists \"the night queue's real batch\" needs a queue-store schema change (SQLite), and the saved forecast setting night {hours, model} becomes a list of {from, to, model}. Owner questions: (1) is a night queue one of NERV's numbered queues marked as night (with its model and From/To), or a separate list in the forecast settings? (2) the 2026-12-09 words say a night lists its real batch, not a forecast; the earlier acceptance says small steps pack into a night until it is full and \"Run at night\" drafts a step into the next night with room: should \"Run at night\" add the step to the night queue's next batch (then Confirm writes the batch), and should the forecast stop placing other steps on nights?"
   ],
   "dependsOn": [
     "F-170-T14",
@@ -92,6 +93,10 @@
     {
       "pr": 1480,
       "note": "Queue A batch 15"
+    },
+    {
+      "pr": 1482,
+      "note": "Queue A batch 17"
     }
   ]
 }

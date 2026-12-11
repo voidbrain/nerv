@@ -70,3 +70,29 @@ export function bridgeHidden(edges: readonly WorkGraphEdge[], hidden: ReadonlySe
   }
   return out;
 }
+
+/** F-185-T06: the queue whose current batch holds each step ("repo:ID"), from NERV's queue state. */
+export function stepQueues(
+  batches: readonly { queue: number; steps: readonly { step: string }[] }[],
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const b of batches) for (const s of b.steps) if (!out.has(s.step)) out.set(s.step, b.queue);
+  return out;
+}
+
+/** F-185-T06: the Queue filter keeps a step: '' keeps all, 'none' the steps in no queue, a number that queue's. */
+export function keepsQueue(pick: string, queue: number | undefined): boolean {
+  return !pick || (pick === 'none' ? queue === undefined : queue === Number(pick));
+}
+
+/** F-185-T06, F-198-T01: the graph with the steps `keep` leaves; lines through a removed step join its neighbours. */
+export function narrowGraph<G extends { nodes: readonly { id: string }[]; edges: readonly WorkGraphEdge[] }>(
+  graph: G,
+  keep: (node: G['nodes'][number]) => boolean,
+): G {
+  const out = graph.nodes.filter(keep);
+  if (out.length === graph.nodes.length) return graph;
+  const kept = new Set(out.map((n) => n.id));
+  const hidden = new Set(graph.nodes.filter((n) => !kept.has(n.id)).map((n) => n.id));
+  return { ...graph, nodes: out, edges: bridgeHidden(graph.edges, hidden) };
+}

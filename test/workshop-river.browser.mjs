@@ -118,10 +118,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const button = (tid) => `document.querySelector('[data-testid="${tid}"] button')`;
       const river = `document.querySelector('[data-testid="wg-river"]')`;
       // bx-river draws the selection's lines on an SVG over the whole river, so axe cannot decide the text under it:
-      // textContrast measures that text instead.
-      // 🧱 bricks:B-013: bx-batch-band's button name lacks its visible text (label-content-name-mismatch); only that rule
-      // on the bands is left out until the fix is released.
-      const AXE = `${axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })}.then((r) => ({ ...r, violations: r.violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.targets.every((t) => t.startsWith('bx-batch-band')))) }))`;
+      // textContrast measures that text instead. F-181-T06: 🧱 Bricks 0.21.0 names each band with its visible text
+      // (bricks:B-013), so no axe rule is left out.
+      const AXE = axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' });
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           const login = await (
@@ -134,6 +133,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${button('wg-view-river')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
           await evaluate(`${button('wg-view-river')}.click()`);
           await until(`!!${river}?.querySelector('bx-river bx-batch-band')`, 10000);
+          // F-181-T06: the bands speak the page's language (bx-river passes the band words, 🧱 Bricks F-033-T04).
+          assert.match(
+            await evaluate(`${river}.querySelector('bx-batch-band').textContent`),
+            language === 'it' ? /fatti/ : /done/,
+          );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.
           const heads = await evaluate(
@@ -232,6 +236,47 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-295: a step reads as its project's name and its ID (the shared formatter), never the bare repository id.
           assert.match(panel, /Alpha:F-001-T21/);
           assert.doesNotMatch(panel, /alpha:F-001/);
+          // F-181-T11: a long batch's panel stays inside the window and scrolls inside itself, its head still; the
+          // river scrolls in its own area below the header; reaching the end of either never scrolls the page.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1280,
+            height: 600,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
+          await until(
+            `/Invented step 10\\b/.test(document.querySelector('[data-testid="rv-panel"]')?.innerText ?? '')`,
+            5000,
+          );
+          await until(
+            `(() => { const p = document.querySelector('[data-testid="rv-panel"]'); p.scrollIntoView({ block: 'start' }); return p.getBoundingClientRect().bottom <= innerHeight + 1; })()`,
+            5000,
+          ).catch(() => {});
+          const fit = await evaluate(`(() => {
+            const p = document.querySelector('[data-testid="rv-panel"]');
+            p.scrollIntoView({ block: 'start' });
+            const list = p.querySelector('.rv-steps');
+            const head = p.querySelector('.rv-panel-head');
+            const top = head.getBoundingClientRect().top;
+            list.scrollTop = list.scrollHeight;
+            return {
+              inside: p.getBoundingClientRect().bottom <= innerHeight + 1,
+              scrolls: list.scrollHeight > list.clientHeight + 1 && list.scrollTop > 0,
+              headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
+              contained: getComputedStyle(list).overscrollBehaviorY === 'contain',
+              riverFits: getComputedStyle(${river}.querySelector('bx-river')).getPropertyValue('--bx-river-max-height') === p.style.maxBlockSize,
+            };
+          })()`);
+          assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, contained: true, riverFits: true });
+          // Back to the top of the view and the browser fixture's window.
+          await evaluate(`document.querySelector('[data-testid="rv-panel"]').closest('.wg-view').scrollTop = 0`);
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
           // F-181-T09: a searched step opens the batch that will hold it and says the work before it.
           const search = (q) =>
             evaluate(

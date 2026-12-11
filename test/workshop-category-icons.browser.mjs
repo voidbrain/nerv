@@ -89,8 +89,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
           }
           await evaluate(`${q('[data-testid="wg-view-tree"] button')}.click()`);
-          // The Tree lists the rows it opens with; each shows its category's icon.
-          await until(`document.querySelectorAll('.wg-tree-card').length >= 1`, 10000);
+          // The Tree lists the rows it opens with; each shows its category's icon. F-197-T01 (requirement changed: the
+          // Tree starts folded): open folded rows until step rows show.
+          await until(
+            `(() => { document.querySelector('.wg-tree-group[aria-expanded="false"]')?.click(); return document.querySelectorAll('.wg-tree-card').length >= 1; })()`,
+            10000,
+          );
           const treeRows = /** @type {string[][]} */ (await evaluate(icons('.wg-tree-card')));
           assert.deepEqual(
             treeRows.sort(),

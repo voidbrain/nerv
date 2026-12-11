@@ -72,7 +72,9 @@ import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import { areaHereCounts, doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
-import { filterOptions } from '../../src/workshop-filters.ts';
+import { filterOptions, keepsQueue, narrowGraph, stepQueues } from '../../src/workshop-filters.ts';
+import type { QueueBatch } from '../../src/queue-store.ts';
+import { MACRO_AREAS, macroAreaWords } from '../../src/live-index-charts.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { oldestStale, staleOf } from '../../src/live-index-cache.ts';
 import { formatDate } from '../../src/dates.ts';
@@ -197,6 +199,8 @@ function readSideHidden(): boolean {
           <div class="wg-filters">
             @let fo = filterOpts();
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterLane }}</span><bx-combobox data-testid="wg-filter-lane" [ariaLabel]="t().wgFilterLane" [placeholder]="t().wgFilterLane" [options]="fo.lane" [value]="filterLane()" (valueChange)="setFilter('lane', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
+            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterMacro }}</span><bx-combobox data-testid="wg-filter-macro" [ariaLabel]="t().wgFilterMacro" [placeholder]="t().wgFilterMacro" [options]="macroOpts()" [value]="filterMacro()" (valueChange)="filterMacro.set($event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
+            <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterQueue }}</span><bx-combobox data-testid="wg-filter-queue" [ariaLabel]="t().wgFilterQueue" [placeholder]="t().wgFilterQueue" [options]="queueOpts()" [value]="filterQueue()" (valueChange)="filterQueue.set($event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
             <div class="wg-filter"><span class="wg-filter-name" aria-hidden="true">{{ t().wgFilterGoal }}</span><bx-combobox data-testid="wg-filter-goal" [ariaLabel]="t().wgFilterGoal" [placeholder]="t().wgFilterGoal" [options]="fo.goal" [value]="filterTarget()" (valueChange)="setFilter('target', $event)" [sortable]="false" [emptyText]="t().wgNoMatch" /></div>
           </div>
       }
@@ -324,6 +328,7 @@ function readSideHidden(): boolean {
             <div class="wg-main">
               <nerv-work-graph
                 [graph]="gr.graph"
+                [queues]="stepQueue()"
                 [skin]="eva() ? 'eva-skill-tree' : 'plain'"
                 [order]="rankedIds()"
                 [areas]="pickedAreas()"
@@ -896,11 +901,26 @@ export class LiveIndexCard implements OnInit {
   /** F-169-T14: the projects the search popover's toggles leave out, of the views and the results alike. */
   protected readonly reposOff = signal<readonly string[]>([]);
   private readonly searchOutside = viewChild(LiveIndexSearchOutside);
-  /** The graph the Workshop views draw: the loaded one without the projects turned off. */
+  /**
+   * The graph the Workshop views draw: the loaded one without the projects turned off, narrowed by the Queue filter
+   * (F-185-T06) and the Macro-area filter (F-198-T01).
+   */
   protected readonly shownGraph = computed(() => {
     const gr = this.graphReady();
     const off = this.reposOff();
-    return gr && off.length ? { ...gr, graph: { ...gr.graph, nodes: inProjects(gr.graph.nodes, off) } } : gr;
+    const pick = this.filterQueue();
+    const macro = this.filterMacro();
+    if (!gr || (!off.length && !pick && !macro)) return gr;
+    const queues = this.stepQueue();
+    const graph = off.length ? { ...gr.graph, nodes: inProjects(gr.graph.nodes, off) } : gr.graph;
+    if (!pick && !macro) return { ...gr, graph };
+    return {
+      ...gr,
+      graph: narrowGraph(
+        graph,
+        (n) => keepsQueue(pick, queues.get(n.id)) && (!macro || (n.macroArea ?? 'unmapped') === macro),
+      ),
+    };
   });
   /** F-169-T11: ideas have no card, so they never filter the views; a search that found only ideas leaves them whole. */
   protected readonly foundRefs = computed(() => {
@@ -1015,6 +1035,28 @@ export class LiveIndexCard implements OnInit {
   protected readonly graphReady = computed(() => {
     const v = this.graphView();
     return v?.state === 'ready' ? v : null;
+  });
+  /** F-185-T06: each step's queue from NERV's queue state, and the Queue filter's pick ('' all, 'none', a number). */
+  protected readonly stepQueue = signal<ReadonlyMap<string, number>>(new Map());
+  protected readonly filterQueue = signal('');
+  /** F-198-T01: the Macro-area filter's pick ('' all) and its options, the macro-areas the graph's steps carry. */
+  protected readonly filterMacro = signal('');
+  protected readonly macroOpts = computed(() => {
+    const words = macroAreaWords(this.t());
+    const used = new Set((this.graphReady()?.graph.nodes ?? []).map((n) => n.macroArea ?? 'unmapped'));
+    return [
+      { value: '', label: this.t().wgAll },
+      ...MACRO_AREAS.filter((m) => used.has(m)).map((m) => ({ value: m, label: words[m].full })),
+    ];
+  });
+  protected readonly queueOpts = computed(() => {
+    const t = this.t();
+    const queues = [...new Set(this.stepQueue().values())].sort((a, b) => a - b);
+    return [
+      { value: '', label: t.wgAll },
+      ...queues.map((q) => ({ value: String(q), label: t.rvQueue.replace('{n}', String(q)) })),
+      { value: 'none', label: t.wgQueueNone },
+    ];
   });
   /** F-164-T64: the kinds of gap the longest chain does not count yet, the one whose list is open, and the words. */
   protected readonly chainGapList = computed(() => {
@@ -1449,6 +1491,12 @@ export class LiveIndexCard implements OnInit {
       if (v.state === 'off') void this.modules.load();
       if (v.state === 'ready' && !this.filterTarget())
         this.goals.set(v.graph.nodes.map((n) => ({ id: n.id, title: n.title })));
+      void this.session
+        .request('live-index/queue-batches')
+        .then((r) => this.stepQueue.set(stepQueues((r as { batches?: QueueBatch[] }).batches ?? [])))
+        .catch(() => {
+          /* not read: no step shows a queue */
+        });
       this.graphView.set(v);
       this.graphProblem.set('');
     } catch (e) {
