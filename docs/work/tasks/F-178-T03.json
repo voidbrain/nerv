@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
-    "The Workshop tabs use bx-tabs; the Show done, highlight and line switches and the modules switches bx-toggle; the coding jobs output, the unranked stack and the panel folds bx-disclosure; what Bricks lacks becomes a Bricks step first; the replaced markup, styles and tests are removed; Italian and English; axe clean"
+    "The Workshop tabs use bx-tabs; the Show done, highlight and line switches and the modules switches bx-toggle; the coding jobs output, the unranked stack and the panel folds bx-disclosure; what Bricks lacks becomes a Bricks step first; the replaced markup, styles and tests are removed; Italian and English; axe clean",
+    "Skipped 2026-12-11 (Queue A batch 18): the Workshop tabs sit on the panel's title line, apart from the views under them, while bx-tabs (Bricks 0.21.0) draws its tablist with its panels below it; 51 test files click the tabs by their data-testid, which bx-tabs' tabs do not carry. Owner question: move the tabs down to the views (bx-tabs as it is, the title line loses them), or keep them on the title line with a tablist-only bx-tabs added in Bricks first? The switches and folds follow in the same step once that is answered"
   ],
   "resources": [
     "web/src/**",
@@ -50,6 +51,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1483,
+      "note": "Queue A batch 18"
     }
   ]
 }

@@ -107,6 +107,54 @@ async function feedWith(fetcher: typeof fetch, timers: FeedTimers = noTimers) {
   return { session, feed: new LiveFeed(session, fetcher, timers, '2026-11-25T00:00:00.000Z') };
 }
 
+test("B-300-T01: a page load reads each page once: the stream's first refresh does not read again", async () => {
+  const store = new Store(':memory:');
+  const token = 'f'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const origin = `http://127.0.0.1:${address.port}`;
+  const reads = new Map<string, number>();
+  const http: typeof fetch = (input, init) => {
+    const page = String(input).split('?')[0]!;
+    reads.set(page, (reads.get(page) ?? 0) + 1);
+    return fetch(origin + String(input), init);
+  };
+  const pages = () => Object.fromEntries([...reads].filter(([p]) => !p.endsWith('/stream')));
+  const once = { '/api/sorties': 1, '/api/approvals': 1, '/api/doctor': 1, '/api/dashboard/history': 1 };
+  const session = new Session(deps({ fetch: http }));
+  await session.signIn(token);
+  const feed = new LiveFeed(session, http, noTimers, '2026-11-25T00:00:00.000Z');
+  try {
+    reads.clear();
+    feed.start();
+    await until(() => feed.mode() === 'stream' && !!feed.history());
+    // The stream's first tick always says refresh (the client has no revision yet): wait past it and one more tick.
+    await new Promise((done) => setTimeout(done, 1200));
+    assert.deepEqual(pages(), once, 'one read of each page at load');
+    // A change still reads (B-300-T02 narrows it to the pages it touches).
+    reads.clear();
+    store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
+    await until(() => feed.sorties().length === 1);
+    await new Promise((done) => setTimeout(done, 200));
+    assert.deepEqual(pages(), once, 'a change reads again');
+  } finally {
+    feed.stop();
+    server.closeAllConnections();
+    server.close();
+    store.close();
+  }
+});
+
+async function until(ok: () => boolean, ms = 5000) {
+  const end = Date.now() + ms;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error('timed out');
+    await new Promise((done) => setTimeout(done, 20));
+  }
+}
+
 test('F-130-T01 review: a 401 sends the dashboard back to the sign-in box', async () => {
   const { session, feed } = await feedWith(reply(401, { error: 'Unauthorized' }));
   feed.start();

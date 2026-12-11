@@ -32,7 +32,10 @@ test('F-130-T01: plain is the default and EVA optional; a stored choice is check
     accent: 'violet',
   });
   assert.deepEqual(themeChoice({ theme: 'neon', mode: 'dim', accent: 'toString' }), DEFAULT_THEME);
-  const tokens = tokenStyle(DEFAULT_THEME);
+  // F-178-T05 changed the default on purpose: a new device starts on Auto, which follows its light or dark setting.
+  assert.equal(DEFAULT_THEME.mode, 'auto');
+  assert.equal(themeChoice({ mode: 'auto' }).mode, 'auto');
+  const tokens = tokenStyle({ ...DEFAULT_THEME, mode: 'dark' });
   assert.equal(tokens['--bg'], '#0b0c10');
   assert.ok(Object.keys(tokens).every((k) => k.startsWith('--')));
 });
@@ -64,5 +67,9 @@ test('F-194-T01: Mono is a colour beside the accents; every token is a grey in S
       for (const k of ['--bx-ok', '--bx-warn', '--bx-danger', '--bx-info', '--bx-accent', '--bx-series-blue'])
         assert.ok(tokens[k], `${theme}·${mode}·mono sets ${k} for the Bricks components`);
     }
-  assert.equal(tokenStyle(DEFAULT_THEME)['--bx-ok'], undefined, 'the other colours leave the Bricks tokens alone');
+  assert.equal(
+    tokenStyle({ ...DEFAULT_THEME, mode: 'dark' })['--bx-ok'],
+    undefined,
+    'the other colours leave the Bricks tokens alone',
+  );
 });

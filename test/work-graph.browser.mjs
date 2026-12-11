@@ -1035,6 +1035,25 @@ test(
           `(() => { const c = ${canvas}; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()`,
           5000,
         );
+        // B-315: a hover marks the card's lineage; it does not format every card's forecast start again (thousands of
+        // dates per hover, over a second each with 1,645 cards). The page's clock may format a few.
+        await evaluate(`(() => {
+          const d = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'format');
+          window.__formatted = 0;
+          window.__hovered = false;
+          Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', { configurable: true, get() { window.__formatted++; return d.get.call(this); } });
+          document.querySelectorAll('nerv-work-graph .wg-node')[40].dispatchEvent(new MouseEvent('mouseenter'));
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            window.__hovered = true;
+            Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', d);
+          }));
+        })()`);
+        await until(`window.__hovered`, 60000);
+        const formatted = await evaluate(`window.__formatted`);
+        assert.ok(formatted < 50, `dates formatted for one hover: ${formatted}`);
+        await evaluate(
+          `document.querySelectorAll('nerv-work-graph .wg-node')[40].dispatchEvent(new MouseEvent('mouseleave'))`,
+        );
 
         // Axe on the card in Simple dark.
         await evaluate(AXE_SOURCE);

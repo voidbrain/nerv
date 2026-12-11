@@ -92,7 +92,7 @@ export class LiveFeed {
     this.running = true;
     if (this.paused) return;
     void this.refresh();
-    void this.watch();
+    void this.watch(true);
   }
 
   stop(): void {
@@ -117,7 +117,7 @@ export class LiveFeed {
     this.readFailures = 0;
     this.streamFailures = 0;
     void this.refresh();
-    void this.watch();
+    void this.watch(true);
   }
 
   /** Re-reads every page once; a refresh asked for while one runs runs once more after it. */
@@ -201,7 +201,9 @@ export class LiveFeed {
     this.pollTimer = this.timers.set(() => void this.refresh(), backoff(base, this.readFailures));
   }
 
-  private async watch(): Promise<void> {
+  /** B-300-T01: `withRead` when a read of every page started with this connect: the stream's first refresh (it always
+   * sends one, the client has no revision yet) then reads nothing more, unless that read failed. */
+  private async watch(withRead = false): Promise<void> {
     if (!this.active() || this.stream) return;
     const token = this.session.token();
     if (!token) return;
@@ -225,7 +227,10 @@ export class LiveFeed {
           if (next.done) break;
           const read = readStream(pending, decoder.decode(next.value, { stream: true }));
           pending = read.pending;
-          if (read.refresh) void this.refresh();
+          if (read.refresh) {
+            if (!withRead || this.readFailures) void this.refresh();
+            withRead = false;
+          }
         }
       } finally {
         await reader.cancel().catch(() => {});
