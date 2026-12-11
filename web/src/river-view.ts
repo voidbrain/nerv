@@ -47,6 +47,11 @@ import { PlanColumn } from './plan-column.ts';
 @Component({
   selector: 'nerv-river',
   imports: [BxRiver, GroupPanel, PlanColumn],
+  host: {
+    '(document:pointerdown)': 'pressAt($event)',
+    '(document:click)': 'clickOutside($event)',
+    '(document:keydown.escape)': 'escape($event)',
+  },
   template: `
     <div class="rv-wrap" data-testid="wg-river">
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
@@ -67,7 +72,7 @@ import { PlanColumn } from './plan-column.ts';
           <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
         </form>
         @if (!wide()) {
-          <button type="button" class="rv-btn" data-testid="rv-plan-open" (click)="planOpen.set(true)">
+          <button type="button" class="rv-btn rv-plan-open" data-testid="rv-plan-open" (click)="planOpen.set(true)">
             {{ t().rpPlan }}
           </button>
         }
@@ -124,7 +129,7 @@ import { PlanColumn } from './plan-column.ts';
           [working]="working()"
           [active]="activeStep().get(g.id) ?? null"
           (stepOpen)="stepOpen.emit($event)"
-          (closed)="selected.set(null)"
+          (closed)="closePanel()"
         />
       }
     </div>
@@ -309,6 +314,38 @@ export class RiverView {
       });
   }
   protected readonly selected = signal<string | null>(null);
+  /**
+   * F-181-T25: the batch panel closes on Escape and on a click outside it (not on a batch, which switches it, nor at
+   * the end of a pan of the river, nor while the task panel or the chat has the page) and gives the focus back to the
+   * batch that opened it.
+   */
+  protected closePanel(): void {
+    const id = this.selected();
+    if (id === null) return;
+    this.selected.set(null);
+    this.host.nativeElement.querySelector<HTMLElement>(`[data-batch-id="${CSS.escape(id)}"] button`)?.focus();
+  }
+  private press: { x: number; y: number } | null = null;
+  protected pressAt(e: PointerEvent): void {
+    this.press = { x: e.clientX, y: e.clientY };
+  }
+  /** The panel is open and the task panel or the chat does not hold the page: a click or Escape is the river's. */
+  private ours(e: Event, inside: string): boolean {
+    if (this.selected() === null || document.documentElement.classList.contains('wg-sheet-open')) return false;
+    return !e.composedPath().some((el) => el instanceof Element && el.matches(inside));
+  }
+  protected clickOutside(e: MouseEvent): void {
+    const p = this.press;
+    this.press = null;
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
+    // The phone's full-screen plan and its buttons lie over the panel: they leave it open.
+    if (this.ours(e, 'bx-batch-band, nerv-group-panel, nerv-workshop-chat, .rv-plan, .rv-plan-open')) this.closePanel();
+  }
+  protected escape(e: Event): void {
+    if (this.planOpen() || !this.ours(e, 'nerv-workshop-chat')) return;
+    e.preventDefault();
+    this.closePanel();
+  }
 
   protected readonly settings = computed(() =>
     forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
