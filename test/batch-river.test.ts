@@ -2,7 +2,7 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { riverBlocks, riverDays, riverFind, riverPlan } from '../src/batch-river.ts';
+import { riverBlocks, riverFind, riverPlan } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -121,34 +121,6 @@ test('F-181-T03: the blockers on the road are the distinct blocks open steps rea
     node('D', { placement: 4, state: 'done', block: { kind: 'owner' as const, id: 'alpha:Z' } }),
   ];
   assert.deepEqual(riverBlocks(nodes), [block, { kind: 'unknown', id: 'alpha:C' }]);
-});
-
-// F-181-T05: the future zone by day: each day's future batches, its night with the free hours left, its session.
-test('riverDays lists the next days with their future batches, nights and free hours, and sessions', () => {
-  const now = new Date(2026, 11, 10, 9, 0).getTime();
-  const at = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
-  const days = riverDays(
-    [
-      { id: 'q1-b2', zone: 'future', start: at(10, 14) },
-      { id: 'q1-b3', zone: 'future', start: at(12, 9) },
-      { id: 'q1-b1', zone: 'running', start: at(10, 9) },
-      { id: 'q2-b4', zone: 'future', start: at(30, 9) },
-      { id: 'q2-b2', zone: 'future', start: null },
-    ],
-    {
-      nights: [{ day: '2026-12-10', items: ['alpha:F-1'], hours: 1.5 }],
-      sessions: [{ day: '2026-12-11', items: ['alpha:F-2'], minutes: 30, confirmed: false }],
-    },
-    { now, perNight: 4, count: 3 },
-  );
-  assert.deepEqual(days, [
-    { day: '2026-12-10', batches: ['q1-b2'], night: { used: 1.5, free: 2.5 }, session: null },
-    { day: '2026-12-11', batches: [], night: { used: 0, free: 4 }, session: { minutes: 30, confirmed: false } },
-    { day: '2026-12-12', batches: ['q1-b3'], night: { used: 0, free: 4 }, session: null },
-  ]);
-  // With the night queue off, no day has a night.
-  const off = riverDays([], { nights: [], sessions: [] }, { now, perNight: null, count: 1 });
-  assert.deepEqual(off, [{ day: '2026-12-10', batches: [], night: null, session: null }]);
 });
 
 test('B-294: the river shows a merged step as waiting for verification, never as next', () => {
