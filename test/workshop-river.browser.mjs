@@ -118,10 +118,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const button = (tid) => `document.querySelector('[data-testid="${tid}"] button')`;
       const river = `document.querySelector('[data-testid="wg-river"]')`;
       // bx-river draws the selection's lines on an SVG over the whole river, so axe cannot decide the text under it:
-      // textContrast measures that text instead.
-      // 🧱 bricks:B-013: bx-batch-band's button name lacks its visible text (label-content-name-mismatch); only that rule
-      // on the bands is left out until the fix is released.
-      const AXE = `${axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })}.then((r) => ({ ...r, violations: r.violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.targets.every((t) => t.startsWith('bx-batch-band')))) }))`;
+      // textContrast measures that text instead. F-181-T06: 🧱 Bricks 0.21.0 names each band with its visible text
+      // (bricks:B-013), so no axe rule is left out.
+      const AXE = axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' });
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           const login = await (
@@ -134,6 +133,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${button('wg-view-river')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
           await evaluate(`${button('wg-view-river')}.click()`);
           await until(`!!${river}?.querySelector('bx-river bx-batch-band')`, 10000);
+          // F-181-T06: the bands speak the page's language (bx-river passes the band words, 🧱 Bricks F-033-T04).
+          assert.match(
+            await evaluate(`${river}.querySelector('bx-batch-band').textContent`),
+            language === 'it' ? /fatti/ : /done/,
+          );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.
           const heads = await evaluate(

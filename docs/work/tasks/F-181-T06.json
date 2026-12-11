@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "Batch river: adopt the Bricks fixes (Italian band words, the band's name, phone tab ids)",
   "goal": "The river page reads fully in Italian and needs no exception in its axe run",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-09 by F-181-T03 (Queue B batch 6): the page shows bx-batch-band's English words, its axe run leaves out label-content-name-mismatch on the bands, and its queue names carry a non-breaking space for valid phone tab ids",
-    "Once 🧱 bricks:F-033-T04, bricks:B-013 and bricks:B-014 are released: pass the Italian band words through bx-river, drop the axe exception in test/workshop-river.browser.mjs and the non-breaking space in web/src/river-view.ts; Italian and English; axe clean"
+    "Once 🧱 bricks:F-033-T04, bricks:B-013 and bricks:B-014 are released: pass the Italian band words through bx-river, drop the axe exception in test/workshop-river.browser.mjs and the non-breaking space in web/src/river-view.ts; Italian and English; axe clean",
+    "2026-12-11 (Queue A batch 17): implemented on Bricks 0.21.0. The band words already went through bx-river (labels.status, done, hoursLeft) and the non-breaking space was already gone from web/src/river-view.ts; the axe exception for the bands' label-content-name-mismatch is dropped from test/workshop-river.browser.mjs (bricks:B-013 fixed in 0.21.0), and the test now checks a band speaks the page's language (fatti / done); en and it, axe clean"
   ],
   "dependsOn": [
     "F-181-T03",
