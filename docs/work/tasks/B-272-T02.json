@@ -36,6 +36,11 @@
     "ownerHours": 0,
     "ownerKind": "decision"
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1513,
+      "note": "implements the decision"
+    }
+  ],
   "ownerLink": "docs/work/records/B-272.md"
 }
