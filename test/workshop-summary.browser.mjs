@@ -272,12 +272,13 @@ for (const [language, words] of /** @type {const} */ ([
           `!!document.querySelector('[data-testid="li-summary"] [data-testid="li-charts"] bx-donut-chart')`,
           10000,
         );
+        // F-166-T31 (deliberate, owner 2026-12-10, "charts projects areas"): the charts come before the tables.
         assert.equal(
           await evaluate(
-            `!!(document.querySelector('[data-testid="li-summary-solution"]').compareDocumentPosition(document.querySelector('[data-testid="li-charts"]')) & Node.DOCUMENT_POSITION_FOLLOWING)`,
+            `!!(document.querySelector('[data-testid="li-summary-solution"]').compareDocumentPosition(document.querySelector('[data-testid="li-charts"]')) & Node.DOCUMENT_POSITION_PRECEDING)`,
           ),
           true,
-          'the charts follow the solution-wide table',
+          'the charts come before the solution-wide table',
         );
         // F-149-T05 (owner 2026-12-04: "can use just the proj icon so dont need to rotate (proper proj name on hover)"):
         // the steps chart draws a project's icon unrotated under its column, its name on hover; a project without an

@@ -473,7 +473,9 @@ export const messages = {
       'audit:Controllo generale|maintenance:Regole in ordine|token:Risparmia token|architecture:Rivedi l’architettura|skills:Trova skill|rule-review:Revisione delle regole|behaviour:Comportamento degli agenti|coverage:Copertura dei test|estimate-calibration:Taratura delle stime|work-usage:Misura dell’uso|backlog-freshness:Backlog aggiornato|ci:CI su main|flaky-tests:Test instabili|scheduled-workflows:Workflow programmati|security-alerts:Avvisi di sicurezza|dependency-currency:Aggiornamenti delle dipendenze|housekeeping:Branch rimasti|owner-queue:In attesa di te|order-age:Età dell’ordine|contract-versions:Versioni dei contratti|cross-project-audit:Controllo tra progetti|gap-review:Revisione delle lacune|snapshot-age:Freschezza dell’indice|suitable-models:Modelli adatti',
     smKindsHelp:
       'audit:Confronta documenti, test, accessibilità e privacy con ciò che è cambiato|maintenance:Se regole e controlli del progetto colgono ancora ciò che devono|token:Dove le sessioni degli agenti spendono più del necessario|architecture:Se struttura e decisioni passate vanno ancora bene|skills:Lavoro ripetuto che merita una skill condivisa|order-age:Da quanto l’ordine della soluzione non cambia|contract-versions:Se i progetti usano versioni compatibili dei contratti comuni|cross-project-audit:Regole e controlli che divergono tra i progetti|gap-review:Cosa manca a un progetto che gli altri hanno|snapshot-age:Da quanto l’indice ha letto i repository|suitable-models:Nuovi modelli locali e cloud adatti ai ruoli di NERV',
-    smProjects: 'Progetti a confronto',
+    smProjects: 'Progetti',
+    smCharts: 'Grafici',
+    smSections: 'Sezioni del riepilogo',
     smAreas: 'Aree',
     smArea: 'Area',
     smMacro: 'Macro-area',
@@ -1613,7 +1615,9 @@ export const messages = {
       'audit:Health check|maintenance:Keep the rules working|token:Save tokens|architecture:Rethink the design|skills:Find skills|rule-review:Rule review|behaviour:Agent behaviour|coverage:Test coverage|estimate-calibration:Estimate calibration|work-usage:Usage measurement|backlog-freshness:Backlog up to date|ci:CI on main|flaky-tests:Flaky tests|scheduled-workflows:Scheduled workflows|security-alerts:Security alerts|dependency-currency:Dependency updates|housekeeping:Merged branches left|owner-queue:Waiting for you|order-age:Solution order age|contract-versions:Contract versions|cross-project-audit:Cross-project audit|gap-review:Gap review|snapshot-age:Index freshness|suitable-models:Suitable models',
     smKindsHelp:
       "audit:Checks docs, tests, accessibility and privacy against what changed|maintenance:Whether the project's rules and checks still catch what they should|token:Where agent sessions spend more than they need|architecture:Whether the structure and past decisions still fit|skills:Repeated work worth a shared skill|order-age:How long the solution order has gone unchanged|contract-versions:Whether the projects use compatible versions of shared contracts|cross-project-audit:Rules and checks that drift apart between projects|gap-review:What one project lacks that the others have|snapshot-age:How long since the index read the repositories|suitable-models:New local and cloud models that fit NERV's roles",
-    smProjects: 'Projects compared',
+    smProjects: 'Projects',
+    smCharts: 'Charts',
+    smSections: 'Summary sections',
     smAreas: 'Areas',
     smArea: 'Area',
     smMacro: 'Macro-area',

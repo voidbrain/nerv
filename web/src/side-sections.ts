@@ -1,8 +1,18 @@
 /**
  * F-164-T69, F-164-T42: which of the Workshop's side column sections are open, kept on this device. Now and Areas
- * start open; Done, Runway and Arrange start folded.
+ * start open; Done, Runway and Arrange start folded. F-166-T31: the Summary tab's Charts, Projects and Areas too, open.
  */
-export type SideSection = 'now' | 'done' | 'areas' | 'finishedAreas' | 'runway' | 'arrange' | 'turnNow';
+export type SideSection =
+  | 'now'
+  | 'done'
+  | 'areas'
+  | 'finishedAreas'
+  | 'runway'
+  | 'arrange'
+  | 'turnNow'
+  | 'summaryCharts'
+  | 'summaryProjects'
+  | 'summaryAreas';
 
 const KEY = 'nerv.workshop.sections';
 const DEFAULTS: Record<SideSection, boolean> = {
@@ -13,6 +23,9 @@ const DEFAULTS: Record<SideSection, boolean> = {
   runway: false,
   arrange: false,
   turnNow: true,
+  summaryCharts: true,
+  summaryProjects: true,
+  summaryAreas: true,
 };
 
 function stored(): Partial<Record<SideSection, unknown>> {

@@ -1,8 +1,10 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import {
   BxDialog,
+  BxDisclosure,
   BxDonutChart,
   BxDraftBar,
+  BxFormField,
   BxInput,
   BxSelect,
   BxSkeleton,
@@ -88,6 +90,7 @@ import {
 } from '../../src/finding-send.ts';
 import { Session } from './session.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
+import { sectionOpen, setSectionOpen } from './side-sections.ts';
 
 /**
  * F-166-T02, F-166-T07: the Workshop's Summary tab: one table with a row per project (open steps, yours, agent runway,
@@ -96,6 +99,9 @@ import { WorkshopViewsStore } from './workshop-views.ts';
  * said in words. Data only from the live index (`project_health`, `runway`, `work_graph`).
  */
 /** F-166-T08: the document's headings go under the dialog's h2 title (h1 becomes h3, deeper ones down to h6). */
+type SummarySection = 'charts' | 'projects' | 'areas';
+const SECTION_KEYS = { charts: 'summaryCharts', projects: 'summaryProjects', areas: 'summaryAreas' } as const;
+
 export const underDialog = (html: string): string =>
   html.replace(/<(\/?)h([1-6])\b/g, (_, slash: string, n: string) => `<${slash}h${Math.min(6, Number(n) + 2)}`);
 
@@ -104,7 +110,9 @@ export const underDialog = (html: string): string =>
   imports: [
     BxDataTable,
     BxDialog,
+    BxDisclosure,
     BxDraftBar,
+    BxFormField,
     BxInput,
     BxSelect,
     BxSkeleton,
@@ -115,6 +123,12 @@ export const underDialog = (html: string): string =>
   ],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
+      <!-- F-166-T31: one bar, kept in view while the tab scrolls, jumps to each section and opens it. -->
+      <nav class="sm-bar" data-testid="sm-bar" [attr.aria-label]="t().smSections">
+        @for (s of shownSections(); track s) {
+          <button type="button" class="sm-jump" (click)="jump(s)">{{ sectionName(s) }}</button>
+        }
+      </nav>
       @if (chain(); as c) {
         <!-- The longest chain and what it does not count yet, one muted sentence; a count lists its items. -->
         <p class="meta chain" data-testid="li-summary-chain">
@@ -152,229 +166,256 @@ export const underDialog = (html: string): string =>
         <!-- Work done in open PRs: the forecast's measured speed counts it only once it merges. -->
         <p class="meta" data-testid="li-summary-open-pr">{{ o }}</p>
       }
-      @switch (view()?.state) {
-        @case (undefined) {
-          <bx-skeleton [label]="t().wgLoading" shape="row" [count]="3" />
-        }
-        @case ('not-set-up') {
-          <p class="meta">{{ t().liNotSetUp }}</p>
-          <pre><code>{{ commands() }}</code></pre>
-        }
-        @case ('failed') {
-          <p class="warn">{{ t().liFailed }} {{ reason() }}</p>
-          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('health')">
-            {{ t().smTryAgain }}
-          </button>
-          @if (canRegrant(reason())) {
-            <button
-              type="button"
-              class="open"
-              data-testid="li-grant-again"
-              [disabled]="regranting()"
-              (click)="grantAgain('health')"
-            >
-              {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
-            </button>
-          }
-        }
-      }
-      @if (areaRows().length) {
-        <!-- The areas in the Workshop order with their progress and forecast end, on the Timeline's settings. -->
-        <h3 class="name">{{ t().smAreas }}</h3>
-        <p class="sm-area-bar">
-          <label
-            >{{ t().tlQueues }}
-            <select data-testid="sm-queues" [value]="'' + settings().queues" (change)="keep('queues', $event)">
-              @for (q of [1, 2, 3, 4]; track q) {
-                <option [value]="'' + q">{{ q }}</option>
-              }
-            </select></label
-          >
-          <label
-            >{{ t().tlHours }}
-            <input
-              data-testid="sm-hours"
-              type="number"
-              min="0.5"
-              max="24"
-              step="0.5"
-              [value]="settings().hoursPerDay"
-              (change)="keep('hoursPerDay', $event)"
-          /></label>
-          <span class="meta" data-testid="sm-basis">{{ basis() }}</span>
-          <bx-toggle
-            data-testid="sm-show-done"
-            [checked]="views().showDone"
-            (checkedChange)="viewsStore.set({ showDone: $event })"
-            >{{ t().wgShowDone }}</bx-toggle
-          >
-        </p>
-        <bx-data-table
-          data-testid="li-summary-areas"
-          [label]="t().smAreas"
-          [columns]="areaColumns()"
-          [rows]="areaRows()"
-          (cellAction)="openArea.emit($event.rowId)"
-        />
-      }
-      @if (view()?.state === 'ready') {
-        <p class="meta" data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + toCheck()) }}</p>
-        <h3 class="name">{{ t().smProjects }}</h3>
-        <!-- A mark opens the project's reviews in place under its row (one at a time; Escape closes). -->
-        <bx-data-table
-          data-testid="li-summary-projects"
-          [label]="t().smProjects"
-          [columns]="projectColumns()"
-          [rows]="projectRows()"
-          [rowPanel]="projectPanel"
-          [(panelOpen)]="panel"
-        />
-        <p class="meta" data-testid="li-summary-legend">{{ t().smLegend }}</p>
-        @if (onlySome()) {
-          <p class="meta">{{ t().smOnlySome }}</p>
-        }
-        <h3 class="name">{{ t().smSolution }}</h3>
-        <bx-data-table
-          data-testid="li-summary-solution"
-          [label]="t().smSolution"
-          [columns]="solutionColumns()"
-          [rows]="solutionRows()"
-          [rowPanel]="checkPanel"
-          [(panelOpen)]="checkOpen"
-        />
-      }
       @if (activeCharts(); as c) {
-        <div class="charts-controls" data-testid="li-charts-controls">
-          <div class="switch-group" role="group" [attr.aria-label]="t().liChartMetricLabel">
-            <button
-              type="button"
-              class="switch-btn"
-              data-testid="li-metric-steps"
-              [attr.aria-pressed]="chartMetric() === 'steps'"
-              (click)="chartMetric.set('steps')"
-            >
-              {{ t().liChartMetricSteps }}
-            </button>
-            <button
-              type="button"
-              class="switch-btn"
-              data-testid="li-metric-hours"
-              [attr.aria-pressed]="chartMetric() === 'hours'"
-              (click)="chartMetric.set('hours')"
-            >
-              {{ t().liChartMetricHours }}
-            </button>
+        <bx-disclosure
+          id="sm-sec-charts"
+          class="sm-sec"
+          data-testid="sm-sec-charts"
+          [summary]="sectionName('charts')"
+          [open]="folds().charts"
+          (openChange)="fold('charts', $event)"
+        >
+          <div class="charts-controls" data-testid="li-charts-controls">
+            <div class="switch-group" role="group" [attr.aria-label]="t().liChartMetricLabel">
+              <button
+                type="button"
+                class="switch-btn"
+                data-testid="li-metric-steps"
+                [attr.aria-pressed]="chartMetric() === 'steps'"
+                (click)="chartMetric.set('steps')"
+              >
+                {{ t().liChartMetricSteps }}
+              </button>
+              <button
+                type="button"
+                class="switch-btn"
+                data-testid="li-metric-hours"
+                [attr.aria-pressed]="chartMetric() === 'hours'"
+                (click)="chartMetric.set('hours')"
+              >
+                {{ t().liChartMetricHours }}
+              </button>
+            </div>
+            <div class="switch-group" role="group" [attr.aria-label]="t().liChartBreakdownLabel">
+              <button
+                type="button"
+                class="switch-btn"
+                data-testid="li-breakdown-status"
+                [attr.aria-pressed]="chartBreakdown() === 'status'"
+                (click)="chartBreakdown.set('status')"
+              >
+                {{ t().liChartByStatus }}
+              </button>
+              <button
+                type="button"
+                class="switch-btn"
+                data-testid="li-breakdown-category"
+                [attr.aria-pressed]="chartBreakdown() === 'category'"
+                (click)="chartBreakdown.set('category')"
+              >
+                {{ t().liChartByCategory }}
+              </button>
+              <button
+                type="button"
+                class="switch-btn"
+                data-testid="li-breakdown-area"
+                [attr.aria-pressed]="chartBreakdown() === 'area'"
+                (click)="chartBreakdown.set('area')"
+              >
+                {{ t().liChartByArea }}
+              </button>
+            </div>
           </div>
-          <div class="switch-group" role="group" [attr.aria-label]="t().liChartBreakdownLabel">
-            <button
-              type="button"
-              class="switch-btn"
-              data-testid="li-breakdown-status"
-              [attr.aria-pressed]="chartBreakdown() === 'status'"
-              (click)="chartBreakdown.set('status')"
-            >
-              {{ t().liChartByStatus }}
+          <div class="charts" data-testid="li-charts">
+            <bx-donut-chart
+              [label]="c.donutLabel"
+              [slices]="c.records"
+              [emptyText]="t().liChartEmpty"
+              [tableLabel]="t().liChartTable"
+              [legendLabel]="t().liChartLegend"
+              [sliceHeader]="c.sliceHeader"
+              [valueHeader]="c.valueHeader"
+              [shareHeader]="t().liChartShare"
+              [totalLabel]="t().liChartTotal"
+              [otherLabel]="t().liChartOther"
+            />
+            <bx-stacked-bar-chart
+              [label]="c.barLabel"
+              [categories]="c.repos"
+              [categoryIcons]="c.icons"
+              [series]="c.steps"
+              [emptyText]="t().liChartEmpty"
+              [tableLabel]="t().liChartTable"
+              [legendLabel]="t().liChartLegend"
+              [categoryHeader]="t().liChartRepo"
+              [totalHeader]="t().liChartTotal"
+            />
+            <bx-sunburst-chart
+              [label]="c.treeLabel"
+              [data]="c.hours"
+              [unit]="c.treeUnit"
+              [emptyText]="t().liChartEmpty"
+              [tableLabel]="t().liChartTable"
+              [legendLabel]="t().liChartLegend"
+              [itemHeader]="t().liChartBranch"
+              [valueHeader]="c.treeValueHeader"
+              [shareHeader]="t().liChartShare"
+              [totalLabel]="t().liChartTotal"
+              [zoomOutLabel]="t().liChartBack"
+            />
+            <section class="chart-prs" data-testid="li-chart-prs">
+              @if (mergedChart(); as m) {
+                <bx-stacked-bar-chart
+                  [label]="t().liChartPrs"
+                  [categories]="m.weeks"
+                  [series]="m.series"
+                  [emptyText]="t().liChartEmpty"
+                  [tableLabel]="t().liChartTable"
+                  [legendLabel]="t().liChartLegend"
+                  [categoryHeader]="t().liChartWeekHeader"
+                  [totalHeader]="t().liChartTotal"
+                />
+              } @else {
+                <h3>{{ t().liChartPrs }}</h3>
+                @switch (merged()?.state) {
+                  @case (undefined) {
+                    <bx-skeleton [label]="t().wgLoading" shape="card" [count]="1" />
+                  }
+                  @case ('not-set-up') {
+                    <p class="meta">{{ t().liNotSetUp }}</p>
+                    <pre><code>{{ mergedCommands() }}</code></pre>
+                  }
+                  @case ('failed') {
+                    <p class="warn">{{ t().liFailed }} {{ mergedReason() }}</p>
+            <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('merged')">
+              {{ t().smTryAgain }}
             </button>
-            <button
-              type="button"
-              class="switch-btn"
-              data-testid="li-breakdown-category"
-              [attr.aria-pressed]="chartBreakdown() === 'category'"
-              (click)="chartBreakdown.set('category')"
-            >
-              {{ t().liChartByCategory }}
-            </button>
-            <button
-              type="button"
-              class="switch-btn"
-              data-testid="li-breakdown-area"
-              [attr.aria-pressed]="chartBreakdown() === 'area'"
-              (click)="chartBreakdown.set('area')"
-            >
-              {{ t().liChartByArea }}
-            </button>
-          </div>
-        </div>
-        <div class="charts" data-testid="li-charts">
-          <bx-donut-chart
-            [label]="c.donutLabel"
-            [slices]="c.records"
-            [emptyText]="t().liChartEmpty"
-            [tableLabel]="t().liChartTable"
-            [legendLabel]="t().liChartLegend"
-            [sliceHeader]="c.sliceHeader"
-            [valueHeader]="c.valueHeader"
-            [shareHeader]="t().liChartShare"
-            [totalLabel]="t().liChartTotal"
-            [otherLabel]="t().liChartOther"
-          />
-          <bx-stacked-bar-chart
-            [label]="c.barLabel"
-            [categories]="c.repos"
-            [categoryIcons]="c.icons"
-            [series]="c.steps"
-            [emptyText]="t().liChartEmpty"
-            [tableLabel]="t().liChartTable"
-            [legendLabel]="t().liChartLegend"
-            [categoryHeader]="t().liChartRepo"
-            [totalHeader]="t().liChartTotal"
-          />
-          <bx-sunburst-chart
-            [label]="c.treeLabel"
-            [data]="c.hours"
-            [unit]="c.treeUnit"
-            [emptyText]="t().liChartEmpty"
-            [tableLabel]="t().liChartTable"
-            [legendLabel]="t().liChartLegend"
-            [itemHeader]="t().liChartBranch"
-            [valueHeader]="c.treeValueHeader"
-            [shareHeader]="t().liChartShare"
-            [totalLabel]="t().liChartTotal"
-            [zoomOutLabel]="t().liChartBack"
-          />
-          <section class="chart-prs" data-testid="li-chart-prs">
-            @if (mergedChart(); as m) {
-              <bx-stacked-bar-chart
-                [label]="t().liChartPrs"
-                [categories]="m.weeks"
-                [series]="m.series"
-                [emptyText]="t().liChartEmpty"
-                [tableLabel]="t().liChartTable"
-                [legendLabel]="t().liChartLegend"
-                [categoryHeader]="t().liChartWeekHeader"
-                [totalHeader]="t().liChartTotal"
-              />
-            } @else {
-              <h3>{{ t().liChartPrs }}</h3>
-              @switch (merged()?.state) {
-                @case (undefined) {
-                  <bx-skeleton [label]="t().wgLoading" shape="card" [count]="1" />
-                }
-                @case ('not-set-up') {
-                  <p class="meta">{{ t().liNotSetUp }}</p>
-                  <pre><code>{{ mergedCommands() }}</code></pre>
-                }
-                @case ('failed') {
-                  <p class="warn">{{ t().liFailed }} {{ mergedReason() }}</p>
-          <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('merged')">
-            {{ t().smTryAgain }}
-          </button>
-          @if (canRegrant(mergedReason())) {
-            <button
-              type="button"
-              class="open"
-              data-testid="li-grant-again"
-              [disabled]="regranting()"
-              (click)="grantAgain('merged')"
-            >
-              {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
-            </button>
-          }
+            @if (canRegrant(mergedReason())) {
+              <button
+                type="button"
+                class="open"
+                data-testid="li-grant-again"
+                [disabled]="regranting()"
+                (click)="grantAgain('merged')"
+              >
+                {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+              </button>
+            }
+                  }
                 }
               }
+            </section>
+          </div>
+        </bx-disclosure>
+      }
+      <!-- The whole solution first, then the projects compared. -->
+      <bx-disclosure
+        id="sm-sec-projects"
+        class="sm-sec"
+        data-testid="sm-sec-projects"
+        [summary]="sectionName('projects')"
+        [open]="folds().projects"
+        (openChange)="fold('projects', $event)"
+      >
+        @switch (view()?.state) {
+          @case (undefined) {
+            <bx-skeleton [label]="t().wgLoading" shape="row" [count]="3" />
+          }
+          @case ('not-set-up') {
+            <p class="meta">{{ t().liNotSetUp }}</p>
+            <pre><code>{{ commands() }}</code></pre>
+          }
+          @case ('failed') {
+            <p class="warn">{{ t().liFailed }} {{ reason() }}</p>
+            <button type="button" class="open" data-testid="li-summary-retry" (click)="retry.emit('health')">
+              {{ t().smTryAgain }}
+            </button>
+            @if (canRegrant(reason())) {
+              <button
+                type="button"
+                class="open"
+                data-testid="li-grant-again"
+                [disabled]="regranting()"
+                (click)="grantAgain('health')"
+              >
+                {{ regranting() ? t().liGrantAgainBusy : t().liGrantAgain }}
+              </button>
             }
-          </section>
-        </div>
+          }
+        }
+        @if (view()?.state === 'ready') {
+          <p class="meta" data-testid="li-summary-to-check">{{ t().smToCheckCount.replace('{n}', '' + toCheck()) }}</p>
+          <h3 class="name">{{ t().smSolution }}</h3>
+          <bx-data-table
+            data-testid="li-summary-solution"
+            [label]="t().smSolution"
+            [columns]="solutionColumns()"
+            [rows]="solutionRows()"
+            [rowPanel]="checkPanel"
+            [(panelOpen)]="checkOpen"
+          />
+          <!-- A mark opens the project's reviews in place under its row (one at a time; Escape closes). -->
+          <bx-data-table
+            data-testid="li-summary-projects"
+            [label]="t().smProjects"
+            [columns]="projectColumns()"
+            [rows]="projectRows()"
+            [rowPanel]="projectPanel"
+            [(panelOpen)]="panel"
+          />
+          <p class="meta" data-testid="li-summary-legend">{{ t().smLegend }}</p>
+          @if (onlySome()) {
+            <p class="meta">{{ t().smOnlySome }}</p>
+          }
+        }
+      </bx-disclosure>
+      @if (areaRows().length) {
+        <bx-disclosure
+          id="sm-sec-areas"
+          class="sm-sec"
+          data-testid="sm-sec-areas"
+          [summary]="sectionName('areas')"
+          [open]="folds().areas"
+          (openChange)="fold('areas', $event)"
+        >
+          <!-- The areas in the Workshop order with their progress and forecast end, on the Timeline's settings. -->
+          <div class="sm-area-bar">
+            <!-- Labels on top, both fields one height (Bricks form fields); a change is saved as the Timeline's. -->
+            <bx-form-field [label]="t().tlQueues">
+              <bx-select
+                data-testid="sm-queues"
+                [options]="queueOptions"
+                [value]="'' + settings().queues"
+                (change)="keep('queues', $event)"
+              />
+            </bx-form-field>
+            <bx-form-field [label]="t().tlHours">
+              <bx-input
+                data-testid="sm-hours"
+                type="number"
+                min="0.5"
+                max="24"
+                step="0.5"
+                [value]="'' + settings().hoursPerDay"
+                (change)="keep('hoursPerDay', $event)"
+              />
+            </bx-form-field>
+            <span class="meta" data-testid="sm-basis">{{ basis() }}</span>
+            <bx-toggle
+              data-testid="sm-show-done"
+              [checked]="views().showDone"
+              (checkedChange)="viewsStore.set({ showDone: $event })"
+              >{{ t().wgShowDone }}</bx-toggle
+            >
+          </div>
+          <bx-data-table
+            data-testid="li-summary-areas"
+            [label]="t().smAreas"
+            [columns]="areaColumns()"
+            [rows]="areaRows()"
+            (cellAction)="openArea.emit($event.rowId)"
+          />
+        </bx-disclosure>
       }
       <ng-template #projectPanel let-row let-columnId="columnId">
         @if (rowOf(row.id); as r) {
@@ -823,7 +864,7 @@ export const underDialog = (html: string): string =>
     .summary {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
+      gap: var(--bx-space-2);
       min-width: 0;
       overflow-wrap: anywhere;
     }
@@ -867,12 +908,58 @@ export const underDialog = (html: string): string =>
       font-size: 1rem;
       color: var(--text);
     }
+    /* F-166-T31: the section bar stays at the top of the tab while it scrolls, on the panel's own surface. */
+    .sm-bar {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--bx-space-2);
+      padding: var(--bx-space-2) 0;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .sm-jump {
+      font: inherit;
+      font-size: 0.8rem;
+      min-height: 28px;
+      padding: 0 var(--bx-space-3);
+      color: var(--text);
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .sm-jump:hover,
+    .sm-jump:focus-visible {
+      border-color: var(--accent);
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    /* A jump lands the section under the bar, not behind it; the fold's summary reads as the section heading. */
+    .sm-sec {
+      scroll-margin-top: 48px;
+      --bx-disclosure-fg: var(--title);
+    }
+    /* The two settings one size: a select draws a pixel taller than an input of the same Bricks style. */
+    .sm-area-bar bx-form-field {
+      inline-size: 12rem;
+    }
+    .sm-area-bar bx-form-field ::ng-deep :is(select, input) {
+      block-size: 2.5rem;
+    }
     .sm-area-bar {
       display: flex;
-      gap: 12px;
-      align-items: center;
+      gap: var(--bx-space-3);
+      align-items: end;
       flex-wrap: wrap;
-      margin: 0;
+      margin: 0 0 var(--bx-space-2);
+      /* The fields' labels and controls on the workspace tokens. */
+      --bx-form-field-label: var(--muted);
+      --bx-control-border: var(--border);
+      --bx-control-fg: var(--text);
+      --bx-control-bg: var(--bg);
       /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
@@ -1128,6 +1215,7 @@ export class SummaryPanel {
   /** The Timeline's saved settings, so the ends match the Timeline and the Calendar. */
   protected readonly settings = computed(() => forecastSettings(this.speed(), this.forecastStore.saved()));
   protected readonly basis = computed(() => basisText(this.speed(), this.settings(), this.t()));
+  protected readonly queueOptions = [1, 2, 3, 4].map((q) => ({ value: String(q), label: String(q) }));
   protected keep(key: 'queues' | 'hoursPerDay', e: Event): void {
     const v = Number((e.target as HTMLInputElement | HTMLSelectElement).value);
     if (Number.isFinite(v) && v > 0) this.forecastStore.keep({ ...this.forecastStore.saved(), [key]: v });
@@ -1389,6 +1477,31 @@ export class SummaryPanel {
     const v = this.view();
     return v?.state === 'ready' ? resultsToCheck(v.projects, this.marks(), new Set(this.declinedNow().keys())) : 0;
   });
+
+  /** F-166-T31: the sections the bar jumps to, in the tab's order; each fold is kept on this device. */
+  protected readonly shownSections = computed((): SummarySection[] => [
+    ...(this.activeCharts() ? (['charts'] as const) : []),
+    'projects',
+    ...(this.areaRows().length ? (['areas'] as const) : []),
+  ]);
+  protected readonly folds = signal<Record<SummarySection, boolean>>({
+    charts: sectionOpen('summaryCharts'),
+    projects: sectionOpen('summaryProjects'),
+    areas: sectionOpen('summaryAreas'),
+  });
+  protected sectionName(s: SummarySection): string {
+    const t = this.t();
+    return { charts: t.smCharts, projects: t.smProjects, areas: t.smAreas }[s];
+  }
+  protected fold(s: SummarySection, open: boolean): void {
+    this.folds.update((f) => ({ ...f, [s]: open }));
+    setSectionOpen(SECTION_KEYS[s], open);
+  }
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected jump(s: SummarySection): void {
+    this.fold(s, true);
+    this.host.nativeElement.querySelector(`#sm-sec-${s}`)?.scrollIntoView({ block: 'start' });
+  }
 
   constructor() {
     void this.readMarks();
