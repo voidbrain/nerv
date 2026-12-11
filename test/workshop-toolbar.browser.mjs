@@ -31,8 +31,6 @@ const CONTROLS = [
   'wg-hl-record',
   'wg-lines-deps',
   'wg-lines-flow',
-  'wg-zoom-out',
-  'wg-zoom-in',
 ];
 const NAMES = {
   en: {
@@ -121,7 +119,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const tops = new Set(before.map((b) => b[1]));
           const counts = await evaluate(`(() => {
           const c = document.querySelector('[data-testid="wg-counts"]').getBoundingClientRect();
-          const z = ${button('wg-zoom-in')}.getBoundingClientRect();
+          const z = document.querySelector('[data-testid="wg-zoom-fit"]').getBoundingClientRect();
           return [c.top < z.bottom && c.bottom > z.top, c.right <= z.left];
         })()`);
           assert.equal(Math.max(...tops) - Math.min(...tops), 0, 'every control on one line');
@@ -131,12 +129,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const disabled = (id) => `${button(id)}.getAttribute('aria-disabled') === 'true'`;
           for (const [id, off] of /** @type {const} */ ([
             ['wg-layout-matrix', []],
-            ['wg-layout-treemap', ['wg-lines-deps', 'wg-lines-flow', 'wg-zoom-in']],
+            ['wg-layout-treemap', ['wg-lines-deps', 'wg-lines-flow']],
             ['wg-layout-list', ['wg-lines-flow']],
-            ['wg-view-tree', ['wg-lines-deps', 'wg-zoom-in']],
-            ['wg-view-timeline', ['wg-lines-deps', 'wg-zoom-in']],
-            ['wg-view-river', ['wg-lines-deps', 'wg-zoom-in']],
-            ['wg-view-backlog', ['wg-lines-deps', 'wg-zoom-in']],
+            ['wg-view-tree', ['wg-lines-deps']],
+            ['wg-view-timeline', ['wg-lines-deps']],
+            ['wg-view-river', ['wg-lines-deps']],
+            ['wg-view-backlog', ['wg-lines-deps']],
             ['wg-view-graph', []],
           ])) {
             await evaluate(`${button(id)}.click()`);
@@ -144,14 +142,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const now = JSON.parse(await evaluate(boxes));
             if (id === 'wg-view-timeline') {
               // F-170-T09 (owner 3a, the one exception): the side column folds on the Timeline and the toolbar takes its
-              // width: every control stays on its line, the controls move left together, the zoom stays at the right end.
-              const zoom = CONTROLS.length - 2;
+              // width: every control stays on its line and the controls move left together (F-205-T03: no zoom here).
               const shift = now[0][0] - before[0][0];
-              const edge = now[zoom][0] - before[zoom][0];
               assert.ok(shift < 0, `${id}: the toolbar takes the folded column's width`);
               assert.deepEqual(
                 now,
-                before.map(([x, y], i) => [x + (i >= zoom ? edge : shift), y]),
+                before.map(([x, y]) => [x + shift, y]),
                 `${id}: the controls move together, on one line`,
               );
             } else assert.deepEqual(now, before, `${id}: nothing moves`);

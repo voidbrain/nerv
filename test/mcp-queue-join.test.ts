@@ -1,0 +1,67 @@
+// F-185-T08 across the join: `nerv queue` freezes a batch, NERV's own stdio McpClient starts `nerv mcp-queue`, reads
+// the batch and writes progress, and `nerv queue --json` shows it. A temporary home as --home and as HOME, so nothing
+// opens the owner's database. Invented data only.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { it } from 'node:test';
+import { PROMOTION_MARKER_FILE } from '../src/coordinator-promote.ts';
+import { McpClient } from '../src/mcp.ts';
+
+const steps = ['alpha:F-001-T01', 'beta:F-002-T01'];
+
+it('F-185-T08: an MCP client reads its batch and writes progress, and the CLI shows it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-mcp-queue-'));
+  const home = join(root, '.nerv');
+  const realHome = process.env.HOME;
+  const cli = (...a: string[]) =>
+    new Promise<{ status: number; stdout: string; stderr: string }>((done) =>
+      execFile(
+        process.execPath,
+        ['src/cli.ts', ...a],
+        { env: { ...process.env, HOME: root, NERV_HOME: home, NERV_PORT: '9' }, encoding: 'utf8' },
+        (err, stdout, stderr) => done({ status: err ? Number(err.code ?? 1) : 0, stdout, stderr }),
+      ),
+    );
+  // McpClient passes the child PATH, HOME and LANG only: HOME is the temporary one.
+  process.env.HOME = root;
+  const client = new McpClient({
+    id: 'nerv-queue',
+    command: process.execPath,
+    args: ['src/cli.ts', 'mcp-queue', '--queue', '1', '--home', home],
+  });
+  try {
+    const frozen = await cli('queue', '1', 'freeze', ...steps);
+    assert.equal(frozen.status, 0, frozen.stderr);
+    assert.deepEqual(
+      (await client.listTools()).map((t) => t.name),
+      ['queue_batch', 'queue_progress'],
+    );
+    const batch = await client.callTool('queue_batch', {});
+    assert.match(batch.text, /Queue 1, batch 1: 2 steps/);
+    const done = await client.callTool('queue_progress', { step: steps[0], state: 'done', pr: 12, note: 'in a train' });
+    assert.equal(done.isError, false, done.text);
+    const refused = await client.callTool('queue_progress', { step: steps[1], state: 'skipped' });
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /a skipped step says why/);
+    const shown = JSON.parse((await cli('queue', '1', '--json')).stdout) as {
+      steps: { step: string; state: string; pr: number | null; note: string | null }[];
+    };
+    assert.deepEqual(shown.steps[0], { ...shown.steps[0], state: 'done', pr: 12, note: 'in a train' });
+    // A promotion that starts mid-session refuses the next call: nothing is written.
+    writeFileSync(join(home, PROMOTION_MARKER_FILE), '{}');
+    const late = await client.callTool('queue_progress', { step: steps[1], state: 'done' });
+    assert.equal(late.isError, true);
+    assert.match(late.text, /promotion is in progress/);
+    rmSync(join(home, PROMOTION_MARKER_FILE));
+    const after = JSON.parse((await cli('queue', '1', '--json')).stdout) as { steps: { state: string }[] };
+    assert.equal(after.steps[1]!.state, 'open');
+    assert.equal(existsSync(join(root, '.nerv', 'nerv.sqlite')), true);
+  } finally {
+    client.close();
+    process.env.HOME = realHome;
+    rmSync(root, { recursive: true, force: true });
+  }
+});

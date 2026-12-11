@@ -184,6 +184,10 @@ function readLayoutChoice(): LayoutChoice {
 }
 
 const LINES_KEY = 'nerv.workshop.lines';
+/** F-205-T03: the Graph's zoom range, and the step of a + or − key. */
+const ZOOM_MIN = 0.1;
+const ZOOM_MAX = 2;
+const ZOOM_STEP = 1.25;
 /** F-164-T21: where the window of steps stands, remembered on this device. */
 const WINDOW_KEY = 'nerv.workshop.window';
 function readWindowStart(): number {
@@ -437,13 +441,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
             {{ t().wgPickMode }}
           </button>
         }
-        <span class="wg-zoom" role="group" [attr.aria-label]="t().wgZoom">
-          <bx-icon-button size="sm" data-testid="wg-zoom-out" icon="minus" [label]="t().wgZoomOut" [disabled]="!zoomUsed()" (pressed)="zoomBy(-1)" />
-          <button type="button" class="wg-btn" data-testid="wg-zoom-reset" [attr.aria-label]="t().wgZoomReset" [attr.aria-disabled]="!zoomUsed() || null" (click)="zoomUsed() && zoom.set(1)">
-            {{ zoomPercent() }}
+        @if (zoomUsed()) {
+          <button type="button" class="wg-btn wg-zoom-fit" data-testid="wg-zoom-fit" [title]="t().wgZoomFitHint" (click)="fitZoom()">
+            {{ t().wgZoomFit }}
           </button>
-          <bx-icon-button size="sm" data-testid="wg-zoom-in" icon="plus" [label]="t().wgZoomIn" [disabled]="!zoomUsed()" (pressed)="zoomBy(1)" />
-        </span>
+        }
       </div>
       }
 
@@ -842,7 +844,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
             }
           </div>
           }
-          <div #wrap class="wg-canvas-wrap" data-testid="wg-svg-wrap">
+          <div #wrap class="wg-canvas-wrap" data-testid="wg-svg-wrap" (wheel)="onWheel($event)" (keydown)="onZoomKey($event)">
             <div class="wg-zoom-box" [style.width.px]="layout().width * zoom()" [style.height.px]="layout().height * zoom()">
             <div
               #stage
@@ -2061,15 +2063,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
       gap: 6px;
       margin-bottom: 6px;
     }
-    .wg-zoom {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
+    .wg-zoom-fit {
       margin-inline-start: auto;
-    }
-    .wg-zoom .wg-btn[aria-disabled='true'] {
-      opacity: 0.5;
-      cursor: not-allowed;
     }
     .wg-svg {
       position: absolute;
@@ -3322,13 +3317,15 @@ export class WorkGraphView {
   }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
     this.graphMode.set(id === 'tree' || id === 'timeline' || id === 'river' || id === 'backlog' ? id : 'graph');
+    if (id !== 'graph') this.zoom.set(1); // F-205-T03: the zoom is the Graph's; Kanban and List lay out at normal size
     this.viewChange.emit(this.graphMode());
     if (id !== 'tree' && id !== 'timeline' && id !== 'river' && id !== 'backlog')
       this.setLayout({ kind: id === 'graph' ? 'tree' : id });
   }
-  /** F-164-T70: lines and zoom belong to the card views; elsewhere their buttons stay, disabled. */
+  /** F-164-T70: lines belong to the card views; elsewhere their buttons stay, disabled. */
   protected readonly linesUsed = computed(() => this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap');
-  protected readonly zoomUsed = this.linesUsed;
+  /** F-205-T03 (owner 2026-12-11): zoom is the Graph's only; the other views show no zoom control. */
+  protected readonly zoomUsed = computed(() => this.mode() === 'graph' && this.layoutChoice().kind === 'tree');
   protected readonly layoutChoice = signal<LayoutChoice>(readLayoutChoice());
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
@@ -3455,7 +3452,6 @@ export class WorkGraphView {
     return `${deps} dependency · ${d.length - deps} flow`;
   });
   protected readonly zoom = signal(1);
-  protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100) + '%');
   /** B-213: each area ID in its own colour, by its first place in the solution area order. */
   private readonly areaColours = computed(() => areaTokens(this.graph().nodes));
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
@@ -4281,16 +4277,72 @@ export class WorkGraphView {
     }
   }
 
-  protected zoomBy(step: 1 | -1): void {
-    const levels = [0.5, 0.65, 0.8, 1, 1.25, 1.5, 1.75, 2] as const;
-    this.zoom.update((z) => {
-      let best = 0;
-      for (let i = 1; i < levels.length; i++) {
-        if (Math.abs(levels[i]! - z) < Math.abs(levels[best]! - z)) best = i;
-      }
-      const next = Math.min(levels.length - 1, Math.max(0, best + step));
-      return levels[next]!;
+  /**
+   * F-205-T03: the Graph's zoom keeps the point at (x, y) of the canvas wrap where it is (the middle without a point):
+   * the wrap scrolls sideways and the filling view up and down.
+   */
+  private zoomTo(next: number, x?: number, y?: number): void {
+    const z = this.zoom();
+    // Three decimals, so a − then a + come back to exactly the size they left (B-251).
+    const to = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)) * 1000) / 1000;
+    const wrap = this.wrap()?.nativeElement;
+    const stage = this.stage()?.nativeElement;
+    this.zoom.set(to);
+    if (!wrap || !stage || to === z) return;
+    const box = wrap.getBoundingClientRect();
+    const at = stage.getBoundingClientRect();
+    const cx = (box.left + (x ?? box.width / 2) - at.left) / z;
+    const cy = (box.top + (y ?? box.height / 2) - at.top) / z;
+    requestAnimationFrame(() => {
+      wrap.scrollLeft += cx * (to - z);
+      if (this.fill()) this.viewBox()?.nativeElement.scrollBy(0, cy * (to - z));
     });
+  }
+  /** F-205-T03: Ctrl-scroll and a trackpad pinch (a wheel with Ctrl) zoom the Graph around the pointer. */
+  protected onWheel(e: WheelEvent): void {
+    if (!e.ctrlKey || !this.zoomUsed()) return;
+    e.preventDefault();
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    this.zoomTo(
+      this.zoom() * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 100),
+      e.clientX - box.left,
+      e.clientY - box.top,
+    );
+  }
+  /** F-205-T03: + and − zoom the Graph, 0 brings it back to normal size, while the Graph has focus. */
+  protected onZoomKey(e: KeyboardEvent): void {
+    if (!this.zoomUsed() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const next = { '+': this.zoom() * ZOOM_STEP, '=': this.zoom() * ZOOM_STEP, '-': this.zoom() / ZOOM_STEP, '0': 1 }[
+      e.key
+    ];
+    if (next === undefined) return;
+    e.preventDefault();
+    this.zoomTo(next);
+  }
+  /**
+   * F-205-T03: Fit, the whole Graph in view. The cards per row follow the zoom, so the zoom that fits is found in a
+   * few rounds: each round sizes the layout the last zoom gives into the room the view has.
+   */
+  protected fitZoom(): void {
+    const wrap = this.wrap()?.nativeElement;
+    if (!wrap) return;
+    const view = this.fill() ? this.viewBox()?.nativeElement : undefined;
+    const top = wrap.getBoundingClientRect().top;
+    const width = wrap.clientWidth - 28;
+    const height = view
+      ? view.clientHeight - (top - view.getBoundingClientRect().top + view.scrollTop) - 12
+      : innerHeight - 24;
+    let z = this.zoom();
+    let best = ZOOM_MIN;
+    for (let i = 0; i < 8; i++) {
+      this.zoom.set(z);
+      const l = this.layout();
+      if (l.width * z <= width && l.height * z <= height) best = Math.max(best, z);
+      z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.min(width / l.width, height / l.height)));
+    }
+    this.zoom.set(best);
+    wrap.scrollLeft = 0;
+    view?.scrollTo({ top: Math.max(0, top - view.getBoundingClientRect().top + view.scrollTop - 8) });
   }
 
   protected areaColour(n: WorkGraphNode): string {
@@ -4403,7 +4455,6 @@ export class WorkGraphView {
 
   protected setLayout(change: Partial<LayoutChoice>): void {
     const next = { ...this.layoutChoice(), ...change };
-    if (next.kind === 'treemap') this.zoom.set(1); // F-164-T55: zoom is off in the treemap
     this.layoutChoice.set(next);
     try {
       localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));

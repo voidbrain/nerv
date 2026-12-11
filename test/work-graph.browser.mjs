@@ -474,9 +474,14 @@ test(
           `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`,
         );
         assert.equal(await evaluate(`document.activeElement?.dataset.nodeId`), 'alpha:F-001-T01');
-        await evaluate(`document.querySelector('[data-testid="wg-zoom-in"] button').click()`);
+        // F-205-T03: + and 0 on the focused card (the percent buttons are gone).
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }))`,
+        );
         await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1.25)'`, 5000);
-        await evaluate(`document.querySelector('[data-testid="wg-zoom-reset"]').click()`);
+        await evaluate(
+          `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }))`,
+        );
         await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(1)'`, 5000);
         await evaluate(`document.activeElement?.blur()`);
         // Lineage: focusing a step highlights everything it waits for and everything waiting for it; the rest dims.
