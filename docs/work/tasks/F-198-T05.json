@@ -4,7 +4,7 @@
   "parent": "F-198",
   "title": "Summary areas table: Done, %, Hours left and Forecast end sort by value, inside their macro-area",
   "goal": "Summary areas table: Done, %, Hours left and Forecast end sort by value, inside their macro-area",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "F-198-T04 made every column of the Summary areas table sortable, but bx-data-table 0.19 sorts the cell text: Done (\"3 / 5\"), % and Hours left sort as words and Forecast end (\"12 Dec–14 Dec\") by its letters, and a sort mixes the macro-area subtotal rows with the areas. On a Bricks release with 🧱 Bricks:F-003-T08 (a cell's sort value) each of these columns sorts by its number or date, and the areas stay under their macro-area row; Italian and English; axe; a browser test committed failing first"
   ],
@@ -36,6 +36,10 @@
     {
       "pr": 1450,
       "note": "Queue B batch 5"
+    },
+    {
+      "pr": 1494,
+      "note": "batch 24"
     }
   ],
   "relates": [
