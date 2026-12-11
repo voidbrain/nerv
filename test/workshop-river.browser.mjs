@@ -39,6 +39,8 @@ const WORDS = {
     stack: 'Stack Queue 2',
     planned: 'Planned: 2 queues (set here, not read from running agents)',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
+    plannedBand: /0\/10 done/,
+    runningBand: 'Running',
     claimed: /claimed · \d\d:\d\d/,
     running: 'running now',
     doneStep: /Invented step 1\b[\s\S]*done/,
@@ -66,6 +68,8 @@ const WORDS = {
     stack: 'Impila Coda 2',
     planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
+    plannedBand: /0\/10 fatti/,
+    runningBand: 'In corso',
     claimed: /preso · \d\d:\d\d/,
     running: 'in corso ora',
     doneStep: /Invented step 1\b[\s\S]*fatto/,
@@ -113,6 +117,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ),
           // One waits on step 1, so a later batch takes it.
           node(30, { state: 'locked', dependsOn: ['alpha:F-001-T01'] }),
+          // B-334-T01: merged, only its closing left, in queue 2's planned batch by the order: left out of it.
+          node(50, { status: 'implemented', remainingHours: 0, placement: 15.5 }),
           { ...node(40), title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.25, agentHours: 0 },
         ],
         edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T30', kind: 'dependency' }],
@@ -177,8 +183,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           const zone = (z) =>
             `[...${river}.querySelectorAll('[data-zone="${z}"] bx-batch-band')].map((b) => b.dataset.batchId)`;
-          assert.deepEqual(await evaluate(zone('running')), ['q1-b1', 'q2-b1']);
-          assert.deepEqual(await evaluate(zone('queued')), ['q1-b2']);
+          // B-334-T01: only queue 1 has a batch in NERV's queue store, so only it runs; queue 2's first batch is
+          // planned, never Running, and holds only work left (the merged step 50 is not in it, none of it done).
+          assert.deepEqual(await evaluate(zone('running')), ['q1-b1']);
+          assert.deepEqual((await evaluate(zone('queued'))).sort(), ['q1-b2', 'q2-b1']);
+          const q2 = await evaluate(`${river}.querySelector('[data-batch-id="q2-b1"]').textContent`);
+          assert.match(q2, words.plannedBand);
+          assert.doesNotMatch(q2, new RegExp(words.runningBand));
           assert.match(await evaluate(`${river}.querySelector('.bx-rv-now').textContent.trim()`), words.now);
           // F-181-T07: the kept batch counts its done step; its hours left are its open steps' estimates, said so.
           await until(`/1\\/10/.test(${river}.querySelector('[data-batch-id="q1-b1"]').textContent)`, 5000);
