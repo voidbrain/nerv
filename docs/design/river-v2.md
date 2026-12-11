@@ -6,7 +6,7 @@ v2 **replaces** the river (owner decision 2026-12-10: one version of each thing)
 
 ## Today's page
 
-These screenshots come from `main` at 3daa860 (2026-12-11), built with `npm run build`. The data is invented, the same as in `test/workshop-river.browser.mjs` (Simple theme, dark mode, orange colour). Each numbered box marks a part as **keep**, **move** or **drop**. The table below says what happens to each one. NERV#1473 (F-181-T07, F-181-T09) was still open, so its gene stacks, search and what-if switch are not in the pictures. The table lists them anyway.
+These screenshots come from `main` at 1a6f2ca (2026-12-11, after NERV#1473 landed), built with `npm run build`. The data is invented, the same as in `test/workshop-river.browser.mjs` (Simple theme, dark mode, orange colour). Each numbered box marks a part as **keep**, **move** or **drop**. The table below says what happens to each one. The rows marked — have no box: Queues in parallel and Find a step (above the zoom), and the parts that this data does not show.
 
 ![Today's river at 1440 px, with a batch's side panel open](river-v2/today-1440.png)
 
