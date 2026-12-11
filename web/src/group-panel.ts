@@ -24,8 +24,10 @@ import { workingShort } from './working-words.ts';
       [heading]="heading()"
       [meta]="meta()"
       [steps]="steps()"
-      [labels]="{ close: closeLabel() ?? t().gpClose }"
+      [actions]="actions()"
+      [labels]="{ close: t().gpClose }"
       (stepOpen)="open($event)"
+      (action)="closed.emit()"
       (closed)="closed.emit()"
     />
   `,
@@ -56,26 +58,35 @@ import { workingShort } from './working-words.ts';
     .gp-panel ::ng-deep .bx-gp-steps {
       overscroll-behavior: contain;
     }
-    /* A long meta (what runs on the step) shrinks with an ellipsis instead of squeezing the title to nothing and
-       running past the row on a phone (a Bricks row-card bug, named on the class). */
-    .gp-panel ::ng-deep .bx-sc-meta-text {
+    /* B-325: a row says it all in a narrow column: the ID and the whole title wrap on the first line, the hours and
+       what runs on the step on their own line, instead of the row card's one line cut with ellipses (a Bricks
+       row-card bug, named on the class). */
+    .gp-panel ::ng-deep bx-step-card .bx-sc-row-btn {
+      flex-wrap: wrap;
+    }
+    .gp-panel ::ng-deep bx-step-card .bx-sc-row-btn .bx-sc-title {
+      flex: 1 1 0;
       min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .gp-panel ::ng-deep bx-step-card .bx-sc-meta-text {
+      flex: 1 1 100%;
+      white-space: normal;
     }
   `,
 })
 export class GroupPanel {
-  // 🧱 Bricks:B-034: the styles shrink a long row meta with an ellipsis until Bricks fixes its row card (F-181-T22).
+  // 🧱 Bricks:B-034: the styles wrap a row's title and meta until Bricks fixes its row card (F-181-T22).
   readonly group = input.required<StepGroup>();
   readonly repos = input<readonly RepoName[]>([]);
   /** What runs on each step, from evidence only (F-164-T05). */
   readonly working = input<ReadonlyMap<string, WorkingMarker>>(new Map());
   /** The step of a running batch an agent's job or claim runs (F-181-T07), else null. */
   readonly active = input<string | null>(null);
-  /** The close button's word when it goes back rather than closes (F-181-T13: Back to the plan). */
-  readonly closeLabel = input<string | null>(null);
+  /** B-325: a Back button's word when the panel returns to something (F-181-T13: Back to the plan); the X closes. */
+  readonly backLabel = input<string | null>(null);
   readonly stepOpen = output<string>();
   readonly closed = output<void>();
 
@@ -87,6 +98,10 @@ export class GroupPanel {
     return `${d.short} ${d.time}`;
   }
 
+  protected readonly actions = computed(() => {
+    const back = this.backLabel();
+    return back === null ? [] : [{ id: 'back', label: '← ' + back }];
+  });
   protected readonly kind = computed(() => {
     const t = this.t();
     const k = this.group().kind;
