@@ -26,6 +26,14 @@ const WORDS = {
     batch: /^Batch$/m,
     night: /^Night run$/m,
     session: 'Owner session',
+    nights: 'Nights',
+    me: 'Me',
+    slotKept: 'kept',
+    slotPlanned: 'planned',
+    nightWord: 'Night run',
+    back: 'Back',
+    plan: 'Plan',
+    planner: 'Day cells',
     zoom: 'Zoom',
     day: 'Day',
     stack: 'Stack Queue 2',
@@ -45,6 +53,14 @@ const WORDS = {
     batch: /^Lotto$/m,
     night: /^Notte$/m,
     session: 'Sessione tua',
+    nights: 'Notti',
+    me: 'Io',
+    slotKept: 'confermata',
+    slotPlanned: 'pianificata',
+    nightWord: 'Notte',
+    back: 'Indietro',
+    plan: 'Piano',
+    planner: 'Celle dei giorni',
     zoom: 'Zoom',
     day: 'Giorno',
     stack: 'Impila Coda 2',
@@ -279,6 +295,67 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
 
+          // F-181-T13: with no batch open, the right column is the plan: the calendar in its day-cell look with the
+          // Nights and Me toggles (both on), the picked day's slots under it and Planned, each slot kept or planned in
+          // words; a slot opens the group panel there and Back returns.
+          await evaluate(
+            `document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`,
+          );
+          const plan = `document.querySelector('[data-testid="rv-plan"]')`;
+          await until(`!!${plan}?.querySelector('bx-calendar .bx-cal-grid.planner')`, 5000);
+          assert.deepEqual(
+            await evaluate(
+              `[...${plan}.querySelectorAll('[data-testid^="rv-plan-show-"]')].map((b) => [b.textContent.trim(), b.getAttribute('aria-pressed')])`,
+            ),
+            [
+              [words.nights, 'true'],
+              [words.me, 'true'],
+            ],
+          );
+          await until(
+            `${plan}.querySelectorAll('[data-cal-night]').length > 0 && ${plan}.querySelectorAll('[data-cal-session]').length > 0`,
+            5000,
+          );
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"]').click()`);
+          await until(`${plan}.querySelectorAll('[data-cal-night]').length === 0`, 5000);
+          assert.ok(await evaluate(`${plan}.querySelectorAll('[data-cal-session]').length > 0`), 'Me stays on');
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"]').click()`);
+          await until(`${plan}.querySelectorAll('[data-cal-night]').length > 0`, 5000);
+          const slots = await evaluate(
+            `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] [data-testid="rv-slot"]')].map((b) => [b.innerText, b.title, getComputedStyle(b.querySelector('.rp-slot-text')).whiteSpace])`,
+          );
+          assert.ok(slots.length >= 2, JSON.stringify(slots));
+          for (const [text, title, wrap] of slots) {
+            assert.ok(text.includes(words.slotKept) || text.includes(words.slotPlanned), text);
+            assert.equal(title, text.trim(), 'the full text is the title');
+            assert.equal(wrap, 'nowrap', 'one line');
+          }
+          const nightDay = await evaluate(
+            `${plan}.querySelector('[data-cal-night]').closest('[data-cal-day]').dataset.calDay`,
+          );
+          await evaluate(`${plan}.querySelector('[data-cal-day="${nightDay}"] .bx-cal-daybtn').click()`);
+          await until(
+            `(${plan}.querySelector('[data-testid="rv-plan-day"]')?.innerText ?? '').includes(${JSON.stringify(words.nightWord)})`,
+            5000,
+          );
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="rv-plan"]')),
+            { violations: [], undecided: [] },
+            'axe on the plan',
+          );
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-day"] [data-testid="rv-slot"]').click()`);
+          await until(`!!${plan}.querySelector('[data-testid="group-panel"]')`, 5000);
+          assert.match(await evaluate(`${plan}.querySelector('[data-testid="group-panel"]').innerText`), words.night);
+          const back = `${plan}.querySelector('[data-testid="group-panel"] .bx-gp-head bx-icon-button button')`;
+          assert.equal(await evaluate(`${back}.getAttribute('aria-label')`), words.back);
+          await evaluate(`${back}.click()`);
+          await until(
+            `!!${plan}.querySelector('bx-calendar') && !${plan}.querySelector('[data-testid="group-panel"]')`,
+            5000,
+          );
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+
           await page('Emulation.setDeviceMetricsOverride', {
             width: 390,
             height: 844,
@@ -288,6 +365,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${river}.querySelector('bx-river [role="tablist"]')`, 10000);
           await until(`document.documentElement.scrollWidth <= 391`, 10000);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe on the phone');
+          // F-181-T13: on a phone the plan hides behind a Plan button in the toolbar, which opens it full screen.
+          assert.equal(await evaluate(`!!document.querySelector('[data-testid="rv-plan"]')`), false);
+          const openPlan = `document.querySelector('[data-testid="rv-plan-open"]')`;
+          assert.equal(await evaluate(`${openPlan}.textContent.trim()`), words.plan);
+          await evaluate(`${openPlan}.click()`);
+          await until(`!!document.querySelector('[data-testid="rv-plan"] bx-calendar')`, 5000);
+          assert.deepEqual(
+            await evaluate(
+              `(() => { const r = document.querySelector('[data-testid="rv-plan"]').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; })()`,
+            ),
+            [0, 0, 390],
+          );
+          await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);
+          await until(
+            `!document.querySelector('[data-testid="rv-plan"]') && !!document.querySelector('[data-testid="rv-panel"]')`,
+            5000,
+          );
 
           await evaluate(`document.querySelector('[data-testid="rv-panel"] bx-step-card button').click()`);
           await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
@@ -327,6 +421,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `document.querySelector('nerv-timeline [data-testid="group-panel"] bx-step-card button').click()`,
           );
           await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
+          // F-181-T13: the Timeline's calendar keeps its hour grid, with a switch to the day-cell look.
+          assert.equal(
+            await evaluate(`!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.planner')`),
+            false,
+          );
+          const planner = `document.querySelector('[data-testid="tl-planner"]')`;
+          assert.equal(await evaluate(`${planner}.closest('label').textContent.trim()`), words.planner);
+          await evaluate(`${planner}.click()`);
+          await until(
+            `!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.planner [data-cal-night]')`,
+            5000,
+          );
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
