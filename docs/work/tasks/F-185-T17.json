@@ -36,7 +36,12 @@
     "baselineAgentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1501,
+      "note": "recorded (owner)"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
