@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { MACOS_NODE_TESTS, darwinOnlyTests, verdict } from '../tools/macos-node-tests.mjs';
 
-const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
+// B-272-T03: the macOS job runs from native.yml (after merge to main, nightly, on request), every step every time.
+const workflow = readFileSync('.github/workflows/native.yml', 'utf8');
 const job = (name) => {
   const start = workflow.indexOf(`\n  ${name}:\n`);
   assert.ok(start >= 0, name + ' job');
@@ -53,16 +54,11 @@ test('B-157: a macOS run fails on any skipped, failed or missing test', () => {
   assert.match(verdict('').why, /no test ran/);
 });
 
-test('B-157: the native-macos job runs the macOS Node tests whenever Node work or a full run is selected', () => {
+test('B-157: the native-macos job runs the macOS Node tests on every run', () => {
   const mac = job('native-macos');
-  const selected = "needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'";
   assert.ok(mac.includes('node tools/macos-node-tests.mjs'), 'the job runs the list');
-  const step = mac.slice(mac.lastIndexOf('- ', mac.indexOf('node tools/macos-node-tests.mjs')));
-  assert.ok(step.includes(selected), 'the step runs on full and unit selections');
-  // Checkout, Node and npm ci run for that selection too, not only for native work.
-  for (const uses of ['actions/checkout@', 'actions/setup-node@', 'run: npm ci']) {
-    const at = mac.indexOf(uses);
-    const condition = mac.slice(mac.lastIndexOf('- if:', at), at);
-    assert.ok(condition.includes("needs.plan.outputs.native == 'true'") && condition.includes(selected), uses);
-  }
+  // Checkout, Node, npm ci and the list run unconditionally: no step of the job is skipped by a condition.
+  assert.doesNotMatch(mac, /^\s+(?:- )?if:/m, 'no step is conditional');
+  for (const uses of ['actions/checkout@', 'actions/setup-node@', 'run: npm ci'])
+    assert.ok(mac.indexOf(uses) >= 0 && mac.indexOf(uses) < mac.indexOf('node tools/macos-node-tests.mjs'), uses);
 });
