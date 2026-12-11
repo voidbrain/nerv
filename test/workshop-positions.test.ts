@@ -13,6 +13,9 @@ import {
   NOW_DIVIDER,
   parsePositionsRequest,
   positionsAfterLane,
+  positionsAfterPark,
+  positionsAfterPrioritise,
+  positionsAfterQueue,
   type Positions,
   type PositionsView,
 } from '../src/workshop-positions.ts';
@@ -213,7 +216,7 @@ describe('F-164-T26 the join: card HTTP calls -> reorder job -> Orange gate -> o
       const view = read.data as unknown as PositionsView;
       assert.equal(view.state, 'ready');
       if (view.state !== 'ready') return;
-      assert.deepEqual(view.positions, { now: [], areas: {} });
+      assert.deepEqual(view.positions, { now: [], areas: {}, queues: [], parked: [] });
       assert.deepEqual(view.areaOrder, ['alpha:core', 'beta:core', 'alpha:docs']);
 
       const request = {
@@ -304,6 +307,32 @@ describe('F-164-T26 the join: card HTTP calls -> reorder job -> Orange gate -> o
     }
   });
 
+  it('F-185-T02: a draft with queues and parked reaches the positions file of the one PR', async () => {
+    const { fake, call, close } = await setup();
+    try {
+      const view = (await call('GET', '/api/live-index/positions')).data as unknown as PositionsView;
+      if (view.state !== 'ready') return assert.fail(JSON.stringify(view));
+      const positions = { now: [], areas: {}, queues: [['alpha:F-001-T01']], parked: ['alpha:F-001-T02'] };
+      const request = { positions, positionsBase: view.positionsBase };
+      const drafted = await call('PUT', '/api/live-index/positions/draft', request);
+      assert.deepEqual((drafted.data.draft as { request: unknown }).request, request);
+      const act = await call('POST', '/api/actions', {
+        request: 'Reorder solution positions and Now pins',
+        tool: 'solution.positions_pr',
+        args: request,
+        stage: 'production',
+      });
+      const decided = await call('POST', `/api/approvals/${String(act.data.approvalId)}`, { decision: 'approve' });
+      const { branch } = decided.data.result as { branch: string };
+      const file = execFileSync('git', ['-C', fake.remote, 'show', `${branch}:docs/solution-positions.json`], {
+        encoding: 'utf8',
+      });
+      assert.deepEqual(JSON.parse(file), positions);
+    } finally {
+      await close();
+    }
+  });
+
   it('refuses a commit that changes nothing, before any push', async () => {
     const { fake, call, close } = await setup();
     try {
@@ -327,5 +356,68 @@ describe('F-164-T26 the join: card HTTP calls -> reorder job -> Orange gate -> o
     } finally {
       await close();
     }
+  });
+});
+
+// F-185-T02: queue membership and Parked live in the Coordinator's docs/solution-positions.json beside now and areas
+// (owner choice A, 2026-12-08; coordinator:F-040-T03): a ref is in one queue or parked, never both.
+describe('F-185-T02 queues and parked in the positions file', () => {
+  const base: Positions = {
+    now: ['alpha:F-001-T01'],
+    areas: { 'alpha:core': ['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-001-T03'] },
+    queues: [['alpha:F-001-T02'], ['alpha:F-001-T03']],
+    parked: [],
+  };
+
+  it('the request takes queues and parked, and refuses a ref in two queues or both queued and parked', () => {
+    const positions = { now: [], areas: {}, queues: [['alpha:F-001-T01'], []], parked: ['alpha:F-002'] };
+    assert.deepEqual(parsePositionsRequest({ positions, positionsBase: BASE }), { positions, positionsBase: BASE });
+    const bad = [
+      { now: [], areas: {}, queues: ['alpha:F-001'] },
+      { now: [], areas: {}, queues: [['alpha:F-001'], ['alpha:F-001']] },
+      { now: [], areas: {}, queues: [['alpha:F-001']], parked: ['alpha:F-001'] },
+      { now: [], areas: {}, parked: ['nope'] },
+    ];
+    for (const p of bad)
+      assert.throws(() => parsePositionsRequest({ positions: p, positionsBase: BASE }), Error, JSON.stringify(p));
+  });
+
+  it('Add to new queue and Move to queue N keep a step in one queue; an emptied queue goes', () => {
+    assert.deepEqual(positionsAfterQueue(base, 'alpha:F-001-T01', 2).queues, [
+      ['alpha:F-001-T02'],
+      ['alpha:F-001-T03'],
+      ['alpha:F-001-T01'],
+    ]);
+    assert.deepEqual(positionsAfterQueue(base, 'alpha:F-001-T02', 1).queues, [['alpha:F-001-T03', 'alpha:F-001-T02']]);
+    const fromParked = positionsAfterQueue({ ...base, parked: ['alpha:F-009'] }, 'alpha:F-009', 0);
+    assert.deepEqual(
+      [fromParked.queues, fromParked.parked],
+      [[['alpha:F-001-T02', 'alpha:F-009'], ['alpha:F-001-T03']], []],
+    );
+    assert.deepEqual(positionsAfterQueue({ now: [], areas: {} }, 'alpha:F-001', 0).queues, [['alpha:F-001']]);
+  });
+
+  it('Park takes the step out of every queue, Now and its area; Unpark returns it not ranked', () => {
+    const parked = positionsAfterPark(base, 'alpha:F-001-T02', true);
+    assert.deepEqual(parked, {
+      now: ['alpha:F-001-T01'],
+      areas: { 'alpha:core': ['alpha:F-001-T01', 'alpha:F-001-T03'] },
+      queues: [['alpha:F-001-T03']],
+      parked: ['alpha:F-001-T02'],
+    });
+    assert.deepEqual(positionsAfterPark(base, 'alpha:F-001-T01', true).now, []);
+    assert.deepEqual(positionsAfterPark(parked, 'alpha:F-001-T02', false), { ...parked, parked: [] });
+  });
+
+  it('a lane drag keeps the queues and parked; Prioritise passes over a parked step', () => {
+    const withParked = { ...base, parked: ['alpha:F-001-T04'] };
+    const after = positionsAfterLane(withParked, 'alpha:core', [NOW_DIVIDER, 'alpha:F-001-T02', 'alpha:F-001-T03']);
+    assert.deepEqual([after.queues, after.parked], [withParked.queues, withParked.parked]);
+    const nodes = [
+      { ...node('alpha:F-001-T04', 'core'), dependsOn: [] },
+      { ...node('alpha:F-001-T05', 'core'), dependsOn: ['alpha:F-001-T04'] },
+    ];
+    const r = positionsAfterPrioritise(withParked, nodes, ['alpha:F-001-T05', 'alpha:F-001-T04']);
+    assert.deepEqual([r.positions.now, r.added], [['alpha:F-001-T05', 'alpha:F-001-T01'], []]);
   });
 });

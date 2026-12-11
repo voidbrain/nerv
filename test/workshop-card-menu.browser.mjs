@@ -1,6 +1,6 @@
 // @ts-check
 // F-164-T99: a card's menu (Bricks bx-menu) on the Graph and Tree: its ⋯ button, a right click, the Menu key, Shift+F10
-// and a long touch each open it with Select, Prioritise this and Pin to Now; focus moves into it and back, Escape
+// and a long touch each open it with Select, Prioritise this, Pin to Now, Add to new queue and Park; focus moves into it and back, Escape
 // closes it, and each item acts (Select picks the step in Select mode, the other two save the positions draft). In
 // Chrome (run `npm run build` first), Italian and English, axe clean, at 390 px. Neutral invented data with the fake
 // coordinator.
@@ -24,13 +24,22 @@ const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`
 const card = (id) => `[data-node-id="${id}"]`;
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { menu: 'Actions for F-001-T01', items: ['Select', 'Prioritise this', 'Pin to Now'], deselect: 'Deselect' }],
+  [
+    'en',
+    {
+      menu: 'Actions for F-001-T01',
+      items: ['Select', 'Prioritise this', 'Pin to Now', 'Add to new queue', 'Park'],
+      deselect: 'Deselect',
+      unpark: 'Unpark',
+    },
+  ],
   [
     'it',
     {
       menu: 'Azioni per F-001-T01',
-      items: ['Seleziona', 'Dai priorità a questo', 'Fissa in Ora'],
+      items: ['Seleziona', 'Dai priorità a questo', 'Fissa in Ora', 'Aggiungi a una nuova coda', 'Parcheggia'],
       deselect: 'Deseleziona',
+      unpark: 'Togli dal parcheggio',
     },
   ],
 ])) {
@@ -137,6 +146,25 @@ for (const [language, words] of /** @type {const} */ ([
             true,
             'focus back on the card',
           );
+
+          // F-185-T02 (requirement changed: the menu also queues and parks): Add to new queue puts the step in queue 1;
+          // Park takes it out of the queue and Now, and its menu then offers only Select and Unpark.
+          await evaluate(`${more('alpha:F-002-T01')}.click()`);
+          await until(`!!${menu} && ${inMenu}`, 10000);
+          await evaluate(`${item(3)}.click()`);
+          await until(`${draft}.then((p) => p?.queues?.[0]?.join() === 'alpha:F-002-T01')`, 10000);
+          await evaluate(`${more('alpha:F-002-T01')}.click()`);
+          await until(`!!${menu} && ${inMenu}`, 10000);
+          await evaluate(`${item(4)}.click()`);
+          await until(
+            `${draft}.then((p) => p?.parked?.join() === 'alpha:F-002-T01' && !p.queues.length && !p.now.includes('alpha:F-002-T01'))`,
+            10000,
+          );
+          await evaluate(`${more('alpha:F-002-T01')}.click()`);
+          await until(`!!${menu} && ${inMenu}`, 10000);
+          assert.deepEqual(await evaluate(items), [words.items[0], words.unpark]);
+          await evaluate(key('document.activeElement', 'Escape'));
+          await until(`!${menu}`, 5000);
 
           // A long touch opens it; Select turns Select mode on with the step picked, and the item then reads Deselect.
           await evaluate(
