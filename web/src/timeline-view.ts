@@ -58,7 +58,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
           >{{ t().tlQueues }}
           <select data-testid="tl-queues" [value]="'' + draft().queues" (change)="set('queues', $event)">
             @for (q of [1, 2, 3, 4]; track q) {
-              <option [value]="'' + q">{{ q }}</option>
+              <option [value]="'' + q" [selected]="q === draft().queues">{{ q }}</option>
             }
           </select></label
         >

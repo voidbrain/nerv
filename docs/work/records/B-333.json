@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-333",
+  "kind": "bug",
+  "title": "nerv models pilot-choice prints a ragged table: tab-separated columns that do not line up",
+  "priority": "P3",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}

@@ -10,9 +10,12 @@
     "Found in the code on 2026-12-11 (web/src/timeline-view.ts): the page scrolls, the Forecast section scrolls, and the Gantt box (tl-gantt-box, \"scrolls inside its own box\") scrolls: three vertical scrollbars side by side; the section summary \"Forecast: when each step lands\" (tlLabel) is followed by bx-gantt [label], the same words; the settings row (Queues in parallel, Agent hours per day per queue, Rows) leaves wide gaps",
     "A browser test committed failing first at 1440 px and 390 px: one vertical scroll (the Gantt scrolls only sideways, or the Forecast fits the window), the Forecast title once, the settings as one row of labelled fields with token gaps (labels on top, as B-319 did on the Summary); axe; Italian and English",
     "The sentences on the bar (the basis line, the Planned line) are F-170-T18; the sideways fit of the chosen window stays F-170-T18",
-    "2026-12-11, owner: \"Propose the fastest order is a button in timeline. i just wanted to keep the buttons at the top of the table since some are atop some below.\": every control of the forecast table sits in one bar at the top of the table, none below it: Propose the fastest order with its Confirm and Discard (F-170-T20, web/src/fastest-order-panel.ts, today a section under the Gantt), the zoom levels, Previous, Today and Next, and Timeline or Table (bx-gantt's own bar); if bx-gantt cannot take host controls in its bar, a 🧱 Bricks step first"
+    "2026-12-11, owner: \"Propose the fastest order is a button in timeline. i just wanted to keep the buttons at the top of the table since some are atop some below.\": every control of the forecast table sits in one bar at the top of the table, none below it: Propose the fastest order with its Confirm and Discard (F-170-T20, web/src/fastest-order-panel.ts, today a section under the Gantt), the zoom levels, Previous, Today and Next, and Timeline or Table (bx-gantt's own bar); if bx-gantt cannot take host controls in its bar, a 🧱 Bricks step first",
+    "2026-12-11 (Queue A batch 33): skipped, waits on 🧱 Bricks:F-049-T01 (recorded in bricks#267). Checked in Bricks 0.23 (node_modules): bx-gantt's head (.bx-gantt-head: the title, then the zoom, navigation and view groups) has no ng-content, so a host cannot put Propose the fastest order with Confirm and Discard in that bar, and its title is always drawn (the \"Forecast: when each step lands\" twice). F-049-T01 asks for a slot in the bar and an option to leave the visible title out. Not done here, so the step stays whole: the one vertical scroll (the page, the Forecast section and tl-gantt-box each scroll today) and the compact settings row need no Bricks change and can land with the bar work once F-049 is released and pinned; the basis sentence behind an info button (named in the queue line) is F-170-T18, as above"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "bricks:F-049-T01"
+  ],
   "resources": [
     "web/src/timeline-view.ts",
     "test/workshop-timeline.browser.mjs"
@@ -39,6 +42,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1520,
+      "note": "Queue A batch 33"
     }
   ],
   "areas": [

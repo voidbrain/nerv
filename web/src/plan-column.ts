@@ -31,7 +31,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
         [group]="g"
         [repos]="repos()"
         [working]="working()"
-        [closeLabel]="t().rpBack"
+        [backLabel]="t().rpBack"
         (stepOpen)="stepOpen.emit($event)"
         (closed)="openId.set(null)"
       />

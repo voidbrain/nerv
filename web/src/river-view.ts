@@ -67,7 +67,7 @@ function storedStacks(): number[] {
           >{{ t().tlQueues }}
           <select data-testid="rv-queues" [value]="'' + settings().queues" (change)="setQueues($event)">
             @for (q of [1, 2, 3, 4]; track q) {
-              <option [value]="'' + q">{{ q }}</option>
+              <option [value]="'' + q" [selected]="q === settings().queues">{{ q }}</option>
             }
           </select></label
         >
@@ -158,6 +158,9 @@ function storedStacks(): number[] {
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
       --bx-control-border: var(--border);
+      /* the Zoom select (bx-select) paints these; Bricks resolves them on :root to its light base */
+      --bx-control-bg: var(--bg);
+      --bx-control-fg: var(--text);
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
       --bx-surface-sunken: var(--bg);
