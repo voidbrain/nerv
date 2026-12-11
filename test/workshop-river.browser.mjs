@@ -302,6 +302,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('[data-testid="rv-found"]').textContent.trim()`),
             words.missing,
           );
+          // F-181-T25 (owner 2026-12-11, "close batch panel once i click out"): Escape and a click outside the batch
+          // panel close it and give the focus back to the batch that opened it; another batch's click switches it.
+          const panelText = `document.querySelector('[data-testid="rv-panel"]')?.innerText ?? ''`;
+          const band = (b) => `${river}.querySelector('[data-batch-id="${b}"] button')`;
+          await evaluate(`${band('q1-b2')}.focus()`);
+          await evaluate(
+            `document.querySelector('[data-testid="rv-panel"] button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+          );
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          assert.equal(await evaluate(`document.activeElement === ${band('q1-b2')}`), true, 'focus back on the batch');
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await evaluate(`${band('q1-b1')}.click()`);
+          await until(`/Q1·1/.test(${panelText})`, 5000);
+          await evaluate(`document.querySelector('[data-testid="rv-planned"]').click()`);
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await evaluate(`${river}.querySelector('bx-river').click()`);
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
+
           // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting.
           const queues = (n) =>
             evaluate(
