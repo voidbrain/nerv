@@ -90,7 +90,12 @@ import {
   startsAfter,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { stepCategoryToken, stepCategoryWords } from '../../src/live-index-charts.ts';
+import {
+  macroAreaWords,
+  stepCategoryToken,
+  stepCategoryWords,
+  type MacroAreaKey,
+} from '../../src/live-index-charts.ts';
 import { OWNER_CATEGORIES, STEP_CATEGORIES, type StepCategory } from '../../src/live-index.ts';
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import {
@@ -675,6 +680,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       }}</span>
                     }
                     <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
+                    @if (macroShort(r.node); as m) {
+                      <span class="wg-macro" data-testid="wg-macro" [attr.title]="macroFull(r.node)" aria-hidden="true">{{ m }}</span>
+                      <span class="wg-sr">{{ macroFull(r.node) }}</span>
+                    }
                     @if (queues().get(r.node.id); as q) {
                       <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
                     }
@@ -1096,8 +1105,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
-                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id)) {
+                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id) || macroShort(p.node)) {
                     <span class="wg-node-time" aria-hidden="true">
+                      @if (macroShort(p.node); as m) {
+                        <span class="wg-macro" data-testid="wg-macro" [attr.title]="macroFull(p.node)">{{ m }}</span>
+                      }
                       @if (queues().get(p.node.id); as q) {
                         <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
                       }
@@ -1121,7 +1133,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
                   }
                   <span class="wg-sr"
-                    >{{ p.node.title }} · {{ stateWord(p.node.state) }}@if (queues().get(p.node.id); as q) { · {{ queueWord(q) }}} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}@if (
+                    >{{ p.node.title }} · {{ stateWord(p.node.state) }}@if (macroShort(p.node)) { · {{ macroFull(p.node) }}}@if (queues().get(p.node.id); as q) { · {{ queueWord(q) }}} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}@if (
                       working().get(p.node.id);
                       as w
                     ) {
@@ -1959,6 +1971,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
     /* The marker of a step being worked on. */
     .wg-working {
       color: var(--accent);
+      white-space: nowrap;
+    }
+    /* F-198-T01: a step's macro-area as a short tag, muted, framed by a hairline. */
+    .wg-macro {
+      padding: 0 3px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--muted);
       white-space: nowrap;
     }
     /* F-185-T06: the queue a step is in: the runner icon beside the queue's name, muted. */
@@ -4486,6 +4506,15 @@ export class WorkGraphView {
     if (h.kind === 'project' || (h.kind === 'row' && !h.key.includes(':')))
       return repoMark(this.graph().repos, h.key).name;
     return h.kind === 'row' ? h.key : h.key.slice(h.key.indexOf(':') + 1);
+  }
+
+  /** F-198-T01: a step's macro-area, short on its tag and in full as the tag's tooltip and in its name. */
+  private readonly macroWords = computed(() => macroAreaWords(this.t()));
+  protected macroShort(n: WorkGraphNode): string {
+    return n.macroArea ? (this.macroWords()[n.macroArea as MacroAreaKey]?.short ?? '') : '';
+  }
+  protected macroFull(n: WorkGraphNode): string {
+    return n.macroArea ? (this.macroWords()[n.macroArea as MacroAreaKey]?.full ?? '') : '';
   }
 
   /** F-185-T06: a queue's name, "Queue 1". */

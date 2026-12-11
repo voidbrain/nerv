@@ -41,9 +41,9 @@ test(
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
-        step('alpha:F-001-T01'),
-        step('alpha:F-001-T02', { remainingHours: 3 }),
-        step('beta:F-010-T01', { lane: 'owner', ownerHours: 1 }),
+        step('alpha:F-001-T01', { macroArea: 'ui-bricks' }),
+        step('alpha:F-001-T02', { macroArea: 'index-planning' }),
+        step('beta:F-010-T01'),
       ],
       edges: [],
       repos: [
