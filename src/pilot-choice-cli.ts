@@ -70,10 +70,12 @@ const nameSizeBillions = (model: string): number | undefined => {
   return m ? Number(m[1]) : undefined;
 };
 
-/** B-333-T01: each column padded to its widest cell, a cell past 32 characters cut with …; the last column runs on. */
+/** B-333-T01: each column padded to its widest cell; the pilot's own words cut with … past 32 characters, so a
+ *  model name is never cut; the last column runs on. */
 function alignColumns(rows: readonly (readonly string[])[]): string[] {
+  const free = rows[0]!.indexOf('What it does');
   const cut = (cell: string) => (cell.length > 32 ? `${cell.slice(0, 31).trimEnd()}…` : cell);
-  const cells = rows.map((row) => row.map((cell, i) => (i < row.length - 1 ? cut(cell) : cell)));
+  const cells = rows.map((row) => row.map((cell, i) => (i === free ? cut(cell) : cell)));
   const widths = cells[0]!.map((_, i) => Math.max(...cells.map((row) => row[i]?.length ?? 0)));
   return cells.map((row) => row.map((cell, i) => (i < row.length - 1 ? cell.padEnd(widths[i]!) : cell)).join('  '));
 }
