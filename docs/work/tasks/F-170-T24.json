@@ -4,10 +4,11 @@
   "parent": "F-170",
   "title": "The forecast adds the measured landing time after each batch",
   "goal": "The forecast counts the time a batch's PRs take to land on main, not agent hours alone",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split 2026-12-10 by Queue B from F-170-T19, which shows the work in open PRs on the Summary: the landing time (PR ready to merge, per batch PR or merge train; owner 2026-12-09: \"was landing time, about 12min, included in agent speed?\") is not served anywhere NERV reads; Coordinator F-043-T01's trend_stats serves PR lead time per week and repository; this step reads it and adds the median landing time after each batch of a queue (10 steps, docs/agents/parallel-work.md), says it in the forecast's basis line, and says when it is not served",
-    "Tests on a fixed graph and lead-time answer, committed failing first; Italian and English"
+    "Tests on a fixed graph and lead-time answer, committed failing first; Italian and English",
+    "2026-12-11 (Queue A batch 27), implemented: src/workshop-landing.ts reads trend_stats (median of every repository's weekly leadHours, open to merge, default 12 weeks; assumption, cheap to undo: all repositories together, since a queue's batch can be in any of them); GET /api/live-index/landing serves it through a read grant (nerv tools grant coordinator/trend_stats); the forecast adds it after every 10 steps of a queue (BATCH_STEPS, the night queue too) and the basis line names it, or says \"landing time not served, not counted\" (en and it). Tests committed failing first: test/forecast-landing.test.ts (fixed graph, fixed answer, the server join). Live once the service carries coordinator#348/#349 and the grant is given."
   ],
   "dependsOn": [
     "F-170-T19",
