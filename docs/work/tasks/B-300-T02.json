@@ -10,7 +10,8 @@
     "Design review first: the server's one dashboard revision is SQLite's data_version and total_changes for the whole database; a revision per page needs change tracking in the local store (triggers or per-table counters), a private data store change",
     "The safety read and the fallback poll are unchanged",
     "design: docs/design/B-300-T02.md",
-    "Design review 2026-12-11 (fresh context, design-reviewer, Queue A batch 23): 8 findings and a simpler option; the note now hashes each page on the server when the revision moves (no change tracking in the private store, so no schema change), keeps the safety read full by restarting its timer on full reads only, and leaves the doctor to the safety read; stays planned. Owner questions in the note: the doctor following a change within 30 s, and about 4 h"
+    "Design review 2026-12-11 (fresh context, design-reviewer, Queue A batch 23): 8 findings and a simpler option; the note now hashes each page on the server when the revision moves (no change tracking in the private store, so no schema change), keeps the safety read full by restarting its timer on full reads only, and leaves the doctor to the safety read; stays planned. Owner questions in the note: the doctor following a change within 30 s, and about 4 h",
+    "2026-12-11, owner decision in chat: adopted as designed (docs/design/B-300-T02.md, about 4 h, page hashes on the server); the doctor page following a change within 30 s is acceptable"
   ],
   "dependsOn": [
     "B-300-T01"
@@ -45,6 +46,10 @@
     {
       "pr": 1487,
       "note": "Queue A batch 23: design note and review"
+    },
+    {
+      "pr": 1488,
+      "note": "owner decisions"
     }
   ]
 }

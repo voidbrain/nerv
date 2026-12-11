@@ -13,7 +13,8 @@
     "relates distinct F-181-T12: this is the second pass on its output after the owner reviewed it; F-181-T12 stays the first pass",
     "Owner answers 2026-12-11 (second message): (8) the stack button also has a global version that stacks every queue at once; (9) reversed: dependency lines between queues stay (the owner's 'no' was a question), so F-181-T08's lines and 🧱 Bricks:F-033-T05 keep their scope; owner suggestion: narrower queue columns, so the river has room; (16) first-pass question 1 answered: owner steps (🧑) show in the pool alongside the agents' work; question 2 (the Run setting also replacing the Timeline's 'Queues in parallel') asked again in plain words",
     "Owner answer 2026-12-11 (third message, \"shared yes\"): the river's Run setting and the Timeline's \"Queues in parallel\" are one setting, so changing one changes the other; both first-pass questions are answered",
-    "Evidence 2026-12-11: docs/design/river-v2.md, \"Second pass\" answers points (1) to (16) with the owner answers; mock docs/design/river-v2/mock2.html with mock2-1440.png, mock2-390.png, the what-if variants mock2-whatif-inplace.png and mock2-whatif-split.png, and mock2-future-list.png; build steps F-181-T13 to F-181-T18 re-cut, F-181-T19 kept, F-181-T21 added; Bricks steps re-cut and added in bricks#244 (F-033-T07 to F-033-T12)"
+    "Evidence 2026-12-11: docs/design/river-v2.md, \"Second pass\" answers points (1) to (16) with the owner answers; mock docs/design/river-v2/mock2.html with mock2-1440.png, mock2-390.png, the what-if variants mock2-whatif-inplace.png and mock2-whatif-split.png, and mock2-future-list.png; build steps F-181-T13 to F-181-T18 re-cut, F-181-T19 kept, F-181-T21 added; Bricks steps re-cut and added in bricks#244 (F-033-T07 to F-033-T12)",
+    "2026-12-11, owner decision in chat: the future is drawn as a flow (the time axis, not the grouped list); the what-if is drawn both ways with a toggle: change labels in place across the whole page by default, and an A/B split view on the toggle"
   ],
   "dependsOn": [
     "F-181-T12"
@@ -51,6 +52,10 @@
     {
       "pr": 1486,
       "note": "river v2 second pass"
+    },
+    {
+      "pr": 1488,
+      "note": "owner decisions"
     }
   ],
   "areas": [
