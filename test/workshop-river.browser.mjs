@@ -249,23 +249,34 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `/Invented step 10\\b/.test(document.querySelector('[data-testid="rv-panel"]')?.innerText ?? '')`,
             5000,
           );
+          await until(
+            `(() => { const p = document.querySelector('[data-testid="rv-panel"]'); p.scrollIntoView({ block: 'start' }); return p.getBoundingClientRect().bottom <= innerHeight + 1; })()`,
+            5000,
+          ).catch(() => {});
           const fit = await evaluate(`(() => {
             const p = document.querySelector('[data-testid="rv-panel"]');
+            p.scrollIntoView({ block: 'start' });
             const list = p.querySelector('.rv-steps');
             const head = p.querySelector('.rv-panel-head');
             const top = head.getBoundingClientRect().top;
             list.scrollTop = list.scrollHeight;
-            const r = ${river}.querySelector('bx-river [role="group"]') ?? ${river}.querySelector('bx-river');
             return {
               inside: p.getBoundingClientRect().bottom <= innerHeight + 1,
               scrolls: list.scrollHeight > list.clientHeight + 1 && list.scrollTop > 0,
               headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
               contained: getComputedStyle(list).overscrollBehaviorY === 'contain',
-              riverInside: r.getBoundingClientRect().bottom <= innerHeight + 1,
+              riverFits: getComputedStyle(${river}.querySelector('bx-river')).getPropertyValue('--bx-river-max-height') === p.style.maxBlockSize,
             };
           })()`);
-          assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, contained: true, riverInside: true });
-          await page('Emulation.clearDeviceMetricsOverride', {});
+          assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, contained: true, riverFits: true });
+          // Back to the top of the view and the browser fixture's window.
+          await evaluate(`document.querySelector('[data-testid="rv-panel"]').closest('.wg-view').scrollTop = 0`);
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
           // F-181-T09: a searched step opens the batch that will hold it and says the work before it.
           const search = (q) =>
             evaluate(

@@ -1,4 +1,14 @@
-import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { BxRiver, workGraphAreaStyle, type RiverBatch, type RiverDay } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
@@ -60,6 +70,7 @@ const DAYS = 7;
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
         class="rv-river"
+        [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
         [queues]="queueNames()"
         [batches]="batches()"
         [nowLabel]="nowLabel()"
@@ -69,7 +80,7 @@ const DAYS = 7;
         [(selected)]="selected"
       />
       @if (picked(); as b) {
-        <aside class="rv-panel" data-testid="rv-panel" [attr.aria-label]="label(b)">
+        <aside class="rv-panel" data-testid="rv-panel" [attr.aria-label]="label(b)" [style.max-block-size.px]="room()">
           <p class="rv-panel-head">
             <strong>{{ label(b) }}</strong>
             <button type="button" class="rv-close" [attr.aria-label]="t().rvClose" (click)="selected.set(null)">
@@ -199,8 +210,15 @@ const DAYS = 7;
         font-size: 16px;
       }
     }
+    /* F-181-T11: the panel stays in view beside the river, no taller than the area that scrolls it (panelMax), and its
+       steps scroll inside it, the head and meta still; the list's end never scrolls the page. */
     .rv-panel {
       align-self: start;
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
       padding: 0.75rem;
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -228,10 +246,14 @@ const DAYS = 7;
     }
     .rv-steps {
       display: grid;
+      align-content: start;
       gap: 0.25rem;
+      min-block-size: 0;
       margin: 0;
       padding: 0;
       list-style: none;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .rv-step {
       display: grid;
@@ -286,7 +308,23 @@ export class RiverView {
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
 
+  /**
+   * F-181-T11: the height of the area that scrolls the river (the Workshop view, else the window): the river's own scroll
+   * area and the open batch's panel are at most that tall, so each fills the room below the header and scrolls inside.
+   */
+  protected readonly room = signal<number | null>(null);
+  private readonly destroyRef = inject(DestroyRef);
+
   constructor() {
+    afterNextRender(() => {
+      let box = this.host.nativeElement.parentElement;
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      const fit = () => this.room.set(Math.max(160, (box?.clientHeight ?? window.innerHeight) - 16));
+      const sizes = new ResizeObserver(fit);
+      sizes.observe(box ?? document.documentElement);
+      fit();
+      this.destroyRef.onDestroy(() => sizes.disconnect());
+    });
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
