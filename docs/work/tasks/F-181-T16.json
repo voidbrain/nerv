@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-181-T16",
+  "parent": "F-181",
+  "title": "River v2: step icons on batch cards, owner markers, dashed queued batches, the estimated start on every card",
+  "goal": "River v2: step icons on batch cards, owner markers, dashed queued batches, the estimated start on every card",
+  "status": "planned",
+  "acceptance": [
+    "Planned by F-181-T12 (docs/design/river-v2.md, build step 4), for the owner to choose: each batch card shows one icon per step (done, running, to do), 🧑 on owner steps and a smaller waits-on-you mark on an agent step that waits on one (owner 2026-12-10); queued batches dashed under the running one; every queue, batch and step card says its estimated start",
+    "Adopts the Bricks release with bricks:F-033-T09; Italian and English; axe; tests committed failing first"
+  ],
+  "dependsOn": [
+    "bricks:F-033-T09"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1479,
+      "note": "batch 14"
+    }
+  ]
+}

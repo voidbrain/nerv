@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-181-T14",
+  "parent": "F-181",
+  "title": "River v2: the bottom pool of unassigned work under estimate labels; date lines leave the river",
+  "goal": "River v2: the bottom pool of unassigned work under estimate labels; date lines leave the river",
+  "status": "planned",
+  "acceptance": [
+    "Planned by F-181-T12 (docs/design/river-v2.md, build step 2), for the owner to choose: under the queues, the work in no batch in Workshop order, grouped by estimate labels (~22:00 today, tomorrow ~01:00, 12 Dec, next week, later), less precise further down (steps, then counts); folded Blocked and Parked groups close it (replaces the blocker bands, B-293); lines to a step in no batch end at its chip (replaces F-181-T08's outside column)",
+    "The future zone's date lines go (no dead code); adopts the Bricks release with bricks:F-033-T08",
+    "Italian and English; axe; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "bricks:F-033-T08",
+    "F-181-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1479,
+      "note": "batch 14"
+    }
+  ]
+}
