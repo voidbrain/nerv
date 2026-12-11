@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-322-T01",
+  "parent": "B-322",
+  "title": "Rebuild the interleaved archive region and guard it with a test",
+  "goal": "Rebuild the interleaved archive region and guard it with a test",
+  "status": "planned",
+  "acceptance": [
+    "test/archive-blocks.test.ts committed failing first; the region rebuilt as the two commits' own additions in landing order (every line kept, 161 shared lines restored); the Coordinator's reader reads 319 records; the cause goes to the Harness (merge=union on archives)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "local-core"
+  ]
+}
