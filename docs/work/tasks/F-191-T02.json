@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-09 (\"manually (buttons?) commit and merge when green? swipe\"): on each open PR NERV shows Land (merge when every check passed, through the one lander), Add to train (🦺 Harness:F-136), Update from main and Rerun failed check; a swipe on the phone lands it; a conflicting PR shows Send to an agent, never an automatic resolution; each action goes through the approval cards; browser test en and it",
-    "Owner 2026-12-09 (\"automatic handling with train is going to be default, correct?\"): yes. NERV runs the lander itself, in trains (🦺 Harness:F-136), whenever green PRs wait; F-191-T01 tells the owner when it cannot; these buttons are for exceptions"
+    "Owner 2026-12-09 (\"automatic handling with train is going to be default, correct?\"): yes. NERV runs the lander itself, in trains (🦺 Harness:F-136), whenever green PRs wait; F-191-T01 tells the owner when it cannot; these buttons are for exceptions",
+    "2026-12-11 (Queue A batch 17): skipped for a design review: Land, Add to train, Update from main and Rerun failed check make GitHub writes from the dashboard (merge, push, rerun) through the approval cards; that is security behaviour (what NERV may do to a repository and with whose token), and the lander runs outside NERV today; a design first"
   ],
   "dependsOn": [],
   "resources": [
