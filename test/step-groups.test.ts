@@ -43,6 +43,8 @@ test('F-181-T10: a batch keeps its queue, round, start, counts and steps as the 
         verify: false,
         done: false,
         waiting: false,
+        owner: false,
+        waitsOnOwner: false,
       },
     ],
     done: 0,

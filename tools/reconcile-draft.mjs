@@ -43,7 +43,7 @@ if (stamp.workItems?.enabled && stamp.workItems.views === 'live') {
 }
 // F-096-T04: with workItems.views "built" the header comes from a fresh build, in memory (this tool never writes).
 const ledger =
-  stamp.workItems?.enabled && stamp.workItems.views === 'built'
+  stamp.workItems?.enabled && (stamp.workItems.views ?? 'built') === 'built' // F-140-T01: unset means built
     ? (await import('./work-items.mjs')).builtLedger(root)
     : read('docs/BACKLOG.md');
 const header = ledger.split('\n').find((l) => l.startsWith('Current work ledger'));
@@ -60,13 +60,22 @@ const own = git('remote', 'get-url', 'origin')
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // What lines name a PR: this repository's PR URL, or a bare "#N" (not "other/repo#N", never a longer number), with the
 // record ID that owns the line. Without a known origin any /pull/N counts.
+// B-144: a step file names its PRs in its "prs" field ({ "pr": N }), not as #N.
+const stepPRs = (text) => {
+  try {
+    const prs = JSON.parse(text).prs;
+    return Array.isArray(prs) ? prs.map((p) => p?.pr) : [];
+  } catch {
+    return [];
+  }
+};
 function namers(sources, number) {
   const url = /^[\w.-]+\/[\w.-]+$/.test(own ?? '') ? `github\\.com/${escape(own)}/pull/${number}` : `/pull/${number}`;
   const pattern = new RegExp(`(?:${url}|(?<![\\w/.-])#${number})(?!\\d)`);
   const ids = new Set();
   for (const { text, id } of sources) {
     if (id) {
-      if (pattern.test(text)) ids.add(id);
+      if (pattern.test(text) || stepPRs(text).includes(Number(number))) ids.add(id);
       continue;
     }
     let current = null;

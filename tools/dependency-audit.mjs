@@ -19,7 +19,10 @@ if (setting === 'off') {
   process.exit(0);
 }
 const fail = setting === 'enforce' ? 1 : 0;
-const r = spawnSync('npm', ['audit', '--omit=dev', '--audit-level=high', '--json'], { encoding: 'utf8' });
+const r = spawnSync('npm', ['audit', '--omit=dev', '--audit-level=high', '--json'], {
+  encoding: 'utf8',
+  maxBuffer: 64 * 1024 * 1024,
+});
 let report;
 try {
   report = JSON.parse(r.stdout);
