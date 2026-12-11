@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-198-T07",
   "parent": "F-198",
-  "title": "Summary areas table: each macro-area row folds its areas, with Expand all and Collapse all",
+  "title": "Summary areas table: macro-area rows fold, with Expand all and Collapse all, and a Reorder button to the Workshop's Areas panel",
   "goal": "Summary areas table: each macro-area row folds its areas, with Expand all and Collapse all",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-11 with a screenshot of the Summary's Areas section: \"All its areas open close?\". Each macro-area row has a chevron button (aria-expanded) that shows or hides its areas; Expand all and Collapse all above the table (the Graph's words wgExpandAll and wgCollapseAll); all open by default, the folds kept per macro-area across reloads like the section folds; the sort keeps each area under its macro-area (F-198-T05); a browser test committed failing first; Italian and English; axe. Assumption, cheap to undo: open by default, so nothing hides until the owner folds it"
+    "Owner 2026-12-11 with a screenshot of the Summary's Areas section: \"All its areas open close?\". Each macro-area row has a chevron button (aria-expanded) that shows or hides its areas; Expand all and Collapse all above the table (the Graph's words wgExpandAll and wgCollapseAll); all open by default, the folds kept per macro-area across reloads like the section folds; the sort keeps each area under its macro-area (F-198-T05); a browser test committed failing first; Italian and English; axe. Assumption, cheap to undo: open by default, so nothing hides until the owner folds it",
+    "Owner 2026-12-11 (\"view plus Reorder button\", asked \"drag and drop for ordering areas / macros here too? or just visualization?\"): the table stays a view, with no dragging; a Reorder button beside Expand all opens the Workshop's Areas panel (drag to reorder, F-164-T26, through the usual reorder approval) with the area order in view; the browser test also checks the button opens that panel; no 🧱 Bricks table drag (the held F-044-T03 was not recorded)"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 1.75
   },
   "category": "code",
   "prs": [
