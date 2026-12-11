@@ -11,7 +11,8 @@
     "Italian and English; axe; one browser test opens it from the river and from the calendar"
   ],
   "dependsOn": [
-    "F-181-T07"
+    "F-181-T07",
+    "bricks:F-045-T01"
   ],
   "resources": [
     "AGENTS.md"
@@ -44,6 +45,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1479,
+      "note": "batch 14"
     }
   ],
   "areas": [

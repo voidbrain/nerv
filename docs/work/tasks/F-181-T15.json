@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-181-T15",
+  "parent": "F-181",
+  "title": "River v2: pick steps from the pool into a night or a session slot",
+  "goal": "River v2: pick steps from the pool into a night or a session slot",
+  "status": "planned",
+  "acceptance": [
+    "Planned by F-181-T12 (docs/design/river-v2.md, build step 3), for the owner to choose: a planned slot card offers Pick steps; the pool's chips then offer Add to <slot> (a click, not a drag); the slot's steps are the ones F-170-T10 stores for a night or a session, so the calendar and the river show the same",
+    "Italian and English; axe; a browser test across the river and the calendar, committed failing first"
+  ],
+  "dependsOn": [
+    "F-181-T13",
+    "F-181-T14",
+    "F-170-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1479,
+      "note": "batch 14"
+    }
+  ]
+}

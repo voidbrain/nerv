@@ -74,6 +74,8 @@ for (const [language, words] of /** @type {const} */ ([
             remainingHours: 0.25,
             dependsOn: ['alpha:F-001-T02'],
           }),
+          // F-166-T33: a finished area, shown only with Show done.
+          node(4, 'web', 4, { status: 'done', state: 'done', remainingHours: 0, macroArea: 'ui-bricks' }),
         ],
         edges: [{ from: 'alpha:F-001-T02', to: 'alpha:F-001-T03', kind: 'dependency' }],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
@@ -96,7 +98,7 @@ for (const [language, words] of /** @type {const} */ ([
         liveIndexAreas: () => ({
           state: 'ready',
           problems: [],
-          areas: [area(1, 'core', 1, 1, 2), area(2, 'docs', 2, 2, 2.25, 1)],
+          areas: [area(1, 'core', 1, 1, 2), area(2, 'docs', 2, 2, 2.25, 1), area(3, 'web', 2, 0, 0)],
         }),
       });
       const token = 'a'.repeat(32);
@@ -152,6 +154,21 @@ for (const [language, words] of /** @type {const} */ ([
             { violations: [], undecided: [] },
             'axe',
           );
+
+          // F-166-T33: Show done is the Workshop's one saved setting (off by default): it shows the finished area here.
+          const shown = `fetch('/api/live-index/views', { headers: { authorization: 'Bearer ${token}' } }).then((r) => r.json()).then((v) => v.showDone)`;
+          const showDone = `document.querySelector('[data-testid="sm-show-done"] [role="switch"]')`;
+          assert.equal(await evaluate(`${showDone}.getAttribute('aria-checked')`), 'false');
+          await evaluate(`${showDone}.click()`);
+          await until(`${rows}.length === 5`, 5000);
+          assert.match(
+            await evaluate(`${rows}.map((r) => r.innerText.replace(/\\s+/g, ' ')).join('|')`),
+            /Invented web.*2 \/ 2.*100%/,
+          );
+          await until(shown, 5000);
+          await evaluate(`${showDone}.click()`);
+          await until(`${rows}.length === 4`, 5000);
+          await until(`${shown}.then((v) => v === false)`, 5000);
 
           // A row opens its area in the Workshop.
           await evaluate(`${rows}[3].querySelector('button').click()`);

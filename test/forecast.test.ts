@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   areaForecast,
+  areasToShow,
   macroAreaForecast,
   ASSUMED_HOURS_PER_DAY,
   forecast,
@@ -15,6 +16,7 @@ import {
   ownerSessions,
   SESSION_HOUR,
   startTimes,
+  type AreaForecast,
 } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -445,5 +447,36 @@ test('B-269: a kept session whose day passed with its step open is missed, and t
       day: '2030-01-09',
       kept: true,
     },
+  );
+});
+
+test('F-166-T33: with Show done off an area whose steps are all done or implemented is left out', () => {
+  const a = (ref: string, done: number, implemented: number, total: number): AreaForecast => ({
+    ref,
+    repo: 'alpha',
+    title: ref,
+    done,
+    implemented,
+    total,
+    percent: total ? Math.round(((done + implemented) / total) * 100) : 100,
+    hoursLeft: 0,
+    end: null,
+    endHigh: null,
+    atLeast: false,
+    owner: false,
+  });
+  const areas = [
+    a('alpha:open', 1, 0, 2),
+    a('alpha:done', 2, 0, 2),
+    a('alpha:verify', 1, 1, 2),
+    a('alpha:empty', 0, 0, 0),
+  ];
+  assert.deepEqual(
+    areasToShow(areas, false).map((x) => x.ref),
+    ['alpha:open'],
+  );
+  assert.deepEqual(
+    areasToShow(areas, true).map((x) => x.ref),
+    ['alpha:open', 'alpha:done', 'alpha:verify', 'alpha:empty'],
   );
 });

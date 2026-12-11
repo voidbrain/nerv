@@ -2,15 +2,16 @@
   "version": 1,
   "id": "F-166-T33",
   "parent": "F-166",
-  "title": "One Show done setting for every view, and harness opt-ins as columns in Projects",
+  "title": "One Show done setting for the Workshop and the Summary areas",
   "goal": "One Show done setting for every view, and harness opt-ins as columns in Projects",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-10 in chat on the Summary tab: \"hide done to come? overall setting?\" and \"worth add optins/out too?\"",
     "Owner 2026-12-10 (\"wasn already planned for charts in page?\"): F-166-T29's Open or All toggle for the charts is the same choice; this step makes it the one setting, and T29 reads it instead of keeping its own",
     "Show done becomes one saved setting (Settings and a switch in each view that reads and writes the same value): Workshop, Summary areas, river, calendar; default off",
     "Projects gains a column per harness opt-in (built views, JSON records, axe per route, entities, audit enforced, coverage enforced, pinned CI actions, work order and estimates) as marks with the name and what it does on hover, read from each project's .harness.json through the live index; a missing one reads Not adopted, never blank (relates to F-166-T25 and F-166-T26)",
-    "Browser tests committed failing first; en and it"
+    "Browser tests committed failing first; en and it",
+    "2026-12-11 (Queue A batch 14): implemented for the Workshop and the Summary areas: one saved Show done (web/src/workshop-views.ts, shared store of the live-index/views setting; areasToShow in src/forecast.ts leaves finished areas out and the macro subtotals count only the shown areas); Settings, the river and the calendar split to F-166-T37 (owner question there), the harness opt-in columns to F-166-T38 (needs a 🚦 Coordinator project_health change first)"
   ],
   "dependsOn": [],
   "resources": [
@@ -48,6 +49,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1479,
+      "note": "batch 14"
     }
   ],
   "areas": [

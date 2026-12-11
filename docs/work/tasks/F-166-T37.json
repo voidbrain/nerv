@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-166-T37",
+  "parent": "F-166",
+  "title": "Show done in Settings, the river and the calendar, from the one Workshop setting",
+  "goal": "Show done in Settings, the river and the calendar, from the one Workshop setting",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-166-T33 on 2026-12-11 (Queue A batch 14): the Workshop and the Summary areas now share one saved Show done (web/src/workshop-views.ts, the live-index/views setting); Settings, the river and the calendar get a switch that reads and writes the same value",
+    "Owner question (asked 2026-12-11): what should Show done off hide in the river (finished batches in the past zone, or done steps inside running batches) and in the calendar (past sessions and nights, or done steps inside them)? Until answered: the river and the calendar wait; Settings can be built",
+    "Italian and English; axe; browser tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1479,
+      "note": "batch 14"
+    }
+  ]
+}
