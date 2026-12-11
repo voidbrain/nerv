@@ -190,12 +190,16 @@ export function projectChartTones(repos: readonly { id: string }[]): Map<string,
 export function areaTokens(
   nodes: readonly { areas: readonly string[]; areaRank: number | null }[],
 ): Map<string, string> {
+  return new Map(areaOrder(nodes).map((a, i) => [a, AREA_TOKENS[i % AREA_TOKENS.length]!]));
+}
+
+/** B-213: the area IDs by their first place in the solution area order, unplaced ones last by ID. */
+export function areaOrder(nodes: readonly { areas: readonly string[]; areaRank: number | null }[]): string[] {
   const rank = new Map<string, number>();
   for (const n of nodes)
     n.areas.forEach((a, i) => {
       const r = i === 0 && n.areaRank !== null ? n.areaRank : Infinity;
       rank.set(a, Math.min(rank.get(a) ?? Infinity, r));
     });
-  const ids = [...rank.keys()].sort((a, b) => rank.get(a)! - rank.get(b)! || a.localeCompare(b));
-  return new Map(ids.map((a, i) => [a, AREA_TOKENS[i % AREA_TOKENS.length]!]));
+  return [...rank.keys()].sort((a, b) => rank.get(a)! - rank.get(b)! || a.localeCompare(b));
 }

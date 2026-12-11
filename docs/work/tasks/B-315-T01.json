@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-315-T01",
+  "parent": "B-315",
+  "title": "Measure the Graph with every card on a quiet machine, then draw only what is on screen (or the measured cause), keeping each card's place",
+  "goal": "Measure the Graph with every card on a quiet machine, then draw only what is on screen (or the measured cause), keeping each card's place",
+  "status": "planned",
+  "acceptance": [
+    "With every step shown, the Graph scrolls and hovers without visible stalls on a quiet machine (a measured budget in the PR), and cards keep their place while it loads",
+    "F-205 (Collapse all folds groups) may make the full view rarer, not faster: this step is about the full view itself"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1476,
+      "note": "recorded"
+    }
+  ]
+}

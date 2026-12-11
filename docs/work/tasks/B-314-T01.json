@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-314-T01",
+  "parent": "B-314",
+  "title": "Rename Now to Pinned (Fissati) everywhere; the Pinned row starts at its steps' real forecast start",
+  "goal": "Rename Now to Pinned (Fissati) everywhere; the Pinned row starts at its steps' real forecast start",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 in chat: \"now cant be in the future. now is now. doing now. otherwise is not now.\", then \"you dont put in a now bar / section a task that will start in 4 hours. that is faking\"; told that Now is the pin list (F-164-T25, a name from Claude's option B the owner okayed as a whole, never chosen by name), the owner chose: \"rename. pinned, priority bucket, choose something\": Claude chose Pinned",
+    "Every user-facing word that names the pin list or the action reads Pinned / Fissati, in every page and the task panel (details): web/src/i18n.ts wgNow (Pinned / Fissati), wgNowWhat, wgNowEmpty (Nothing pinned / Niente di fissato), wgArrangeWhat and the arrange help, wgArrangeLane, wgNowLine (— above: Pinned —), wgNowRemoveDone, wgPinNow (Pin / Fissa, not \"Pin to Now\" / \"Fissa in Ora\"), wgUnpin (Unpin / Togli dai fissati, not \"Togli da Ora\"), tlNow (the Timeline's row); the card menu (F-164-T99), the move buttons (F-164-T41), tooltips, aria labels and screen-reader lines; Misato's words when she names the list; docs/STYLE-GUIDE.md and the Workshop guide. Dated decisions and archives keep their words",
+    "A unit test fails while any English or Italian string that names the pin list still says Now, Adesso or Ora; the stored field `now` in docs/solution-positions.json and the node's `pinned` stay (data, not words)",
+    "Words that mean the current time stay (Running now, Starts now, Fastest order's Now column)",
+    "The Timeline's Pinned row starts at its first step's real forecast start; nothing is drawn earlier than it starts",
+    "Browser tests that assert the old words change deliberately, named in the PR; en and it; docs/STYLE-GUIDE.md and the Workshop guide use the new name"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1475,
+      "note": "recorded"
+    }
+  ]
+}
