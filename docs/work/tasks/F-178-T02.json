@@ -4,7 +4,7 @@
   "parent": "F-178",
   "title": "A check fails on a NERV component that copies a Bricks one",
   "goal": "The rule cannot be missed again",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
     "`npm run check:conventions` fails when a web/src component, or a role it hand-builds (tablist, switch, dialog, a disclosure's aria-expanded, a sortable list, a graph or chart drawing), has a Bricks counterpart, unless the F-178 record lists it as an interim with the Bricks step that replaces it; the message names the Bricks component",
