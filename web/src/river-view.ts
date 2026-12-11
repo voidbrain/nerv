@@ -22,13 +22,14 @@ import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, type RepoName } from '../../src/workshop-cards.ts';
 import { ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
-import { workingFull, workingShort } from './working-words.ts';
+import { GroupPanel } from './group-panel.ts';
 
 /**
  * F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04), drawn by 🧱 Bricks bx-river: one column per
@@ -42,7 +43,7 @@ import { workingFull, workingShort } from './working-words.ts';
  */
 @Component({
   selector: 'nerv-river',
-  imports: [BxRiver],
+  imports: [BxRiver, GroupPanel],
   template: `
     <div class="rv-wrap" data-testid="wg-river">
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
@@ -74,49 +75,18 @@ import { workingFull, workingShort } from './working-words.ts';
         [labels]="labels()"
         [(selected)]="selected"
       />
-      @if (picked(); as b) {
-        <aside class="rv-panel" data-testid="rv-panel" [attr.aria-label]="label(b)" [style.max-block-size.px]="room()">
-          <p class="rv-panel-head">
-            <strong>{{ label(b) }}</strong>
-            <button type="button" class="rv-close" [attr.aria-label]="t().rvClose" (click)="selected.set(null)">
-              ×
-            </button>
-          </p>
-          <p class="rv-panel-meta">{{ meta(b) }}</p>
-          <ul class="rv-steps">
-            @for (s of b.steps; track s.id) {
-              @let w = working().get(s.id);
-              @let active = s.id === activeStep().get(b.id);
-              <li>
-                <button
-                  type="button"
-                  class="rv-step"
-                  data-testid="rv-step"
-                  [class.rv-step-active]="active"
-                  [attr.aria-current]="active ? 'step' : null"
-                  [attr.title]="w ? workingFull(w) : null"
-                  (click)="stepOpen.emit(s.id)"
-                >
-                  <span class="rv-step-id">{{ refLabel(repos(), s.id) }}</span>
-                  <span class="rv-step-title">{{ s.title }}</span>
-                  <span class="rv-step-meta"
-                    >{{ s.done ? t().rvStepDone : s.hours === null ? '—' : s.hours + ' h'
-                    }}{{ s.next && !active ? ' · ' + t().rvNext : '' }}{{ s.verify ? ' · ' + t().rvVerify : ''
-                    }}{{ s.waiting ? ' · ' + t().rvWaiting : '' }}</span
-                  >
-                  @if (active || w) {
-                    <span class="rv-step-working">
-                      @if (active) {
-                        <span aria-hidden="true">▶</span> {{ t().rvActive }}
-                      }
-                      {{ active && w ? '·' : '' }} {{ w ? workingShort(w) : '' }}
-                    </span>
-                  }
-                </button>
-              </li>
-            }
-          </ul>
-        </aside>
+      @if (picked(); as g) {
+        <nerv-group-panel
+          class="rv-panel"
+          data-testid="rv-panel"
+          [style.max-block-size.px]="room()"
+          [group]="g"
+          [repos]="repos()"
+          [working]="working()"
+          [active]="activeStep().get(g.id) ?? null"
+          (stepOpen)="stepOpen.emit($event)"
+          (closed)="selected.set(null)"
+        />
       }
     </div>
   `,
@@ -205,82 +175,11 @@ import { workingFull, workingShort } from './working-words.ts';
         font-size: 16px;
       }
     }
-    /* The panel stays in view beside the river, no taller than the area that scrolls it (panelMax), and its
-       steps scroll inside it, the head and meta still; the list's end never scrolls the page. */
+    /* F-181-T10: the group panel stays in view beside the river, no taller than the area that scrolls it (room). */
     .rv-panel {
       align-self: start;
       position: sticky;
       top: 0;
-      display: flex;
-      flex-direction: column;
-      box-sizing: border-box;
-      padding: 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--panel);
-    }
-    .rv-panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0;
-    }
-    .rv-panel-meta {
-      margin: 0.25rem 0 0.5rem;
-      color: var(--muted);
-    }
-    .rv-close {
-      min-inline-size: 32px;
-      min-block-size: 32px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--panel2);
-      color: var(--text);
-      cursor: pointer;
-    }
-    .rv-steps {
-      display: grid;
-      align-content: start;
-      gap: 0.25rem;
-      min-block-size: 0;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-    .rv-step {
-      display: grid;
-      inline-size: 100%;
-      gap: 0.125rem;
-      padding: 0.375rem 0.5rem;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--panel2);
-      color: var(--text);
-      font: inherit;
-      text-align: start;
-      cursor: pointer;
-    }
-    .rv-step:hover,
-    .rv-step:focus-visible,
-    .rv-close:hover,
-    .rv-close:focus-visible {
-      border-color: var(--accent);
-    }
-    .rv-step-id {
-      font-weight: 600;
-    }
-    .rv-step-meta {
-      color: var(--muted);
-    }
-    .rv-step-active {
-      border-color: var(--accent);
-      box-shadow: inset 3px 0 0 var(--accent);
-    }
-    .rv-step-working {
-      color: var(--accent);
     }
   `,
 })
@@ -367,12 +266,6 @@ export class RiverView {
         }),
     );
   });
-  protected workingShort(w: WorkingMarker): string {
-    return workingShort(w, this.t(), this.lang.lang());
-  }
-  protected workingFull(w: WorkingMarker): string {
-    return workingFull(w, this.t(), this.lang.lang());
-  }
   private readonly areas = computed(() => areaOrder(this.nodes()));
 
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
@@ -445,19 +338,11 @@ export class RiverView {
     const v = Number((e.target as HTMLSelectElement).value);
     if (Number.isFinite(v) && v > 0) this.store.keep({ ...this.store.saved(), queues: v });
   }
-  protected readonly picked = computed(() => this.plan().find((b) => b.id === this.selected()) ?? null);
-  protected meta(b: RiverPlanBatch): string {
-    const t = this.t();
-    const parts = [
-      this.queueNames()[b.queue - 1]!,
-      t.rvSteps.replace('{n}', String(b.steps.length)),
-      t.rvDoneOf.replace('{n}', String(b.done)).replace('{total}', String(b.steps.length)),
-      `${b.hoursLeft} ${t.rvHoursLeft}`,
-    ];
-    if (b.start !== null) parts.push(`${t.rvFrom} ${this.when(b.start)}`);
-    return parts.join(' · ');
-  }
-
+  /** F-181-T10: the picked batch as a group for the one group panel. */
+  protected readonly picked = computed(() => {
+    const b = this.plan().find((x) => x.id === this.selected());
+    return b ? batchGroup(b) : null;
+  });
   protected readonly nowLabel = computed(
     () => `${this.t().rvNow} ${formatDate(new Date(this.now).toISOString(), this.language()).time}`,
   );

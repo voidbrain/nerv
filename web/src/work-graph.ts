@@ -606,6 +606,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           [allNodes]="graph().nodes"
           [goal]="graph().goal"
           [repos]="graph().repos"
+          [jobs]="jobs()"
           (stepOpen)="openKeepingFocus($event)"
         />
       } @else if (mode() === 'river') {

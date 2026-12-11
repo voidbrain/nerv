@@ -4,12 +4,13 @@
   "parent": "F-181",
   "title": "One group panel for a batch, a session and a night: the river and the calendar open the same panel",
   "goal": "One group panel for a batch, a session and a night: the river and the calendar open the same panel",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"are calendar panels and river's panels different?\": they were (the river's own rv-panel; the calendar's session card planned in F-170-T16). One panel shows any group of steps (a batch, an owner session, a night run): its kind, queue or session, start and length, then one row per step with the project icon and name, ID, title, hours and what runs on it (F-181-T07), Park and Move (F-185-T02); a row opens the Workshop's task panel; Pause, Stop and Resume where the group is a queue (F-164-T93)",
     "Drawn by a 🧱 Bricks component (Bricks first; a Bricks step first if none fits); the river and the calendar both use it, and F-170-T16 builds on it instead of a second design",
     "Italian and English; axe; one browser test opens it from the river and from the calendar",
-    "2026-12-11 (Queue A batch 24), skipped: bx-calendar emits nothing for a click on a session or a night (only itemSelect for item cards and slotSelect for a free slot), so the calendar cannot open the group panel; recorded as 🧱 bricks:F-033-T13 (sessionSelect, nightSelect), added to dependsOn. bx-group-panel (Bricks 0.22.0) fits the river side; build both together once F-033-T13 is released."
+    "2026-12-11 (Queue A batch 24), skipped: bx-calendar emits nothing for a click on a session or a night (only itemSelect for item cards and slotSelect for a free slot), so the calendar cannot open the group panel; recorded as 🧱 bricks:F-033-T13 (sessionSelect, nightSelect), added to dependsOn. bx-group-panel (Bricks 0.22.0) fits the river side; build both together once F-033-T13 is released.",
+    "2026-12-11 (Queue A batch 31), implemented on Bricks 0.23.0: src/step-groups.ts makes a batch, an owner session and a night run one group (unit tested); web/src/group-panel.ts draws it with 🧱 Bricks bx-group-panel (kind, heading, meta, one bx-step-card row per step with the project's icon, ID, title, hours and what runs on it; a row opens the task panel); the river's own rv-panel is gone, and the Timeline's calendar opens the panel through sessionSelect and nightSelect. Browser test (en, it, axe) opens it from the river and from the calendar. Not in the panel yet: Park and Move wait on F-185-T02 (NERV#1503, not merged), Pause, Stop and Resume on F-164-T93 (planned). Only a real project icon is drawn as a row's mark: a name drawn as the mark runs into the ID in the row's read text (axe label-content-name-mismatch), recorded as 🧱 Bricks:B-033."
   ],
   "dependsOn": [
     "F-181-T07",
