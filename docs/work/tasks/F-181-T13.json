@@ -4,13 +4,14 @@
   "parent": "F-181",
   "title": "River v2: the right column's calendar (Week and Month, Nights and Me toggles), the clicked day's slots and Planned; night bands and owner marks leave the river",
   "goal": "River v2: the right column's calendar (Week and Month, Nights and Me toggles), the clicked day's slots and Planned; night bands and owner marks leave the river",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: the right column under the Run block holds one bx-calendar with Week and Month (the same cell size), two toggles Nights and Me, both on by default, so a night and a session show side by side in a day cell (owner 2026-12-11, toggles instead of tabs); a click on a day shows that day's slots under the calendar (no dialog); a Planned zone lists the planned slots with their steps; every slot says kept or planned in words; a slot click opens the F-181-T10 group panel, Back returns",
     "The river's night bands and owner session marks go (no dead code); on a phone a Plan button in the toolbar opens the column full screen",
     "Adopts the Bricks release with bricks:F-033-T10; Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); browser tests committed failing first",
     "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
-    "2026-12-11, owner decision in chat: \"ok\": one calendar component with two looks: the river side panel uses the day-cell planner look (🧱 Bricks:F-033-T10); the Timeline's Calendar tab keeps the hour grid by default (sessions at their times, F-170-T30) with a switch to the day-cell look, so planning by drag works there too; the Gantt is unchanged"
+    "2026-12-11, owner decision in chat: \"ok\": one calendar component with two looks: the river side panel uses the day-cell planner look (🧱 Bricks:F-033-T10); the Timeline's Calendar tab keeps the hour grid by default (sessions at their times, F-170-T30) with a switch to the day-cell look, so planning by drag works there too; the Gantt is unchanged",
+    "2026-12-11 (Queue A batch 31), implemented on Bricks 0.23.0: web/src/plan-column.ts is the river's right column with no batch open: bx-calendar in its planner look (Week and Month), Nights and Me toggles (both on), the picked day's slots under it and Planned, each slot kept or planned in words on one line (ellipsis, full text as the title); a slot opens the F-181-T10 group panel there, its close button reads Back. Under 900 px a Plan button in the river's toolbar opens the column full screen. The Timeline's calendar keeps its hour grid with a Day cells switch to the planner look. The river's night bands and owner marks went with the Bricks 0.23.0 bump (same PR). Browser test committed failing first (en, it, axe on the plan, phone). Not built: the Run block above the calendar (F-181-T17) and drag planning into the calendar's slots (stepDrop; F-181-T15). Owner check: the column's look against mock2-1440.png and mock2-390.png."
   ],
   "dependsOn": [
     "F-181-T10",

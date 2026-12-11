@@ -33,8 +33,8 @@ export type StepGroup =
       hoursLeft: number;
       steps: GroupStep[];
     }
-  | { kind: 'session'; id: string; start: number; minutes: number; kept: boolean; steps: GroupStep[] }
-  | { kind: 'night'; id: string; start: number; hours: number; steps: GroupStep[] };
+  | { kind: 'session'; id: string; day: string; start: number; minutes: number; kept: boolean; steps: GroupStep[] }
+  | { kind: 'night'; id: string; day: string; start: number; hours: number; steps: GroupStep[] };
 
 export function batchGroup(b: RiverPlanBatch): StepGroup {
   return {
@@ -79,6 +79,7 @@ export function sessionGroup(s: ForecastSession, nodes: readonly WorkGraphNode[]
   return {
     kind: 'session',
     id: 'session-' + s.day + (s.time ? 'T' + s.time : ''),
+    day: s.day,
     start: atTime(s.day, h!, m!),
     minutes: s.minutes,
     kept: s.confirmed,
@@ -91,6 +92,7 @@ export function nightGroup(n: ForecastNight, nodes: readonly WorkGraphNode[]): S
   return {
     kind: 'night',
     id: 'night-' + n.day,
+    day: n.day,
     start: atTime(n.day, NIGHT_HOUR),
     hours: n.hours,
     steps: stepsOf(n.items, nodes),

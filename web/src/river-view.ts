@@ -3,11 +3,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { BxRiver, workGraphAreaStyle, type RiverBatch } from '@voidbrain/bricks/components';
 import {
@@ -30,6 +32,7 @@ import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
+import { PlanColumn } from './plan-column.ts';
 
 /**
  * F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04), drawn by 🧱 Bricks bx-river: one column per
@@ -43,7 +46,7 @@ import { GroupPanel } from './group-panel.ts';
  */
 @Component({
   selector: 'nerv-river',
-  imports: [BxRiver, GroupPanel],
+  imports: [BxRiver, GroupPanel, PlanColumn],
   template: `
     <div class="rv-wrap" data-testid="wg-river">
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
@@ -63,6 +66,11 @@ import { GroupPanel } from './group-panel.ts';
           /></label>
           <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
         </form>
+        @if (!wide()) {
+          <button type="button" class="rv-btn" data-testid="rv-plan-open" (click)="planOpen.set(true)">
+            {{ t().rpPlan }}
+          </button>
+        }
       </div>
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
@@ -75,7 +83,38 @@ import { GroupPanel } from './group-panel.ts';
         [labels]="labels()"
         [(selected)]="selected"
       />
-      @if (picked(); as g) {
+      @if (planOpen() || (wide() && !picked())) {
+        <div
+          class="rv-plan"
+          [class.rv-plan-full]="planOpen()"
+          data-testid="rv-plan"
+          [attr.role]="planOpen() ? 'dialog' : null"
+          [attr.aria-modal]="planOpen() ? 'true' : null"
+          [attr.aria-label]="t().rpPlan"
+          [style.max-block-size.px]="planOpen() ? null : room()"
+        >
+          @if (planOpen()) {
+            <button
+              #planClose
+              type="button"
+              class="rv-btn rv-plan-close"
+              data-testid="rv-plan-close"
+              (click)="planOpen.set(false)"
+            >
+              {{ t().rpClosePlan }}
+            </button>
+          }
+          <nerv-plan-column
+            [forecast]="forecast()"
+            [nodes]="nodes()"
+            [repos]="repos()"
+            [working]="working()"
+            [today]="today"
+            [model]="settings().night?.model ?? ''"
+            (stepOpen)="stepOpen.emit($event)"
+          />
+        </div>
+      } @else if (picked(); as g) {
         <nerv-group-panel
           class="rv-panel"
           data-testid="rv-panel"
@@ -113,9 +152,31 @@ import { GroupPanel } from './group-panel.ts';
       --bx-danger: var(--danger);
     }
     @media (min-width: 900px) {
-      .rv-wrap:has(.rv-panel) {
+      .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
       }
+    }
+    .rv-plan {
+      align-self: start;
+      position: sticky;
+      top: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      min-inline-size: 0;
+    }
+    .rv-plan-full {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      align-content: start;
+      gap: 0.75rem;
+      box-sizing: border-box;
+      padding: 1rem;
+      background: var(--bg);
+    }
+    .rv-plan-close {
+      justify-self: end;
     }
     .rv-river {
       min-inline-size: 0;
@@ -208,6 +269,12 @@ export class RiverView {
    */
   protected readonly room = signal<number | null>(null);
   private readonly destroyRef = inject(DestroyRef);
+  /** F-181-T13: a window wide enough for the plan column beside the river; narrower, a Plan button opens it. */
+  protected readonly wide = signal(false);
+  /** F-181-T13: the plan column open full screen (a phone's Plan button). */
+  protected readonly planOpen = signal(false);
+  private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
+  protected readonly today = isoDay(this.now);
 
   constructor() {
     afterNextRender(() => {
@@ -217,8 +284,17 @@ export class RiverView {
       const sizes = new ResizeObserver(fit);
       sizes.observe(box ?? document.documentElement);
       fit();
-      this.destroyRef.onDestroy(() => sizes.disconnect());
+      const media = matchMedia('(min-width: 900px)');
+      const widen = () => this.wide.set(media.matches);
+      media.addEventListener('change', widen);
+      widen();
+      this.destroyRef.onDestroy(() => {
+        sizes.disconnect();
+        media.removeEventListener('change', widen);
+      });
     });
+    // The full-screen plan takes the focus when it opens.
+    effect(() => this.planClose()?.nativeElement.focus());
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
@@ -234,7 +310,7 @@ export class RiverView {
   protected readonly settings = computed(() =>
     forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
   );
-  private readonly forecast = computed(() =>
+  protected readonly forecast = computed(() =>
     forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now),
   );
   private readonly plan = computed(() =>

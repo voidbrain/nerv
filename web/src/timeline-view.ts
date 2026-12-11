@@ -144,10 +144,15 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
           >
         }
       </fieldset>
+      <label class="tl-planner"
+        ><input type="checkbox" data-testid="tl-planner" [checked]="planner()" (change)="planner.set(!planner())" />
+        {{ t().tlPlanner }}</label
+      >
       <bx-calendar
         [label]="t().tlCalendarLabel"
         [anchorDate]="today"
         [(view)]="calView"
+        [planner]="planner()"
         [sessions]="calSessions()"
         [nightSlots]="calNights()"
         [marks]="calMarks()"
@@ -475,6 +480,8 @@ export class TimelineView {
 
   protected readonly today = isoDay(Date.now());
   protected readonly calView = signal<CalendarView>('week');
+  /** F-181-T13: the calendar keeps its hour grid; this switches it to the day-cell look the river's plan uses. */
+  protected readonly planner = signal(false);
   private readonly shownForecast = computed(() => (this.changed() ? this.whatIf() : this.current()));
   private readonly titles = computed(() => new Map(this.nodes().map((n) => [n.id, n.title])));
   private readonly line = (id: string) => `${id} · ${this.titles().get(id) ?? ''}`;

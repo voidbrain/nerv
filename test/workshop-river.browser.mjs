@@ -343,7 +343,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             { violations: [], undecided: [] },
             'axe on the plan',
           );
-          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-day"] [data-testid="rv-slot"]').click()`);
+          await evaluate(
+            `[...${plan}.querySelectorAll('[data-testid="rv-plan-day"] [data-testid="rv-slot"]')].find((b) => b.innerText.includes(${JSON.stringify(words.nightWord)})).click()`,
+          );
           await until(`!!${plan}.querySelector('[data-testid="group-panel"]')`, 5000);
           assert.match(await evaluate(`${plan}.querySelector('[data-testid="group-panel"]').innerText`), words.night);
           const back = `${plan}.querySelector('[data-testid="group-panel"] .bx-gp-head bx-icon-button button')`;

@@ -70,6 +70,7 @@ test("F-181-T10: a session starts at its kept time, else the evening's, and list
   );
   assert.equal(s.kind, 'session');
   assert.equal(s.id, 'session-2026-12-12');
+  assert.equal(s.day, '2026-12-12');
   assert.equal(s.start, at('2026-12-12', 19));
   assert.deepEqual([s.minutes, s.kept], [45, false]);
   assert.deepEqual(
@@ -91,6 +92,7 @@ test('F-181-T10: a night starts at the night hour and keeps its hours', () => {
   const n = nightGroup({ day: '2026-12-12', items: ['alpha:S3'], hours: 2.5 }, [node('S3', { remainingHours: 1.5 })]);
   assert.equal(n.kind, 'night');
   assert.equal(n.id, 'night-2026-12-12');
+  assert.equal(n.day, '2026-12-12');
   assert.equal(n.start, at('2026-12-12', 23));
   assert.equal(n.hours, 2.5);
   assert.deepEqual(

@@ -24,7 +24,7 @@ import { workingShort } from './working-words.ts';
       [heading]="heading()"
       [meta]="meta()"
       [steps]="steps()"
-      [labels]="{ close: t().gpClose }"
+      [labels]="{ close: closeLabel() ?? t().gpClose }"
       (stepOpen)="open($event)"
       (closed)="closed.emit()"
     />
@@ -56,6 +56,14 @@ import { workingShort } from './working-words.ts';
     .gp-panel ::ng-deep .bx-gp-steps {
       overscroll-behavior: contain;
     }
+    /* A long meta (what runs on the step) shrinks with an ellipsis instead of squeezing the title to nothing and
+       running past the row on a phone (🧱 Bricks:B-034). */
+    .gp-panel ::ng-deep .bx-sc-meta-text {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   `,
 })
 export class GroupPanel {
@@ -65,6 +73,8 @@ export class GroupPanel {
   readonly working = input<ReadonlyMap<string, WorkingMarker>>(new Map());
   /** The step of a running batch an agent's job or claim runs (F-181-T07), else null. */
   readonly active = input<string | null>(null);
+  /** The close button's word when it goes back rather than closes (F-181-T13: Back to the plan). */
+  readonly closeLabel = input<string | null>(null);
   readonly stepOpen = output<string>();
   readonly closed = output<void>();
 
