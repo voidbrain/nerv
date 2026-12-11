@@ -37,6 +37,9 @@ const WORDS = {
     zoom: 'Zoom',
     day: 'Day',
     stack: 'Stack Queue 2',
+    icons: ['Alpha:F-001-T01: done', 'Alpha:F-001-T02: to do', 'Alpha:F-001-T03: running'],
+    stackAll: 'Stack all',
+    doneFold: '1 done',
     planned: 'Planned: 2 queues (set here, not read from running agents)',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
     claimed: /claimed · \d\d:\d\d/,
@@ -64,6 +67,9 @@ const WORDS = {
     zoom: 'Zoom',
     day: 'Giorno',
     stack: 'Impila Coda 2',
+    icons: ['Alpha:F-001-T01: fatto', 'Alpha:F-001-T02: da fare', 'Alpha:F-001-T03: in corso'],
+    stackAll: 'Impila tutte',
+    doneFold: '1 fatti',
     planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
     claimed: /preso · \d\d:\d\d/,
@@ -197,6 +203,46 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             [words.zoom, words.day],
           );
+
+          // F-181-T16 (river v2): each band lists one icon per step, named in words: done, running now, to do.
+          const icons = (b) =>
+            `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-steps bx-icon')].map((i) => i.getAttribute('aria-label') ?? i.querySelector('[aria-label]')?.getAttribute('aria-label'))`;
+          await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
+          assert.deepEqual((await evaluate(icons('q1-b1'))).slice(0, 3), words.icons);
+          assert.equal((await evaluate(icons('q1-b2'))).length, 3, 'the queued batch lists its steps too');
+          // Stack on a queue head shows its batches as full step cards, the done ones folded; kept on this device.
+          const stackOf = (i) => `${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[${i}]`;
+          const cards = (b) => `${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card').length`;
+          await evaluate(`${stackOf(0)}.click()`);
+          await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'true'`, 5000);
+          assert.equal(await evaluate(cards('q1-b1')), 9, 'the open steps as cards; the done one folded');
+          assert.ok(
+            (
+              await evaluate(
+                `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack bx-disclosure').textContent.trim()`,
+              )
+            ).startsWith(words.doneFold),
+            'the done step folded under one line',
+          );
+          assert.equal(await evaluate(cards('q2-b1')), 0, 'the other queue stays compact');
+          assert.equal(await evaluate(`localStorage.getItem('nerv.river.stacked')`), '[1]', 'kept on this device');
+          // Stack all, a switch in the river's toolbar, stacks every queue and unstacks them again.
+          const all = `document.querySelector('[data-testid="rv-stack-all"] [role="switch"]')`;
+          assert.equal(
+            await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').textContent.trim()`),
+            words.stackAll,
+          );
+          await evaluate(`${all}.click()`);
+          await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
+          assert.ok((await evaluate(cards('q2-b1'))) > 0, 'Stack all stacks every queue');
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, every queue stacked');
+          await evaluate(`${all}.click()`);
+          await until(
+            `${stackOf(0)}.getAttribute('aria-pressed') === 'false' && ${stackOf(1)}.getAttribute('aria-pressed') === 'false'`,
+            5000,
+          );
+          assert.equal(await evaluate(`localStorage.getItem('nerv.river.stacked')`), '[]');
 
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);

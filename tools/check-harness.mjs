@@ -232,7 +232,12 @@ for (const [path, source] of Object.entries(stamp.copied ?? {})) {
     continue;
   }
   copyDiffers = true;
-  if (here === null) warn(`${path} is missing: copy ${source} from template v${latest}.`);
+  // B-138: a source the latest release no longer has was removed by the template: the copy goes, it is not updated.
+  if (now === null)
+    warn(
+      `${path}: template v${latest} removed ${source}: delete it and drop it from "copied" in .harness.json (see the template's CHANGELOG). Remove or reword any link to it.`,
+    );
+  else if (here === null) warn(`${path} is missing: copy ${source} from template v${latest}.`);
   else if (here === was)
     warn(`${path}: template v${latest} updated it; copy ${source} from the template (${diff(source)}).`);
   else if (was === now)
