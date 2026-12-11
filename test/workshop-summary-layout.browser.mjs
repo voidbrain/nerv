@@ -2,7 +2,9 @@
 // F-166-T31: the Summary's layout, in Chrome (run `npm run build` first): Charts, Projects (the whole solution first)
 // and Areas are folding sections in that order, each fold kept on this device; a bar at the top stays in view while
 // the tab scrolls and jumps to each section, opening it; the forecast settings are labelled fields with the label on
-// top, the same height. Italian and English; axe clean. Neutral invented data.
+// top, the same height. F-166-T29: every chart counts the open steps, or all of them (the history) with the Workshop's
+// one Show done setting, switched beside the chart buttons, and its title says which. Italian and English; axe clean.
+// Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -24,8 +26,30 @@ const AXE = axeRun('[data-testid="li-summary"]', {
 });
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { tab: 'Summary', sections: ['Charts', 'Projects', 'Areas'], queues: 'Queues in parallel' }],
-  ['it', { tab: 'Riepilogo', sections: ['Grafici', 'Progetti', 'Aree'], queues: 'Code in parallelo' }],
+  [
+    'en',
+    {
+      tab: 'Summary',
+      sections: ['Charts', 'Projects', 'Areas'],
+      queues: 'Queues in parallel',
+      open: 'Open · Records by state',
+      all: 'All (history) · Records by state',
+      done: 'Done',
+      hoursAll: 'Hours left and done by project, area and record',
+    },
+  ],
+  [
+    'it',
+    {
+      tab: 'Riepilogo',
+      sections: ['Grafici', 'Progetti', 'Aree'],
+      queues: 'Code in parallelo',
+      open: 'Aperti · Schede per stato',
+      all: 'Tutti (storico) · Schede per stato',
+      done: 'Fatto',
+      hoursAll: 'Ore, rimaste e fatte, per progetto, area e scheda',
+    },
+  ],
 ])) {
   test(
     `the Summary folds into Charts, Projects and Areas with a bar that jumps to each (${language})`,
@@ -54,7 +78,21 @@ for (const [language, words] of /** @type {const} */ ([
       });
       const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
         version: 1,
-        nodes: [node(1, 'core'), node(2, 'docs')],
+        nodes: [
+          node(1, 'core'),
+          node(2, 'docs'),
+          // F-166-T29: a finished record, counted only with the history.
+          {
+            ...node(3, 'core'),
+            stepId: 'F-002-T01',
+            id: 'alpha:F-002-T01',
+            parent: 'F-002',
+            status: 'done',
+            state: 'done',
+            remainingHours: 0,
+            actualHours: 1.5,
+          },
+        ],
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });
@@ -169,6 +207,26 @@ for (const [language, words] of /** @type {const} */ ([
           await until(
             `document.querySelector('[data-testid="sm-sec-areas"]').getBoundingClientRect().top < window.innerHeight`,
             5000,
+          );
+
+          // F-166-T29: the charts count the open steps until Show done, beside the chart buttons, adds the history.
+          const title = (chart) => `document.querySelector('${chart} [id^="bx-chart-title"]')?.textContent.trim()`;
+          const donut = title('bx-donut-chart');
+          assert.equal(await evaluate(donut), words.open);
+          const legend = `[...document.querySelectorAll('bx-donut-chart .legend-label')].map((l) => l.textContent.trim())`;
+          assert.ok(!(await evaluate(legend)).includes(words.done), 'no done record while Open');
+          const toggle = `document.querySelector('[data-testid="li-charts-controls"] [data-testid="sm-chart-show-done"] [role="switch"]')`;
+          assert.equal(await evaluate(`${toggle}.getAttribute('aria-checked')`), 'false');
+          await evaluate(`${toggle}.click()`);
+          await until(`${donut} === ${JSON.stringify(words.all)}`, 5000);
+          assert.ok((await evaluate(legend)).includes(words.done), 'the done record with the history');
+          assert.equal(await evaluate(title('bx-sunburst-chart')), words.hoursAll);
+          // The one setting: the Areas section's switch says the same.
+          assert.equal(
+            await evaluate(
+              `document.querySelector('[data-testid="sm-show-done"] [role="switch"]').getAttribute('aria-checked')`,
+            ),
+            'true',
           );
           assert.deepEqual(errors, [], 'no page errors');
         });
