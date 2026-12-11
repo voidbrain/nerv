@@ -711,9 +711,10 @@ test(
           await evaluate(
             `[...document.querySelectorAll('[data-testid="wg-tree-group"]')].map((g) => [g.dataset.key, g.getAttribute('aria-expanded'), g.classList.contains('critical')])`,
           ),
+          // In queue order: beta's first step comes first.
           [
-            ['p:alpha', 'false', true],
             ['p:beta', 'false', true],
+            ['p:alpha', 'false', true],
           ],
         );
         assert.match(await evaluate(`${group('p:alpha')}.textContent`), /1 open · 2 h left/);

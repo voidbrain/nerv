@@ -104,7 +104,7 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(click('[data-testid="wg-view-tree"] button'));
         // F-197-T01: the Tree is folded by default; its open rows show the steps.
         await until(
-          `(() => { document.querySelector('.wg-tree-toggle[aria-expanded="false"]')?.click(); return document.querySelectorAll('.wg-tree [data-testid="wg-move"]').length > 0; })()`,
+          `(() => { document.querySelector('.wg-tree-group[aria-expanded="false"]')?.click(); return document.querySelectorAll('.wg-tree [data-testid="wg-move"]').length > 0; })()`,
           10000,
         );
         // Pin to Now from the task panel; it then reads Unpin.

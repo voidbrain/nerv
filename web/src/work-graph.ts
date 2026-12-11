@@ -39,7 +39,7 @@ import {
   type Seen,
   branchRows,
 } from './work-graph-layout.ts';
-import { treeGoals, treeRows } from './work-graph-tree.ts';
+import { treeRows, type TreeRow } from './work-graph-tree.ts';
 import {
   isIdQuery,
   matchesFound,
@@ -612,33 +612,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           <ng-container *ngTemplateOutlet="catLegendTpl" />
-          @if (goals().length > 1) {
-            <label class="wg-bar-label wg-tree-goal">
-              {{ t().wgFilterGoal }}
-              <select class="wg-btn" data-testid="wg-tree-goal" [value]="goal()" (change)="onGoal($event)">
-                @for (g of goals(); track g) {
-                  <option [value]="g">{{ g }} · {{ titleOf(g) }}</option>
-                }
-              </select>
-            </label>
-          }
           <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
             @for (r of tree(); track r.key) {
               <li class="wg-tree-row" [style.padding-inline-start.px]="r.depth * 18">
                 @if (r.kind === 'node') {
-                  @if (r.hasChildren) {
-                    <button
-                      type="button"
-                      class="wg-tree-toggle"
-                      [attr.aria-expanded]="r.expanded"
-                      [attr.aria-label]="t().wgTreeToggle.replace('{label}', r.node.id)"
-                      (click)="toggleTree(r.node.id)"
-                    >
-                      <span class="wg-tree-chev" [class.open]="r.expanded" aria-hidden="true"></span>
-                    </button>
-                  } @else {
-                    <span class="wg-tree-gap" aria-hidden="true"></span>
-                  }
+                  <span class="wg-tree-gap" aria-hidden="true"></span>
                   <button
                     type="button"
                     class="wg-node wg-tree-card"
@@ -679,7 +657,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                         role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
                       }}</span>
                     }
-                    <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
+                    <span class="wg-node-meta">{{ nodeHours(r.node) }}</span>
                     @if (macroShort(r.node); as m) {
                       <span class="wg-macro" data-testid="wg-macro" [attr.title]="macroFull(r.node)" aria-hidden="true">{{ m }}</span>
                       <span class="wg-sr">{{ macroFull(r.node) }}</span>
@@ -695,7 +673,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     }
                     <span class="wg-sr">{{ stateWord(r.node.state) }}</span>
                   </button>
-                  @if (!r.repeat && r.node.state !== 'done') {
+                  @if (r.node.state !== 'done') {
                     <span class="wg-move wg-move-row" data-testid="wg-move" role="group" [attr.aria-label]="t().wgMove + ' ' + r.node.stepId">
                       <bx-icon-button
                         size="sm"
@@ -722,15 +700,32 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       />
                     </span>
                   }
+                } @else if (r.kind === 'group') {
+                  <button
+                    type="button"
+                    class="wg-btn wg-tree-group"
+                    data-testid="wg-tree-group"
+                    [attr.data-key]="r.key"
+                    [class.critical]="r.critical"
+                    [attr.aria-expanded]="r.expanded"
+                    (click)="toggleTree(r.key)"
+                  >
+                    <span class="wg-tree-chev" [class.open]="r.expanded" aria-hidden="true"></span>
+                    @if (r.critical) {
+                      <span class="wg-tree-star" aria-hidden="true" [attr.title]="t().wgCritical"></span>
+                      <span class="wg-sr">{{ t().wgCritical }}</span>
+                    }
+                    {{ groupName(r) }} · {{ groupText(r) }}
+                  </button>
                 } @else {
                   <button
                     type="button"
                     class="wg-btn wg-tree-group"
-                    [attr.data-testid]="'wg-tree-' + r.kind"
+                    data-testid="wg-tree-done"
                     [attr.aria-expanded]="r.expanded"
-                    (click)="toggleTree(groupKey(r.key))"
+                    (click)="toggleTree(r.key)"
                   >
-                    {{ r.expanded ? '▾' : r.kind === 'done' ? '✓' : '▸' }} {{ groupText(r) }}
+                    {{ r.expanded ? '▾' : '✓' }} {{ t().wgTreeDone.replace('{count}', '' + r.count) }}
                   </button>
                 }
               </li>
@@ -2563,29 +2558,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
       border: 1px solid var(--border);
       border-radius: 6px;
     }
-    .wg-tree-goal {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 6px;
-    }
     .wg-tree-row {
       display: flex;
       align-items: center;
       gap: 4px;
     }
-    .wg-tree-toggle,
     .wg-tree-gap {
       flex: none;
       width: 24px;
       height: 24px;
-    }
-    .wg-tree-toggle {
-      background: none;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      cursor: pointer;
     }
     .wg-tree-chev {
       display: inline-block;
@@ -2597,10 +2578,6 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-tree-chev.open {
       transform: rotate(45deg);
-    }
-    .wg-tree-toggle:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
     }
     /* One line per row, about 28 px: details open in the side panel. */
     .wg-tree-card {
@@ -2662,7 +2639,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
       clip: rect(0 0 0 0);
       white-space: nowrap;
     }
+    /* F-197-T01: a project, area or record row: its chevron, name, open steps and hours left. */
     .wg-tree-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       text-align: left;
     }
     .wg-crit-badge {
@@ -3652,15 +3633,9 @@ export class WorkGraphView {
     const q = this.query();
     return q && this.found() && !isIdQuery(q) ? searchMarks(title, q) : [{ text: title, mark: false }];
   }
-  protected readonly goals = computed(() => treeGoals(this.graph().nodes, this.graph().criticalPath, this.rankOf()));
-  protected readonly goal = linkedSignal<string[], string>({
-    source: this.goals,
-    computation: (g, prev) => (prev && g.includes(prev.value) ? prev.value : (g[0] ?? '')),
-  });
+  /** F-197-T01: the rows the owner opened; the Tree lists what the filters leave (the toolbar's Goal filter included). */
   private readonly treeToggled = signal<ReadonlySet<string>>(new Set());
-  protected readonly tree = computed(() =>
-    treeRows(this.graph().nodes, this.goal(), this.rankOf(), this.treeToggled()),
-  );
+  protected readonly tree = computed(() => treeRows(this.filtered(), this.rankOf(), this.treeToggled()));
 
   private readonly edgesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('edges');
   private readonly wrap = viewChild<ElementRef<HTMLElement>>('wrap');
@@ -3876,19 +3851,21 @@ export class WorkGraphView {
     });
   }
 
-  /** A group row's key ends "<parent id>/<kind>", the key the tree reads. */
-  protected groupKey(rowKey: string): string {
-    return rowKey.split('/').slice(-2).join('/');
+  /** F-197-T01: a group row's name: the project's, the area's title, or the record's ID and title. */
+  protected groupName(r: Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>): string {
+    const [, repo = '', area = ''] = r.key.split(':');
+    if (r.level === 'project') return repoMark(this.graph().repos, r.name).name;
+    if (r.level === 'area') return this.areaList().find((a) => a.repo === repo && a.id === area)?.title ?? r.name;
+    const title = this.graph().records.find((x) => x.repo === repo && x.recordId === r.name)?.title;
+    return title ? `${r.name} · ${title}` : r.name;
   }
 
-  protected groupText(r: { kind: 'blocked' | 'done'; count: number; ownerHours: number }): string {
-    return (r.kind === 'blocked' ? this.t().wgTreeBlocked : this.t().wgTreeDone)
-      .replace('{count}', String(r.count))
-      .replace('{hours}', String(r.ownerHours));
-  }
-
-  protected onGoal(ev: Event): void {
-    this.goal.set((ev.target as HTMLSelectElement).value);
+  /** F-197-T01: a group's open steps and hours left; a group with none open, its done steps. */
+  protected groupText(r: Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>): string {
+    const t = this.t();
+    return r.open
+      ? t.wgTreeOpen.replace('{open}', String(r.open)).replace('{hours}', String(r.hours))
+      : '✓ ' + t.wgTreeDone.replace('{count}', String(r.done));
   }
 
   protected titleOf(id: string): string {

@@ -82,7 +82,7 @@ test('tree rows highlight like the graph: needed, waits, the chosen switch', { t
       // F-197-T01 (requirement changed: the Tree is project › area › record › step, folded): open the rows down to
       // the three steps.
       await until(
-        `(() => { document.querySelector('.wg-tree-toggle[aria-expanded="false"]')?.click(); return ['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-001-T03'].every((id) => !!document.querySelector('.wg-tree-card[data-node-id="' + id + '"]')); })()`,
+        `(() => { document.querySelector('.wg-tree-group[aria-expanded="false"]')?.click(); return ['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-001-T03'].every((id) => !!document.querySelector('.wg-tree-card[data-node-id="' + id + '"]')); })()`,
         10000,
       );
       // The switch is reachable from the Tree view; Chain by default.

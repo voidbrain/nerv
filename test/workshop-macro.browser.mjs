@@ -18,7 +18,7 @@ const AXE = axeRun('nerv-live-index-card', { '.wg-node-meta': 'the hours line, m
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 test(
-  'queues: a mark on cards and tree rows, the Queue filter, Kanban rows by queue and lane, Timeline rows',
+  'macro-areas: a filter in the toolbar and a short tag on every card and Tree row',
   { timeout: 180000 },
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-macro-web-'));
@@ -93,7 +93,11 @@ test(
           assert.equal(await evaluate(`!!${tag('beta:F-010-T01')}`), false);
           // The Tree rows carry it too.
           await evaluate(click('[data-testid="wg-view-tree"] button'));
-          await until(`!!document.querySelector('.wg-tree [data-testid="wg-macro"]')`, 10000);
+          // F-197-T01: the Tree is folded by default; its rows open down to the steps.
+          await until(
+            `(() => { document.querySelector('.wg-tree-group[aria-expanded="false"]')?.click(); return !!document.querySelector('.wg-tree [data-testid="wg-macro"]'); })()`,
+            10000,
+          );
           await evaluate(click('[data-testid="wg-view-graph"] button'));
 
           // The filter, named beside its value, leaves one macro-area's steps.
