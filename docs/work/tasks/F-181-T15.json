@@ -7,12 +7,14 @@
   "status": "planned",
   "acceptance": [
     "Planned by F-181-T12 (docs/design/river-v2.md, build step 3), for the owner to choose: a planned slot card offers Pick steps; the pool's chips then offer Add to <slot> (a click, not a drag); the slot's steps are the ones F-170-T10 stores for a night or a session, so the calendar and the river show the same",
-    "Italian and English; axe; a browser test across the river and the calendar, committed failing first"
+    "Italian and English; axe; a browser test across the river and the calendar, committed failing first",
+    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
   ],
   "dependsOn": [
     "F-181-T13",
     "F-181-T14",
-    "F-170-T10"
+    "F-170-T10",
+    "F-181-T20"
   ],
   "resources": [
     "AGENTS.md"

@@ -7,11 +7,13 @@
   "status": "planned",
   "acceptance": [
     "Planned by F-181-T12 (docs/design/river-v2.md, build step 6), for the owner to choose: scrolling up shows the past grouped by train with a date line between days (owner decision 2026-12-10); each running batch shows an arrow up to the Landing zone (F-191-T03) saying it lands with the next train",
-    "Adopts the Bricks release with bricks:F-033-T07; Italian and English; axe; tests committed failing first"
+    "Adopts the Bricks release with bricks:F-033-T07; Italian and English; axe; tests committed failing first",
+    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
   ],
   "dependsOn": [
     "F-191-T03",
-    "bricks:F-033-T07"
+    "bricks:F-033-T07",
+    "F-181-T20"
   ],
   "resources": [
     "AGENTS.md"

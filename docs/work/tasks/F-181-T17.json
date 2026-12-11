@@ -8,10 +8,12 @@
   "acceptance": [
     "Planned by F-181-T12 (docs/design/river-v2.md, build step 5), for the owner to choose: Run N agents (1, 2, 3, ...) for 1 h, 1 day, without end, until tonight, from 01:00, or until a named step is ready (owner 2026-12-10); the forecast and the river adapt at once",
     "It replaces the river's what-if queue switch and shares the Timeline's setting (assumed, owner question in docs/design/river-v2.md); until F-185-T04 drives the running queues it says in words that it is a plan",
-    "Italian and English; axe; unit and browser tests committed failing first"
+    "Italian and English; axe; unit and browser tests committed failing first",
+    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
   ],
   "dependsOn": [
-    "F-181-T09"
+    "F-181-T09",
+    "F-181-T20"
   ],
   "resources": [
     "AGENTS.md"
