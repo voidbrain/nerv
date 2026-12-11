@@ -9,7 +9,8 @@
     "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: the work in no batch, in Workshop order, under estimate labels, in the layout the owner picks (a flow on the river's time axis with day lines, proposed, or the grouped list; owner question in docs/design/river-v2.md); every chip carries its project icon; owner steps (🧑) show alongside the agents' work (owner 2026-12-11); a count group (\"next week\", \"later\") expands on click; milestones (an area or a feature complete, for example \"~18 Dec · area workshop-and-planning complete\") drawn where the forecast places them; folded Blocked and Parked close it (replaces the blocker bands, B-293); lines to a step in no batch end at its chip",
     "The future zone's date strips go (no dead code); the milestone dates come from the forecast in src/ (unit tested); adopts the Bricks release with bricks:F-033-T08",
     "Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); unit and browser tests committed failing first",
-    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
+    "2026-12-11, owner decision in chat: the future is a flow on the time axis (mock2-1440.png), not the grouped list; the grouped list is not built"
   ],
   "dependsOn": [
     "bricks:F-033-T08",
@@ -45,6 +46,10 @@
     {
       "pr": 1486,
       "note": "river v2 second pass"
+    },
+    {
+      "pr": 1488,
+      "note": "owner decisions"
     }
   ]
 }

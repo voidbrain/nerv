@@ -10,7 +10,8 @@
     "Owner 2026-12-10 (\"shouldnt be on nerv db instead of antigravity queue?\"): the batch report is stored in NERV with its batch (nerv queue N report, and over MCP with F-185-T08) and shown under that batch on the Queues page; today it is a section of ~/nerv-nights/antigravity-queue.md",
     "design: docs/design/F-185-T05.md",
     "Design review 2026-12-11 (fresh context, design-reviewer, Queue A batch 23): 9 findings folded into the note (next batch planned per queue against stored batches, sweep in its own queue_closings table, named CI and acceptance evidence, one freeze gate, report view moved to F-185-T06); stays planned. Owner questions in the note: adopt about 4 h, and freeze the next batch with no confirmation?",
-    "2026-12-11 (Queue A batch 17): skipped for a design review: storing each batch's report with its batch in NERV (nerv queue N report, the Queues page) adds a table or column to the queue state in SQLite (a schema change), and generating the closing sweep and the next batch at once changes how the queue store freezes batches; a plan for the store and the CLI first. Today the report stays a section of ~/nerv-nights/antigravity-queue.md"
+    "2026-12-11 (Queue A batch 17): skipped for a design review: storing each batch's report with its batch in NERV (nerv queue N report, the Queues page) adds a table or column to the queue state in SQLite (a schema change), and generating the closing sweep and the next batch at once changes how the queue store freezes batches; a plan for the store and the CLI first. Today the report stays a section of ~/nerv-nights/antigravity-queue.md",
+    "2026-12-11, owner decision in chat: adopted as designed (docs/design/F-185-T05.md, about 4 h); while a queue is open its next batch is frozen automatically, without asking the owner"
   ],
   "dependsOn": [
     "F-185-T01"
@@ -58,6 +59,10 @@
     {
       "pr": 1487,
       "note": "Queue A batch 23: design note and review"
+    },
+    {
+      "pr": 1488,
+      "note": "owner decisions"
     }
   ],
   "areas": [

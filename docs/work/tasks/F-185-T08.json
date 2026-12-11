@@ -11,7 +11,8 @@
     "Tests across the join: an MCP client reads a batch and writes progress, and the CLI shows it",
     "design: docs/design/F-185-T08.md",
     "Design review 2026-12-11 (fresh context, design-reviewer, Queue A batch 23): 9 findings folded into the note (--home so the join test never opens the real database, Store and lifecycle checks per call, gh best effort, note and PR checks in QueueStore.progress, the local-core Ledger rule quoted); stays planned. Owner questions in the note: keep queue progress outside the Ledger as the CLI is, and adopt about 3 to 3.5 h?",
-    "2026-12-11 (Queue A batch 17): skipped for a design review: NERV serves no MCP server to agents yet, so queue_batch and queue_progress mean a new tool surface agents can call (who may call it, how a session is named, which writes it may make, its transport); security behaviour needs a fresh-context design first"
+    "2026-12-11 (Queue A batch 17): skipped for a design review: NERV serves no MCP server to agents yet, so queue_batch and queue_progress mean a new tool surface agents can call (who may call it, how a session is named, which writes it may make, its transport); security behaviour needs a fresh-context design first",
+    "2026-12-11, owner decision in chat: adopted (docs/design/F-185-T08.md, about 3–3.5 h); queue progress stays outside the Ledger for now. Main session finding the same day: agents NERV starts mostly cannot run `nerv queue` (Codex's workspace-write sandbox refuses writes to ~/.nerv; Claude in acceptEdits mode needs approval for shell commands; OpenCode with a local model has a shell tool of uneven use), so this step is how NERV-run agents report progress; proposed to the owner to come before F-185-T04. The build first checks whether an MCP server a Codex session starts may write outside the worktree"
   ],
   "dependsOn": [
     "F-185-T01"
@@ -57,6 +58,10 @@
     {
       "pr": 1487,
       "note": "Queue A batch 23: design note and review"
+    },
+    {
+      "pr": 1488,
+      "note": "owner decisions"
     }
   ],
   "areas": [
