@@ -8,10 +8,12 @@
   "acceptance": [
     "Planned by F-181-T12 (docs/design/river-v2.md, build step 1), for the owner to choose: a side column with two tabs, Nights and Me (owner 2026-12-10), each a week calendar (bx-calendar) on top with its slots and the slot cards under it; every slot says kept, planned or unplanned in words; a slot click opens the F-181-T10 group panel, Back returns to the tab",
     "The river's night bands and owner session marks go (no dead code); on a phone the panel opens full screen from a toolbar button",
-    "Italian and English; axe; browser tests committed failing first"
+    "Italian and English; axe; browser tests committed failing first",
+    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
   ],
   "dependsOn": [
-    "F-181-T10"
+    "F-181-T10",
+    "F-181-T20"
   ],
   "resources": [
     "AGENTS.md"

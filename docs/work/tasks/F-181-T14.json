@@ -8,11 +8,13 @@
   "acceptance": [
     "Planned by F-181-T12 (docs/design/river-v2.md, build step 2), for the owner to choose: under the queues, the work in no batch in Workshop order, grouped by estimate labels (~22:00 today, tomorrow ~01:00, 12 Dec, next week, later), less precise further down (steps, then counts); folded Blocked and Parked groups close it (replaces the blocker bands, B-293); lines to a step in no batch end at its chip (replaces F-181-T08's outside column)",
     "The future zone's date lines go (no dead code); adopts the Bricks release with bricks:F-033-T08",
-    "Italian and English; axe; unit and browser tests committed failing first"
+    "Italian and English; axe; unit and browser tests committed failing first",
+    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
   ],
   "dependsOn": [
     "bricks:F-033-T08",
-    "F-181-T08"
+    "F-181-T08",
+    "F-181-T20"
   ],
   "resources": [
     "AGENTS.md"
