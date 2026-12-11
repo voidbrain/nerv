@@ -1,7 +1,7 @@
 // @ts-check
 // F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04, 🧱 Bricks bx-river): one column per queue,
 // its closed batch running now and the batches its refill makes after it from the Workshop order, each with its
-// forecast start; night runs and owner sessions as lanes in the future, blockers across the river; a batch click
+// forecast start; blockers across the river; a batch click
 // opens its steps in a side panel, a step there opens the task panel. Italian and English; axe clean; no horizontal
 // scroll at 390 px. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
@@ -14,8 +14,6 @@ import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { dayLabel } from '../src/dates.ts';
-import { isoDay } from '../src/forecast.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
@@ -24,12 +22,21 @@ const WORDS = {
     queue: 'Queue 2',
     now: /^now \d\d:\d\d$/,
     from: 'from',
-    session: 'Owner session',
     blocked: 'Blocked',
-    free: '3 h free',
-    freeAny: /· [\d.]+ h free$/,
-    zoom: 'Zoom out',
+    batch: /^Batch$/m,
+    night: /^Night run$/m,
+    session: 'Owner session',
+    nights: 'Nights',
+    me: 'Me',
+    slotKept: 'kept',
+    slotPlanned: 'planned',
+    nightWord: 'Night run',
+    back: 'Back',
+    plan: 'Plan',
+    planner: 'Day cells',
+    zoom: 'Zoom',
     day: 'Day',
+    stack: 'Stack Queue 2',
     planned: 'Planned: 2 queues (set here, not read from running agents)',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
     claimed: /claimed · \d\d:\d\d/,
@@ -42,12 +49,21 @@ const WORDS = {
     queue: 'Coda 2',
     now: /^adesso \d\d:\d\d$/,
     from: 'dal',
-    session: 'Sessione tua',
     blocked: 'Bloccato',
-    free: '3 h liberi',
-    freeAny: /· [\d.]+ h liberi$/,
-    zoom: 'Riduci',
+    batch: /^Lotto$/m,
+    night: /^Notte$/m,
+    session: 'Sessione tua',
+    nights: 'Notti',
+    me: 'Io',
+    slotKept: 'confermata',
+    slotPlanned: 'pianificata',
+    nightWord: 'Notte',
+    back: 'Indietro',
+    plan: 'Piano',
+    planner: 'Celle dei giorni',
+    zoom: 'Zoom',
     day: 'Giorno',
+    stack: 'Impila Coda 2',
     planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
     claimed: /preso · \d\d:\d\d/,
@@ -147,11 +163,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.
+          // Bricks 0.23.0 (F-033-T11): each head holds the queue's name and a Stack toggle named in the page's words.
           const heads = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => h.textContent.trim())`,
+            `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [h.querySelector('.bx-rv-head-name').textContent.trim(), h.querySelector('.bx-rv-stack').getAttribute('aria-label')])`,
           );
           assert.equal(heads.length, 2);
-          assert.equal(heads[1].replace(/\u00a0/g, ' '), words.queue);
+          assert.equal(heads[1][0].replace(/\u00a0/g, ' '), words.queue);
+          assert.equal(heads[1][1].replace(/\u00a0/g, ' '), words.stack);
           // F-170-T22: the queue count is a plan, said in words until the running queues drive it.
           assert.equal(
             await evaluate(`document.querySelector('[data-testid="rv-planned"]').textContent.trim()`),
@@ -170,69 +188,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
             new RegExp(`Q1·2 · ${words.from} `),
           );
-          // F-181-T05: the future zone by day: a date line per day from today, each night a planned band with its free
-          // hours, the owner's session a mark on its day; the zoom in the page's words.
-          const days = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-day')].map((d) => d.querySelector('.bx-rv-day-line').textContent.trim())`,
-          );
-          assert.equal(days.length, 7, JSON.stringify(days));
-          assert.equal(days[0], dayLabel(isoDay(Date.now()), language));
-          const nights = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-night')].map((n) => n.dataset.planned + ' ' + n.textContent.replace(/\\s+/g, ' ').trim())`,
-          );
-          assert.equal(nights.length, 7, JSON.stringify(nights));
-          // The night queue's work fills the first nights; the later ones keep all 3 h free.
-          assert.ok(
-            nights.every((n) => n.startsWith('true ') && words.freeAny.test(n)),
-            JSON.stringify(nights),
-          );
-          assert.ok(
-            nights.some((n) => n.endsWith(words.free)),
-            JSON.stringify(nights),
-          );
-          const marks = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-mark')].map((m) => m.textContent.trim())`,
-          );
-          assert.ok(
-            marks.some((m) => m.startsWith(words.session)),
-            JSON.stringify(marks),
-          );
-          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-lane').length`), 0, 'days replace the lanes');
-          assert.equal(await evaluate(`${river}.querySelector('.bx-rv-zoom-level').textContent.trim()`), words.day);
-          assert.equal(
-            await evaluate(`!!${river}.querySelector('.bx-rv-zoom-btn[aria-label="${words.zoom}"]')`),
-            true,
-            'the zoom buttons in the page words',
-          );
-
-          // F-181-T07: zoomed out, each band is a strip of genes coloured by area, the waiting step hatched.
-          await evaluate(`${river}.querySelector('.bx-rv-zoom-btn[aria-label="${words.zoom}"]').click()`);
-          await until(`!!${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-cell')`, 5000);
-          const genes = await evaluate(
-            `[...${river}.querySelectorAll('[data-batch-id="q1-b2"] .bx-bb-cell')].map((c) => [c.style.getPropertyValue('--bx-bb-cell-bg'), c.hasAttribute('data-waiting')])`,
-          );
-          assert.equal(genes.length, 3, JSON.stringify(genes));
-          assert.ok(
-            genes.every(([bg]) => bg && !bg.includes('text-muted')),
-            'every gene in its area colour: ' + JSON.stringify(genes),
-          );
+          // Bricks 0.23.0 (F-033-T08, F-033-T11): the future zone's days, nights and owner marks left the river (they
+          // move to the calendar beside it, F-181-T13); the zoom is a select named in the page's words, Day first.
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-day, .bx-rv-night, .bx-rv-mark').length`), 0);
           assert.deepEqual(
-            genes.map(([, w]) => w),
-            [false, false, true],
-            'the step waiting on step 1 is hatched',
+            await evaluate(
+              `(() => { const s = ${river}.querySelector('.bx-rv-zoom select'); return [s.getAttribute('aria-label'), s.selectedOptions[0].textContent.trim()]; })()`,
+            ),
+            [words.zoom, words.day],
           );
 
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
-          const active = await evaluate(
-            `[...document.querySelectorAll('[data-testid="rv-step"][aria-current="step"]')].map((b) => b.innerText)`,
-          );
+          // F-181-T10: the batch opens in the one group panel (🧱 Bricks bx-group-panel), its kind in words.
+          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), words.batch);
+          const rows = `[...document.querySelectorAll('[data-testid="rv-panel"] bx-step-card')].map((c) => c.innerText)`;
+          const active = (await evaluate(rows)).filter((r) => r.includes(words.running));
           assert.equal(active.length, 1, JSON.stringify(active));
           assert.match(active[0], /Invented step 3\b/);
           assert.match(active[0], words.claimed);
           assert.ok(active[0].includes(words.running), active[0]);
-          assert.match(await evaluate(`document.querySelector('[data-testid="rv-step"]').innerText`), words.doneStep);
+          assert.match((await evaluate(rows))[0], words.doneStep);
 
           // A batch click opens its steps; a step opens the task panel.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"] button').click()`);
@@ -263,8 +240,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const fit = await evaluate(`(() => {
             const p = document.querySelector('[data-testid="rv-panel"]');
             p.scrollIntoView({ block: 'start' });
-            const list = p.querySelector('.rv-steps');
-            const head = p.querySelector('.rv-panel-head');
+            const list = p.querySelector('.bx-gp-steps');
+            const head = p.querySelector('.bx-gp-head');
             const top = head.getBoundingClientRect().top;
             list.scrollTop = list.scrollHeight;
             return {
@@ -318,6 +295,69 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
 
+          // F-181-T13: with no batch open, the right column is the plan: the calendar in its day-cell look with the
+          // Nights and Me toggles (both on), the picked day's slots under it and Planned, each slot kept or planned in
+          // words; a slot opens the group panel there and Back returns.
+          await evaluate(
+            `document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`,
+          );
+          const plan = `document.querySelector('[data-testid="rv-plan"]')`;
+          await until(`!!${plan}?.querySelector('bx-calendar .bx-cal-grid.planner')`, 5000);
+          assert.deepEqual(
+            await evaluate(
+              `[...${plan}.querySelectorAll('[data-testid^="rv-plan-show-"]')].map((b) => [b.textContent.trim(), b.getAttribute('aria-pressed')])`,
+            ),
+            [
+              [words.nights, 'true'],
+              [words.me, 'true'],
+            ],
+          );
+          await until(
+            `${plan}.querySelectorAll('[data-cal-night]').length > 0 && ${plan}.querySelectorAll('[data-cal-session]').length > 0`,
+            5000,
+          );
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"]').click()`);
+          await until(`${plan}.querySelectorAll('[data-cal-night]').length === 0`, 5000);
+          assert.ok(await evaluate(`${plan}.querySelectorAll('[data-cal-session]').length > 0`), 'Me stays on');
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"]').click()`);
+          await until(`${plan}.querySelectorAll('[data-cal-night]').length > 0`, 5000);
+          const slots = await evaluate(
+            `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] [data-testid="rv-slot"]')].map((b) => [b.innerText, b.title, getComputedStyle(b.querySelector('.rp-slot-text')).whiteSpace])`,
+          );
+          assert.ok(slots.length >= 2, JSON.stringify(slots));
+          for (const [text, title, wrap] of slots) {
+            assert.ok(text.includes(words.slotKept) || text.includes(words.slotPlanned), text);
+            assert.equal(title, text.trim(), 'the full text is the title');
+            assert.equal(wrap, 'nowrap', 'one line');
+          }
+          const nightDay = await evaluate(
+            `${plan}.querySelector('[data-cal-night]').closest('[data-cal-day]').dataset.calDay`,
+          );
+          await evaluate(`${plan}.querySelector('[data-cal-day="${nightDay}"] .bx-cal-daybtn').click()`);
+          await until(
+            `(${plan}.querySelector('[data-testid="rv-plan-day"]')?.innerText ?? '').includes(${JSON.stringify(words.nightWord)})`,
+            5000,
+          );
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="rv-plan"]')),
+            { violations: [], undecided: [] },
+            'axe on the plan',
+          );
+          await evaluate(
+            `[...${plan}.querySelectorAll('[data-testid="rv-plan-day"] [data-testid="rv-slot"]')].find((b) => b.innerText.includes(${JSON.stringify(words.nightWord)})).click()`,
+          );
+          await until(`!!${plan}.querySelector('[data-testid="group-panel"]')`, 5000);
+          assert.match(await evaluate(`${plan}.querySelector('[data-testid="group-panel"]').innerText`), words.night);
+          const back = `${plan}.querySelector('[data-testid="group-panel"] .bx-gp-head bx-icon-button button')`;
+          assert.equal(await evaluate(`${back}.getAttribute('aria-label')`), words.back);
+          await evaluate(`${back}.click()`);
+          await until(
+            `!!${plan}.querySelector('bx-calendar') && !${plan}.querySelector('[data-testid="group-panel"]')`,
+            5000,
+          );
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+
           await page('Emulation.setDeviceMetricsOverride', {
             width: 390,
             height: 844,
@@ -327,9 +367,74 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${river}.querySelector('bx-river [role="tablist"]')`, 10000);
           await until(`document.documentElement.scrollWidth <= 391`, 10000);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe on the phone');
+          // F-181-T13: on a phone the plan hides behind a Plan button in the toolbar, which opens it full screen.
+          assert.equal(await evaluate(`!!document.querySelector('[data-testid="rv-plan"]')`), false);
+          const openPlan = `document.querySelector('[data-testid="rv-plan-open"]')`;
+          assert.equal(await evaluate(`${openPlan}.textContent.trim()`), words.plan);
+          await evaluate(`${openPlan}.click()`);
+          await until(`!!document.querySelector('[data-testid="rv-plan"] bx-calendar')`, 5000);
+          assert.deepEqual(
+            await evaluate(
+              `(() => { const r = document.querySelector('[data-testid="rv-plan"]').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; })()`,
+            ),
+            [0, 0, 390],
+          );
+          await evaluate(`document.querySelector('[data-testid="rv-plan-close"]').click()`);
+          await until(
+            `!document.querySelector('[data-testid="rv-plan"]') && !!document.querySelector('[data-testid="rv-panel"]')`,
+            5000,
+          );
 
-          await evaluate(`document.querySelector('[data-testid="rv-step"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="rv-panel"] bx-step-card button').click()`);
           await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
+
+          // F-181-T10: the Timeline's calendar opens the same panel for a night run and for an owner session; a row
+          // opens the task panel there too.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(`${button('wg-view-timeline')}.click()`);
+          await until(`!!document.querySelector('nerv-timeline bx-calendar [data-cal-night] button')`, 10000);
+          await evaluate(`document.querySelector('nerv-timeline bx-calendar [data-cal-night] button').click()`);
+          await until(`!!document.querySelector('nerv-timeline [data-testid="group-panel"]')`, 5000);
+          const night = await evaluate(`document.querySelector('nerv-timeline [data-testid="group-panel"]').innerText`);
+          assert.match(night, words.night);
+          assert.match(night, /Alpha:F-001-T\d\d/);
+          await until(`!!document.querySelector('nerv-timeline bx-calendar [data-cal-session] button')`, 10000);
+          await evaluate(`document.querySelector('nerv-timeline bx-calendar [data-cal-session] button').click()`);
+          await until(
+            `document.querySelector('nerv-timeline [data-testid="group-panel"]').innerText.includes(${JSON.stringify(words.session)})`,
+            5000,
+          );
+          assert.match(
+            await evaluate(`document.querySelector('nerv-timeline [data-testid="group-panel"]').innerText`),
+            /Invented owner check/,
+          );
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(
+            await evaluate(axeRun('nerv-timeline [data-testid="group-panel"]')),
+            { violations: [], undecided: [] },
+            'axe on the calendar group panel',
+          );
+          await evaluate(
+            `document.querySelector('nerv-timeline [data-testid="group-panel"] bx-step-card button').click()`,
+          );
+          await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
+          // F-181-T13: the Timeline's calendar keeps its hour grid, with a switch to the day-cell look.
+          assert.equal(
+            await evaluate(`!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.planner')`),
+            false,
+          );
+          const planner = `document.querySelector('[data-testid="tl-planner"]')`;
+          assert.equal(await evaluate(`${planner}.closest('label').textContent.trim()`), words.planner);
+          await evaluate(`${planner}.click()`);
+          await until(
+            `!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.planner [data-cal-night]')`,
+            5000,
+          );
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

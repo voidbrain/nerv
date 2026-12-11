@@ -3,16 +3,17 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
-import { BxRiver, workGraphAreaStyle, type RiverBatch, type RiverDay } from '@voidbrain/bricks/components';
+import { BxRiver, workGraphAreaStyle, type RiverBatch } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
-  riverDays,
   riverFind,
   riverPlan,
   type KeptStep,
@@ -21,32 +22,31 @@ import {
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
-import { forecast, forecastSettings, isoDay, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
+import { forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, type RepoName } from '../../src/workshop-cards.ts';
 import { ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
-import { workingFull, workingShort } from './working-words.ts';
-
-/** How many days the future zone shows, from today (F-181-T05). */
-const DAYS = 7;
+import { GroupPanel } from './group-panel.ts';
+import { PlanColumn } from './plan-column.ts';
 
 /**
  * F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04), drawn by 🧱 Bricks bx-river: one column per
  * queue (the saved queue count, F-164-T12), each queue's closed batch running now and the batches its refill makes
- * after it (src/batch-river.ts), each labelled with its forecast start; the future zone by day (F-181-T05): a date line
- * per day for a week, the future batches that start that day, its night with the hours the night queue still has free,
- * and the owner's session as a mark (proposed until kept); and the blocks open steps reach across the river. A batch click opens its steps beside the river; a step opens the task
+ * after it (src/batch-river.ts), each labelled with its forecast start; and the blocks open steps reach across the
+ * river. Bricks 0.23.0 took the future zone's days, nights and owner marks out of the river (river v2: they move to a
+ * calendar beside it, F-181-T13). A batch click opens its steps beside the river; a step opens the task
  * panel. Past batches wait on the batch reports (F-185-T05). F-181-T07: a queue's batch kept in NERV's queue state
  * runs as it is, its done steps counted; each band's genes take their step's area colour, a waiting one hatched; in the
  * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
  */
 @Component({
   selector: 'nerv-river',
-  imports: [BxRiver],
+  imports: [BxRiver, GroupPanel, PlanColumn],
   template: `
     <div class="rv-wrap" data-testid="wg-river">
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
@@ -66,6 +66,11 @@ const DAYS = 7;
           /></label>
           <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
         </form>
+        @if (!wide()) {
+          <button type="button" class="rv-btn" data-testid="rv-plan-open" (click)="planOpen.set(true)">
+            {{ t().rpPlan }}
+          </button>
+        }
       </div>
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
@@ -74,54 +79,53 @@ const DAYS = 7;
         [queues]="queueNames()"
         [batches]="batches()"
         [nowLabel]="nowLabel()"
-        [days]="days()"
         [blockers]="blockers()"
         [labels]="labels()"
         [(selected)]="selected"
       />
-      @if (picked(); as b) {
-        <aside class="rv-panel" data-testid="rv-panel" [attr.aria-label]="label(b)" [style.max-block-size.px]="room()">
-          <p class="rv-panel-head">
-            <strong>{{ label(b) }}</strong>
-            <button type="button" class="rv-close" [attr.aria-label]="t().rvClose" (click)="selected.set(null)">
-              ×
+      @if (planOpen() || (wide() && !picked())) {
+        <div
+          class="rv-plan"
+          [class.rv-plan-full]="planOpen()"
+          data-testid="rv-plan"
+          [attr.role]="planOpen() ? 'dialog' : null"
+          [attr.aria-modal]="planOpen() ? 'true' : null"
+          [attr.aria-label]="t().rpPlan"
+          [style.max-block-size.px]="planOpen() ? null : room()"
+        >
+          @if (planOpen()) {
+            <button
+              #planClose
+              type="button"
+              class="rv-btn rv-plan-close"
+              data-testid="rv-plan-close"
+              (click)="planOpen.set(false)"
+            >
+              {{ t().rpClosePlan }}
             </button>
-          </p>
-          <p class="rv-panel-meta">{{ meta(b) }}</p>
-          <ul class="rv-steps">
-            @for (s of b.steps; track s.id) {
-              @let w = working().get(s.id);
-              @let active = s.id === activeStep().get(b.id);
-              <li>
-                <button
-                  type="button"
-                  class="rv-step"
-                  data-testid="rv-step"
-                  [class.rv-step-active]="active"
-                  [attr.aria-current]="active ? 'step' : null"
-                  [attr.title]="w ? workingFull(w) : null"
-                  (click)="stepOpen.emit(s.id)"
-                >
-                  <span class="rv-step-id">{{ refLabel(repos(), s.id) }}</span>
-                  <span class="rv-step-title">{{ s.title }}</span>
-                  <span class="rv-step-meta"
-                    >{{ s.done ? t().rvStepDone : s.hours === null ? '—' : s.hours + ' h'
-                    }}{{ s.next && !active ? ' · ' + t().rvNext : '' }}{{ s.verify ? ' · ' + t().rvVerify : ''
-                    }}{{ s.waiting ? ' · ' + t().rvWaiting : '' }}</span
-                  >
-                  @if (active || w) {
-                    <span class="rv-step-working">
-                      @if (active) {
-                        <span aria-hidden="true">▶</span> {{ t().rvActive }}
-                      }
-                      {{ active && w ? '·' : '' }} {{ w ? workingShort(w) : '' }}
-                    </span>
-                  }
-                </button>
-              </li>
-            }
-          </ul>
-        </aside>
+          }
+          <nerv-plan-column
+            [forecast]="forecast()"
+            [nodes]="nodes()"
+            [repos]="repos()"
+            [working]="working()"
+            [today]="today"
+            [model]="settings().night?.model ?? ''"
+            (stepOpen)="stepOpen.emit($event)"
+          />
+        </div>
+      } @else if (picked(); as g) {
+        <nerv-group-panel
+          class="rv-panel"
+          data-testid="rv-panel"
+          [style.max-block-size.px]="room()"
+          [group]="g"
+          [repos]="repos()"
+          [working]="working()"
+          [active]="activeStep().get(g.id) ?? null"
+          (stepOpen)="stepOpen.emit($event)"
+          (closed)="selected.set(null)"
+        />
       }
     </div>
   `,
@@ -148,9 +152,31 @@ const DAYS = 7;
       --bx-danger: var(--danger);
     }
     @media (min-width: 900px) {
-      .rv-wrap:has(.rv-panel) {
+      .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
       }
+    }
+    .rv-plan {
+      align-self: start;
+      position: sticky;
+      top: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      min-inline-size: 0;
+    }
+    .rv-plan-full {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      align-content: start;
+      gap: 0.75rem;
+      box-sizing: border-box;
+      padding: 1rem;
+      background: var(--bg);
+    }
+    .rv-plan-close {
+      justify-self: end;
     }
     .rv-river {
       min-inline-size: 0;
@@ -210,82 +236,11 @@ const DAYS = 7;
         font-size: 16px;
       }
     }
-    /* The panel stays in view beside the river, no taller than the area that scrolls it (panelMax), and its
-       steps scroll inside it, the head and meta still; the list's end never scrolls the page. */
+    /* The group panel stays in view beside the river, no taller than the area that scrolls it (room). */
     .rv-panel {
       align-self: start;
       position: sticky;
       top: 0;
-      display: flex;
-      flex-direction: column;
-      box-sizing: border-box;
-      padding: 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--panel);
-    }
-    .rv-panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0;
-    }
-    .rv-panel-meta {
-      margin: 0.25rem 0 0.5rem;
-      color: var(--muted);
-    }
-    .rv-close {
-      min-inline-size: 32px;
-      min-block-size: 32px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--panel2);
-      color: var(--text);
-      cursor: pointer;
-    }
-    .rv-steps {
-      display: grid;
-      align-content: start;
-      gap: 0.25rem;
-      min-block-size: 0;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-    .rv-step {
-      display: grid;
-      inline-size: 100%;
-      gap: 0.125rem;
-      padding: 0.375rem 0.5rem;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--panel2);
-      color: var(--text);
-      font: inherit;
-      text-align: start;
-      cursor: pointer;
-    }
-    .rv-step:hover,
-    .rv-step:focus-visible,
-    .rv-close:hover,
-    .rv-close:focus-visible {
-      border-color: var(--accent);
-    }
-    .rv-step-id {
-      font-weight: 600;
-    }
-    .rv-step-meta {
-      color: var(--muted);
-    }
-    .rv-step-active {
-      border-color: var(--accent);
-      box-shadow: inset 3px 0 0 var(--accent);
-    }
-    .rv-step-working {
-      color: var(--accent);
     }
   `,
 })
@@ -314,6 +269,12 @@ export class RiverView {
    */
   protected readonly room = signal<number | null>(null);
   private readonly destroyRef = inject(DestroyRef);
+  /** F-181-T13: a window wide enough for the plan column beside the river; narrower, a Plan button opens it. */
+  protected readonly wide = signal(false);
+  /** F-181-T13: the plan column open full screen (a phone's Plan button). */
+  protected readonly planOpen = signal(false);
+  private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
+  protected readonly today = isoDay(this.now);
 
   constructor() {
     afterNextRender(() => {
@@ -323,8 +284,17 @@ export class RiverView {
       const sizes = new ResizeObserver(fit);
       sizes.observe(box ?? document.documentElement);
       fit();
-      this.destroyRef.onDestroy(() => sizes.disconnect());
+      const media = matchMedia('(min-width: 900px)');
+      const widen = () => this.wide.set(media.matches);
+      media.addEventListener('change', widen);
+      widen();
+      this.destroyRef.onDestroy(() => {
+        sizes.disconnect();
+        media.removeEventListener('change', widen);
+      });
     });
+    // The full-screen plan takes the focus when it opens.
+    effect(() => this.planClose()?.nativeElement.focus());
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
@@ -340,7 +310,7 @@ export class RiverView {
   protected readonly settings = computed(() =>
     forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
   );
-  private readonly forecast = computed(() =>
+  protected readonly forecast = computed(() =>
     forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now),
   );
   private readonly plan = computed(() =>
@@ -372,22 +342,12 @@ export class RiverView {
         }),
     );
   });
-  protected workingShort(w: WorkingMarker): string {
-    return workingShort(w, this.t(), this.lang.lang());
-  }
-  protected workingFull(w: WorkingMarker): string {
-    return workingFull(w, this.t(), this.lang.lang());
-  }
   private readonly areas = computed(() => areaOrder(this.nodes()));
 
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
   private when(t: number): string {
     const d = formatDate(new Date(t).toISOString(), this.language());
     return `${d.short} ${d.time}`;
-  }
-  private atHour(day: string, hour: number): number {
-    const [y, m, d] = day.split('-').map(Number);
-    return new Date(y!, m! - 1, d!, hour).getTime();
   }
 
   /**
@@ -405,16 +365,6 @@ export class RiverView {
   protected label(b: RiverPlanBatch): string {
     return `Q${b.queue}·${b.round}`;
   }
-  private readonly dayPlan = computed(() =>
-    riverDays(this.plan(), this.forecast(), {
-      now: this.now,
-      perNight: this.settings().night?.hours ?? null,
-      count: DAYS,
-    }),
-  );
-  private readonly dayOf = computed(
-    () => new Map(this.dayPlan().flatMap((d) => d.batches.map((id) => [id, d.day] as const))),
-  );
   protected readonly batches = computed<RiverBatch[]>(() =>
     this.plan().map((b) => ({
       id: b.id,
@@ -427,7 +377,6 @@ export class RiverView {
       status: b.status,
       steps: b.steps.map((s) => ({ id: s.id, area: workGraphAreaStyle(s.area, this.areas()), waiting: s.waiting })),
       dependsOn: b.dependsOn,
-      day: this.dayOf().get(b.id),
     })),
   );
   /** F-181-T09: the last search and where it found the step, null before any. */
@@ -465,49 +414,14 @@ export class RiverView {
     const v = Number((e.target as HTMLSelectElement).value);
     if (Number.isFinite(v) && v > 0) this.store.keep({ ...this.store.saved(), queues: v });
   }
-  protected readonly picked = computed(() => this.plan().find((b) => b.id === this.selected()) ?? null);
-  protected meta(b: RiverPlanBatch): string {
-    const t = this.t();
-    const parts = [
-      this.queueNames()[b.queue - 1]!,
-      t.rvSteps.replace('{n}', String(b.steps.length)),
-      t.rvDoneOf.replace('{n}', String(b.done)).replace('{total}', String(b.steps.length)),
-      `${b.hoursLeft} ${t.rvHoursLeft}`,
-    ];
-    if (b.start !== null) parts.push(`${t.rvFrom} ${this.when(b.start)}`);
-    return parts.join(' · ');
-  }
-
+  /** F-181-T10: the picked batch as a group for the one group panel. */
+  protected readonly picked = computed(() => {
+    const b = this.plan().find((x) => x.id === this.selected());
+    return b ? batchGroup(b) : null;
+  });
   protected readonly nowLabel = computed(
     () => `${this.t().rvNow} ${formatDate(new Date(this.now).toISOString(), this.language()).time}`,
   );
-
-  protected readonly days = computed<RiverDay[]>(() => {
-    const t = this.t();
-    const time = (day: string, hour: number) =>
-      formatDate(new Date(this.atHour(day, hour)).toISOString(), this.language()).time;
-    return this.dayPlan().map((d) => ({
-      id: d.day,
-      label: dayLabel(d.day, this.language()),
-      night: d.night
-        ? {
-            label: `${t.rvNight} ${time(d.day, NIGHT_HOUR)}`,
-            planned: true,
-            free: t.rvFree.replace('{n}', String(d.night.free)),
-          }
-        : undefined,
-      marks: d.session
-        ? [
-            {
-              id: 'session-' + d.day,
-              label:
-                `${t.rvSession} ${time(d.day, SESSION_HOUR)} · ${d.session.minutes} min` +
-                (d.session.confirmed ? '' : ` (${t.rvUnplanned})`),
-            },
-          ]
-        : [],
-    }));
-  });
 
   protected readonly blockers = computed(() =>
     // B-293-T01: a wait (an owner step, a blocked record) reads in neutral tones; a broken reference is a problem.
@@ -530,12 +444,9 @@ export class RiverView {
       planned: t.rvPlanned,
       unplanned: t.rvUnplanned,
       zoom: t.rvZoom,
-      zoomIn: t.rvZoomIn,
-      zoomOut: t.rvZoomOut,
-      hours: t.rvHours,
-      day: t.rvDay,
-      week: t.rvWeek,
-      genes: t.rvGenes,
+      zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
+      stack: t.rvStack,
+      now: t.rvToNow,
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvDone, blocked: t.rvBlocked },
       done: t.rvDone,
       hoursLeft: t.rvHoursLeft,
