@@ -8,13 +8,16 @@
   "acceptance": [
     "Split from B-300-T01 (Queue A batch 18): the stream names what changed, or the server keeps a revision per page, and the feed re-reads only those pages; failing tests first across the server and the feed",
     "Design review first: the server's one dashboard revision is SQLite's data_version and total_changes for the whole database; a revision per page needs change tracking in the local store (triggers or per-table counters), a private data store change",
-    "The safety read and the fallback poll are unchanged"
+    "The safety read and the fallback poll are unchanged",
+    "design: docs/design/B-300-T02.md",
+    "Design review 2026-12-11 (fresh context, design-reviewer, Queue A batch 23): 8 findings and a simpler option; the note now hashes each page on the server when the revision moves (no change tracking in the private store, so no schema change), keeps the safety read full by restarting its timer on full reads only, and leaves the doctor to the safety read; stays planned. Owner questions in the note: the doctor following a change within 30 s, and about 4 h"
   ],
   "dependsOn": [
     "B-300-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "docs/design/B-300-T02.md"
   ],
   "capabilities": [
     "bounded-edit"
