@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-11 on \"six items, sized to fit one context\": \"will nerv handle it?\" Today BATCH_SIZE is a fixed 10 (src/queues.ts) and the main session trims batches by hand: Queue A batch 24 did 6 of 8 steps, Queue B batch 7 did 4 of 6 and stopped short of context",
     "The freeze (and F-185-T14's automatic next batch) fills a batch up to an agent-hours budget per queue instead of a count: the budget is the median of the agent hours done in the last batches that ended short of context or finished (from the stored reports, F-185-T05), with a floor of 1 step and the stored 10 as the ceiling; the batch report records hours done and whether the context ran out; the Timeline settings show the budget and its basis in words; skipped steps carried first (F-185-T16) count against it",
-    "Tests committed failing first: the budget from three stored reports; a freeze that stops at the budget; a step bigger than the budget still freezes alone; Italian and English words"
+    "Tests committed failing first: the budget from three stored reports; a freeze that stops at the budget; a step bigger than the budget still freezes alone; Italian and English words",
+    "2026-12-11 (queue 1, batch 29), skipped, not started: it builds on F-185-T14, which NERV#1504 carries; #1504 had not merged when the batch reached it (one check failing), as the batch's frozen order required. Back to the order."
   ],
   "dependsOn": [
     "F-185-T14"
