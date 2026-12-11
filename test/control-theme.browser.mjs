@@ -19,8 +19,13 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { ACCENTS, tokenStyle } from '../src/dashboard-theme.ts';
 import { browser } from './fixtures/browser.mjs';
 
+/** @type {import('../src/dashboard-theme.ts').ThemeChoice[]} */
 const LOOKS = /** @type {const} */ (['simple', 'eva']).flatMap((theme) =>
-  /** @type {(keyof typeof ACCENTS)[]} */ (Object.keys(ACCENTS)).map((accent) => ({ theme, mode: 'dark', accent })),
+  /** @type {(keyof typeof ACCENTS)[]} */ (Object.keys(ACCENTS)).map((accent) => ({
+    theme,
+    mode: /** @type {const} */ ('dark'),
+    accent,
+  })),
 );
 
 /**
