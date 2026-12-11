@@ -17,15 +17,15 @@
     "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
     "2026-12-08 (queue 2 batch 2): skipped, Bricks first: one calendar with two lanes a day is 🧱 bricks:F-029-T08 and a night's free hours as a slot to fill is bricks:F-029-T10 (recorded in bricks#177); neither is built or released",
     "Owner 2026-12-09 in chat: \"sessions and nights should show / position at starting time (nights should end at day after morning?); the night runs are blocks of 6 hours with a list of features in the description; this is not following tasks items inside queues\": a night shows from its start (23:00) to its end the next morning (bricks:F-029-T11), and lists the steps of the night queue's real batch (NERV's queue state, F-185-T01), not a forecast of any step that would end sooner at night; until a night queue exists, no night block is drawn",
-    "2026-12-10, skipped (Queue B batch 6): its Bricks pieces are built but not released: bricks:F-029-T10 and F-029-T11 merged in bricks#224 after 0.20.0, which NERV has; it waits for the next Bricks release (🧱 Bricks:F-017-T05, an owner OK)"
+    "2026-12-10, skipped (Queue B batch 6): its Bricks pieces are built but not released: bricks:F-029-T10 and F-029-T11 merged in bricks#224 after 0.20.0, which NERV has; it waits for the next Bricks release (🧱 Bricks:F-017-T05, an owner OK)",
+    "2026-12-11 (Queue A batch 15): its wait on 🧱 Bricks:F-017-T05 stood for the next Bricks release; 🧱 Bricks 0.21.0 (2026-12-11) ships F-029-T10 and F-029-T11, so that dependency is replaced by this note; NERV moves to ^0.21.0 in 𖣂 NERV#1479"
   ],
   "dependsOn": [
     "F-170-T14",
     "F-164-T12",
     "bricks:F-029-T08",
     "bricks:F-029-T10",
-    "bricks:F-029-T11",
-    "bricks:F-017-T05"
+    "bricks:F-029-T11"
   ],
   "resources": [
     "web/src/timeline-view.ts",
@@ -88,6 +88,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1480,
+      "note": "Queue A batch 15"
     }
   ]
 }

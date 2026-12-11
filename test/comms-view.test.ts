@@ -12,6 +12,7 @@ import {
   replyLines,
   savedConversation,
   speaker,
+  withContext,
 } from '../src/comms-view.ts';
 
 test('the command catalog becomes composer commands in the page language; malformed entries are left out', () => {
@@ -84,4 +85,13 @@ test('the conversation id: a kept one is reused only when valid; a new one is da
   const id = newConversationId(new Uint8Array([0, 35, 255]));
   assert.equal(id, 'dashboard:000z73');
   assert.equal(savedConversation(id), id);
+});
+
+test('F-164-T57: the Workshop chat sends the selected step as an About line before the message, a command as typed', () => {
+  assert.equal(
+    withContext('when will the fix be on?', 'nerv:F-164-T49'),
+    'About: nerv:F-164-T49\nwhen will the fix be on?',
+  );
+  assert.equal(withContext('what step is the counter panel?', ''), 'what step is the counter panel?');
+  assert.equal(withContext('/help', 'nerv:F-164-T49'), '/help');
 });

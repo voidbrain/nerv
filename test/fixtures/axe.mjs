@@ -12,7 +12,8 @@ const require = createRequire(import.meta.url);
 export const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 /**
- * An expression for the page: axe on `context` (a selector; the whole document when omitted) resolving to
+ * An expression for the page: axe on `context` (a selector; the whole document when omitted), once its CSS
+ * transitions have finished, resolving to
  * `{ violations, undecided }`. `undecided` lists the colour-contrast nodes axe could not decide, except those inside
  * an `accepted` selector, each named with the check that covers it instead.
  * @param {string} [context]
@@ -20,7 +21,10 @@ export const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), '
  */
 export function axeRun(context, accepted = {}) {
   const scope = context ? `document.querySelector(${JSON.stringify(context)})` : 'document';
-  return `axe.run(${scope}).then(r=>{const accepted=${JSON.stringify(Object.keys(accepted))};const inside=n=>{if(n.target.length!==1)return false;const e=document.querySelector(n.target[0]);return !!e&&accepted.some(a=>e.closest(a))};return{violations:r.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target.join(' ')),why:v.nodes.map(n=>n.any.map(a=>a.message).join(' '))})),undecided:r.incomplete.filter(v=>v.id==='color-contrast').flatMap(v=>v.nodes).filter(n=>!inside(n)).map(n=>({target:n.target.join(' '),why:n.any.map(a=>a.message).join(' ')}))}})`;
+  // B-309: wait for the CSS transitions running in the scope (a tab's background after a click), so axe measures
+  // settled colours, not a frame between two; animations (a spinner, the CRT flicker) never finish and are not waited on.
+  const settled = `Promise.all((${scope}===document?document.getAnimations():${scope}.getAnimations({subtree:true})).filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{})))`;
+  return `${settled}.then(()=>axe.run(${scope})).then(r=>{const accepted=${JSON.stringify(Object.keys(accepted))};const inside=n=>{if(n.target.length!==1)return false;const e=document.querySelector(n.target[0]);return !!e&&accepted.some(a=>e.closest(a))};return{violations:r.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target.join(' ')),why:v.nodes.map(n=>n.any.map(a=>a.message).join(' '))})),undecided:r.incomplete.filter(v=>v.id==='color-contrast').flatMap(v=>v.nodes).filter(n=>!inside(n)).map(n=>({target:n.target.join(' '),why:n.any.map(a=>a.message).join(' ')}))}})`;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { TimelineView } from './timeline-view.ts';
 import { RiverView } from './river-view.ts';
 import { BacklogView } from './backlog-view.ts';
+import { WorkshopChat } from './workshop-chat.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import {
   afterRenderEffect,
@@ -240,8 +241,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
     RiverView,
     BacklogView,
     BxDraftBar,
+    WorkshopChat,
   ],
   template: `
+    <nerv-workshop-chat [context]="selectedId()" />
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
@@ -3733,14 +3736,18 @@ export class WorkGraphView {
     // F-164-T30: while the task panel is open the page knows it, so on the phone everything under it is hidden.
     // F-164-T41: a positions draft saved earlier is read back, so the numbers follow it.
     void this.positionsDraft.restore();
+    const inChat = (ev: Event) =>
+      ev.composedPath().some((el) => el instanceof Element && el.localName === 'nerv-workshop-chat');
     const onDocClick = (ev: MouseEvent) => {
       if (!this.selectedId() || this.ignoreOutsideClick) return;
       const panel = this.panel()?.nativeElement;
       if (panel && ev.composedPath().includes(panel)) return;
+      // F-164-T57: the Misato chat talks about the selected step, so using it keeps the selection.
+      if (inChat(ev)) return;
       this.closePanel();
     };
     const onDocKeydown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && this.selectedId()) {
+      if (ev.key === 'Escape' && this.selectedId() && !inChat(ev)) {
         ev.preventDefault();
         this.closePanel();
       }
