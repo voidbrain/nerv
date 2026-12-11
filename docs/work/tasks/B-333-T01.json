@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-333-T01",
+  "parent": "B-333",
+  "title": "pilot-choice prints an aligned table, with missing packs listed below it",
+  "goal": "pilot-choice prints an aligned table, with missing packs listed below it",
+  "status": "planned",
+  "acceptance": [
+    "A test committed failing first: columns padded to their widest cell (as the other nerv tables), long text wrapped or cut with …; a pilot with no pack shows '—' in the empty columns and the hint once below the table; the proposal line last"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1525,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
