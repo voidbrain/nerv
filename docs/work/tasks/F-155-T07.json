@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-155-T07",
+  "parent": "F-155",
+  "title": "Evaluate Songe: pilots that learn from the owner's corrections on the local model, gated by their Gauntlet pack",
+  "goal": "Evaluate Songe: pilots that learn from the owner's corrections on the local model, gated by their Gauntlet pack",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-12 in chat: \"yes\" (record it), on https://souslabs.ai/songe: a free local engine (Apache-2.0, Python 3.11+, MLX on Apple Silicon) that sits between an agent and Ollama/LM Studio as an OpenAI-compatible proxy and turns corrections into instructions or a LoRA adapter while idle, checking each new version against the owner's own conversations; no account or telemetry; frontier distillation off by default",
+    "Only after F-155-T06 (each pilot has its pack): a trial on one pilot, its pack's pass rate before and after, what it stores (conversations, adapters) and where, Italian cases; a recommendation (adopt behind the pack gate, or no) for the owner"
+  ],
+  "dependsOn": [
+    "F-155-T06"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 1530,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
