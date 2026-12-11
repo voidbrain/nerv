@@ -44,6 +44,10 @@
     {
       "pr": 1449,
       "note": "Queue C batch 1, skipped"
+    },
+    {
+      "pr": 1498,
+      "note": "Queue B batch 7"
     }
   ],
   "relates": [
