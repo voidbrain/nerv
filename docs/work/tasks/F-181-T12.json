@@ -13,6 +13,7 @@
     "Owner 2026-12-10: a run setting: run N agents (1, 2, 3, ...) for 1 h, 1 day, without end, until tonight, from 01:00, or until a named step is ready; the forecast and the river adapt at once (the running count from F-185-T04, starting at a time from F-185-T10)",
     "Owner 2026-12-10: scrolling up shows the past; owner decision 2026-12-10: grouped by train (a landing is when work reaches main), with a date line between days",
     "Owner 2026-12-10: \"basically it is dropping nite zones for a dedicated panel, the rest should be the same\": the design lists every part of the current river (F-181-T03, T05 to T11, F-191-T03) and says for each whether v2 keeps, moves or drops it; owner decision 2026-12-10: v2 replaces the river (one version of each thing); the parts the sketch does not show stay (zoom and genes view, the running step and done counts, every dependency line, blocks and Parked, the batch side panel, search and the what-if switch, Add a queue, the river's own scroll and pan)",
+    "Owner 2026-12-11 in chat: \"river2 is quite similar to river1 so probably it will not be from scratch. worth passing to design the actual page?\": the design starts from the current page, not a blank one: screenshots of today's river (built from main, 1440 px and 390 px, en) go in the design note, each part marked keep, move or drop; the mock is a change to that page, and the build steps change web/src/river-view.ts and its Bricks parts step by step instead of building a new page",
     "Output: a design note under docs/design/ with one mock (Bricks first: any new part is a 🧱 Bricks step first) and the build steps split at most 1 to 2 days each, with estimates, for the owner to choose; no code in this step"
   ],
   "dependsOn": [
@@ -44,5 +45,8 @@
       "pr": 1456,
       "note": "recorded"
     }
+  ],
+  "areas": [
+    "workshop-and-planning"
   ]
 }

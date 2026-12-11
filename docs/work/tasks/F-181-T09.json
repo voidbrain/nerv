@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "Batch river: search a step, the what-if queue switch, as designed",
   "goal": "Batch river: search a step, the what-if queue switch, as designed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-09, found answering the owner (\"weren't already planned?\"): docs/design/batch-river.md plans \"Search a step\" (the river scrolls to the batch that holds or will hold it and says how much work comes before it, for example about 14 h, 3 batches, about Thursday) and \"What-if queues\" (a Queues 1 · 2 · 3 switch that re-plans the future zone, as the Timeline's switch), and F-181-T03 built neither",
-    "Both as designed; the queue switch shares the Timeline's setting; Italian and English; axe; browser tests committed failing first"
+    "Both as designed; the queue switch shares the Timeline's setting; Italian and English; axe; browser tests committed failing first",
+    "2026-12-10, implemented (Queue B batch 6): a Find a step form (an exact step ID, with or without the project) opens the batch that holds it, scrolls it into view and says the open work its queue does before it, the batch count and the forecast day; a Queues in parallel select (1–4) is the Timeline's saved setting, so it re-plans the river and the Timeline. Unit and browser tests committed failing first."
   ],
   "dependsOn": [],
   "resources": [
@@ -41,6 +42,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1473,
+      "note": "Queue B batch 6"
     }
   ],
   "areas": [

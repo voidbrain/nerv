@@ -21,6 +21,7 @@ import {
 } from '@angular/core';
 import { stepStateWord, stepStateWords, toVerify } from '../../src/step-state.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
+import { workingFull, workingShort } from './working-words.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
@@ -592,7 +593,12 @@ function readLines(): { dependency: boolean; flow: boolean } {
           (stepOpen)="openKeepingFocus($event)"
         />
       } @else if (mode() === 'river') {
-        <nerv-river [nodes]="graph().nodes" [repos]="graph().repos" (stepOpen)="openKeepingFocus($event)" />
+        <nerv-river
+          [nodes]="graph().nodes"
+          [repos]="graph().repos"
+          [jobs]="jobs()"
+          (stepOpen)="openKeepingFocus($event)"
+        />
       } @else if (mode() === 'backlog') {
         <nerv-backlog [graph]="graph()" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'tree') {
@@ -3117,22 +3123,11 @@ export class WorkGraphView {
   }
   /** F-164-T05: a short marker: the agent and its start, a claim and its start, or the PR. */
   protected workingShort(w: WorkingMarker): string {
-    const t = this.t();
-    if (w.source === 'pr') return t.wgWorkingPrShort.replace('{n}', '' + w.pr);
-    const time = w.since ? formatDate(w.since, this.language.lang()).time : '';
-    const short = w.source === 'job' ? t.wgWorkingJobShort.replace('{agent}', w.agent) : t.wgWorkingClaimShort;
-    return time ? `${short} · ${time}` : short;
+    return workingShort(w, this.t(), this.language.lang());
   }
   /** F-164-T05: the marker in words, naming its source and age, for hover, screen readers and the step panel. */
   protected workingFull(w: WorkingMarker): string {
-    const t = this.t();
-    if (w.source === 'pr') return t.wgWorkingPr.replace('{n}', '' + w.pr);
-    const since = w.since ? formatDate(w.since, this.language.lang()).full : '';
-    const text =
-      w.source === 'job'
-        ? t.wgWorkingJob.replace('{job}', w.job).replace('{agent}', w.agent)
-        : t.wgWorkingClaim.replace('{who}', w.owner);
-    return since ? `${text}, ${t.wgWorkingSince.replace('{t}', since)}` : text;
+    return workingFull(w, this.t(), this.language.lang());
   }
   /** F-164-T30: on the Workshop page the view fills the window below the page bar and scrolls inside. */
   readonly fill = input(false);

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-205-T01",
+  "parent": "F-205",
+  "title": "Expand all and Collapse all open and close groups in every view, never hide results; disabled where a view has no groups",
+  "goal": "Expand all and Collapse all open and close groups in every view, never hide results; disabled where a view has no groups",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 in chat: \"expand all / collapse in graph rn they keep the visualization but filter out the results i think, in graph it says +1357. but, for instance in timeline, i prefer collapse expand categories, not results. so probably same behaviour in other pages. (in pages where not makes sense, is it disabled?)\"",
+    "Today Collapse all (web/src/work-graph.ts collapseAll, views.expanded false) shows a window of 10 steps with the rest folded into '+ N more' blocks (F-164-T20, F-164-T21), and Expand all shows every step; neither is ever disabled",
+    "Collapse all folds every group of the current view and Expand all opens every group: the Graph's areas, the Tree's branches, the List's area groups, the Timeline's area rows (the Timeline half of F-170-T11), and the Summary and Backlog sections; every step stays counted in its folded group, none is filtered out",
+    "In a view with no groups (the Treemap, and any other view the PR names) both buttons are disabled in place with a tooltip saying why (F-164-T70: controls a view does not use are disabled, never removed)",
+    "Browser tests committed failing first, per view, in en and it; axe",
+    "Paging is F-205-T02 (owner 2026-12-11: 50 at a time, loaded as you scroll), not Expand all"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1476,
+      "note": "recorded"
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-170-T11",
+      "kind": "distinct",
+      "why": "F-170-T11 builds the Timeline's Gantt v2 rows; this step makes the shared Expand and Collapse all act on groups in every view, the Timeline's included"
+    },
+    {
+      "step": "F-164-T20",
+      "kind": "distinct",
+      "why": "F-164-T20 made the hidden runs; this step stops Collapse all from hiding results"
+    }
+  ]
+}
