@@ -35,7 +35,8 @@
     "Italian and English; axe; tests committed failing first",
     "2026-12-10 (queue 1, batch 11), skipped for a design review, not started: removing the whole-result marks \"with their state\" and moving the measure onto findings is a data migration of NERV's SQLite (workshop_review_marks holds the owner's accepted and declined marks with their measures and skills; the finding decisions table gains measure and skill), which the queue rules send to a fresh-context design review first. Needed before it starts: a short plan the reviewer reads, answering (1) whether existing accepted or declined marks become \"Evaluated ✓\" (kept, one row each) or are dropped, (2) whether an existing result-level measure is dropped or copied onto that run's accepted findings, (3) the API change (/api/live-index/review-marks takes {mark: 'evaluated'} only; the finding decision POST takes measure and skill) and the tests it removes (test/review-marks.test.ts accept/decline cases, test/adoption-effect.*, test/review-tokens.browser.mjs move to findings). Owner question (plain words): when the whole-result Accept and Decline go, should the results you already accepted or declined show as Evaluated, or start again as To check?",
     "design: docs/design/F-166-T36.md",
-    "2026-12-11 (Queue B batch 8), skipped again, not built: the plan the review needs is written (docs/design/F-166-T36.md: additive, no row rewritten or deleted; old marks read as Evaluated; result-level measures not copied; about 3 h against 1.5 h). Before it starts: a fresh-context design review of the note (the main session) and the owner's answer to the question above"
+    "2026-12-11 (Queue B batch 8), skipped again, not built: the plan the review needs is written (docs/design/F-166-T36.md: additive, no row rewritten or deleted; old marks read as Evaluated; result-level measures not copied; about 3 h against 1.5 h). Before it starts: a fresh-context design review of the note (the main session) and the owner's answer to the question above",
+    "2026-12-11, owner decision in chat: \"Evaluated\": results the owner already accepted or declined show as Evaluated, never back as To check; the earlier verdict counts as the evaluation (Queue B batch 8 asked, docs/design/F-166-T36.md)"
   ],
   "validation": [
     "npm run check:fast",
@@ -63,6 +64,10 @@
     {
       "pr": 1500,
       "note": "Queue B batch 8"
+    },
+    {
+      "pr": 1506,
+      "note": "recorded 2026-12-11"
     }
   ]
 }
