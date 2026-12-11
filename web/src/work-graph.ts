@@ -3530,7 +3530,12 @@ export class WorkGraphView {
   private readonly forecastStore = inject(ForecastStore);
   private readonly forecastNow = Date.now();
   protected readonly turnSessions = computed(() => {
-    const speed = measuredSpeed(this.graph().nodes, this.forecastNow, this.forecastStore.queuesRan());
+    const speed = measuredSpeed(
+      this.graph().nodes,
+      this.forecastNow,
+      this.forecastStore.queuesRan(),
+      this.forecastStore.landingHours(),
+    );
     const settings = forecastSettings(speed, this.forecastStore.saved());
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
   });
@@ -4319,7 +4324,7 @@ export class WorkGraphView {
   private readonly startOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now, this.forecastStore.queuesRan());
+    const speed = measuredSpeed(nodes, now, this.forecastStore.queuesRan(), this.forecastStore.landingHours());
     const settings = forecastSettings(speed, this.forecastStore.saved());
     return { now, queues: settings.queues, starts: startTimes(nodes, settings, speed, now) };
   });

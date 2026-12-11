@@ -13,6 +13,7 @@ import type { RepoName } from './workshop-cards.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
 import { readRunwayAnswer, type LiveIndexRunwayView } from './workshop-runway.ts';
 import { readMergedAnswer, type LiveIndexMergedView } from './workshop-merged.ts';
+import { readLandingAnswer, type LiveIndexLandingView } from './workshop-landing.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from './workshop-health.ts';
 import { readGapAnswer, type LiveIndexGapsView } from './workshop-gaps.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
@@ -695,6 +696,49 @@ export async function readLiveIndexMerged(options: {
     return { state: 'ready', ...readMergedAnswer(out.structured) };
   } catch (e) {
     return failedRead((e instanceof Error ? e.message : 'Merged PRs could not be read.').slice(0, 300));
+  }
+}
+
+/** F-170-T24: the median hours a PR takes from open to merge (coordinator `trend_stats`), through a read grant. */
+export async function readLiveIndexLanding(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+}): Promise<LiveIndexLandingView> {
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'trend_stats');
+  if (server?.off) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is switched off in NERV's tools` };
+  if (!server || !grant)
+    return {
+      state: 'not-set-up',
+      commands: [
+        ...(server ? [] : [`nerv tools add ${LIVE_INDEX_SERVER} ${LIVE_INDEX_URL}`]),
+        `nerv tools grant ${LIVE_INDEX_SERVER}/trend_stats`,
+      ],
+    };
+  if (!isHttpServer(server)) return { state: 'failed', reason: `${LIVE_INDEX_SERVER} is not registered by its URL` };
+  if (grant.effect !== 'read')
+    return {
+      state: 'failed',
+      reason: `trend_stats is granted as ${grant.effect}; lead times are read only through a read grant (nerv tools revoke, then nerv tools grant)`,
+    };
+  try {
+    const out = (await options
+      .toolsProcess()
+      .call(
+        'tools.call',
+        { server: LIVE_INDEX_SERVER, tool: 'trend_stats', args: {}, fingerprint: grant.fingerprint },
+        20_000,
+      )
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+      error?: string;
+      structured?: unknown;
+    };
+    if (out.error) throw new Error(out.error);
+    if (out.structured === undefined) throw new Error('trend_stats sent no structured answer');
+    return { state: 'ready', hours: readLandingAnswer(out.structured) };
+  } catch (e) {
+    return failedRead((e instanceof Error ? e.message : 'Lead times could not be read.').slice(0, 300));
   }
 }
 
