@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-181-T23",
+  "parent": "F-181",
+  "title": "River: one scroll area, and the scrollbars shown only while scrolling",
+  "goal": "River: one scroll area, and the scrollbars shown only while scrolling",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 on the River screenshot (the river and the page each draw a vertical scrollbar, side by side): \"so i dont need to worry about scrollbars, right? thinking about hide them when not scrolling dragging.\" The river scrolls inside one area (the page does not scroll as well); NERV adopts 🧱 Bricks:F-048's scrollbar style everywhere once released (thin, themed, shown while scrolling, hovering or focused); a browser test committed failing first: at 1440 and 1024 px the River page has one vertical scroll container; Italian and English; axe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1518,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

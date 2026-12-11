@@ -4,9 +4,10 @@
   "parent": "F-208",
   "title": "Owner decides where the step details open: a right side sheet or a centred dialog",
   "goal": "Owner decides where the step details open: a right side sheet or a centred dialog",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner 2026-12-11: \"even the bottom 40% probably not the best.\" Two options for the owner: (A) a side sheet on the right, full height, about 480 px wide and resizable (B-237), the graph stays usable beside it, full screen on a phone (the Bricks side-sheet of F-178-T04, Bricks:F-006-T21); (B) a centred dialog, about 720 px wide and 80% high, the page dimmed, Escape and a click outside close it, full screen on a phone. The main session recommends A (the graph and the step stay in view together). The answer goes in this step and in F-178-T04; the build follows in F-178-T04 (A) or a new step (B)"
+    "Owner 2026-12-11: \"even the bottom 40% probably not the best.\" Two options for the owner: (A) a side sheet on the right, full height, about 480 px wide and resizable (B-237), the graph stays usable beside it, full screen on a phone (the Bricks side-sheet of F-178-T04, Bricks:F-006-T21); (B) a centred dialog, about 720 px wide and 80% high, the page dimmed, Escape and a click outside close it, full screen on a phone. The main session recommends A (the graph and the step stay in view together). The answer goes in this step and in F-178-T04; the build follows in F-178-T04 (A) or a new step (B)",
+    "2026-12-11, owner decision in chat: \"A (recommended)\": the step details open as a side sheet on the right, keeping the view visible; F-208-T01 builds it there"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,11 +25,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
