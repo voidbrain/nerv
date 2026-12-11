@@ -81,8 +81,10 @@ export function riverPlan(
   const holder = new Map<string, string>();
   const plan: RiverPlanBatch[] = [];
   const doneInStore = new Set<string>();
-  // B-330: a step its store batch skipped moves on: it is no work left in that batch.
+  // B-330: a step its store batch skipped moves on: it is no work left in that batch, never its next step, and
+  // (F-185-T16) goes first into its queue's next batch.
   const skipped = new Set<string>();
+  const carry = new Map<number, string[]>();
   const isDone = (n: WorkGraphNode) => n.state === 'done' || awaitsVerification(n) || doneInStore.has(n.id);
   const kept = new Map<number, string[]>();
   for (let queue = 1; queue <= queues; queue++) {
@@ -97,6 +99,7 @@ export function riverPlan(
         own.map((s) => s.step),
       );
       moved.forEach((id) => skipped.add(id));
+      carry.set(queue, [...moved]);
     }
   }
   [...kept.values()].flat().forEach((id) => taken.add(id));
@@ -116,11 +119,16 @@ export function riverPlan(
       const batch =
         round === 1
           ? (kept.get(queue) ?? freezeBatch(nodes, { taken: new Set([...taken, ...toVerify]) }))
-          : nodes
-              .filter((n) => !taken.has(n.id) && !awaitsVerification(n) && (agentCanStart(n) || ready(n)))
-              .sort(byOrder)
-              .slice(0, BATCH_SIZE)
-              .map((n) => n.id);
+          : [
+              ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
+                const n = byId.get(id)!;
+                return !isDone(n) && n.block === null;
+              }),
+              ...nodes
+                .filter((n) => !taken.has(n.id) && !awaitsVerification(n) && (agentCanStart(n) || ready(n)))
+                .sort(byOrder)
+                .map((n) => n.id),
+            ].slice(0, BATCH_SIZE);
       if (!batch.length) continue;
       batch.forEach((id) => taken.add(id));
       frozen.set(queue, batch);
@@ -129,9 +137,10 @@ export function riverPlan(
     for (const [queue, batch] of frozen) {
       const id = `q${queue}-b${round}`;
       batch.forEach((s) => holder.set(s, id));
-      const next = round === 1 ? nextInQueue(queue, nodes, { batches: frozen, running: new Map() }).step : null;
+      const unskipped = new Map([...frozen].map(([q, b]) => [q, b.filter((s) => !skipped.has(s))]));
+      const next = round === 1 ? nextInQueue(queue, nodes, { batches: unskipped, running: new Map() }).step : null;
       const own = batch.map((s) => byId.get(s)!);
-      const open = own.filter((n) => !isDone(n) && !skipped.has(n.id));
+      const open = own.filter((n) => !isDone(n) && !(round === 1 && skipped.has(n.id)));
       const known = open.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);
       plan.push({
         id,
