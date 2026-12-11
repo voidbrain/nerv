@@ -6,11 +6,17 @@
   "goal": "A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode",
   "status": "planned",
   "acceptance": [
-    "Browser test over every theme, mode and accent"
+    "Browser test over every theme, mode and accent",
+    "2026-12-11, owner (river screenshot, ~18:40: the Zoom select is white in a dark theme): \"zoom missing nerv token i guess. this is not the first time. didn't we have a fail first test?\"",
+    "Cause found on 2026-12-11: bx-river draws its Zoom with bx-select, which paints --bx-control-bg and --bx-control-fg. Bricks declares those component tokens on :root and [data-bx-theme] as var(--bx-surface-sunken) and var(--bx-text), and a custom property resolves where it is declared, so they keep Bricks' light base values. web/src/river-view.ts maps the base tokens (--bx-surface-sunken, --bx-text, --bx-control-border) on .rv-wrap but not --bx-control-bg and --bx-control-fg, as other NERV components do; NERV sets no data-bx-theme, so nothing re-resolves them: a light select in a dark theme, the same class as B-227, B-292 and B-318",
+    "Why no test caught it: this step (the class guard, P1 since 2026-12-09) was never built. test/dashboard.test.ts \"every select is capped at its container width\" only matches the old dashboard's CSS max-width by regex; test/review-tokens.browser.mjs is about token usage per review session (F-166-T21), not theme tokens; B-318's test/workshop-chat-theme.browser.mjs checks only the chat popover; test/workshop-river.browser.mjs checks the Zoom select's name and value, not its colours",
+    "The guard, committed failing first (the river Zoom fails it today): in every theme and accent in dark mode, every select, input, textarea and button on each Workshop view (Graph, Tree, River with its plan column and group panel, Timeline, Summary, Your turn) and the dashboard, native or Bricks, has a background no lighter than its panel and a text colour from the theme (never the user agent's or Bricks' light base); then the river fix (map --bx-control-bg and --bx-control-fg, or one shared token map for every component instead of twelve copies). The Bricks side guard is 🧱 Bricks:B-037"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "web/src/river-view.ts",
+    "web/src/styles.css",
+    "src/dashboard-theme.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -34,6 +40,10 @@
     {
       "pr": 1406,
       "note": "recorded"
+    },
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
     }
   ],
   "areas": [

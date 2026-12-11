@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-328",
+  "kind": "bug",
+  "title": "Windows CI cancels the pilot tests on time (pilot-model and pilots, fail 0, cancelled 2)",
+  "priority": "P3",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}

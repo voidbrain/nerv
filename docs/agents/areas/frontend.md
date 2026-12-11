@@ -24,7 +24,7 @@
 - Read `native/README.md` and the current pairing decision. Never ship root/provider credentials to the companion, its URL, argv, `UserDefaults`, logs, or Brain.
 - Native TLS is opt-in and pinned before sending a ticket/client token; no blanket trust bypass or global trust-store installation.
 - `NativeAuth` owns a separate private verifier database in process C; it must not hold reminder transactions. Tickets are 2-minute single-use; client credentials are read-only and revocable with 30-day expiry.
-- Swift tests/build run on macOS CI; Linux does not establish native acceptance. Keychain prompts, menu interaction, notifications and service login/logout need explicit evidence. Keep local Forget pairing distinct from server revocation. Build artifacts are ad-hoc signed previews, not notarized installers.
+- Swift tests/build run on macOS CI after each merge to `main` and nightly, not on pull requests (B-272); Linux does not establish native acceptance. Keychain prompts, menu interaction, notifications and service login/logout need explicit evidence. Keep local Forget pairing distinct from server revocation. Build artifacts are ad-hoc signed previews, not notarized installers.
 
 ## Native notifications and OS actions
 

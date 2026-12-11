@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-326-T02",
+  "parent": "B-326",
+  "title": "Timeline calendar: the grid fills the width, its controls stay on screen, chips show their text",
+  "goal": "Timeline calendar: the grid fills the width, its controls stay on screen, chips show their text",
+  "status": "planned",
+  "acceptance": [
+    "Owner screenshots 2026-12-11 (~18:40), Timeline, Calendar (\"Your sessions and the night runs\"), Month view: the grid stops at about half the page width and leaves the right half empty, while the Week, Month and Day off buttons run off the right edge of the screen; every session chip is cut to \"19:00 Propo…\"; with \"Day cells\" on, the day numbers get dashed boxes but the layout is otherwise the same",
+    "Found in the code on 2026-12-11: web/src/timeline-view.ts puts the whole session text in each chip label (\"Proposed session 19:00 · 30 min · the step lines\", because bx-calendar names a session by its label only, bricks:B-010), so a chip can only show its start and the first letters; where the width goes (the host or bx-calendar's month grid) is found by the failing test, and a Bricks cause gets a 🧱 Bricks step",
+    "A browser test committed failing first at 1024, 1440 and 1600 px: the month and week grids fill the section width, the view buttons stay inside the screen, a chip shows a short label (\"19:00 session\", or wraps) with the full text as its name and title; Day cells on and off; axe; Italian and English. Relates: B-326-T01 (the river plan column) and 🧱 Bricks:B-039"
+  ],
+  "dependsOn": [
+    "bricks:B-039-T01"
+  ],
+  "resources": [
+    "web/src/timeline-view.ts",
+    "test/workshop-timeline.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

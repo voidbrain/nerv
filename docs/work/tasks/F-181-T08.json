@@ -11,10 +11,12 @@
     "Needs bx-river to draw links without a selection (a 🧱 Bricks step, Bricks first); Italian and English; axe; tests committed failing first",
     "Owner 2026-12-09 in chat, answering the chip proposal: \"I'd show lines too, you can scroll, and zoom out, right?\". This replaces the design's \"lines for the selected batch or step only\" (docs/design/batch-river.md, \"Lines\") and the chip assumed above: lines are always on, the selected batch's highlighted, the rest drawn thin; consecutive batches in a queue join with one line (as designed)",
     "Steps a batch waits on that are in no batch get a place to end the line: an \"Outside the queues\" column at the river's side with one small card per such step (ID, title, area), which opens the task panel; scrolling and the zoom levels (F-181-T05) keep a dense river readable. The design doc is updated with the change",
-    "2026-12-11 (Queue A batch 32), skipped: with Bricks 0.23.0 the lines are always on (bx-river riverAllLinks) and a line to a step in no batch ends at its pool chip, so what is left here is giving the pool's steps their dependsOn; that pool is F-181-T14, not started this batch, so the two are best built together. The outside column was replaced by the pool (🧱 Bricks:F-033-T05)."
+    "2026-12-11 (Queue A batch 32), skipped: with Bricks 0.23.0 the lines are always on (bx-river riverAllLinks) and a line to a step in no batch ends at its pool chip, so what is left here is giving the pool's steps their dependsOn; that pool is F-181-T14, not started this batch, so the two are best built together. The outside column was replaced by the pool (🧱 Bricks:F-033-T05).",
+    "2026-12-11, owner on the River screenshot: \"lines will be fixed too in final layout? overlapping, weid start end point, no arrows\": the line drawing itself is 🧱 Bricks:B-040 (lines leave the prerequisite's bottom edge and enter the dependent's top edge with an arrowhead, in the gutters, never over a card, no shared paths); this step adopts it once released"
   ],
   "dependsOn": [
-    "bricks:F-033-T05"
+    "bricks:F-033-T05",
+    "bricks:B-040-T01"
   ],
   "resources": [
     "AGENTS.md"
