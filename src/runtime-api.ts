@@ -217,6 +217,8 @@ export interface StoreApi {
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
+  /** F-181-T07: each queue's latest batch, for the batch river. */
+  queueBatches?(): import('./queue-store.ts').QueueBatch[];
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
   explainStep?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** Plain words on a Gap review record, from the local model. */
