@@ -4,14 +4,15 @@
   "parent": "F-181",
   "title": "One group panel for a batch, a session and a night: the river and the calendar open the same panel",
   "goal": "One group panel for a batch, a session and a night: the river and the calendar open the same panel",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"are calendar panels and river's panels different?\": they were (the river's own rv-panel; the calendar's session card planned in F-170-T16). One panel shows any group of steps (a batch, an owner session, a night run): its kind, queue or session, start and length, then one row per step with the project icon and name, ID, title, hours and what runs on it (F-181-T07), Park and Move (F-185-T02); a row opens the Workshop's task panel; Pause, Stop and Resume where the group is a queue (F-164-T93)",
     "Drawn by a 🧱 Bricks component (Bricks first; a Bricks step first if none fits); the river and the calendar both use it, and F-170-T16 builds on it instead of a second design",
     "Italian and English; axe; one browser test opens it from the river and from the calendar",
     "2026-12-11 (Queue A batch 24), skipped: bx-calendar emits nothing for a click on a session or a night (only itemSelect for item cards and slotSelect for a free slot), so the calendar cannot open the group panel; recorded as 🧱 bricks:F-033-T13 (sessionSelect, nightSelect), added to dependsOn. bx-group-panel (Bricks 0.22.0) fits the river side; build both together once F-033-T13 is released.",
     "2026-12-11 (Queue A batch 27): skipped: Bricks 0.23.0 is not on npm yet (0.22.0); it starts once the release is out.",
-    "2026-12-11 (Queue A batch 31), implemented on Bricks 0.23.0: src/step-groups.ts makes a batch, an owner session and a night run one group (unit tested); web/src/group-panel.ts draws it with 🧱 Bricks bx-group-panel (kind, heading, meta, one bx-step-card row per step with the project's icon, ID, title, hours and what runs on it; a row opens the task panel); the river's own rv-panel is gone, and the Timeline's calendar opens the panel through sessionSelect and nightSelect. Browser test (en, it, axe) opens it from the river and from the calendar. Not in the panel yet: Park and Move wait on F-185-T02 (NERV#1503, not merged), Pause, Stop and Resume on F-164-T93 (planned). Only a real project icon is drawn as a row's mark: a name drawn as the mark runs into the ID in the row's read text (axe label-content-name-mismatch), recorded as 🧱 Bricks:B-033."
+    "2026-12-11 (Queue A batch 31), implemented on Bricks 0.23.0: src/step-groups.ts makes a batch, an owner session and a night run one group (unit tested); web/src/group-panel.ts draws it with 🧱 Bricks bx-group-panel (kind, heading, meta, one bx-step-card row per step with the project's icon, ID, title, hours and what runs on it; a row opens the task panel); the river's own rv-panel is gone, and the Timeline's calendar opens the panel through sessionSelect and nightSelect. Browser test (en, it, axe) opens it from the river and from the calendar. Not in the panel yet: Park and Move wait on F-185-T02 (NERV#1503, not merged), Pause, Stop and Resume on F-164-T93 (planned). Only a real project icon is drawn as a row's mark: a name drawn as the mark runs into the ID in the row's read text (axe label-content-name-mismatch), recorded as 🧱 Bricks:B-033.",
+    "2026-12-11, closed (Queue A batch 31 closing sweep): #1508 merged as 7beb6ec; main CI run 48818691692 passed on the first attempt; acceptance automated (unit and browser tests). F-181-T13 stays implemented: the owner compares the plan column with the approved mock"
   ],
   "dependsOn": [
     "F-181-T07",
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -65,6 +66,10 @@
     {
       "pr": 1508,
       "note": "batch 31"
+    },
+    {
+      "pr": 1512,
+      "note": "closing sweep"
     }
   ],
   "areas": [
