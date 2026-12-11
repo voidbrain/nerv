@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-321-T01",
+  "parent": "B-321",
+  "title": "Keep the chat popover clear of the open step panel",
+  "goal": "Keep the chat popover clear of the open step panel",
+  "status": "planned",
+  "acceptance": [
+    "A browser test committed failing first at 1440, 1024 and 390 px: with a step panel open, the chat popover and the panel never overlap (the popover opens beside the panel, or the panel's own Ask Misato opens the chat inside the panel), the floating button stays reachable, focus order panel then chat; Italian and English; axe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
