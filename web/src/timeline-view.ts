@@ -79,7 +79,15 @@ import { FastestOrderPanel } from './fastest-order-panel.ts';
         <summary class="tl-h">{{ t().tlLabel }}</summary>
         <!-- the forecast scrolls inside its own box, so the sections below stay near -->
         <div class="tl-box" data-testid="tl-gantt-box" tabindex="0" role="region" [attr.aria-label]="t().tlBox">
-          <bx-gantt [label]="t().tlLabel" [items]="items()" [markers]="markers()" [emptyText]="t().tlEmpty" [(zoom)]="zoom" />
+          <bx-gantt
+            [label]="t().tlLabel"
+            [items]="items()"
+            [markers]="markers()"
+            [emptyText]="t().tlEmpty"
+            [endLabel]="t().tlEnds"
+            [locale]="locale()"
+            [(zoom)]="zoom"
+          />
         </div>
       </details>
       <nerv-fastest-order [nodes]="allNodes()" [settings]="settings()" [speed]="speed()" [goal]="goal()" />
@@ -321,6 +329,8 @@ export class TimelineView {
   })();
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
+  /** F-170-T09: the locale bx-gantt writes a folded area's end date in. */
+  protected readonly locale = computed(() => (this.lang.lang() === 'it' ? 'it-IT' : 'en-GB'));
   protected readonly zoom = signal<GanttZoom>('month');
   private readonly now = Date.now();
 

@@ -264,6 +264,7 @@
         "test/workshop-step-panel.browser.mjs",
         "test/workshop-summary.browser.mjs",
         "test/workshop-timeline-goal.browser.mjs",
+        "test/workshop-timeline-scope.browser.mjs",
         "test/workshop-timeline.browser.mjs",
         "test/workshop-fastest-order.browser.mjs",
         "test/timeline-days-off.browser.mjs",
