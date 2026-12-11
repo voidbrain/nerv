@@ -36,5 +36,7 @@
       "note": "recorded from its review"
     }
   ],
-  "areas": []
+  "areas": [
+    "local-core"
+  ]
 }
