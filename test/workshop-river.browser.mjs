@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { Store } from '../src/store.ts';
+import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { dayLabel } from '../src/dates.ts';
@@ -100,14 +102,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T30', kind: 'dependency' }],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });
-      const store = new Store(':memory:', undefined, { home });
+      // F-181-T07, B-317-T01: queue 1's batch is kept in NERV's queue state, frozen and its first step ticked done
+      // through the CLI as an agent does, in the data folder the served store then reads.
+      const cli = (...a) => {
+        const r = spawnSync(process.execPath, ['src/cli.ts', 'queue', '1', ...a], {
+          env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' },
+          encoding: 'utf8',
+        });
+        assert.equal(r.status, 0, r.stderr);
+      };
+      cli('freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
+      cli('done', `alpha:${id(1)}`, '--pr', '9');
+      const store = new Store(databasePath(home), undefined, { home });
       store.forecastSettings().save({ queues: 2, hoursPerDay: 4, night: { hours: 3, model: 'local' } });
-      // F-181-T07: queue 1's batch is kept in NERV's queue state, its first step done there.
-      store.queues().freeze(
-        1,
-        Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`),
-      );
-      store.queues().progress(1, `alpha:${id(1)}`, { state: 'done', pr: 9 });
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       });

@@ -1,4 +1,4 @@
-import { batchPrWait, queueBatchText } from './queue-store.ts';
+import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
 import { countOpenPrs } from './open-prs.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import {
@@ -267,7 +267,9 @@ export async function tryRunCliCommand(
     }
   } else if (command === 'queue') {
     // F-185-T01: agents read their batch and write progress back, instead of editing a queue file.
-    const usage = 'Usage: queue N [--json] | queue N freeze STEP… | queue N done|skip|open STEP [--pr N] [--note TEXT]';
+    const usage =
+      'Usage: queue N [--json] | queue N freeze STEP… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
+      ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template';
     const json = args.includes('--json');
     const rest = args.filter((a) => a !== '--json');
     const flag = (name: string) => {
@@ -280,9 +282,17 @@ export async function tryRunCliCommand(
     };
     const pr = flag('pr');
     const note = flag('note');
+    const file = flag('file');
+    const template = rest.includes('--template');
+    if (template) rest.splice(rest.indexOf('--template'), 1);
     const [n, sub, ...steps] = rest;
     if (!n || !/^\d+$/.test(n)) throw new Error(usage);
     const queue = Number(n);
+    // F-185-T05: the report's headings, to fill in and pass back with --file.
+    if (sub === 'report' && template && !steps.length && file === null) {
+      console.log(REPORT_HEADINGS.map((h) => `## ${h}\n`).join('\n'));
+      return true;
+    }
     const store = new Store(databasePath(home), readScrolls(home), { home });
     try {
       const q = store.queues();
@@ -293,11 +303,18 @@ export async function tryRunCliCommand(
           pr: pr === null ? null : Number(pr),
           note,
         });
-      else if (sub !== undefined || pr !== null || note !== null) throw new Error(usage);
+      else if (sub === 'sweep' && steps.length === 1 && ['done', 'skip', 'open'].includes(steps[0]!) && pr === null)
+        q.sweep(queue, steps[0] === 'skip' ? 'skipped' : (steps[0] as 'done' | 'open'), note);
+      else if (sub === 'report' && !steps.length && file !== null && pr === null && note === null)
+        q.report(queue, readFileSync(file === '-' ? 0 : file, 'utf8'));
+      else if (sub !== undefined || pr !== null || note !== null || file !== null || template) throw new Error(usage);
       const b = q.current(queue);
+      const closing = q.closing(queue);
       // F-185-T11: before an agent takes its next step, the open PRs of that step's repository.
       const wait = batchPrWait(b, countOpenPrs, readConfig(home).queueOpenPrLimit);
-      console.log(json ? JSON.stringify(b && { ...b, prWait: wait }, null, 2) : queueBatchText(b, queue, wait));
+      console.log(
+        json ? JSON.stringify(b && { ...b, prWait: wait, closing }, null, 2) : queueBatchText(b, queue, wait, closing),
+      );
     } finally {
       store.close();
     }

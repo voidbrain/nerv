@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-191-T11",
+  "parent": "F-191",
+  "title": "Automatic landing: trains by default, only for pushes the owner approved",
+  "goal": "Automatic landing: trains by default, only for pushes the owner approved",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 7; owner 2026-12-11: on by default, only for pushes the owner approved): a setting (on by default), the scheduler that fills trains while green PRs wait, and the approved-push filter (a push from a card the owner approved, recorded by the Ledger, or a session under a queue batch the owner froze); any other PR needs Land; F-191-T01 says when it cannot land; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1498,
+      "note": "Queue B batch 7"
+    }
+  ]
+}
