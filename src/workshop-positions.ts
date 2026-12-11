@@ -10,6 +10,9 @@ export interface Positions {
   now: string[];
   /** "repo:area" -> refs in their place inside the area. */
   areas: Record<string, string[]>;
+  /** F-185-T02 (coordinator:F-040-T03): each queue's refs; a ref is in one queue or parked, never both. */
+  queues?: string[][];
+  parked?: string[];
 }
 
 /** What a commit sends: the whole positions file and/or the whole area order, each with the base it was loaded at. */
@@ -52,8 +55,9 @@ function list(value: unknown, shape: RegExp, what: string): string[] {
 
 function positionsOf(value: unknown): Positions {
   const v = value as Record<string, unknown> | null;
-  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'now' && k !== 'areas'))
-    throw new Error('Positions take now and areas.');
+  const keys = ['now', 'areas', 'queues', 'parked'];
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !keys.includes(k)))
+    throw new Error('Positions take now, areas, queues and parked.');
   const areas = v.areas as Record<string, unknown> | null;
   if (!areas || typeof areas !== 'object' || Array.isArray(areas)) throw new Error('Positions take now and areas.');
   const out: Positions = { now: list(v.now, REF, 'now'), areas: {} };
@@ -61,6 +65,12 @@ function positionsOf(value: unknown): Positions {
     if (!AREA.test(area)) throw new Error('An area key must be <repo>:<area>.');
     out.areas[area] = list(refs, REF, area);
   }
+  if (v.queues !== undefined) {
+    if (!Array.isArray(v.queues) || v.queues.length > MAX) throw new Error('queues must be a list of lists.');
+    out.queues = v.queues.map((q, i) => list(q, REF, `queue ${i + 1}`));
+  }
+  if (v.parked !== undefined) out.parked = list(v.parked, REF, 'parked');
+  list([...(out.queues ?? []).flat(), ...(out.parked ?? [])], REF, 'queues and parked');
   return out;
 }
 
@@ -99,7 +109,7 @@ export function readShowAnswers(positions: unknown, areas: unknown): Extract<Pos
     throw new Error('the reorder job sent no positions or area order');
   return {
     state: 'ready',
-    positions: positionsOf({ now: p.now, areas: p.areas }),
+    positions: positionsOf({ now: p.now, areas: p.areas, queues: p.queues, parked: p.parked }),
     positionsBase: base(p.base, 'the positions base'),
     areaOrder: list(
       a.items.map((i) => (i as { ref?: unknown })?.ref),
@@ -164,7 +174,7 @@ export function positionsAfterLane(positions: Positions, areaRef: string, lane: 
     });
     areas[areaRef] = next;
   }
-  return { now, areas };
+  return { ...positions, now, areas };
 }
 
 /**
@@ -200,6 +210,44 @@ export function positionsAfterMove(
 export function positionsAfterPin(positions: Positions, id: string, pin: boolean): Positions {
   if (pin === positions.now.includes(id)) return positions;
   return { ...positions, now: pin ? [...positions.now, id] : positions.now.filter((r) => r !== id) };
+}
+
+/** F-185-T02: the queues without `id`, an emptied queue taken out. */
+function queuesWithout(positions: Positions, id: string): string[][] {
+  return (positions.queues ?? []).map((q) => q.filter((r) => r !== id)).filter((q) => q.length);
+}
+
+/**
+ * F-185-T02: Add to new queue (`queue` past the last) or Move to queue N (0-based): the step leaves its other queue or
+ * Parked and goes last in that queue. Queues are numbered after an emptied one is taken out.
+ */
+export function positionsAfterQueue(positions: Positions, id: string, queue: number): Positions {
+  const queues = (positions.queues ?? []).map((q) => q.filter((r) => r !== id));
+  if (queue < queues.length) queues[queue]!.push(id);
+  else queues.push([id]);
+  return {
+    ...positions,
+    queues: queues.filter((q) => q.length),
+    parked: (positions.parked ?? []).filter((r) => r !== id),
+  };
+}
+
+/**
+ * F-185-T02: Park takes the step out of every queue, Now and its area's places, so nothing ranks or runs it; Unpark
+ * takes it out of Parked, and it comes back not ranked.
+ */
+export function positionsAfterPark(positions: Positions, id: string, park: boolean): Positions {
+  const parked = (positions.parked ?? []).filter((r) => r !== id);
+  if (!park) return { ...positions, queues: positions.queues ?? [], parked };
+  const areas = Object.fromEntries(
+    Object.entries(positions.areas).map(([a, refs]) => [a, refs.filter((r) => r !== id)]),
+  );
+  return {
+    now: positions.now.filter((r) => r !== id),
+    areas,
+    queues: queuesWithout(positions, id),
+    parked: [...parked, id],
+  };
 }
 
 /**
@@ -255,7 +303,7 @@ export function positionsAfterPrioritise(
   const seen = new Set<string>();
   const visit = (id: string) => {
     const n = byId.get(id);
-    if (!n || n.state === 'done' || seen.has(id)) return;
+    if (!n || n.state === 'done' || seen.has(id) || positions.parked?.includes(id)) return;
     seen.add(id);
     for (const p of n.dependsOn) visit(p);
     out.push(id);

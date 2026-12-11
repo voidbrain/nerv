@@ -7,9 +7,12 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-11 with a screenshot of the Summary's Areas section: \"All its areas open close?\". Each macro-area row has a chevron button (aria-expanded) that shows or hides its areas; Expand all and Collapse all above the table (the Graph's words wgExpandAll and wgCollapseAll); all open by default, the folds kept per macro-area across reloads like the section folds; the sort keeps each area under its macro-area (F-198-T05); a browser test committed failing first; Italian and English; axe. Assumption, cheap to undo: open by default, so nothing hides until the owner folds it",
-    "Owner 2026-12-11 (\"view plus Reorder button\", asked \"drag and drop for ordering areas / macros here too? or just visualization?\"): the table stays a view, with no dragging; a Reorder button beside Expand all opens the Workshop's Areas panel (drag to reorder, F-164-T26, through the usual reorder approval) with the area order in view; the browser test also checks the button opens that panel; no 🧱 Bricks table drag"
+    "Owner 2026-12-11 (\"view plus Reorder button\", asked \"drag and drop for ordering areas / macros here too? or just visualization?\"): the table stays a view, with no dragging; a Reorder button beside Expand all opens the Workshop's Areas panel (drag to reorder, F-164-T26, through the usual reorder approval) with the area order in view; the browser test also checks the button opens that panel; no 🧱 Bricks table drag",
+    "2026-12-11, skipped in Queue B batch 9: 🧱 Bricks bx-data-table has no group row that folds (its rows are flat; `expandable` opens one row panel, not a fold), and the chevron with aria-expanded belongs in the table, Bricks first; recorded as 🧱 Bricks:F-003-T09 (bricks#254), now in dependsOn. The Expand all, Collapse all and Reorder buttons wait with it, so the step lands whole"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "bricks:F-003-T09"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -35,6 +38,10 @@
     {
       "pr": 1497,
       "note": "owner 2026-12-11"
+    },
+    {
+      "pr": 1503,
+      "note": "batch 9"
     }
   ],
   "areas": [
