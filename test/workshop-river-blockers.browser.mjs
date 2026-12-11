@@ -16,7 +16,7 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { blocked: 'Blocked (2)' },
-  it: { blocked: 'Bloccati (2)' },
+  it: { blocked: 'Bloccato (2)' },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
