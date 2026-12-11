@@ -293,6 +293,7 @@
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",
         "test/workshop-chat-theme.browser.mjs",
+        "test/control-theme.browser.mjs",
         "test/workshop-turn.browser.mjs",
         "test/workshop-verify-now.browser.mjs",
         "test/workshop-verify.browser.mjs",
