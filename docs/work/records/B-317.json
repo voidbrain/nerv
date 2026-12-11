@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-316",
+  "id": "B-317",
   "kind": "bug",
   "title": "The river shows queue 1 at batch 5 (5/10): agents' progress never reaches NERV's queue store",
   "priority": "P2",
