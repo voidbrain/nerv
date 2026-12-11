@@ -236,6 +236,36 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-295: a step reads as its project's name and its ID (the shared formatter), never the bare repository id.
           assert.match(panel, /Alpha:F-001-T21/);
           assert.doesNotMatch(panel, /alpha:F-001/);
+          // F-181-T11: a long batch's panel stays inside the window and scrolls inside itself, its head still; the
+          // river scrolls in its own area below the header; reaching the end of either never scrolls the page.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1280,
+            height: 600,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
+          await until(
+            `/Invented step 10\\b/.test(document.querySelector('[data-testid="rv-panel"]')?.innerText ?? '')`,
+            5000,
+          );
+          const fit = await evaluate(`(() => {
+            const p = document.querySelector('[data-testid="rv-panel"]');
+            const list = p.querySelector('.rv-steps');
+            const head = p.querySelector('.rv-panel-head');
+            const top = head.getBoundingClientRect().top;
+            list.scrollTop = list.scrollHeight;
+            const r = ${river}.querySelector('bx-river [role="group"]') ?? ${river}.querySelector('bx-river');
+            return {
+              inside: p.getBoundingClientRect().bottom <= innerHeight + 1,
+              scrolls: list.scrollHeight > list.clientHeight + 1 && list.scrollTop > 0,
+              headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
+              contained: getComputedStyle(list).overscrollBehaviorY === 'contain',
+              riverInside: r.getBoundingClientRect().bottom <= innerHeight + 1,
+            };
+          })()`);
+          assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, contained: true, riverInside: true });
+          await page('Emulation.clearDeviceMetricsOverride', {});
           // F-181-T09: a searched step opens the batch that will hold it and says the work before it.
           const search = (q) =>
             evaluate(
