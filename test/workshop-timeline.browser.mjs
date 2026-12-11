@@ -177,6 +177,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(cells.slice(0, 4), ['Alpha', 'F-001-T04', 'Invented owner check', '0.25 h']);
         assert.ok(cells[4] && !/\d{4}-\d{2}-\d{2}/.test(cells[4]), `a proposed day in words: ${cells[4]}`);
         assert.equal(cells[5], UNSCHEDULED[language].keep);
+        // F-170-T26: Proposed sorts, by the ISO day (bx-data-table's sort value), not by its words.
+        const proposedHead = `[...${table}.querySelectorAll('thead th')][4]`;
+        assert.equal(await evaluate(`${proposedHead}.getAttribute('aria-sort')`), 'none');
+        await evaluate(`${proposedHead}.querySelector('button.sort').click()`);
+        await until(`${proposedHead}.getAttribute('aria-sort') === 'ascending'`, 5000);
         const press = (scope, text) =>
           `[...${scope}.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}).click()`;
         await evaluate(press(table, 'F-001-T04'));
