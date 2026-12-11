@@ -6,7 +6,8 @@
   "goal": "Find why the chat popover ignores the theme and shows blank fields, and fix it",
   "status": "planned",
   "acceptance": [
-    "A browser test committed failing first: the open popover's panel background and text follow the theme's tokens in every theme and mode (dark and light), its input has a visible label or placeholder, the empty log says how to start, in Italian and English; axe; the cause named (NERV's theme scope or a Bricks token; a Bricks fix is a 🧱 Bricks step first)"
+    "A browser test committed failing first: the open popover's panel background and text follow the theme's tokens in every theme and mode (dark and light), its input has a visible label or placeholder, the empty log says how to start, in Italian and English; axe; the cause named (NERV's theme scope or a Bricks token; a Bricks fix is a 🧱 Bricks step first)",
+    "Owner 2026-12-11, same screenshot: the Send button and the floating chat button are blue instead of the theme's primary (accent) colour, in every theme but Mono: the popover takes Bricks' default tokens rather than NERV's theme and accent; the test also checks both buttons use the accent token in each theme and accent"
   ],
   "dependsOn": [],
   "resources": [
