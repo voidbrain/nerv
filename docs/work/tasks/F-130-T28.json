@@ -4,10 +4,11 @@
   "parent": "F-130",
   "title": "Demo mode: port it as a fixture-driven mode, or remove it, as the owner decides",
   "goal": "Theme, mode, accent, CRT, clock, build, Dummy Plug banner and the ?demo simulation are settled in the workspace",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "As F-130-T27 decides: the demo (dashboard.js) and its Dummy Plug banner run in the workspace as a fixture-driven mode, never mixed with live data, with a browser test; or they are removed with the old dashboard, no dead code",
-    "Owner 2026-12-09 in chat (\"drop demo\"): not done; close with the owner answer at the next sweep"
+    "Owner 2026-12-09 in chat (\"drop demo\"): not done; close with the owner answer at the next sweep",
+    "Closed 2026-12-11 as dropped by F-130-T27 (\"drop demo\", 2026-12-09): the demo is not ported; dashboard.js and its Dummy Plug banner leave with the old dashboard page, no work of its own"
   ],
   "dependsOn": [
     "F-130-T27"
@@ -35,12 +36,13 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09 at agent speed, for the port. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "reviewed": "2026-12-11",
+    "agentHours": 0,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 2,
+    "ownerHours": 0
   },
   "areas": [
     "old-dashboard-migration"
