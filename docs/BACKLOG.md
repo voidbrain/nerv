@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 23 | 7 | 72 | 65 |
+| **This week** | 23 | 7 | 73 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 99 | 101 |
+| **Open** | 99 | 102 |
 | **Require Human 🧑** | 17 | 15 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 805.5 h agent + 29.75 h owner across 664 open steps of 99 features and 100 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 807 h agent + 29.75 h owner across 665 open steps of 99 features and 101 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4035,6 +4035,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-10 |
 | Verification | Pending |
 | Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### <a id="b-317"></a>[🐞 B-317](#top)
+
+**The river shows queue 1 at batch 5 (5/10): agents' progress never reaches NERV's queue store**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-317-T01 — Find the unresolved lifecycle operation, give agents the full nerv command, and bring queue 1 up to date (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11: the river shows queue 1 waiting at 5/10. NERV's queue store last saw batch 5 (2026-12-10); batches 12 to 24 ran since, ticked only in ~/nerv-nights/antigravity-queue.md: the agents' shells have no nerv command (it is an alias in the owner's interactive shell for node ~/.nerv-app/src/cli.ts), and when reached the CLI refused queue commands with 'Lifecycle operation is unresolved' |
+| **Reproduce** | Compare nerv queue 1 with the last batch in ~/nerv-nights/antigravity-queue.md; open Workshop › Steps › River |
+| **Check** | B-317-T01: find why the CLI says 'Lifecycle operation is unresolved' (the owner runs nerv queue 1; never edit ~/.nerv by hand) and resolve it through the lifecycle; the queue briefs call the CLI by its full command; a test that a batch an agent freezes and ticks shows in the river |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-317-t01"></a>B-317-T01 — Find the unresolved lifecycle operation, give agents the full nerv command, and bring queue 1 up to date | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1493](https://github.com/voidbrain/nerv/pull/1493) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-317.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-317-T01: [PR #1493](https://github.com/voidbrain/nerv/pull/1493) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
 
 </details>
 
