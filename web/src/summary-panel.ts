@@ -130,7 +130,7 @@ export const underDialog = (html: string): string =>
   ],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
-      <!-- F-166-T31: one bar, kept in view while the tab scrolls, jumps to each section and opens it. -->
+      <!-- One bar, kept in view while the tab scrolls, jumps to each section and opens it. -->
       <nav class="sm-bar" data-testid="sm-bar" [attr.aria-label]="t().smSections">
         @for (s of shownSections(); track s) {
           <button type="button" class="sm-jump" (click)="jump(s)">{{ sectionName(s) }}</button>
@@ -232,7 +232,7 @@ export const underDialog = (html: string): string =>
                 {{ t().liChartByArea }}
               </button>
             </div>
-            <!-- F-166-T29: Open or All (history) is the Workshop's one Show done setting, for every chart. -->
+            <!-- Open or All (history) is the Workshop's one Show done setting, for every chart. -->
             <bx-toggle
               data-testid="sm-chart-show-done"
               [checked]="views().showDone"
@@ -931,7 +931,7 @@ export const underDialog = (html: string): string =>
       font-size: 1rem;
       color: var(--text);
     }
-    /* F-166-T31: the section bar stays at the top of the tab while it scrolls, on the panel's own surface. */
+    /* The section bar stays at the top of the tab while it scrolls, on the panel's own surface. */
     .sm-bar {
       position: sticky;
       top: 0;
