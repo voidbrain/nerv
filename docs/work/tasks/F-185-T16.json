@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-185-T16",
+  "parent": "F-185",
+  "title": "A skipped step goes first into its queue's next batch, and the river shows where it went",
+  "goal": "A skipped step goes first into its queue's next batch, and the river shows where it went",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11, after Queue B batch 7 skipped two steps: \"will nerv handle it? will i see skipped relocated?\" Today a skip keeps the step planned, so it stays in the order, but nothing puts it back in a batch (the main session did it by hand) and the river shows only a lower done count, with no reason and no trace of where it went",
+    "The automatic next batch (F-185-T14) takes the closed batch's skipped steps first, in their order, unless a step is now blocked or the owner parked it, which the batch report says in words; a step skipped twice is not carried again but flagged to the owner in the report and in Your turn (\"skipped twice: <reason>\")",
+    "The river: in the past band a skipped step shows ↷ with its reason; in the new batch it carries \"from batch N\" and its earlier reason; a link from one to the other (🧱 Bricks:F-033-T14 for the band parts); Italian and English; words for screen readers; axe",
+    "A join test committed failing first: a batch with a skipped step, sweep and report through the CLI, next through the running server: the step is first in the new batch and queue-batches serves its origin and reason"
+  ],
+  "dependsOn": [
+    "F-185-T14"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2.5,
+    "estimateAgentHours": 2.5,
+    "baselineAgentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1501,
+      "note": "recorded (owner)"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
