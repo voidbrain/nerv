@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-191-T10",
+  "parent": "F-191",
+  "title": "Land on the phone by a swipe on the Land card, a tap on Approve as the other way",
+  "goal": "Land on the phone by a swipe on the Land card, a tap on Approve as the other way",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 6; owner 2026-12-09 'swipe', kept 2026-12-11 with a tap on Approve as the other way): the Land card on a phone uses 🧱 Bricks bx-swipe-confirm (bricks:F-046-T01) with its tap fallback; Italian and English; a browser test at 390 px with axe committed failing first; adopts the Bricks release that carries it"
+  ],
+  "dependsOn": [
+    "F-191-T07",
+    "bricks:F-046-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1498,
+      "note": "Queue B batch 7"
+    }
+  ]
+}

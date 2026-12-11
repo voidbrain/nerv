@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-191-T06",
+  "parent": "F-191",
+  "title": "Update from main and Rerun failed check as approval-card actions bound to the PR head",
+  "goal": "Update from main and Rerun failed check as approval-card actions bound to the PR head",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 2): github.update_branch and github.rerun_failed executors (write-external, card: true; repo, pr, head checked, extra arguments refused); rerun finds only the failed runs whose head_sha is the card's head for that PR; refused for a closed, merged, draft or fork PR; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1498,
+      "note": "Queue B batch 7"
+    }
+  ]
+}

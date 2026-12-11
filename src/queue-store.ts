@@ -24,6 +24,23 @@ export interface QueueBatch {
   steps: QueueBatchStep[];
 }
 
+export const SWEEP_STATES = ['open', 'done', 'skipped'] as const;
+export type SweepState = (typeof SWEEP_STATES)[number];
+
+/** F-185-T05: a batch's closing: its sweep after the steps, then its report. Kept beside the steps, never among them. */
+export interface QueueClosing {
+  batch: number;
+  sweep: SweepState;
+  note: string | null;
+  updated: string | null;
+  report: string | null;
+  written: string | null;
+}
+
+/** The headings a batch report holds (docs/design/F-185-T05.md); `nerv queue N report --template` prints them. */
+export const REPORT_HEADINGS = ['Landed', 'Failed', 'Waiting on the owner', 'Next batch'] as const;
+const REPORT_MAX = 8000;
+
 const MAX_QUEUES = 8;
 const DAY = 86_400_000;
 
@@ -52,8 +69,68 @@ export class QueueStore {
       'CREATE TABLE IF NOT EXISTS queue_batches(queue INTEGER NOT NULL, batch INTEGER NOT NULL, frozen TEXT NOT NULL, ' +
         'PRIMARY KEY(queue, batch));' +
         'CREATE TABLE IF NOT EXISTS queue_steps(queue INTEGER NOT NULL, batch INTEGER NOT NULL, position INTEGER NOT NULL, ' +
-        'step TEXT NOT NULL, state TEXT NOT NULL, pr INTEGER, note TEXT, updated TEXT, PRIMARY KEY(queue, batch, step))',
+        'step TEXT NOT NULL, state TEXT NOT NULL, pr INTEGER, note TEXT, updated TEXT, PRIMARY KEY(queue, batch, step));' +
+        // F-185-T05: its own table, so no reader of the steps (nor an older service) sees the closing.
+        'CREATE TABLE IF NOT EXISTS queue_closings(queue INTEGER NOT NULL, batch INTEGER NOT NULL, sweep TEXT NOT NULL, ' +
+        'sweep_note TEXT, sweep_updated TEXT, report TEXT, report_written TEXT, PRIMARY KEY(queue, batch), ' +
+        'FOREIGN KEY(queue, batch) REFERENCES queue_batches(queue, batch))',
     );
+  }
+
+  /** The closing of the queue's latest batch (or of `batch`); null when that batch was frozen before closings. */
+  closing(queue: number, batch = this.current(queue)?.batch): QueueClosing | null {
+    if (batch === undefined) return null;
+    const c = this.db
+      .prepare(
+        'SELECT batch, sweep, sweep_note AS note, sweep_updated AS updated, report, report_written AS written ' +
+          'FROM queue_closings WHERE queue = ? AND batch = ?',
+      )
+      .get(queue, batch) as QueueClosing | undefined;
+    return c ? { ...c } : null;
+  }
+
+  /** The latest batch, once every step is done or skipped; `what` names the sweep or the report in the refusal. */
+  private settled(queue: number, what: string): QueueBatch {
+    const b = this.current(queue);
+    if (!b) throw new Error(`queue ${queue} has no batch.`);
+    const open = b.steps.filter((s) => s.state === 'open').length;
+    if (open) throw new Error(`the ${what} comes after the batch's steps: ${open} are open.`);
+    return b;
+  }
+
+  /** The closing row of a batch frozen before closings is made when its sweep or report is first written. */
+  private ensureClosing(queue: number, batch: number): void {
+    this.db.prepare("INSERT OR IGNORE INTO queue_closings(queue, batch, sweep) VALUES(?, ?, 'open')").run(queue, batch);
+  }
+
+  /** The closing sweep, after the batch's steps: done names the sweep PRs, skipped says why. */
+  sweep(queue: number, state: SweepState, note: string | null, now = new Date()): QueueClosing {
+    const b = this.settled(queue, 'sweep');
+    if (!SWEEP_STATES.includes(state)) throw new Error('a sweep is open, done or skipped.');
+    if (note !== null && (typeof note !== 'string' || note.length > 500))
+      throw new Error('A note is up to 500 characters.');
+    if (state === 'done' && !note?.trim()) throw new Error('a done sweep names its PRs (--note).');
+    if (state === 'skipped' && !note?.trim()) throw new Error('a skipped sweep says why (--note).');
+    this.ensureClosing(queue, b.batch);
+    this.db
+      .prepare('UPDATE queue_closings SET sweep = ?, sweep_note = ?, sweep_updated = ? WHERE queue = ? AND batch = ?')
+      .run(state, note?.trim() || null, now.toISOString(), queue, b.batch);
+    return this.closing(queue)!;
+  }
+
+  /** The batch report, plain text with the four headings; replaced while its batch is the latest. */
+  report(queue: number, text: string, now = new Date()): QueueClosing {
+    const b = this.settled(queue, 'report');
+    if (typeof text !== 'string' || !text.trim() || text.length > REPORT_MAX)
+      throw new Error(`A report is 1 to ${REPORT_MAX} characters.`);
+    const lower = text.toLowerCase();
+    const missing = REPORT_HEADINGS.filter((h) => !lower.includes(h.toLowerCase()));
+    if (missing.length) throw new Error(`A report holds ${REPORT_HEADINGS.join(', ')}: missing ${missing.join(', ')}.`);
+    this.ensureClosing(queue, b.batch);
+    this.db
+      .prepare('UPDATE queue_closings SET report = ?, report_written = ? WHERE queue = ? AND batch = ?')
+      .run(text, now.toISOString(), queue, b.batch);
+    return this.closing(queue)!;
   }
 
   /** The queue's latest batch, or null before its first. */
@@ -85,6 +162,12 @@ export class QueueStore {
     if (bad) throw new Error(`${bad} is not a step reference (repository:ID).`);
     const last = this.current(queue);
     if (last?.steps.some((s) => s.state === 'open')) throw new Error(`queue ${queue} still has open steps.`);
+    // F-185-T05: the one freeze gate. A batch frozen before closings has no row and is not gated.
+    const closing = last && this.closing(queue, last.batch);
+    if (closing && (closing.sweep === 'open' || !closing.report))
+      throw new Error(
+        `batch ${last.batch} is not closed: ${[closing.sweep === 'open' && 'the sweep is open', !closing.report && 'no report'].filter(Boolean).join(' and ')} (the owner may skip the sweep with a reason and write a one-line report).`,
+      );
     for (const [other, list] of this.batches()) {
       if (other === queue) continue;
       const open = new Set(
@@ -105,6 +188,7 @@ export class QueueStore {
         "INSERT INTO queue_steps(queue, batch, position, step, state) VALUES(?, ?, ?, ?, 'open')",
       );
       steps.forEach((step, i) => add.run(queue, batch, i, step));
+      this.ensureClosing(queue, batch);
       this.db.exec('COMMIT');
     } catch (e) {
       this.db.exec('ROLLBACK');
@@ -175,8 +259,13 @@ export function batchPrWait(
   return prWait(repo, count(repo), limit);
 }
 
-/** The batch as the queue file showed it: one line per step, [x] done with its PR, [skipped] with why. */
-export function queueBatchText(b: QueueBatch | null, queue: number, wait: PrWait | null = null): string {
+/** The batch as the queue file showed it: one line per step, [x] done with its PR, [skipped] with why; then its closing. */
+export function queueBatchText(
+  b: QueueBatch | null,
+  queue: number,
+  wait: PrWait | null = null,
+  closing: QueueClosing | null = null,
+): string {
   if (!b) return `Queue ${queue} has no batch.`;
   const mark = { open: '[ ]', done: '[x]', skipped: '[skipped]' } as const;
   const waiting = !wait
@@ -194,5 +283,12 @@ export function queueBatchText(b: QueueBatch | null, queue: number, wait: PrWait
     ...b.steps.map(
       (s, i) => `${i + 1}. ${mark[s.state]} ${s.step}${s.pr ? ` · #${s.pr}` : ''}${s.note ? ` · ${s.note}` : ''}`,
     ),
+    // F-185-T05: the closing after the steps; the report's first line once written.
+    ...(closing
+      ? [
+          `Closing sweep: ${closing.sweep}${closing.note ? ` · ${closing.note}` : ''}`,
+          `Report: ${closing.report ? closing.report.trim().split('\n')[0] : 'not written'}`,
+        ]
+      : []),
   ].join('\n');
 }
