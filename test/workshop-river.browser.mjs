@@ -1,7 +1,7 @@
 // @ts-check
 // F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04, 🧱 Bricks bx-river): one column per queue,
 // its closed batch running now and the batches its refill makes after it from the Workshop order, each with its
-// forecast start; night runs and owner sessions as lanes in the future, blockers across the river; a batch click
+// forecast start; blockers across the river; a batch click
 // opens its steps in a side panel, a step there opens the task panel. Italian and English; axe clean; no horizontal
 // scroll at 390 px. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
@@ -14,8 +14,6 @@ import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { dayLabel } from '../src/dates.ts';
-import { isoDay } from '../src/forecast.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
@@ -24,12 +22,10 @@ const WORDS = {
     queue: 'Queue 2',
     now: /^now \d\d:\d\d$/,
     from: 'from',
-    session: 'Owner session',
     blocked: 'Blocked',
-    free: '3 h free',
-    freeAny: /· [\d.]+ h free$/,
-    zoom: 'Zoom out',
+    zoom: 'Zoom',
     day: 'Day',
+    stack: 'Stack Queue 2',
     planned: 'Planned: 2 queues (set here, not read from running agents)',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
     claimed: /claimed · \d\d:\d\d/,
@@ -42,12 +38,10 @@ const WORDS = {
     queue: 'Coda 2',
     now: /^adesso \d\d:\d\d$/,
     from: 'dal',
-    session: 'Sessione tua',
     blocked: 'Bloccato',
-    free: '3 h liberi',
-    freeAny: /· [\d.]+ h liberi$/,
-    zoom: 'Riduci',
+    zoom: 'Zoom',
     day: 'Giorno',
+    stack: 'Impila Coda 2',
     planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
     claimed: /preso · \d\d:\d\d/,
@@ -147,11 +141,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.
+          // Bricks 0.23.0 (F-033-T11): each head holds the queue's name and a Stack toggle named in the page's words.
           const heads = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => h.textContent.trim())`,
+            `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [h.querySelector('.bx-rv-head-name').textContent.trim(), h.querySelector('.bx-rv-stack').getAttribute('aria-label')])`,
           );
           assert.equal(heads.length, 2);
-          assert.equal(heads[1].replace(/\u00a0/g, ' '), words.queue);
+          assert.equal(heads[1][0].replace(/\u00a0/g, ' '), words.queue);
+          assert.equal(heads[1][1].replace(/\u00a0/g, ' '), words.stack);
           // F-170-T22: the queue count is a plan, said in words until the running queues drive it.
           assert.equal(
             await evaluate(`document.querySelector('[data-testid="rv-planned"]').textContent.trim()`),
@@ -170,56 +166,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
             new RegExp(`Q1·2 · ${words.from} `),
           );
-          // F-181-T05: the future zone by day: a date line per day from today, each night a planned band with its free
-          // hours, the owner's session a mark on its day; the zoom in the page's words.
-          const days = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-day')].map((d) => d.querySelector('.bx-rv-day-line').textContent.trim())`,
-          );
-          assert.equal(days.length, 7, JSON.stringify(days));
-          assert.equal(days[0], dayLabel(isoDay(Date.now()), language));
-          const nights = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-night')].map((n) => n.dataset.planned + ' ' + n.textContent.replace(/\\s+/g, ' ').trim())`,
-          );
-          assert.equal(nights.length, 7, JSON.stringify(nights));
-          // The night queue's work fills the first nights; the later ones keep all 3 h free.
-          assert.ok(
-            nights.every((n) => n.startsWith('true ') && words.freeAny.test(n)),
-            JSON.stringify(nights),
-          );
-          assert.ok(
-            nights.some((n) => n.endsWith(words.free)),
-            JSON.stringify(nights),
-          );
-          const marks = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-mark')].map((m) => m.textContent.trim())`,
-          );
-          assert.ok(
-            marks.some((m) => m.startsWith(words.session)),
-            JSON.stringify(marks),
-          );
-          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-lane').length`), 0, 'days replace the lanes');
-          assert.equal(await evaluate(`${river}.querySelector('.bx-rv-zoom-level').textContent.trim()`), words.day);
-          assert.equal(
-            await evaluate(`!!${river}.querySelector('.bx-rv-zoom-btn[aria-label="${words.zoom}"]')`),
-            true,
-            'the zoom buttons in the page words',
-          );
-
-          // F-181-T07: zoomed out, each band is a strip of genes coloured by area, the waiting step hatched.
-          await evaluate(`${river}.querySelector('.bx-rv-zoom-btn[aria-label="${words.zoom}"]').click()`);
-          await until(`!!${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-cell')`, 5000);
-          const genes = await evaluate(
-            `[...${river}.querySelectorAll('[data-batch-id="q1-b2"] .bx-bb-cell')].map((c) => [c.style.getPropertyValue('--bx-bb-cell-bg'), c.hasAttribute('data-waiting')])`,
-          );
-          assert.equal(genes.length, 3, JSON.stringify(genes));
-          assert.ok(
-            genes.every(([bg]) => bg && !bg.includes('text-muted')),
-            'every gene in its area colour: ' + JSON.stringify(genes),
-          );
+          // Bricks 0.23.0 (F-033-T08, F-033-T11): the future zone's days, nights and owner marks left the river (they
+          // move to the calendar beside it, F-181-T13); the zoom is a select named in the page's words, Day first.
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-day, .bx-rv-night, .bx-rv-mark').length`), 0);
           assert.deepEqual(
-            genes.map(([, w]) => w),
-            [false, false, true],
-            'the step waiting on step 1 is hatched',
+            await evaluate(
+              `(() => { const s = ${river}.querySelector('.bx-rv-zoom select'); return [s.getAttribute('aria-label'), s.selectedOptions[0].textContent.trim()]; })()`,
+            ),
+            [words.zoom, words.day],
           );
 
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.

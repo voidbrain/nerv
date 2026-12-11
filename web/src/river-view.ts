@@ -9,10 +9,9 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { BxRiver, workGraphAreaStyle, type RiverBatch, type RiverDay } from '@voidbrain/bricks/components';
+import { BxRiver, workGraphAreaStyle, type RiverBatch } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
-  riverDays,
   riverFind,
   riverPlan,
   type KeptStep,
@@ -21,7 +20,7 @@ import {
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
-import { forecast, forecastSettings, isoDay, measuredSpeed, NIGHT_HOUR, SESSION_HOUR } from '../../src/forecast.ts';
+import { forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, type RepoName } from '../../src/workshop-cards.ts';
@@ -31,15 +30,12 @@ import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
 import { workingFull, workingShort } from './working-words.ts';
 
-/** How many days the future zone shows, from today (F-181-T05). */
-const DAYS = 7;
-
 /**
  * F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04), drawn by 🧱 Bricks bx-river: one column per
  * queue (the saved queue count, F-164-T12), each queue's closed batch running now and the batches its refill makes
- * after it (src/batch-river.ts), each labelled with its forecast start; the future zone by day (F-181-T05): a date line
- * per day for a week, the future batches that start that day, its night with the hours the night queue still has free,
- * and the owner's session as a mark (proposed until kept); and the blocks open steps reach across the river. A batch click opens its steps beside the river; a step opens the task
+ * after it (src/batch-river.ts), each labelled with its forecast start; and the blocks open steps reach across the
+ * river. Bricks 0.23.0 took the future zone's days, nights and owner marks out of the river (river v2: they move to a
+ * calendar beside it, F-181-T13). A batch click opens its steps beside the river; a step opens the task
  * panel. Past batches wait on the batch reports (F-185-T05). F-181-T07: a queue's batch kept in NERV's queue state
  * runs as it is, its done steps counted; each band's genes take their step's area colour, a waiting one hatched; in the
  * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
@@ -74,7 +70,6 @@ const DAYS = 7;
         [queues]="queueNames()"
         [batches]="batches()"
         [nowLabel]="nowLabel()"
-        [days]="days()"
         [blockers]="blockers()"
         [labels]="labels()"
         [(selected)]="selected"
@@ -385,10 +380,6 @@ export class RiverView {
     const d = formatDate(new Date(t).toISOString(), this.language());
     return `${d.short} ${d.time}`;
   }
-  private atHour(day: string, hour: number): number {
-    const [y, m, d] = day.split('-').map(Number);
-    return new Date(y!, m! - 1, d!, hour).getTime();
-  }
 
   /**
    * The queue names, which bx-river also uses as its phone tabs' ids: a non-breaking space keeps those ids valid
@@ -405,16 +396,6 @@ export class RiverView {
   protected label(b: RiverPlanBatch): string {
     return `Q${b.queue}·${b.round}`;
   }
-  private readonly dayPlan = computed(() =>
-    riverDays(this.plan(), this.forecast(), {
-      now: this.now,
-      perNight: this.settings().night?.hours ?? null,
-      count: DAYS,
-    }),
-  );
-  private readonly dayOf = computed(
-    () => new Map(this.dayPlan().flatMap((d) => d.batches.map((id) => [id, d.day] as const))),
-  );
   protected readonly batches = computed<RiverBatch[]>(() =>
     this.plan().map((b) => ({
       id: b.id,
@@ -427,7 +408,6 @@ export class RiverView {
       status: b.status,
       steps: b.steps.map((s) => ({ id: s.id, area: workGraphAreaStyle(s.area, this.areas()), waiting: s.waiting })),
       dependsOn: b.dependsOn,
-      day: this.dayOf().get(b.id),
     })),
   );
   /** F-181-T09: the last search and where it found the step, null before any. */
@@ -482,33 +462,6 @@ export class RiverView {
     () => `${this.t().rvNow} ${formatDate(new Date(this.now).toISOString(), this.language()).time}`,
   );
 
-  protected readonly days = computed<RiverDay[]>(() => {
-    const t = this.t();
-    const time = (day: string, hour: number) =>
-      formatDate(new Date(this.atHour(day, hour)).toISOString(), this.language()).time;
-    return this.dayPlan().map((d) => ({
-      id: d.day,
-      label: dayLabel(d.day, this.language()),
-      night: d.night
-        ? {
-            label: `${t.rvNight} ${time(d.day, NIGHT_HOUR)}`,
-            planned: true,
-            free: t.rvFree.replace('{n}', String(d.night.free)),
-          }
-        : undefined,
-      marks: d.session
-        ? [
-            {
-              id: 'session-' + d.day,
-              label:
-                `${t.rvSession} ${time(d.day, SESSION_HOUR)} · ${d.session.minutes} min` +
-                (d.session.confirmed ? '' : ` (${t.rvUnplanned})`),
-            },
-          ]
-        : [],
-    }));
-  });
-
   protected readonly blockers = computed(() =>
     // B-293-T01: a wait (an owner step, a blocked record) reads in neutral tones; a broken reference is a problem.
     riverBlocks(this.nodes()).map((b) => ({
@@ -530,12 +483,9 @@ export class RiverView {
       planned: t.rvPlanned,
       unplanned: t.rvUnplanned,
       zoom: t.rvZoom,
-      zoomIn: t.rvZoomIn,
-      zoomOut: t.rvZoomOut,
-      hours: t.rvHours,
-      day: t.rvDay,
-      week: t.rvWeek,
-      genes: t.rvGenes,
+      zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
+      stack: t.rvStack,
+      now: t.rvToNow,
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvDone, blocked: t.rvBlocked },
       done: t.rvDone,
       hoursLeft: t.rvHoursLeft,
