@@ -4,7 +4,7 @@
   "parent": "B-297",
   "title": "Adopt the bricks release with B-023: session chips stay inside their day",
   "goal": "Session chips stay inside their day",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A browser test committed failing first: at 1440 px in the Timeline's Week view no session label draws outside its day cell (each chip's right edge inside its column, its text cut with an ellipsis, the whole label in its tooltip)",
     "package.json moves to the @voidbrain/bricks release that ships bricks:B-023-T01 and package-lock follows; every Bricks change since the pinned version checked against NERV's uses (CHANGELOG read; browser suite passes)",
