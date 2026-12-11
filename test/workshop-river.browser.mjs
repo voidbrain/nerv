@@ -344,6 +344,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${empty}.click()`);
           assert.equal(await stillOpen(), true, 'the task panel holds the page: the panel stays');
           await evaluate(`document.documentElement.classList.remove('wg-sheet-open')`);
+          // A press the browser cancels (it took the gesture) is no pan: the next click, here one from the keyboard at
+          // 0,0, closes the panel.
+          await pointer('pointerdown', 10);
+          await pointer('pointercancel', 10);
+          await clickAt(0);
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
 
           // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting.
           const queues = (n) =>
