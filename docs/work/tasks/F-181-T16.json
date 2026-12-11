@@ -9,7 +9,8 @@
     "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: each batch card shows one icon per step (done, running, to do), 🧑 on owner steps and a smaller waits-on-you mark on an agent step that waits on one (owner 2026-12-10); queued batches dashed under the running one, each with its estimated start; queue columns narrower so the river has room (owner 2026-12-11); a Stack button on each queue head and Stack all in the toolbar show the batches as full step cards (project icon, category colour, the usual card details; owner 2026-12-11), kept on this device",
     "Dependency lines between queues stay (owner answer 2026-12-11; F-181-T08 unchanged); adopts the Bricks release with bricks:F-033-T09 and bricks:F-033-T11",
     "Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); tests committed failing first",
-    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
+    "2026-12-11, owner (\"river, progress bar in queues (and various containers like the delivering) is nice. will be kept in final version?\"): kept: the running and queued batch cards keep their progress meter (steps done of total) beside the new step icons (🧱 Bricks:F-033-T09 and F-033-T07 carry the meters)"
   ],
   "dependsOn": [
     "bricks:F-033-T09",
@@ -45,6 +46,10 @@
     {
       "pr": 1486,
       "note": "river v2 second pass"
+    },
+    {
+      "pr": 1492,
+      "note": "owner: keep the meters"
     }
   ]
 }
