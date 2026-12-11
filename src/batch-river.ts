@@ -36,6 +36,8 @@ export interface RiverPlanBatch {
   hoursLeft: number;
   /** The earliest forecast start of its steps (ms), or null when the forecast has none. */
   start: number | null;
+  /** B-330: a store batch runs since its frozen time (ms); null for a planned batch. */
+  since: number | null;
   /** The batches that hold a prerequisite of one of its steps. */
   dependsOn: string[];
 }
@@ -64,11 +66,14 @@ export function riverPlan(
     rounds = 4,
     starts = new Map(),
     current = new Map(),
+    frozen: frozenAt = new Map(),
   }: {
     queues: number;
     rounds?: number;
     starts?: ReadonlyMap<string, number>;
     current?: ReadonlyMap<number, readonly KeptStep[]>;
+    /** B-330: each store batch's frozen time (ms), by queue. */
+    frozen?: ReadonlyMap<number, number>;
   },
 ): RiverPlanBatch[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -76,16 +81,21 @@ export function riverPlan(
   const holder = new Map<string, string>();
   const plan: RiverPlanBatch[] = [];
   const doneInStore = new Set<string>();
+  // B-330: a step its store batch skipped moves on: it is no work left in that batch.
+  const skipped = new Set<string>();
   const isDone = (n: WorkGraphNode) => n.state === 'done' || awaitsVerification(n) || doneInStore.has(n.id);
   const kept = new Map<number, string[]>();
   for (let queue = 1; queue <= queues; queue++) {
     const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
-    if (own.some((s) => !isDone(byId.get(s.step)!)))
+    const moved = new Set(own.filter((s) => s.state === 'skipped').map((s) => s.step));
+    if (own.some((s) => !isDone(byId.get(s.step)!) && !moved.has(s.step))) {
       kept.set(
         queue,
         own.map((s) => s.step),
       );
+      moved.forEach((id) => skipped.add(id));
+    }
   }
   [...kept.values()].flat().forEach((id) => taken.add(id));
   const toVerify = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
@@ -119,7 +129,7 @@ export function riverPlan(
       batch.forEach((s) => holder.set(s, id));
       const next = round === 1 ? nextInQueue(queue, nodes, { batches: frozen, running: new Map() }).step : null;
       const own = batch.map((s) => byId.get(s)!);
-      const open = own.filter((n) => !isDone(n));
+      const open = own.filter((n) => !isDone(n) && !skipped.has(n.id));
       const known = open.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);
       plan.push({
         id,
@@ -138,9 +148,10 @@ export function riverPlan(
           done: isDone(n),
           waiting: !isDone(n) && !agentCanStart(n),
         })),
-        done: own.length - open.length,
+        done: own.filter((n) => isDone(n)).length,
         hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
         start: known.length ? Math.min(...known) : null,
+        since: kept.has(queue) && round === 1 ? (frozenAt.get(queue) ?? null) : null,
         dependsOn: [],
       });
     }

@@ -262,6 +262,8 @@ export class RiverView {
   private readonly now = Date.now();
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
+  /** B-330: each store batch's frozen time (ms), by queue. */
+  private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
 
   /**
    * F-181-T11: the height of the area that scrolls the river (the Workshop view, else the window): the river's own scroll
@@ -298,8 +300,9 @@ export class RiverView {
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
-        const batches = (r as { batches?: { queue: number; steps: KeptStep[] }[] }).batches ?? [];
+        const batches = (r as { batches?: { queue: number; frozen: string; steps: KeptStep[] }[] }).batches ?? [];
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
+        this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
       })
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
@@ -318,6 +321,7 @@ export class RiverView {
       queues: this.settings().queues,
       starts: new Map(this.forecast().items.map((i) => [i.id, i.start])),
       current: this.kept(),
+      frozen: this.frozenAt(),
     }),
   );
   /** F-164-T05: what runs on each step, from evidence only. */
@@ -368,7 +372,13 @@ export class RiverView {
   protected readonly batches = computed<RiverBatch[]>(() =>
     this.plan().map((b) => ({
       id: b.id,
-      label: b.start === null ? this.label(b) : `${this.label(b)} · ${this.t().rvFrom} ${this.when(b.start)}`,
+      // B-330: a running batch says since when it runs, a planned one its forecast start.
+      label:
+        b.since !== null
+          ? `${this.label(b)} · ${this.t().rvSince} ${this.when(b.since)}`
+          : b.start === null
+            ? this.label(b)
+            : `${this.label(b)} · ${this.t().rvFrom} ${this.when(b.start)}`,
       queue: this.queueNames()[b.queue - 1]!,
       zone: b.zone,
       done: b.done,
