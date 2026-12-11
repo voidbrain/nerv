@@ -29,6 +29,10 @@ import { basisText, ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { calendarMarks } from '../../src/availability.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
+import { GroupPanel } from './group-panel.ts';
+import { nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
+import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 
 /**
  * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
@@ -46,7 +50,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
 
 @Component({
   selector: 'nerv-timeline',
-  imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel],
+  imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel, GroupPanel],
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar">
@@ -140,10 +144,15 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
           >
         }
       </fieldset>
+      <label class="tl-planner"
+        ><input type="checkbox" data-testid="tl-planner" [checked]="planner()" (change)="planner.set(!planner())" />
+        {{ t().tlPlanner }}</label
+      >
       <bx-calendar
         [label]="t().tlCalendarLabel"
         [anchorDate]="today"
         [(view)]="calView"
+        [planner]="planner()"
         [sessions]="calSessions()"
         [nightSlots]="calNights()"
         [marks]="calMarks()"
@@ -151,8 +160,20 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         [weekdayNames]="weekdayNames()"
         [moveHint]="t().tlMoveHint"
         (sessionMove)="move($event)"
+        (sessionSelect)="groupId.set($event.id)"
+        (nightSelect)="groupId.set($event.id)"
         (dayToggle)="store.toggleDay($event.date, $event.kind)"
       />
+      @if (openGroup(); as g) {
+        <nerv-group-panel
+          class="tl-group"
+          [group]="g"
+          [repos]="repos()"
+          [working]="working()"
+          (stepOpen)="stepOpen.emit($event)"
+          (closed)="groupId.set(null)"
+        />
+      }
       <p class="meta" data-testid="tl-cal-hint">{{ t().tlMoveHint }}</p>
       <p class="meta" data-testid="tl-cal-basis">{{ basisText() }}</p>
       @if (sessionPaste().length) {
@@ -255,6 +276,10 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       --bx-warn: var(--warn);
       --bx-danger: var(--danger);
     }
+    .tl-group {
+      max-block-size: 60vh;
+      margin-block: 8px;
+    }
     .tl-paste-code {
       display: block;
       margin-block-end: 4px;
@@ -353,6 +378,8 @@ export class TimelineView {
   readonly goal = input<WorkGraphGoal | null>(null);
   /** F-170-T21: the projects' icons and names, for Not scheduled's Project column. */
   readonly repos = input<readonly RepoName[]>([]);
+  /** F-181-T10: the coding jobs, so the group panel says what runs on each step (F-164-T05). */
+  readonly jobs = input<readonly CodingJobSummary[]>([]);
   /** F-170-T21: a step's ID was pressed in Not scheduled: the Workshop opens its task panel. */
   readonly stepOpen = output<string>();
   /** F-170-T21: a phone keeps three columns of Not scheduled and folds the rest into the row's panel. */
@@ -455,6 +482,8 @@ export class TimelineView {
 
   protected readonly today = isoDay(Date.now());
   protected readonly calView = signal<CalendarView>('week');
+  /** F-181-T13: the calendar keeps its hour grid; this switches it to the day-cell look the river's plan uses. */
+  protected readonly planner = signal(false);
   private readonly shownForecast = computed(() => (this.changed() ? this.whatIf() : this.current()));
   private readonly titles = computed(() => new Map(this.nodes().map((n) => [n.id, n.title])));
   private readonly line = (id: string) => `${id} · ${this.titles().get(id) ?? ''}`;
@@ -480,6 +509,29 @@ export class TimelineView {
       model: this.draft().night?.model ?? '',
     })),
   );
+  /** F-181-T10: the session or night picked on the calendar, by the calendar's id; its group panel opens under it. */
+  protected readonly groupId = signal<string | null>(null);
+  protected readonly openGroup = computed<StepGroup | null>(() => {
+    const id = this.groupId();
+    if (!id) return null;
+    const f = this.shownForecast();
+    const nodes = this.allNodes();
+    return (
+      [...f.sessions.map((s) => sessionGroup(s, nodes)), ...f.nights.map((n) => nightGroup(n, nodes))].find(
+        (g) => g.id === id,
+      ) ?? null
+    );
+  });
+  /** F-164-T05: what runs on each step, from evidence only. */
+  protected readonly working = computed(() => {
+    const now = new Date(this.now);
+    const out = new Map<string, WorkingMarker>();
+    for (const n of this.allNodes()) {
+      const w = workingMarker(n, this.jobs(), now);
+      if (w) out.set(n.id, w);
+    }
+    return out;
+  });
   /** The owner's steps with no session the owner kept: the forecast only proposes one (F-170-T17: Your turn's list). */
   protected readonly unscheduled = computed(() => {
     const sessions = ownerSessions(this.shownForecast(), this.settings().confirmed);

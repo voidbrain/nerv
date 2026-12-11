@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-197-T02",
+  "parent": "F-197",
+  "title": "Tree: area and record rows move too, by Move up/down and drag, through the same reorder draft",
+  "goal": "Tree: area and record rows move too, by Move up/down and drag, through the same reorder draft",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11: \"tree view, i can reorder steps but not parent items? is the order by priority?\" The order is the Workshop order: Now pins, then area by area in the solution's area order, inside an area the dragged positions, then priority, dependencies and ID; an open blocker moves before what waits on it. Step rows move today; area and record rows do not. An area row's Move up/down and drag change the solution's area order (as the Areas panel, F-164-T26); a record row's move its open steps as one block inside their area (their positions, kept in order); a project row does not move (projects follow their areas) and says so on hover; all through the positions draft and its one reorder PR behind the approval card; drag waits for the Bricks tree drag if the Tree draws with Bricks (else NERV's own rows); browser test committed failing first; keyboard; Italian and English; axe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1510,
+      "note": "owner 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

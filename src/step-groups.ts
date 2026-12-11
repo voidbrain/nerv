@@ -1,0 +1,100 @@
+/**
+ * F-181-T10: one group of steps for the one group panel (🧱 Bricks bx-group-panel): a river batch, an owner session
+ * or a night run, with its kind, start and length and its steps in order. The river and the calendar both open it.
+ * Plain TypeScript, no I/O.
+ */
+import type { RiverPlanBatch } from './batch-river.ts';
+import { NIGHT_HOUR, SESSION_HOUR, stepHours, type ForecastNight, type ForecastSession } from './forecast.ts';
+import type { WorkGraphNode } from './live-index.ts';
+
+export interface GroupStep {
+  id: string;
+  title: string;
+  /** Hours left; null when unknown. */
+  hours: number | null;
+  done: boolean;
+  /** The step its queue starts next (batches only). */
+  next?: boolean;
+  /** Merged or 0 h left: it waits for verification (batches only). */
+  verify?: boolean;
+  /** Its prerequisites are not done (batches only). */
+  waiting?: boolean;
+}
+
+export type StepGroup =
+  | {
+      kind: 'batch';
+      id: string;
+      queue: number;
+      round: number;
+      /** The forecast start (ms), or null. */
+      start: number | null;
+      done: number;
+      hoursLeft: number;
+      steps: GroupStep[];
+    }
+  | { kind: 'session'; id: string; day: string; start: number; minutes: number; kept: boolean; steps: GroupStep[] }
+  | { kind: 'night'; id: string; day: string; start: number; hours: number; steps: GroupStep[] };
+
+export function batchGroup(b: RiverPlanBatch): StepGroup {
+  return {
+    kind: 'batch',
+    id: b.id,
+    queue: b.queue,
+    round: b.round,
+    start: b.start,
+    done: b.done,
+    hoursLeft: b.hoursLeft,
+    steps: b.steps.map((s) => ({
+      id: s.id,
+      title: s.title,
+      hours: s.hours,
+      done: s.done,
+      next: s.next,
+      verify: s.verify,
+      waiting: s.waiting,
+    })),
+  };
+}
+
+/** The steps named by `ids`, from the graph; an ID the graph no longer has keeps its ID as its title. */
+function stepsOf(ids: readonly string[], nodes: readonly WorkGraphNode[]): GroupStep[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  return ids.map((id) => {
+    const n = byId.get(id);
+    return n
+      ? { id, title: n.title, hours: stepHours(n), done: n.state === 'done' }
+      : { id, title: id, hours: null, done: false };
+  });
+}
+
+function atTime(day: string, hour: number, minute = 0): number {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y!, m! - 1, d!, hour, minute).getTime();
+}
+
+/** An owner session, at its kept time (F-170-T30) or the evening's; its id is the calendar's. */
+export function sessionGroup(s: ForecastSession, nodes: readonly WorkGraphNode[]): StepGroup {
+  const [h, m] = s.time ? s.time.split(':').map(Number) : [SESSION_HOUR, 0];
+  return {
+    kind: 'session',
+    id: 'session-' + s.day + (s.time ? 'T' + s.time : ''),
+    day: s.day,
+    start: atTime(s.day, h!, m!),
+    minutes: s.minutes,
+    kept: s.confirmed,
+    steps: stepsOf(s.items, nodes),
+  };
+}
+
+/** A night run, from the night hour; its id is the calendar's. */
+export function nightGroup(n: ForecastNight, nodes: readonly WorkGraphNode[]): StepGroup {
+  return {
+    kind: 'night',
+    id: 'night-' + n.day,
+    day: n.day,
+    start: atTime(n.day, NIGHT_HOUR),
+    hours: n.hours,
+    steps: stepsOf(n.items, nodes),
+  };
+}
