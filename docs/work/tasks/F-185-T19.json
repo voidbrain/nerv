@@ -43,5 +43,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-185-T16",
+      "kind": "distinct",
+      "why": "Split from F-185-T16: T16 carries skipped steps into the next batch (queue data and words); T19 draws them in the river and flags a step skipped twice in Your turn, after 🧱 Bricks:F-033-T14"
+    }
   ]
 }
