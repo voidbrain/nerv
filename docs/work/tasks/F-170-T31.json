@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-170-T31",
+  "parent": "F-170",
+  "title": "The forecast adds each repository's own measured landing time after its batches",
+  "goal": "The forecast adds each repository's own measured landing time after its batches",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 in chat: \"per repository\" (asked: one landing time for all repositories, or one per repository). F-170-T24 adds one median for all; NERV's full CI is about 25 min plus trains, Bricks' about 30, record-only PRs a few minutes. The forecast adds, after each batch, the median open-to-merge hours of the repositories the batch's steps belong to (the longest of them when a batch spans several), from trend_stats per repository; a repository with fewer than 4 weeks of merges uses the all-repositories median and the basis line says so; the basis line names each repository's figure; tests committed failing first; Italian and English"
+  ],
+  "dependsOn": [
+    "F-170-T24"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1506,
+      "note": "owner 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
