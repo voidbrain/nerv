@@ -11,7 +11,8 @@
     "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
     "2026-12-11, owner (\"river, progress bar in queues (and various containers like the delivering) is nice. will be kept in final version?\"): kept: the Landing zone train shows a progress meter too (PRs merged of the train's PRs) (🧱 Bricks:F-033-T09 and F-033-T07 carry the meters)",
     "2026-12-11, owner (\"small zoom with just Day and Week\"): the river zoom is Day (default) and Week only; Hours and Genes go (🧱 Bricks:F-033-T11); the toolbar's percent zoom stays a Graph-view control, disabled in the river as today (F-164-T70)",
-    "2026-12-11, owner, later the same day (replaces \"Day and Week only\"): one time zoom list in every time-based view: the river and the Timeline offer Day, Week, Month, 3 months, 6 months and All (the river defaults to Day; 🧱 Bricks:F-033-T11); the side panel's calendar offers Week and Month (F-181-T13)"
+    "2026-12-11, owner, later the same day (replaces \"Day and Week only\"): one time zoom list in every time-based view: the river and the Timeline offer Day, Week, Month, 3 months, 6 months and All (the river defaults to Day; 🧱 Bricks:F-033-T11); the side panel's calendar offers Week and Month (F-181-T13)",
+    "2026-12-11, owner (screenshot of the river toolbar, ~18:40): \"can you pleas stop concatenate and give a proprer organizazion?\" \"i know we already planned Queues in parallel Find a step fixing, all that wasted space too?\": the toolbar is one organised row with token gaps and no wide empty spaces (today Queues in parallel, Find a step and Zoom sit far apart with Nights and Me at the far right); no sentence line under it (the Planned line goes into the Run block, F-181-T17); the Zoom select takes NERV's theme (it is white today: B-299); Queues in parallel shows the saved count (B-324)"
   ],
   "dependsOn": [
     "F-191-T03",
@@ -60,6 +61,10 @@
     {
       "pr": 1496,
       "note": "owner: zoom"
+    },
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
     }
   ]
 }

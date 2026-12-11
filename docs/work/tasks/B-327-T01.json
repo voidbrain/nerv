@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-327-T01",
+  "parent": "B-327",
+  "title": "Timeline: one vertical scroll, the Forecast title once, a compact settings row",
+  "goal": "Timeline: one vertical scroll, the Forecast title once, a compact settings row",
+  "status": "planned",
+  "acceptance": [
+    "Owner screenshot 2026-12-11 (~18:40) of the Timeline: \"can you pleas stop concatenate and give a proprer organizazion?\" and \"calendar too, i know will be fixed but 3 scrollbars? a lot of space wasted.\"",
+    "Found in the code on 2026-12-11 (web/src/timeline-view.ts): the page scrolls, the Forecast section scrolls, and the Gantt box (tl-gantt-box, \"scrolls inside its own box\") scrolls: three vertical scrollbars side by side; the section summary \"Forecast: when each step lands\" (tlLabel) is followed by bx-gantt [label], the same words; the settings row (Queues in parallel, Agent hours per day per queue, Rows) leaves wide gaps",
+    "A browser test committed failing first at 1440 px and 390 px: one vertical scroll (the Gantt scrolls only sideways, or the Forecast fits the window), the Forecast title once, the settings as one row of labelled fields with token gaps (labels on top, as B-319 did on the Summary); axe; Italian and English",
+    "The sentences on the bar (the basis line, the Planned line) are F-170-T18; the sideways fit of the chosen window stays F-170-T18",
+    "2026-12-11, owner: \"Propose the fastest order is a button in timeline. i just wanted to keep the buttons at the top of the table since some are atop some below.\": every control of the forecast table sits in one bar at the top of the table, none below it: Propose the fastest order with its Confirm and Discard (F-170-T20, web/src/fastest-order-panel.ts, today a section under the Gantt), the zoom levels, Previous, Today and Next, and Timeline or Table (bx-gantt's own bar); if bx-gantt cannot take host controls in its bar, a 🧱 Bricks step first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/timeline-view.ts",
+    "test/workshop-timeline.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed (grown 1.5 → 2.5 h with the owner's table-controls point the same day). Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

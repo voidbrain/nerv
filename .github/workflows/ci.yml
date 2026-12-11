@@ -29,7 +29,6 @@ jobs:
       paths: ${{ steps.select.outputs.paths }}
       unit: ${{ steps.select.outputs.unit }}
       frontend: ${{ steps.select.outputs.frontend }}
-      native: ${{ steps.select.outputs.native }}
       service: ${{ steps.select.outputs.service }}
       docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
@@ -45,11 +44,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NERV_FULL_CHECKS: ${{ github.event_name == 'workflow_dispatch' && inputs.full }}
-      # B-139: a pull request that changes only these paths starts no Windows or macOS runner. Docs-only means every
-      # changed file is under docs/ (records, tasks, generated backlog views, guides, archives), a Markdown file at the
-      # repository root, or LICENSE. Any other path, and every push, merge-queue, manual and scheduled run, is not.
+      # B-139: a pull request that changes only these paths starts no Windows runner. Docs-only means every changed file
+      # is under docs/ (records, tasks, generated backlog views, guides, archives), a Markdown file at the repository
+      # root, or LICENSE. Any other path, and every push, merge-queue, manual and scheduled run, is not.
+      # B-272: the macOS job runs from native.yml, after each merge to main and nightly, never on a pull request.
       - id: changes
-        name: Docs-only pull request (no Windows or macOS runner)
+        name: Docs-only pull request (no Windows runner)
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -261,62 +261,8 @@ jobs:
       - if: needs.plan.outputs.service == 'true'
         run: node --test test/windows-service.integration.ts
 
-  native-macos:
-    needs: plan
-    # B-139: skipped (which satisfies the required check) only on a docs-only PR for which the plan selected no native work.
-    if: needs.plan.outputs.docs_only != 'true' || needs.plan.outputs.native == 'true'
-    runs-on: macos-26
-    # B-139: the cancellations of 2026-11-25 at about 15 minutes with no step run were GitHub failing to acquire a macOS
-    # runner ("not acquired by Runner of type hosted even after multiple attempts"), not this limit, which counts only
-    # once a runner has the job; raising it would not have saved them.
-    # B-272: the same failure struck about one macos-15 job in three on 2026-12-08 and 2026-12-09, so the job moved off it; macos-14
-    # is retired ("The configuration 'macos-14-arm64-us-default' is not supported"), so it runs on macos-26 (NervMenuBar needs
-    # Swift 5.9 and macOS 14 or later). test/ci-pins.test.mjs keeps it there.
-    timeout-minutes: 30
-    steps:
-      - name: macOS scope
-        run: echo "Native work selected=${{ needs.plan.outputs.native }}; Node work=${{ needs.plan.outputs.unit }}; full=${{ needs.plan.outputs.full }}"
-      - if: needs.plan.outputs.native == 'true' || needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - if: needs.plan.outputs.native == 'true' || needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-      - if: needs.plan.outputs.native == 'true' || needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
-        run: npm ci
-      # B-157: the Node tests that skip on Linux and Windows (EVA sandbox-exec confinement, egress proxy, job user,
-      # desktop driver, moved-service joins); a skip here fails the step. About a minute.
-      - name: macOS-only Node tests
-        if: needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
-        run: node tools/macos-node-tests.mjs
-      - if: needs.plan.outputs.native == 'true'
-        run: swift build --package-path native/NervMenuBar
-      - name: Native pairing and pinned TLS tests
-        if: needs.plan.outputs.native == 'true'
-        shell: bash
-        run: |
-          export NERV_NATIVE_FIXTURE="$RUNNER_TEMP/nerv-native-invitation"
-          node test/native-fixture.ts &
-          fixture_pid=$!
-          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
-          for attempt in {1..50}; do
-            test -s "$NERV_NATIVE_FIXTURE" && break
-            sleep 0.1
-          done
-          swift test --package-path native/NervMenuBar
-      - if: needs.plan.outputs.native == 'true'
-        run: sh native/build-app.sh
-      - if: needs.plan.outputs.native == 'true'
-        run: ditto -c -k --sequesterRsrc --keepParent dist/NERV.app dist/NERV-macOS.zip
-      - if: needs.plan.outputs.native == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: NERV-macOS
-          path: dist/NERV-macOS.zip
-
   full-suite:
-    needs: [plan, validate, browser-extended, windows, native-macos]
+    needs: [plan, validate, browser-extended, windows]
     if: always() && needs.plan.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -326,10 +272,8 @@ jobs:
           VALIDATE: ${{ needs.validate.result }}
           BROWSER_EXTENDED: ${{ needs.browser-extended.result }}
           WINDOWS: ${{ needs.windows.result }}
-          NATIVE: ${{ needs.native-macos.result }}
         run: |
           test "$PLAN" = success
           test "$VALIDATE" = success
           test "$BROWSER_EXTENDED" = success
           test "$WINDOWS" = success
-          test "$NATIVE" = success

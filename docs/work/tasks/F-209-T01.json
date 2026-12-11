@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-209-T01",
+  "parent": "F-209",
+  "title": "Owner decides: which evaluation button, and on which pages it stays",
+  "goal": "Owner decides: which evaluation button, and on which pages it stays",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-11 (~18:40): \"hide evaluation button in graph? other pages?\"",
+    "Found in web/src on 2026-12-11: the only evaluation control today is the Workshop toolbar toggle \"Hide category: Evaluation\" (one Hide toggle per step category, work-graph.ts; shown with Graph and Tree). No other page has an evaluation button. The planned \"Mark as evaluated\" (F-166-T36) is a mark on each review result in the Summary, not built yet",
+    "The question in plain words: (1) is the button you mean the Graph toolbar \"Hide Evaluation\" toggle, or the planned \"Mark as evaluated\"? (2) If the toggle: remove it from the Graph (and the other category toggles stay), or keep it? (3) If \"Mark as evaluated\": keep it only on the Gauntlet and review results page, never in the Graph or other pages?",
+    "The answer is recorded here (and in F-166-T36 if it is about Mark as evaluated); the build step follows",
+    "2026-12-11, owner in chat: \"dunno\". Recommendation (main session): keep \"Hide category: Evaluation\" as it is: it is a view filter like the other category toggles, not an evaluation action; revisit when \"Mark as evaluated\" (F-166-T36) is built. Open until the owner says keep or remove",
+    "2026-12-11, owner decision in chat: \"ok keep the toggle\": the Graph keeps \"Hide category: Evaluation\" as a view filter; nothing to build"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "ownerLink": "docs/work/records/F-209.md"
+}

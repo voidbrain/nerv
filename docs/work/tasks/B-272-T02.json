@@ -4,11 +4,12 @@
   "parent": "B-272",
   "title": "Owner decision: option B for native-macos (macOS checks after merge and nightly)",
   "goal": "Owner decision: option B for native-macos (macOS checks after merge and nightly)",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Option A (another macOS image) did not stop the cancellations: on 2026-12-10 two main runs (48516376212, 48520842948) lost native-macos to runner acquisition on macos-26",
     "The owner says yes or no to option B: native-macos leaves the required checks and runs after merge and nightly; this changes branch protection, which only the owner does (AGENTS.md, ask first)",
-    "A yes becomes build steps (workflow trigger, required-checks change by the owner); a no is recorded with its reason"
+    "A yes becomes build steps (workflow trigger, required-checks change by the owner); a no is recorded with its reason",
+    "2026-12-11, closed as decided: the owner chose option B in chat, \"approve b\"; native-macos leaves the pull request checks and runs after each merge to main, nightly and on request (B-272-T03); the main session removes it from the required checks just before that PR lands"
   ],
   "dependsOn": [
     "B-272-T01"
@@ -29,12 +30,17 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement.",
-    "reviewed": "2026-12-10",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement. Owner decided in chat 2026-12-11 (\"approve b\").",
+    "reviewed": "2026-12-11",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1513,
+      "note": "implements the decision"
+    }
+  ],
   "ownerLink": "docs/work/records/B-272.md"
 }
