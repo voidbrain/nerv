@@ -256,7 +256,9 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${send}?.textContent.trim() === ${JSON.stringify(words.send)}`, 5000);
         await evaluate(AXE_SOURCE);
         // F-166-T31: the sticky section bar covers what scrolls under it, which axe cannot measure: the tab's top first.
-        await evaluate(`(() => { for (let e = document.querySelector('[data-testid="li-summary"]'); e; e = e.parentElement) e.scrollTop = 0; })()`);
+        await evaluate(
+          `(() => { for (let e = document.querySelector('[data-testid="li-summary"]'); e; e = e.parentElement) e.scrollTop = 0; })()`,
+        );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with decisions made');
 
         // A failing Send saves nothing and keeps every choice. Bricks' bx-button: the native button inside it.
