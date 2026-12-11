@@ -54,6 +54,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1489,
+      "note": "waits for F-185-T08"
     }
   ],
   "areas": [
