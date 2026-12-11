@@ -48,7 +48,7 @@ const WORDS: Record<DateLanguage, { today: string; ahead: (n: number) => string;
 
 /** The calendar day of an instant in a time zone, as days since 1970. */
 function dayNumber(at: Date, timeZone: string | undefined): number {
-  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const [y, m, d] = dateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(at)
     .split('-')
     .map(Number);
@@ -71,7 +71,7 @@ export function formatDate(
   const day = dayOnly ? at.getTime() / 86_400_000 : dayNumber(at, timeZone);
   const today = dayNumber(now, options.timeZone);
   const sameYear = new Date(day * 86_400_000).getUTCFullYear() === new Date(today * 86_400_000).getUTCFullYear();
-  const short = new Intl.DateTimeFormat(locale, {
+  const short = dateTimeFormat(locale, {
     timeZone,
     day: 'numeric',
     month: 'short',
@@ -79,8 +79,8 @@ export function formatDate(
   }).format(at);
   const time = dayOnly
     ? ''
-    : new Intl.DateTimeFormat(locale, { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
-  const full = new Intl.DateTimeFormat(locale, {
+    : dateTimeFormat(locale, { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
+  const full = dateTimeFormat(locale, {
     timeZone,
     weekday: 'long',
     day: 'numeric',

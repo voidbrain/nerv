@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { tokenStyle } from '../src/dashboard-theme.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
@@ -17,6 +18,8 @@ const axe = AXE_SOURCE;
 /** B-154: violations and colour contrast axe could not decide, both empty. */
 const AXE = axeRun('nerv-dashboard');
 const NO_FINDINGS = { violations: [], undecided: [] };
+const DARK_BG = tokenStyle({ theme: 'simple', mode: 'dark', accent: 'orange' })['--bg'];
+const LIGHT_BG = tokenStyle({ theme: 'simple', mode: 'light', accent: 'orange' })['--bg'];
 
 /** The header selects, in order: language, theme, mode, colour. */
 const SELECT = { lang: 0, theme: 1, mode: 2, accent: 3 };
@@ -216,6 +219,65 @@ test(
         await until(`!document.querySelector('nerv-nodo .connect')`, 15000);
         await evaluate(`document.querySelector('nerv-nodo a[href="/full"]').click()`);
         await until(`document.querySelectorAll('nerv-dashboard [data-key]').length === 2`, 15000);
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  'F-178-T05: Mode Auto, the default on a new device, follows the device light or dark setting',
+  { timeout: 120000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-f178-web-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const store = new Store(':memory:');
+    Object.assign(store, { setLanguage: async (language) => ({ language }) });
+    const server = makeServer(store, 'a'.repeat(32), { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const bg = `getComputedStyle(document.querySelector('nerv-dashboard')).getPropertyValue('--bg').trim()`;
+    const mode = `document.querySelectorAll('nerv-dashboard select')[${SELECT.mode}]`;
+    const device = (value) =>
+      page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+    /** @type {(method: string, params?: object) => Promise<unknown>} */
+    let page = async () => undefined;
+    try {
+      await browser(async (b) => {
+        page = b.page;
+        const { evaluate, until, errors } = b;
+        await device('light');
+        await page('Page.navigate', { url: origin + '/full' });
+        await until(`!!document.querySelector('nerv-sign-in input#signin-value')`, 30000);
+        await evaluate(axe);
+        assert.equal(await evaluate(`${mode}.value`), 'auto', 'a new device starts on Auto');
+        assert.deepEqual(await evaluate(`[...${mode}.options].map((o) => o.value + ' ' + o.textContent.trim())`), [
+          'auto Auto',
+          'dark Dark',
+          'light Light',
+        ]);
+        await until(`${bg} === '${LIGHT_BG}'`);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe auto · light device');
+        // The device turns dark: the page follows at once, no reload.
+        await device('dark');
+        await until(`${bg} === '${DARK_BG}'`);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe auto · dark device');
+        // Light chosen by hand stays light on a dark device; Auto again follows it.
+        await choose(evaluate, SELECT.mode, 'light');
+        await until(`${bg} === '${LIGHT_BG}'`);
+        await choose(evaluate, SELECT.mode, 'auto');
+        await until(`${bg} === '${DARK_BG}'`);
+        assert.equal(await evaluate(`JSON.parse(localStorage.getItem('nerv.workspace.theme')).mode`), 'auto');
+        await choose(evaluate, SELECT.lang, 'it');
+        await until(`${mode}.options[0].textContent.trim() === 'Automatico'`);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe auto · Italian');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

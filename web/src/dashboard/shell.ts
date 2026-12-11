@@ -16,7 +16,7 @@ import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat } from '@voidbrain/bricks/components';
 import { Panel } from '../ui.ts';
-import { ACCENTS, type Accent, type Mode, type Theme } from '../../../src/dashboard-theme.ts';
+import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
@@ -159,6 +159,7 @@ const ACCENT_KEY = {
         <label
           >{{ t().modeLabel }}
           <select #modeSel [value]="theme.choice().mode" (change)="setMode(modeSel.value)">
+            <option value="auto">{{ t().modeAuto }}</option>
             <option value="dark">{{ t().modeDark }}</option>
             <option value="light">{{ t().modeLight }}</option>
           </select></label
@@ -605,7 +606,7 @@ export class DashboardShell {
     this.theme.set({ theme: value as Theme });
   }
   protected setMode(value: string) {
-    this.theme.set({ mode: value as Mode });
+    this.theme.set({ mode: value as ThemeSetting['mode'] });
   }
   protected setAccent(value: string) {
     this.theme.set({ accent: value as Accent });

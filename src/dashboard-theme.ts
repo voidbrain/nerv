@@ -12,6 +12,10 @@ export interface ThemeChoice {
   mode: Mode;
   accent: Accent;
 }
+/** F-178-T05: the stored choice; Mode Auto follows the device's light or dark setting. */
+export interface ThemeSetting extends Omit<ThemeChoice, 'mode'> {
+  mode: Mode | 'auto';
+}
 
 export const ACCENTS: Record<Accent, { base: string; tint: string; soft: string; deep: string }> = {
   orange: { base: '#ff6600', tint: '#ffaa66', soft: '#a67c52', deep: '#b34700' },
@@ -87,14 +91,14 @@ const MONO = {
   },
 };
 
-export const DEFAULT_THEME: ThemeChoice = { theme: 'simple', mode: 'dark', accent: 'orange' };
+export const DEFAULT_THEME: ThemeSetting = { theme: 'simple', mode: 'auto', accent: 'orange' };
 
 /** A stored or typed choice, each part checked; anything unknown falls back to the default part. */
-export function themeChoice(value: unknown): ThemeChoice {
+export function themeChoice(value: unknown): ThemeSetting {
   const v = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   return {
     theme: v.theme === 'eva' || v.theme === 'simple' ? v.theme : DEFAULT_THEME.theme,
-    mode: v.mode === 'light' || v.mode === 'dark' ? v.mode : DEFAULT_THEME.mode,
+    mode: v.mode === 'light' || v.mode === 'dark' || v.mode === 'auto' ? v.mode : DEFAULT_THEME.mode,
     accent:
       typeof v.accent === 'string' && Object.hasOwn(ACCENTS, v.accent) ? (v.accent as Accent) : DEFAULT_THEME.accent,
   };

@@ -19,6 +19,8 @@ export async function browser(work){
   const evaluate=async expression=>{const result=await page('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;};
   const until=async (expression,timeoutMs=15000)=>{const end=Date.now()+timeoutMs;let lastError;while(true){try{if(await evaluate(expression))return;}catch(e){lastError=e;}if(Date.now()>end){const detail=lastError?' (last error: '+lastError.message+')':'';let at='';try{at=' at '+await evaluate('location.href+" ("+document.readyState+"): "+document.documentElement.outerHTML.slice(0,400)');}catch{}throw Error('Browser condition timed out: '+expression+detail+at);}await new Promise(done=>setTimeout(done,50));}};
   await page('Page.enable');await page('Runtime.enable');await page('Page.bringToFront');await page('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  // F-178-T05: the workspace's Mode Auto follows the device; a test starts on a dark device, the look it was written for.
+  await page('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
   await work({page,evaluate,until,errors,network});
  }finally{
   for(const p of pending.values()){clearTimeout(p.timer);p.fail(Error('Browser closed'));}pending.clear();ws?.terminate();

@@ -334,6 +334,8 @@ for (const [language, words] of /** @type {const} */ ([
           `[...${sun}.querySelectorAll('g.datum')].find(g => g.getAttribute('aria-label').startsWith('Alpha')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
         );
         await until(`${sun}.querySelector('.centre-label')?.textContent.trim() === 'Alpha'`, 5000);
+        // The centre's label follows its text: wait for it rather than read it once (null on a slow Windows run).
+        await until(`!!${sun}.querySelector('g.centre')?.getAttribute('aria-label')`, 5000);
         assert.ok(
           (await evaluate(`${sun}.querySelector('g.centre').getAttribute('aria-label')`)).startsWith(words.back),
           'zoomed in, the centre names the way back',
