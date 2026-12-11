@@ -10,7 +10,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 for (const language of ['en', 'it']) {
   test(`an owner note is saved, marked on its card and removed (${language})`, { timeout: 180000 }, async () => {
@@ -96,6 +96,15 @@ for (const language of ['en', 'it']) {
           false,
           'only the noted step is marked',
         );
+        // B-304: with a note saved, axe is clean; axe cannot decide the mark's glyph (non-text characters only), so
+        // textContrast measures it against the card.
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(
+          await evaluate(axeRun('nerv-live-index-card', { '.wg-note-mark': 'measured with textContrast below' })),
+          { violations: [], undecided: [] },
+          'axe with a note saved',
+        );
+        assert.deepEqual(await evaluate(textContrast('nerv-live-index-card .wg-note-mark')), [], 'the mark meets AA');
         await evaluate(`${card}.click()`);
         await until(`!!document.querySelector('[data-testid="wg-note-remove"]')`, 10000);
         // F-169-T04: Write the notes into their records asks for the owner's card with the saved notes, words and date.

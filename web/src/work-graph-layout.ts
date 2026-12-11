@@ -1,6 +1,6 @@
 // F-164-T28 (Workshop v2): the Workshop graph as the situation tree; F-164-T53: its rows packed in queue order (one
 // column on the phone), dependency lines and flow lines (queue order, next to next).
-import { isOwnersStep, type WorkGraphEdge, type WorkGraphNode } from '../../src/live-index.ts';
+import { isOwnersStep, STEP_CATEGORIES, type WorkGraphEdge, type WorkGraphNode } from '../../src/live-index.ts';
 import { stepState, toVerify } from '../../src/step-state.ts';
 
 export interface PlacedNode {
@@ -22,6 +22,8 @@ export interface PlacedEdge {
   /** The arrow tip at the second card and the unit direction it points in. */
   tip: { x: number; y: number; dx: number; dy: number };
   critical: boolean;
+  /** F-164-T60: a dependency through hidden steps, drawn dashed. */
+  bridged?: boolean;
 }
 
 /** F-164-T29: a heading on the stage: a matrix row or column, or a treemap project, area or record. */
@@ -195,6 +197,7 @@ export function layoutList(
         path: `M ${x} ${y1} L ${x} ${y2}`,
         tip: { x, y: y2, dx: 0, dy: down ? 1 : -1 },
         critical,
+        ...(e.bridged && { bridged: true }),
       };
     }
     const y1 = portY(ia, e);
@@ -210,6 +213,7 @@ export function layoutList(
         `L ${x} ${y2 - s * TURN} Q ${x} ${y2} ${x - TURN} ${y2} L ${right} ${y2}`,
       tip: { x: right, y: y2, dx: -1, dy: 0 },
       critical,
+      ...(e.bridged && { bridged: true }),
     };
   });
   return {
@@ -234,7 +238,7 @@ function queued(nodes: readonly WorkGraphNode[], order: readonly string[]): Work
 function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: readonly WorkGraphNode[]): PlacedEdge[] {
   const byId = new Map(placed.map((p) => [p.node.id, p]));
   const out: PlacedEdge[] = [];
-  const join = (kind: PlacedEdge['kind'], from: string, to: string) => {
+  const join = (kind: PlacedEdge['kind'], from: string, to: string, bridged?: boolean) => {
     const a = byId.get(from)!;
     const b = byId.get(to)!;
     out.push({
@@ -243,9 +247,10 @@ function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: rea
       to,
       ...route(a, b),
       critical: kind === 'dependency' && a.node.onCriticalPath && b.node.onCriticalPath,
+      ...(bridged && { bridged: true }),
     });
   };
-  for (const e of edges) if (byId.has(e.from) && byId.has(e.to)) join('dependency', e.from, e.to);
+  for (const e of edges) if (byId.has(e.from) && byId.has(e.to)) join('dependency', e.from, e.to, e.bridged);
   // F-164-T06: a step folded into a recap has no card, so the flow goes from card to card.
   const shown = queue.filter((n) => byId.has(n.id));
   for (let i = 1; i < shown.length; i++) join('flow', shown[i - 1]!.id, shown[i]!.id);
@@ -465,19 +470,30 @@ export function layoutTreemap(
 }
 
 /** F-164-T74: what the treemap's boxes are coloured by. */
-export type TreemapColour = 'project' | 'area';
+export type TreemapColour = 'project' | 'area' | 'category';
 /** F-164-T84: what sizes the treemap's boxes. */
 export type TreemapSize = 'hours' | 'steps';
 
 /**
  * F-164-T74: the key a treemap box is coloured by, a project or a first-level area; null for a project box coloured by
- * area, which holds many. `path` is the level open, as layoutTreemap takes it.
+ * area, which holds many. `path` is the level open, as layoutTreemap takes it. F-164-T80: by category, a step's
+ * category, and a box's the most common among its `nodes` (a tie goes to the first in the categories' order).
  */
 export function treemapColourKey(
   by: TreemapColour,
   box: Pick<LayoutHead, 'kind' | 'key'> | WorkGraphNode,
   path: readonly string[],
+  nodes: readonly WorkGraphNode[] = [],
 ): string | null {
+  if (by === 'category') {
+    if ('id' in box) return box.category ?? null;
+    const level = TREEMAP_LEVELS.find((l) => l.kind === box.kind)!;
+    const count = new Map<string, number>();
+    for (const n of nodes)
+      if (n.category && level.key(n) === box.key) count.set(n.category, (count.get(n.category) ?? 0) + 1);
+    const most = Math.max(0, ...count.values());
+    return STEP_CATEGORIES.find((c) => most > 0 && count.get(c) === most) ?? null;
+  }
   const repoOf = (key: string) => key.split(':')[0]!;
   if ('id' in box) return by === 'project' ? box.repo : box.area;
   if (by === 'project') return repoOf(box.key);
