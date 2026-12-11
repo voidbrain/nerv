@@ -89,7 +89,9 @@ export function riverPlan(
     const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
     const moved = new Set(own.filter((s) => s.state === 'skipped').map((s) => s.step));
-    if (own.some((s) => !isDone(byId.get(s.step)!) && !moved.has(s.step))) {
+    // B-334: a step awaiting verification still holds its store batch: it shows on no planned batch.
+    const held = (n: WorkGraphNode) => !isDone(n) || awaitsVerification(n);
+    if (own.some((s) => held(byId.get(s.step)!) && !moved.has(s.step))) {
       kept.set(
         queue,
         own.map((s) => s.step),
