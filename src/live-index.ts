@@ -68,7 +68,7 @@ export const STEP_CATEGORIES = [
   'hardware',
 ] as const;
 export type StepCategory = (typeof STEP_CATEGORIES)[number];
-const OWNER_CATEGORIES: ReadonlySet<string> = new Set(['owner-check', 'purchase', 'hardware']);
+export const OWNER_CATEGORIES: ReadonlySet<string> = new Set(['owner-check', 'purchase', 'hardware']);
 export interface StepClaim {
   owner: string;
   branch: string | null;
@@ -204,6 +204,8 @@ export interface WorkGraphEdge {
   from: string;
   to: string;
   crossRepo: boolean;
+  /** F-164-T60: a line the Workshop draws through hidden steps (dashed); never from the index. */
+  bridged?: boolean;
 }
 
 export interface WorkGraphProblem {

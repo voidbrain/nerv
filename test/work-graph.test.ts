@@ -11,7 +11,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer, type LiveIndexGraphView, type WorkGraphNode } from '../src/live-index.ts';
 import { Runtime } from '../src/runtime.ts';
 import { staleOf } from '../src/live-index-cache.ts';
-import { columnsFor, layoutSituationTree } from '../web/src/work-graph-layout.ts';
+import { columnsFor, layoutList, layoutMatrix, layoutSituationTree } from '../web/src/work-graph-layout.ts';
 import { makeBigGraph, BIG_NODE_COUNT } from './fixtures/big-work-graph.ts';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false };
@@ -487,4 +487,26 @@ test('F-164-T17: the graph fits as many cards per row as the canvas holds at its
   assert.equal(columnsFor(1400, 1.5), 3);
   assert.equal(columnsFor(300, 1), 1);
   assert.equal(columnsFor(0, 1), 1);
+});
+
+// F-164-T60: a line that joins two shown steps through hidden ones (bridgeHidden) reaches the drawn line marked
+// bridged, in the Graph, Kanban and List layouts, so the canvas draws it dashed.
+test('F-164-T60: a bridged line stays marked bridged in every layout', () => {
+  const order = ['beta:F-002-T01', 'alpha:F-001-T01', 'alpha:F-001-T02'];
+  const edges = [
+    { from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false },
+    { from: 'beta:F-002-T01', to: 'alpha:F-001-T02', crossRepo: true, bridged: true },
+  ];
+  for (const laid of [
+    layoutSituationTree(SAMPLE_GRAPH.nodes, edges, order, 4),
+    layoutMatrix(SAMPLE_GRAPH.nodes, edges, order, 'area', 'kanban', new Set()),
+    layoutList(SAMPLE_GRAPH.nodes, edges, order, 600),
+  ])
+    assert.deepEqual(
+      laid.edges.filter((e) => e.kind === 'dependency').map((e) => [e.from, e.to, e.bridged ?? false]),
+      [
+        ['alpha:F-001-T01', 'alpha:F-001-T02', false],
+        ['beta:F-002-T01', 'alpha:F-001-T02', true],
+      ],
+    );
 });

@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "Category filter: hide owner decisions and procedures, or any category, from the graph",
   "goal": "See only agent work when planning it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"a toggle to filter out human decisions / procedures\"; \"we said tasks type (programming, docs, procedures) will have icons to show it\": the icons are F-164-T22; this step filters by the same categories",
     "Beside Show done, a filter by F-164-T22's categories with their icons; a one-click \"Hide owner steps\" hides decisions and procedures (owner-check) in every layout; lines through a hidden step join its neighbours dashed, so a chain still reads; kept on this device; the owner's own tab (F-164-T52) is unchanged",
     "Owner 2026-12-04 (\"one or multiple?\"): multiple: categories are toggle chips, any number on at once; none on shows every category",
-    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
+    "Tests committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width",
+    "2026-12-10 (queue 1, batch 12): implemented, tests first (test/workshop-category-filter.browser.mjs in Italian and English with axe and the phone; bridgeHidden and readHiddenCategories in test/workshop-filters.test.ts; the bridged line through the Graph, Kanban and List layouts in test/work-graph.test.ts). A Categories group beside Show done and Hide to verify: Hide owner steps, then one toggle chip per category the graph holds, kept on this device; the Graph, Kanban, Treemap and List layouts leave the hidden steps out, and a line through them joins their neighbours dashed. Assumption (cheap to undo): Hide owner steps hides every owner category (owner-check, purchase, hardware), not owner-check alone; the Tree view, the owner's tab and Your turn are unchanged."
   ],
   "dependsOn": [
     "F-164-T22"
@@ -55,6 +56,10 @@
     {
       "pr": 1042,
       "note": "recorded"
+    },
+    {
+      "pr": 1474,
+      "note": "batch 12"
     }
   ]
 }
