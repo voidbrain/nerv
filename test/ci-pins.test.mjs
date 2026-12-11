@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
-test('NERV CI, CodeQL and maintenance share the reviewed action release/commit pins', () => {
+test('NERV CI, native macOS, CodeQL and maintenance share the reviewed action release/commit pins', () => {
   const pins = JSON.parse(readFileSync('.harness.json', 'utf8')).ciActionPins;
   const seen = new Set();
   for (const file of [
     '.github/workflows/ci.yml',
+    '.github/workflows/native.yml',
     '.github/workflows/codeql.yml',
     '.github/workflows/maintenance.yml',
   ]) {
@@ -29,10 +30,11 @@ test('NERV CI, CodeQL and maintenance share the reviewed action release/commit p
 
 // B-272: on 2026-12-08 and 2026-12-09 GitHub cancelled about one queued macos-15 job in three after 15 minutes without a
 // runner, so ready PRs waited for hours. The macOS job runs on macos-26 instead (macos-14 is
-// retired: GitHub cancels its jobs as "not supported"); NervMenuBar needs Swift 5.9 and macOS 14 or later.
+// retired: GitHub cancels its jobs as "not supported"); NervMenuBar needs Swift 5.9 and macOS 14 or later. Since
+// B-272-T03 the job lives in native.yml.
 test('the native macOS job runs on the macos-26 runner pool (B-272)', () => {
   const job =
-    readFileSync('.github/workflows/ci.yml', 'utf8')
+    readFileSync('.github/workflows/native.yml', 'utf8')
       .split(/^ {2}native-macos:$/m)[1]
       ?.split(/^ {2}\S/m)[0] ?? '';
   assert.match(job, /^ {4}runs-on: macos-26$/m);

@@ -158,11 +158,12 @@
         "src/server.ts",
         "src/config.ts",
         "test/native*",
-        ".github/workflows/ci.yml"
+        ".github/workflows/ci.yml",
+        ".github/workflows/native.yml"
       ],
       "then": "Validate backend pairing/TLS and run macOS Swift tests/app packaging; reconcile setup and lifecycle limits.",
       "run": "npm test; swift test --package-path native/NervMenuBar; sh native/build-app.sh",
-      "checked": "Linux backend tests plus macOS CI; live menu/Keychain/OS tests remain F-011/F-015",
+      "checked": "Linux backend tests plus macOS CI after merge and nightly (native.yml, B-272); live menu/Keychain/OS tests remain F-011/F-015",
       "after": [
         "core"
       ]
@@ -318,6 +319,7 @@
         "tools/selected-tests.mjs",
         "test/verification-policy.test.mjs",
         ".github/workflows/ci.yml",
+        ".github/workflows/native.yml",
         ".harness.json"
       ],
       "then": "Verify affected selection, full-marker dependencies and fresh/full boundary behavior; use CI for final cross-platform acceptance.",
@@ -532,7 +534,7 @@
       "kept": "One HISTORY_LIMIT source is imported by RPC schemas; test/history.test.ts asserts serialized Unicode history pages fit HISTORY_BYTES and MAX_FRAME_BYTES."
     },
     {
-      "value": "Reviewed GitHub Action release and commit pins in CI, CodeQL and maintenance",
+      "value": "Reviewed GitHub Action release and commit pins in CI, native macOS, CodeQL and maintenance",
       "places": [
         {
           "file": ".harness.json",
@@ -541,6 +543,10 @@
         {
           "file": ".github/workflows/ci.yml",
           "what": "Pinned checkout/setup-node/upload-artifact actions with matching release comments"
+        },
+        {
+          "file": ".github/workflows/native.yml",
+          "what": "The native-macos job's checkout/setup-node/upload-artifact pins (B-272)"
         },
         {
           "file": ".github/workflows/maintenance.yml",
@@ -555,7 +561,7 @@
           "what": "Every workflow action must match the reviewed manifest"
         }
       ],
-      "kept": "test/ci-pins.test.mjs asserts all three workflows use the same reviewed tag/SHA pairs; adoption verified each pair with git ls-remote against its official actions repository."
+      "kept": "test/ci-pins.test.mjs asserts all four workflows use the same reviewed tag/SHA pairs; adoption verified each pair with git ls-remote against its official actions repository."
     },
     {
       "value": "RPC connection and in-flight budgets",

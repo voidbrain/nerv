@@ -1,0 +1,58 @@
+name: Native macOS
+# B-272 (owner, 2026-12-11, option B): on pull requests GitHub kept failing to give this job a macOS runner and cancelled
+# it after 15 to 23 minutes with no step run ("not acquired by Runner of type hosted even after multiple attempts"; 9 of
+# the 30 CI runs of 2026-12-11), which turned PRs red and stalled merge trains. So it is not a pull request check: it
+# runs after each merge to main, nightly and on request, and a red run on main is a bug to record and fix.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+# A newer push to main replaces a run still waiting for a runner; the nightly run has its own group (as in ci.yml, B-156).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  native-macos:
+    runs-on: macos-26
+    # B-139: the cancellations of 2026-11-25 at about 15 minutes with no step run were GitHub failing to acquire a macOS
+    # runner, not this limit, which counts only once a runner has the job; raising it would not have saved them.
+    # B-272: the same failure struck about one macos-15 job in three on 2026-12-08 and 2026-12-09, so the job moved off it;
+    # macos-14 is retired ("The configuration 'macos-14-arm64-us-default' is not supported"), so it runs on macos-26
+    # (NervMenuBar needs Swift 5.9 and macOS 14 or later). test/ci-pins.test.mjs keeps it there.
+    timeout-minutes: 30
+    # Every step runs on every trigger: without a pull request there is no change selection, and the whole job takes a
+    # few minutes once it has a runner.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # B-157: the Node tests that skip on Linux and Windows (EVA sandbox-exec confinement, egress proxy, job user,
+      # desktop driver, moved-service joins); a skip here fails the step. About a minute.
+      - name: macOS-only Node tests
+        run: node tools/macos-node-tests.mjs
+      - run: swift build --package-path native/NervMenuBar
+      - name: Native pairing and pinned TLS tests
+        shell: bash
+        run: |
+          export NERV_NATIVE_FIXTURE="$RUNNER_TEMP/nerv-native-invitation"
+          node test/native-fixture.ts &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..50}; do
+            test -s "$NERV_NATIVE_FIXTURE" && break
+            sleep 0.1
+          done
+          swift test --package-path native/NervMenuBar
+      - run: sh native/build-app.sh
+      - run: ditto -c -k --sequesterRsrc --keepParent dist/NERV.app dist/NERV-macOS.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: NERV-macOS
+          path: dist/NERV-macOS.zip

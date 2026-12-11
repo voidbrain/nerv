@@ -55,9 +55,10 @@ test('CI has PR and push-to-main triggers, manual/periodic selection and a full 
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /cancel-in-progress: true/);
   const marker = workflow.slice(workflow.indexOf('  full-suite:'));
-  assert.match(marker, /needs: \[plan, validate, browser-extended, windows, native-macos\]/);
+  // B-272-T03: native-macos runs after merge and nightly (native.yml), so the PR's full marker no longer waits on it.
+  assert.match(marker, /needs: \[plan, validate, browser-extended, windows\]/);
   assert.match(marker, /if: always\(\) && needs.plan.outputs.full == 'true'/);
-  for (const name of ['PLAN', 'VALIDATE', 'WINDOWS', 'NATIVE'])
+  for (const name of ['PLAN', 'VALIDATE', 'BROWSER_EXTENDED', 'WINDOWS'])
     assert.ok(marker.includes('test "$' + name + '" = success'), name + ' must succeed');
   assert.ok(workflow.includes("if: needs.plan.outputs.full != 'true' && needs.plan.outputs.unit == 'true'"));
   assert.match(workflow, /GH_TOKEN: \$\{\{ github.token \}\}/);
@@ -65,7 +66,7 @@ test('CI has PR and push-to-main triggers, manual/periodic selection and a full 
   assert.doesNotMatch(workflow, /pull_request_target|secrets\./);
 });
 
-test('B-139: a docs-only PR skips the Windows and macOS jobs at job level; any other path or event runs them', () => {
+test('B-139: a docs-only PR skips the Windows job at job level; any other path or event runs it', () => {
   const job = (name) =>
     workflow.slice(
       workflow.indexOf('\n  ' + name + ':\n'),
@@ -74,10 +75,7 @@ test('B-139: a docs-only PR skips the Windows and macOS jobs at job level; any o
   // A job-level if leaves a required check "skipped" (passing); workflow-level paths would leave it pending.
   assert.doesNotMatch(workflow.slice(0, workflow.indexOf('jobs:')), /paths(-ignore)?:/);
   assert.match(job('windows'), /if: needs.plan.outputs.docs_only != 'true' \|\| needs.plan.outputs.unit == 'true'/);
-  assert.match(
-    job('native-macos'),
-    /if: needs.plan.outputs.docs_only != 'true' \|\| needs.plan.outputs.native == 'true'/,
-  );
+  // B-272-T03: the macOS job is no longer a PR job (test/ci-pins.test.mjs).
   assert.match(workflow, /docs_only: \$\{\{ steps.changes.outputs.docs_only \}\}/);
   const step = workflow.slice(workflow.indexOf('- id: changes'));
   assert.match(step, /if \[ "\$EVENT" = pull_request \]/, 'only a pull request can be docs-only');
@@ -101,7 +99,7 @@ test('B-139: a docs-only PR skips the Windows and macOS jobs at job level; any o
     'package.json',
     'docs',
   ])
-    assert.ok(!docsOnly.test(file), file + ' runs the OS jobs');
+    assert.ok(!docsOnly.test(file), file + ' runs the Windows job');
 });
 
 test('B-139: the changed-paths diffs list both sides of a rename, so moving code into docs/ is not docs-only', () => {
