@@ -6,12 +6,12 @@ import { execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
 import type { OpenPrCount } from './queues.ts';
 
-const ghList = (args: string[]): string =>
+export const ghList = (args: string[], timeout = 20_000): string =>
   execFileSync('gh', args, {
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
     env: gitCommandEnv(),
-    timeout: 20_000,
+    timeout,
   });
 
 /** The open PRs of voidbrain/`repo`, or why they cannot be counted. */

@@ -91,12 +91,8 @@ for (const [language, words] of /** @type {const} */ ([
           // Projects first: two boxes, each a button that names itself; no steps, no zoom.
           await until(`${heads('project')}.length === 2`, 10000);
           assert.equal(await evaluate(`document.querySelectorAll('.wg-node').length`), 0);
-          // F-164-T70 (requirement changed: zoom was removed here): zoom stays in place, disabled.
-          assert.equal(
-            await evaluate(`document.querySelector('[data-testid="wg-zoom-in"] button').getAttribute('aria-disabled')`),
-            'true',
-            'zoom is off',
-          );
+          // F-205-T03 (requirement changed, owner 2026-12-11): the zoom is the Graph's only; no zoom control here.
+          assert.equal(await evaluate(`!!document.querySelector('[data-testid^="wg-zoom"]')`), false, 'zoom is off');
           assert.deepEqual(await evaluate(`${heads('project')}.map((h) => [h.tagName, h.getAttribute('title')])`), [
             ['BUTTON', 'Alpha'],
             ['BUTTON', 'Beta'],
