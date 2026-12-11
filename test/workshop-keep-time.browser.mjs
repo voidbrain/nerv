@@ -93,6 +93,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...${row}.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(w.keep)}).click()`,
           );
           await until(`!${row}`, 10000);
+          // The row goes at once; the save reaches the service a moment later.
+          for (let i = 0; i < 50 && !store.forecastSettings().get().times; i++)
+            await new Promise((r) => setTimeout(r, 100));
           const saved = store.forecastSettings().get();
           assert.equal(saved.times?.['alpha:F-001-T01'], '09:00');
           assert.ok(saved.confirmed?.['alpha:F-001-T01']);

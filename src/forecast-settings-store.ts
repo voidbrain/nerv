@@ -7,8 +7,19 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ForecastSettings } from './forecast.ts';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_KEPT = 2000;
-const KEYS = new Set(['queues', 'hoursPerDay', 'night', 'confirmed', 'off', 'weeklyOff', 'holidays', 'emptied']);
+const KEYS = new Set([
+  'queues',
+  'hoursPerDay',
+  'night',
+  'confirmed',
+  'times',
+  'off',
+  'weeklyOff',
+  'holidays',
+  'emptied',
+]);
 const inRange = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 
@@ -17,7 +28,7 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !KEYS.has(k)))
     throw new Error(
-      'Forecast settings take queues, hoursPerDay, night, confirmed, off, weeklyOff, holidays and emptied.',
+      'Forecast settings take queues, hoursPerDay, night, confirmed, times, off, weeklyOff, holidays and emptied.',
     );
   const out: Partial<ForecastSettings> = {};
   if (v.queues !== undefined) {
@@ -52,6 +63,19 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
       if (!id || id.length > 200 || typeof day !== 'string' || !DAY.test(day))
         throw new Error('A kept session is a step id and a YYYY-MM-DD day.');
     out.confirmed = c as Record<string, string>;
+  }
+  // F-170-T30: a kept step's session time of day.
+  if (v.times !== undefined) {
+    const c = v.times as Record<string, unknown> | null;
+    if (
+      !c ||
+      typeof c !== 'object' ||
+      Array.isArray(c) ||
+      Object.keys(c).length > MAX_KEPT ||
+      Object.entries(c).some(([id, time]) => !id || id.length > 200 || typeof time !== 'string' || !TIME.test(time))
+    )
+      throw new Error(`times maps at most ${MAX_KEPT} step ids to an HH:MM time of day.`);
+    out.times = c as Record<string, string>;
   }
   // F-186-T02: days off and holidays as day -> true or false; at most six weekdays off; emptied evenings as days.
   for (const key of ['off', 'holidays'] as const) {

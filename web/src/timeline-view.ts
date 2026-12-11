@@ -16,6 +16,7 @@ import {
   isoDay,
   measuredSpeed,
   ownerSessions,
+  SESSION_HOUR,
   type ForecastSettings,
 } from '../../src/forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
@@ -132,6 +133,16 @@ import { FastestOrderPanel } from './fastest-order-panel.ts';
       <details class="tl-sec" data-testid="tl-sec-unscheduled" open>
       <summary class="tl-h">{{ t().tlUnscheduled }} ({{ unscheduled().length }})</summary>
       @if (unscheduled().length) {
+        <p class="tl-bar">
+          <label
+            >{{ t().tlKeepTime }}
+            <input
+              type="time"
+              data-testid="tl-keep-time"
+              [value]="keepTime()"
+              (change)="keepTime.set($any($event.target).value || defaultTime)"
+          /></label>
+        </p>
         <bx-data-table
           data-testid="tl-unscheduled"
           [label]="t().tlUnscheduled"
@@ -383,11 +394,11 @@ export class TimelineView {
   /** The owner's sessions: proposed by the forecast until the owner keeps or moves them. */
   protected readonly calSessions = computed<CalendarSession[]>(() =>
     this.shownForecast().sessions.map((s) => ({
-      id: 'session-' + s.day,
+      id: 'session-' + s.day + (s.time ? 'T' + s.time : ''),
       date: s.day,
       // The steps ride in the label: bx-calendar names a session by its label only (bricks:B-010), so items shown
-      // apart would not be in its accessible name.
-      label: `${s.confirmed ? this.t().tlSession : this.t().tlProposedSession} · ${s.minutes} min · ${s.items.map(this.line).join(', ')}`,
+      // apart would not be in its accessible name. F-170-T30: a session kept at another time than 19:00 says it.
+      label: `${s.confirmed ? this.t().tlSession : this.t().tlProposedSession}${s.time ? ' ' + s.time : ''} · ${s.minutes} min · ${s.items.map(this.line).join(', ')}`,
       items: [],
     })),
   );
@@ -473,9 +484,10 @@ export class TimelineView {
   /** A session moved on the calendar: each of its steps is placed on that day (kept at once, not a what-if). */
   /** A session moved on the calendar: its steps are kept on that day, and the evening it left stays empty (F-186-T02). */
   protected move(e: { id: string; date: string }): void {
-    const from = e.id.replace(/^session-/, '');
-    const session = this.shownForecast().sessions.find((s) => s.day === from);
-    if (session) this.store.confirm(session.items, e.date, from);
+    const [from, time] = e.id.replace(/^session-/, '').split('T');
+    const session = this.shownForecast().sessions.find((s) => s.day === from && s.time === time);
+    // F-170-T30: a session kept at its own time keeps it, and leaves no evening empty.
+    if (session) this.store.confirm(session.items, e.date, time ? undefined : from, time);
   }
 
   /** F-186-T02: days off and holidays on the calendar, from a week before this month to six weeks on. */
@@ -509,8 +521,12 @@ export class TimelineView {
     if (next.length <= 6) this.store.setWeeklyOff(next);
   }
 
+  /** F-170-T30: the time of day Keep gives the step's session; the evening session by default. */
+  protected readonly defaultTime = `${String(SESSION_HOUR).padStart(2, '0')}:00`;
+  protected readonly keepTime = signal(this.defaultTime);
+
   protected confirm(ids: readonly string[], day: string): void {
-    this.store.confirm(ids, day);
+    this.store.confirm(ids, day, undefined, this.keepTime());
   }
 
   protected toggleNight(e: Event): void {

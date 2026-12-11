@@ -26,6 +26,8 @@ export interface ForecastSettings {
   night?: { hours: number; model: string } | null;
   /** F-170-T03: the owner's own session days (YYYY-MM-DD) by step id: confirmed, never moved by the forecast. */
   confirmed?: Readonly<Record<string, string>>;
+  /** F-170-T30: the time of day (HH:MM) a kept step's session starts, by step id; 19:00 when it has none. */
+  times?: Readonly<Record<string, string>>;
   /** F-186-T02: days (YYYY-MM-DD) the owner marked off (true) or made available against the weekly pattern (false). */
   off?: Readonly<Record<string, boolean>>;
   /** F-186-T02: weekdays off every week, 0 Sunday to 6 Saturday. */
@@ -72,6 +74,8 @@ export interface ForecastItem {
 
 export interface ForecastSession {
   day: string;
+  /** F-170-T30: the start (HH:MM) of a session kept at another time than 19:00. */
+  time?: string;
   items: string[];
   minutes: number;
   /** Every step in it was placed by the owner. */
@@ -129,10 +133,17 @@ function sessionAt(t: number): number {
   return d.getTime() >= t ? d.getTime() : d.getTime() + DAY;
 }
 
-/** 19:00 on a YYYY-MM-DD day, local time. */
-function sessionOn(day: string): number {
+/** 19:00, or the kept `time` (HH:MM, F-170-T30), on a YYYY-MM-DD day, local time. */
+function sessionOn(day: string, time?: string): number {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y!, m! - 1, d!, SESSION_HOUR).getTime();
+  const [h, min] = time ? time.split(':').map(Number) : [SESSION_HOUR, 0];
+  return new Date(y!, m! - 1, d!, h, min).getTime();
+}
+
+/** F-170-T30: a session's start as HH:MM, local time. */
+function timeOf(t: number): string {
+  const d = new Date(t);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 /** When the night queue, free from `from`, finishes `hours` of work in nights of `perNight` hours from 23:00. */
@@ -209,7 +220,7 @@ function schedule(
       const kept = settings.confirmed?.[n.id];
       const missed = kept !== undefined && kept < isoDay(now) ? kept : undefined;
       const fixed = missed ? undefined : kept;
-      let session = fixed ? sessionOn(fixed) : sessionAt(ready);
+      let session = fixed ? sessionOn(fixed, settings.times?.[n.id]) : sessionAt(ready);
       // F-186-T02: never on a day off or an evening the owner emptied (at most 6 weekdays are off, so one is free).
       if (!fixed)
         while (
@@ -305,7 +316,14 @@ export function forecast(
   for (const n of open) {
     const l = low.get(n.id)!;
     if (l.session !== undefined) {
-      const s = sessions.get(l.session) ?? { day: isoDay(l.session), items: [], minutes: 0, confirmed: true };
+      const time = timeOf(l.session);
+      const s = sessions.get(l.session) ?? {
+        day: isoDay(l.session),
+        ...(time === timeOf(sessionOn(isoDay(l.session))) ? {} : { time }),
+        items: [],
+        minutes: 0,
+        confirmed: true,
+      };
       s.items.push(n.id);
       s.minutes += Math.max(1, Math.round((stepHours(n) ?? 0) * 60));
       s.confirmed &&= !!settings.confirmed?.[n.id] && !l.missed;
