@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-320-T01",
+  "parent": "B-320",
+  "title": "Find why the positions arrange draft wait and the Summary sunburst label time out under load, and fix them",
+  "goal": "Find why the positions arrange draft wait and the Summary sunburst label time out under load, and fix them",
+  "status": "planned",
+  "acceptance": [
+    "The cause named for each (what the wait races with), fixed in the test or the code, then each file passes 20 runs in a row under load locally and in CI; no wait simply lengthened without a named cause"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
