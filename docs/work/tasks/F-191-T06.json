@@ -8,7 +8,8 @@
   "acceptance": [
     "Split from F-191-T02 (docs/design/F-191-T02.md, build part 2): github.update_branch and github.rerun_failed executors (write-external, card: true; repo, pr, head checked, extra arguments refused); rerun finds only the failed runs whose head_sha is the card's head for that PR; refused for a closed, merged, draft or fork PR; tests committed failing first",
     "2026-12-11 (queue 1, batch 29), skipped: the executors run in the nervous process (src/store.ts calls execute), which cannot read the live index: only the runtime's tools process reads the work graph, so the design's check \"repo is a repository of the solution (the live index's list)\" has no source where github.update_branch and github.rerun_failed would run. F-191-T05's read route checks it in the runtime (PrStateReader). Design question for a fresh-context review before building: (a) the runtime checks the solution list and the PR state when the card is proposed and the executor re-checks only the allowlist, the head and the PR state through gh at approval; (b) the nervous process reads the solution's repositories from the configured coordinator checkout (config solution.checkout); or (c) the executor asks the runtime over the process RPC. This is new GitHub write behaviour (security), so the chosen option and the code get the fresh-context review the rules ask for.",
-    "2026-12-11, main session's decision on the three options Queue A batch 29 recorded (a technical choice, cheap to undo): (a) the runtime, which reads the live index, checks that the repository belongs to the solution when it proposes the card, and binds the repository, PR and head SHA into the card; the executor in the nervous process re-checks only what it can see itself: the codingRepos allowlist, the bound head SHA and the PR state through gh, refusing on any change. No live-index read and no RPC in the executor. A fresh-context design review before the build, because it writes to GitHub"
+    "2026-12-11, main session's decision on the three options Queue A batch 29 recorded (a technical choice, cheap to undo): (a) the runtime, which reads the live index, checks that the repository belongs to the solution when it proposes the card, and binds the repository, PR and head SHA into the card; the executor in the nervous process re-checks only what it can see itself: the codingRepos allowlist, the bound head SHA and the PR state through gh, refusing on any change. No live-index read and no RPC in the executor. A fresh-context design review before the build, because it writes to GitHub",
+    "2026-12-11 (Queue A batch 34), skipped, not started: the main session's decision (a) above asks for a fresh-context design review before the build, because the executors write to GitHub, and no such review is recorded yet (docs/design/F-191-T02.md, \"Review\", covers the first draft, where the executor itself checked the live index's list). Needed before a queue builds it: a design-reviewer pass over option (a) (the runtime checks the solution list and binds repo, PR and head into the card when it proposes it; the executor re-checks only codingRepos, the bound head and the PR state through gh), its finding written under \"Review\" in docs/design/F-191-T02.md. The build is then ready: tests first in test/github-actions.test.ts with a fake gh on PATH (unknown repo, extra argument, changed head, closed, merged, draft, fork; rerun only the failed runs whose head_sha is the card's head)"
   ],
   "dependsOn": [
     "F-191-T05"
@@ -42,6 +43,10 @@
     {
       "pr": 1505,
       "note": "batch 29"
+    },
+    {
+      "pr": 1524,
+      "note": "Queue A batch 34"
     }
   ]
 }
