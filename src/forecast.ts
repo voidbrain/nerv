@@ -51,7 +51,12 @@ export interface Speed {
   highRatio: number;
   /** How many closed steps with both an estimate and actual hours the ratios come from. */
   samples: number;
+  /** F-170-T24: the median hours a batch PR takes to land (open to merge); null when not served; absent: not asked. */
+  landingHours?: number | null;
 }
+
+/** F-170-T24: a queue's batch (docs/agents/parallel-work.md): after this many steps its PR lands before the next. */
+export const BATCH_STEPS = 10;
 
 export interface ForecastItem {
   id: string;
@@ -102,7 +107,12 @@ export const stepHours = (n: WorkGraphNode): number | null =>
 const quantile = (sorted: number[], q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 
 /** Speed and estimate ratios from the graph's own closed steps. */
-export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number, queuesRan?: number): Speed {
+export function measuredSpeed(
+  nodes: readonly WorkGraphNode[],
+  now: number,
+  queuesRan?: number,
+  landingHours?: number | null,
+): Speed {
   const since = now - 14 * DAY;
   let recent = 0;
   const ratios: number[] = [];
@@ -123,6 +133,7 @@ export function measuredSpeed(nodes: readonly WorkGraphNode[], now: number, queu
     medianRatio: enough ? quantile(ratios, 0.5) : 1,
     highRatio: enough ? Math.max(quantile(ratios, 0.8), quantile(ratios, 0.5)) : 1.5,
     samples: ratios.length,
+    ...(landingHours === undefined ? {} : { landingHours }),
   };
 }
 
@@ -194,9 +205,16 @@ function schedule(
   settings: ForecastSettings,
   ratio: number,
   now: number,
+  landingMs: number,
 ): Map<string, Slot> {
   const out = new Map<string, Slot>();
   const free = Array.from({ length: Math.max(1, settings.queues) }, () => ({ at: now, atLeast: false }));
+  // F-170-T24: steps each queue ran (the night queue at -1); after every BATCH_STEPS its batch lands first.
+  const ran = new Map<number, number>();
+  const landed = (q: number) => {
+    ran.set(q, (ran.get(q) ?? 0) + 1);
+    return ran.get(q)! % BATCH_STEPS ? 0 : landingMs;
+  };
   const sessionUsed = new Map<number, number>();
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
   const nightUsed = new Map<number, number>();
@@ -251,14 +269,14 @@ function schedule(
       if (run.end < end) {
         for (const [k, v] of trial) nightUsed.set(k, v);
         const less: boolean = atLeast || unknown || nightAtLeast;
-        nightFree = run.end;
+        nightFree = run.end + landed(-1);
         nightAtLeast = less;
         out.set(n.id, { start: run.start, end: run.end, queue: -1, atLeast: less, nights: run.nights });
         continue;
       }
     }
     const less = atLeast || unknown || free[q]!.atLeast;
-    free[q] = { at: end, atLeast: less };
+    free[q] = { at: end + landed(q), atLeast: less };
     out.set(n.id, { start, end, queue: q + 1, atLeast: less });
   }
   return out;
@@ -291,8 +309,9 @@ export function forecast(
     open.push(n);
   };
   placed.forEach(take);
-  const low = schedule(open, settings, speed.medianRatio, now);
-  const high = schedule(open, settings, speed.highRatio, now);
+  const landingMs = (speed.landingHours ?? 0) * 3_600_000;
+  const low = schedule(open, settings, speed.medianRatio, now, landingMs);
+  const high = schedule(open, settings, speed.highRatio, now, landingMs);
   const items = open.map((n): ForecastItem => {
     const l = low.get(n.id)!;
     return {
@@ -395,6 +414,16 @@ export function forecastBasis(speed: Speed, settings: ForecastSettings): Forecas
     measuredTotal: speed.measuredTotal ?? speed.hoursPerDay,
     queuesRan: speed.queuesRan ?? 1,
   };
+}
+
+/**
+ * F-170-T24: the landing time the forecast adds after each batch, in words: the measured median, or that it is not
+ * served (no trend_stats read); empty when it was not asked for.
+ */
+export function landingText(speed: Speed, t: Record<'tlLanding' | 'tlLandingNone', string>): string {
+  if (speed.landingHours === undefined) return '';
+  if (speed.landingHours === null) return t.tlLandingNone;
+  return t.tlLanding.replace('{h}', String(speed.landingHours)).replace('{n}', String(BATCH_STEPS));
 }
 
 /** F-166-T28: an area's row in the Summary: steps done of all, hours left, and when its last open step lands. */

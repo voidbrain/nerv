@@ -191,6 +191,8 @@ export interface StoreApi {
   liveIndexHealth?(): Promise<import('./workshop-health.ts').LiveIndexHealthView>;
   /** F-149-T06: merged PRs per week and project, through the `work_stats` read grant. */
   liveIndexMerged?(): Promise<import('./workshop-merged.ts').LiveIndexMergedView>;
+  /** F-170-T24: the median PR lead time, through the `trend_stats` read grant. */
+  liveIndexLanding?(): Promise<import('./workshop-landing.ts').LiveIndexLandingView>;
   /** F-166-T05: the Gap review proposals, through the `gap_review` read grant. */
   liveIndexGaps?(): Promise<import('./workshop-gaps.ts').LiveIndexGapsView>;
   /** F-150: the coordinator's solution order, read by the reorder job on the configured checkout. */
