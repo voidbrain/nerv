@@ -793,6 +793,14 @@ export function makeServer(
           return;
         }
         reply(200, usageView(snapshots, Date.now()));
+      } else if (req.method === 'POST' && /^\/api\/queues\/\d{1,2}\/next$/.test(path)) {
+        // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST).
+        if (url.search) throw new Error('Unknown next batch query.');
+        if (!store.queueNext) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        reply(200, await store.queueNext(Number(path.split('/')[3])));
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.
         if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');
