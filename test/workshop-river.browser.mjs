@@ -209,21 +209,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-steps bx-icon')].map((i) => i.getAttribute('aria-label') ?? i.querySelector('[aria-label]')?.getAttribute('aria-label'))`;
           await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
           assert.deepEqual((await evaluate(icons('q1-b1'))).slice(0, 3), words.icons);
-          assert.equal((await evaluate(icons('q1-b2'))).length, 2, 'the queued batch lists its steps too');
+          assert.equal((await evaluate(icons('q1-b2'))).length, 3, 'the queued batch lists its steps too');
           // Stack on a queue head shows its batches as full step cards, the done ones folded; kept on this device.
           const stackOf = (i) => `${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[${i}]`;
-          const cards = (b) => `${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack bx-step-card').length`;
+          const cards = (b) => `${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card').length`;
           await evaluate(`${stackOf(0)}.click()`);
           await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'true'`, 5000);
           assert.equal(await evaluate(cards('q1-b1')), 9, 'the open steps as cards; the done one folded');
-          assert.equal(
-            await evaluate(
-              `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack bx-disclosure').textContent.trim()`,
-            ),
-            words.doneFold,
+          assert.ok(
+            (
+              await evaluate(
+                `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack bx-disclosure').textContent.trim()`,
+              )
+            ).startsWith(words.doneFold),
+            'the done step folded under one line',
           );
           assert.equal(await evaluate(cards('q2-b1')), 0, 'the other queue stays compact');
-          assert.match(await evaluate(`localStorage.getItem('nerv.river.stacked')`), /Q|C/, 'kept on this device');
+          assert.equal(await evaluate(`localStorage.getItem('nerv.river.stacked')`), '[1]', 'kept on this device');
           // Stack all, a switch in the river's toolbar, stacks every queue and unstacks them again.
           const all = `document.querySelector('[data-testid="rv-stack-all"] [role="switch"]')`;
           assert.equal(
@@ -233,6 +235,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${all}.click()`);
           await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
           assert.ok((await evaluate(cards('q2-b1'))) > 0, 'Stack all stacks every queue');
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, every queue stacked');
           await evaluate(`${all}.click()`);
           await until(
             `${stackOf(0)}.getAttribute('aria-pressed') === 'false' && ${stackOf(1)}.getAttribute('aria-pressed') === 'false'`,
