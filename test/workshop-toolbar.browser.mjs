@@ -1,7 +1,10 @@
 // @ts-check
 // F-164-T70: one compact Workshop toolbar. Every control is a 🧱 Bricks icon button named in words (aria-label and
-// tooltip) on one line with the counters; changing the view never moves a control: one a view does not use is disabled
-// in place. Italian and English, at 1440 px; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
+// tooltip); changing the view never moves a control: one a view does not use is disabled in place.
+// F-210-T01 (owner 2026-12-11, requirement changed from "one line"): the page switches (Graph, Tree, Kanban, …) are a
+// row of their own, first; the filters and actions a row below, in groups that never split; when they do not fit they
+// become several rows, never a wider page. Italian and English, at 1440 and 390 px; axe clean. In Chrome (run
+// `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -32,6 +35,24 @@ const CONTROLS = [
   'wg-lines-deps',
   'wg-lines-flow',
 ];
+const PAGES = CONTROLS.slice(0, 8);
+// The page row first, the tools below it, each group whole, nothing wider than the window.
+const LAYOUT = `JSON.stringify((() => {
+  const top = (b) => Math.round(b.getBoundingClientRect().top);
+  const pages = ${JSON.stringify(PAGES)}.map((id) => document.querySelector('[data-testid="wg-pages"] [data-testid="' + id + '"] button'));
+  const tools = ${JSON.stringify(CONTROLS.slice(8))}.map((id) => document.querySelector('[data-testid="wg-tools"] [data-testid="' + id + '"] button'));
+  if (pages.includes(null) || tools.includes(null)) return { missing: true };
+  const groups = [...document.querySelectorAll('[data-testid="wg-tools"] [role="group"]')].map(
+    (g) => new Set([...g.querySelectorAll('button')].map(top)).size,
+  );
+  return {
+    pageRows: new Set(pages.map(top)).size,
+    pagesFirst: Math.max(...pages.map((b) => b.getBoundingClientRect().bottom)) <= Math.min(...tools.map((b) => b.getBoundingClientRect().top)),
+    toolRows: new Set(tools.map(top)).size,
+    splitGroups: groups.filter((n) => n > 1).length,
+    wider: document.documentElement.scrollWidth > innerWidth + 1,
+  };
+})())`;
 const NAMES = {
   en: {
     'wg-view-graph': 'Graph',
@@ -49,7 +70,7 @@ const NAMES = {
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `the Workshop toolbar is one line of named icon buttons that never move (${language})`,
+    `the Workshop toolbar is page switches in their own row, tools apart, nothing moves (${language})`,
     { timeout: 180000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-toolbar-web-'));
@@ -114,16 +135,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           for (const [id, name] of Object.entries(NAMES[language]))
             assert.equal(await evaluate(`${button(id)}.getAttribute('aria-label')`), name, id);
 
-          // One line: every control and the counters share the toolbar's row.
+          // The page switches on a row of their own, the tools on one row below; the counters before the zoom.
+          assert.deepEqual(
+            JSON.parse(await evaluate(LAYOUT)),
+            { pageRows: 1, pagesFirst: true, toolRows: 1, splitGroups: 0, wider: false },
+            'pages first, tools apart (1440 px)',
+          );
           const before = JSON.parse(await evaluate(boxes));
-          const tops = new Set(before.map((b) => b[1]));
           const counts = await evaluate(`(() => {
           const c = document.querySelector('[data-testid="wg-counts"]').getBoundingClientRect();
           const z = document.querySelector('[data-testid="wg-zoom-fit"]').getBoundingClientRect();
           return [c.top < z.bottom && c.bottom > z.top, c.right <= z.left];
         })()`);
-          assert.equal(Math.max(...tops) - Math.min(...tops), 0, 'every control on one line');
-          assert.deepEqual(counts, [true, true], 'the counters on the same line, before the zoom');
+          assert.deepEqual(counts, [true, true], 'the counters on the tools line, before the zoom');
 
           // Changing the view moves nothing; unused controls are disabled in place.
           const disabled = (id) => `${button(id)}.getAttribute('aria-disabled') === 'true'`;
@@ -148,7 +172,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               assert.deepEqual(
                 now,
                 before.map(([x, y]) => [x + shift, y]),
-                `${id}: the controls move together, on one line`,
+                `${id}: the controls move together, on their rows`,
               );
             } else assert.deepEqual(now, before, `${id}: nothing moves`);
             for (const o of off) assert.ok(await evaluate(disabled(o)), `${id}: ${o} disabled in place`);
@@ -157,6 +181,27 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
+
+          // On a phone the tools become several rows of whole groups; the page switches keep their own row.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 2,
+            mobile: true,
+          });
+          await until(`innerWidth === 390`, 10000);
+          const phone = JSON.parse(await evaluate(LAYOUT));
+          assert.ok(phone.toolRows > 1, 'the tools take several rows at 390 px');
+          assert.deepEqual(
+            { ...phone, toolRows: undefined },
+            { pageRows: 1, pagesFirst: true, toolRows: undefined, splitGroups: 0, wider: false },
+            'pages first, tools apart, no group split (390 px)',
+          );
+          assert.deepEqual(
+            await evaluate(axeRun('nerv-live-index-card')),
+            { violations: [], undecided: [] },
+            'axe (390 px)',
+          );
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
