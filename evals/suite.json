@@ -282,6 +282,7 @@
         "test/workshop-category-icons.browser.mjs",
         "test/workshop-category-filter.browser.mjs",
         "test/workshop-missed-session.browser.mjs",
+        "test/workshop-keep-time.browser.mjs",
         "test/workshop-turn.browser.mjs",
         "test/workshop-verify-now.browser.mjs",
         "test/workshop-verify.browser.mjs",
