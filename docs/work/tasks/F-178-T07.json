@@ -8,7 +8,8 @@
   "acceptance": [
     "From F-178-T06's families (owner 2026-12-09, \"are they really different?\"): every place that draws a step uses bricks bx-step-card in a full, row or gene size, with the same project icon and name, ID, title, hours, area, state and what runs on it; NERV's own step markup goes (no dead code)",
     "Browser tests on each view, committed failing first; axe; en and it",
-    "Relates to F-164-T48 (the Workshop draws with bricks bx-work-graph): that step moves the stage; this one gives every step, on that stage and elsewhere, the same bx-step-card"
+    "Relates to F-164-T48 (the Workshop draws with bricks bx-work-graph): that step moves the stage; this one gives every step, on that stage and elsewhere, the same bx-step-card",
+    "2026-12-11 (Queue A batch 27): skipped, not started. Too big for one queue slot: docs/design/ui-families.md section 1 lists 13 places, among them the Graph and Kanban stage (wg-node), which F-164-T48 moves to bx-work-graph (waits on F-203-T01 and an owner-agreed plan), and the river, whose v2 needs Bricks 0.23.0 (not on npm, 0.22.0). Proposed split for the next batch: (a) the List view and Your turn rows (the shared turnRow template in web/src/work-graph.ts) as bx-step-card row, keeping the search marks in titles through its bodyTemplate, which also unblocks F-201-T02; (b) the Tree rows, the side column's Now lane, the arranger and the Runway as row; (c) the Treemap as box; (d) Graph and Kanban as full, with F-164-T48; (e) river, calendar, gantt and search drawing bx-step-card inside, as Bricks steps. Owner question: the step names a gene size, which bx-step-card does not have (full, row, block, bar, box): is gene the river's small mark (a new Bricks size), or the box size?"
   ],
   "dependsOn": [
     "F-178-T06"
