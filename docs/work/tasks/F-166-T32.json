@@ -9,9 +9,12 @@
     "Owner 2026-12-10 in chat on the Summary tab: \"Projects compared procedures ... has explanation for each procedure and link to doc/result. would add for Whole solution too\"",
     "Each procedure column (audit, maintenance, reviews …) gets a one-line explanation (from its guide's first sentence, read from the project), its last date and result, a link to its guide and one to its latest report; the Whole solution row shows the coordinator's solution procedures (cross-project review, gap review) the same way; relates to F-166-T24 and F-166-T26",
     "Browser tests committed failing first; en and it",
-    "2026-12-11 (Queue A batch 16), skipped, not started: most of it is on the Summary already (each review's one-line explanation from smKindsHelp, its last date, its result mark and an Open result button; the solution checks the same in their panel). What is missing needs the index: a link to each procedure's guide and its first sentence \"read from the project\" need the guide's path per review kind, which coordinator's src/health.mjs does not serve (reviews carry kind, last, days, result, runs); a NERV-side map from kind to a guide file would guess at each project's .harness.json reviews. Needs a 🚦 Coordinator step: serve each review's and solution check's guide path (from the harness procedure index or .harness.json), then NERV links it and reads its first sentence through live-index/doc. Not recorded in the Coordinator by this batch (context); the main session records it."
+    "2026-12-11 (Queue A batch 16), skipped, not started: most of it is on the Summary already (each review's one-line explanation from smKindsHelp, its last date, its result mark and an Open result button; the solution checks the same in their panel). What is missing needs the index: a link to each procedure's guide and its first sentence \"read from the project\" need the guide's path per review kind, which coordinator's src/health.mjs does not serve (reviews carry kind, last, days, result, runs); a NERV-side map from kind to a guide file would guess at each project's .harness.json reviews. Needs a 🚦 Coordinator step: serve each review's and solution check's guide path (from the harness procedure index or .harness.json), then NERV links it and reads its first sentence through live-index/doc. Not recorded in the Coordinator by this batch (context); the main session records it.",
+    "2026-12-11 (queue 1, batch 29), skipped again: the index part is now 🚦 Coordinator:F-033-T36 (project_health serves each review's guide path, first sentence and latest report), still planned on coordinator main; dependsOn added. Builds once that is live in the index."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "coordinator:F-033-T36"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -47,6 +50,10 @@
     {
       "pr": 1481,
       "note": "Queue A batch 16"
+    },
+    {
+      "pr": 1505,
+      "note": "batch 29"
     }
   ],
   "areas": [
