@@ -435,6 +435,11 @@ export interface MacroAreaForecast {
 }
 
 /** F-198-T04: the areas grouped under their macro-area, macro-areas in the order of their first area. */
+/** F-166-T33: with Show done off, an area whose steps are all done or implemented is left out. */
+export function areasToShow(areas: readonly AreaForecast[], showDone: boolean): AreaForecast[] {
+  return showDone ? [...areas] : areas.filter((a) => a.done + a.implemented < a.total);
+}
+
 export function macroAreaForecast(
   areas: readonly AreaForecast[],
   macroOf: (ref: string) => string,

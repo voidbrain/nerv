@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "F-166-T38",
+  "parent": "F-166",
+  "title": "Projects: a column per harness opt-in, read from each project's .harness.json through the live index",
+  "goal": "Projects: a column per harness opt-in, read from each project's .harness.json through the live index",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-166-T33 on 2026-12-11 (Queue A batch 14): Projects gains a column per harness opt-in (built views, JSON records, axe per route, entities, audit enforced, coverage enforced, pinned CI actions, work order and estimates) as marks with the name and what it does on hover; a missing one reads Not adopted, never blank (relates to F-166-T25 and F-166-T26)",
+    "Needs the live index to serve the opt-ins: 🚦 Coordinator's project_health reads .harness.json for the version and reviews only (src/health.mjs), so a Coordinator step comes first (to record in the Coordinator's backlog: project_health gains each project's opt-ins)",
+    "Italian and English; axe; browser tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": []
+}

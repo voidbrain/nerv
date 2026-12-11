@@ -157,8 +157,8 @@ for (const [language, words] of /** @type {const} */ ([
 
           // F-166-T33: Show done is the Workshop's one saved setting (off by default): it shows the finished area here.
           const shown = `fetch('/api/live-index/views', { headers: { authorization: 'Bearer ${token}' } }).then((r) => r.json()).then((v) => v.showDone)`;
-          const showDone = `document.querySelector('[data-testid="sm-show-done"] input')`;
-          assert.equal(await evaluate(`${showDone}.checked`), false);
+          const showDone = `document.querySelector('[data-testid="sm-show-done"] [role="switch"]')`;
+          assert.equal(await evaluate(`${showDone}.getAttribute('aria-checked')`), 'false');
           await evaluate(`${showDone}.click()`);
           await until(`${rows}.length === 5`, 5000);
           assert.match(

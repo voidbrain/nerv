@@ -8,6 +8,7 @@ import {
   BxSkeleton,
   BxStackedBarChart,
   BxSunburstChart,
+  BxToggle,
   type DonutChartSlice,
   type StackedBarSeries,
   type SunburstNode,
@@ -64,6 +65,7 @@ import { Language } from './language.ts';
 import { WorkshopStatus } from './workshop-status.ts';
 import {
   areaForecast,
+  areasToShow,
   forecast,
   forecastSettings,
   isoDay,
@@ -85,6 +87,7 @@ import {
   type FindingDrafts,
 } from '../../src/finding-send.ts';
 import { Session } from './session.ts';
+import { WorkshopViewsStore } from './workshop-views.ts';
 
 /**
  * F-166-T02, F-166-T07: the Workshop's Summary tab: one table with a row per project (open steps, yours, agent runway,
@@ -108,6 +111,7 @@ export const underDialog = (html: string): string =>
     BxDonutChart,
     BxStackedBarChart,
     BxSunburstChart,
+    BxToggle,
   ],
   template: `
     <section class="summary" data-testid="li-summary" [attr.aria-label]="t().liTabSummary">
@@ -198,6 +202,12 @@ export const underDialog = (html: string): string =>
               (change)="keep('hoursPerDay', $event)"
           /></label>
           <span class="meta" data-testid="sm-basis">{{ basis() }}</span>
+          <bx-toggle
+            data-testid="sm-show-done"
+            [checked]="views().showDone"
+            (checkedChange)="viewsStore.set({ showDone: $event })"
+            >{{ t().wgShowDone }}</bx-toggle
+          >
         </p>
         <bx-data-table
           data-testid="li-summary-areas"
@@ -863,6 +873,15 @@ export const underDialog = (html: string): string =>
       align-items: center;
       flex-wrap: wrap;
       margin: 0;
+      /* F-166-T33: the Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
     }
     .meta {
       font-size: 0.8rem;
@@ -1149,7 +1168,8 @@ export class SummaryPanel {
         end,
       };
     };
-    return macroAreaForecast(areaForecast(v.areas, f), (ref) => macroOf.get(ref) ?? 'unmapped').flatMap((g) => {
+    const shown = areasToShow(areaForecast(v.areas, f), this.views().showDone);
+    return macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped').flatMap((g) => {
       const macro = words[g.macro as MacroAreaKey] ?? g.macro;
       return [
         { id: 'macro:' + g.macro, cells: { macro, project: '', area: t.smMacroAll, ...cells(g.total) } },
@@ -1329,6 +1349,9 @@ export class SummaryPanel {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   private readonly session = inject(Session);
+  /** F-166-T33: Show done, the Workshop's one saved setting. */
+  protected readonly viewsStore = inject(WorkshopViewsStore);
+  protected readonly views = this.viewsStore.views;
   private readonly indexStatus = inject(WorkshopStatus);
   /** F-196-T02: Accept on a proposal and Send for accepted findings open a PR, so they wait while the index is stale. */
   protected readonly prWaits = computed(() => (this.indexStatus.stale() ? this.t().liStaleWaits : ''));
@@ -1369,6 +1392,7 @@ export class SummaryPanel {
 
   constructor() {
     void this.readMarks();
+    void this.viewsStore.read();
   }
 
   private async readMarks(): Promise<void> {

@@ -63,6 +63,7 @@ import {
   type MatrixRows,
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
+import { WorkshopViewsStore } from './workshop-views.ts';
 import { areaPositions, type WorkshopArea } from '../../src/workshop-areas.ts';
 import { turnLines, yourTurn } from '../../src/workshop-turn.ts';
 import {
@@ -3159,7 +3160,8 @@ export class WorkGraphView {
     computation: (g, prev) => (prev?.value && g.nodes.some((n) => n.id === prev.value) ? prev.value : ''),
   });
   /** F-164: show done (off by default) and the tail stack, shared between devices through the service. */
-  protected readonly views = signal<WorkshopViews>({ showDone: false, expanded: false });
+  private readonly viewsStore = inject(WorkshopViewsStore);
+  protected readonly views = this.viewsStore.views;
   /** F-164-T20, F-164-T21: the window of steps shown, and which of its two blocks is open. */
   protected readonly windowSize = 10;
   private readonly windowStart = signal(readWindowStart());
@@ -3646,7 +3648,7 @@ export class WorkGraphView {
   private readonly theme = inject(ThemeService);
 
   constructor() {
-    void this.readViews();
+    void this.viewsStore.read();
     void this.readNotes();
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
@@ -3883,17 +3885,6 @@ export class WorkGraphView {
     this.openBlocks.update((o) => (which === 'before' ? { ...o, openBefore: true } : { ...o, openAfter: true }));
   }
 
-  /** B-258: changes made while the first read is on its way; they stay on top of what it answers. */
-  private viewChanges: Partial<WorkshopViews> = {};
-  private async readViews(): Promise<void> {
-    try {
-      const read = (await this.session.request('live-index/views')) as WorkshopViews;
-      this.views.set({ ...read, ...this.viewChanges });
-    } catch {
-      /* Defaults stay: done hidden, tail folded. */
-    }
-  }
-
   /** F-169-T02: the owner's notes on steps, by step id. */
   protected readonly notes = signal<ReadonlyMap<string, string>>(new Map());
   private setNotes(list: unknown): void {
@@ -3990,14 +3981,8 @@ export class WorkGraphView {
     this.openBlocks.set({ openBefore: false, openAfter: false });
     void this.setViews({ expanded: false });
   }
-  protected async setViews(change: Partial<WorkshopViews>): Promise<void> {
-    this.viewChanges = { ...this.viewChanges, ...change };
-    this.views.update((v) => ({ ...v, ...change }));
-    try {
-      await this.session.request('live-index/views', { method: 'PUT', body: JSON.stringify(change) });
-    } catch {
-      /* Kept for this page; the next read shows what the service holds. */
-    }
+  protected setViews(change: Partial<WorkshopViews>): Promise<void> {
+    return this.viewsStore.set(change);
   }
 
   protected openNode(id: string, ev: Event): void {
