@@ -4,9 +4,10 @@
   "parent": "B-335",
   "title": "Reconcile to 🦺 Harness 13.0.0",
   "goal": "Reconcile to 🦺 Harness 13.0.0",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "check-harness matches v13.0.0 except tools/verification.mjs, whose project JSDoc difference B-275-T02 owns; check:fast, npm test and the build pass; CI green."
+    "check-harness matches v13.0.0 except tools/verification.mjs, whose project JSDoc difference B-275-T02 owns; check:fast, npm test and the build pass; CI green.",
+    "2026-12-11 (#1529): 17 copied files from v13.0.0; review.md, steps.md and feature-plans.md and CI's views step reconciled by hand; built views were already on (views \"built\" kept explicit for Coordinator checkouts on 12.x tools); B-335-T02 for the 64 open steps without an area"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1529,
+      "note": "reconcile"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
