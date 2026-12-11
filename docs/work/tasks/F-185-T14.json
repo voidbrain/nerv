@@ -4,11 +4,12 @@
   "parent": "F-185",
   "title": "The service freezes a queue's next batch once its batch is closed",
   "goal": "While a queue is open, its next batch is frozen at once when the sweep and the report are done",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-185-T05 (build part 3 of docs/design/F-185-T05.md): POST /api/queues/<N>/next (admin token or owner session) runs only when the freeze gate passes, plans this queue alone with freezeBatch(nodes, { taken }) where taken holds the open steps of every other queue's stored batch, then freezes; idempotent (a latest batch already open: nothing to do); an empty proposal freezes nothing and says so; no confirmation (owner 2026-12-11)",
     "After nerv queue N report the CLI calls next with the admin token and prints the new batch; nerv queue N says 'next batch not frozen' after a crash and nerv queue N next retries; GET /api/live-index/queue-batches adds each batch's closing",
-    "Join test test/queue-closing-join.test.ts: two queues with open batches; queue 1's steps done, sweep and report through the CLI, then next through the running server freezes a batch for queue 1 that holds none of queue 2's open steps, and queue-batches serves the report; committed failing first"
+    "Join test test/queue-closing-join.test.ts: two queues with open batches; queue 1's steps done, sweep and report through the CLI, then next through the running server freezes a batch for queue 1 that holds none of queue 2's open steps, and queue-batches serves the report; committed failing first",
+    "2026-12-11 (Queue A batch 28): built: QueueStore.next(queue, nodes) (nothing to do while the latest batch is open; the one freeze gate; freezeBatch against the open steps of every other queue's stored batch; an empty plan freezes nothing and says so) and served(); POST /api/queues/<N>/next (a POST: admin token or owner session) through readQueueNext, refused with the reason when the live index cannot be read; nerv queue N report calls it with the admin token and prints the new batch, nerv queue N next retries, and a closed latest batch shows 'Next batch not frozen: nerv queue N next'; GET /api/live-index/queue-batches adds closing and previous (the closing of the batch before, with its report), since after next the latest batch is the new one; join test test/queue-closing-join.test.ts committed failing first"
   ],
   "dependsOn": [
     "F-185-T05"

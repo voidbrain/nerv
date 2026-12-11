@@ -175,6 +175,21 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     }
   });
 
+  it('freezes nothing when no step can start, and says so', () => {
+    const store = new Store(':memory:');
+    try {
+      const q = store.queues();
+      q.freeze(1, [T(1)]);
+      q.progress(1, T(1), { state: 'done', pr: 11 });
+      q.sweep(1, 'done', 'records PR 12');
+      q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
+      const r = q.next(1, GRAPH.nodes.slice(0, 2).map((n) => ({ ...n, kind: 'step' })) as never);
+      assert.deepEqual([r.frozen, r.batch?.batch, r.note], [false, 1, 'no step can start now: nothing frozen.']);
+    } finally {
+      store.close();
+    }
+  });
+
   it('says next batch not frozen after a crash, and next retries', async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-queue-closing-down-'));
     roots.push(home);
