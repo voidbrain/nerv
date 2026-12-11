@@ -1,7 +1,7 @@
 // @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 test('NERV CI, CodeQL and maintenance share the reviewed action release/commit pins', () => {
   const pins = JSON.parse(readFileSync('.harness.json', 'utf8')).ciActionPins;
@@ -36,4 +36,23 @@ test('the native macOS job runs on the macos-26 runner pool (B-272)', () => {
       .split(/^ {2}native-macos:$/m)[1]
       ?.split(/^ {2}\S/m)[0] ?? '';
   assert.match(job, /^ {4}runs-on: macos-26$/m);
+});
+
+// B-272-T03 (owner, 2026-12-11, option B): GitHub kept failing to give native-macos a macOS runner on pull requests,
+// which turned PRs red and stalled merge trains. The job runs after each merge to main, nightly and on request, in its
+// own workflow, never on a pull request or in the merge queue.
+test('native-macos does not run on pull requests: it is not in ci.yml and native.yml has no PR trigger (B-272)', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  assert.doesNotMatch(ci, /^ {2}native-macos:$/m, 'ci.yml has no native-macos job');
+  assert.doesNotMatch(ci, /native-macos/, 'no ci.yml job needs or checks native-macos');
+  assert.ok(existsSync('.github/workflows/native.yml'), 'native.yml exists');
+  const native = readFileSync('.github/workflows/native.yml', 'utf8');
+  const on = native.slice(native.indexOf('\non:\n') + 1).split(/\n(?=\S)/)[0];
+  assert.ok(on.startsWith('on:'), 'native.yml has an on: block');
+  assert.doesNotMatch(on, /pull_request|merge_group/, 'no pull request or merge queue trigger');
+  assert.match(on, /^ {2}push:\n {4}branches: \[main\]$/m, 'after each merge to main');
+  assert.match(on, /^ {2}schedule:\n {4}- cron: '[^']+'$/m, 'nightly');
+  assert.match(on, /^ {2}workflow_dispatch:$/m, 'on request');
+  assert.match(native, /^ {2}native-macos:$/m, 'the job keeps its name');
+  assert.match(native, /^concurrency:\n {2}group: .+\n {2}cancel-in-progress: true$/m, 'pushes do not pile up');
 });
