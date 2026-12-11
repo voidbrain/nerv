@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-181-T17",
+  "parent": "F-181",
+  "title": "River v2: a Run setting (N agents for a time or until a step is ready) replaces the what-if switch",
+  "goal": "River v2: a Run setting (N agents for a time or until a step is ready) replaces the what-if switch",
+  "status": "planned",
+  "acceptance": [
+    "Planned by F-181-T12 (docs/design/river-v2.md, build step 5), for the owner to choose: Run N agents (1, 2, 3, ...) for 1 h, 1 day, without end, until tonight, from 01:00, or until a named step is ready (owner 2026-12-10); the forecast and the river adapt at once",
+    "It replaces the river's what-if queue switch and shares the Timeline's setting (assumed, owner question in docs/design/river-v2.md); until F-185-T04 drives the running queues it says in words that it is a plan",
+    "Italian and English; axe; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-181-T09"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1479,
+      "note": "batch 14"
+    }
+  ]
+}
