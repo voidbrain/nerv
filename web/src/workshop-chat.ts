@@ -21,6 +21,9 @@ import { RequestError, Session } from './session.ts';
   imports: [BxChat, BxChatPopover],
   template: `
     <bx-chat-popover [buttonLabel]="t().wcButton" [panelLabel]="t().wcTitle" [(open)]="open">
+      @if (!lines().length) {
+        <p class="wc-start">{{ t().wcStart }}</p>
+      }
       <bx-chat
         data-testid="wc-chat"
         [label]="t().wcTitle"
@@ -31,11 +34,36 @@ import { RequestError, Session } from './session.ts';
         [contextLabel]="t().wcAbout"
         [clearContextLabel]="t().wcClearContext"
         [composerLabel]="t().wcMessage"
+        [placeholder]="t().wcPlaceholder"
         [sendLabel]="t().wcSend"
         (send)="send($event)"
         (contextClear)="context.set('')"
       />
     </bx-chat-popover>
+  `,
+  // B-318: Bricks reads its own tokens; without these the popover took Bricks' defaults (a white panel, a blue accent)
+  // instead of NERV's theme, mode and accent.
+  styles: `
+    :host {
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel);
+      --bx-surface-sunken: var(--panel2);
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-focus: var(--accent);
+      --bx-control-bg: var(--panel2);
+      --bx-control-fg: var(--text);
+      --bx-control-border: var(--border);
+      --bx-danger: var(--warn);
+    }
+    .wc-start {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
   `,
 })
 export class WorkshopChat {
@@ -46,7 +74,7 @@ export class WorkshopChat {
   readonly context = model('');
   protected readonly open = signal(false);
   protected readonly pending = signal(false);
-  private readonly lines = signal<readonly CommsLine[]>([]);
+  protected readonly lines = signal<readonly CommsLine[]>([]);
   private readonly conversation = newConversationId(crypto.getRandomValues(new Uint8Array(8)));
   protected readonly messages = computed((): ChatMessage[] =>
     this.lines().map((l, i) => ({
