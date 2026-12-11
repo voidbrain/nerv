@@ -236,7 +236,7 @@ import { PlanColumn } from './plan-column.ts';
         font-size: 16px;
       }
     }
-    /* F-181-T10: the group panel stays in view beside the river, no taller than the area that scrolls it (room). */
+    /* The group panel stays in view beside the river, no taller than the area that scrolls it (room). */
     .rv-panel {
       align-self: start;
       position: sticky;

@@ -52,12 +52,12 @@ import { workingShort } from './working-words.ts';
     .gp-panel {
       min-block-size: 0;
     }
-    /* F-181-T11: reaching the end of the steps never scrolls the page. */
+    /* Reaching the end of the steps never scrolls the page. */
     .gp-panel ::ng-deep .bx-gp-steps {
       overscroll-behavior: contain;
     }
     /* A long meta (what runs on the step) shrinks with an ellipsis instead of squeezing the title to nothing and
-       running past the row on a phone (🧱 Bricks:B-034). */
+       running past the row on a phone (a Bricks row-card bug, named on the class). */
     .gp-panel ::ng-deep .bx-sc-meta-text {
       min-inline-size: 0;
       overflow: hidden;
@@ -67,6 +67,7 @@ import { workingShort } from './working-words.ts';
   `,
 })
 export class GroupPanel {
+  // 🧱 Bricks:B-034: the styles shrink a long row meta with an ellipsis until Bricks fixes its row card (F-181-T22).
   readonly group = input.required<StepGroup>();
   readonly repos = input<readonly RepoName[]>([]);
   /** What runs on each step, from evidence only (F-164-T05). */
