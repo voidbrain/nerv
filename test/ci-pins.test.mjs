@@ -56,5 +56,5 @@ test('native-macos does not run on pull requests: it is not in ci.yml and native
   assert.match(on, /^ {2}schedule:\n {4}- cron: '[^']+'$/m, 'nightly');
   assert.match(on, /^ {2}workflow_dispatch:$/m, 'on request');
   assert.match(native, /^ {2}native-macos:$/m, 'the job keeps its name');
-  assert.match(native, /^concurrency:\n {2}group: .+\n {2}cancel-in-progress: true$/m, 'pushes do not pile up');
+  assert.match(native, /^concurrency:\n {2}group: .+\n {2}cancel-in-progress: false$/m, 'a newer push replaces a waiting run, never one in progress');
 });

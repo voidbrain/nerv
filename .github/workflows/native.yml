@@ -9,10 +9,11 @@ on:
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:
-# A newer push to main replaces a run still waiting for a runner; the nightly run has its own group (as in ci.yml, B-156).
+# A newer push to main replaces a run still waiting for a runner and never cancels one in progress (its result is kept;
+# audit 2026-12-03 finding 4); the nightly run has its own group (as in ci.yml, B-156).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:

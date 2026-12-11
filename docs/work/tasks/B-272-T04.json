@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-272-T04",
+  "parent": "B-272",
+  "title": "CI status and freshness read native.yml's main runs, so a red macOS run after merge is seen",
+  "goal": "CI status and freshness read native.yml's main runs, so a red macOS run after merge is seen",
+  "status": "planned",
+  "acceptance": [
+    "Review of #1513 (2026-12-11): tools/ci-status.mjs and tools/verification.mjs read only the CI workflow's full-suite, so a red native-macos run on main (native.yml, after merge and nightly) is seen only if someone looks. ci-status reports native.yml's last main run beside CI; check:freshness lists a red or missing native run older than a day; a test committed failing first with a fake gh for each; docs/verification.md drops its interim sentence"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1513,
+      "note": "recorded from its review"
+    }
+  ],
+  "areas": []
+}
