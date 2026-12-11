@@ -147,7 +147,9 @@ describe('F-185-T13 nerv queue N sweep, with a fake gh on PATH', () => {
   const roots: string[] = [];
   after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
 
-  it('prints the proposal, and --json', async () => {
+  // The fake gh is a sh script, which Windows cannot run (as test/coding-job.test.ts); the proposal itself is covered
+  // on Windows by the table tests and readSweepEvidence with an injected runner above.
+  it('prints the proposal, and --json', { skip: process.platform === 'win32' }, async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-sweep-cli-'));
     const bin = mkdtempSync(join(tmpdir(), 'nerv-sweep-bin-'));
     roots.push(home, bin);
