@@ -79,6 +79,11 @@ export function isCommand(text: string): boolean {
   return /^\/|^ask .*\/status[.!?]?$/i.test(text.trim());
 }
 
+/** F-164-T57: the Workshop chat's message with the selected step as an About line first; a command goes as typed. */
+export function withContext(message: string, context: string): string {
+  return context && !isCommand(message) ? `About: ${context}\n${message}` : message;
+}
+
 /** What the trace says the moment a message is sent, before the answer. */
 export function pendingLine(text: string, language: CommsLanguage): CommsLine {
   const w = WORDS[language];

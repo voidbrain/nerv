@@ -12,6 +12,8 @@ const good = {
   hoursPerDay: 6,
   night: { hours: 5, model: 'local' },
   confirmed: { 'alpha:F-001-T02': '2030-01-08' },
+  // F-170-T30: a kept step's time of day.
+  times: { 'alpha:F-001-T02': '09:00' },
   // F-186-T02: days and evenings off, the weekly pattern, holidays marked or unmarked, emptied evenings.
   off: { '2030-01-09': true, '2030-01-10': false },
   weeklyOff: [0, 6],
@@ -38,6 +40,10 @@ describe('F-170-T10 forecast settings', () => {
       { night: { hours: 5, model: 'local', extra: 1 } },
       { confirmed: { 'alpha:F-001-T02': 'Tuesday' } },
       { confirmed: [] },
+      { times: { 'alpha:F-001-T02': '9am' } },
+      { times: { 'alpha:F-001-T02': '24:00' } },
+      { times: { 'alpha:F-001-T02': '09:60' } },
+      { times: [] },
       { other: 1 },
       { off: { Tuesday: true } },
       { off: { '2030-01-09': 'yes' } },

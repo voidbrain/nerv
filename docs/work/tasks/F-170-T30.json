@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Owner sessions at a chosen time of day, not only 19:00 (a morning session)",
   "goal": "Owner sessions at a chosen time of day, not only 19:00 (a morning session)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-11 in chat: \"plan F-171-T03 for tomorrow at 9am\": today every owner session starts at 19:00 (src/forecast.ts SESSION_HOUR, F-170-T08 owner decision 2), so a step cannot be kept at 09:00",
     "Keeping one of the owner's steps on a day takes a time too (default 19:00, the evening session); a kept time is never moved by the forecast, and the Calendar and the Timeline draw it at that time",
@@ -41,6 +41,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1480,
+      "note": "Queue A batch 15"
     }
   ],
   "relates": [

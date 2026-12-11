@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-206-T01",
+  "parent": "F-206",
+  "title": "Misato answers the Workshop chat's two questions from the live index, with Gauntlet cases in Italian and English",
+  "goal": "Misato answers the Workshop chat's two questions from the live index, with Gauntlet cases in Italian and English",
+  "status": "planned",
+  "acceptance": [
+    "Split from 𖣂 NERV:F-164-T57 on 2026-12-11 (Queue A batch 15), which built the popover, the About line and the join to /api/chat; F-164 has no step numbers left",
+    "Misato answers \"what step is the counter panel?\" with nerv:F-164-T49 and its status, and \"when will the fix be on?\" with the step's state and its earliest start (record_lookup and work_graph read grants; the PR names the `nerv tools grant` command the owner runs if one is missing)",
+    "Gauntlet cases in Italian and English for both questions; running real models needs the owner's approval",
+    "Relates: F-151-T06 (grounding cases) checked, not a duplicate"
+  ],
+  "dependsOn": [
+    "F-164-T57"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 1480,
+      "note": "Queue A batch 15"
+    }
+  ]
+}

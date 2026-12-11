@@ -68,7 +68,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Every session card: its box inside its day cell, and any text wider than its box clipped with an ellipsis.
         const spills =
           await evaluate(`[...document.querySelectorAll('nerv-timeline bx-step-card[data-cal-session]')].flatMap((card) => {
-          const cell = card.closest('[data-cal-day]').getBoundingClientRect();
+          // F-170-T30: a session with a time is drawn in the week's hour grid, in its day's column ([data-cal-at]).
+          const cell = card.closest('[data-cal-day], [data-cal-at]').getBoundingClientRect();
           const out = [];
           const box = card.getBoundingClientRect();
           if (box.right > cell.right + 0.5 || box.left < cell.left - 0.5) out.push(card.dataset.calSession + ': card outside its day');

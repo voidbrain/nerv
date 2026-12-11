@@ -4,16 +4,16 @@
   "parent": "B-293",
   "title": "River blockers read like Blocked elsewhere: a folded group with reasons, red only for real problems",
   "goal": "Blocked band words readable in every theme",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-293-T01: a browser test committed failing first measures the blocker band's text contrast at 4.5:1 or more in every theme and mode; the fix sits where the colour comes from (NERV's --bx-* map in river-view.ts, or bx-river in Bricks, Bricks first); axe clean",
     "Owner 2026-12-09 in chat: \"after bricks reconciliation, will still be red? i mean, this is not standard on other pages\": fixing the contrast alone would leave red danger bands, unlike Your turn's folded Blocked group (STYLE-GUIDE, Your turn groups). The step now adopts 🧱 bricks:F-033-T06: blocked batches as one folded \"Blocked (N)\" group of rows, each naming what it waits on, in neutral tones; an unknown prerequisite (a reference that does not resolve, as bricks:F-039-T01 before its PR merged) is a graph problem, shown in the problems section (F-187) and passed to the river as kind 'problem', the only blocker still red",
     "A browser test committed failing first: an owner-step blocker renders without --danger and with its reason; an unknown prerequisite renders as a problem; contrast 4.5:1 in every theme",
-    "2026-12-10, skipped (Queue B batch 6): bricks:F-033-T06 merged in bricks#226 after 0.20.0, which NERV has; it waits for the next Bricks release (🧱 Bricks:F-017-T05, an owner OK)"
+    "2026-12-10, skipped (Queue B batch 6): bricks:F-033-T06 merged in bricks#226 after 0.20.0, which NERV has; it waits for the next Bricks release (🧱 Bricks:F-017-T05, an owner OK)",
+    "2026-12-11 (Queue A batch 15): its wait on 🧱 Bricks:F-017-T05 stood for the next Bricks release; 🧱 Bricks 0.21.0 (2026-12-11) ships F-033-T06 (the folded Blocked group), so that dependency is replaced by this note; NERV moves to ^0.21.0 in 𖣂 NERV#1479"
   ],
   "dependsOn": [
-    "bricks:F-033-T06",
-    "bricks:F-017-T05"
+    "bricks:F-033-T06"
   ],
   "resources": [
     "AGENTS.md"
@@ -49,6 +49,10 @@
     {
       "pr": 1473,
       "note": "Queue B batch 6"
+    },
+    {
+      "pr": 1480,
+      "note": "Queue A batch 15"
     }
   ],
   "areas": [

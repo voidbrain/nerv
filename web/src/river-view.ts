@@ -472,7 +472,12 @@ export class RiverView {
   });
 
   protected readonly blockers = computed(() =>
-    riverBlocks(this.nodes()).map((b) => ({ id: `${b.kind} ${b.id}`, text: blockText(this.t(), b) })),
+    // B-293-T01: a wait (an owner step, a blocked record) reads in neutral tones; a broken reference is a problem.
+    riverBlocks(this.nodes()).map((b) => ({
+      id: `${b.kind} ${b.id}`,
+      text: blockText(this.t(), b),
+      kind: b.kind === 'owner' || b.kind === 'record-blocked' ? ('wait' as const) : ('problem' as const),
+    })),
   );
 
   protected readonly labels = computed(() => {

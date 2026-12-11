@@ -7,6 +7,7 @@ import {
   forecastBasis,
   forecastSettings,
   measuredSpeed,
+  SESSION_HOUR,
   type ForecastSettings,
   type Speed,
 } from '../../src/forecast.ts';
@@ -84,14 +85,22 @@ export class ForecastStore {
 
   /**
    * The owner places these steps' session on a day (YYYY-MM-DD). F-186-T02: `emptied` names the evening they left
-   * empty, so no other session is proposed there; adding something to an evening makes it free again.
+   * empty, so no other session is proposed there; adding something to an evening makes it free again. F-170-T30: `time`
+   * (HH:MM) is when the session starts; 19:00, the evening session, is kept as no time.
    */
-  confirm(ids: readonly string[], day: string, emptied?: string): void {
+  confirm(ids: readonly string[], day: string, emptied?: string, time?: string): void {
     const confirmed = { ...(this.saved().confirmed ?? {}) };
-    for (const id of ids) confirmed[id] = day;
+    const times = { ...(this.saved().times ?? {}) };
+    for (const id of ids) {
+      confirmed[id] = day;
+      if (time && time !== `${String(SESSION_HOUR).padStart(2, '0')}:00`) times[id] = time;
+      else delete times[id];
+    }
     const left = (this.saved().emptied ?? []).filter((d) => d !== day);
     if (emptied && emptied !== day && !left.includes(emptied)) left.push(emptied);
-    this.keep({ ...this.saved(), confirmed, emptied: left });
+    const next: Partial<ForecastSettings> = { ...this.saved(), confirmed, times, emptied: left };
+    if (!Object.keys(times).length) delete next.times;
+    this.keep(next);
   }
 
   /** F-186-T02: a day off or a holiday toggled on the calendar. */
