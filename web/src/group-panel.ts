@@ -58,7 +58,7 @@ import { workingShort } from './working-words.ts';
     .gp-panel ::ng-deep .bx-gp-steps {
       overscroll-behavior: contain;
     }
-    /* B-325: a row says it all in a narrow column: the ID and the whole title wrap on the first line, the hours and
+    /* A row says it all in a narrow column: the ID and the whole title wrap on the first line, the hours and
        what runs on the step on their own line, instead of the row card's one line cut with ellipses (a Bricks
        row-card bug, named on the class). */
     .gp-panel ::ng-deep bx-step-card .bx-sc-row-btn {

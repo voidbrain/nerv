@@ -107,7 +107,7 @@ const POLL_MS = 15_000;
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
       --bx-disclosure-fg: var(--accent);
-      /* the fact fields (bx-input) paint these; Bricks resolves them on :root to its light base (B-299) */
+      /* the fact fields (bx-input) paint these; Bricks resolves them on :root to its light base */
       --bx-control-bg: var(--bg);
       --bx-control-fg: var(--text);
       --bx-control-border: var(--border);
