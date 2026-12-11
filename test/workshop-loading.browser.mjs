@@ -95,8 +95,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-      // On the phone the Steps tab opens on its Tree view: any step drawn will do.
-      const card = `document.querySelector('nerv-work-graph [data-node-id]')`;
+      // On the phone the Steps tab opens on its Tree view: any row drawn will do. F-197-T01 (requirement changed: the
+      // Tree starts folded, so its first rows are project groups).
+      const card = `document.querySelector('nerv-work-graph [data-node-id], nerv-work-graph .wg-tree-group')`;
       const skeleton = `document.querySelector('nerv-live-index-card bx-skeleton')`;
       const spinner = `document.querySelector('.ws-status bx-spinner')`;
       const q = (/** @type {string} */ id) => `document.querySelector('[data-testid="${id}"]')`;

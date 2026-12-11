@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, jsString } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // The hours line's ⏱ (an image node to axe on Linux, a covering span on macOS), as in the layouts test.
@@ -74,7 +74,7 @@ test(
     const cards = `[...document.querySelectorAll('.wg-node[data-node-id]')].map((c) => c.dataset.nodeId).sort().join(' ')`;
     const queueBox = `document.querySelector('[data-testid="wg-filter-queue"] input[role="combobox"]')`;
     const option = (v) =>
-      `[...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${JSON.stringify(v)}))`;
+      `[...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${jsString(v)}))`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const login = await (

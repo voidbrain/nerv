@@ -37,3 +37,12 @@ export async function closeSearch(evaluate, until) {
   await evaluate(`${box}?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await until(`${box}?.getAttribute('aria-expanded') !== 'true'`, 5000);
 }
+
+/**
+ * A JavaScript string literal for a value put into an evaluated expression: JSON.stringify, with `<`, `>`, `/` and the
+ * two line separators escaped too, so the value can never close a script or a line (CodeQL js/bad-code-sanitization).
+ * @param {string} value
+ */
+export function jsString(value) {
+  return JSON.stringify(value).replace(/[<>/\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+}

@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { browser } from './fixtures/browser.mjs';
+import { browser, jsString } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // The hours line's ⏱ (an image node to axe on Linux, a covering span on macOS), as in the layouts test.
@@ -61,7 +61,7 @@ test(
     const cards = `[...document.querySelectorAll('.wg-node[data-node-id]')].map((c) => c.dataset.nodeId).sort().join(' ')`;
     const box = `document.querySelector('[data-testid="wg-filter-macro"] input[role="combobox"]')`;
     const option = (v) =>
-      `[...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${JSON.stringify(v)}))`;
+      `[...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${jsString(v)}))`;
     const tag = (id) => `document.querySelector('.wg-node[data-node-id="${id}"] [data-testid="wg-macro"]')`;
     const run = async (language, words) => {
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -84,11 +84,12 @@ test(
           await until(`!!${tag('alpha:F-001-T01')}`, 10000);
           assert.equal(await evaluate(`${tag('alpha:F-001-T01')}.textContent.trim()`), words.short);
           assert.equal(await evaluate(`${tag('alpha:F-001-T01')}.title`), words.full);
-          assert.match(
-            await evaluate(
-              `document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"] .wg-sr:last-child').textContent`,
-            ),
-            new RegExp(words.full.replace('&', '\\&')),
+          assert.ok(
+            String(
+              await evaluate(
+                `document.querySelector('.wg-node[data-node-id="alpha:F-001-T01"] .wg-sr:last-child').textContent`,
+              ),
+            ).includes(words.full),
           );
           assert.equal(await evaluate(`!!${tag('beta:F-010-T01')}`), false);
           // The Tree rows carry it too.
