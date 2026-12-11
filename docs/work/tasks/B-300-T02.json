@@ -34,5 +34,10 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": []
+  "prs": [
+    {
+      "pr": 1483,
+      "note": "Queue A batch 18"
+    }
+  ]
 }
