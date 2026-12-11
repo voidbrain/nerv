@@ -21,6 +21,7 @@ import {
 } from '@angular/core';
 import { stepStateWord, stepStateWords, toVerify } from '../../src/step-state.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
+import { workingFull, workingShort } from './working-words.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { ThemeService } from './theme.ts';
 import { Session } from './session.ts';
@@ -87,8 +88,9 @@ import {
   startsAfter,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { stepCategoryWords } from '../../src/live-index-charts.ts';
-import { STEP_CATEGORIES } from '../../src/live-index.ts';
+import { stepCategoryToken, stepCategoryWords } from '../../src/live-index-charts.ts';
+import { OWNER_CATEGORIES, STEP_CATEGORIES, type StepCategory } from '../../src/live-index.ts';
+import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import {
   BxDraftBar,
   BxDisclosure,
@@ -158,7 +160,7 @@ function readLayoutChoice(): LayoutChoice {
       kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
       rows: v?.rows === 'project' ? 'project' : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
-      colour: v?.colour === 'project' ? 'project' : fallback.colour,
+      colour: v?.colour === 'project' || v?.colour === 'category' ? v.colour : fallback.colour,
       size: v?.size === 'steps' ? 'steps' : fallback.size,
     };
   } catch {
@@ -179,6 +181,17 @@ function readWindowStart(): number {
 }
 
 const VERIFY_KEY = 'nerv.workshop.hideVerify';
+/** F-164-T60: the categories hidden from the graph, remembered on this device. */
+const CATEGORIES_KEY = 'nerv.workshop.hideCategories';
+function readCategories(): StepCategory[] {
+  try {
+    return readHiddenCategories(localStorage.getItem(CATEGORIES_KEY));
+  } catch {
+    return [];
+  }
+}
+/** F-164-T60: Hide owner steps hides these (decisions and procedures, purchases, hardware). */
+const OWNER_STEP_CATEGORIES = STEP_CATEGORIES.filter((c) => OWNER_CATEGORIES.has(c));
 function readHideVerify(): boolean {
   try {
     return localStorage.getItem(VERIFY_KEY) === 'true';
@@ -268,6 +281,28 @@ function readLines(): { dependency: boolean; flow: boolean } {
             [on]="hideVerify()"
             (pressed)="toggleHideVerify()"
           />
+        </span>
+        <span class="wg-group" role="group" [attr.aria-label]="t().wgCategories">
+          <bx-icon-button
+            kind="switch"
+            size="sm"
+            data-testid="wg-hide-owner"
+            icon="owner-check"
+            [label]="t().wgHideOwner"
+            [on]="ownerHidden()"
+            (pressed)="toggleOwnerSteps()"
+          />
+          @for (c of catPresent(); track c) {
+            <bx-icon-button
+              kind="toggle"
+              size="sm"
+              [attr.data-testid]="'wg-cat-hide-' + c"
+              [icon]="c"
+              [label]="t().wgHideCategory + ': ' + catWords()[c]"
+              [on]="hiddenCats().includes(c)"
+              (pressed)="toggleCategory(c)"
+            />
+          }
         </span>
         <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
           @for (k of highlightModes; track k) {
@@ -557,7 +592,12 @@ function readLines(): { dependency: boolean; flow: boolean } {
           (stepOpen)="openKeepingFocus($event)"
         />
       } @else if (mode() === 'river') {
-        <nerv-river [nodes]="graph().nodes" [repos]="graph().repos" (stepOpen)="openKeepingFocus($event)" />
+        <nerv-river
+          [nodes]="graph().nodes"
+          [repos]="graph().repos"
+          [jobs]="jobs()"
+          (stepOpen)="openKeepingFocus($event)"
+        />
       } @else if (mode() === 'backlog') {
         <nerv-backlog [graph]="graph()" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'tree') {
@@ -739,6 +779,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 <select class="wg-btn" data-testid="wg-tm-colour" [value]="layoutChoice().colour" (change)="onTreemapColour($event)">
                   <option value="project">{{ t().wgByProject }}</option>
                   <option value="area">{{ t().wgByArea }}</option>
+                  <option value="category">{{ t().wgByCategory }}</option>
                 </select>
               </label>
               <label class="wg-bar-label">
@@ -751,7 +792,13 @@ function readLines(): { dependency: boolean; flow: boolean } {
               @if (treemapLegend().length) {
                 <ul class="wg-tm-legend" data-testid="wg-tm-legend" [attr.aria-label]="t().wgTmLegend">
                   @for (l of treemapLegend(); track l.key) {
-                    <li><span class="wg-tm-swatch" aria-hidden="true" [style.background]="l.colour"></span>{{ l.name }}</li>
+                    <li>
+                      <span class="wg-tm-swatch" aria-hidden="true" [style.background]="l.colour"></span>
+                      @if (l.icon) {
+                        <bx-icon class="wg-cat" [name]="l.icon" [label]="l.name" />
+                      }
+                      {{ l.name }}
+                    </li>
                   }
                 </ul>
               }
@@ -3075,22 +3122,11 @@ export class WorkGraphView {
   }
   /** F-164-T05: a short marker: the agent and its start, a claim and its start, or the PR. */
   protected workingShort(w: WorkingMarker): string {
-    const t = this.t();
-    if (w.source === 'pr') return t.wgWorkingPrShort.replace('{n}', '' + w.pr);
-    const time = w.since ? formatDate(w.since, this.language.lang()).time : '';
-    const short = w.source === 'job' ? t.wgWorkingJobShort.replace('{agent}', w.agent) : t.wgWorkingClaimShort;
-    return time ? `${short} · ${time}` : short;
+    return workingShort(w, this.t(), this.language.lang());
   }
   /** F-164-T05: the marker in words, naming its source and age, for hover, screen readers and the step panel. */
   protected workingFull(w: WorkingMarker): string {
-    const t = this.t();
-    if (w.source === 'pr') return t.wgWorkingPr.replace('{n}', '' + w.pr);
-    const since = w.since ? formatDate(w.since, this.language.lang()).full : '';
-    const text =
-      w.source === 'job'
-        ? t.wgWorkingJob.replace('{job}', w.job).replace('{agent}', w.agent)
-        : t.wgWorkingClaim.replace('{who}', w.owner);
-    return since ? `${text}, ${t.wgWorkingSince.replace('{t}', since)}` : text;
+    return workingFull(w, this.t(), this.language.lang());
   }
   /** F-164-T30: on the Workshop page the view fills the window below the page bar and scrolls inside. */
   readonly fill = input(false);
@@ -3128,7 +3164,9 @@ export class WorkGraphView {
     const pos = new Map(this.order().map((id, i) => [id, i]));
     const nodes = (
       this.areas().length || this.found() ? this.graph().nodes.filter((n) => !this.hidden(n)) : this.graph().nodes
-    ).filter((n) => !this.hideVerify() || !toVerify(n));
+    )
+      .filter((n) => !this.hideVerify() || !toVerify(n))
+      .filter((n) => !n.category || !this.hiddenCats().includes(n.category));
     return [...nodes].sort(
       (a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
     );
@@ -3244,12 +3282,11 @@ export class WorkGraphView {
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
     const nodes = this.shown().visible;
-    if (c.kind === 'list')
-      return layoutList(nodes, this.graph().edges, this.order(), Math.max(280, this.wrapWidth() - 12));
+    if (c.kind === 'list') return layoutList(nodes, this.edges(), this.order(), Math.max(280, this.wrapWidth() - 12));
     if (c.kind === 'matrix')
       return layoutMatrix(
         nodes,
-        this.graph().edges,
+        this.edges(),
         this.order(),
         c.rows,
         c.cols,
@@ -3266,7 +3303,7 @@ export class WorkGraphView {
         this.treemapPath(),
         c.size,
       );
-    return layoutSituationTree(nodes, this.graph().edges, this.order(), this.narrow() ? 1 : this.columns());
+    return layoutSituationTree(nodes, this.edges(), this.order(), this.narrow() ? 1 : this.columns());
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
   protected readonly lines = signal(readLines());
@@ -3308,6 +3345,41 @@ export class WorkGraphView {
     if (r.ownerHours) parts.push(t.wgRecapOwner.replace('{h}', '' + r.ownerHours));
     if (r.ownerChecks) parts.push(t.wgRecapChecks.replace('{n}', '' + r.ownerChecks));
     return parts.join(' · ');
+  }
+  /** F-164-T60: the categories hidden from the graph (toggle chips, any number; none on shows every category). */
+  protected readonly hiddenCats = signal(readCategories());
+  /** The categories of the graph's steps, in the set's order: one chip each. */
+  protected readonly catPresent = computed(() => {
+    const on = new Set(this.graph().nodes.map((n) => n.category));
+    return STEP_CATEGORIES.filter((c) => on.has(c));
+  });
+  protected readonly ownerHidden = computed(() => OWNER_STEP_CATEGORIES.every((c) => this.hiddenCats().includes(c)));
+  /** The lines between shown steps; a line through steps a category hides joins their neighbours, dashed. */
+  private readonly edges = computed(() => {
+    const cats = this.hiddenCats();
+    const hidden = new Set(
+      this.graph()
+        .nodes.filter((n) => n.category && cats.includes(n.category))
+        .map((n) => n.id),
+    );
+    return bridgeHidden(this.graph().edges, hidden);
+  });
+  protected toggleCategory(c: StepCategory): void {
+    this.saveCategories(
+      this.hiddenCats().includes(c) ? this.hiddenCats().filter((x) => x !== c) : [...this.hiddenCats(), c],
+    );
+  }
+  protected toggleOwnerSteps(): void {
+    const rest = this.hiddenCats().filter((c) => !OWNER_CATEGORIES.has(c));
+    this.saveCategories(this.ownerHidden() ? rest : [...rest, ...OWNER_STEP_CATEGORIES]);
+  }
+  private saveCategories(cats: StepCategory[]): void {
+    this.hiddenCats.set(cats);
+    try {
+      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(cats));
+    } catch {
+      // storage unavailable: the chips still work for this visit
+    }
   }
   protected toggleHideVerify(): void {
     this.hideVerify.update((v) => !v);
@@ -3606,7 +3678,7 @@ export class WorkGraphView {
                   ? colour.flow
                   : colour.plain;
         ctx.lineWidth = role === 'needs' || role === 'waits' || role === 'same' || e.critical ? 3 : 1.5;
-        ctx.setLineDash(role === 'waits' ? [2, 4] : e.kind === 'flow' ? [6, 4] : []);
+        ctx.setLineDash(role === 'waits' ? [2, 4] : e.kind === 'flow' ? [6, 4] : e.bridged ? [3, 3] : []);
         ctx.stroke(new Path2D(e.path));
         ctx.setLineDash([]);
         const { x, y, dx, dy } = e.tip;
@@ -4307,7 +4379,7 @@ export class WorkGraphView {
 
   protected onTreemapColour(ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
-    if (value === 'project' || value === 'area') this.setLayout({ colour: value });
+    if (value === 'project' || value === 'area' || value === 'category') this.setLayout({ colour: value });
   }
 
   /**
@@ -4319,17 +4391,23 @@ export class WorkGraphView {
     return c && this.treemapToken(c.by, c.key);
   }
 
-  private treemapColourOf(box: LayoutHead | WorkGraphNode): { by: 'project' | 'area'; key: string } | null {
-    if (!('id' in box) && box.kind === 'project') return { by: 'project', key: box.key };
+  private treemapColourOf(box: LayoutHead | WorkGraphNode): { by: TreemapColour; key: string } | null {
     const by = this.layoutChoice().colour;
-    const key = treemapColourKey(by, box, this.treemapPath());
+    // F-164-T80: by Category a project box takes its steps' most common category too.
+    if (!('id' in box) && box.kind === 'project' && by !== 'category') return { by: 'project', key: box.key };
+    const key = treemapColourKey(by, box, this.treemapPath(), this.shown().visible);
     return key === null ? null : { by, key };
   }
 
   private readonly projectColours = computed(() => projectTokens(this.graph().repos));
 
-  private treemapToken(by: 'project' | 'area', key: string): string | null {
-    const token = by === 'area' ? this.areaColours().get(key) : this.projectColours().get(key);
+  private treemapToken(by: TreemapColour, key: string): string | null {
+    const token =
+      by === 'category'
+        ? stepCategoryToken(key as StepCategory)
+        : by === 'area'
+          ? this.areaColours().get(key)
+          : this.projectColours().get(key);
     return token ? `var(${token})` : null;
   }
 
@@ -4337,7 +4415,7 @@ export class WorkGraphView {
   protected readonly treemapLegend = computed(() => {
     if (this.layoutChoice().kind !== 'treemap') return [];
     const l = this.layout();
-    const seen = new Map<string, { by: 'project' | 'area'; key: string }>();
+    const seen = new Map<string, { by: TreemapColour; key: string }>();
     for (const box of [...l.heads, ...l.nodes.map((p) => p.node)]) {
       const c = this.treemapColourOf(box);
       if (c) seen.set(`${c.by}:${c.key}`, c);
@@ -4346,8 +4424,9 @@ export class WorkGraphView {
       const colour = this.treemapToken(c.by, c.key);
       if (!colour) return [];
       const head = { kind: 'project' as const, key: c.key, x: 0, y: 0, width: 0, height: 0 };
+      if (c.by === 'category') return [{ key: id, colour, name: this.catWords()[c.key as StepCategory], icon: c.key }];
       const name = c.by === 'area' ? c.key : [this.headMark(head), this.headText(head)].filter(Boolean).join(' ');
-      return [{ key: id, colour, name }];
+      return [{ key: id, colour, name, icon: '' }];
     });
   });
 

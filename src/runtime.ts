@@ -150,7 +150,7 @@ import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
-import { QueueStore } from './queue-store.ts';
+import { QueueStore, type QueueBatch } from './queue-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1590,6 +1590,12 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.queueStore ??= new QueueStore(this.healthDb!);
     return this.queueStore.queuesRan();
+  }
+  /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river. */
+  queueBatches(): QueueBatch[] {
+    this.orderDrafts();
+    const q = (this.queueStore ??= new QueueStore(this.healthDb!));
+    return [...q.batches().keys()].map((n) => q.current(n)!);
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */

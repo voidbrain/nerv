@@ -2,7 +2,7 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { riverBlocks, riverDays, riverPlan } from '../src/batch-river.ts';
+import { riverBlocks, riverDays, riverFind, riverPlan } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -161,4 +161,70 @@ test('B-294: the river shows a merged step as waiting for verification, never as
       ['alpha:WORK', true, false],
     ],
   );
+});
+
+test("F-181-T07: a queue's batch kept in NERV's store runs as it is, its closed and implemented steps counted done", () => {
+  const nodes = [
+    node('A', { placement: 0, state: 'done', status: 'closed' }),
+    node('B', { placement: 1, status: 'implemented', remainingHours: 2 }),
+    node('C', { placement: 2, agentHours: 3 }),
+    node('D', { placement: 3, agentHours: 1.5 }),
+    node('E', { placement: 4 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:A', state: 'done' },
+        { step: 'alpha:B', state: 'open' },
+        { step: 'alpha:C', state: 'open' },
+        { step: 'alpha:D', state: 'open' },
+        { step: 'alpha:gone', state: 'open' },
+      ],
+    ],
+  ]);
+  const [b1, b2] = riverPlan(nodes, { queues: 1, current });
+  assert.deepEqual(steps(b1!), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(
+    b1!.steps.map((s) => s.done),
+    [true, true, false, false],
+  );
+  assert.equal(b1!.done, 2);
+  assert.equal(b1!.hoursLeft, 4.5, 'only the open steps count, never the merged one');
+  assert.equal(b1!.steps.find((s) => s.next)?.id, 'alpha:C');
+  assert.deepEqual(steps(b2!), ['E'], 'the next batch never takes a step the kept batch holds');
+});
+
+test('F-181-T07: a kept batch with no open step left is replaced by the batch frozen now', () => {
+  const nodes = [node('A', { placement: 0, state: 'done', status: 'closed' }), node('B', { placement: 1 })];
+  const [b1] = riverPlan(nodes, { queues: 1, current: new Map([[1, [{ step: 'alpha:A', state: 'done' }]]]) });
+  assert.deepEqual(steps(b1!), ['B']);
+  assert.equal(b1!.done, 0);
+});
+
+test('F-181-T07: a step that waits on a step of an earlier batch is marked waiting, a startable one is not', () => {
+  const nodes = [
+    node('A', { placement: 0 }),
+    node('B', { placement: 1, state: 'locked', agentReady: false, dependsOn: ['alpha:A'] }),
+  ];
+  const plan = riverPlan(nodes, { queues: 1 });
+  assert.deepEqual(
+    plan.flatMap((b) => b.steps.map((s) => [s.id, s.waiting])),
+    [
+      ['alpha:A', false],
+      ['alpha:B', true],
+    ],
+  );
+});
+
+test('F-181-T09: a searched step finds the batch that holds it and the work before it in its queue', () => {
+  const nodes = Array.from({ length: 25 }, (_, i) =>
+    node('S' + String(i).padStart(2, '0'), { placement: i, agentHours: 2 }),
+  );
+  const plan = riverPlan(nodes, { queues: 2 });
+  // q1-b1 S00..S09, q2-b1 S10..S19, q1-b2 S20..S24: S22 waits on q1-b1 (20 h) and S20, S21 (4 h).
+  assert.deepEqual(riverFind(plan, 's22'), { batch: 'q1-b2', step: 'alpha:S22', hours: 24, batches: 1 });
+  assert.deepEqual(riverFind(plan, 'alpha:S03'), { batch: 'q1-b1', step: 'alpha:S03', hours: 6, batches: 0 });
+  assert.equal(riverFind(plan, 'S99'), null);
+  assert.equal(riverFind(plan, ' '), null);
 });

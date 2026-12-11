@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-205-T02",
+  "parent": "F-205",
+  "title": "Pages of 50 steps loaded as you scroll, both ways, in every view; no 10-or-all",
+  "goal": "Pages of 50 steps loaded as you scroll, both ways, in every view; no 10-or-all",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 in chat: \"instead of 10 or all, show more (maybe 50 at time, prefetched automatically scrolling), that would work on latter and previous. (thinking of all pages)\"",
+    "Every long view (Graph, Tree, List, Kanban, Backlog) draws 50 steps at a time; the next 50 load before the reader reaches the end and the previous 50 before the top, with no button; the '+ N more' blocks and the previous and next 10 buttons (F-164-T20, F-164-T21) go",
+    "A step opened by link or search loads the page that holds it; each card keeps its place while pages load (no jumps)",
+    "A screen-reader line says which steps are shown (\"steps 51 to 100 of 1645\"); keyboard focus moving past the last card loads the next page",
+    "Browser tests committed failing first, in en and it; axe"
+  ],
+  "dependsOn": [
+    "F-205-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-10",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1476,
+      "note": "recorded"
+    }
+  ],
+  "relates": [
+    {
+      "step": "F-164-T21",
+      "kind": "distinct",
+      "why": "F-164-T21 built paging by 10 with buttons; this step replaces it with pages of 50 that load as you scroll"
+    },
+    {
+      "step": "B-315-T01",
+      "kind": "distinct",
+      "why": "B-315 makes the all-steps view itself fast; this step makes the default view load in pages"
+    }
+  ]
+}

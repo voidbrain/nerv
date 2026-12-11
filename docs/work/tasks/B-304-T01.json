@@ -4,9 +4,10 @@
   "parent": "B-304",
   "title": "Measure the note mark's contrast and make axe clean with a note saved",
   "goal": "Measure the note mark's contrast and make axe clean with a note saved",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-304-T01: a failing browser test first that runs axe with a note saved; the mark's glyph is measured by textContrast (test/fixtures/axe.mjs) and accepted by name, or the mark changes so axe can decide it; Italian and English."
+    "B-304-T01: a failing browser test first that runs axe with a note saved; the mark's glyph is measured by textContrast (test/fixtures/axe.mjs) and accepted by name, or the mark changes so axe can decide it; Italian and English.",
+    "2026-12-10 (queue 1, batch 12): implemented in the test, no code change. test/workshop-notes.browser.mjs now runs axe with a note saved, in Italian and English, accepting .wg-note-mark by name because axe cannot decide a glyph of non-text characters only, and measures the mark with textContrast against the card: it meets AA (no failure in either language). No failing test: the mark already met AA; the defect was that nothing measured it, which this test now does."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1419,
       "note": "recorded"
+    },
+    {
+      "pr": 1474,
+      "note": "batch 12"
     }
   ],
   "areas": [
