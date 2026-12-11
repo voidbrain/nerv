@@ -4,7 +4,7 @@
   "parent": "B-323",
   "title": "freezeBatch leaves out steps awaiting verification",
   "goal": "freezeBatch leaves out steps awaiting verification",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A unit test committed failing first: freezeBatch and QueueStore.next leave out steps awaitsVerification() marks (implemented or no remaining hours), and still take available ones; the carried-step path is unchanged"
   ],

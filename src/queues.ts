@@ -61,7 +61,7 @@ const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
 
 /**
  * The next closed batch: up to `size` steps an agent can start now, in the committed order, leaving out steps already
- * in another queue's batch (`taken`) and parked steps.
+ * in another queue's batch (`taken`), parked steps, and steps awaiting verification (B-323, as nextInQueue does, B-294).
  */
 export function freezeBatch(
   nodes: readonly WorkGraphNode[],
@@ -72,7 +72,9 @@ export function freezeBatch(
   }: { taken: ReadonlySet<string>; parked?: ReadonlySet<string>; size?: number },
 ): string[] {
   return nodes
-    .filter((n) => n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && !parked.has(n.id))
+    .filter(
+      (n) => n.kind === 'step' && agentCanStart(n) && !awaitsVerification(n) && !taken.has(n.id) && !parked.has(n.id),
+    )
     .sort(byOrder)
     .slice(0, size)
     .map((n) => n.id);
