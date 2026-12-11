@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-181-T22",
+  "parent": "F-181",
+  "title": "Group panel: drop the step-card workarounds once Bricks fixes its row card",
+  "goal": "The group panel passes a word mark and a full-width meta to bx-step-card again once 🧱 Bricks:B-033 and B-034 are released",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-11 (Queue A batch 31, F-181-T10 and F-181-T13): web/src/group-panel.ts passes only a real project icon as a row's mark (🧱 Bricks:B-033: a word mark runs into the ID, axe Label in Name) and shrinks a long meta with an ellipsis through ::ng-deep (🧱 Bricks:B-034: a long meta hid the title on a phone)",
+    "After the Bricks release with both fixes: bump @voidbrain/bricks, remove the ::ng-deep meta rule and its comment, keep the river browser test's axe passes on the desktop and the phone (the running step's row open)"
+  ],
+  "dependsOn": [
+    "bricks:B-033-T01",
+    "bricks:B-034-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1508,
+      "note": "batch 31"
+    }
+  ]
+}
