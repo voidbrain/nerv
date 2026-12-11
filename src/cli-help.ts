@@ -147,7 +147,13 @@ export const HELP_GROUPS: HelpGroup[] = [
         usage: [
           'queue N [--json] | queue N freeze STEP…',
           'queue N done STEP [--pr N] [--note TEXT] | queue N skip STEP --note TEXT | queue N open STEP',
+          'queue N sweep [--json] | queue N sweep done|skip|open --note TEXT | queue N report --file PATH|- | queue N next',
         ],
+      },
+      {
+        name: 'mcp-queue',
+        args: '--queue N [--home PATH]',
+        about: "A queue's batch and progress over MCP on stdio, for an agent's own MCP client to start",
       },
       { name: 'seats', args: '[check | key SEAT-ID]', about: 'MAGI seats and their keys' },
       {

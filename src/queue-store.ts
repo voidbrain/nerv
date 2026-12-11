@@ -313,9 +313,12 @@ export class QueueStore {
     if (!b) throw new Error(`queue ${queue} has no batch.`);
     if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in queue ${queue}'s batch.`);
     if (!QUEUE_STEP_STATES.includes(state)) throw new Error('state is open, done or skipped.');
-    if (pr !== null && (!Number.isInteger(pr) || pr < 1)) throw new Error('pr is a positive whole number.');
+    if (pr !== null && (!Number.isSafeInteger(pr) || pr < 1)) throw new Error('pr is a positive whole number.');
     if (note !== null && (typeof note !== 'string' || note.length > 500))
       throw new Error('A note is up to 500 characters.');
+    // F-185-T08: a newline would forge lines in the batch text other agents read back.
+    if (note !== null && /[\u0000-\u001f\u007f]/.test(note))
+      throw new Error('A note is one line, with no control characters.');
     if (state === 'skipped' && !note?.trim()) throw new Error('a skipped step says why (--note).');
     this.db
       .prepare(

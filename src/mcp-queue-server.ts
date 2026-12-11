@@ -1,0 +1,183 @@
+/**
+ * F-185-T08 (docs/design/F-185-T08.md): `nerv mcp-queue --queue N`, an MCP server over stdio (newline-delimited
+ * JSON-RPC 2.0) that an agent's own MCP client starts, so an agent with no shell reads and updates its batch the way
+ * `nerv queue N` does. Two tools over the same QueueStore and its checks; the queue is fixed at start. The store is
+ * opened for each call after the lifecycle checks run again, and closed after it. Queue progress is the agent reporting
+ * on its own work, kept outside the Ledger as `nerv queue` is (owner decision 2026-12-11). Plain TypeScript.
+ */
+import type { Readable, Writable } from 'node:stream';
+import { QUEUE_STEP_STATES, batchPrWait, queueBatchText, type QueueStepState, type QueueStore } from './queue-store.ts';
+import type { OpenPrCount } from './queues.ts';
+
+export interface QueueServerDeps {
+  queue: number;
+  /** A store for one call; closed after it. */
+  open(): { queues(): QueueStore; close(): void };
+  /** The CLI's start-up checks (promotion, root migration, lifecycle), run on initialize and before every call. */
+  check(): void | Promise<void>;
+  openPrs(repo: string): OpenPrCount;
+  limit?: number;
+}
+
+const MAX_LINE = 1024 * 1024;
+const MAX_PR = 10_000_000;
+const PROTOCOL = '2025-06-18';
+
+const TOOLS = [
+  {
+    name: 'queue_batch',
+    description: "This queue's latest batch: each step with its state, PR and note, and the wait for open PRs.",
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'queue_progress',
+    description:
+      "Your progress on a step of this queue's batch: done (with its PR), skipped (with why in the note), or open again.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        step: { type: 'string', maxLength: 201, description: 'A step of this batch, as repository:ID.' },
+        state: { type: 'string', enum: [...QUEUE_STEP_STATES] },
+        pr: { type: 'integer', minimum: 1, maximum: MAX_PR },
+        note: { type: 'string', maxLength: 500, description: 'One line; required when skipped.' },
+      },
+      required: ['step', 'state'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
+];
+const ARGUMENTS: Record<string, string[]> = { queue_batch: [], queue_progress: ['step', 'state', 'pr', 'note'] };
+
+/** The progress a queue_progress call asks for, or why it is refused. */
+function progressInput(args: Record<string, unknown>): {
+  step: string;
+  state: QueueStepState;
+  pr: number | null;
+  note: string | null;
+} {
+  const { step, state, pr, note } = args;
+  if (typeof step !== 'string' || !step || step.length > 201)
+    throw new Error('step is a step reference of this batch (repository:ID).');
+  if (typeof state !== 'string') throw new Error('state is open, done or skipped.');
+  if (pr !== undefined && (typeof pr !== 'number' || !Number.isInteger(pr) || pr < 1 || pr > MAX_PR))
+    throw new Error(`pr is a whole number from 1 to ${MAX_PR}.`);
+  if (note !== undefined && typeof note !== 'string') throw new Error('note is text.');
+  return { step, state: state as QueueStepState, pr: (pr as number | undefined) ?? null, note: note ?? null };
+}
+
+/** Serves one MCP client until its input ends or a line is too long. */
+export function serveQueueMcp(input: Readable, output: Writable, deps: QueueServerDeps): Promise<void> {
+  const send = (m: object) => output.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+  const failure = (id: unknown, code: number, message: string) => send({ id: id ?? null, error: { code, message } });
+  let initialized = false;
+
+  async function call(params: unknown): Promise<object> {
+    const { name, arguments: given = {} } = (params ?? {}) as { name?: unknown; arguments?: unknown };
+    const refused = (why: string) => ({ content: [{ type: 'text', text: why }], isError: true });
+    if (typeof name !== 'string' || !(name in ARGUMENTS)) return refused(`No tool ${String(name)}.`);
+    if (typeof given !== 'object' || given === null || Array.isArray(given))
+      return refused(`${name}'s arguments are an object.`);
+    const args = given as Record<string, unknown>;
+    const extra = Object.keys(args).find((k) => !ARGUMENTS[name]!.includes(k));
+    if (extra) return refused(`${extra} is not an argument of ${name}.`);
+    try {
+      const progress = name === 'queue_progress' ? progressInput(args) : null;
+      await deps.check();
+      const store = deps.open();
+      try {
+        const q = store.queues();
+        if (progress) q.progress(deps.queue, progress.step, progress);
+        const b = q.current(deps.queue);
+        const wait = batchPrWait(b, deps.openPrs, deps.limit);
+        return {
+          content: [{ type: 'text', text: queueBatchText(b, deps.queue, wait) }],
+          ...(b ? { structuredContent: { ...b, prWait: wait } } : {}),
+        };
+      } finally {
+        store.close();
+      }
+    } catch (e) {
+      return refused(e instanceof Error ? e.message : 'The call failed.');
+    }
+  }
+
+  /** Answers one line; true when the connection closes after it. */
+  async function handle(line: string): Promise<boolean> {
+    let m: unknown;
+    try {
+      m = JSON.parse(line);
+    } catch {
+      failure(null, -32600, 'A request is one JSON-RPC object per line.');
+      return false;
+    }
+    if (
+      typeof m !== 'object' ||
+      m === null ||
+      Array.isArray(m) ||
+      typeof (m as { method?: unknown }).method !== 'string'
+    ) {
+      failure(
+        (m as { id?: unknown } | null)?.id,
+        -32600,
+        'A request is one JSON-RPC object per line; batches are not taken.',
+      );
+      return false;
+    }
+    const { id, method, params } = m as { id?: unknown; method: string; params?: { protocolVersion?: unknown } };
+    if (id === undefined) return false;
+    if (method === 'initialize') {
+      try {
+        await deps.check();
+      } catch (e) {
+        failure(id, -32603, e instanceof Error ? e.message : 'NERV cannot start.');
+        return true;
+      }
+      initialized = true;
+      send({
+        id,
+        result: {
+          protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : PROTOCOL,
+          capabilities: { tools: {} },
+          serverInfo: { name: 'nerv-queue', version: '1' },
+        },
+      });
+    } else if (method === 'ping') send({ id, result: {} });
+    else if (method !== 'tools/list' && method !== 'tools/call') failure(id, -32601, `No method ${method}.`);
+    else if (!initialized) failure(id, -32600, 'Send initialize first.');
+    else send({ id, result: method === 'tools/list' ? { tools: TOOLS } : await call(params) });
+    return false;
+  }
+
+  return new Promise((resolve) => {
+    let buffer = '';
+    let chain = Promise.resolve();
+    let ended = false;
+    const finish = (destroy: boolean) => {
+      if (ended) return;
+      ended = true;
+      if (destroy) input.destroy();
+      void chain.then(() => resolve());
+    };
+    input.setEncoding('utf8');
+    input.on('data', (d: string) => {
+      if (ended) return;
+      buffer += d;
+      let i;
+      while ((i = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, i).trim();
+        buffer = buffer.slice(i + 1);
+        if (line.length > MAX_LINE) return finish(true);
+        // One request at a time, in order.
+        if (line)
+          chain = chain.then(async () => {
+            if (!ended && (await handle(line))) finish(true);
+          });
+      }
+      if (buffer.length > MAX_LINE) finish(true);
+    });
+    input.on('end', () => finish(false));
+    input.on('error', () => finish(false));
+  });
+}

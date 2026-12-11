@@ -353,22 +353,23 @@ test(
           `move buttons z-index (${moveCheck.moveZ}) must stay above focused/hovered card (${moveCheck.focusZ})`,
         );
 
-        // B-251: zoom steps stay on clean round percentages and return to 100% cleanly.
-        const zoomOut = `document.querySelector('[data-testid="wg-zoom-out"] button').click()`;
-        const zoomIn = `document.querySelector('[data-testid="wg-zoom-in"] button').click()`;
-        const zoomText = `document.querySelector('[data-testid="wg-zoom-reset"]').textContent.trim()`;
+        // B-251: zoom steps stay clean and return to normal size exactly (F-205-T03: the − and + keys, no percent
+        // buttons any more; requirement changed by the owner 2026-12-11).
+        const zoomKey = (k) =>
+          `(() => { const c = document.querySelector('.wg-node[data-node-id]'); c.focus(); c.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true })); })()`;
+        const zoomScale = `document.querySelector('[data-testid="wg-stage"]').style.transform`;
         const seenOut = [];
-        for (let i = 0; i < 4; i++) {
-          await evaluate(zoomOut);
-          seenOut.push(await evaluate(zoomText));
+        for (let i = 0; i < 3; i++) {
+          await evaluate(zoomKey('-'));
+          seenOut.push(await evaluate(zoomScale));
         }
-        assert.deepEqual(seenOut, ['80%', '65%', '50%', '50%'], `clean zoom out steps (${seenOut.join(', ')})`);
+        assert.deepEqual(seenOut, ['scale(0.8)', 'scale(0.64)', 'scale(0.512)'], `clean zoom out steps (${seenOut})`);
         const seenIn = [];
         for (let i = 0; i < 3; i++) {
-          await evaluate(zoomIn);
-          seenIn.push(await evaluate(zoomText));
+          await evaluate(zoomKey('+'));
+          seenIn.push(await evaluate(zoomScale));
         }
-        assert.equal(seenIn.at(-1), '100%', `zoom in returns cleanly to 100% (${seenIn.join(', ')})`);
+        assert.equal(seenIn.at(-1), 'scale(1)', `zoom in returns cleanly to normal size (${seenIn.join(', ')})`);
 
         // B-249 & B-250: search status explains expanded steps and outside hits never overlap left sidebar.
         await evaluate(`(() => {

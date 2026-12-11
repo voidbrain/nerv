@@ -1,6 +1,10 @@
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
 import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
-import { countOpenPrs } from './open-prs.ts';
+import { countOpenPrs, ghList } from './open-prs.ts';
+import { serveQueueMcp } from './mcp-queue-server.ts';
+import { assertNoPromotionInProgress } from './coordinator-promote.ts';
+import { assertRootMigrationReady } from './root-migration.ts';
+import { guardLocalService } from './node-lifecycle-execution.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import {
   GMAIL_NOT_CONNECTED,
@@ -344,6 +348,33 @@ export async function tryRunCliCommand(
     } finally {
       store.close();
     }
+  } else if (command === 'mcp-queue') {
+    // F-185-T08: the same batch and progress as `queue N`, over MCP on stdio, for an agent with no shell.
+    const usage = 'Usage: mcp-queue --queue N [--home PATH]';
+    const flag = (name: string) => {
+      const i = args.indexOf('--' + name);
+      return i < 0 ? null : (args[i + 1] ?? '');
+    };
+    const n = flag('queue');
+    const known = new Set(['--queue', '--home', n, flag('home')]);
+    if (!n || !/^[1-8]$/.test(n) || args.some((a) => !known.has(a))) throw new Error(usage);
+    const at = flag('home') === null ? home : resolve(flag('home')!);
+    if (!at) throw new Error(usage);
+    await serveQueueMcp(process.stdin, process.stdout, {
+      queue: Number(n),
+      check: async () => {
+        assertNoPromotionInProgress(at);
+        assertRootMigrationReady(at);
+        await guardLocalService(at);
+      },
+      open: () => {
+        const store = new Store(databasePath(at), readScrolls(at), { home: at });
+        return { queues: () => store.queues(), close: () => store.close() };
+      },
+      // Best effort within an MCP client's call timeout: a slow gh names why instead of blocking the call.
+      openPrs: (repo) => countOpenPrs(repo, (a) => ghList(a, 5_000)),
+      limit: readConfig(at).queueOpenPrLimit,
+    });
   } else if (command === 'batteries') {
     const sub = args[0] ?? 'list';
     const store = new Store(databasePath(home), readScrolls(home), { home });
