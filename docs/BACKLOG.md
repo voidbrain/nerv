@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 27 | 7 | 88 | 65 |
+| **This week** | 27 | 7 | 89 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 103 | 116 |
+| **Open** | 103 | 117 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 863 h agent + 29.5 h owner across 705 open steps of 102 features and 115 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 863.5 h agent + 29.5 h owner across 706 open steps of 102 features and 116 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3111,6 +3111,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-330-T01: [PR #1521](https://github.com/voidbrain/nerv/pull/1521) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### <a id="b-331"></a>[🐞 B-331](#top)
+
+**The next batch carries skipped steps that only wait for their closing**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-331-T01 — A skipped step awaiting verification is not carried into the next batch (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-11 (~21:35): closing queue 2 batch 12, the next batch (13) carried back nine already-implemented steps it had skipped (nerv:F-181-T03, T05, T12, bricks:F-033-T07..T12). B-323 (#1515) leaves steps awaiting verification out of the new picks, but QueueStore.next carries a closed batch's skipped steps before that check |
+| **Reproduce** | test/queue-closing-join.test.ts 'B-331': a closed batch with a skipped implemented step and a skipped open step |
+| **Check** | A test committed failing first: the skipped implemented step is not carried and the note says why; the open one is carried |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-331-t01"></a>B-331-T01 — A skipped step awaiting verification is not carried into the next batch | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1522](https://github.com/voidbrain/nerv/pull/1522) test failing first, then the fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-331.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-331-T01: [PR #1522](https://github.com/voidbrain/nerv/pull/1522) test failing first, then the fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
