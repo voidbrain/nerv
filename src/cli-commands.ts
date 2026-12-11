@@ -1,4 +1,5 @@
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
+import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
 import { countOpenPrs, ghList } from './open-prs.ts';
 import { serveQueueMcp } from './mcp-queue-server.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
@@ -273,7 +274,8 @@ export async function tryRunCliCommand(
     // F-185-T01: agents read their batch and write progress back, instead of editing a queue file.
     const usage =
       'Usage: queue N [--json] | queue N freeze STEP… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
-      ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template';
+      ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template' +
+      ' | queue N sweep [--json] | queue N next';
     const json = args.includes('--json');
     const rest = args.filter((a) => a !== '--json');
     const flag = (name: string) => {
@@ -297,9 +299,30 @@ export async function tryRunCliCommand(
       console.log(REPORT_HEADINGS.map((h) => `## ${h}\n`).join('\n'));
       return true;
     }
+    // F-185-T14: the service freezes the queue's next batch once its batch is closed (admin token, as `devices`).
+    const next = async () => {
+      const response = await fetch(`http://127.0.0.1:${readConfig(home).port}/api/queues/${queue}/next`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${readToken(home)}` },
+      }).catch(() => {
+        throw new Error('NERV Agency is not running: start it with serve, launch or service start.');
+      });
+      const value = (await response.json()) as { note?: string; error?: string };
+      if (!response.ok) throw new Error(value.error ?? `Request failed (${response.status}).`);
+      return value.note ?? '';
+    };
     const store = new Store(databasePath(home), readScrolls(home), { home });
     try {
       const q = store.queues();
+      let said: string | null = null;
+      // F-185-T13: the sweep's proposal from evidence (gh); the agent turns it into the records-only PR.
+      if (sub === 'sweep' && !steps.length && pr === null && note === null && file === null) {
+        const b = q.current(queue);
+        if (!b) throw new Error(`queue ${queue} has no batch.`);
+        const items = sweepProposal(b, readSweepEvidence(b));
+        console.log(json ? JSON.stringify(items, null, 2) : sweepProposalText(queue, b.batch, items));
+        return true;
+      }
       if (sub === 'freeze') q.freeze(queue, steps);
       else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1)
         q.progress(queue, steps[0]!, {
@@ -309,13 +332,16 @@ export async function tryRunCliCommand(
         });
       else if (sub === 'sweep' && steps.length === 1 && ['done', 'skip', 'open'].includes(steps[0]!) && pr === null)
         q.sweep(queue, steps[0] === 'skip' ? 'skipped' : (steps[0] as 'done' | 'open'), note);
-      else if (sub === 'report' && !steps.length && file !== null && pr === null && note === null)
+      else if (sub === 'report' && !steps.length && file !== null && pr === null && note === null) {
         q.report(queue, readFileSync(file === '-' ? 0 : file, 'utf8'));
+        said = await next().catch((e: Error) => e.message);
+      } else if (sub === 'next' && !steps.length && pr === null && note === null && file === null) said = await next();
       else if (sub !== undefined || pr !== null || note !== null || file !== null || template) throw new Error(usage);
       const b = q.current(queue);
       const closing = q.closing(queue);
       // F-185-T11: before an agent takes its next step, the open PRs of that step's repository.
       const wait = batchPrWait(b, countOpenPrs, readConfig(home).queueOpenPrLimit);
+      if (said && !json) console.log(`Next batch: ${said}`);
       console.log(
         json ? JSON.stringify(b && { ...b, prWait: wait, closing }, null, 2) : queueBatchText(b, queue, wait, closing),
       );

@@ -83,6 +83,7 @@ import {
   readLiveIndexSearch,
   readModules,
   readAgenda,
+  readQueueNext,
   readQueuePreview,
   type AgendaView,
   type QueuePreviewView,
@@ -152,7 +153,7 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
-import { QueueStore, type QueueBatch } from './queue-store.ts';
+import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1611,11 +1612,16 @@ export class Runtime implements StoreApi {
     this.queueStore ??= new QueueStore(this.healthDb!);
     return this.queueStore.queuesRan();
   }
-  /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river. */
-  queueBatches(): QueueBatch[] {
+  /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
+  queueBatches(): ServedQueueBatch[] {
+    this.orderDrafts();
+    return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
+  }
+  /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
+  queueNext(queue: number): Promise<QueueNext> {
     this.orderDrafts();
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
-    return [...q.batches().keys()].map((n) => q.current(n)!);
+    return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue);
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */

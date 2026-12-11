@@ -213,7 +213,11 @@ it('F-185-T01 across the join: nerv queue freezes, shows and takes progress; the
       closing: { sweep: string; report: string };
     };
     assert.deepEqual([closed.closing.sweep, closed.closing.report], ['done', REPORT]);
-    assert.match((await cli('queue', '2', 'sweep')).stderr, /Usage: queue N/);
+    // F-185-T13 (a deliberate change): a bare sweep prints the proposal; with no gh evidence, the done step stays.
+    assert.match(
+      (await cli('queue', '2', 'sweep')).stdout,
+      /keep implemented alpha:F-001-T01 · #12 · evidence unreadable/,
+    );
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

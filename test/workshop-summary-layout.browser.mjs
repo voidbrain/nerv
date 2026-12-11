@@ -191,6 +191,30 @@ for (const [language, words] of /** @type {const} */ ([
           const hours = await evaluate(box('sm-hours'));
           assert.ok(queues.top >= 0 && hours.top >= 0, `labels on top: ${JSON.stringify([queues, hours])}`);
           assert.equal(queues.height, hours.height, 'one height');
+          // B-319: both labels' tops and both fields' tops line up at every width (the longer label wrapped to two
+          // lines and the row aligned the fields' bottoms, so the shorter label sat a line lower); when narrow the basis
+          // sentence goes below the fields.
+          const tops = `(() => { const at = (id, sel) => (sel ? document.querySelector('[data-testid="' + id + '"]').closest('bx-form-field').querySelector(sel) : document.querySelector('[data-testid="' + id + '"]')).getBoundingClientRect(); return { labels: [at('sm-queues', '.text').top, at('sm-hours', '.text').top], fields: [at('sm-queues', 'select').top, at('sm-hours', 'input').top], fieldBottom: at('sm-hours', 'input').bottom, basis: at('sm-basis').top }; })()`;
+          for (const width of [320, 1024, 1600]) {
+            await page('Emulation.setDeviceMetricsOverride', {
+              width,
+              height: 900,
+              deviceScaleFactor: 1,
+              mobile: false,
+            });
+            await evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+            const at = await evaluate(tops);
+            assert.ok(Math.abs(at.labels[0] - at.labels[1]) <= 1, `labels' tops at ${width} px: ${JSON.stringify(at)}`);
+            assert.ok(Math.abs(at.fields[0] - at.fields[1]) <= 1, `fields' tops at ${width} px: ${JSON.stringify(at)}`);
+            if (width === 320)
+              assert.ok(at.basis >= at.fieldBottom, `the basis below the fields: ${JSON.stringify(at)}`);
+          }
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
 
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
