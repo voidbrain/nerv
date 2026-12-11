@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-210-T01",
+  "parent": "F-210",
+  "title": "Workshop toolbar: page switches in their own group, filters and actions apart",
+  "goal": "Workshop toolbar: page switches in their own group, filters and actions apart",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 (~18:40), with point 1 (\"can you pleas stop concatenate and give a proprer organizazion?\"): \"also group pages (graph, kanba, calendar..) apart from other, create multiple panels if the case\"",
+    "Found on 2026-12-11: web/src/work-graph.ts draws one wg-bar whose Layout group (the views) sits beside Views (Collapse, Expand, Show done, Hide to verify), Categories (Hide toggles), Highlight and Lines, all on one wrapping line",
+    "The page switches form their own group, first and apart (a row or panel of their own); filters and actions form another, with token gaps; when they do not fit they become several rows or panels, never one wrapped line; each view keeps only the controls that act on it (F-164-T52 rule)",
+    "Browser test committed failing first at 1440 px and 390 px; axe; Italian and English. Relates: F-181-T18 (the river toolbar) and F-170-T18 / B-327 (the Timeline bar) organise their own rows inside this"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-toolbar.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

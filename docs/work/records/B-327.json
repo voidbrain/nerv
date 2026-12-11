@@ -2,7 +2,7 @@
   "version": 1,
   "id": "B-327",
   "kind": "bug",
-  "title": "Timeline: three nested vertical scrollbars, the Forecast title twice, and a settings row with wide gaps",
+  "title": "Timeline: three nested vertical scrollbars, the Forecast title twice, a settings row with wide gaps, and table controls above and below the table",
   "priority": "P2",
   "opened": "2026-12-11",
   "reviewed": "2026-12-11"
