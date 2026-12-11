@@ -50,7 +50,7 @@ describe('F-185-T13 sweepProposal', () => {
     assert.match(i!.reason, /merged as abcdef123/);
   });
 
-  const kept: [string, StepEvidence, RegExp, number | null?][] = [
+  const kept: [string, StepEvidence, RegExp, (number | null)?][] = [
     ['a later attempt', { task, pr: merged, runs: [run({ attempt: 2 })] }, /rerun, possible flake/],
     ['a failed run', { task, pr: merged, runs: [run({ conclusion: 'failure' })] }, /CI on main failed \(CI\)/],
     [

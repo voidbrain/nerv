@@ -1,4 +1,5 @@
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
+import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
 import { countOpenPrs } from './open-prs.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import {
@@ -270,7 +271,7 @@ export async function tryRunCliCommand(
     const usage =
       'Usage: queue N [--json] | queue N freeze STEP… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
       ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template' +
-      ' | queue N next';
+      ' | queue N sweep [--json] | queue N next';
     const json = args.includes('--json');
     const rest = args.filter((a) => a !== '--json');
     const flag = (name: string) => {
@@ -310,6 +311,14 @@ export async function tryRunCliCommand(
     try {
       const q = store.queues();
       let said: string | null = null;
+      // F-185-T13: the sweep's proposal from evidence (gh); the agent turns it into the records-only PR.
+      if (sub === 'sweep' && !steps.length && pr === null && note === null && file === null) {
+        const b = q.current(queue);
+        if (!b) throw new Error(`queue ${queue} has no batch.`);
+        const items = sweepProposal(b, readSweepEvidence(b));
+        console.log(json ? JSON.stringify(items, null, 2) : sweepProposalText(queue, b.batch, items));
+        return true;
+      }
       if (sub === 'freeze') q.freeze(queue, steps);
       else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1)
         q.progress(queue, steps[0]!, {
