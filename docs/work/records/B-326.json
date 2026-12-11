@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-326",
+  "kind": "bug",
+  "title": "River plan column: the calendar day cells cut a session to \"O.\", Planned rows are cut, and space is wasted",
+  "priority": "P2",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}

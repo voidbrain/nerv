@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Found 2026-12-11 (Queue A batch 31, F-181-T10 and F-181-T13): web/src/group-panel.ts passes only a real project icon as a row's mark (🧱 Bricks:B-033: a word mark runs into the ID, axe Label in Name) and shrinks a long meta with an ellipsis through ::ng-deep (🧱 Bricks:B-034: a long meta hid the title on a phone)",
-    "After the Bricks release with both fixes: bump @voidbrain/bricks, remove the ::ng-deep meta rule and its comment, keep the river browser test's axe passes on the desktop and the phone (the running step's row open)"
+    "After the Bricks release with both fixes: bump @voidbrain/bricks, remove the ::ng-deep meta rule and its comment, keep the river browser test's axe passes on the desktop and the phone (the running step's row open)",
+    "2026-12-11, owner (\"items can say more, be bigger\", group panel screenshot): the workaround's meta ellipsis cuts the hours to \"0....\" in the 320 px plan column; the rows' content and the Back control are B-325"
   ],
   "dependsOn": [
     "bricks:B-033-T01",

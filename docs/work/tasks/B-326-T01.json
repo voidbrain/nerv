@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-326-T01",
+  "parent": "B-326",
+  "title": "Plan column calendar: readable day cells and Planned rows, no wasted space",
+  "goal": "Plan column calendar: readable day cells and Planned rows, no wasted space",
+  "status": "planned",
+  "acceptance": [
+    "Owner screenshot 2026-12-11 (~18:40): \"calendar too, i know will be fixed but 3 scrollbars? a lot of space wasted.\"",
+    "Found in the code on 2026-12-11: the plan column (F-181-T13, web/src/plan-column.ts) draws bx-calendar in its planner look (🧱 Bricks:F-033-T10); in a 320 px column a week of square cells is about 40 px wide, and a compact chip prints its start and label (\"Owner session\"), cut to \"O.\" (🧱 Bricks:B-039). The Planned list rows end \"Owner session · 11 Dec 19:00 · 30 min · pl...\"",
+    "A browser test committed failing first at 1440 px: a day cell names its session and night by icon and time, never a cut word; a Planned row shows the session, day, time, length and state in full (two lines if needed); no empty band in the column; adopts the Bricks release with Bricks:B-039; axe; Italian and English"
+  ],
+  "dependsOn": [
+    "bricks:B-039-T01"
+  ],
+  "resources": [
+    "web/src/plan-column.ts",
+    "test/workshop-river.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

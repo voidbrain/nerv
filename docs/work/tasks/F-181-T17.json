@@ -9,7 +9,8 @@
     "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: a Run block on top of the right column, one row per run (\"Run 2 agents until tomorrow 07:00\", \"Start 1 agent at tomorrow 01:00\"), each row expandable to the agents it runs (queue, tool, batch, step now) with links to ask Misato and to the code page once it exists (owner 2026-12-11); it replaces the river's what-if queue switch; it is one setting with the Timeline's \"Queues in parallel\": changing one changes the other (owner 2026-12-11, \"shared yes\"); the forecast and the river follow at once",
     "+ Queue (F-185-T10) adds a run: Start now (default, the new queue beside the others at the now line), at a time (tomorrow 01:00) or after a step; a queue that starts later shows its head dashed with \"starts tomorrow 01:00\" and its first batch at that time (assumed, docs/design/river-v2.md); until F-185-T04 drives the running queues the block says in words that it is a plan",
     "Adopts the Bricks release with bricks:F-033-T11; Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); unit and browser tests committed failing first",
-    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
+    "2026-12-11, owner (river screenshot, ~18:40): \"can you pleas stop concatenate and give a proprer organizazion?\": Queues in parallel leaves the river toolbar for the Run block, and the \"Planned: N queues (set here, not read from running agents)\" sentence stops being its own line: the Run block says \"Planned\" in one word with the explanation behind an info button or tooltip"
   ],
   "dependsOn": [
     "F-181-T09",

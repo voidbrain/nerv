@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-207-T01",
+  "parent": "F-207",
+  "title": "Paste text inside each owner step as code blocks with a copy button; the separate section goes",
+  "goal": "Paste text inside each owner step as code blocks with a copy button; the separate section goes",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 (~18:40), screenshot of \"To paste in each session\": \"To paste in each session shouldnt be inside their items? maybe an expandable section or the details dialog?\" and \"they have id, no icon, no formatting. a \"code\" section for each copy past, button to copy\"",
+    "Found on 2026-12-11: the section is the Timeline calendar list of F-170-T10 (web/src/timeline-view.ts, tl-cal-paste); the Today card of F-171-T02 (web/src/agenda-card.ts) prints the same \"To paste:\" lines",
+    "Each owner step keeps its paste text inside its own item: an expandable \"To paste\" section on its row (Your turn, the calendar session, the Today card) and the same blocks in the step details; one code block per command or chat text with a copy button (🧱 Bricks:F-047, Bricks first), the project icon and name before the ID (as elsewhere), the title formatted as on the cards; the separate \"To paste in each session\" section goes with its helpers and tests (no dead code)",
+    "Browser test committed failing first (the copy button puts exactly the block text on the clipboard); axe; Italian and English; the 320 px phone keeps each block inside the screen (it scrolls sideways inside the block, not the page)",
+    "Searched 2026-12-11: no open step covers it (F-170-T10 built the list; F-164-T52 the Your turn tab; F-178 has no copy block step)"
+  ],
+  "dependsOn": [
+    "bricks:F-047-T01"
+  ],
+  "resources": [
+    "web/src/timeline-view.ts",
+    "web/src/agenda-card.ts",
+    "web/src/work-graph.ts",
+    "test/workshop-calendar-paste.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
