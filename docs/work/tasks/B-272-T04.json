@@ -37,6 +37,6 @@
     }
   ],
   "areas": [
-    "local-core"
+    "ci-and-tests"
   ]
 }
