@@ -266,8 +266,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
       } @else {
-      <div class="wg-bar" data-testid="wg-bar">
-        <span class="wg-group" role="group" [attr.aria-label]="t().wgLayout">
+      <div class="wg-bar bx-stack bx-gap-2" data-testid="wg-bar">
+        <div class="wg-pages bx-cluster bx-gap-1" data-testid="wg-pages" role="group" [attr.aria-label]="t().wgLayout">
           @for (v of viewPicks; track v.id) {
             <bx-icon-button
               #pick
@@ -280,7 +280,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
               (pressed)="pickView(v.id); pick.on.set(viewOn(v.id))"
             />
           }
-        </span>
+        </div>
+        <div class="wg-tools bx-cluster bx-gap-3" data-testid="wg-tools">
         <span class="wg-group" role="group" [attr.aria-label]="t().wgViews">
           <bx-icon-button size="sm" data-testid="wg-collapse-all" icon="collapse-all" [label]="t().wgCollapseAll" (pressed)="collapseAll()" />
           <bx-icon-button size="sm" data-testid="wg-expand-all" icon="expand-all" [label]="t().wgExpandAll" (pressed)="setViews({ expanded: true })" />
@@ -446,6 +447,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
             {{ t().wgZoomFit }}
           </button>
         }
+        </div>
       </div>
       }
 
@@ -1539,12 +1541,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
         min-height: 0;
       }
     }
-    /* One line of Bricks icon buttons on the workspace tokens, the counters, then the zoom at the end. */
+    /* Two rows of Bricks icon buttons on the workspace tokens: the page switches first, on a row of their own; then the
+       filters and actions, the counters and the zoom at the end. A group moves to the next row whole, never split. */
     .wg-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px 12px;
       font-size: 12px;
       --bx-text: var(--text);
       --bx-border: var(--border);
@@ -1590,6 +1589,9 @@ function readLines(): { dependency: boolean; flow: boolean } {
       flex-wrap: wrap;
       align-items: center;
       gap: 4px;
+    }
+    .wg-tools .wg-group {
+      flex-wrap: nowrap;
     }
     .wg-bar-label,
     .wg-empty {

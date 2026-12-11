@@ -48,7 +48,11 @@ const LAYOUT = `JSON.stringify((() => {
   return {
     pageRows: new Set(pages.map(top)).size,
     pagesFirst: Math.max(...pages.map((b) => b.getBoundingClientRect().bottom)) <= Math.min(...tools.map((b) => b.getBoundingClientRect().top)),
-    toolRows: new Set(tools.map(top)).size,
+    toolsWrapped: (() => {
+      const row = document.querySelector('[data-testid="wg-tools"]');
+      const tallest = Math.max(...[...row.children].map((c) => c.getBoundingClientRect().height));
+      return row.getBoundingClientRect().height > 1.5 * tallest;
+    })(),
     splitGroups: groups.filter((n) => n > 1).length,
     wider: document.documentElement.scrollWidth > innerWidth + 1,
   };
@@ -138,7 +142,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The page switches on a row of their own, the tools on one row below; the counters before the zoom.
           assert.deepEqual(
             JSON.parse(await evaluate(LAYOUT)),
-            { pageRows: 1, pagesFirst: true, toolRows: 1, splitGroups: 0, wider: false },
+            { pageRows: 1, pagesFirst: true, toolsWrapped: false, splitGroups: 0, wider: false },
             'pages first, tools apart (1440 px)',
           );
           const before = JSON.parse(await evaluate(boxes));
@@ -190,12 +194,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             mobile: true,
           });
           await until(`innerWidth === 390`, 10000);
-          const phone = JSON.parse(await evaluate(LAYOUT));
-          assert.ok(phone.toolRows > 1, 'the tools take several rows at 390 px');
           assert.deepEqual(
-            { ...phone, toolRows: undefined },
-            { pageRows: 1, pagesFirst: true, toolRows: undefined, splitGroups: 0, wider: false },
-            'pages first, tools apart, no group split (390 px)',
+            JSON.parse(await evaluate(LAYOUT)),
+            { pageRows: 1, pagesFirst: true, toolsWrapped: true, splitGroups: 0, wider: false },
+            'pages first, the tools in several rows of whole groups (390 px)',
           );
           assert.deepEqual(
             await evaluate(axeRun('nerv-live-index-card')),
