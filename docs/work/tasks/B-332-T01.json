@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-332-T01",
+  "parent": "B-332",
+  "title": "The recap tooltip pattern accepts Saturday and Sunday in Italian",
+  "goal": "The recap tooltip pattern accepts Saturday and Sunday in Italian",
+  "status": "planned",
+  "acceptance": [
+    "The Italian pattern accepts every weekday (sabato, domenica); the English one already does"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
