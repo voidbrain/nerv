@@ -4,13 +4,14 @@
   "parent": "B-325",
   "title": "Plan column group panel: a real Back control, no sideways scroll, rows show the title and hours in full",
   "goal": "Plan column group panel: a real Back control, no sideways scroll, rows show the title and hours in full",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner screenshots 2026-12-11 (~18:40), an owner session opened from the river plan column: \"back? anyway not clickable.\" and \"items can say more, be bigger\"",
     "Found in the code on 2026-12-11: plan-column.ts passes t().rpBack (\"Back\") as the close label of the F-181-T10 group panel; Bricks bx-group-panel draws it as the X icon button, and bx-icon-button shows its label as a tooltip under the button on hover and focus. The owner sees an X and, under it, a \"Back\" box that looks like a button but is a tooltip (not clickable). The tooltip is nowrap and anchored at the button start, so at the column right edge it runs past the 320 px column: the likely cause of the sideways scrollbar (🧱 Bricks:B-038, the tooltip placement)",
     "Rows: the title is cut (\"Owner confirms th...\") and the hours too (\"0....\") by NERV workaround for 🧱 Bricks:B-034 (F-181-T22: the row meta shrinks with an ellipsis through ::ng-deep) in a 320 px column; the owner wants rows that say more: the whole title, and the hours and state in full (two lines if needed; the \"no text breaks\" rule is about one text, not two lines of a row)",
     "A browser test committed failing first at 1440 px and 390 px: Back is one visible, named, clickable control (a text button with an arrow beside the X, or the X closes and returns to the plan), no tooltip that reads as a button, no sideways scroll in the plan column, each row shows its whole title and hours; axe; Italian and English",
-    "Relates: F-181-T22 (drops the workaround after the Bricks fix), 🧱 Bricks:B-033 and B-034 (row card), 🧱 Bricks:B-038 (tooltip at the right edge)"
+    "Relates: F-181-T22 (drops the workaround after the Bricks fix), 🧱 Bricks:B-033 and B-034 (row card), 🧱 Bricks:B-038 (tooltip at the right edge)",
+    "2026-12-11 (Queue A batch 33): browser test test/plan-column-panel.browser.mjs committed failing first (en, it; 1440 px and 390 px): one visible \"← Back\" / \"← Indietro\" text button in the panel returns to the plan, the X is named Close, no tooltip reads Back, no sideways scroll in the column or the page, no row title or meta cut (wider than its box or past the column edge), the whole long title and its hours in the row, axe. Fixed: group-panel.ts takes backLabel (replacing closeLabel) and passes it as a bx-group-panel action; the X is always Close. The F-181-T22 workaround now wraps instead of cutting: the ID and title on the first line, the meta on its own line, in every group panel (river, Timeline, plan). workshop-river.browser.mjs's Back expectation changed on purpose (Back is the text button, not the X's name). Waits on 🧱 Bricks:B-038: the X's own tooltip (now Close) is still anchored at the button start and can run past the column edge on hover or focus; the test checks the scroll with the X not focused"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,6 +41,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1520,
+      "note": "Queue A batch 33"
     }
   ],
   "areas": [
