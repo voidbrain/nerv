@@ -324,6 +324,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
           await until(`/Q1·2/.test(${panelText})`, 5000);
+          // The end of a pan (a press moved more than 5 px) and a click while the task panel holds the page leave the
+          // panel open.
+          const empty = `${river}.querySelector('bx-river')`;
+          const pointer = (type, x) =>
+            evaluate(
+              `${empty}.dispatchEvent(new PointerEvent('${type}', { bubbles: true, clientX: ${x}, clientY: 10 }))`,
+            );
+          const clickAt = (x) =>
+            evaluate(`${empty}.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: ${x}, clientY: 10 }))`);
+          const stillOpen = async () => {
+            await new Promise((r) => setTimeout(r, 300));
+            return evaluate(`/Q1·2/.test(${panelText})`);
+          };
+          await pointer('pointerdown', 10);
+          await clickAt(40);
+          assert.equal(await stillOpen(), true, 'a pan of the river leaves the panel open');
+          await evaluate(`document.documentElement.classList.add('wg-sheet-open')`);
+          await evaluate(`${empty}.click()`);
+          assert.equal(await stillOpen(), true, 'the task panel holds the page: the panel stays');
+          await evaluate(`document.documentElement.classList.remove('wg-sheet-open')`);
 
           // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting.
           const queues = (n) =>
