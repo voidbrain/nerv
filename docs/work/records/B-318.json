@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-318",
+  "kind": "bug",
+  "title": "Workshop chat popover draws light on the dark theme, with blank fields and no words",
+  "priority": "P2",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}
