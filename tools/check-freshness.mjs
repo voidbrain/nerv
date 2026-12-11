@@ -18,6 +18,7 @@ const git = (...args) => {
   }
 };
 const notes = [],
+  errors = [],
   infos = [];
 const warn = (text) => notes.push(text);
 let stamp = {};
@@ -61,7 +62,8 @@ const backlog = new URL('../docs/BACKLOG.md', import.meta.url);
 const live = stamp.workItems?.enabled && stamp.workItems.views === 'live';
 // F-096-T04: with workItems.views "built" the header is read from a fresh build, never from an earlier one on disk.
 // Session start never stops on it: a source or git-ignore problem is reported and the other findings still follow.
-if (stamp.workItems?.enabled && stamp.workItems.views === 'built')
+if (stamp.workItems?.enabled && (stamp.workItems.views ?? 'built') === 'built')
+  // F-140-T01: unset means built
   try {
     (await import('./work-items.mjs')).buildView(fileURLToPath(new URL('..', import.meta.url)));
   } catch (e) {
@@ -470,10 +472,14 @@ if (existsSync(auditHelper)) {
     last = status.lastFull?.reviewed.slice(0, 10);
     days = last ? Math.floor((Date.now() - Date.parse(last)) / 86400000) : Infinity;
     if (status.due.length) {
-      warn(
-        `Audit areas due (${status.days}-day interval): ${status.due.join(', ')}. Last complete full report: ${status.lastFull?.report ?? 'unknown'}; scoped/blocked reviews refresh no unrelated area.`,
-      );
-      if (stamp.audit?.enforce) process.exitCode = 1;
+      const due = `Audit areas due (${status.days}-day interval): ${status.due.join(', ')}. Last complete full report: ${status.lastFull?.report ?? 'unknown'}; scoped/blocked reviews refresh no unrelated area.`;
+      if (stamp.audit?.enforce) {
+        // B-146: an enforced due audit fails the check, so it names itself as the error.
+        const text = `${due} audit.enforce is on, so this check fails until a full audit covers them: write docs/audits/<date>.md with npm run new -- audit (docs/agents/audit.md), then npm run check:audits.`;
+        console.error(github ? `::error title=Audit due::${text}` : `✗ ${text}`);
+        errors.push(text);
+        process.exitCode = 1;
+      } else warn(due);
     }
   } catch (e) {
     warn(`Audit evidence invalid: ${e.message}`);
@@ -600,15 +606,18 @@ if (stamp.reviews !== undefined) {
 }
 
 for (const i of infos) console.log(i);
-if (!notes.length && !infos.length)
+if (!notes.length && !infos.length && !errors.length)
   console.log(
     live
       ? `Fresh: every PR merged lately names its step; last audit ${last} (${days} day(s) ago).`
       : `Fresh: backlog reconciled against current ${branch}; last audit ${last} (${days} day(s) ago).`,
   );
 for (const n of notes) console.log(github ? `::warning title=Backlog freshness::${n}` : `! ${n}`);
-if (notes.length && !verbose)
-  console.log(`Freshness: ${notes.length} finding(s) above; act on each (--verbose also prints the maintenance JSON).`);
+// B-146: the enforced audit error counts as a finding, so the summary never says Fresh beside it.
+if ((notes.length || errors.length) && !verbose)
+  console.log(
+    `Freshness: ${notes.length + errors.length} finding(s) above; act on each (--verbose also prints the maintenance JSON).`,
+  );
 
 // 5. the harness template this project was applied from (tools/check-harness.mjs; skipped without a local template)
 const harness = fileURLToPath(new URL('./check-harness.mjs', import.meta.url));
