@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- River v2 mock (F-181-T12): a static picture of the change to today's river, not code to reuse; illustrative IDs and times. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>River v2 mock</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#14171b; --panel2:#1b1f24; --line:#2c3138; --text:#eef0f2; --muted:#a3a9b0; --accent:#ff6a1a; --ok:#3fb27f; --warn:#f2a51a; --danger:#ef6461; --owner:#c59bff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.35 system-ui, -apple-system, sans-serif; }
+  .frame { margin:16px; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:14px 16px; }
+  .top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .top h1 { font-size:13px; letter-spacing:.12em; margin:0 auto 0 0; }
+  .ctl { border:1px solid var(--line); background:var(--panel2); border-radius:6px; padding:5px 9px; color:var(--text); }
+  .ctl b { color:var(--accent); font-weight:600; }
+  .muted { color:var(--muted); }
+  .grid { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:16px; }
+  .river { position:relative; border:1px solid var(--line); border-radius:6px; padding:10px 12px; background:var(--bg); }
+  .zone { color:var(--muted); font-weight:600; font-size:12px; margin:10px 0 6px; display:flex; justify-content:space-between; }
+  .past { border:1px solid var(--line); border-radius:6px; padding:6px 10px; color:var(--muted); }
+  .dayline { border-top:1px dashed var(--line); margin:8px 0 4px; padding-top:3px; font-size:11px; color:var(--muted); }
+  .landing { border:1px solid var(--line); border-radius:6px; padding:8px 10px; background:var(--panel); }
+  .cells { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .cell { border:1px solid var(--line); border-radius:5px; padding:4px 7px; font-size:12px; background:var(--panel2); }
+  .cell.ok { border-color:var(--ok); } .cell.run { border-color:var(--accent); } .cell.wait { border-style:dashed; }
+  .now { display:flex; align-items:center; gap:8px; color:var(--accent); font-weight:700; margin:10px 0 4px; }
+  .now::after { content:""; flex:1; height:2px; background:var(--accent); }
+  .queues { display:grid; grid-template-columns:1fr 1fr; gap:14px; position:relative; }
+  .qhead { font-weight:700; display:flex; justify-content:space-between; border-bottom:1px solid var(--line); padding-bottom:4px; margin-bottom:6px; }
+  .batch { border:1px solid var(--line); border-radius:6px; padding:7px 9px; background:var(--panel); margin-bottom:8px; position:relative; }
+  .batch.running { border-color:var(--accent); }
+  .batch.later { border-style:dashed; background:transparent; }
+  .bhead { display:flex; gap:6px; align-items:baseline; flex-wrap:wrap; }
+  .tag { font-size:11px; font-weight:700; border-radius:3px; padding:1px 5px; background:var(--accent); color:#111; }
+  .tag.w { background:var(--warn); }
+  .icons { display:flex; gap:3px; margin:6px 0 3px; font-size:13px; }
+  .ic { width:20px; height:20px; border:1px solid var(--line); border-radius:4px; display:grid; place-items:center; font-size:11px; position:relative; }
+  .ic.done { background:#1f3a2e; border-color:var(--ok); }
+  .ic.runs { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .ic.own { border-color:var(--owner); }
+  .ic .you { position:absolute; right:-4px; top:-6px; font-size:8px; background:var(--owner); color:#111; border-radius:3px; padding:0 2px; }
+  .up { position:absolute; right:8px; top:-14px; color:var(--muted); font-size:11px; }
+  .pool { border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin-top:6px; background:var(--panel); }
+  .grp { display:grid; grid-template-columns:120px 1fr; gap:8px; padding:5px 0; border-top:1px solid var(--line); align-items:start; }
+  .grp:first-of-type { border-top:0; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chip { border:1px solid var(--line); border-radius:4px; padding:2px 6px; font-size:12px; background:var(--panel2); display:flex; gap:5px; align-items:center; }
+  .sq { width:9px; height:9px; border-radius:2px; display:inline-block; }
+  .core { background:#5aa9e6; } .web { background:#e6a15a; } .docs { background:#9bd08a; }
+  .fold { color:var(--muted); padding:4px 0 0; }
+  svg.links { position:absolute; left:0; top:0; pointer-events:none; overflow:visible; }
+  .side { border:1px solid var(--line); border-radius:6px; padding:10px; background:var(--panel); align-self:start; }
+  .tabs { display:flex; gap:6px; margin-bottom:8px; }
+  .tab { border:1px solid var(--line); border-radius:5px; padding:4px 12px; }
+  .tab.on { background:var(--accent); color:#111; font-weight:700; border-color:var(--accent); }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; font-size:11px; margin-bottom:10px; }
+  .cal div { border:1px solid var(--line); border-radius:4px; min-height:54px; padding:3px; color:var(--muted); }
+  .slot { display:block; margin-top:4px; border-radius:3px; padding:1px 3px; color:var(--text); font-size:10px; border:1px solid var(--line); }
+  .slot.kept { border-color:var(--ok); } .slot.planned { border-style:dashed; } .slot.unplanned { border-style:dotted; }
+  .card { border:1px solid var(--line); border-radius:6px; padding:7px 9px; margin-bottom:7px; background:var(--panel2); }
+  .card.planned { border-style:dashed; }
+  .pick { margin-top:5px; color:var(--accent); }
+  .legend { font-size:11px; color:var(--muted); margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="top">
+    <h1>WORK ACROSS PROJECTS · STEPS ▸ RIVER</h1>
+    <span class="ctl">Run <b>2 agents</b> ▾ for <b>until tonight 07:00</b> ▾</span>
+    <span class="ctl muted">Find a step…</span>
+    <span class="ctl">− Day +</span>
+    <span class="ctl">+ Queue</span>
+  </div>
+  <p class="muted" style="margin:0 0 10px">Planned: 2 agents until 07:00 (set here; the running queues drive it once F-185-T04 lands)</p>
+  <div class="grid">
+    <div class="river">
+      <div class="zone"><span>▲ Past: scroll up for earlier trains</span><span>by train</span></div>
+      <div class="dayline">Wed 10 Dec</div>
+      <div class="past">Train #1446 · landed 00:52 · 3 PRs · checks passed</div>
+      <div class="zone"><span>Landing</span><span>train #1478 · 1 of 3 merged</span></div>
+      <div class="landing">
+        <strong>Train #1478</strong> <span class="muted">· started 01:10 · about 01:40</span>
+        <div class="cells">
+          <span class="cell ok">✓ NERV#1473 Queue B batch 6 · passed</span>
+          <span class="cell run">◌ NERV#1476 Records · checks 4 of 6 running</span>
+          <span class="cell wait">⏳ NERV#1477 Queue A batch 13 · waiting</span>
+        </div>
+      </div>
+      <div class="now">now 01:30</div>
+      <div class="queues">
+        <div>
+          <div class="qhead"><span>Queue A</span><span class="muted">claude · ⋯</span></div>
+          <div class="batch running" id="a14">
+            <span class="up">↑ lands with the next train</span>
+            <div class="bhead"><strong>A·14</strong><span class="tag">running</span><span class="muted">from 11 Dec 01:30 · 3/10 done · 9 h left</span></div>
+            <div class="icons">
+              <span class="ic done">✓</span><span class="ic done">✓</span><span class="ic done">✓</span><span class="ic runs">●</span><span class="ic">○</span><span class="ic own">🧑</span><span class="ic">○<span class="you">you</span></span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span>
+            </div>
+            <div class="muted" style="font-size:11px">F-181-T13 runs now · next F-170-T16 from 03:10</div>
+          </div>
+          <div class="batch later">
+            <div class="bhead"><strong>A·15</strong><span class="tag w">waiting</span><span class="muted">from 12 Dec 09:00 · 10 steps · 18 h</span></div>
+            <div class="icons"><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span></div>
+          </div>
+          <div class="batch later">
+            <div class="bhead"><strong>A·16</strong><span class="tag w">waiting</span><span class="muted">from 13 Dec 14:00 · 10 steps · 17 h</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="qhead"><span>Queue B</span><span class="muted">antigravity · ⋯</span></div>
+          <div class="batch running">
+            <span class="up">↑ lands with the next train</span>
+            <div class="bhead"><strong>B·7</strong><span class="tag">running</span><span class="muted">from 11 Dec 00:40 · 6/10 done · 5 h left</span></div>
+            <div class="icons">
+              <span class="ic done">✓</span><span class="ic done">✓</span><span class="ic done">✓</span><span class="ic done">✓</span><span class="ic done">✓</span><span class="ic done">✓</span><span class="ic runs">●</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span>
+            </div>
+            <div class="muted" style="font-size:11px">F-185-T06 runs now</div>
+          </div>
+          <div class="batch later" id="b8">
+            <div class="bhead"><strong>B·8</strong><span class="tag w">waiting</span><span class="muted">from 11 Dec 07:00 · waits on A·14 · 16 h</span></div>
+            <div class="icons"><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span><span class="ic">○</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="zone"><span>↑ A and B pick from the top · Not in a batch yet</span><span>less precise further down</span></div>
+      <div class="pool">
+        <div class="grp"><strong>~22:00 today</strong><div class="chips"><span class="chip"><i class="sq core"></i>F-170-T10 · 2 h</span><span class="chip"><i class="sq web"></i>F-166-T33 · 1.5 h</span><span class="chip"><i class="sq core"></i>B-297-T01 · 0.75 h</span></div></div>
+        <div class="grp"><strong>tomorrow ~01:00</strong><div class="chips"><span class="chip"><i class="sq web"></i>F-170-T15 · 2.75 h</span><span class="chip"><i class="sq docs"></i>F-185-T02 · 1 h</span><span class="chip">🧑 F-171-T03 · your check</span></div></div>
+        <div class="grp"><strong>12 Dec</strong><div class="chips"><span class="chip"><i class="sq core"></i>F-164-T57</span><span class="chip"><i class="sq web"></i>F-185-T06</span><span class="chip"><i class="sq core"></i>B-293-T01</span><span class="chip muted">+ 6 more</span></div></div>
+        <div class="grp"><strong>next week</strong><div class="chips"><span class="chip muted">21 steps · about 40 h</span></div></div>
+        <div class="grp"><strong>later</strong><div class="chips"><span class="chip muted">64 steps</span></div></div>
+        <div class="fold">▸ Blocked (2): waits for a date or a decision · ▸ Parked (4)</div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="tabs"><span class="tab on">Nights</span><span class="tab">Me</span><span class="muted" style="margin-left:auto">✕</span></div>
+      <div class="cal">
+        <div>Thu 11<span class="slot kept">kept</span></div>
+        <div>Fri 12<span class="slot planned">planned</span></div>
+        <div>Sat 13<span class="slot planned">planned</span></div>
+        <div>Sun 14<span class="slot unplanned">unplanned</span></div>
+        <div>Mon 15<span class="slot planned">planned</span></div>
+        <div>Tue 16</div>
+        <div>Wed 17</div>
+      </div>
+      <div class="card"><strong>Night Thu 11 Dec 23:00–02:00</strong> <span class="muted">· kept · local model</span>
+        <div class="muted">2 of 3 h filled: F-170-T10, F-166-T33</div></div>
+      <div class="card planned"><strong>Night Fri 12 Dec 23:00</strong> <span class="muted">· planned · 3 h free</span>
+        <div class="pick">Pick steps from the river's bottom ↙</div></div>
+      <div class="card planned"><strong>Night Sat 13 Dec 23:00</strong> <span class="muted">· planned · 3 h free</span></div>
+      <div class="legend">Kept, planned and unplanned are written on every slot; the border (solid, dashed, dotted) only repeats it. The Me tab shows your sessions the same way.</div>
+    </aside>
+  </div>
+</div>
+<script>
+  // Draws the dependency line between two batches (illustration only).
+  const q = document.querySelector('.queues'), a = document.getElementById('a14').getBoundingClientRect(), b = document.getElementById('b8').getBoundingClientRect(), o = q.getBoundingClientRect();
+  const x1 = a.right - o.left, y1 = a.bottom - o.top - 20, x2 = b.left - o.left, y2 = b.top - o.top + 18;
+  q.insertAdjacentHTML('beforeend', `<svg class="links" width="${o.width}" height="${o.height}" aria-hidden="true"><path d="M${x1} ${y1} C ${x1 + 14} ${y1}, ${x2 - 14} ${y2}, ${x2} ${y2}" stroke="#a3a9b0" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/><circle cx="${x2}" cy="${y2}" r="3" fill="#a3a9b0"/></svg>`);
+</script>
+</body>
+</html>

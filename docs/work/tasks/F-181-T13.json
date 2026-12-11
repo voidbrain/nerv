@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-181-T13",
+  "parent": "F-181",
+  "title": "River v2: a side panel with Nights and Me; night bands and owner marks leave the river",
+  "goal": "River v2: a side panel with Nights and Me; night bands and owner marks leave the river",
+  "status": "planned",
+  "acceptance": [
+    "Planned by F-181-T12 (docs/design/river-v2.md, build step 1), for the owner to choose: a side column with two tabs, Nights and Me (owner 2026-12-10), each a week calendar (bx-calendar) on top with its slots and the slot cards under it; every slot says kept, planned or unplanned in words; a slot click opens the F-181-T10 group panel, Back returns to the tab",
+    "The river's night bands and owner session marks go (no dead code); on a phone the panel opens full screen from a toolbar button",
+    "Italian and English; axe; browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-181-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": []
+}

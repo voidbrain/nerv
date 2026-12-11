@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-181-T18",
+  "parent": "F-181",
+  "title": "River v2: the past grouped by train with day lines; running batches point up to the Landing zone",
+  "goal": "River v2: the past grouped by train with day lines; running batches point up to the Landing zone",
+  "status": "planned",
+  "acceptance": [
+    "Planned by F-181-T12 (docs/design/river-v2.md, build step 6), for the owner to choose: scrolling up shows the past grouped by train with a date line between days (owner decision 2026-12-10); each running batch shows an arrow up to the Landing zone (F-191-T03) saying it lands with the next train",
+    "Adopts the Bricks release with bricks:F-033-T07; Italian and English; axe; tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T03",
+    "bricks:F-033-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": []
+}
