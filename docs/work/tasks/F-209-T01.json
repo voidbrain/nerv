@@ -35,7 +35,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],

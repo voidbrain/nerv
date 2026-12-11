@@ -47,6 +47,10 @@
     {
       "pr": 1486,
       "note": "river v2 second pass"
+    },
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
     }
   ]
 }

@@ -75,6 +75,10 @@
     {
       "pr": 1480,
       "note": "Queue A batch 15"
+    },
+    {
+      "pr": 1518,
+      "note": "owner UI feedback 2026-12-11"
     }
   ]
 }
