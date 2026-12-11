@@ -1,5 +1,6 @@
 // F-185-T14 the join: a queue's batch closed through the CLI (steps, sweep, report), then the CLI asks the running
-// service for the next batch, planned from work_graph against the other queues' open steps. Invented steps only.
+// service for the next batch, planned from work_graph against the other queues' open steps; F-185-T16: a skipped step
+// goes first into the next batch, with where it came from. Invented steps only.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -117,10 +118,11 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       return r.stdout;
     };
     try {
-      await ok('queue', '1', 'freeze', T(1), T(2));
+      await ok('queue', '1', 'freeze', T(1), T(2), T(8));
       await ok('queue', '2', 'freeze', T(3), T(4));
       await ok('queue', '1', 'done', T(1), '--pr', '11');
       await ok('queue', '1', 'done', T(2), '--pr', '11');
+      await ok('queue', '1', 'skip', T(8), '--note', 'invented reason');
       // Before the closing, next is refused and nothing is frozen.
       const early = await fetch(`http://127.0.0.1:${port}/api/queues/1/next`, {
         method: 'POST',
@@ -140,7 +142,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       assert.equal(shown.batch, 2);
       assert.deepEqual(
         shown.steps.map((s) => s.step),
-        [T(5), T(6), T(7), T(8)],
+        [T(8), T(5), T(6), T(7)],
       );
       // Idempotent: the batch is open, so next freezes nothing more.
       assert.match(await ok('queue', '1', 'next'), /batch 2 is open: nothing to freeze/);
@@ -154,6 +156,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
           batch: number;
           closing: { sweep: string } | null;
           previous: { report: string } | null;
+          carried: { step: string; from: number; reason: string | null }[];
         }[];
       };
       const one = served.batches.find((b) => b.queue === 1)!;
@@ -161,6 +164,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       assert.equal(one.closing?.sweep, 'open');
       assert.match(one.previous?.report ?? '', /Invented PR 11/);
       assert.equal(served.batches.find((b) => b.queue === 2)!.previous, null);
+      assert.deepEqual(one.carried, [{ step: T(8), from: 1, reason: 'invented reason' }]);
     } finally {
       await new Promise<void>((done) => {
         api.close(() => done());
@@ -185,6 +189,30 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
       const r = q.next(1, GRAPH.nodes.slice(0, 2).map((n) => ({ ...n, kind: 'step' })) as never);
       assert.deepEqual([r.frozen, r.batch?.batch, r.note], [false, 1, 'no step can start now: nothing frozen.']);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('carries a skipped step once: skipped twice, it stays out and the note says why', () => {
+    const store = new Store(':memory:');
+    const nodes = GRAPH.nodes.map((n) => ({ ...n, kind: 'step' })) as never;
+    const close = (q: ReturnType<Store['queues']>) => {
+      q.sweep(1, 'skipped', 'invented');
+      q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
+    };
+    try {
+      const q = store.queues();
+      q.freeze(1, [T(6)]);
+      q.progress(1, T(6), { state: 'skipped', note: 'first reason' });
+      close(q);
+      assert.equal(q.next(1, nodes).batch!.steps[0]!.step, T(6));
+      for (const s of q.current(1)!.steps)
+        q.progress(1, s.step, s.step === T(6) ? { state: 'skipped', note: 'second reason' } : { state: 'done' });
+      close(q);
+      const r = q.next(1, nodes);
+      assert.ok(!r.batch!.steps.some((s) => s.step === T(6)), 'not carried a second time');
+      assert.match(r.note, /alpha:F-001-T06 skipped twice: second reason/);
     } finally {
       store.close();
     }
