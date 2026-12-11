@@ -21,7 +21,7 @@ import {
   type Verdict,
 } from './policy.ts';
 import type { Step } from './misato.ts';
-import { type ModelRound, type RoleTimingStats, type SortieTiming } from './timing.ts';
+import { type RoleTimingStats } from './timing.ts';
 import {
   EVENT_SCHEMA_VERSION,
   encodePayload,
@@ -667,9 +667,7 @@ export class Ledger {
   sorties(limit = 20, before?: string, q?: string): SortieSummary[] {
     return this.queries.sorties(limit, before, q);
   }
-  sortie(
-    id: string,
-  ): (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | undefined {
+  sortie(id: string): ReturnType<LedgerQueries['sortie']> {
     return this.queries.sortie(id);
   }
   timingSummary(since: string): RoleTimingStats[] {
