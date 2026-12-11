@@ -19,6 +19,7 @@ import { proposePositionsFromOrigin, showPositionsFromOrigin } from '../src/solu
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { makeFakeCoordinator, writeSolutionHome } from './fixtures/solution-order.ts';
+import { holdRequests } from './fixtures/hold-requests.mjs';
 
 const AXE = axeRun('nerv-live-index-card');
 // On the phone the side column scrolls inside the page, and axe cannot place the sections' muted line that says what each
@@ -108,6 +109,12 @@ test(
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    // B-320: the first draft save is answered late, as under load; a later save must not overtake it.
+    let draftPuts = 0;
+    const firstSave = holdRequests(
+      server,
+      (req) => req.method === 'PUT' && req.url === '/api/live-index/positions/draft' && ++draftPuts === 1,
+    );
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const open = async () => {
@@ -151,6 +158,10 @@ test(
         await evaluate(click('[data-testid="wg-arrange-areas"] li[data-item-id="alpha:core"] .move-down'));
         await until(`(${areas}).join() === 'beta:core,alpha:core,alpha:docs'`, 10000);
         await until(`!!document.querySelector('[data-testid="wg-arrange-draft"]')`, 10000);
+        // The second save reaches the service before the first is answered, or never does while it waits.
+        for (const end = Date.now() + 2000; draftPuts < 2 && Date.now() < end;)
+          await new Promise((done) => setTimeout(done, 50));
+        await firstSave.release();
         // The page shows the draft at once; the save to NERV's SQLite lands a moment later.
         await until(
           `fetch('/api/live-index/positions/draft', { headers: { authorization: 'Bearer ${token}' } }).then((r) => r.json()).then((d) => d.draft?.request.areaOrder.join() === 'beta:core,alpha:core,alpha:docs')`,

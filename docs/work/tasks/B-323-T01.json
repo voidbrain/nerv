@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-323-T01",
+  "parent": "B-323",
+  "title": "freezeBatch leaves out steps awaiting verification",
+  "goal": "freezeBatch leaves out steps awaiting verification",
+  "status": "implemented",
+  "acceptance": [
+    "A unit test committed failing first: QueueStore.next leaves out steps awaitsVerification() marks (implemented or no remaining hours), and still take available ones; the carried-step path is unchanged",
+    "2026-12-11: the filter sits in QueueStore.next, not freezeBatch: freezeBatch also plans the river, which shows merged steps as to verify (B-294); a first fix in freezeBatch broke test/batch-river.test.ts and was reverted"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1515
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
