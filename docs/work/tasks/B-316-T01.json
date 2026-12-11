@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-316-T01",
+  "parent": "B-316",
+  "title": "Kanban column hover card draws above the column",
+  "goal": "Kanban column hover card draws above the column",
+  "status": "planned",
+  "acceptance": [
+    "A browser test committed failing first: the column's hover card is the topmost element at its centre (elementFromPoint) in every column, Italian and English; axe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1491,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
