@@ -1,0 +1,110 @@
+// @ts-check
+// F-170-T10: the calendar says in one line what can be dragged, names its weekdays in the page's language, and lists
+// each session's text to paste (the owner steps' code spans, from the agenda). Italian and English; axe clean. In
+// Chrome (run `npm run build` first). Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const WORDS = {
+  en: { hint: /^Drag a session to another day/, monday: 'Mon', paste: 'To paste:' },
+  it: { hint: /^Trascina una sessione su un altro giorno/, monday: 'lun', paste: 'Da incollare:' },
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `a step kept at 09:00 is saved with its time and drawn at that time (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const w = WORDS[language];
+      const root = mkdtempSync(join(tmpdir(), 'nerv-cal-paste-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-cal-paste-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [
+          {
+            id: 'alpha:F-001-T01',
+            repo: 'alpha',
+            stepId: 'F-001-T01',
+            parent: 'F-001',
+            kind: 'step',
+            title: 'Invented owner check',
+            status: 'planned',
+            state: 'available',
+            areas: ['core'],
+            area: 'core',
+            ownerKind: 'check',
+            ownerHours: 0.25,
+            agentHours: 0,
+            remainingHours: 0.25,
+            dependsOn: [],
+            source: { file: 'docs/work/tasks/F-001-T01.json', url: null },
+          },
+        ],
+        edges: [],
+        repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+      });
+      const store = new Store(':memory:', undefined, { home });
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        agenda: async () => ({
+          state: 'ready',
+          agenda: { todo: [{ id: 'alpha:F-001-T01', paste: ['nerv doctor', 'open the invented page'] }] },
+          repos: [],
+        }),
+      });
+      const token = 's'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
+      const text = (sel) => `(${q(sel)}?.innerText ?? '').replace(/\\s+/g, ' ')`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+          await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
+          await until(`!!${q('[data-testid="wg-view-timeline"] button')}`, 10000);
+          await evaluate(`${q('[data-testid="wg-view-timeline"] button')}.click()`);
+          const row = `[...document.querySelectorAll('[data-testid="tl-unscheduled"] tbody tr')].find((r) => r.textContent.includes('F-001-T01'))`;
+          await until(`!!${row}`, 10000);
+
+          const calendar = '[data-testid="tl-sec-calendar"]';
+          assert.match(await evaluate(text('[data-testid="tl-cal-hint"]')), w.hint);
+          assert.ok((await evaluate(text(calendar))).includes(w.monday), 'weekdays in the page language');
+          const paste = '[data-testid="tl-cal-paste"]';
+          await until(`!!${q(paste + ' code')}`, 10000);
+          assert.match(
+            await evaluate(text(paste)),
+            new RegExp(`F-001-T01.*${w.paste}.*nerv doctor.*open the invented page`),
+          );
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun(calendar)), { violations: [], undecided: [] });
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}

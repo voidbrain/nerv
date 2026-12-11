@@ -77,6 +77,14 @@ test('F-130-T29 join: pilots, who is thinking and the tools read the service', {
         5000,
       );
       await evaluate(`[...${pilots}.querySelectorAll('[role="tab"]')][2].click()`);
+      // B-309: axe right after a tab changes measures the selected tab's settled colours, not a frame of its
+      // background transition (white on #4279d8 or #6d97e1 failed the contrast rule in some runs).
+      await evaluate(AXE_SOURCE);
+      assert.deepEqual(
+        await evaluate(axeRun('nerv-pilots-panel')),
+        { violations: [], undecided: [] },
+        'axe on a tab change',
+      );
       await until(`!!${pilots}.querySelector('[data-pilot="ada"]')`, 5000);
       assert.match(
         await evaluate(`${pilots}.querySelector('[data-pilot="ada"]').innerText`),

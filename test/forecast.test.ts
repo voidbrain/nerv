@@ -190,6 +190,22 @@ test('F-170-T03: a session the owner confirmed keeps its day; the rest are propo
   ]);
 });
 
+test('F-170-T30: a step kept at 09:00 starts at 09:00 on its day, in a session of its own; 19:00 stays the default', () => {
+  const nodes = [
+    node('O1', { placement: 1, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
+    node('O2', { placement: 2, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
+  ];
+  const confirmed = { 'alpha:O1': '2030-01-10', 'alpha:O2': '2030-01-10' };
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8, confirmed, times: { 'alpha:O1': '09:00' } }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:O1']!.start, new Date(2030, 0, 10, 9, 0).getTime());
+  assert.equal(by['alpha:O2']!.start, new Date(2030, 0, 10, 19, 0).getTime());
+  assert.deepEqual(f.sessions, [
+    { day: '2030-01-10', time: '09:00', items: ['alpha:O1'], minutes: 15, confirmed: true },
+    { day: '2030-01-10', items: ['alpha:O2'], minutes: 15, confirmed: true },
+  ]);
+});
+
 test('F-164-T37: the forecast day each open step can start, weekends counted, from the Timeline forecast', () => {
   const friday = new Date(2030, 0, 11, 9, 0).getTime();
   const nodes = [
