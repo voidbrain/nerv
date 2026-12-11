@@ -204,7 +204,7 @@ export class BacklogView {
   });
   private readonly rows = computed(() => {
     const g = this.graph();
-    const speed = measuredSpeed(g.nodes, this.now, this.store.queuesRan());
+    const speed = measuredSpeed(g.nodes, this.now, this.store.queuesRan(), this.store.landingHours());
     const f = forecast(g.nodes, forecastSettings(speed, this.store.saved()), speed, this.now);
     return backlogRows(g.records, g.nodes, f, this.project());
   });

@@ -6,6 +6,7 @@ import {
   forecast,
   forecastBasis,
   forecastSettings,
+  landingText,
   measuredSpeed,
   SESSION_HOUR,
   type ForecastSettings,
@@ -41,6 +42,8 @@ export class ForecastStore {
   readonly baselinesSaved = signal(0);
   /** B-283-T02: the average number of queues that ran a day (14 days); one until the service answers. */
   readonly queuesRan = signal(1);
+  /** F-170-T24: the median hours a batch takes to land; null when the index does not serve it; undefined until read. */
+  readonly landingHours = signal<number | null | undefined>(undefined);
 
   constructor() {
     void this.load();
@@ -53,6 +56,13 @@ export class ForecastStore {
       .catch(() => {
         /* not read: the measured total stays one queue's speed */
       });
+    void this.session
+      .request('live-index/landing')
+      .then((r) => {
+        const v = r as { state?: unknown; hours?: unknown };
+        this.landingHours.set(v.state === 'ready' && typeof v.hours === 'number' ? v.hours : null);
+      })
+      .catch(() => this.landingHours.set(null));
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       const old = legacy();
@@ -123,7 +133,7 @@ export class ForecastStore {
     reason: BaselineReason,
   ): Promise<void> {
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now, this.queuesRan());
+    const speed = measuredSpeed(nodes, now, this.queuesRan(), this.landingHours());
     const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
     await this.session.request('live-index/baselines', {
       method: 'POST',
@@ -134,7 +144,15 @@ export class ForecastStore {
 }
 
 type BasisWords = Record<
-  'tlQueues' | 'tlMeasured' | 'tlAssumed' | 'tlBasisEach' | 'tlBasisSet' | 'tlPerDay' | 'tlQueuesRan',
+  | 'tlQueues'
+  | 'tlMeasured'
+  | 'tlAssumed'
+  | 'tlBasisEach'
+  | 'tlBasisSet'
+  | 'tlPerDay'
+  | 'tlQueuesRan'
+  | 'tlLanding'
+  | 'tlLandingNone',
   string
 >;
 
@@ -159,5 +177,6 @@ export function basisText(speed: Speed, settings: ForecastSettings, t: BasisWord
       : b.source === 'assumed'
         ? measured
         : `${t.tlBasisSet}; ${measured}`;
-  return `${t.tlQueues}: ${b.queues} × ${b.hoursPerDay} h = ${b.totalPerDay} h ${t.tlPerDay} (${from})`;
+  const landing = landingText(speed, t);
+  return `${t.tlQueues}: ${b.queues} × ${b.hoursPerDay} h = ${b.totalPerDay} h ${t.tlPerDay} (${from})${landing ? ' · ' + landing : ''}`;
 }

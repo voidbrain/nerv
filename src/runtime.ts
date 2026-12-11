@@ -75,6 +75,7 @@ import {
   readLiveIndexAreas,
   readLiveIndexRunway,
   readLiveIndexMerged,
+  readLiveIndexLanding,
   readLiveIndexHealth,
   readLiveIndexGaps,
   readLiveIndexRecord,
@@ -777,6 +778,10 @@ export class Runtime implements StoreApi {
   /** F-149-T06: merged PRs per week and project, from the live index. */
   liveIndexMerged(): Promise<import('./workshop-merged.ts').LiveIndexMergedView> {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+  /** F-170-T24: the median PR lead time, from the live index. */
+  liveIndexLanding(): Promise<import('./workshop-landing.ts').LiveIndexLandingView> {
+    return readLiveIndexLanding({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
   /** F-164-T12: the batches `count` queues would freeze now. */

@@ -698,6 +698,14 @@ export function makeServer(
           return;
         }
         reply(200, await fromIndex('merged', '', () => store.liveIndexMerged!()));
+      } else if (req.method === 'GET' && path === '/api/live-index/landing') {
+        // F-170-T24: the forecast's landing time after each batch, through the index's trend_stats read grant.
+        if (url.search) throw new Error('Unknown landing query.');
+        if (!store.liveIndexLanding) {
+          reply(404, { error: 'Landing time unavailable.' });
+          return;
+        }
+        reply(200, await fromIndex('landing', '', () => store.liveIndexLanding!()));
       } else if (req.method === 'GET' && path === '/api/live-index/gaps') {
         // F-166-T05: the Summary tab's Gap review, through the index's gap_review read grant.
         if (url.search) throw new Error('Unknown gaps query.');
