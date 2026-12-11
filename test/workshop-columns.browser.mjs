@@ -66,10 +66,13 @@ test('the Workshop rows hold as many cards as fit at the current zoom', { timeou
         `(() => { const t = document.querySelector('nerv-work-graph .wg-node[data-node-id$="T01"] .wg-node-title'); return t.scrollHeight - t.clientHeight; })()`,
       );
       assert.ok(cut <= 1, `a typical title is not cut: ${cut} px hidden`);
-      await evaluate(`document.querySelector('[data-testid="wg-zoom-out"] button').click()`);
+      // F-205-T03: the zoom keys on a focused card (the percent buttons are gone).
+      const key = (k) =>
+        `(() => { const c = document.querySelector('nerv-work-graph .wg-node[data-node-id]'); c.focus(); c.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true })); })()`;
+      await evaluate(key('-'));
       await until(`document.querySelector('[data-testid="wg-stage"]').style.transform === 'scale(0.8)'`, 5000);
       await until(`${firstRow} > ${atFull}`, 5000);
-      await evaluate(`document.querySelector('[data-testid="wg-zoom-reset"]').click()`);
+      await evaluate(key('0'));
       await until(`${firstRow} === ${atFull}`, 5000);
       assert.deepEqual(errors, [], 'no page errors');
     });

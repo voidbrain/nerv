@@ -4,10 +4,11 @@
   "parent": "F-205",
   "title": "Graph zoom: a Fit button, pinch or Ctrl-scroll and the + − 0 keys; the percent buttons go, and views without zoom show no zoom control",
   "goal": "Graph zoom: a Fit button, pinch or Ctrl-scroll and the + − 0 keys; the percent buttons go, and views without zoom show no zoom control",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner decision 2026-12-11: in the Graph the toolbar's − 100% + buttons are replaced by one Fit button (the whole map in view), pinch and Ctrl-scroll zoom around the pointer, and the keys + and − (zoom) and 0 (normal size) when the Graph has focus, named in the Fit button's tooltip; Kanban, Tree, Matrix, List and the other views show no zoom control at all (this reverses F-164-T70's disabled zoom buttons for zoom only; Lines keep their rule); the percent zoom's state, words and tests go, no dead code; a browser test committed failing first: Fit shows every card, Ctrl-scroll and the keys change the scale, no zoom control outside the Graph; Italian and English; axe",
-    "2026-12-11 (Queue B batch 7), not started: the batch's context ran short after items 1 to 3 and 6; back to the order. Notes for the next agent: the Graph is mode 'graph' with layoutChoice().kind 'tree' (web/src/work-graph.ts, linesUsed and zoomUsed near line 3309, zoomBy near 4263, the toolbar's .wg-zoom group near 438, the stage's scale near 844, the treemap's zoom reset near 4385); the zoom also feeds layoutMatrix and columnsFor, so leaving the Graph sets it back to 1; words wgZoomOut, wgZoomReset and wgZoomIn in web/src/i18n.ts go; browser tests that press the percent buttons today: test/workshop-toolbar.browser.mjs (the button list and the disabled-in-place table), test/workshop-search.browser.mjs (~357), test/workshop-columns.browser.mjs (~69), test/workshop-treemap.browser.mjs (~96), test/work-graph.browser.mjs (~477); the STYLE-GUIDE's Workshop toolbar line names the zoom (−, 100%, +)"
+    "2026-12-11 (Queue B batch 7), not started: the batch's context ran short after items 1 to 3 and 6; back to the order. Notes for the next agent: the Graph is mode 'graph' with layoutChoice().kind 'tree' (web/src/work-graph.ts, linesUsed and zoomUsed near line 3309, zoomBy near 4263, the toolbar's .wg-zoom group near 438, the stage's scale near 844, the treemap's zoom reset near 4385); the zoom also feeds layoutMatrix and columnsFor, so leaving the Graph sets it back to 1; words wgZoomOut, wgZoomReset and wgZoomIn in web/src/i18n.ts go; browser tests that press the percent buttons today: test/workshop-toolbar.browser.mjs (the button list and the disabled-in-place table), test/workshop-search.browser.mjs (~357), test/workshop-columns.browser.mjs (~69), test/workshop-treemap.browser.mjs (~96), test/work-graph.browser.mjs (~477); the STYLE-GUIDE's Workshop toolbar line names the zoom (−, 100%, +)",
+    "2026-12-11 (Queue B batch 8): built. The Graph's toolbar has one Fit text button (Adatta; the whole map in view, its tooltip names + − and 0); Ctrl-scroll and a trackpad pinch (a wheel with Ctrl) zoom around the pointer; + − 0 on the focused Graph; zoom steps of 1.25 kept to three decimals so − then + return exactly (B-251's check now runs on the keys); every other view shows no zoom control and lays out at normal size. Assumption, cheap to undo: a touch-screen pinch stays the browser's own. Browser test test/workshop-zoom.browser.mjs committed failing first (en, it, axe); the toolbar, columns, treemap, search and graph suites moved from the percent buttons to the keys or to Fit; STYLE-GUIDE's toolbar, Select and treemap lines updated"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 1498,
       "note": "Queue B batch 7"
+    },
+    {
+      "pr": 1500,
+      "note": "Queue B batch 8"
     }
   ],
   "areas": [
