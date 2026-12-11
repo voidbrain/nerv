@@ -690,6 +690,22 @@ export function makeServer(
         const view = await fromIndex('health', '', () => store.liveIndexHealth!());
         // F-166-T18: each finding with its key and the owner's decision on it.
         reply(200, store.findingDecisions ? applyFindingDecisions(view, store.findingDecisions().list()) : view);
+      } else if (req.method === 'GET' && path === '/api/github/pr') {
+        // F-191-T05: one PR's state for its buttons, from gh on a solution repository in the coding allowlist.
+        const repo = url.searchParams.get('repo') ?? '';
+        const pr = Number(url.searchParams.get('pr'));
+        if (
+          [...url.searchParams.keys()].some((k) => k !== 'repo' && k !== 'pr') ||
+          !/^[a-z][a-z0-9-]{0,59}$/.test(repo) ||
+          !Number.isSafeInteger(pr) ||
+          pr < 1
+        )
+          throw new Error('Send ?repo=<repository>&pr=<number>.');
+        if (!store.githubPr) {
+          reply(404, { error: 'PR state unavailable.' });
+          return;
+        }
+        reply(200, await store.githubPr(repo, pr));
       } else if (req.method === 'GET' && path === '/api/live-index/merged') {
         // F-149-T06: the Summary's merged PRs, through the index's work_stats read grant.
         if (url.search) throw new Error('Unknown merged PRs query.');

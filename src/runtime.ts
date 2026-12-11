@@ -150,6 +150,7 @@ import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
+import { PrStateReader, type PrStateView } from './pr-state.ts';
 import { QueueStore, type QueueBatch } from './queue-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
@@ -777,6 +778,19 @@ export class Runtime implements StoreApi {
   /** F-149-T06: merged PRs per week and project, from the live index. */
   liveIndexMerged(): Promise<import('./workshop-merged.ts').LiveIndexMergedView> {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
+  }
+  private prStates?: PrStateReader;
+  /** F-191-T05: a PR's state for its buttons, on a repository of the solution (the work graph) in codingRepos. */
+  githubPr(repo: string, pr: number): Promise<PrStateView> {
+    this.prStates ??= new PrStateReader();
+    return this.prStates.read(repo, pr, {
+      allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+      solution: async () => {
+        const view = await this.liveIndexGraph();
+        if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
+        throw new Error('reason' in view ? view.reason : `the live index is ${view.state}`);
+      },
+    });
   }
   /** F-171-T01: the agenda of the day in the owner's time zone; with no jobs list, no running jobs. */
   /** F-164-T12: the batches `count` queues would freeze now. */

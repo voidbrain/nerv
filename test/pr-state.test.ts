@@ -118,7 +118,10 @@ describe('PrStateReader (F-191-T05)', () => {
     const first = await reader.read('alpha', 12, where);
     assert.equal(first.state, 'ready');
     assert.deepEqual(calls, [['pr', 'view', '12', '--repo', 'voidbrain/alpha', '--json', PR_VIEW_FIELDS]]);
-    assert.equal(PR_VIEW_FIELDS, 'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup');
+    assert.equal(
+      PR_VIEW_FIELDS,
+      'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup',
+    );
     tick(29_000);
     await reader.read('alpha', 12, where);
     assert.equal(calls.length, 1);
@@ -144,7 +147,10 @@ describe('PrStateReader (F-191-T05)', () => {
         throw new Error('the index is offline');
       },
     });
-    assert.deepEqual(down, { state: 'failed', reason: "The solution's repositories cannot be read: the index is offline" });
+    assert.deepEqual(down, {
+      state: 'failed',
+      reason: "The solution's repositories cannot be read: the index is offline",
+    });
     const failed = await reader.read('alpha', 1, where);
     assert.deepEqual(failed, { state: 'failed', reason: 'gh failed: HTTP 502: Bad Gateway' });
     await reader.read('alpha', 1, where);
@@ -190,7 +196,13 @@ describe('GET /api/github/pr (F-191-T05)', () => {
       assert.equal((r.data.pr as { status: string }).status, 'behind');
       assert.equal((r.data.pr as { head: string }).head, HEAD);
       assert.equal((await get('?repo=alpha&pr=7', false)).status, 401);
-      for (const q of ['?repo=alpha', '?repo=alpha&pr=0', '?repo=alpha&pr=1.5', '?repo=Alpha&pr=1', '?repo=alpha&pr=1&x=1'])
+      for (const q of [
+        '?repo=alpha',
+        '?repo=alpha&pr=0',
+        '?repo=alpha&pr=1.5',
+        '?repo=Alpha&pr=1',
+        '?repo=alpha&pr=1&x=1',
+      ])
         assert.equal((await get(q)).status, 400, q);
       const refused = await get('?repo=beta&pr=7');
       assert.equal(refused.status, 400);
