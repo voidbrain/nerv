@@ -2,16 +2,18 @@
   "version": 1,
   "id": "F-181-T16",
   "parent": "F-181",
-  "title": "River v2: step icons on batch cards, owner markers, dashed queued batches, the estimated start on every card",
-  "goal": "River v2: step icons on batch cards, owner markers, dashed queued batches, the estimated start on every card",
+  "title": "River v2: step icons, owner marks and dashed queued batches; Stack per queue and for all; narrower queue columns",
+  "goal": "River v2: step icons, owner marks and dashed queued batches; Stack per queue and for all; narrower queue columns",
   "status": "planned",
   "acceptance": [
-    "Planned by F-181-T12 (docs/design/river-v2.md, build step 4), for the owner to choose: each batch card shows one icon per step (done, running, to do), 🧑 on owner steps and a smaller waits-on-you mark on an agent step that waits on one (owner 2026-12-10); queued batches dashed under the running one; every queue, batch and step card says its estimated start",
-    "Adopts the Bricks release with bricks:F-033-T09; Italian and English; axe; tests committed failing first",
-    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
+    "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: each batch card shows one icon per step (done, running, to do), 🧑 on owner steps and a smaller waits-on-you mark on an agent step that waits on one (owner 2026-12-10); queued batches dashed under the running one, each with its estimated start; queue columns narrower so the river has room (owner 2026-12-11); a Stack button on each queue head and Stack all in the toolbar show the batches as full step cards (project icon, category colour, the usual card details; owner 2026-12-11), kept on this device",
+    "Dependency lines between queues stay (owner answer 2026-12-11; F-181-T08 unchanged); adopts the Bricks release with bricks:F-033-T09 and bricks:F-033-T11",
+    "Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); tests committed failing first",
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
   ],
   "dependsOn": [
     "bricks:F-033-T09",
+    "bricks:F-033-T11",
     "F-181-T20"
   ],
   "resources": [
@@ -29,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "2.5 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 2.5
   },
   "category": "code",
   "prs": [

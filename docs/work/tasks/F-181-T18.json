@@ -2,17 +2,18 @@
   "version": 1,
   "id": "F-181-T18",
   "parent": "F-181",
-  "title": "River v2: the past grouped by train with day lines; running batches point up to the Landing zone",
-  "goal": "River v2: the past grouped by train with day lines; running batches point up to the Landing zone",
+  "title": "River v2: the past grouped by train, day lines with a calendar icon, the Landing arrow, a Now button and Zoom as a select",
+  "goal": "River v2: the past grouped by train, day lines with a calendar icon, the Landing arrow, a Now button and Zoom as a select",
   "status": "planned",
   "acceptance": [
-    "Planned by F-181-T12 (docs/design/river-v2.md, build step 6), for the owner to choose: scrolling up shows the past grouped by train with a date line between days (owner decision 2026-12-10); each running batch shows an arrow up to the Landing zone (F-191-T03) saying it lands with the next train",
-    "Adopts the Bricks release with bricks:F-033-T07; Italian and English; axe; tests committed failing first",
-    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
+    "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: scrolling up shows the past grouped by train (owner decision 2026-12-10); every day line in the river starts with a calendar icon (owner 2026-12-11); each running batch shows an arrow up to the Landing zone (F-191-T03) saying it lands with the next train; a Now button in the toolbar scrolls back to the now line after a scroll; the zoom is named, \"Zoom: Day\", as a select (hours, day, week, genes)",
+    "Adopts the Bricks release with bricks:F-033-T07 and bricks:F-033-T11; Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); tests committed failing first",
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
   ],
   "dependsOn": [
     "F-191-T03",
     "bricks:F-033-T07",
+    "bricks:F-033-T11",
     "F-181-T20"
   ],
   "resources": [
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "2 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 2
   },
   "category": "code",
   "prs": [

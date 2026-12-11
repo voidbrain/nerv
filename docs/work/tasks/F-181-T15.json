@@ -2,18 +2,19 @@
   "version": 1,
   "id": "F-181-T15",
   "parent": "F-181",
-  "title": "River v2: pick steps from the pool into a night or a session slot",
-  "goal": "River v2: pick steps from the pool into a night or a session slot",
+  "title": "River v2: the Unplanned zone, and assigning a step to a day or a slot by drag and drop or Assign to…",
+  "goal": "River v2: the Unplanned zone, and assigning a step to a day or a slot by drag and drop or Assign to…",
   "status": "planned",
   "acceptance": [
-    "Planned by F-181-T12 (docs/design/river-v2.md, build step 3), for the owner to choose: a planned slot card offers Pick steps; the pool's chips then offer Add to <slot> (a click, not a drag); the slot's steps are the ones F-170-T10 stores for a night or a session, so the calendar and the river show the same",
-    "Italian and English; axe; a browser test across the river and the calendar, committed failing first",
-    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
+    "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: the right column's Unplanned zone lists the steps to place (owner steps 🧑 and night-run steps not in a slot; assumption in docs/design/river-v2.md); a step from Unplanned or the river's future goes to a day or a slot by drag and drop, or by right-click (the context-menu key, Shift+F10, a long press on a phone) Assign to…, a bx-menu of the next slots and \"A day…\"; the slot's steps are the ones F-170-T10 stores for a night or a session, so the calendar, Planned and the river show the same",
+    "Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); a browser test across the river and the calendar, committed failing first",
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
   ],
   "dependsOn": [
     "F-181-T13",
     "F-181-T14",
     "F-170-T10",
+    "bricks:F-033-T10",
     "F-181-T20"
   ],
   "resources": [
@@ -31,10 +32,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "2 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 2
   },
   "category": "code",
   "prs": [
