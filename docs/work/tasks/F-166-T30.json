@@ -12,7 +12,8 @@
     "Owner 2026-12-10 in chat, on the forecast: \"the more you go, the less precise. yes, i think it is more honest\": the start and end of an area are said with less precision the farther away they are, through one formatter in src/dates.ts beside startWhen (F-170-T23): within the week the day (\"Fri 12 Dec\"), within about four weeks the part of the month (\"late Dec\", \"early Jan\"), further the month (\"January\"), further still the quarter; a low–high range in the coarser of its two precisions (\"late Dec – early Jan\"); the full date and the range in days stay in the tooltip and the screen-reader line; unit-tested at each boundary with a fixed clock, en and it",
     "Browser tests committed failing first; axe in every theme; en and it; STYLE-GUIDE Summary entry",
     "2026-12-10 (queue 1, batch 12), skipped: the colour square needs a Bricks piece NERV's Bricks 0.20.0 lacks (a bx-data-table cell takes no colour; 🧱 bricks:F-042-T02 plans a chart tone, not an area colour slot), recorded as 🧱 bricks:F-044-T01 (bricks#230); the macro-area column is 𖣂 NERV:F-198-T04's, hiding done areas needs F-166-T33's one Show done setting, the waits-on-you mark is F-181-T12's, and the forecast start's wording is F-170-T23's, all still planned. The coarse-precision formatter in src/dates.ts and the plain name with Open at the end could go first; build them together with the square once F-044-T01 is released.",
-    "2026-12-11 (Queue A batch 24), skipped for a decision: bx-data-table's area cell (Bricks 0.22.0) takes one of six Bricks colour slots (series-blue, series-green, series-orange, info, accent, text-muted), while B-213 gives each area one of NERV's six tokens (--blue, --eva01, --orange, --info, --eva03, --eva02); two of the slots (accent, text-muted) are also the table's sort colour and muted text. Question for the main session or the owner: map NERV's six area tokens onto those slots on the Summary table (override --bx-series-*, --bx-info, --bx-accent and --bx-text-muted there, which also recolours the sort mark and muted text), or ask Bricks for an area cell that takes a colour token? The rest of this step (Open at the end, forecast start, the coarse-precision formatter in src/dates.ts, dates-only cells with their own marks) is several hours on its own; consider splitting it from the square."
+    "2026-12-11 (Queue A batch 24), skipped for a decision: bx-data-table's area cell (Bricks 0.22.0) takes one of six Bricks colour slots (series-blue, series-green, series-orange, info, accent, text-muted), while B-213 gives each area one of NERV's six tokens (--blue, --eva01, --orange, --info, --eva03, --eva02); two of the slots (accent, text-muted) are also the table's sort colour and muted text. Question for the main session or the owner: map NERV's six area tokens onto those slots on the Summary table (override --bx-series-*, --bx-info, --bx-accent and --bx-text-muted there, which also recolours the sort mark and muted text), or ask Bricks for an area cell that takes a colour token? The rest of this step (Open at the end, forecast start, the coarse-precision formatter in src/dates.ts, dates-only cells with their own marks) is several hours on its own; consider splitting it from the square.",
+    "2026-12-11, owner decision in chat: \"small Bricks change ok\": the Summary table's colour squares use NERV's own area colours through a Bricks table cell that takes any colour token (a 🧱 Bricks step first), not by overriding Bricks' tokens; the forecast-start column and the date formatter are split off into a step of their own"
   ],
   "dependsOn": [
     "bricks:F-044-T01",
@@ -62,6 +63,10 @@
     {
       "pr": 1494,
       "note": "batch 24"
+    },
+    {
+      "pr": 1497,
+      "note": "owner 2026-12-11"
     }
   ],
   "areas": [
