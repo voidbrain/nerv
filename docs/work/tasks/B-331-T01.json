@@ -4,7 +4,7 @@
   "parent": "B-331",
   "title": "A skipped step awaiting verification is not carried into the next batch",
   "goal": "A skipped step awaiting verification is not carried into the next batch",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test committed failing first: the skipped implemented step is not carried and the note says why; the open one is carried"
   ],
@@ -30,7 +30,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1522,
+      "note": "test failing first, then the fix"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
