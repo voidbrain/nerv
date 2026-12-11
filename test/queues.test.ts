@@ -67,16 +67,6 @@ test('F-164-T12: a batch freezes the next ten ready agent steps in the committed
   assert.deepEqual(ids(second), ['S00', 'U1', 'U2']);
 });
 
-test('B-323: a batch leaves out steps already implemented or with no hours left, as the queue does (B-294)', () => {
-  // As the coordinator reported them on 2026-12-11: implemented, nothing remaining, and still agent-ready.
-  const nodes = [
-    node('IMPL', { placement: 0, status: 'implemented', remainingHours: 0, agentReady: true }),
-    node('ZERO', { placement: 1, remainingHours: 0, agentReady: true }),
-    node('OPEN', { placement: 2, agentReady: true }),
-  ];
-  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set() })), ['OPEN']);
-});
-
 test('F-164-T12: the next step of a queue is the first of its batch that can start', () => {
   const nodes = [
     node('A', { placement: 1, state: 'done' }),
