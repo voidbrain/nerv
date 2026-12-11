@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Planned by F-181-T20 (docs/design/river-v2.md, Second pass): What if from the Run block (for example +1 agent now) redraws the river in place with a change label on what moved ('starts 2 h earlier', 'ready tomorrow 07:00, was 11:00', a milestone's new date with the old one) and one summary line with Apply and Discard; Apply changes the Run rows, and so the Timeline's Queues in parallel (one setting, owner 2026-12-11); Discard leaves both unchanged (assumed in place; if the owner picks the A/B split, this step and bricks:F-033-T12 are re-cut first)",
-    "Adopts the Bricks release with bricks:F-033-T12; the changes come from comparing two forecasts in src/ (unit tested); Italian and English; axe; unit and browser tests committed failing first"
+    "Adopts the Bricks release with bricks:F-033-T12; the changes come from comparing two forecasts in src/ (unit tested); Italian and English; axe; unit and browser tests committed failing first",
+    "2026-12-11, owner decision in chat: both ways with a toggle: in place by default, with change labels wherever something moved (queues, pool, milestones, calendar), and a toggle to an A/B split of the whole river; Apply or Discard in both; the estimate grows for the split view (re-estimate when started)"
   ],
   "dependsOn": [
     "F-181-T17",
