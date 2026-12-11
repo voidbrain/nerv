@@ -192,11 +192,40 @@ test("F-181-T07: a queue's batch kept in NERV's store runs as it is, its closed 
   assert.deepEqual(steps(b2!), ['E'], 'the next batch never takes a step the kept batch holds');
 });
 
-test('F-181-T07: a kept batch with no open step left is replaced by the batch frozen now', () => {
+// B-334-T01: a step awaiting verification shows on the store batch that holds it and in no planned batch, so a store
+// batch still holding one runs on; only a batch whose steps are all done (or skipped) is replaced.
+test('F-181-T07, B-334: a kept batch with only done steps left is replaced by the batch frozen now', () => {
   const nodes = [node('A', { placement: 0, state: 'done', status: 'closed' }), node('B', { placement: 1 })];
   const [b1] = riverPlan(nodes, { queues: 1, current: new Map([[1, [{ step: 'alpha:A', state: 'done' }]]]) });
   assert.deepEqual(steps(b1!), ['B']);
   assert.equal(b1!.done, 0);
+});
+
+test('B-334: a store batch holding only steps awaiting verification runs on, so no to-verify step vanishes', () => {
+  const nodes = [
+    node('A', { placement: 0, state: 'done', status: 'closed' }),
+    node('M', { placement: 1, status: 'implemented' }),
+    node('B', { placement: 2 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:A', state: 'done' },
+        { step: 'alpha:M', state: 'open' },
+      ],
+    ],
+  ]);
+  const [b1, b2] = riverPlan(nodes, { queues: 1, current });
+  assert.equal(b1!.status, 'running');
+  assert.deepEqual(
+    b1!.steps.map((s) => [s.id, s.verify, s.next]),
+    [
+      ['alpha:A', false, false],
+      ['alpha:M', true, false],
+    ],
+  );
+  assert.deepEqual(steps(b2!), ['B']);
 });
 
 test('F-181-T07: a step that waits on a step of an earlier batch is marked waiting, a startable one is not', () => {
