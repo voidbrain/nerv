@@ -55,6 +55,7 @@ export interface KeptStep {
  * `rounds` batches per queue at most: round 1 is each queue's batch now, round 2 the next refill, later rounds the
  * future. A later round takes the agent steps whose prerequisites are done or in an earlier round's batch. F-181-T07:
  * a queue's batch kept in NERV's queue state (`current`) is its round 1 while it has an open step, done steps included.
+ * B-334: only that batch runs; every other batch is planned and leaves out steps awaiting verification.
  */
 export function riverPlan(
   nodes: readonly WorkGraphNode[],
@@ -87,6 +88,7 @@ export function riverPlan(
       );
   }
   [...kept.values()].flat().forEach((id) => taken.add(id));
+  const toVerify = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
   for (let round = 1; round <= rounds; round++) {
     const finished = new Set(taken);
     const ready = (n: WorkGraphNode) =>
@@ -97,11 +99,13 @@ export function riverPlan(
       n.dependsOn.every((d) => finished.has(d) || byId.get(d)?.state === 'done');
     const frozen = new Map<number, string[]>();
     for (let queue = 1; queue <= queues; queue++) {
+      // B-334: a planned batch holds only work left, as the store's freeze does since B-323; a step awaiting
+      // verification shows only on the store batch that holds it.
       const batch =
         round === 1
-          ? (kept.get(queue) ?? freezeBatch(nodes, { taken }))
+          ? (kept.get(queue) ?? freezeBatch(nodes, { taken: new Set([...taken, ...toVerify]) }))
           : nodes
-              .filter((n) => !taken.has(n.id) && (agentCanStart(n) || ready(n)))
+              .filter((n) => !taken.has(n.id) && !awaitsVerification(n) && (agentCanStart(n) || ready(n)))
               .sort(byOrder)
               .slice(0, BATCH_SIZE)
               .map((n) => n.id);
@@ -121,8 +125,9 @@ export function riverPlan(
         id,
         queue,
         round,
-        zone: round === 1 ? 'running' : round === 2 ? 'queued' : 'future',
-        status: round === 1 ? 'running' : 'waiting',
+        // B-334: only a batch kept in NERV's queue store runs; a queue with none shows its first batch as planned.
+        zone: kept.has(queue) && round === 1 ? 'running' : round <= 2 ? 'queued' : 'future',
+        status: kept.has(queue) && round === 1 ? 'running' : 'waiting',
         steps: own.map((n) => ({
           id: n.id,
           title: n.title,
