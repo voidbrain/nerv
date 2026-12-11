@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-178-T10",
+  "parent": "F-178",
+  "title": "Owner steps show 🧑‍🔧 to do and 🤔 to decide, as BACKLOG.md does, everywhere NERV marks the owner",
+  "goal": "Owner steps show 🧑‍🔧 to do and 🤔 to decide, as BACKLOG.md does, everywhere NERV marks the owner",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-11 on the Summary areas table's \"waits on your session\": \"different icons for do and decide, wasnt this way with backlog md?\" BACKLOG.md marks an owner step 🧑‍🔧 (procedure, to do) or 🤔 (decision), with ⏳ before it while it still waits (docs/backlog/steps.md); NERV draws one human icon and one phrase. Use effort.ownerKind (already in the live index and src/agenda.ts) for the icon and the words in every place that marks an owner step: the Summary areas table (\"waits on you: 1 to do, 1 to decide\" instead of \"waits on your session\"), step cards in every Workshop view, the river and its pool (🧱 Bricks:F-033-T09's owner mark takes a kind; a 🧱 Bricks step first if a part cannot), the Agenda; the icon always has its words for screen readers; a browser test committed failing first; Italian and English; axe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1497,
+      "note": "owner 2026-12-11"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
