@@ -3660,7 +3660,7 @@ export class WorkGraphView {
       const { x: seenX, y: seenY } = this.seen();
       const ratio = this.pixelRatio();
       const roles = this.lineRoles();
-      this.theme.choice();
+      this.theme.tokens();
       const canvas = this.edgesCanvas()?.nativeElement;
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx) return;

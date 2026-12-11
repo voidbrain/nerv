@@ -19,7 +19,7 @@ import { ThemeService } from './theme.ts';
  */
 @Component({
   selector: 'nerv-crt-overlay',
-  host: { 'aria-hidden': 'true', '[class.on]': 'on()', '[class.light]': "theme.choice().mode === 'light'" },
+  host: { 'aria-hidden': 'true', '[class.on]': 'on()', '[class.light]': "theme.mode() === 'light'" },
   template: `
     @if (on()) {
       <canvas class="noise" #noise></canvas>

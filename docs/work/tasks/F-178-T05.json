@@ -4,7 +4,7 @@
   "parent": "F-178",
   "title": "Mode Auto: NERV follows the device's light or dark setting",
   "goal": "Dark mode without a choice",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks has no dark mode? should.\" (bricks:F-025)",
     "After bricks:F-025-T03, NERV bumps @voidbrain/bricks and its Mode choice gains Auto (the default for a new device): it follows the device's setting and its changes; Light and Dark stay; Italian and English; axe clean in both modes; tests committed failing first"
