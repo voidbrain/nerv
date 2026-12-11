@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-185-T13",
+  "parent": "F-185",
+  "title": "Closing sweep proposal from evidence, and the sweep closes answered owner steps",
+  "goal": "NERV proposes which of a batch's done steps close and which stay To verify, from the PR, CI and acceptance",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T05 (build part 2 of docs/design/F-185-T05.md; part 1, the closings table, sweep, report and freeze gate, came with F-185-T05): sweepProposal(batch, evidence), pure: a done step with a PR closes when the PR merged and the CI run on the commit that reached main (its merge commit, or its train's) passed on the first attempt, its category is not owner-check, hardware, purchase or night-run, and its acceptance names no live, visual, device or owner check (one words constant with its tests); otherwise it stays implemented with the reason (a rerun: possible flake; unreadable evidence: why, never guessed)",
+    "Evidence readers through gh (pr view, run list --commit) and the task file at origin/main; first confirm on a landed train how GitHub marks its member PRs; nerv queue N sweep prints the proposal (and --json)",
+    "Owner 2026-12-11 (found on F-130-T27): the proposal also closes an owner-question step whose answer is recorded on it, and the steps that answer settles, with the answer as evidence",
+    "Table tests and a CLI test with a fake gh on PATH, committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": []
+}

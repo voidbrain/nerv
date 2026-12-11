@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-185-T14",
+  "parent": "F-185",
+  "title": "The service freezes a queue's next batch once its batch is closed",
+  "goal": "While a queue is open, its next batch is frozen at once when the sweep and the report are done",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T05 (build part 3 of docs/design/F-185-T05.md): POST /api/queues/<N>/next (admin token or owner session) runs only when the freeze gate passes, plans this queue alone with freezeBatch(nodes, { taken }) where taken holds the open steps of every other queue's stored batch, then freezes; idempotent (a latest batch already open: nothing to do); an empty proposal freezes nothing and says so; no confirmation (owner 2026-12-11)",
+    "After nerv queue N report the CLI calls next with the admin token and prints the new batch; nerv queue N says 'next batch not frozen' after a crash and nerv queue N next retries; GET /api/live-index/queue-batches adds each batch's closing",
+    "Join test test/queue-closing-join.test.ts: two queues with open batches; queue 1's steps done, sweep and report through the CLI, then next through the running server freezes a batch for queue 1 that holds none of queue 2's open steps, and queue-batches serves the report; committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": []
+}
