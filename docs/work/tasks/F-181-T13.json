@@ -10,7 +10,8 @@
     "The river's night bands and owner session marks go (no dead code); on a phone a Plan button in the toolbar opens the column full screen",
     "Adopts the Bricks release with bricks:F-033-T10; Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); browser tests committed failing first",
     "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
-    "2026-12-11, owner decision in chat: \"ok\": one calendar component with two looks: the river side panel uses the day-cell planner look (🧱 Bricks:F-033-T10); the Timeline's Calendar tab keeps the hour grid by default (sessions at their times, F-170-T30) with a switch to the day-cell look, so planning by drag works there too; the Gantt is unchanged"
+    "2026-12-11, owner decision in chat: \"ok\": one calendar component with two looks: the river side panel uses the day-cell planner look (🧱 Bricks:F-033-T10); the Timeline's Calendar tab keeps the hour grid by default (sessions at their times, F-170-T30) with a switch to the day-cell look, so planning by drag works there too; the Gantt is unchanged",
+    "2026-12-11 (Queue A batch 27): skipped: Bricks 0.23.0 is not on npm yet (0.22.0); it starts once the release is out."
   ],
   "dependsOn": [
     "F-181-T10",
