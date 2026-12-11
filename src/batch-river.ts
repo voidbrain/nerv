@@ -103,7 +103,7 @@ export function riverPlan(
     }
   }
   [...kept.values()].flat().forEach((id) => taken.add(id));
-  const toVerify = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
+  const verifying = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
   for (let round = 1; round <= rounds; round++) {
     const finished = new Set(taken);
     const ready = (n: WorkGraphNode) =>
@@ -118,7 +118,7 @@ export function riverPlan(
       // verification shows only on the store batch that holds it.
       const batch =
         round === 1
-          ? (kept.get(queue) ?? freezeBatch(nodes, { taken: new Set([...taken, ...toVerify]) }))
+          ? (kept.get(queue) ?? freezeBatch(nodes, { taken: new Set([...taken, ...verifying]) }))
           : [
               ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
                 const n = byId.get(id)!;
