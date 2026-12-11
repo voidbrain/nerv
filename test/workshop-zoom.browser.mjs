@@ -29,7 +29,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const root = mkdtempSync(join(tmpdir(), 'nerv-zoom-web-'));
       const home = mkdtempSync(join(tmpdir(), 'nerv-zoom-home-'));
       cpSync(resolve('dist/web/browser'), root, { recursive: true });
-      // Sixty steps: more rows than a 1000 px window holds at normal size.
+      // Sixty steps; the Graph shows its window of them.
       const node = (n) => ({
         id: `alpha:F-001-T${String(n).padStart(2, '0')}`,
         repo: 'alpha',
@@ -80,7 +80,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(await evaluate(`${fit}.title`), WORDS[language].hint);
           assert.equal(await evaluate(scale), 1);
 
-          // Fit: every card in view.
+          // The keys, with a card focused: + bigger, − smaller, 0 normal size.
+          const key = (k) =>
+            `(() => { const c = document.querySelector('.wg-node[data-node-id]'); c.focus(); c.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true })); })()`;
+          await evaluate(key('-'));
+          await until(`${scale} === 0.8`, 5000);
+          await evaluate(key('0'));
+          await until(`${scale} === 1`, 5000);
+          for (const k of ['+', '+', '+']) await evaluate(key(k));
+          await until(`${scale} > 1.9`, 5000);
+
+          // Fit: every card the Graph shows in view, from a zoom that left some out.
           const outside = `(() => {
           const view = document.querySelector('[data-testid="wg-view"]').getBoundingClientRect();
           const wrap = document.querySelector('[data-testid="wg-svg-wrap"]').getBoundingClientRect();
@@ -90,23 +100,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             return r.top < wrap.top - 1 || r.left < wrap.left - 1 || r.bottom > bottom + 1 || r.right > right + 1;
           }).length;
         })()`;
-          assert.ok((await evaluate(outside)) > 0, 'at normal size some cards are out of view');
+          assert.ok((await evaluate(outside)) > 0, 'zoomed in, some cards are out of view');
+          const shown = await evaluate(`document.querySelectorAll('.wg-node[data-node-id]').length`);
           await evaluate(`${fit}.click()`);
-          await until(`${scale} < 1`, 5000);
-          await new Promise((r) => setTimeout(r, 300));
-          assert.equal(await evaluate(outside), 0, 'Fit: every card in view');
-          assert.equal(await evaluate(`document.querySelectorAll('.wg-node[data-node-id]').length`), 60);
-
-          // The keys, with a card focused: 0 normal size, + bigger, − smaller.
-          const key = (k) =>
-            `(() => { const c = document.querySelector('.wg-node[data-node-id]'); c.focus(); c.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true })); })()`;
-          await evaluate(key('0'));
-          await until(`${scale} === 1`, 5000);
-          await evaluate(key('+'));
-          await until(`${scale} > 1`, 5000);
-          await evaluate(key('-'));
-          await evaluate(key('-'));
-          await until(`${scale} < 1`, 5000);
+          await until(`${outside} === 0`, 5000);
+          assert.equal(await evaluate(`document.querySelectorAll('.wg-node[data-node-id]').length`), shown);
           await evaluate(key('0'));
           await until(`${scale} === 1`, 5000);
 
