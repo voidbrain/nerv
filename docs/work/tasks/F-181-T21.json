@@ -34,7 +34,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1486,
+      "note": "river v2 second pass"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
