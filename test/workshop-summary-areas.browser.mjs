@@ -166,6 +166,20 @@ for (const [language, words] of /** @type {const} */ ([
             /Invented web.*2 \/ 2.*100%/,
           );
           await until(shown, 5000);
+          // F-198-T05: % sorts by its number (100% after 60% going down), and each area stays under its macro-area row.
+          const percent = `[...document.querySelectorAll('[data-testid="li-summary-areas"] thead th')].find((h) => h.textContent.trim() === '%').querySelector('button.sort')`;
+          await evaluate(`${percent}.click()`);
+          await evaluate(`${percent}.click()`);
+          await until(
+            `${rows}.map((r) => r.innerText).join('|').indexOf('Invented web') < ${rows}.map((r) => r.innerText).join('|').indexOf('Invented docs')`,
+            5000,
+          );
+          const sorted = await evaluate(`${rows}.map((r) => r.innerText.replace(/\\s+/g, ' ').trim())`);
+          assert.ok(sorted[0].startsWith(words.ui), sorted[0]);
+          assert.match(sorted[1], /Invented core/);
+          assert.ok(sorted[2].startsWith(words.ops), sorted[2]);
+          assert.match(sorted[3], /Invented web/);
+          assert.match(sorted[4], /Invented docs/);
           await evaluate(`${showDone}.click()`);
           await until(`${rows}.length === 4`, 5000);
           await until(`${shown}.then((v) => v === false)`, 5000);
