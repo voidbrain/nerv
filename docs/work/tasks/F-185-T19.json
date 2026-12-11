@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-185-T19",
+  "parent": "F-185",
+  "title": "The river shows a skipped step's reason and where it went; Your turn flags a step skipped twice",
+  "goal": "The owner sees where a skipped step went, and a step skipped twice waits on them",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T16 (Queue A batch 28): the data is served (GET /api/live-index/queue-batches: each batch's carried steps with their batch of origin and earlier reason; QueueStore.next's note names a step skipped twice and one not carried because it is blocked or parked); this step draws it",
+    "The river: in the past band a skipped step shows ↷ with its reason; in the new batch it carries 'from batch N' and its earlier reason; a link from one to the other (🧱 Bricks:F-033-T14 for the band parts); Italian and English; words for screen readers; axe",
+    "Your turn flags a step skipped twice ('skipped twice: <reason>'); a browser test committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T16",
+    "bricks:F-033-T14"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
