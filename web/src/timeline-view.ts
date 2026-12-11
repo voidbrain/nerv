@@ -36,6 +36,14 @@ import { FastestOrderPanel } from './fastest-order-panel.ts';
  * per day are editable as a what-if: the new last landing shows beside the current one and nothing changes until
  * Save. Settings are kept on this device.
  */
+/** F-170-T30: a session's start and end (HH:MM) from its start and its minutes. */
+function sessionTime(start: string, minutes: number): { start: string; end: string } {
+  const [h, m] = start.split(':').map(Number);
+  const end = (h! * 60 + m! + minutes) % 1440;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { start, end: `${pad(Math.floor(end / 60))}:${pad(end % 60)}` };
+}
+
 @Component({
   selector: 'nerv-timeline',
   imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel],
@@ -432,6 +440,8 @@ export class TimelineView {
       // apart would not be in its accessible name. F-170-T30: a session kept at another time than 19:00 says it.
       label: `${s.confirmed ? this.t().tlSession : this.t().tlProposedSession}${s.time ? ' ' + s.time : ''} · ${s.minutes} min · ${s.items.map(this.line).join(', ')}`,
       items: [],
+      // F-170-T30: drawn at its start, 19:00 or the kept time, for its minutes.
+      time: sessionTime(s.time ?? this.defaultTime, s.minutes),
     })),
   );
   protected readonly calNights = computed<CalendarNightSlot[]>(() =>

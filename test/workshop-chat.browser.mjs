@@ -78,10 +78,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          await until(`!!${q('nerv-workshop-chat button')}`, 30000);
+          await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+          await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
+          await until(`!!${q('nerv-workshop-chat button')}`, 10000);
           // A card selected first: its id is the chat's context.
-          await until(`!!${q('[data-step-id="alpha:F-001-T01"] button')}`, 10000);
-          await evaluate(`${q('[data-step-id="alpha:F-001-T01"] button')}.click()`);
+          await until(`!!${q('.wg-node[data-node-id="alpha:F-001-T01"]')}`, 10000);
+          await evaluate(`${q('.wg-node[data-node-id="alpha:F-001-T01"]')}.click()`);
           const button = `[...document.querySelectorAll('nerv-workshop-chat button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent).trim() === ${JSON.stringify(w.button)})`;
           await evaluate(`${button}.click()`);
           const box = `[...document.querySelectorAll('[data-testid="wc-chat"] textarea, [data-testid="wc-chat"] input')].find((b) => b.getAttribute('aria-label') === ${JSON.stringify(w.message)} || b.labels?.[0]?.textContent.trim() === ${JSON.stringify(w.message)})`;

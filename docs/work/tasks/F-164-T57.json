@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Talk to Misato from the Workshop: a floating chat popover",
   "goal": "Ask about the work without leaving the Workshop",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"a chat (float button click to expand popover?) in the workshop too, to talk to misato? (ex: what step is the counter panel? when will be the fix on?)\"",
     "The Workshop adopts 🧱 bricks:F-006-T09 (bx-chat-popover): the button opens a chat that sends to the existing admin /api/chat (the same Misato and gate as the dashboard chat); the selected card, if any, is the context chip and goes with the message (\"About: nerv:F-164-T49\")",
