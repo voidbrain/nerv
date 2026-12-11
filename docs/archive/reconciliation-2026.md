@@ -836,3 +836,7 @@ Merge train #1468: #1444, #1445, #1457, #1459, #1464, #1465, merged together fro
 ## 2026-12-10 — merge train #1471
 
 Merge train #1471: #1433, #1467, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-11 — merge train #1478
+
+Merge train #1478: #1473, #1475, #1476, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
