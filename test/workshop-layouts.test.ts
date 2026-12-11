@@ -35,6 +35,30 @@ const ORDER = ['alpha:F-001-T01', 'beta:F-010-T01', 'alpha:F-001-T02', 'alpha:F-
 const EDGES = [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T02', crossRepo: false }];
 const RUNNING = new Set(['beta:F-010-T01']);
 
+// F-185-T06: Matrix rows by queue (NERV's queue state; steps in no queue last) and by lane (who runs the step).
+describe('F-185-T06 matrix rows by queue and lane', () => {
+  it('rows by queue in queue order, a step in no queue under none', () => {
+    const queues = new Map([
+      ['beta:F-010-T01', 2],
+      ['alpha:F-001-T02', 1],
+    ]);
+    const m = layoutMatrix(NODES, EDGES, ORDER, 'queue', 'state', RUNNING, Infinity, undefined, queues);
+    assert.deepEqual(
+      m.heads.filter((h) => h.kind === 'row').map((h) => h.key),
+      ['none', '2', '1'],
+    );
+  });
+
+  it('rows by lane: the lane the index gives each step', () => {
+    const owner = node('alpha:F-003-T01', { lane: 'owner' });
+    const m = layoutMatrix([A1, owner], [], [A1.id, owner.id], 'lane', 'state', RUNNING);
+    assert.deepEqual(
+      m.heads.filter((h) => h.kind === 'row').map((h) => h.key),
+      ['agent', 'owner'],
+    );
+  });
+});
+
 describe('F-164-T29 matrix', () => {
   it('reads the PRs a node lists; an older index sends none', () => {
     assert.deepEqual(A2.prs, [{ number: 4, state: 'open', ci: 'pending' }]);

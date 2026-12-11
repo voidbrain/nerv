@@ -162,7 +162,11 @@ for (const [language, words] of /** @type {const} */ ([
           // Shift+F10 on a Tree row.
           await evaluate(click('[data-testid="wg-view-tree"] button'));
           const row = `document.querySelector('.wg-tree .wg-tree-card:not([data-state="done"])')`;
-          await until(`!!${row}`, 10000);
+          // F-197-T01 (requirement changed: the Tree starts folded): open folded rows until a step row shows.
+          await until(
+            `(() => { if (!${row}) document.querySelector('.wg-tree-group[aria-expanded="false"]')?.click(); return !!${row}; })()`,
+            10000,
+          );
           await evaluate(`${row}.focus()`);
           await evaluate(key(row, 'F10', true));
           await until(`!!${menu} && ${inMenu}`, 10000);

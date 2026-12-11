@@ -82,6 +82,33 @@ export function stepCategoryWords(t: StepCategoryDictionary): Record<StepCategor
     none: t.liChartCatNone,
   };
 }
+/** F-198-T01: the i18n words for the macro-areas, in full (the Summary, the filter) and short (a card's tag). */
+export interface MacroAreaDictionary {
+  liChartMacroUi: string;
+  liChartMacroOps: string;
+  liChartMacroDomain: string;
+  liChartMacroIndex: string;
+  liChartMacroAgents: string;
+  liChartMacroUnmapped: string;
+  wgMacroShortUi: string;
+  wgMacroShortOps: string;
+  wgMacroShortDomain: string;
+  wgMacroShortIndex: string;
+  wgMacroShortAgents: string;
+}
+
+/** F-198-T01: each macro-area's words; a step with none gets no tag, so its short word is empty. */
+export function macroAreaWords(t: MacroAreaDictionary): Record<MacroAreaKey, { full: string; short: string }> {
+  return {
+    'ui-bricks': { full: t.liChartMacroUi, short: t.wgMacroShortUi },
+    'ops-security': { full: t.liChartMacroOps, short: t.wgMacroShortOps },
+    'domain-hardware': { full: t.liChartMacroDomain, short: t.wgMacroShortDomain },
+    'index-planning': { full: t.liChartMacroIndex, short: t.wgMacroShortIndex },
+    'agents-models': { full: t.liChartMacroAgents, short: t.wgMacroShortAgents },
+    unmapped: { full: t.liChartMacroUnmapped, short: '' },
+  };
+}
+
 export const MACRO_AREAS: readonly MacroAreaKey[] = [
   'ui-bricks',
   'ops-security',

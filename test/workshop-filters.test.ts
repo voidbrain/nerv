@@ -4,7 +4,14 @@
 // toggles pick projects. Neutral invented data.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { bridgeHidden, filterOptions, readHiddenCategories } from '../src/workshop-filters.ts';
+import {
+  bridgeHidden,
+  filterOptions,
+  keepsQueue,
+  narrowGraph,
+  readHiddenCategories,
+  stepQueues,
+} from '../src/workshop-filters.ts';
 
 it('gives each filter its options with the description as the hint, "all" first', () => {
   const o = filterOptions({
@@ -49,4 +56,53 @@ it('joins the shown steps a hidden chain links, once, and keeps the lines betwee
     e('a:1', 'a:6'),
     { from: 'a:1', to: 'b:4', crossRepo: true, bridged: true },
   ]);
+});
+
+// F-185-T06: each step's queue, from NERV's queue state (each queue's current batch), and the Queue filter's pick.
+it('names the queue whose current batch holds each step', () => {
+  const q = stepQueues([
+    { queue: 1, steps: [{ step: 'a:1' }, { step: 'a:2' }] },
+    { queue: 2, steps: [{ step: 'b:1' }] },
+  ]);
+  assert.deepEqual(
+    [...q],
+    [
+      ['a:1', 1],
+      ['a:2', 1],
+      ['b:1', 2],
+    ],
+  );
+});
+
+it('keeps a step for a queue pick: all, one queue, or the steps in no queue', () => {
+  assert.equal(keepsQueue('', undefined), true);
+  assert.equal(keepsQueue('', 2), true);
+  assert.equal(keepsQueue('2', 2), true);
+  assert.equal(keepsQueue('2', 1), false);
+  assert.equal(keepsQueue('2', undefined), false);
+  assert.equal(keepsQueue('none', undefined), true);
+  assert.equal(keepsQueue('none', 1), false);
+});
+
+it('narrows a graph to the kept steps, joining the lines through the others', () => {
+  const g = {
+    nodes: [{ id: 'a:1' }, { id: 'a:2' }, { id: 'a:3' }],
+    edges: [
+      { from: 'a:1', to: 'a:2', crossRepo: false },
+      { from: 'a:2', to: 'a:3', crossRepo: false },
+    ],
+    partial: false,
+  };
+  const n = narrowGraph(g, (x) => x.id !== 'a:2');
+  assert.deepEqual(
+    n.nodes.map((x) => x.id),
+    ['a:1', 'a:3'],
+  );
+  assert.deepEqual(n.edges, [{ from: 'a:1', to: 'a:3', crossRepo: false, bridged: true }]);
+  assert.equal(n.partial, false);
+  assert.equal(
+    narrowGraph(g, () => true),
+    g,
+    'nothing taken out: the same graph',
+  );
 });

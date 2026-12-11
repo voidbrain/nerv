@@ -1,105 +1,83 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { treeGoals, treeRows } from '../web/src/work-graph-tree.ts';
+import { treeRows } from '../web/src/work-graph-tree.ts';
 
-// F-164-T07 (design 5b, "Critical-path tree"): the goal's prerequisites as nested cards, the critical path expanded,
-// blocked subtrees compacted to one line with a count and owner hours, done subtrees to "N done". Invented data.
+// F-197-T01 (requirement changed, owner 2026-12-10: the Tree lists all open work, not one goal's prerequisites; F-164-T07's
+// critical-path tree is replaced): project › area › record › step in queue order, folded by default, a folded row with
+// its open steps and hours left; the critical path marked on its rows; done steps fold to "✓ n done". Invented data.
 type N = {
   id: string;
+  repo: string;
+  area: string;
+  parent: string;
   state: string;
-  dependsOn: string[];
-  unlocks: string[];
   onCriticalPath: boolean;
-  ownerHours: number | null;
   remainingHours: number | null;
 };
-const n = (id: string, state: string, dependsOn: string[], extra: Partial<N> = {}): N => ({
+const n = (id: string, extra: Partial<N> = {}): N => ({
   id,
-  state,
-  dependsOn,
-  unlocks: [],
+  repo: id.split(':')[0]!,
+  area: 'core',
+  parent: id.split(':')[1]!.slice(0, 5),
+  state: 'available',
   onCriticalPath: false,
-  ownerHours: null,
   remainingHours: 1,
   ...extra,
 });
-// goal ← a (critical) ← b (critical); goal ← c (blocked) ← d; goal ← e (done) ← f (done); goal ← g ← h; b ← x (outside the graph)
 const NODES = [
-  n('goal', 'locked', ['a', 'c', 'e', 'g'], { onCriticalPath: true }),
-  n('a', 'locked', ['b'], { onCriticalPath: true }),
-  n('b', 'available', ['x'], { onCriticalPath: true }),
-  n('c', 'blocked', ['d'], { ownerHours: 0.5 }),
-  n('d', 'blocked', [], { ownerHours: 1 }),
-  n('e', 'done', ['f']),
-  n('f', 'done', []),
-  n('g', 'locked', ['h']),
-  n('h', 'available', []),
-  n('other', 'available', []),
+  n('alpha:F-001-T01', { onCriticalPath: true, remainingHours: 2 }),
+  n('alpha:F-001-T02', { state: 'done' }),
+  n('alpha:F-002-T01', { area: 'docs', remainingHours: 3 }),
+  n('beta:F-010-T01', { state: 'done' }),
 ];
-for (const x of NODES) x.unlocks = NODES.filter((y) => y.dependsOn.includes(x.id)).map((y) => y.id);
-const RANK = new Map([
-  ['g', 1],
-  ['a', 2],
-]);
-const show = (rows: ReturnType<typeof treeRows>) =>
+const RANK = new Map(
+  ['beta:F-010-T01', 'alpha:F-001-T01', 'alpha:F-002-T01', 'alpha:F-001-T02'].map((id, i) => [id, i]),
+);
+const shape = (rows: ReturnType<typeof treeRows<N>>) =>
   rows.map((r) =>
-    r.kind === 'node'
-      ? `${'  '.repeat(r.depth)}${r.node.id}${r.critical ? '*' : ''}${r.hasChildren ? (r.expanded ? ' -' : ' +') : ''}${r.repeat ? ' ^' : ''}`
-      : `${'  '.repeat(r.depth)}[${r.kind} ${r.count}${r.kind === 'blocked' ? ` ${r.ownerHours}h` : ''}${r.expanded ? ' -' : ' +'}]`,
+    r.kind === 'group'
+      ? `${r.depth}:${r.level}:${r.name}:${r.open}/${r.done}:${r.hours}h${r.critical ? ':critical' : ''}${r.expanded ? ':open' : ''}`
+      : r.kind === 'done'
+        ? `${r.depth}:done:${r.count}${r.expanded ? ':open' : ''}`
+        : `${r.depth}:step:${r.node.id}${r.critical ? ':critical' : ''}`,
   );
 
-describe('F-164-T07 critical-path tree', () => {
-  it('nests the prerequisites, expands the critical path, compacts blocked and done subtrees, orders by rank', () => {
-    assert.deepEqual(show(treeRows(NODES, 'goal', RANK, new Set())), [
-      'goal* -',
-      '  g +',
-      '  a* -',
-      '    b*',
-      '  [blocked 2 1.5h +]',
-      '  [done 2 +]',
+describe('F-197-T01 tree', () => {
+  it('folds every project by default, in queue order, with open steps and hours left; a done project too', () => {
+    assert.deepEqual(shape(treeRows(NODES, RANK, new Set())), [
+      '0:project:beta:0/1:0h',
+      '0:project:alpha:2/1:5h:critical',
     ]);
   });
 
-  it('expands a node, a blocked line and a done line by key, and marks a node already shown', () => {
-    const nodes = [...NODES.map((x) => ({ ...x }))];
-    nodes.find((x) => x.id === 'h')!.dependsOn = ['b'];
-    const rows = treeRows(nodes, 'goal', RANK, new Set(['g', 'goal/blocked', 'goal/done']));
-    assert.deepEqual(show(rows), [
-      'goal* -',
-      '  g -',
-      '    h -',
-      '      b* ^',
-      '  a* -',
-      '    b*',
-      '  [blocked 2 1.5h -]',
-      '  c -',
-      '    d',
-      '  [done 2 -]',
-      '  e -',
-      '    f',
+  it('opens a project to its areas, an area to its records, a record to its open steps and its done ones folded', () => {
+    const open = new Set(['p:alpha', 'a:alpha:core', 'r:alpha:core:F-001']);
+    assert.deepEqual(shape(treeRows(NODES, RANK, open)), [
+      '0:project:beta:0/1:0h',
+      '0:project:alpha:2/1:5h:critical:open',
+      '1:area:core:1/1:2h:critical:open',
+      '2:record:F-001:1/1:2h:critical:open',
+      '3:step:alpha:F-001-T01:critical',
+      '3:done:1',
+      '1:area:docs:1/0:3h',
     ]);
+    const done = treeRows(NODES, RANK, new Set([...open, 'd:alpha:core:F-001']));
+    assert.deepEqual(shape(done).slice(5, 7), ['3:done:1:open', '4:step:alpha:F-001-T02']);
   });
 
-  it('a critical node the owner closed folds its subtree', () => {
-    assert.deepEqual(show(treeRows(NODES, 'goal', RANK, new Set(['a']))), [
-      'goal* -',
-      '  g +',
-      '  a* +',
-      '  [blocked 2 1.5h +]',
-      '  [done 2 +]',
-    ]);
-  });
-
-  it('every row has a stable key for collapse state and keyboard focus', () => {
-    const rows = treeRows(NODES, 'goal', RANK, new Set(['goal/blocked']));
-    const keys = rows.map((r) => r.key);
-    assert.equal(new Set(keys).size, keys.length);
-    assert.ok(keys.includes('goal/blocked'));
-  });
-
-  it('goals are the open steps nothing open waits on, the critical path end first, then by rank', () => {
-    assert.deepEqual(treeGoals(NODES, ['b', 'a', 'goal'], RANK), ['goal', 'other']);
-    assert.deepEqual(treeGoals(NODES, [], RANK), ['goal', 'other']);
-    assert.deepEqual(treeGoals([], [], RANK), []);
+  it('gives each row a key the toggles read', () => {
+    const rows = treeRows(NODES, RANK, new Set(['p:alpha', 'a:alpha:core', 'r:alpha:core:F-001']));
+    assert.deepEqual(
+      rows.map((r) => r.key),
+      [
+        'p:beta',
+        'p:alpha',
+        'a:alpha:core',
+        'r:alpha:core:F-001',
+        'alpha:F-001-T01',
+        'd:alpha:core:F-001',
+        'a:alpha:docs',
+      ],
+    );
   });
 });

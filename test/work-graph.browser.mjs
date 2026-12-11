@@ -691,20 +691,39 @@ test(
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe with the task panel open');
         await closePanel();
 
-        // F-164-T07: the critical-path tree. The goal is the end of the critical path; its chain is open and the done
-        // prerequisite folds into one line that opens by click; the goal picker offers the other open end; axe clean.
-        const treeText = () =>
-          evaluate(
-            `[...document.querySelectorAll('.wg-tree-row')].map(li => li.textContent.replace(/\\s+/g, ' ').trim().split(' · ')[0])`,
-          );
+        // F-197-T01 (requirement changed, owner 2026-12-10: the Tree lists all open work as project › area › record ›
+        // step; F-164-T07's critical-path tree and its goal picker are gone, the toolbar's Goal filter narrows it):
+        // folded by default with each row's open steps and hours left, the critical path marked, done steps folded to
+        // "✓ n done" that opens by click; axe clean; a step opens the task panel.
         await evaluate(`document.querySelector('[data-testid="wg-view-tree"] button').click()`);
         await until(`!!document.querySelector('[data-testid="wg-tree"]')`, 5000);
         assert.equal(
           await evaluate(`document.querySelector('[data-testid="wg-view-tree"] button').getAttribute('aria-pressed')`),
           'true',
         );
-        assert.equal(await evaluate(`document.querySelector('[data-testid="wg-tree-goal"]').value`), 'beta:F-002-T01');
-        assert.equal(await evaluate(`document.querySelectorAll('.wg-tree-card.critical').length`), 2);
+        assert.equal(
+          await evaluate(`!!document.querySelector('[data-testid="wg-tree-goal"]')`),
+          false,
+          'no goal picker',
+        );
+        const group = (key) => `document.querySelector('[data-testid="wg-tree-group"][data-key="${key}"]')`;
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="wg-tree-group"]')].map((g) => [g.dataset.key, g.getAttribute('aria-expanded'), g.classList.contains('critical')])`,
+          ),
+          // In queue order: beta's first step comes first.
+          [
+            ['p:beta', 'false', true],
+            ['p:alpha', 'false', true],
+          ],
+        );
+        assert.match(await evaluate(`${group('p:alpha')}.textContent`), /1 open · 2 h left/);
+        for (const key of ['p:alpha', 'a:alpha:api', 'r:alpha:api:F-001']) {
+          await until(`!!${group(key)}`, 5000);
+          await evaluate(`${group(key)}.click()`);
+          await until(`${group(key)}.getAttribute('aria-expanded') === 'true'`, 5000);
+        }
+        await until(`!!document.querySelector('.wg-tree-card.critical[data-node-id="alpha:F-001-T02"]')`, 5000);
         const done = `document.querySelector('[data-testid="wg-tree-done"]')`;
         assert.equal(await evaluate(`${done}.getAttribute('aria-expanded')`), 'false');
         assert.match(await evaluate(`${done}.textContent`), /1 done/);
@@ -729,21 +748,12 @@ test(
           true,
         );
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'Eva light axe on the tree');
-        // A critical node closes by its toggle, and a card opens the same task panel.
-        const toggle = `document.querySelector('.wg-tree-toggle[aria-expanded="true"]')`;
-        await evaluate(`${toggle}.click()`);
-        await until(`document.querySelectorAll('.wg-tree-row').length === 1`, 5000);
-        await evaluate(`document.querySelector('.wg-tree-toggle').click()`);
-        await evaluate(
-          `(() => { const s = document.querySelector('[data-testid="wg-tree-goal"]'); s.value = 'beta:F-003-T01'; s.dispatchEvent(new Event('change')); })()`,
-        );
-        await until(`document.querySelectorAll('.wg-tree-row').length === 1`, 5000);
-        assert.deepEqual(await treeText(), [
-          await evaluate(
-            `document.querySelector('.wg-tree-row').textContent.replace(/\\s+/g, ' ').trim().split(' · ')[0]`,
-          ),
-        ]);
-        await evaluate(`document.querySelector('.wg-tree-card').click()`);
+        // A project folds by its row again, and a card opens the same task panel.
+        await evaluate(`${group('p:alpha')}.click()`);
+        await until(`!document.querySelector('.wg-tree-card[data-node-id="alpha:F-001-T02"]')`, 5000);
+        await evaluate(`${group('p:alpha')}.click()`);
+        await until(`!!document.querySelector('.wg-tree-card[data-node-id="alpha:F-001-T02"]')`, 5000);
+        await evaluate(`document.querySelector('.wg-tree-card[data-node-id="alpha:F-001-T02"]').click()`);
         await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 5000);
         await closePanel();
         await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);

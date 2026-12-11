@@ -69,6 +69,13 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
             [value]="draft().hoursPerDay"
             (change)="set('hoursPerDay', $event)"
         /></label>
+        <label
+          >{{ t().wgMatrixRows }}
+          <select data-testid="tl-rows" [value]="rowsBy()" (change)="onRows($event)">
+            <option value="area">{{ t().wgByArea }}</option>
+            <option value="queue">{{ t().wgFilterQueue }}</option>
+          </select></label
+        >
         <span class="meta" data-testid="tl-speed">{{ speedText() }}</span>
         <span class="meta" data-testid="tl-planned">{{ planned() }}</span>
       </p>
@@ -379,8 +386,20 @@ export class TimelineView {
   protected readonly items = computed<GanttItem[]>(() => {
     const t = this.t();
     const f = this.changed() ? this.whatIf() : this.current();
-    const groupOf = (i: (typeof f.items)[number]) => (i.pinned ? t.tlNow : i.area);
-    const rank = (i: (typeof f.items)[number]) => (i.pinned ? -1 : (i.areaRank ?? 1e6));
+    // F-185-T06: by queue, a row per queue the forecast runs, the owner's sessions first and the night last.
+    const byQueue = this.rowsBy() === 'queue';
+    const groupOf = (i: (typeof f.items)[number]) =>
+      byQueue
+        ? i.lane === 'owner'
+          ? t.tlRowYou
+          : i.queue === -1
+            ? t.rvNight
+            : t.rvQueue.replace('{n}', String(i.queue))
+        : i.pinned
+          ? t.tlNow
+          : i.area;
+    const rank = (i: (typeof f.items)[number]) =>
+      byQueue ? (i.lane === 'owner' ? 0 : i.queue === -1 ? 1e6 : i.queue) : i.pinned ? -1 : (i.areaRank ?? 1e6);
     return [...f.items]
       .sort((a, b) => rank(a) - rank(b) || a.start - b.start)
       .map((i) => {
@@ -398,6 +417,12 @@ export class TimelineView {
         };
       });
   });
+
+  /** F-185-T06: the forecast's rows by area (the default) or by queue. */
+  protected readonly rowsBy = signal<'area' | 'queue'>('area');
+  protected onRows(e: Event): void {
+    this.rowsBy.set((e.target as HTMLSelectElement).value === 'queue' ? 'queue' : 'area');
+  }
 
   /** F-170-T09: the goal as a marker at its forecast landing. */
   protected readonly markers = computed<GanttMarker[]>(() => {

@@ -39,7 +39,7 @@ import {
   type Seen,
   branchRows,
 } from './work-graph-layout.ts';
-import { treeGoals, treeRows } from './work-graph-tree.ts';
+import { treeRows, type TreeRow } from './work-graph-tree.ts';
 import {
   isIdQuery,
   matchesFound,
@@ -90,7 +90,12 @@ import {
   startsAfter,
 } from '../../src/workshop-cards.ts';
 import { workshopCounts, type Count } from '../../src/workshop-counts.ts';
-import { stepCategoryToken, stepCategoryWords } from '../../src/live-index-charts.ts';
+import {
+  macroAreaWords,
+  stepCategoryToken,
+  stepCategoryWords,
+  type MacroAreaKey,
+} from '../../src/live-index-charts.ts';
 import { OWNER_CATEGORIES, STEP_CATEGORIES, type StepCategory } from '../../src/live-index.ts';
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import {
@@ -166,7 +171,7 @@ function readLayoutChoice(): LayoutChoice {
     const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
     return {
       kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
-      rows: v?.rows === 'project' ? 'project' : fallback.rows,
+      rows: v?.rows === 'project' || v?.rows === 'queue' || v?.rows === 'lane' ? v.rows : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
       colour: v?.colour === 'project' || v?.colour === 'category' ? v.colour : fallback.colour,
       size: v?.size === 'steps' ? 'steps' : fallback.size,
@@ -613,33 +618,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
           <ng-container *ngTemplateOutlet="catLegendTpl" />
-          @if (goals().length > 1) {
-            <label class="wg-bar-label wg-tree-goal">
-              {{ t().wgFilterGoal }}
-              <select class="wg-btn" data-testid="wg-tree-goal" [value]="goal()" (change)="onGoal($event)">
-                @for (g of goals(); track g) {
-                  <option [value]="g">{{ g }} · {{ titleOf(g) }}</option>
-                }
-              </select>
-            </label>
-          }
           <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
             @for (r of tree(); track r.key) {
               <li class="wg-tree-row" [style.padding-inline-start.px]="r.depth * 18">
                 @if (r.kind === 'node') {
-                  @if (r.hasChildren) {
-                    <button
-                      type="button"
-                      class="wg-tree-toggle"
-                      [attr.aria-expanded]="r.expanded"
-                      [attr.aria-label]="t().wgTreeToggle.replace('{label}', r.node.id)"
-                      (click)="toggleTree(r.node.id)"
-                    >
-                      <span class="wg-tree-chev" [class.open]="r.expanded" aria-hidden="true"></span>
-                    </button>
-                  } @else {
-                    <span class="wg-tree-gap" aria-hidden="true"></span>
-                  }
+                  <span class="wg-tree-gap" aria-hidden="true"></span>
                   <button
                     type="button"
                     class="wg-node wg-tree-card"
@@ -680,7 +663,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
                         role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
                       }}</span>
                     }
-                    <span class="wg-node-meta">{{ r.repeat ? t().wgTreeRepeat : nodeHours(r.node) }}</span>
+                    <span class="wg-node-meta">{{ nodeHours(r.node) }}</span>
+                    @if (macroShort(r.node); as m) {
+                      <span class="wg-macro" data-testid="wg-macro" [attr.title]="macroFull(r.node)" aria-hidden="true">{{ m }}</span>
+                      <span class="wg-sr">{{ macroFull(r.node) }}</span>
+                    }
+                    @if (queues().get(r.node.id); as q) {
+                      <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
+                    }
                     @if (working().get(r.node.id); as w) {
                       <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)" aria-hidden="true"
                         ><span>▶</span> {{ workingShort(w) }}</span
@@ -689,7 +679,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     }
                     <span class="wg-sr">{{ stateWord(r.node.state) }}</span>
                   </button>
-                  @if (!r.repeat && r.node.state !== 'done') {
+                  @if (r.node.state !== 'done') {
                     <span class="wg-move wg-move-row" data-testid="wg-move" role="group" [attr.aria-label]="t().wgMove + ' ' + r.node.stepId">
                       <bx-icon-button
                         size="sm"
@@ -716,15 +706,32 @@ function readLines(): { dependency: boolean; flow: boolean } {
                       />
                     </span>
                   }
+                } @else if (r.kind === 'group') {
+                  <button
+                    type="button"
+                    class="wg-btn wg-tree-group"
+                    data-testid="wg-tree-group"
+                    [attr.data-key]="r.key"
+                    [class.critical]="r.critical"
+                    [attr.aria-expanded]="r.expanded"
+                    (click)="toggleTree(r.key)"
+                  >
+                    <span class="wg-tree-chev" [class.open]="r.expanded" aria-hidden="true"></span>
+                    @if (r.critical) {
+                      <span class="wg-tree-star" aria-hidden="true" [attr.title]="t().wgCritical"></span>
+                      <span class="wg-sr">{{ t().wgCritical }}</span>
+                    }
+                    {{ groupName(r) }} · {{ groupText(r) }}
+                  </button>
                 } @else {
                   <button
                     type="button"
                     class="wg-btn wg-tree-group"
-                    [attr.data-testid]="'wg-tree-' + r.kind"
+                    data-testid="wg-tree-done"
                     [attr.aria-expanded]="r.expanded"
-                    (click)="toggleTree(groupKey(r.key))"
+                    (click)="toggleTree(r.key)"
                   >
-                    {{ r.expanded ? '▾' : r.kind === 'done' ? '✓' : '▸' }} {{ groupText(r) }}
+                    {{ r.expanded ? '▾' : '✓' }} {{ t().wgTreeDone.replace('{count}', '' + r.count) }}
                   </button>
                 }
               </li>
@@ -819,6 +826,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
                 <select class="wg-btn" data-testid="wg-matrix-rows" [value]="layoutChoice().rows" (change)="onMatrix('rows', $event)">
                   <option value="area">{{ t().wgByArea }}</option>
                   <option value="project">{{ t().wgByProject }}</option>
+                  <option value="queue">{{ t().wgFilterQueue }}</option>
+                  <option value="lane">{{ t().wgFilterLane }}</option>
                 </select>
               </label>
               <label class="wg-bar-label">
@@ -1097,8 +1106,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
-                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id)) {
+                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id) || macroShort(p.node)) {
                     <span class="wg-node-time" aria-hidden="true">
+                      @if (macroShort(p.node); as m) {
+                        <span class="wg-macro" data-testid="wg-macro" [attr.title]="macroFull(p.node)">{{ m }}</span>
+                      }
+                      @if (queues().get(p.node.id); as q) {
+                        <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
+                      }
                       @if (cardWorking(p.node.id); as w) {
                         <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
                           ><span aria-hidden="true">▶</span> {{ workingShort(w) }}</span
@@ -1119,7 +1134,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
                     <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
                   }
                   <span class="wg-sr"
-                    >{{ p.node.title }} · {{ stateWord(p.node.state) }} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}@if (
+                    >{{ p.node.title }} · {{ stateWord(p.node.state) }}@if (macroShort(p.node)) { · {{ macroFull(p.node) }}}@if (queues().get(p.node.id); as q) { · {{ queueWord(q) }}} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}@if (
                       working().get(p.node.id);
                       as w
                     ) {
@@ -1959,6 +1974,22 @@ function readLines(): { dependency: boolean; flow: boolean } {
       color: var(--accent);
       white-space: nowrap;
     }
+    /* A step's macro-area as a short tag, muted, framed by a hairline. */
+    .wg-macro {
+      padding: 0 3px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    /* The queue a step is in: the runner icon beside the queue's name, muted. */
+    .wg-queue {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
     .wg-working-legend {
       color: var(--muted);
       font-size: 12px;
@@ -2533,29 +2564,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
       border: 1px solid var(--border);
       border-radius: 6px;
     }
-    .wg-tree-goal {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 6px;
-    }
     .wg-tree-row {
       display: flex;
       align-items: center;
       gap: 4px;
     }
-    .wg-tree-toggle,
     .wg-tree-gap {
       flex: none;
       width: 24px;
       height: 24px;
-    }
-    .wg-tree-toggle {
-      background: none;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      cursor: pointer;
     }
     .wg-tree-chev {
       display: inline-block;
@@ -2567,10 +2584,6 @@ function readLines(): { dependency: boolean; flow: boolean } {
     }
     .wg-tree-chev.open {
       transform: rotate(45deg);
-    }
-    .wg-tree-toggle:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
     }
     /* One line per row, about 28 px: details open in the side panel. */
     .wg-tree-card {
@@ -2632,7 +2645,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
       clip: rect(0 0 0 0);
       white-space: nowrap;
     }
+    /* A Tree project, area or record row: its chevron, name, open steps and hours left. */
     .wg-tree-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       text-align: left;
     }
     .wg-crit-badge {
@@ -3105,6 +3122,8 @@ export class WorkGraphView {
   readonly query = input('');
   /** F-164-T29: the steps a NERV coding job is running on ("repo:STEP"), In progress in the Kanban preset. */
   readonly running = input<readonly string[]>([]);
+  /** F-185-T06: each step's queue from NERV's queue state ("repo:ID" to the queue number). */
+  readonly queues = input<ReadonlyMap<string, number>>(new Map());
   /** F-164-T05: the coding jobs, so a step a job runs on says which job and since when. */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
   /** F-164-T05: the minute the markers are measured against, so an expired claim drops without a reload. */
@@ -3305,6 +3324,7 @@ export class WorkGraphView {
         // the wrap's padding and border, and room for a vertical scroll bar that may appear once the cards are in
         (this.wrapWidth() - 28) / this.zoom(),
         { cols: new Set(this.folded().cols), rows: new Set(this.folded().rows) },
+        this.queues(),
       );
     if (c.kind === 'treemap')
       return layoutTreemap(
@@ -3619,15 +3639,9 @@ export class WorkGraphView {
     const q = this.query();
     return q && this.found() && !isIdQuery(q) ? searchMarks(title, q) : [{ text: title, mark: false }];
   }
-  protected readonly goals = computed(() => treeGoals(this.graph().nodes, this.graph().criticalPath, this.rankOf()));
-  protected readonly goal = linkedSignal<string[], string>({
-    source: this.goals,
-    computation: (g, prev) => (prev && g.includes(prev.value) ? prev.value : (g[0] ?? '')),
-  });
+  /** F-197-T01: the rows the owner opened; the Tree lists what the filters leave (the toolbar's Goal filter included). */
   private readonly treeToggled = signal<ReadonlySet<string>>(new Set());
-  protected readonly tree = computed(() =>
-    treeRows(this.graph().nodes, this.goal(), this.rankOf(), this.treeToggled()),
-  );
+  protected readonly tree = computed(() => treeRows(this.filtered(), this.rankOf(), this.treeToggled()));
 
   private readonly edgesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('edges');
   private readonly wrap = viewChild<ElementRef<HTMLElement>>('wrap');
@@ -3843,19 +3857,21 @@ export class WorkGraphView {
     });
   }
 
-  /** A group row's key ends "<parent id>/<kind>", the key the tree reads. */
-  protected groupKey(rowKey: string): string {
-    return rowKey.split('/').slice(-2).join('/');
+  /** F-197-T01: a group row's name: the project's, the area's title, or the record's ID and title. */
+  protected groupName(r: Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>): string {
+    const [, repo = '', area = ''] = r.key.split(':');
+    if (r.level === 'project') return repoMark(this.graph().repos, r.name).name;
+    if (r.level === 'area') return this.areaList().find((a) => a.repo === repo && a.id === area)?.title ?? r.name;
+    const title = this.graph().records.find((x) => x.repo === repo && x.recordId === r.name)?.title;
+    return title ? `${r.name} · ${title}` : r.name;
   }
 
-  protected groupText(r: { kind: 'blocked' | 'done'; count: number; ownerHours: number }): string {
-    return (r.kind === 'blocked' ? this.t().wgTreeBlocked : this.t().wgTreeDone)
-      .replace('{count}', String(r.count))
-      .replace('{hours}', String(r.ownerHours));
-  }
-
-  protected onGoal(ev: Event): void {
-    this.goal.set((ev.target as HTMLSelectElement).value);
+  /** F-197-T01: a group's open steps and hours left; a group with none open, its done steps. */
+  protected groupText(r: Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>): string {
+    const t = this.t();
+    return r.open
+      ? t.wgTreeOpen.replace('{open}', String(r.open)).replace('{hours}', String(r.hours))
+      : '✓ ' + t.wgTreeDone.replace('{count}', String(r.done));
   }
 
   protected titleOf(id: string): string {
@@ -4444,7 +4460,8 @@ export class WorkGraphView {
 
   protected onMatrix(which: 'rows' | 'cols', ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
-    if (which === 'rows' && (value === 'area' || value === 'project')) this.setLayout({ rows: value });
+    if (which === 'rows' && (value === 'area' || value === 'project' || value === 'queue' || value === 'lane'))
+      this.setLayout({ rows: value });
     if (which === 'cols' && (value === 'state' || value === 'kanban')) this.setLayout({ cols: value });
   }
 
@@ -4464,7 +4481,7 @@ export class WorkGraphView {
 
   /** A project heading's icon, beside its name; none when the project has no icon. */
   protected headMark(h: LayoutHead): string {
-    if (h.kind !== 'project' && !(h.kind === 'row' && !h.key.includes(':'))) return '';
+    if (h.kind !== 'project' && !(h.kind === 'row' && this.layoutChoice().rows === 'project')) return '';
     const r = repoMark(this.graph().repos, h.key);
     return r.mark === r.name ? '' : r.mark;
   }
@@ -4479,9 +4496,27 @@ export class WorkGraphView {
       done: t.wgKanbanDone,
     };
     if (h.kind === 'col') return kanban[h.key] ?? this.stateWord(h.key as WorkGraphNodeState);
+    // F-185-T06: a queue row in words; a lane row by the lane's name, as the Lane filter shows it.
+    const rows = this.layoutChoice().rows;
+    if (h.kind === 'row' && rows === 'queue') return h.key === 'none' ? t.wgQueueNone : this.queueWord(Number(h.key));
+    if (h.kind === 'row' && rows === 'lane') return h.key;
     if (h.kind === 'project' || (h.kind === 'row' && !h.key.includes(':')))
       return repoMark(this.graph().repos, h.key).name;
     return h.kind === 'row' ? h.key : h.key.slice(h.key.indexOf(':') + 1);
+  }
+
+  /** F-198-T01: a step's macro-area, short on its tag and in full as the tag's tooltip and in its name. */
+  private readonly macroWords = computed(() => macroAreaWords(this.t()));
+  protected macroShort(n: WorkGraphNode): string {
+    return n.macroArea ? (this.macroWords()[n.macroArea as MacroAreaKey]?.short ?? '') : '';
+  }
+  protected macroFull(n: WorkGraphNode): string {
+    return n.macroArea ? (this.macroWords()[n.macroArea as MacroAreaKey]?.full ?? '') : '';
+  }
+
+  /** F-185-T06: a queue's name, "Queue 1". */
+  protected queueWord(q: number): string {
+    return this.t().rvQueue.replace('{n}', String(q));
   }
 
   /** F-164-T61: where a step named in the panel stands, in words; its icon comes from the stylesheet. */

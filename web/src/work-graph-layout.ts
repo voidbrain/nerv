@@ -257,7 +257,8 @@ function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: rea
   return out;
 }
 
-export type MatrixRows = 'area' | 'project';
+/** F-185-T06: rows by queue (NERV's queue state) and by lane (who runs the step) too. */
+export type MatrixRows = 'area' | 'project' | 'queue' | 'lane';
 export type MatrixCols = 'state' | 'kanban';
 export type KanbanColumn = 'planned' | 'progress' | 'pr' | 'verify' | 'done';
 // B-230: a step to verify (F-164-T59) has its own column by State too, never Available.
@@ -286,7 +287,7 @@ export function kanbanColumn(
 }
 
 /**
- * F-164-T29, the matrix: a row per area ("repo:area") or project in the order its first step comes in the queue, a
+ * F-164-T29, the matrix: a row per area ("repo:area"), project, queue or lane (F-185-T06) in the order its first step comes in the queue, a
  * column per state or Kanban column (every column, empty or not); a cell's cards stacked in queue order.
  */
 export function layoutMatrix(
@@ -298,9 +299,17 @@ export function layoutMatrix(
   running: ReadonlySet<string>,
   width = Infinity,
   collapsed: MatrixCollapsed = NONE_COLLAPSED,
+  queues: ReadonlyMap<string, number> = new Map(),
 ): WorkGraphLayout {
   const queue = queued(nodes, order);
-  const rowOf = (n: WorkGraphNode) => (rows === 'project' ? n.repo : `${n.repo}:${n.area}`);
+  const rowOf = (n: WorkGraphNode): string =>
+    rows === 'project'
+      ? n.repo
+      : rows === 'queue'
+        ? String(queues.get(n.id) ?? 'none')
+        : rows === 'lane'
+          ? n.lane
+          : `${n.repo}:${n.area}`;
   const colOf = (n: WorkGraphNode): string =>
     cols === 'kanban' ? kanbanColumn(n, running) : n.state !== 'done' && toVerify(n) ? 'verify' : n.state;
   const colKeys: string[] = cols === 'kanban' ? KANBAN_COLUMNS : STATE_COLUMNS;
