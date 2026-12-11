@@ -90,6 +90,7 @@ import {
 } from '../../src/finding-send.ts';
 import { Session } from './session.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
+import { sameValue } from '../../src/dashboard-view.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 
 /**
@@ -277,7 +278,7 @@ export const underDialog = (html: string): string =>
             />
             <bx-sunburst-chart
               [label]="c.treeLabel"
-              [data]="c.hours"
+              [data]="hoursTree()"
               [unit]="c.treeUnit"
               [emptyText]="t().liChartEmpty"
               [tableLabel]="t().liChartTable"
@@ -1462,6 +1463,12 @@ export class SummaryPanel {
       treeValueHeader: metric === 'hours' ? t.liChartHoursHeader : t.liChartCount,
     };
   });
+
+  /**
+   * B-320: the sunburst's tree, kept while what it draws is the same: the sunburst goes back to the solution when its
+   * data changes, so an answer that changes nothing drawn (the views read when the Summary opens) keeps the zoom.
+   */
+  protected readonly hoursTree = computed(() => this.activeCharts()?.hours ?? null, { equal: sameValue });
 
   /** F-149-T06: merged PRs per week and project, from the coordinator's work_stats. */
   readonly merged = input<LiveIndexMergedView | null>(null);
