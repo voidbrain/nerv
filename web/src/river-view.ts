@@ -49,6 +49,7 @@ import { PlanColumn } from './plan-column.ts';
   imports: [BxRiver, GroupPanel, PlanColumn],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
+    '(document:pointercancel)': 'pressAt(null)',
     '(document:click)': 'clickOutside($event)',
     '(document:keydown.escape)': 'escape($event)',
   },
@@ -326,8 +327,9 @@ export class RiverView {
     this.host.nativeElement.querySelector<HTMLElement>(`[data-batch-id="${CSS.escape(id)}"] button`)?.focus();
   }
   private press: { x: number; y: number } | null = null;
-  protected pressAt(e: PointerEvent): void {
-    this.press = { x: e.clientX, y: e.clientY };
+  /** A press the browser cancels (it took the gesture) leaves no position behind. */
+  protected pressAt(e: PointerEvent | null): void {
+    this.press = e && { x: e.clientX, y: e.clientY };
   }
   /** The panel is open and the task panel or the chat does not hold the page: a click or Escape is the river's. */
   private ours(e: Event, inside: string): boolean {
