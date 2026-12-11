@@ -149,6 +149,11 @@ export const HELP_GROUPS: HelpGroup[] = [
           'queue N done STEP [--pr N] [--note TEXT] | queue N skip STEP --note TEXT | queue N open STEP',
         ],
       },
+      {
+        name: 'mcp-queue',
+        args: '--queue N [--home PATH]',
+        about: "A queue's batch and progress over MCP on stdio, for an agent's own MCP client to start",
+      },
       { name: 'seats', args: '[check | key SEAT-ID]', about: 'MAGI seats and their keys' },
       {
         name: 'placement',

@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Agents read and update their queue batch over MCP",
   "goal": "An agent without a shell reaches its batch the same way the CLI does",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-185-T01 on 2026-12-08: the CLI (`nerv queue`) is built; NERV serves no MCP server to agents yet",
     "Two tools, queue_batch (read) and queue_progress (done, skipped with why, open; PR and note), over the same QueueStore and its checks; refused input named",
@@ -12,14 +12,18 @@
     "design: docs/design/F-185-T08.md",
     "Design review 2026-12-11 (fresh context, design-reviewer, Queue A batch 23): 9 findings folded into the note (--home so the join test never opens the real database, Store and lifecycle checks per call, gh best effort, note and PR checks in QueueStore.progress, the local-core Ledger rule quoted); stays planned. Owner questions in the note: keep queue progress outside the Ledger as the CLI is, and adopt about 3 to 3.5 h?",
     "2026-12-11 (Queue A batch 17): skipped for a design review: NERV serves no MCP server to agents yet, so queue_batch and queue_progress mean a new tool surface agents can call (who may call it, how a session is named, which writes it may make, its transport); security behaviour needs a fresh-context design first",
-    "2026-12-11, owner decision in chat: adopted (docs/design/F-185-T08.md, about 3–3.5 h); queue progress stays outside the Ledger for now. Main session finding the same day: agents NERV starts mostly cannot run `nerv queue` (Codex's workspace-write sandbox refuses writes to ~/.nerv; Claude in acceptEdits mode needs approval for shell commands; OpenCode with a local model has a shell tool of uneven use), so this step is how NERV-run agents report progress; proposed to the owner to come before F-185-T04. The build first checks whether an MCP server a Codex session starts may write outside the worktree"
+    "2026-12-11, owner decision in chat: adopted (docs/design/F-185-T08.md, about 3–3.5 h); queue progress stays outside the Ledger for now. Main session finding the same day: agents NERV starts mostly cannot run `nerv queue` (Codex's workspace-write sandbox refuses writes to ~/.nerv; Claude in acceptEdits mode needs approval for shell commands; OpenCode with a local model has a shell tool of uneven use), so this step is how NERV-run agents report progress; proposed to the owner to come before F-185-T04. The build first checks whether an MCP server a Codex session starts may write outside the worktree",
+    "2026-12-11 (Queue B batch 8): checked first: an MCP server a Codex session starts may write outside its worktree (Codex CLI 0.171, `codex exec --sandbox workspace-write` with a probe server that wrote a file under the home folder: written; the sandbox covers the shell, not MCP servers), so `nerv mcp-queue` can update ~/.nerv where the agent's shell cannot",
+    "2026-12-11 (Queue B batch 8): built parts 1 and 2 of the note: src/mcp-queue-server.ts (queue_batch, queue_progress; a Store per call after the promotion, root-migration and lifecycle checks; gh best effort within 5 s), `nerv mcp-queue --queue N [--home PATH]`, the store's two new refusals (a PR beyond a safe whole number, a note with a control character); tests test/mcp-queue-server.test.ts, test/queue-store.test.ts and the join test/mcp-queue-join.test.ts (temporary HOME and --home, NERV's own McpClient, the CLI shows the progress, a promotion marker mid-session refuses the next call); guide docs/guides/agent-queue.md. Part 3 (queue_report and the sweep through this door) needs F-185-T05's store part, still in the open NERV#1498"
   ],
   "dependsOn": [
     "F-185-T01"
   ],
   "resources": [
     "AGENTS.md",
-    "docs/design/F-185-T08.md"
+    "docs/design/F-185-T08.md",
+    "src/mcp-queue-server.ts",
+    "docs/guides/agent-queue.md"
   ],
   "capabilities": [
     "bounded-edit"
