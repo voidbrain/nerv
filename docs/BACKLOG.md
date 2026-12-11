@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 27 | 7 | 87 | 65 |
+| **This week** | 27 | 7 | 88 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 103 | 115 |
+| **Open** | 103 | 116 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 862.75 h agent + 29.5 h owner across 704 open steps of 102 features and 114 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 863 h agent + 29.5 h owner across 705 open steps of 102 features and 115 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3111,6 +3111,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-330-T01: [PR #1521](https://github.com/voidbrain/nerv/pull/1521) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### <a id="b-332"></a>[🐞 B-332](#top)
+
+**workshop-recap browser test fails on Friday evenings and weekends (Italian weekday pattern)**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.25 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-332-T01 — The recap tooltip pattern accepts Saturday and Sunday in Italian (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-11 (Friday ~21:30) on #1520 (run 48854775495, job 150229645049, browser-extended): test/workshop-recap.browser.mjs:114 expects the Italian tooltip 'Parte \\S+dì … 19:00', but a card that starts Saturday reads 'Disponibile · Parte sabato 12 dicembre 2026 alle ore 19:00': sabato and domenica do not end in -dì. The product is right; the test's pattern misses two days |
+| **Reproduce** | Run browser-extended when the forecast start falls on a Saturday or Sunday (Friday after 19:00, Saturday, Sunday) |
+| **Check** | The Italian pattern accepts every weekday (sabato, domenica); the English one already does |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-332-t01"></a>B-332-T01 — The recap tooltip pattern accepts Saturday and Sunday in Italian | — | 0 h | 0.25 h | Implemented; verification pending | ci-and-tests | [PR #1523](https://github.com/voidbrain/nerv/pull/1523) pattern fixed |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.25 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-332.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-332-T01: [PR #1523](https://github.com/voidbrain/nerv/pull/1523) pattern fixed. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
