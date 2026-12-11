@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-211",
+  "kind": "feature",
+  "title": "Run trace: each coding job and Misato turn as a tree and a waterfall of its steps, with model, tokens and time",
+  "priority": "P2",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}

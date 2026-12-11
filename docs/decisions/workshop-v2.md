@@ -214,7 +214,7 @@ Summary: the project table, the solution-wide table, the charts
 - **The page fills the window and never scrolls;** the side column, the steps view and the task panel each scroll inside themselves (F-164-T68).
 - **Side column sections** collapse and expand, remembered on the device: Running (the Now lane, F-164-T65) and Done (F-164-T66) first, then Queues (a click filters the steps to that queue; F-164-T81, after the queues of F-164-T12), Areas, and Runway last, collapsed by default (F-164-T69).
 - **Three main tabs:** Steps, Your turn, Summary. Order becomes the List view, where the steps are moved (F-164-T45, T58). Timeline is a Steps view, and the side column collapses on its own while it shows (F-170-T02). Charts move into Summary (F-166-T13).
-- **One compact toolbar line** with search, chips, the tabs, the view and icon toggles; every control stays in its place whatever the view (F-164-T70, F-169-T09).
+- **One compact toolbar** with search, chips, the tabs, the view and icon toggles; every control stays in its place whatever the view (F-164-T70, F-169-T09). Owner 2026-12-11 (F-210-T01): the page switches (Graph, Kanban, Calendar, …) form a row of their own, first; the filters and actions a row below in whole groups, several rows when they do not fit.
 - **A header strip on every page** shows the running agents next to the usage bar; a click opens the coding page (F-170-T07, F-170-T06).
 - **Phone:** one column; the sections become a collapsible strip above the steps, and the panel opens full screen.
 

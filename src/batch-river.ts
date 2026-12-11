@@ -20,6 +20,10 @@ export interface RiverPlanStep {
   done: boolean;
   /** F-181-T07: it cannot start yet, its prerequisites not done: a hatched gene. */
   waiting: boolean;
+  /** F-181-T16: the owner's step (🧑 on its icon). */
+  owner: boolean;
+  /** F-181-T16: an agent step with an open owner step among its prerequisites: it waits on the owner. */
+  waitsOnOwner: boolean;
 }
 
 export interface RiverPlanBatch {
@@ -158,6 +162,13 @@ export function riverPlan(
           verify: awaitsVerification(n),
           done: isDone(n),
           waiting: !isDone(n) && !agentCanStart(n),
+          owner: isOwnersStep(n),
+          waitsOnOwner:
+            !isOwnersStep(n) &&
+            n.dependsOn.some((d) => {
+              const p = byId.get(d);
+              return !!p && isOwnersStep(p) && !isDone(p);
+            }),
         })),
         done: own.filter((n) => isDone(n)).length,
         hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,

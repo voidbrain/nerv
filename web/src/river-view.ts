@@ -11,7 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { BxRiver, workGraphAreaStyle, type RiverBatch } from '@voidbrain/bricks/components';
+import { BxRiver, BxToggle, workGraphAreaStyle, type RiverBatch } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
   riverFind,
@@ -26,13 +26,25 @@ import { forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/for
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
-import { areaOrder, refLabel, type RepoName } from '../../src/workshop-cards.ts';
+import { areaOrder, refLabel, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
 import { PlanColumn } from './plan-column.ts';
+
+const STACK_KEY = 'nerv.river.stacked';
+
+/** F-181-T16: the queues stacked on this device, by number. */
+function storedStacks(): number[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(STACK_KEY) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((q): q is number => Number.isInteger(q) && q > 0) : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * F-181-T03: the batch river, a Workshop Steps view (layout A, F-181-T04), drawn by 🧱 Bricks bx-river: one column per
@@ -46,7 +58,7 @@ import { PlanColumn } from './plan-column.ts';
  */
 @Component({
   selector: 'nerv-river',
-  imports: [BxRiver, GroupPanel, PlanColumn],
+  imports: [BxRiver, BxToggle, GroupPanel, PlanColumn],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
     '(document:pointercancel)': 'pressAt(null)',
@@ -72,6 +84,9 @@ import { PlanColumn } from './plan-column.ts';
           /></label>
           <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
         </form>
+        <bx-toggle data-testid="rv-stack-all" [checked]="stackedAll()" (checkedChange)="stackAll($event)">{{
+          t().rvStackAll
+        }}</bx-toggle>
         @if (!wide()) {
           <button type="button" class="rv-btn rv-plan-open" data-testid="rv-plan-open" (click)="planOpen.set(true)">
             {{ t().rpPlan }}
@@ -87,7 +102,9 @@ import { PlanColumn } from './plan-column.ts';
         [nowLabel]="nowLabel()"
         [blockers]="blockers()"
         [labels]="labels()"
+        [stacked]="stackedNames()"
         [(selected)]="selected"
+        (stackToggle)="stackToggle($event)"
       />
       @if (planOpen() || (wide() && !picked())) {
         <div
@@ -411,8 +428,11 @@ export class RiverView {
   protected label(b: RiverPlanBatch): string {
     return `Q${b.queue}·${b.round}`;
   }
-  protected readonly batches = computed<RiverBatch[]>(() =>
-    this.plan().map((b) => ({
+  protected readonly batches = computed<RiverBatch[]>(() => {
+    const t = this.t();
+    const repos = this.repos();
+    const active = this.activeStep();
+    return this.plan().map((b) => ({
       id: b.id,
       // B-330: a running batch says since when it runs, a planned one its forecast start.
       label:
@@ -427,10 +447,54 @@ export class RiverView {
       total: b.steps.length,
       hoursLeft: b.hoursLeft,
       status: b.status,
-      steps: b.steps.map((s) => ({ id: s.id, area: workGraphAreaStyle(s.area, this.areas()), waiting: s.waiting })),
+      // F-181-T16: one icon per step (done, running now, to do), the owner's marks, and the step as a full card for
+      // the stacked look; the ID reads with its project's name (B-295).
+      steps: b.steps.map((s) => {
+        const area = workGraphAreaStyle(s.area, this.areas());
+        const repoId = s.id.slice(0, s.id.indexOf(':'));
+        return {
+          id: refName(repos, s.id),
+          area,
+          waiting: s.waiting,
+          state: s.done ? ('done' as const) : active.get(b.id) === s.id ? ('running' as const) : ('todo' as const),
+          owner: s.owner,
+          waitsOnOwner: s.waitsOnOwner,
+          card: {
+            id: refName(repos, s.id),
+            title: s.title,
+            projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+            projectLabel: repoMark(repos, repoId).name,
+            areaStyle: area,
+            meta: s.done ? t.rvStepDone : s.hours === null ? '—' : s.hours + ' h',
+          },
+        };
+      }),
       dependsOn: b.dependsOn,
-    })),
+    }));
+  });
+  /** F-181-T16: the stacked queues (their numbers), kept on this device; Stack all stacks every queue. */
+  private readonly stacked = signal<readonly number[]>(storedStacks());
+  protected readonly stackedNames = computed(() =>
+    this.stacked().flatMap((q) => (this.queueNames()[q - 1] ? [this.queueNames()[q - 1]!] : [])),
   );
+  protected readonly stackedAll = computed(() => this.stackedNames().length === this.queueNames().length);
+  private keepStacks(queues: readonly number[]): void {
+    this.stacked.set(queues);
+    try {
+      localStorage.setItem(STACK_KEY, JSON.stringify(queues));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
+  protected stackToggle(name: string): void {
+    const q = this.queueNames().indexOf(name) + 1;
+    if (!q) return;
+    const now = this.stacked();
+    this.keepStacks(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+  }
+  protected stackAll(on: boolean): void {
+    this.keepStacks(on ? this.queueNames().map((_, i) => i + 1) : []);
+  }
   /** F-181-T09: the last search and where it found the step, null before any. */
   private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);
   protected readonly found = computed(() => {
@@ -499,6 +563,15 @@ export class RiverView {
       zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
       stack: t.rvStack,
       now: t.rvToNow,
+      band: {
+        steps: t.rvBandSteps,
+        done: t.rvBandDone,
+        running: t.rvBandRunning,
+        todo: t.rvBandTodo,
+        owner: t.rvBandOwner,
+        waitsOnOwner: t.rvBandWaitsOnOwner,
+        you: t.rvBandYou,
+      },
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvDone, blocked: t.rvBlocked },
       done: t.rvDone,
       hoursLeft: t.rvHoursLeft,

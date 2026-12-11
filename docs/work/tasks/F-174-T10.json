@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T10",
+  "parent": "F-174",
+  "title": "Evaluate unkernel (Linux in WebAssembly, in the browser) for the code page",
+  "goal": "Evaluate unkernel (Linux in WebAssembly, in the browser) for the code page",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-12 in chat: \"https://github.com/pithings/unkernel (maybe for code page?)\". unkernel: Linux 7.x compiled to wasm with a real MMU, unmodified arm64 Alpine/Debian binaries, boots in under a second, persistent disk, network, a JavaScript SDK; GPL-2.0; CPU-heavy work well behind native (apk add python3 about 3.4 s)",
+    "Answer in docs/decisions/coding-jobs.md: what it could do on the code page that the host terminals (F-174) cannot (an isolated scratch shell on the phone or when the base is offline; trying a command before it runs on the host; a sandbox for a model-proposed command), what it cannot (the repositories, keys, Docker, Node/Angular builds at usable speed, the agents' tools), the GPL-2.0 and bundle-size cost (about 10 MB) in the Workshop; a 30-minute spike in a scratch folder (SDK boot, one command, timing) is allowed; a recommendation (adopt for X, or no) for the owner, no code in NERV before the OK"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 1530,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

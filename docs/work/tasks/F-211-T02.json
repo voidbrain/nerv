@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-211-T02",
+  "parent": "F-211",
+  "title": "The job view and the turn view draw the trace with bx-trace",
+  "goal": "The job view and the turn view draw the trace with bx-trace",
+  "status": "planned",
+  "acceptance": [
+    "Uses 🧱 Bricks:F-050 (bx-trace) once released; a browser test committed failing first: a finished job opens its trace, nested steps in time order with model, tokens and duration, the slowest step marked; Italian and English; axe; 390 px",
+    "Owner 2026-12-12: \"the trace view, a draft before? ... using Clay?\": the view is drafted first in 🗿 Clay (clay:F-006, page spec and mock), then built as 🧱 Bricks:F-050 from that draft, then adopted here"
+  ],
+  "dependsOn": [
+    "F-211-T01",
+    "bricks:F-050-T01",
+    "clay:F-006-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1530,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

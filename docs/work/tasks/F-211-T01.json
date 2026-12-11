@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-211-T01",
+  "parent": "F-211",
+  "title": "Record each run's steps as spans (start, end, parent, kind, model, tokens) from what the job and turn already log",
+  "goal": "Record each run's steps as spans (start, end, parent, kind, model, tokens) from what the job and turn already log",
+  "status": "planned",
+  "acceptance": [
+    "A job and a Misato turn each open a trace: nested steps (planner, tool calls, model calls, child processes) on a time axis with model, tokens in/out and duration; drawn by 🧱 Bricks (bricks:F-050); Italian and English",
+    "Hand-off to 🗿 Clay (owner 2026-12-12: \"trace-view is in nerv. do we need to pass context to Clay? how?\"): this step also commits docs/design/F-211-trace.md (the span shape as a typed table, where the trace appears: the coding job view and a Misato turn, with a screenshot of each page today) and an invented fixture test/fixtures/trace-sample.json (one coding job and one Misato turn, nested, with models, tokens and times); clay:F-006-T01 drafts from these two files and waits on this step"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1530,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

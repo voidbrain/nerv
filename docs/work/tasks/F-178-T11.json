@@ -10,7 +10,8 @@
     "Ratchet, a test committed failing first: a committed baseline count of interims (docs/bricks-interims.json or the F-178 record's count line); the test fails when the list is longer than the baseline (a new non-Bricks item cannot be added) and when it is shorter but the baseline was not lowered in the same change (each removal locks in); a new interim only with an owner decision quoted on its line",
     "Detection: native <select>, <input>, <textarea>, <button>, <table> in web/src templates (outside Bricks components) count as roles with their Bricks part (bx-select, bx-input, bx-button, bx-data-table); the first run lists every current one as an interim with its replacement step (recorded under F-178), so the baseline starts at the true number",
     "Forced adoption (owner \"force adoption\"): every Queue A batch carries at least one interim replacement until the list is empty, first F-164-T48 (the Graph on bx-work-graph); the batch freeze (docs/agents/parallel-work.md project line) says so",
-    "Why it was missed (2026-12-11): the check (F-178-T02) only demands that a non-Bricks item be listed; listing was enough, so the Graph sat as an interim with its replacement at rank ~168. \"Every new item checks the catalogue\" is written (docs/STYLE-GUIDE.md, Workspace components) but enforced only for 7 roles; \"the count only goes down\" was never written or checked. This step writes both into the test and into docs/agents/angular.md"
+    "Why it was missed (2026-12-11): the check (F-178-T02) only demands that a non-Bricks item be listed; listing was enough, so the Graph sat as an interim with its replacement at rank ~168. \"Every new item checks the catalogue\" is written (docs/STYLE-GUIDE.md, Workspace components) but enforced only for 7 roles; \"the count only goes down\" was never written or checked. This step writes both into the test and into docs/agents/angular.md",
+    "2026-12-12: found after recording: 🦺 Harness:F-139-T04 (\"Hand-built UI is counted, can only go down, and every reconcile lowers it until zero\") is the same ratchet in the template; build it once there and adopt it here, or keep this NERV test only until F-139-T04 ships (one version)"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,6 +38,10 @@
   "prs": [
     {
       "pr": 1521,
+      "note": "recorded"
+    },
+    {
+      "pr": 1530,
       "note": "recorded"
     }
   ],
