@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-321",
+  "kind": "bug",
+  "title": "Workshop chat popover covers the open step panel",
+  "priority": "P2",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}
