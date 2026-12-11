@@ -272,6 +272,7 @@
         "test/graph-problems.browser.mjs",
         "test/panel-history.browser.mjs",
         "test/workshop-river.browser.mjs",
+        "test/workshop-river-blockers.browser.mjs",
         "test/workshop-backlog.browser.mjs",
         "test/workshop-toolbar.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs",
