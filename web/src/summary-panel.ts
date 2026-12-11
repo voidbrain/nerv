@@ -406,6 +406,7 @@ export const underDialog = (html: string): string =>
           <!-- The areas in the Workshop order with their progress and forecast end, on the Timeline's settings. -->
           <div class="sm-area-bar">
             <!-- Labels on top, both fields one height (Bricks form fields); a change is saved as the Timeline's. -->
+            <div class="sm-area-fields">
             <bx-form-field [label]="t().tlQueues">
               <bx-select
                 data-testid="sm-queues"
@@ -425,6 +426,7 @@ export const underDialog = (html: string): string =>
                 (change)="keep('hoursPerDay', $event)"
               />
             </bx-form-field>
+            </div>
             <span class="meta" data-testid="sm-basis">{{ basis() }}</span>
             <bx-toggle
               data-testid="sm-show-done"
@@ -978,8 +980,17 @@ export const underDialog = (html: string): string =>
       --bx-disclosure-fg: var(--title);
     }
     /* The two settings one size: a select draws a pixel taller than an input of the same Bricks style. */
-    .sm-area-bar bx-form-field {
-      inline-size: 12rem;
+    /* B-319: the two fields side by side at every width, each up to 12rem; a longer label wraps to more lines, so
+       each field fills the row's height with its label on top and its control at the bottom: labels and controls
+       line up (bx-form-field's .field and .label are its label-over-control column). */
+    .sm-area-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 12rem));
+      gap: var(--bx-space-3);
+    }
+    .sm-area-bar bx-form-field ::ng-deep :is(.field, .label) {
+      block-size: 100%;
+      justify-content: space-between;
     }
     .sm-area-bar bx-form-field ::ng-deep :is(select, input) {
       block-size: 2.5rem;

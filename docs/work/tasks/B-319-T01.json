@@ -4,9 +4,10 @@
   "parent": "B-319",
   "title": "Align the Summary Areas settings row's labels and fields",
   "goal": "Align the Summary Areas settings row's labels and fields",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A browser test committed failing first: both labels' tops and both fields' tops equal within 1 px at 320 px, 1024 px and 1600 px; the basis sentence wraps below the fields when narrow; the cause named (bx-select and bx-input in bx-form-field: a 🧱 Bricks step if the field differs)"
+    "A browser test committed failing first: both labels' tops and both fields' tops equal within 1 px at 320 px, 1024 px and 1600 px; the basis sentence wraps below the fields when narrow; the cause named (bx-select and bx-input in bx-form-field: a 🧱 Bricks step if the field differs)",
+    "2026-12-11, implemented (Queue B, batch 9): cause: not the fields (bx-select and bx-input draw one height, no 🧱 Bricks step): each field was 12rem wide, so the longer label (Agent hours per day per queue) wrapped to two lines, and the row (align-items: end) lined up the fields’ bottoms, so the one-line label sat a line lower; at 320 px the two fields also wrapped onto two rows. Fix (web/src/summary-panel.ts): the two fields in their own two-column grid, each up to 12rem, and each bx-form-field’s label-over-control column fills the row with the control at the bottom (a selector into bx-form-field’s .field and .label, beside the existing one into its select and input); the basis sentence and Show done wrap below when narrow. test/workshop-summary-layout.browser.mjs (committed failing first) checks label and field tops within 1 px at 320, 1024 and 1600 px and the basis below the fields at 320 px, in Italian and English. Open: the owner’s look at the Summary"
   ],
   "dependsOn": [],
   "resources": [
