@@ -4,6 +4,10 @@ A coding agent works through its queue's batch: it reads which steps the batch h
 
 A Codex session's MCP servers run outside its sandbox (checked 2026-12-11 with Codex CLI 0.171: a server started under `workspace-write` wrote outside the workspace), so the server can update NERV's database while the agent's shell cannot.
 
+## Closing a batch
+
+Once every step is done or skipped, `nerv queue N sweep` prints the closing sweep's proposal from evidence (each done step's PR, the CI run on the commit that reached `main`, its category and acceptance, read through `gh`): which steps close and which stay implemented, with the reason. The agent turns it into the records-only sweep PR, then records the sweep (`nerv queue N sweep done --note "<PRs>"`) and the report (`nerv queue N report --file PATH`). After the report, NERV's service freezes the queue's next batch at once: the closed batch's skipped steps first (a step skipped twice stays out and the command says so), then the next ready steps no other queue holds. If the service was not running, `nerv queue N` says "Next batch not frozen" and `nerv queue N next` retries.
+
 ## Configure the agent's MCP client
 
 Point the client at the install folder and name the queue (1 to 8). For example:

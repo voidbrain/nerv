@@ -147,6 +147,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         usage: [
           'queue N [--json] | queue N freeze STEP…',
           'queue N done STEP [--pr N] [--note TEXT] | queue N skip STEP --note TEXT | queue N open STEP',
+          'queue N sweep [--json] | queue N sweep done|skip|open --note TEXT | queue N report --file PATH|- | queue N next',
         ],
       },
       {

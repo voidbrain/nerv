@@ -4,11 +4,12 @@
   "parent": "B-219",
   "title": "Find and fix the empty coverage file that fails test:coverage with no test failing",
   "goal": "Green code passes CI the first time",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test:coverage: when no test failed and only the coverage report could not be written (Node's readCoverageFile throws on an empty coverage-PID-*.json in its temp dir), find which process leaves the empty file and fix it; never hide a real coverage drop; a test or a scripted repeat shows it",
     "20 consecutive green CI runs of the coverage step recorded as evidence",
-    "2026-12-09, skipped in Queue A batch 8, finding kept: a scripted repeat (a child with NODE_V8_COVERAGE set, SIGTERM then SIGKILL 0 to 19 ms later, 60 runs) left one empty coverage-*.json, the file Node's readCoverageFile refuses. NERV's ProcessClient.close sends SIGKILL 2 s after SIGTERM, so a Runtime child still writing its coverage on a loaded CI runner is the likely source. Not fixed here: proving it is that process needs repeated full coverage runs (the heavy lock is shared with the other queue), and the fix (a longer grace before SIGKILL while coverage is collected, or no SIGKILL for a child already exiting) changes service stop behaviour, which needs a design review first"
+    "2026-12-09, skipped in Queue A batch 8, finding kept: a scripted repeat (a child with NODE_V8_COVERAGE set, SIGTERM then SIGKILL 0 to 19 ms later, 60 runs) left one empty coverage-*.json, the file Node's readCoverageFile refuses. NERV's ProcessClient.close sends SIGKILL 2 s after SIGTERM, so a Runtime child still writing its coverage on a loaded CI runner is the likely source. Not fixed here: proving it is that process needs repeated full coverage runs (the heavy lock is shared with the other queue), and the fix (a longer grace before SIGKILL while coverage is collected, or no SIGKILL for a child already exiting) changes service stop behaviour, which needs a design review first",
+    "2026-12-11, implemented (Queue B, batch 9): cause found from run 48776693259 (merge train #1499): the empty file coverage-17254-1796990298159-0.json was named at 11:58:18 and still empty when the runner read the folder at 12:00:25, so its process was killed (SIGKILL) between opening and writing it, not read mid-write; tests stop children with SIGKILL (ProcessClient.close after its 2 s grace, probe groups), and every descendant of a coverage run writes into the folder. Fix in the tests only, service stop behaviour unchanged: test/fixtures/coverage-guard.ts, preloaded by test:coverage into each test file process, removes at that process exit each empty coverage file whose process is gone (it holds no coverage, as a process killed a moment earlier leaves no file) and names it on stderr with the test file that saw it, so the next one points at its source; a file whose process still runs is kept and still fails the run. test/coverage-guard.test.ts (committed failing first) runs a probe file under its own coverage run both ways. Not covered: a child killed after every test file process has ended. Open: 20 consecutive green CI runs of the coverage step"
   ],
   "dependsOn": [],
   "resources": [
@@ -48,6 +49,10 @@
     {
       "pr": 1375,
       "note": "batch 8"
+    },
+    {
+      "pr": 1503,
+      "note": "batch 9"
     }
   ],
   "areas": [
