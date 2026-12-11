@@ -2,17 +2,19 @@
   "version": 1,
   "id": "F-181-T17",
   "parent": "F-181",
-  "title": "River v2: a Run setting (N agents for a time or until a step is ready) replaces the what-if switch",
-  "goal": "River v2: a Run setting (N agents for a time or until a step is ready) replaces the what-if switch",
+  "title": "River v2: the Run block in the right column, one setting with the Timeline's Queues in parallel; + Queue adds a run",
+  "goal": "River v2: the Run block in the right column, one setting with the Timeline's Queues in parallel; + Queue adds a run",
   "status": "planned",
   "acceptance": [
-    "Planned by F-181-T12 (docs/design/river-v2.md, build step 5), for the owner to choose: Run N agents (1, 2, 3, ...) for 1 h, 1 day, without end, until tonight, from 01:00, or until a named step is ready (owner 2026-12-10); the forecast and the river adapt at once",
-    "It replaces the river's what-if queue switch and shares the Timeline's setting (assumed, owner question in docs/design/river-v2.md); until F-185-T04 drives the running queues it says in words that it is a plan",
-    "Italian and English; axe; unit and browser tests committed failing first",
-    "2026-12-11: waits for the second design pass F-181-T20 (owner review of the mock); re-cut there"
+    "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: a Run block on top of the right column, one row per run (\"Run 2 agents until tomorrow 07:00\", \"Start 1 agent at tomorrow 01:00\"), each row expandable to the agents it runs (queue, tool, batch, step now) with links to ask Misato and to the code page once it exists (owner 2026-12-11); it replaces the river's what-if queue switch; it is one setting with the Timeline's \"Queues in parallel\": changing one changes the other (owner 2026-12-11, \"shared yes\"); the forecast and the river follow at once",
+    "+ Queue (F-185-T10) adds a run: Start now (default, the new queue beside the others at the now line), at a time (tomorrow 01:00) or after a step; a queue that starts later shows its head dashed with \"starts tomorrow 01:00\" and its first batch at that time (assumed, docs/design/river-v2.md); until F-185-T04 drives the running queues the block says in words that it is a plan",
+    "Adopts the Bricks release with bricks:F-033-T11; Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); unit and browser tests committed failing first",
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
   ],
   "dependsOn": [
     "F-181-T09",
+    "F-185-T10",
+    "bricks:F-033-T11",
     "F-181-T20"
   ],
   "resources": [
@@ -30,16 +32,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 2
+    "agentHours": 3
   },
   "category": "code",
   "prs": [
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1486,
+      "note": "river v2 second pass"
     }
   ]
 }

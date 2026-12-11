@@ -1,6 +1,6 @@
-# Batch river v2 (F-181-T12)
+# Batch river v2 (F-181-T12, F-181-T20)
 
-Status: **proposal**. The owner picks which build steps to run (𖣂 NERV:F-181-T13 to F-181-T19, below). Owner request: 2026-12-10 in chat, with a paper sketch (kept out of Git; F-181-T12 describes it). Owner 2026-12-11: start from today's page.
+Status: **proposal**, second pass 2026-12-11 (below, [Second pass](#second-pass-2026-12-11)). First pass 2026-12-11 (F-181-T12), kept as it was from "Today's page" to "Owner questions". The owner picks which build steps to run (𖣂 NERV:F-181-T13 to F-181-T21, re-cut in the second pass). Owner request: 2026-12-10 in chat, with a paper sketch (kept out of Git; F-181-T12 describes it). Owner 2026-12-11: start from today's page.
 
 v2 **replaces** the river (owner decision 2026-12-10: one version of each thing). In the owner's words: "basically it is dropping nite zones for a dedicated panel, the rest should be the same". Layout A ([batch-river.md](batch-river.md)) stays: past on top, now in the middle, the future below.
 
@@ -101,3 +101,86 @@ A suggested order: F-181-T13 first, since it gives nights and sessions their new
 
 1. Should the pool show your owner steps (🧑) with the agents' work, as the mock does, or only under the **Me** tab? The record says they "stay in the main flow", so the mock keeps them in the pool.
 2. Should the Run setting replace the Timeline's "Queues in parallel" too (one setting, assumed here), or only the river's what-if switch?
+
+## Second pass (2026-12-11)
+
+𖣂 NERV:F-181-T20. The owner reviewed the first mock on 2026-12-11 and answered in three messages. This section answers each point. The first mock ([mock.html](river-v2/mock.html), [mock-1440.png](river-v2/mock-1440.png)) stays beside the new one. The new mock is [river-v2/mock2.html](river-v2/mock2.html), a picture with invented IDs and times on the workspace tokens (Simple, dark, orange). Its variants are picked with `?v=main`, `phone`, `inplace`, `split` or `list`. The PNGs were rendered with `test/fixtures/browser.mjs` (headless Chrome).
+
+![River v2 second mock at 1440 px](river-v2/mock2-1440.png)
+
+![River v2 second mock at 390 px](river-v2/mock2-390.png)
+
+### Owner answers
+
+- **Owner steps in the pool** (first-pass question 1): yes, 🧑 steps show in the pool alongside the agents' work.
+- **One Run setting** (first-pass question 2, "shared yes"): the river's Run setting and the Timeline's "Queues in parallel" are one setting. Changing one changes the other.
+- **Dependency lines stay** (point 9): the owner's "no" was a question. F-181-T08's lines and 🧱 Bricks:F-033-T05 keep their scope.
+- **Narrower queue columns**, so the river has room: 250 px each in the mock, then "+ Queue".
+- **Stack all**: the stack button also has a global version in the toolbar.
+
+### Each point
+
+| # | Owner point | The second pass |
+|---|---|---|
+| 1 | Week and Month calendar, the same cells | One calendar with Week and Month. Both views use the same square day cell (🧱 Bricks:F-033-T10). |
+| 2 | Nights and Me | Assumption (main session): two toggles on one calendar, both on by default. A night (☾) and a session (🧑) show side by side in a day cell. |
+| 3 | Day lines and Now | Every day line starts with a calendar icon, in the past, between the queues and in the future. A **↓ Now** button in the toolbar scrolls back to the now line after a scroll. |
+| 4 | No line breaks | Assumption: "avoid brakes" means line breaks. Cards, chips, heads and toolbar text stay on one line. A long title ends in an ellipsis and its full text is the tooltip. |
+| 5 | Three zones | The right column holds the calendar, then **Planned** (slots with their steps), then **Unplanned** (steps to place). A click on a day shows that day's slots under the calendar (assumption: no dialog). A step goes to a day or a slot by drag and drop, or by right-click **Assign to…**. Assign to… also opens from the keyboard (context-menu key, Shift+F10) and by a long press on a phone. "Pick steps from the river's bottom" goes. |
+| 6 | "A and B pick from the top" | It names no queues now: "each queue picks from the top". |
+| 7 | + Queue | By default a new queue starts at the now line beside the others. Assumption: its form offers Start now, at a time (tomorrow 01:00) or after a step. A queue that starts later has a dashed head saying "starts tomorrow 01:00", and its first batch sits below the now line at that time (Queue C in the mock). Adding a queue adds a row to the Run block (point 12), so the queue and the plan are one thing. |
+| 8 | Compact queues, stacked on demand | A **Stack** button on each queue head, and **Stack all** in the toolbar. Stacked, a queue shows its batches as full step cards: project icon, category colour on the edge, ID and title, kind and state, hours and start. Done steps fold into one "6 done" line (Queue B in the mock). |
+| 9 | Lines between queues | They stay (owner answer). The mock keeps the dashed line from A·14 to B·8. |
+| 10 | The future | Every chip carries its project icon. "+ 6 more", "next week" and "later" expand on click. On the owner's doubt ("nice but not really a flow"), the mock proposes a **flow**: the future continues the river's time axis under the queues, the estimate labels become positions on that line, and the day lines cross it. A Flow \| List switch shows both while the owner chooses; the List is the first pass's grouped list with icons and expansion ([mock2-future-list.png](river-v2/mock2-future-list.png)). |
+| 11 | Key points | Milestones are drawn where the forecast places them, for example "~18 Dec · area workshop-and-planning complete" and "~8 Jan · River v2 complete". |
+| 12 | Run in the right column | The Run block sits on top of the right column, one row per run: "Run 2 agents until tomorrow 07:00", "Start 1 agent at tomorrow 01:00". A row opens to show the agents it runs (queue, tool, batch, step now), with links to ask Misato and to the code page once that exists. One muted line says it is a plan until the running agents read it (F-185-T04). |
+| 13 | − Day + | It becomes a select named **Zoom: Day** (hours, day, week, genes). Ctrl and the wheel still zoom. |
+| 14 | What-if | Assumption (main session): **What if: +1 agent now** in the Run block redraws the river in place. Change labels mark what moved ("starts 2 h earlier", "ready tomorrow 07:00, was 11:00", a milestone's new date with the old one). A summary line carries **Apply** and **Discard**. Apply changes the Run rows, and so the Timeline. The alternative is an A/B split, the plan on the left and the change on the right, with the differences outlined. Both are drawn below for the owner to pick. |
+| 15 | Build steps | Re-cut below, Bricks first. |
+| 16 | Open questions | Both first-pass questions are answered (above). The two new choices are under [Owner questions, second pass](#owner-questions-second-pass). |
+
+What-if in place:
+
+![What-if in place, with change labels](river-v2/mock2-whatif-inplace.png)
+
+What-if as an A/B split:
+
+![What-if as an A/B split](river-v2/mock2-whatif-split.png)
+
+**On a phone** (390 px): the toolbar keeps Find, Zoom, ↓ Now, **Plan** and ⋯ (Stack all, + Queue). Plan opens the right column full screen: Run, the calendar, Planned and Unplanned. The queue tabs stay, and a later queue's tab is dashed with its start. The future flow follows the chosen queue. Assign to… opens on a long press; drag and drop is for a pointer.
+
+**Words.** "Unplanned" names the zone of steps to place. A slot still says kept or planned in words, and its border only repeats it. Assumption: Unplanned lists the owner steps (🧑) and night-run steps that are in no slot; any other step can still be dragged from the river's future.
+
+### Bricks first (second pass)
+
+- **🧱 Bricks:F-033-T07** (2.5 h): plus a calendar icon on each day line.
+- **🧱 Bricks:F-033-T08** (3.5 h, was 2.5 h): the future below the queues, in the layout the owner picks. Chips get project icons and owner steps, groups expand on click, and milestones are drawn. Chips drag and open a context menu, which replaces the pick action.
+- **🧱 Bricks:F-033-T09** (2.5 h, was 1.5 h): plus a stacked look with full step cards.
+- **🧱 Bricks:F-033-T10** (new, 2.5 h): bx-calendar with the same cell in week and month, nights and sessions side by side, and a day or slot that takes a dropped step.
+- **🧱 Bricks:F-033-T11** (new, 3 h): bx-river with narrower queue columns, a dashed head for a queue that starts later, Stack per queue and for all, Zoom as a named select, and a Now button.
+- **🧱 Bricks:F-033-T12** (new, 2 h): bx-river what-if change labels and a summary line with Apply and Discard.
+- **Unchanged**: 🧱 Bricks:F-033-T05 (lines stay). Reused: bx-menu (Assign to…), bx-select, bx-toggle.
+
+Recorded in bricks#244. Bricks total for the second pass: about 16 h.
+
+### Build steps (second pass)
+
+All planned, at agent speed, estimated 2026-12-11; not a measurement. NERV total about 18.5 h.
+
+| Step | What | Estimate | Waits on |
+|---|---|---|---|
+| 𖣂 NERV:F-181-T13 | Right column: calendar (Week and Month, Nights and Me toggles), the clicked day's slots, Planned; night bands and owner marks leave the river; Plan on a phone | 3 h | F-181-T10, 🧱 Bricks:F-033-T10 |
+| 𖣂 NERV:F-181-T14 | The future below the queues: estimate labels in the picked layout, project icons, owner steps, expanding groups, milestones; date strips go | 3 h | 🧱 Bricks:F-033-T08, F-181-T08 |
+| 𖣂 NERV:F-181-T15 | Unplanned zone; drag and drop or Assign to… onto a day or slot | 2 h | F-181-T13, F-181-T14, F-170-T10, 🧱 Bricks:F-033-T10 |
+| 𖣂 NERV:F-181-T16 | Step icons, owner marks, dashed queued batches; Stack per queue and Stack all; narrower columns | 2.5 h | 🧱 Bricks:F-033-T09, 🧱 Bricks:F-033-T11 |
+| 𖣂 NERV:F-181-T17 | The Run block in the right column, one setting with the Timeline's Queues in parallel; + Queue adds a run, a later queue's head dashed | 3 h | F-181-T09, F-185-T10, 🧱 Bricks:F-033-T11 |
+| 𖣂 NERV:F-181-T18 | Past by train, day lines with a calendar icon, the Landing arrow, Now, Zoom as a select | 2 h | F-191-T03, 🧱 Bricks:F-033-T07, 🧱 Bricks:F-033-T11 |
+| 𖣂 NERV:F-181-T19 | On a phone, the Workshop's side sections fold while the river is open (unchanged) | 1 h | none |
+| 𖣂 NERV:F-181-T21 | What-if preview with change labels, Apply or Discard (new) | 2 h | F-181-T17, 🧱 Bricks:F-033-T12 |
+
+A suggested order: the Bricks release with F-033-T09 to F-033-T11 first. Then F-181-T13 and F-181-T16, then F-181-T17, then F-181-T14 once the owner picks the future's layout, then F-181-T15 and F-181-T18, and F-181-T21 last.
+
+### Owner questions, second pass
+
+1. The future under the queues: a **flow** on the river's time line (the main mock) or the **grouped list** (mock2-future-list.png)? F-181-T14 and 🧱 Bricks:F-033-T08 build only the one you pick.
+2. What-if: drawn **in place** with change labels (assumed), or as an **A/B split** side by side? F-181-T21 and 🧱 Bricks:F-033-T12 assume in place.
