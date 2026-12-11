@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "Owner: port the old dashboard demo as a fixture mode, or drop it",
   "goal": "Decide whether the demo simulation (dashboard.js) and its Dummy Plug banner move to the workspace",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "🧑 Owner question, in plain words: \"The old dashboard has a demo with invented data (Simulate model outage shows the DUMMY PLUG banner; Reset demo). The live dashboard never shows it. When the old page goes, should the demo come along as a separate fixture mode that never mixes with live data (about 3 h), or be dropped?\"",
     "The answer is recorded on F-130 and F-130-T28 is planned or closed to match",
-    "Owner 2026-12-09 in chat (\"drop demo\"): the old dashboard demo is dropped with the old page; F-130-T28 is not done"
+    "Owner 2026-12-09 in chat (\"drop demo\"): the old dashboard demo is dropped with the old page; F-130-T28 is not done",
+    "Closed 2026-12-11: owner decision 2026-12-09 in chat, \"drop demo\" (recorded on this step that day; the step was left open by mistake, and the forecast showed it as Missed on 9 Dec)"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,11 +29,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-09. Not a measurement.",
-    "reviewed": "2026-12-09",
+    "reviewed": "2026-12-11",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "areas": [
@@ -42,6 +43,10 @@
   "prs": [
     {
       "pr": 1319
+    },
+    {
+      "pr": 1490,
+      "note": "closed"
     }
   ]
 }
