@@ -14,6 +14,7 @@ Turn the queue, the estimates and the measured speed into dates the owner can tr
 | Estimates | each step's `effort.agentHours` / `ownerHours` | an unestimated step is shown as unknown, never as zero (as the runway does) |
 | Dependencies | work_graph `dependsOn`, cross-repository included | a step starts no earlier than its last prerequisite lands; a prerequisite placed after it takes its place in the queue (B-282) |
 | Measured speed | coordinator `work_stats` (calendar hours per agent hour, per repository) and steps' `actualAgentHours` | default; the owner may override it per queue |
+| Landing time | coordinator `trend_stats` (F-043-T01): the median of every repository's weekly `leadHours`, PR open to merge, over its default 12 weeks (F-170-T24) | added after every 10 steps of a queue (one batch) before its next step starts; the basis line names it, or says it is not served and not counted (no `nerv tools grant coordinator/trend_stats`) |
 | Capacity per provider | the usage snapshots behind the header's usage bar (F-170-T06, project-harness:F-048): % used, reset time, window | local models have no allowance, only a speed |
 | Owner availability | settings (F-170-T03): session days and length | typed by the owner |
 
