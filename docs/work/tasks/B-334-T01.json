@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-334-T01",
+  "parent": "B-334",
+  "title": "River: Running only for a store batch; planned batches hold only work left",
+  "goal": "River: Running only for a store batch; planned batches hold only work left",
+  "status": "planned",
+  "acceptance": [
+    "A browser test committed failing first: a queue with no store batch shows its first batch as planned (never Running, no progress bar of done steps); planned batches leave out steps awaiting verification, as the freeze does since B-323 (deliberate change of B-294's river expectation: to-verify steps show only on the running batch that holds them and in the verify list, not in future batches)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-11",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-334",
+  "kind": "bug",
+  "title": "River: a queue with no batch shows a planned batch as Running, and planned batches count merged steps as done",
+  "priority": "P1",
+  "opened": "2026-12-11",
+  "reviewed": "2026-12-11"
+}
