@@ -43,5 +43,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-191-T03",
+      "kind": "distinct",
+      "why": "T13 is the rest of F-191-T03, split off by Queue A batch 50 (#1559): T03 keeps the Landing zone with trains and PR states, T13 the CI jobs by name, reruns, PR titles, expected merge time, NERV landings and the Agenda line"
+    }
   ]
 }
