@@ -186,6 +186,7 @@ function readLayoutChoice(): LayoutChoice {
 }
 
 const LINES_KEY = 'nerv.workshop.lines';
+const RIVER_LINES_KEY = 'nerv.workshop.river-dependency-lines';
 /** F-205-T03: the Graph's zoom range, and the step of a + or − key. */
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 2;
@@ -240,6 +241,18 @@ function readLines(): { dependency: boolean; flow: boolean } {
     return { dependency: v?.dependency !== false, flow: v?.flow !== false };
   } catch {
     return { dependency: true, flow: true };
+  }
+}
+
+/**
+ * F-181-T29 (owner 2026-12-13, "keep just the subsequent lines, skip dependencies for now"): the River's dependency
+ * lines, remembered on this device; off by default, the Graph's lines keep their own default.
+ */
+function readRiverLines(): boolean {
+  try {
+    return localStorage.getItem(RIVER_LINES_KEY) === 'true';
+  } catch {
+    return false;
   }
 }
 
@@ -350,8 +363,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
             data-testid="wg-lines-deps"
             icon="dependency-lines"
             [label]="t().wgLines + ': ' + t().wgLinesDependency"
-            [on]="lines().dependency"
-            [disabled]="!linesUsed()"
+            [on]="mode() === 'river' ? riverLines() : lines().dependency"
+            [disabled]="!linesUsed() && mode() !== 'river'"
             (pressed)="toggleLines('dependency')"
           />
           <bx-icon-button
@@ -620,6 +633,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         />
       } @else if (mode() === 'river') {
         <nerv-river
+          [dependencyLines]="riverLines()"
           [nodes]="graph().nodes"
           [repos]="graph().repos"
           [jobs]="jobs()"
@@ -3365,6 +3379,7 @@ export class WorkGraphView {
   });
   /** F-164-T28: which kinds of line are drawn, and the stage zoom (the canvas wrap scrolls to pan). */
   protected readonly lines = signal(readLines());
+  protected readonly riverLines = signal(readRiverLines());
   /** F-164-T59: hide the steps that only wait for verification; shown by default, remembered on this device. */
   protected readonly hideVerify = signal(readHideVerify());
   /** F-164-T06: the matrix columns and lanes folded into recaps. */
@@ -4283,6 +4298,15 @@ export class WorkGraphView {
   }
 
   protected toggleLines(kind: 'dependency' | 'flow'): void {
+    if (this.mode() === 'river') {
+      this.riverLines.update((on) => !on);
+      try {
+        localStorage.setItem(RIVER_LINES_KEY, String(this.riverLines()));
+      } catch {
+        /* private mode: kept for this page only */
+      }
+      return;
+    }
     this.lines.update((l) => ({ ...l, [kind]: !l[kind] }));
     try {
       localStorage.setItem(LINES_KEY, JSON.stringify(this.lines()));

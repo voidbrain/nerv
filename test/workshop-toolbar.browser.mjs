@@ -180,7 +180,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ['wg-layout-list', ['wg-lines-flow']],
             ['wg-view-tree', ['wg-lines-deps']],
             ['wg-view-timeline', ['wg-lines-deps']],
-            ['wg-view-river', ['wg-lines-deps']],
+            // F-181-T29 (owner 2026-12-13): the River uses the Dependency lines switch (off there by default).
+            ['wg-view-river', ['wg-lines-flow']],
             ['wg-view-backlog', ['wg-lines-deps']],
             ['wg-view-graph', []],
           ])) {

@@ -3,10 +3,11 @@
   "id": "B-343-T02",
   "parent": "B-343",
   "title": "The river's lines follow a live switch of All steps",
-  "goal": "The river's lines follow a live switch of All steps",
+  "goal": "The river's lines follow a live switch of All steps. Waits until the River is built, by owner decision 2026-12-13 (\"dep lines are very a problem. probably worth skipping them for building the river for now\"): the River opens with dependency lines off (nerv:F-181-T29).",
   "status": "planned",
   "acceptance": [
-    "Once 🧱 Bricks:B-052-T01 is released and NERV adopts it: test/workshop-river-lines.browser.mjs checks the owner's rule again right after All steps is switched off and on in the open River (no reload), Italian and English"
+    "Once 🧱 Bricks:B-052-T01 is released and NERV adopts it: test/workshop-river-lines.browser.mjs checks the owner's rule again right after All steps is switched off and on in the open River (no reload), Italian and English",
+    "Owner 2026-12-13 in chat, on the live River (lines over cards, chips and the time axis): \"i just wanted they to go on side, left or right. didnt need to reach the precise element if they are inline block. but this is just a mess, so i give up\". If dependency lines come back, the design is side rails: a line leaves its card to the left or right edge, runs in a gutter beside the column, and enters the target's row from the side; never across cards, chips or text, never to the exact chip. Until the owner asks again, dependency lines stay off (F-181-T29)"
   ],
   "dependsOn": [
     "bricks:B-052-T01"
@@ -36,6 +37,10 @@
     {
       "pr": 1555,
       "note": "recorded"
+    },
+    {
+      "pr": 1556,
+      "note": "Queue A batch 48"
     }
   ],
   "areas": [
