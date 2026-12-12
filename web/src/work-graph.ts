@@ -852,7 +852,137 @@ function readLines(): { dependency: boolean; flow: boolean } {
             }
           </div>
           }
+          <!-- A card's body, drawn in NERV's stage and, for the Graph, inside Bricks' card. -->
+          <ng-template #cardBody let-id let-rank="rank" let-width="width" let-bx="bx">
+            @let n = turnCards().get(id)!;
+            <span
+              class="wg-rank"
+              [attr.title]="t().wgRank + ' ' + (rankOf().get(n.id) ?? rank)"
+              [attr.aria-label]="t().wgRank + ' ' + (rankOf().get(n.id) ?? rank)"
+              >{{ rankOf().get(n.id) ?? rank }}</span
+            >
+            @if (!bx && roleOf(n.id); as role) {
+              <span class="wg-role" data-testid="wg-role">{{
+                role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
+              }}</span>
+            }
+            <span class="wg-node-top">
+              @if (!bx && skin() === 'eva-skill-tree') {
+                <svg class="wg-eva-glyph" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                  @switch (n.state) {
+                    @case ('done') {
+                      <rect class="wg-glyph-frame" x="1" y="1" width="14" height="14" rx="1" />
+                      <path class="wg-glyph-mark" d="M 4 8 L 7 11 L 12 5" />
+                    }
+                    @case ('available') {
+                      <polygon class="wg-glyph-mark" points="8,1 15,8 8,15 1,8" />
+                    }
+                    @case ('locked') {
+                      <rect class="wg-glyph-frame" x="2" y="6" width="12" height="9" rx="1" />
+                      <path class="wg-glyph-mark" d="M 5 6 V 4 A 3 3 0 0 1 11 4 V 6" />
+                    }
+                    @case ('blocked') {
+                      <polygon class="wg-glyph-frame" points="8,1 15,14 1,14" />
+                      <line class="wg-glyph-mark" x1="8" y1="5" x2="8" y2="10" />
+                    }
+                  }
+                </svg>
+              }
+              @if (!bx && skin() !== 'eva-skill-tree') {
+                <span class="wg-tree-dot" aria-hidden="true"></span>
+              }
+              @let repo = repoMark(graph().repos, n.repo);
+              <span class="wg-sr">{{ repo.name }}</span>
+              <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
+              @if (n.category; as c) {
+                <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
+              }
+              <span class="wg-node-id">{{ n.stepId }}</span>
+              @if (areaPos().get(n.id); as k) {
+                @let place = t().wgAreaPos.replace('{n}', '' + k.n).replace('{of}', '' + k.of);
+                <span class="wg-area-pos" [attr.title]="place"
+                  ><span aria-hidden="true">{{ k.n }}/{{ k.of }}</span><span class="wg-sr">{{ place }}</span></span
+                >
+              }
+              @if (notes().has(n.id)) {
+                <span class="wg-note-mark" data-testid="wg-note-mark" [attr.title]="t().wgNoted"
+                  ><span aria-hidden="true">✎</span><span class="wg-sr">{{ t().wgNoted }}</span></span
+                >
+              }
+              @if (!bx) {
+                <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(n) }}</span>
+              }
+            </span>
+            <span class="wg-node-title" aria-hidden="true" [attr.title]="n.title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(n, width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
+            <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
+            @if (startsShort(n) || prereqShort(n) || (!bx && slackShort(n)) || cardWorking(n.id) || queues().has(n.id) || macroShort(n)) {
+              <span class="wg-node-time" aria-hidden="true">
+                @if (macroShort(n); as m) {
+                  <span class="wg-macro" data-testid="wg-macro" [attr.title]="macroFull(n)">{{ m }}</span>
+                }
+                @if (queues().get(n.id); as q) {
+                  <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
+                }
+                @if (cardWorking(n.id); as w) {
+                  <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
+                    ><span aria-hidden="true">▶</span> {{ workingShort(w) }}</span
+                  >
+                }
+                @if (startsShort(n); as s) {
+                  <span class="wg-starts">{{ s }}</span>
+                }
+                @if (prereqShort(n); as r) {
+                  <span class="wg-prereq">{{ r }}</span>
+                }
+                @if (!bx && slackShort(n); as k) {
+                  <span class="wg-slack">{{ k }}</span>
+                }
+              </span>
+            }
+            @if (layoutChoice().kind === 'list') {
+              <span class="wg-row-state" aria-hidden="true">{{ stateWord(n.state) }}</span>
+            }
+            <span class="wg-sr"
+              >{{ n.title }} · {{ stateWord(n.state) }}@if (macroShort(n)) { · {{ macroFull(n) }}}@if (queues().get(n.id); as q) { · {{ queueWord(q) }}} · {{ startsLong(n) }} · {{ slackLong(n) }}@if (
+                working().get(n.id);
+                as w
+              ) {
+                · {{ workingFull(w) }}
+              }</span
+            >
+          </ng-template>
+          <ng-template #bxCardBody let-c>
+            @let n = turnCards().get(c.id)!;
+            <span class="wg-bx-body" [attr.title]="recapText(n) + startTip(n)"
+              ><ng-container *ngTemplateOutlet="cardBody; context: { $implicit: c.id, rank: c.rank, width: 0, bx: true }"
+            /></span>
+          </ng-template>
           <div #wrap class="wg-canvas-wrap" data-testid="wg-svg-wrap" (wheel)="onWheel($event)" (keydown)="onZoomKey($event)">
+            @if (layoutChoice().kind === 'tree') {
+            <!-- The Graph's situation tree (cards packed in queue order) is Bricks' queue layout. -->
+            <bx-work-graph
+              class="wg-bx-graph"
+              data-testid="wg-bx-graph"
+              layoutMode="queue"
+              [label]="t().wgTabGraph + ' (' + graph().nodes.length + ')'"
+              [nodes]="bxNodes()"
+              [edges]="bxEdges()"
+              [highlight]="bxHighlight()"
+              [labels]="bxLabels()"
+              [nodeTemplate]="bxCardBody"
+              [selectable]="picking()"
+              [selectedIds]="picked()"
+              [menu]="moveUsed()"
+              [movable]="moveUsed()"
+              [zoom]="zoom()"
+              [areaOrder]="bxAreaOrder()"
+              (nodeOpen)="openKeepingFocus($event)"
+              (selectionToggle)="togglePick($event.id)"
+              (menuRequest)="bxMenu($event)"
+              (move)="move($event.id, $event.direction === 'earlier' ? -1 : 1)"
+              (nodeFocus)="$event ? hover.show($event) : hover.leave()"
+            />
+            } @else {
             <div class="wg-zoom-box" [style.width.px]="layout().width * zoom()" [style.height.px]="layout().height * zoom()">
             <div
               #stage
@@ -1060,103 +1190,12 @@ function readLines(): { dependency: boolean; flow: boolean } {
                   (mouseenter)="hover.show(p.node.id)"
                   (mouseleave)="hover.leave()"
                 >
-                  <span
-                    class="wg-rank"
-                    [attr.title]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)"
-                    [attr.aria-label]="t().wgRank + ' ' + (rankOf().get(p.node.id) ?? p.rank)"
-                    >{{ rankOf().get(p.node.id) ?? p.rank }}</span
-                  >
-                  @if (roleOf(p.node.id); as role) {
-                    <span class="wg-role" data-testid="wg-role">{{
-                      role === 'needs' ? t().wgRoleNeeded : t().wgRoleWaits
-                    }}</span>
-                  }
-                  <span class="wg-node-top">
-                    @if (skin() === 'eva-skill-tree') {
-                      <svg class="wg-eva-glyph" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                        @switch (p.node.state) {
-                          @case ('done') {
-                            <rect class="wg-glyph-frame" x="1" y="1" width="14" height="14" rx="1" />
-                            <path class="wg-glyph-mark" d="M 4 8 L 7 11 L 12 5" />
-                          }
-                          @case ('available') {
-                            <polygon class="wg-glyph-mark" points="8,1 15,8 8,15 1,8" />
-                          }
-                          @case ('locked') {
-                            <rect class="wg-glyph-frame" x="2" y="6" width="12" height="9" rx="1" />
-                            <path class="wg-glyph-mark" d="M 5 6 V 4 A 3 3 0 0 1 11 4 V 6" />
-                          }
-                          @case ('blocked') {
-                            <polygon class="wg-glyph-frame" points="8,1 15,14 1,14" />
-                            <line class="wg-glyph-mark" x1="8" y1="5" x2="8" y2="10" />
-                          }
-                        }
-                      </svg>
-                    }
-                    @if (skin() !== 'eva-skill-tree') {
-                      <span class="wg-tree-dot" aria-hidden="true"></span>
-                    }
-                    @let repo = repoMark(graph().repos, p.node.repo);
-                    <span class="wg-sr">{{ repo.name }}</span>
-                    <span class="wg-repo" aria-hidden="true">{{ repo.mark }}</span>
-                    @if (p.node.category; as c) {
-                      <bx-icon class="wg-cat" data-testid="wg-cat" [name]="c" [label]="catWords()[c]" [attr.title]="catWords()[c]" />
-                    }
-                    <span class="wg-node-id">{{ p.node.stepId }}</span>
-                    @if (areaPos().get(p.node.id); as k) {
-                      @let place = t().wgAreaPos.replace('{n}', '' + k.n).replace('{of}', '' + k.of);
-                      <span class="wg-area-pos" [attr.title]="place"
-                        ><span aria-hidden="true">{{ k.n }}/{{ k.of }}</span><span class="wg-sr">{{ place }}</span></span
-                      >
-                    }
-                    @if (notes().has(p.node.id)) {
-                      <span class="wg-note-mark" data-testid="wg-note-mark" [attr.title]="t().wgNoted"
-                        ><span aria-hidden="true">✎</span><span class="wg-sr">{{ t().wgNoted }}</span></span
-                      >
-                    }
-                    <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
-                  </span>
-                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
-                  <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
-                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id) || macroShort(p.node)) {
-                    <span class="wg-node-time" aria-hidden="true">
-                      @if (macroShort(p.node); as m) {
-                        <span class="wg-macro" data-testid="wg-macro" [attr.title]="macroFull(p.node)">{{ m }}</span>
-                      }
-                      @if (queues().get(p.node.id); as q) {
-                        <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
-                      }
-                      @if (cardWorking(p.node.id); as w) {
-                        <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
-                          ><span aria-hidden="true">▶</span> {{ workingShort(w) }}</span
-                        >
-                      }
-                      @if (startsShort(p.node); as s) {
-                        <span class="wg-starts">{{ s }}</span>
-                      }
-                      @if (prereqShort(p.node); as r) {
-                        <span class="wg-prereq">{{ r }}</span>
-                      }
-                      @if (slackShort(p.node); as k) {
-                        <span class="wg-slack">{{ k }}</span>
-                      }
-                    </span>
-                  }
-                  @if (layoutChoice().kind === 'list') {
-                    <span class="wg-row-state" aria-hidden="true">{{ stateWord(p.node.state) }}</span>
-                  }
-                  <span class="wg-sr"
-                    >{{ p.node.title }} · {{ stateWord(p.node.state) }}@if (macroShort(p.node)) { · {{ macroFull(p.node) }}}@if (queues().get(p.node.id); as q) { · {{ queueWord(q) }}} · {{ startsLong(p.node) }} · {{ slackLong(p.node) }}@if (
-                      working().get(p.node.id);
-                      as w
-                    ) {
-                      · {{ workingFull(w) }}
-                    }</span
-                  >
+                  <ng-container *ngTemplateOutlet="cardBody; context: { $implicit: p.node.id, rank: p.rank, width: p.width, bx: false }" />
                 </button>
               }
             </div>
             </div>
+            }
           </div>
           @if (shown().after; as a) {
             <button
@@ -1780,9 +1819,11 @@ function readLines(): { dependency: boolean; flow: boolean } {
       order: 3;
       flex: 1 1 100%;
     }
-    /* Waiting and Blocked with dependency lines: bricks' work graph on the workspace tokens; a card holds the
-       project and step ID, the title on up to two lines, then kind, area and why on one muted line. */
-    .wg-turn-graph {
+    /* Waiting and Blocked with dependency lines, and the Graph's situation tree: bricks' work graph on
+       the workspace tokens; a Your turn card holds the project and step ID, the title on up to two lines, then kind,
+       area and why on one muted line. */
+    .wg-turn-graph,
+    .wg-bx-graph {
       display: block;
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
@@ -3098,7 +3139,11 @@ export class WorkGraphView {
     afterNextRender(
       () => {
         if (document.activeElement && document.activeElement !== document.body) return;
-        this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`)?.focus();
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `.wg-node[data-node-id="${CSS.escape(id)}"], .bx-wg-node[data-node-id="${CSS.escape(id)}"] .bx-wg-title`,
+          )
+          ?.focus();
       },
       { injector: this.injector },
     );
@@ -3621,7 +3666,49 @@ export class WorkGraphView {
     blocked: this.t().wgBxBlocked,
     needs: this.t().wgBxNeeds,
     waits: this.t().wgBxWaits,
+    unknownHours: '?',
+    select: this.t().wgPick,
+    moreActionsFor: this.t().wgMenu,
+    moveEarlier: this.t().wgMoveEarlier,
+    moveLater: this.t().wgMoveLater,
   }));
+  /** F-164-T48 sitting 2: the Graph's cards for bx-work-graph, in the situation tree's queue order. */
+  protected readonly bxNodes = computed(() =>
+    this.layout().nodes.map(({ node: n, rank }): BxCard => ({
+      id: n.id,
+      label: n.title,
+      rank,
+      remainingHours: n.estimateMissing ? null : (n.remainingHours ?? 0),
+      actualHours: n.actualHours,
+      slack: n.slack,
+      state: n.state,
+      critical: n.onCriticalPath,
+      area: n.areas[0],
+      waiting: this.waitingWords(n) || undefined,
+    })),
+  );
+  /** The dependency and order lines the switches leave on. */
+  protected readonly bxEdges = computed(() =>
+    this.drawn().map((e) => ({ from: e.from, to: e.to, kind: e.kind, critical: e.critical })),
+  );
+  /** The highlighted chain outlined, the rest and the cards outside the hovered area dimmed. */
+  protected readonly bxHighlight = computed(() => {
+    const marks: Record<string, WorkGraphHighlight> = {};
+    for (const { node } of this.layout().nodes) {
+      const on = this.inLineage(node.id);
+      if (on) marks[node.id] = 'lineage';
+      else if (on === false || this.outside(node)) marks[node.id] = 'dim';
+    }
+    return marks;
+  });
+  protected readonly bxAreaOrder = computed(() => [...this.areaColours().keys()]);
+  /** Bricks asked for a card's menu (its button, a right click, a long press or the keys): NERV's menu, at the card. */
+  protected bxMenu(id: string): void {
+    const node = this.graph().nodes.find((n) => n.id === id);
+    if (!node || !this.hasMenu(node)) return;
+    const card = this.host.nativeElement.querySelector<HTMLElement>(`.bx-wg-node[data-node-id="${CSS.escape(id)}"]`);
+    this.openMenu(id, card, null);
+  }
   /** Opens a step's panel; Escape returns focus to what had it (Your turn cards, F-164-T65 the side column's lanes). */
   openKeepingFocus(id: string): void {
     this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
