@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-349-T01",
+  "parent": "B-349",
+  "title": "runtime-load removes its temp folder with the shared retrying helper",
+  "goal": "runtime-load removes its temp folder with the shared retrying helper",
+  "status": "implemented",
+  "acceptance": [
+    "test/runtime-load.test.ts removes its temp folder with removeDir from test/fixtures/teardown.ts; the next five Windows runs pass the file without a rerun",
+    "2026-12-13 (Queue A batch 53): implemented as B-076-T07 did for the bootstrap fixture: the finally block calls removeDir (retries five times 200 ms apart, never fails the run over a leftover folder); what the test proves is unchanged. It does not reproduce on a Mac, so no failing test can be committed first; the evidence is the Windows CI runs, as for B-076-T04 to T07"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/runtime-load.test.ts",
+    "test/fixtures/teardown.ts",
+    "docs/work/records/B-349.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { Store } from '../src/store.ts';
 import { Runtime } from '../src/runtime.ts';
 import { initialize, databasePath } from '../src/config.ts';
+import { removeDir } from './fixtures/teardown.ts';
 
 test(
   'F-013: 10,000 history rows, page traffic and concurrent CLI writes keep delivery within the measured budget',
@@ -124,7 +125,7 @@ test(
     } finally {
       await runtime.close();
       for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-      rmSync(home, { recursive: true, force: true });
+      removeDir(home);
     }
   },
 );
