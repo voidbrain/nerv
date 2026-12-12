@@ -64,7 +64,8 @@ test(
           await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
           await evaluate(view('river'));
           await until(
-            `/3 queues/.test(document.querySelector('[data-testid="rv-planned"]')?.textContent ?? '')`,
+            // F-181-T17: the Run block's Planned info button carries the sentence.
+            `/3 queues/.test(document.querySelector('[data-testid="rv-planned-info"] button')?.getAttribute('aria-label') ?? '')`,
             10000,
           );
           assert.equal(await evaluate(shown('rv-queues')), '3', `river, ${pass}`);

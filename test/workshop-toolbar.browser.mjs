@@ -52,10 +52,11 @@ const LAYOUT = `JSON.stringify((() => {
     wider: document.documentElement.scrollWidth > innerWidth + 1,
   };
 })())`;
-// The River's toolbar: its controls on one row, each label's text on its control's line.
+// The River's toolbar: its controls on one row, each label's text on its control's line (F-181-T17: Queues in parallel
+// moved to the Run block).
 const RIVER = `JSON.stringify((() => {
   const bar = document.querySelector('[data-testid="rv-tools"]');
-  const controls = ['rv-queues', 'rv-search', 'rv-stack-all'].map((id) => document.querySelector('[data-testid="' + id + '"]'));
+  const controls = ['rv-search', 'rv-stack-all'].map((id) => document.querySelector('[data-testid="' + id + '"]'));
   if (!bar || controls.includes(null)) return { missing: true };
   const mid = (r) => Math.round((r.top + r.bottom) / 2);
   const beside = [...bar.querySelectorAll('label')].every((l) => {
@@ -208,7 +209,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // The River's controls: one toolbar on one row, labels beside their controls.
           await evaluate(`${button('wg-view-river')}.click()`);
-          await until(`!!document.querySelector('[data-testid="rv-queues"]')`, 10000);
+          await until(`!!document.querySelector('[data-testid="rv-search"]')`, 10000);
+          assert.ok(await evaluate(`!document.querySelector('[data-testid="rv-tools"] [data-testid="rv-queues"]')`));
           const river = JSON.parse(await evaluate(RIVER));
           assert.deepEqual(
             { ...river, mids: [] },
