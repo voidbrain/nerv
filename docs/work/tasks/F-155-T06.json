@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-11 ran 'nerv models pilot-choice': all six active pilots (coder, printer, file-system-access, file-management, time-request, fpv-inventory) say 'no Gauntlet pack', so no model is chosen and F-155-T05 has nothing to confirm. NERV consumes neutral-smoke, neutral-smoke-schema, general-assistant-expanded, nerv-system-flows and nerv-planner (docs/evaluations/gauntlet.md); match each pilot to the pack that tests its work (coder: Gauntlet's coding pack or nerv-planner's coding-job cases), set it with 'nerv pilots set ID --pack PACK', and run the pack where the ledger has no result; a pilot with no fitting pack is listed with the pack it needs (a Gauntlet or NERV record, Italian and English cases, owner-speaks-Italian rule), never given an unrelated one",
-    "Evidence: 'nerv models pilot-choice' shows a chosen model, pass rate and date for every pilot that has a pack; F-155-T05's copy-paste then names that output"
+    "Evidence: 'nerv models pilot-choice' shows a chosen model, pass rate and date for every pilot that has a pack; F-155-T05's copy-paste then names that output",
+    "2026-12-12 (Queue A batch 36): matched each active pilot to the pack that tests its work. coder -> coding (local inkling-2-mini:26b-a5b-nvfp4, 4/4, 2026-11-30); printer -> cad-3d (no candidate at 90%: inkling 5/6, gemma4:26b and Qwen3.8 have no run); file-management -> multi-step-agent (ran here: inkling 4/4, ledger entry added 2026-12-11); file-system-access, time-request and fpv-inventory have no fitting pack: tool-use and nerv-planner test tool choice and Misato's planning turn in general, not their work, so they get none and F-155-T08 records the packs they need (Italian and English). Owner proposal (the live roster is the owner's, not run here): nerv pilots set coder --pack coding; nerv pilots set printer --pack cad-3d; nerv pilots set file-management --pack multi-step-agent; then nerv models pilot-choice shows a chosen model for coder and file-management and 'no choice' for printer until cad-3d runs on gemma4:26b or Qwen3.8 (gauntlet:model-run --pack=cad-3d, Docker and about 30 minutes: an owner-approved run). Owner question: is cad-3d (slicer, material, tolerance and OpenSCAD cases) the right pack for printer, whose work is driving the Bambu printers?"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,10 @@
     {
       "pr": 1525,
       "note": "recorded"
+    },
+    {
+      "pr": 1532,
+      "note": "Queue A batch 36"
     }
   ],
   "areas": [

@@ -872,3 +872,7 @@ Owner 2026-12-11 in chat: "Update NERV to 🦺 Harness 13.0.0", an exception to 
 ## 2026-12-11 — merge train #1531
 
 Merge train #1531: #1529, #1524, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-12 — merge train #1533
+
+Merge train #1533: #1527, #1532, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

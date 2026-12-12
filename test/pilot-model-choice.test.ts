@@ -177,9 +177,10 @@ test('F-155-T02: the proposal table names pilot, pack, choice, pass rate and run
     maxAgeDays: 30,
     now,
   });
-  const table = proposalTable(choices);
+  // B-333-T01: the table is cells now; the CLI aligns them.
+  const table = proposalTable(choices).map((row) => row.join('\t'));
   assert.match(table[0], /^reminders\s+reminders\s+local gemma4:12b\s+100 %\s+2026-11-29/);
-  assert.match(table[1], /^printer\s+tool-use\s+no choice/);
+  assert.match(table[1], /^printer\s+tool-use\s+—\s+—\s+—\s+no choice/);
   assert.match(table.join('\n'), /nothing is applied without the owner's yes/);
 });
 

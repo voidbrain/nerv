@@ -4,7 +4,7 @@
   "parent": "B-330",
   "title": "The running batch card shows when it started and counts only open steps as hours left",
   "goal": "The running batch card shows when it started and counts only open steps as hours left",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test committed failing first: a running batch shows 'since <frozen time>' (today), never a forecast date; hours left count only open steps (skipped and done count 0); Italian and English"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1521,
       "note": "recorded"
+    },
+    {
+      "pr": 1527,
+      "note": "batch 35"
     }
   ],
   "areas": [
