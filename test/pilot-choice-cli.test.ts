@@ -282,3 +282,40 @@ test('B-333-T01: pilot-choice prints an aligned table, missing packs listed once
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+// B-342-T01: the command read evals/gauntlet/ledger.json against the folder it was run in, so from the home folder
+// it found no ledger and proposed nothing without saying why. It reads the install's ledger from any folder
+// (NERV_GAUNTLET_LEDGER still overrides), and a missing ledger is said in one line naming the path.
+test('B-342-T01: pilot-choice reads the install ledger from any folder; a missing ledger is named', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pilot-choice-cwd-'));
+  try {
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'm' } }, language: 'en' }),
+    );
+    const env = { ...process.env, NERV_HOME: home, NERV_OLLAMA: 'http://127.0.0.1:9' };
+    delete env.NERV_GAUNTLET_LEDGER;
+    const args = ['models', 'pilot-choice', 'map=coder:nerv-planner-v1', 'max-age-days=36500'];
+    const cli = (cwd: string, extra: Record<string, string> = {}) =>
+      spawnSync(process.execPath, [join(process.cwd(), 'src/cli.ts'), ...args], {
+        cwd,
+        env: { ...env, ...extra },
+        encoding: 'utf8',
+      });
+    const fromInstall = cli(process.cwd());
+    assert.equal(fromInstall.status, 0, fromInstall.stderr);
+    const fromElsewhere = cli(home);
+    assert.equal(fromElsewhere.status, 0, fromElsewhere.stderr);
+    assert.equal(fromElsewhere.stdout, fromInstall.stdout);
+
+    const missing = join(home, 'no-such', 'ledger.json');
+    const r = cli(home, { NERV_GAUNTLET_LEDGER: missing });
+    assert.notEqual(r.status, 0);
+    assert.doesNotMatch(r.stdout, /^coder\s/m);
+    const said = (r.stderr + r.stdout).split('\n').filter((line) => line.includes(missing));
+    assert.equal(said.length, 1, r.stderr + r.stdout);
+    assert.match(said[0]!, /No Gauntlet ledger at /);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
