@@ -13,8 +13,12 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+// B-347: one fixed clock (a Monday morning) for this process, the server in it and the page.
+const CLOCK = pinClock();
 
 const WORDS = {
   en: { unplanned: 'Unplanned', aDay: 'A day…', ownerOnly: /^Only your steps/, placed: /placed on/ },
@@ -99,6 +103,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
+          await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
           await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
@@ -138,6 +143,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             return day;
           })()`);
           await until(`${unplanned}.length === 1`, 10000);
+          // B-347: the page shows the card placed before its save reaches the server; wait for the save.
+          for (let i = 0; i < 50 && (await saved())['alpha:F-001-T02'] !== target; i++)
+            await new Promise((done) => setTimeout(done, 100));
           assert.equal((await saved())['alpha:F-001-T02'], target, 'kept in the shared forecast settings');
           assert.match(await evaluate(`${q('[data-testid="rv-assign-note"]')}.textContent.trim()`), w.placed);
 
