@@ -4,9 +4,10 @@
   "parent": "F-181",
   "title": "River: one scroll area, and the scrollbars shown only while scrolling",
   "goal": "River: one scroll area, and the scrollbars shown only while scrolling",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-11 on the River screenshot (the river and the page each draw a vertical scrollbar, side by side): \"so i dont need to worry about scrollbars, right? thinking about hide them when not scrolling dragging.\" The river scrolls inside one area (the page does not scroll as well); NERV adopts 🧱 Bricks:F-048's scrollbar style everywhere once released (thin, themed, shown while scrolling, hovering or focused); a browser test committed failing first: at 1440 and 1024 px the River page has one vertical scroll container; Italian and English; axe"
+    "Owner 2026-12-11 on the River screenshot (the river and the page each draw a vertical scrollbar, side by side): \"so i dont need to worry about scrollbars, right? thinking about hide them when not scrolling dragging.\" The river scrolls inside one area (the page does not scroll as well); NERV adopts 🧱 Bricks:F-048's scrollbar style everywhere once released (thin, themed, shown while scrolling, hovering or focused); a browser test committed failing first: at 1440 and 1024 px the River page has one vertical scroll container; Italian and English; axe",
+    "2026-12-12 (Queue A batch 40), implemented for the scroll area: web/src/river-view.ts sizes the river and the panel beside it to the room left below the river's top (it measured the whole Workshop view, so at 1024 px the view scrolled too); browser test failing first in test/workshop-river.browser.mjs (en, it): at 1440 and 1024 px only the river's own area scrolls. The scrollbar style is split to F-181-T27: Bricks 0.26.0's F-048 scrollbars apply under data-bx-theme only, which NERV does not set (🧱 Bricks:B-050-T01, bricks#282). Seen on the batch's 1440 × 900 screenshot (41 steps, side column and plan column open): the Workshop view still showed a near-full vertical scrollbar beside the river's own, so a small overflow is left in that layout; to measure before closing. 2026-12-12 (PR #1544, CI run 48952561118 failed at 1024 × 768): the max height bounds bx-river's scroll area, under its own tools and queue tabs (and over its tab panel's padding), but the room was measured from bx-river's top, and the ResizeObserver watched the inline host, so it never saw bx-river's tools or tabs come; fixed: the scroll area's room is measured from its own top (floor 96 px), the panel and plan column keep the room from the river's top (floor 160 px), and the observer watches bx-river and its wrapper; the test now asserts 1440 × 900 and 1024 × 768 with the Workshop side column and the batch panel, then the plan column, open. CI run 48958023251 (Linux, it): the view scrolled again at 1024 × 768, the room stale because a ResizeObserver reports only on a rendered frame; reproduced locally in Italian and with wider letter spacing. Fixed in CSS from 900 px: the river and its column share the wrapper's last row (block-size 100% of the view), the river clips at it and the column's max height is 100%, so neither can grow the view; the test adds a wide-text case (letter-spacing 0.12em) for the panel and the plan column"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1518,
       "note": "recorded"
+    },
+    {
+      "pr": 1544,
+      "note": "Queue A batch 40"
     }
   ],
   "areas": [

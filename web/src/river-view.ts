@@ -36,14 +36,16 @@ import { GroupPanel } from './group-panel.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 
-const STACK_KEY = 'nerv.river.stacked';
+const FOLD_KEY = 'nerv.river.folded';
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
 
-/** F-181-T16: the queues stacked on this device, by number. */
-function storedStacks(): number[] {
+/** B-338: the queues folded to their counts on this device, by number. */
+function storedFolds(): number[] {
   try {
-    const v = JSON.parse(localStorage.getItem(STACK_KEY) ?? '[]') as unknown;
+    // The queues stacked as cards before B-338 made the cards the default: that choice no longer applies.
+    localStorage.removeItem('nerv.river.stacked');
+    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]') as unknown;
     return Array.isArray(v) ? v.filter((q): q is number => Number.isInteger(q) && q > 0) : [];
   } catch {
     return [];
@@ -79,7 +81,12 @@ function storedFlag(key: string): boolean {
   },
   template: `
     <div class="rv-wrap" data-testid="wg-river" data-bx-host>
-      <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
+      <p class="rv-planned">
+        <span data-testid="rv-planned">{{ planned() }}</span>
+        @if (!running()) {
+          <span data-testid="rv-idle">{{ t().rvIdle }}</span>
+        }
+      </p>
       <div class="rv-tools">
         <label class="rv-field"
           >{{ t().tlQueues }}
@@ -96,7 +103,7 @@ function storedFlag(key: string): boolean {
           /></label>
           <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
         </form>
-        <bx-toggle data-testid="rv-stack-all" [checked]="stackedAll()" (checkedChange)="stackAll($event)">{{
+        <bx-toggle data-testid="rv-stack-all" [checked]="shownAll()" (checkedChange)="showAll($event)">{{
           t().rvStackAll
         }}</bx-toggle>
         @if (!wide()) {
@@ -117,7 +124,7 @@ function storedFlag(key: string): boolean {
         [milestones]="pool().milestones"
         [parked]="pool().parked"
         [labels]="labels()"
-        [stacked]="stackedNames()"
+        [stacked]="shownNames()"
         [(selected)]="selected"
         (stackToggle)="stackToggle($event)"
         (stepOpen)="openPoolStep($event)"
@@ -131,7 +138,6 @@ function storedFlag(key: string): boolean {
           [attr.role]="planOpen() ? 'dialog' : null"
           [attr.aria-modal]="planOpen() ? 'true' : null"
           [attr.aria-label]="t().rpPlan"
-          [style.max-block-size.px]="planOpen() ? null : room()"
         >
           @if (planOpen()) {
             <button
@@ -161,7 +167,7 @@ function storedFlag(key: string): boolean {
         <nerv-group-panel
           class="rv-panel"
           data-testid="rv-panel"
-          [style.max-block-size.px]="room()"
+          [style.max-block-size.px]="wide() ? null : columnRoom()"
           [group]="g"
           [repos]="repos()"
           [working]="working()"
@@ -201,6 +207,34 @@ function storedFlag(key: string): boolean {
       }
       .rv-wrap:has(.rv-plan-wide) {
         grid-template-columns: minmax(0, 1fr) 480px;
+      }
+      /* In a Workshop view of fixed height (else the percentages fall back to auto), the river and the
+         column beside it share the last row, the room left under the lines above, so neither can make the view scroll
+         whatever the language or font: the river clips at that row (its own scroll area is sized to fit it, room) and
+         the column is never taller, its steps or sections scrolling inside it. */
+      :host {
+        display: block;
+        block-size: 100%;
+      }
+      .rv-wrap {
+        block-size: 100%;
+        grid-template-rows: auto auto auto minmax(0, 1fr);
+      }
+      .rv-wrap:has(> .rv-found:empty) {
+        grid-template-rows: auto auto minmax(0, 1fr);
+      }
+      .rv-river,
+      .rv-panel,
+      .rv-plan:not(.rv-plan-full) {
+        grid-row: -2 / -1;
+      }
+      .rv-river {
+        min-block-size: 0;
+        overflow: clip;
+      }
+      .rv-panel,
+      .rv-plan:not(.rv-plan-full) {
+        max-block-size: 100%;
       }
     }
     /* The column never scrolls as a whole: the plan column keeps its calendar and scrolls its sections. */
@@ -317,10 +351,15 @@ export class RiverView {
   private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
 
   /**
-   * F-181-T11: the height of the area that scrolls the river (the Workshop view, else the window): the river's own scroll
-   * area and the open batch's panel are at most that tall, so each fills the room below the header and scrolls inside.
+   * F-181-T11: the room left in the area that scrolls the river (the Workshop view, else the window) below the river's own
+   * scroll area's top: that area is at most that tall, so it fills the room below the header and scrolls inside.
    */
   protected readonly room = signal<number | null>(null);
+  /**
+   * F-181-T23: the room below the river's top, for the column under it on a narrow window (the batch panel); beside the
+   * river (900 px and wider) the grid row caps the column instead.
+   */
+  protected readonly columnRoom = signal<number | null>(null);
   private readonly destroyRef = inject(DestroyRef);
   /** F-181-T13: a window wide enough for the plan column beside the river; narrower, a Plan button opens it. */
   protected readonly wide = signal(false);
@@ -335,9 +374,26 @@ export class RiverView {
     afterNextRender(() => {
       let box = this.host.nativeElement.parentElement;
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-      const fit = () => this.room.set(Math.max(160, (box?.clientHeight ?? window.innerHeight) - 16));
+      // F-181-T23: the river's scroll area gets the room left below its own top, which the max height bounds: bx-river's
+      // tools (and its queue tabs on a narrower window) sit above it and its tab panel's padding below it, so the area
+      // around the river never scrolls as well; its floor only keeps a sliver usable on a very short window. The column
+      // beside it starts at the river's top and keeps its own floor, so its head and meta always show.
+      const fit = () => {
+        const river = this.host.nativeElement.querySelector('bx-river');
+        const area = river?.querySelector('.bx-rv-scroll') ?? river;
+        const height = box?.clientHeight ?? window.innerHeight;
+        const top = (e: Element | null | undefined) =>
+          e ? e.getBoundingClientRect().top - (box?.getBoundingClientRect().top ?? 0) + (box?.scrollTop ?? 0) : 0;
+        const below = river && area ? river.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom : 0;
+        this.room.set(Math.max(96, Math.floor(height - top(area) - below) - 16));
+        this.columnRoom.set(Math.max(160, Math.floor(height - top(river)) - 16));
+      };
       const sizes = new ResizeObserver(fit);
       sizes.observe(box ?? document.documentElement);
+      // The host is inline, so a ResizeObserver never sees it change: watch the river's wrapper, whose height moves
+      // with the lines above the river (the tools wrapping, a search answer), and bx-river, whose own tools and queue
+      // tabs come and go with its width while the column beside it may keep the wrapper's height.
+      for (const e of this.host.nativeElement.querySelectorAll('.rv-wrap, bx-river')) sizes.observe(e);
       fit();
       const media = matchMedia('(min-width: 900px)');
       const widen = () => this.wide.set(media.matches);
@@ -474,37 +530,44 @@ export class RiverView {
       total: b.steps.length,
       hoursLeft: b.hoursLeft,
       status: b.status,
-      // F-181-T16: one icon per step (done, running now, to do), the owner's marks, and the step as a full card for
-      // the stacked look; the ID reads with its project's name (B-295).
-      steps: b.steps.map((s) => {
-        const area = workGraphAreaStyle(s.area, this.areas());
-        const repoId = s.id.slice(0, s.id.indexOf(':'));
-        return {
-          id: refName(repos, s.id),
-          area,
-          waiting: s.waiting,
-          state: s.done ? ('done' as const) : active.get(b.id) === s.id ? ('running' as const) : ('todo' as const),
-          owner: s.owner,
-          waitsOnOwner: s.waitsOnOwner,
-          card: {
+      // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare icon
+      // row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are counted
+      // on the band's meter line.
+      steps: b.steps
+        .filter((s) => !s.done)
+        .map((s) => {
+          const area = workGraphAreaStyle(s.area, this.areas());
+          const repoId = s.id.slice(0, s.id.indexOf(':'));
+          return {
             id: refName(repos, s.id),
-            title: s.title,
-            projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
-            projectLabel: repoMark(repos, repoId).name,
-            areaStyle: area,
-            meta: s.done ? t.rvStepDone : s.hours === null ? '—' : s.hours + ' h',
-          },
-        };
-      }),
+            area,
+            waiting: s.waiting,
+            card: {
+              id: refName(repos, s.id),
+              title: s.title,
+              projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+              projectLabel: repoMark(repos, repoId).name,
+              areaStyle: area,
+              // The owner's marks (owner 2026-12-10) in words on the card: the owner's step, an agent step waiting on one.
+              meta: [
+                active.get(b.id) === s.id ? t.rvActive : s.hours === null ? '—' : s.hours + ' h',
+                ...(s.owner ? [t.rvBandOwner] : s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+              ].join(' · '),
+            },
+          };
+        }),
       dependsOn: b.dependsOn,
     }));
   });
-  /** F-181-T16: the stacked queues (their numbers), kept on this device; Stack all stacks every queue. */
-  private readonly stacked = signal<readonly number[]>(storedStacks());
-  protected readonly stackedNames = computed(() =>
-    this.stacked().flatMap((q) => (this.queueNames()[q - 1] ? [this.queueNames()[q - 1]!] : [])),
-  );
-  protected readonly stackedAll = computed(() => this.stackedNames().length === this.queueNames().length);
+  /**
+   * B-338: the queues folded to their counts (their numbers), kept on this device; every other queue shows its steps as
+   * cards (bx-river's stacked look), and All steps shows every queue's.
+   */
+  private readonly folded = signal<readonly number[]>(storedFolds());
+  protected readonly shownNames = computed(() => this.queueNames().filter((_, i) => !this.folded().includes(i + 1)));
+  protected readonly shownAll = computed(() => this.shownNames().length === this.queueNames().length);
+  /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
+  protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
   protected keepPlanWide(on: boolean): void {
     this.planWide.set(on);
     try {
@@ -513,10 +576,10 @@ export class RiverView {
       /* Private mode: the choice lasts this page. */
     }
   }
-  private keepStacks(queues: readonly number[]): void {
-    this.stacked.set(queues);
+  private keepFolds(queues: readonly number[]): void {
+    this.folded.set(queues);
     try {
-      localStorage.setItem(STACK_KEY, JSON.stringify(queues));
+      localStorage.setItem(FOLD_KEY, JSON.stringify(queues));
     } catch {
       /* Private mode: the choice lasts this page. */
     }
@@ -524,11 +587,11 @@ export class RiverView {
   protected stackToggle(name: string): void {
     const q = this.queueNames().indexOf(name) + 1;
     if (!q) return;
-    const now = this.stacked();
-    this.keepStacks(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+    const now = this.folded();
+    this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
   }
-  protected stackAll(on: boolean): void {
-    this.keepStacks(on ? this.queueNames().map((_, i) => i + 1) : []);
+  protected showAll(on: boolean): void {
+    this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
   }
   /** F-181-T09: the last search and where it found the step, null before any. */
   private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);

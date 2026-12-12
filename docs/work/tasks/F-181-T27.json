@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-181-T27",
+  "parent": "F-181",
+  "title": "Adopt Bricks' thin scrollbars (F-048) on the workspace pages",
+  "goal": "Adopt Bricks' thin scrollbars (F-048) on the workspace pages",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-181-T23 (owner 2026-12-11: \"thinking about hide them when not scrolling dragging.\"): once 🧱 Bricks:B-050-T01 is released, the workspace's scroll areas (the river, the plan column, the batch panel, the Workshop view) use Bricks' scrollbar style through data-bx-host: thin, themed, shown only while hovered, focused or scrolled; a browser test committed failing first (computed scrollbar-width and colour before and while hovered); Italian and English; axe"
+  ],
+  "dependsOn": [
+    "bricks:B-050-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1544,
+      "note": "Queue A batch 40"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
