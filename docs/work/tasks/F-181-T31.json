@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-181-T31",
+  "parent": "F-181",
+  "title": "River v2: the Landing arrow from each running batch, and the past batches under their train",
+  "goal": "The parts of F-181-T18 that wait: the arrow Bricks lacks, and past batches drawn from the batch reports",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-181-T18 (Queue A batch 52, 2026-12-13), which holds the past by train, the calendar day lines, Now and the zoom in tests: each running batch shows an arrow up to the Landing zone saying it lands with the next train, once 🧱 Bricks:F-033-T18 (bricks#297, recorded) is released and adopted",
+    "The past draws each finished batch under the train that carried it (RiverBatch train, Bricks 0.28), from the batch reports F-185-T05 writes; a batch whose PR is in no train shows under its day",
+    "Italian and English; axe; one line each, the full text as the title; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-181-T18",
+    "bricks:F-033-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-181-T18",
+      "kind": "distinct",
+      "why": "F-181-T18 keeps the past by train, the calendar day lines, Now and the zoom; this step keeps the Landing arrow, waiting on Bricks, and the past batches drawn from the batch reports"
+    }
+  ]
+}
