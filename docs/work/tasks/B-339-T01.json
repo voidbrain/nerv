@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-339-T01",
+  "parent": "B-339",
+  "title": "Adopt Bricks B-046 in every NERV table and test it",
+  "goal": "Adopt Bricks B-046 in every NERV table and test it",
+  "status": "planned",
+  "acceptance": [
+    "With 🧱 Bricks:B-046 every NERV bx-data-table marks its one wrap column (title or description); a browser test committed failing first checks no ID, count, number, date or status cell spans two lines at 1440 px on Summary, Timeline and Order tables"
+  ],
+  "dependsOn": [
+    "bricks:B-046-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1541,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

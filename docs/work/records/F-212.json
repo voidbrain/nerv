@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-212",
+  "kind": "feature",
+  "title": "Workshop toolbar on one row: groups as bx-toolbar, the River's controls as a toolbar too",
+  "priority": "P2",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-338",
+  "kind": "bug",
+  "title": "River batch cards show a row of chevrons and no steps",
+  "priority": "P1",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}

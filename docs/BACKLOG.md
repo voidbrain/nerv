@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 28 | 8 | 93 | 81 |
+| **This week** | 29 | 8 | 96 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 103 | 105 |
+| **Open** | 104 | 108 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 820 h agent + 29.5 h owner across 673 open steps of 102 features and 104 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 825.5 h agent + 29.5 h owner across 677 open steps of 103 features and 107 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -427,6 +427,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-339"></a>[🐞 B-339](#top)
+
+**NERV's tables break short cells over several lines**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | `bricks:B-046-T01` | — | ⏳ | — | — |
+
+💻 **→** Next: B-339-T01 — Adopt Bricks B-046 in every NERV table and test it (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, screenshot of the Summary records table: "avoid the fucking breaks in tables!": ID under its icon as F- / 141, '4 of 5 / steps', '13 / Dec' |
+| **Reproduce** | Summary, All projects records table at 1440 px |
+| **Check** | With 🧱 Bricks:B-046 every NERV bx-data-table marks its one wrap column (title or description); a browser test committed failing first checks no ID, count, number, date or status cell spans two lines at 1440 px on Summary, Timeline and Order tables |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-339-t01"></a>B-339-T01 — Adopt Bricks B-046 in every NERV table and test it | — | 0 h | 1 h | Planned | `bricks:B-046-T01` | — | workshop-and-planning | [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-339.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-339-T01: [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
 ### <a id="b-299"></a>[🐞 B-299](#top)
 
 **White Bricks buttons in dark themes keep coming back: twelve hand-copied token maps**
@@ -512,6 +553,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-10 |
 | Verification | Pending |
 | Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### <a id="b-338"></a>[🐞 B-338](#top)
+
+**River batch cards show a row of chevrons and no steps**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-338-T01 — Find why the batch cards lose their step rows and fix it (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, screenshot of the River after #1535 and #1539: "river changed, hope still wip": every queued batch card (Q1·1, Q1·2, Q2·1, Q2·2, 0/10 done) shows ten › marks and no step ID, title or project icon; Running is empty while two queues work |
+| **Reproduce** | Open the River with queued batches of ten steps at 1440 px, dark theme |
+| **Check** | Browser test committed failing first: each batch card lists its steps as bx-step-card rows with project icon, ID and title (or folded to a count with Stack), no bare chevrons; Running shows a batch whose agent is working, or says why none is (batches tracked outside the store) |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-338-t01"></a>B-338-T01 — Find why the batch cards lose their step rows and fix it | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-338.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-338-T01: [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
 
 </details>
 
@@ -2993,6 +3075,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-337"></a>[🐞 B-337](#top)
+
+**Summary areas table: a value sort orders areas inside each macro-area but not the macro-areas**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-337-T01 — Sort the macro-area groups by their subtotal as well as the areas inside (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, with screenshots of the areas table sorted by Forecast end: "bug is areas ordered macroareas not?": yes; web/src/summary-panel.ts areaRows (F-198-T05) sorts each macro-area's areas and keeps the macro-areas in their fixed order |
+| **Reproduce** | Summary, areas table, sort by Forecast end or Hours left: the macro-area subtotal rows stay in the same order whichever direction |
+| **Check** | Test committed failing first: a value sort orders the macro-area groups by their subtotal value, areas inside each group by theirs, both following the direction; macro-area rows with no date (–) go last |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-337-t01"></a>B-337-T01 — Sort the macro-area groups by their subtotal as well as the areas inside | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-337.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-337-T01: [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
 ### <a id="f-083"></a>[✨ F-083](#top)
 
 **Saved recipes: keep them by category, recall them, compute only from saved values**
@@ -4678,6 +4801,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-11 |
 | Verification | Pending |
 | Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### <a id="f-212"></a>[✨ F-212](#top)
+
+**Workshop toolbar on one row: groups as bx-toolbar, the River's controls as a toolbar too**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | `bricks:F-051-T01` | — | ⏳ | — | — |
+
+💻 **→** Next: F-212-T01 — The Workshop and River toolbars on bx-toolbar, one row (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, with a screenshot of the Workshop: "i asked you to separate buttons but to use toolbars, not to go new line": F-210-T01 (closed) read 'apart' as a row of its own |
+| **Reproduce** | Workshop at 1440 px: page switches on one row, filters and actions on a second; the River's controls (Queues in parallel, Find a step, Stack all, Zoom) on ragged lines with labels above |
+| **Check** | Groups stay apart (separator, gap) on one row and wrap a whole group only when out of room, through 🧱 Bricks:F-051's bx-toolbar; the River's control row is one toolbar with labels beside their controls on one baseline; browser test failing first at 1440 px (one row) and 390 px (whole groups wrap); axe; Italian and English |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-212-t01"></a>F-212-T01 — The Workshop and River toolbars on bx-toolbar, one row | — | 0 h | 2 h | Planned | `bricks:F-051-T01` | — | workshop-and-planning | [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-212.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-212-T01: [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
 
 </details>
 
