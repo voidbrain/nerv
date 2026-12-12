@@ -22,63 +22,66 @@ import { PositionsDraft } from './positions-draft.ts';
   selector: 'nerv-fastest-order',
   imports: [BxDataTable],
   template: `
-    <details class="ff-sec" data-testid="tl-sec-fastest">
-      <summary class="ff-h">{{ t().ffTitle }}</summary>
-      <p class="ff-bar">
-        <label
-          >{{ t().ffGoal }}
-          <select data-testid="ff-goal" [value]="goalKey()" (change)="goalKey.set($any($event.target).value)">
-            <option value="all">{{ t().ffAll }}</option>
-            @if (goal(); as g) {
-              <option [value]="'record:' + g.target">{{ t().ffWorkshopGoal }} {{ g.title }}</option>
-            }
-            @for (a of areas(); track a) {
-              <option [value]="'area:' + a">{{ t().ffArea }} {{ a }}</option>
-            }
-          </select></label
-        >
-        <label
-          ><input type="checkbox" data-testid="ff-move-areas" [checked]="moveAreas()" (change)="moveAreas.set(!moveAreas())" />
-          {{ t().ffMoveAreas }}</label
-        >
-        <button type="button" class="ff-btn" data-testid="ff-run" [disabled]="positions.busy()" (click)="propose()">
-          {{ t().ffRun }}
+    <!-- B-327: drawn in bx-gantt's bar (bx-gantt-actions): its controls beside the zoom, the result on its own line. -->
+    <span class="ff-bar" role="group" data-testid="tl-sec-fastest" [attr.aria-label]="t().ffTitle">
+      <label
+        >{{ t().ffGoal }}
+        <select data-testid="ff-goal" [value]="goalKey()" (change)="goalKey.set($any($event.target).value)">
+          <option value="all">{{ t().ffAll }}</option>
+          @if (goal(); as g) {
+            <option [value]="'record:' + g.target">{{ t().ffWorkshopGoal }} {{ g.title }}</option>
+          }
+          @for (a of areas(); track a) {
+            <option [value]="'area:' + a">{{ t().ffArea }} {{ a }}</option>
+          }
+        </select></label
+      >
+      <label
+        ><input type="checkbox" data-testid="ff-move-areas" [checked]="moveAreas()" (change)="moveAreas.set(!moveAreas())" />
+        {{ t().ffMoveAreas }}</label
+      >
+      <button type="button" class="ff-btn" data-testid="ff-run" [disabled]="positions.busy()" (click)="propose()">
+        {{ t().ffRun }}
+      </button>
+      @if (gains()) {
+        <button type="button" class="ff-btn" data-testid="ff-confirm" [disabled]="positions.busy()" (click)="confirm()">
+          {{ t().ffConfirm }}
         </button>
-      </p>
+        <button type="button" class="ff-btn" data-testid="ff-discard" [disabled]="positions.busy()" (click)="discard()">
+          {{ t().ffDiscard }}
+        </button>
+      }
+    </span>
+    <div class="ff-result">
       <p class="ff-meta" role="status" data-testid="ff-status">{{ status() }}</p>
       @if (gains(); as g) {
         <bx-data-table data-testid="ff-gains" [label]="t().ffGains" [columns]="columns()" [rows]="g" />
-        <p class="ff-bar">
-          <button type="button" class="ff-btn" data-testid="ff-confirm" [disabled]="positions.busy()" (click)="confirm()">
-            {{ t().ffConfirm }}
-          </button>
-          <button type="button" class="ff-btn" data-testid="ff-discard" [disabled]="positions.busy()" (click)="discard()">
-            {{ t().ffDiscard }}
-          </button>
-        </p>
       }
       @for (url of positions.prUrls(); track url) {
         <p><a [href]="url" target="_blank" rel="noopener" data-testid="ff-pr">{{ t().liOrderPr }}</a></p>
       }
-    </details>
+    </div>
   `,
   styles: `
+    /* In the Gantt's bar: the controls flow with its groups; the status and the days gained take a line of their own. */
+    :host {
+      display: contents;
+    }
     .ff-bar {
-      display: flex;
-      gap: 12px;
+      display: inline-flex;
+      gap: var(--bx-space-2);
       align-items: center;
       flex-wrap: wrap;
-      margin: 0 0 8px;
     }
-    .ff-h {
-      font-size: 0.9rem;
-      font-weight: 600;
-      margin: 16px 0 8px;
-      cursor: pointer;
+    .ff-result {
+      flex: 1 1 100%;
     }
     .ff-meta {
       color: var(--muted);
-      margin: 0 0 8px;
+      margin: 0;
+    }
+    .ff-meta:empty {
+      display: none;
     }
     select,
     input {
