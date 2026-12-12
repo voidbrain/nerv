@@ -1,0 +1,327 @@
+/**
+ * F-191-T07: NERV's lander (docs/design/F-191-T02.md, build part 3). A `landings` table; one lander child per
+ * repository running the installed Harness tool tools/merge-when-green.mjs with --expect (never in this process: the
+ * tool's per-repository lock counts a holder whose command line lacks merge-when-green as stale); after every exit each
+ * PR is read from GitHub, and every PR that did not land becomes an inbox notice naming the PR, the failed check and
+ * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
+ * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
+ */
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { promisify } from 'node:util';
+import type { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { gitCommandEnv } from './coding-job.ts';
+import type { PrTarget } from './github-actions.ts';
+import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
+
+export type LandingMode = 'one' | 'train';
+export type LandingState =
+  'waiting' | 'running' | 'merged' | 'conflict' | 'failed' | 'new-head' | 'closed' | 'not-ready';
+
+export interface LandingRow {
+  id: number;
+  repo: string;
+  pr: number;
+  head: string;
+  mode: LandingMode;
+  state: LandingState;
+  exit_code: number | null;
+  reason: string | null;
+  requested: string;
+  updated: string;
+}
+
+const SCHEMA = `CREATE TABLE IF NOT EXISTS landings(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL,
+  mode TEXT NOT NULL CHECK(mode IN ('one','train')), state TEXT NOT NULL, exit_code INTEGER, reason TEXT,
+  requested TEXT NOT NULL, updated TEXT NOT NULL)`;
+
+/** The tool's exit code in words (merge-when-green.mjs header); a train's code describes the run, never each PR. */
+export function exitWords(code: number | null): string {
+  const words: Record<number, string> = {
+    0: 'every PR landed',
+    1: 'GitHub did not answer',
+    2: 'a PR conflicts with the default branch',
+    3: 'a check failed',
+    4: 'a PR left the merge queue without merging',
+    5: 'GitHub refused to update a PR that is behind',
+    6: 'a PR was closed, made a draft or got a new head',
+    7: 'GitHub does not mark a member merged',
+    8: 'a PR conflicts with the train',
+    9: 'a train branch of another run is on the remote',
+    10: 'another lander holds this repository',
+    64: 'the lander was started wrongly',
+    130: 'the lander was stopped',
+    143: 'the lander was stopped',
+  };
+  return code === null ? 'the lander was stopped' : (words[code] ?? `the lander ended with exit ${code}`);
+}
+
+/** A coding job's branch is coding/<jobId> (coding-job.ts): that job owns the PR. */
+export function jobOfBranch(branch: string): string | null {
+  const m = /^coding\/([A-Za-z0-9._-]{1,80})$/.exec(branch);
+  return m ? m[1]! : null;
+}
+
+/** Each failed check with its log link, from the same `gh pr view` answer. */
+export function failedChecks(pr: PrState, raw: unknown): { name: string; url: string }[] {
+  const rollup = (raw as { statusCheckRollup?: unknown } | null)?.statusCheckRollup;
+  const list = Array.isArray(rollup) ? (rollup as Record<string, unknown>[]) : [];
+  return pr.failed.map((name) => {
+    const c = list.find((x) => x && String(x.name ?? x.context ?? '') === name);
+    const url = String(c?.detailsUrl ?? c?.targetUrl ?? '');
+    return { name, url: /^https:\/\/\S+$/.test(url) ? url : '' };
+  });
+}
+
+/** A PR's row after the lander exited, read from GitHub: merged, closed, new head, conflict, failed or not ready. */
+export function landingOutcome(
+  pr: PrState,
+  expectHead: string,
+  checks: { name: string; url: string }[],
+  lastLine: string,
+): { state: LandingState; reason: string } {
+  if (pr.state === 'merged') return { state: 'merged', reason: 'landed' };
+  if (pr.state === 'closed') return { state: 'closed', reason: 'closed without merging' };
+  if (pr.head !== expectHead)
+    return { state: 'new-head', reason: `a new head (${pr.head.slice(0, 8)}) since the card` };
+  if (pr.status === 'conflict') return { state: 'conflict', reason: 'conflicts with its base' };
+  if (pr.status === 'failed')
+    return {
+      state: 'failed',
+      reason: `check failed: ${checks.map((c) => (c.url ? `${c.name} (${c.url})` : c.name)).join(', ')}`,
+    };
+  return { state: 'not-ready', reason: `still not landed${lastLine ? `: ${lastLine}` : ''}` };
+}
+
+/** The inbox line for a PR that did not land: the coding job whose PR it is (or none), and why. */
+export function landingNotice(row: { repo: string; pr: number; reason: string }, job: string | null): string {
+  const whose = job ? `coding job ${job}` : 'no coding job owns it';
+  return `Landing ${row.repo}#${row.pr} (${whose}) did not land: ${row.reason}.`;
+}
+
+/** The run's own line: what landed, or that nothing did, and the exit in words. */
+export function runNotice(repo: string, code: number | null, landed: number[], back: number[]): string {
+  const words = `exit ${code ?? 'signal'}: ${exitWords(code)}`;
+  if (!landed.length) return `Lander for ${repo} ended with nothing landed (${words}).`;
+  const rest = back.length ? `; not landed: ${back.map((n) => `#${n}`).join(', ')}` : '';
+  return `Lander for ${repo} landed ${landed.map((n) => `#${n}`).join(', ')}${rest} (${words}).`;
+}
+
+export interface LanderDeps {
+  db: DatabaseSync;
+  /** The checkout of a repository of the coding allowlist, where the tool builds its trains. */
+  checkout(repo: string): string | undefined;
+  notify(message: string): void;
+  /** `gh pr view --json` of a PR (tests pass a fake gh on PATH instead). */
+  readPr?(repo: string, pr: number): unknown;
+  tool?: string;
+  every?: number;
+  /** After exit 10 (another lander holds the repository), the next try. */
+  retryMs?: number;
+  /** How long one lander may run before it is stopped (LANDER_TIMEOUT_MS). */
+  timeoutMs?: number;
+}
+
+/** A lander waits for CI rounds and splits failing trains; past this it is stopped and its PRs said not landed. */
+export const LANDER_TIMEOUT_MS = 6 * 60 * 60_000;
+
+const INSTALLED_TOOL = fileURLToPath(new URL('../tools/merge-when-green.mjs', import.meta.url));
+
+/** Off the service's event loop: gh runs as an async child. */
+async function ghPr(repo: string, pr: number): Promise<unknown> {
+  const env = gitCommandEnv();
+  delete env.GH_REPO;
+  delete env.GH_HOST;
+  const { stdout } = await promisify(execFile)(
+    'gh',
+    ['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', PR_VIEW_FIELDS],
+    { encoding: 'utf8', env, timeout: 20_000 },
+  );
+  return JSON.parse(stdout) as unknown;
+}
+
+export class Lander {
+  private readonly deps: LanderDeps;
+  private readonly children = new Map<string, ChildProcess>();
+  private readonly runs = new Map<string, Promise<void>>();
+  /** Repositories another lander holds (exit 10), said once per hold. */
+  private readonly held = new Set<string>();
+  private stopped = false;
+
+  constructor(deps: LanderDeps) {
+    this.deps = deps;
+    deps.db.exec(SCHEMA);
+  }
+
+  rows(): LandingRow[] {
+    return this.deps.db.prepare('SELECT * FROM landings ORDER BY id').all() as unknown as LandingRow[];
+  }
+
+  /** Land (one) or Add to train: a waiting row, and the repository's lander starts when none runs. */
+  request(target: PrTarget, mode: LandingMode): LandingRow {
+    if (!this.deps.checkout(target.repo))
+      throw new Error(`Repository "${target.repo}" is not in the owner's coding allowlist (config codingRepos).`);
+    const open = this.deps.db
+      .prepare("SELECT id FROM landings WHERE repo=? AND pr=? AND state IN ('waiting','running')")
+      .get(target.repo, target.pr);
+    if (open) throw new Error(`${target.repo}#${target.pr} is already waiting to land.`);
+    const now = new Date().toISOString();
+    const { lastInsertRowid } = this.deps.db
+      .prepare("INSERT INTO landings(repo,pr,head,mode,state,requested,updated) VALUES(?,?,?,?,'waiting',?,?)")
+      .run(target.repo, target.pr, target.head, mode, now, now);
+    // on the next turn, so the PRs added together join one train
+    setImmediate(() => this.kick(target.repo));
+    return this.deps.db.prepare('SELECT * FROM landings WHERE id=?').get(lastInsertRowid) as unknown as LandingRow;
+  }
+
+  /** At service start: rows a stopped lander left running wait again, and every repository with waiting rows runs. */
+  resume(): void {
+    this.deps.db
+      .prepare("UPDATE landings SET state='waiting', updated=? WHERE state='running'")
+      .run(new Date().toISOString());
+    for (const { repo } of this.deps.db.prepare("SELECT DISTINCT repo FROM landings WHERE state='waiting'").all() as {
+      repo: string;
+    }[])
+      this.kick(repo);
+  }
+
+  /** Resolves when the repository's current run has ended and its rows are set (tests wait on it). */
+  async settled(repo: string): Promise<void> {
+    await new Promise((resolve) => setImmediate(resolve));
+    await this.runs.get(repo);
+  }
+
+  /** The service stops: each lander gets SIGTERM; its rows stay running and wait again at the next start. */
+  stop(): void {
+    this.stopped = true;
+    for (const child of this.children.values()) child.kill('SIGTERM');
+  }
+
+  private kick(repo: string): void {
+    if (this.stopped || this.children.has(repo)) return;
+    const waiting = (
+      this.deps.db
+        .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
+        .all(repo) as unknown as LandingRow[]
+    ).filter((r, _, all) => (all[0]!.mode === 'one' ? r === all[0] : r.mode === 'train'));
+    const cwd = this.deps.checkout(repo);
+    if (!waiting.length || !cwd) return;
+    const ids = waiting.map((r) => r.id);
+    const mark = this.deps.db.prepare("UPDATE landings SET state='running', updated=? WHERE id=?");
+    for (const id of ids) mark.run(new Date().toISOString(), id);
+    const args = [
+      this.deps.tool ?? INSTALLED_TOOL,
+      ...(waiting[0]!.mode === 'one' ? ['--one'] : []),
+      ...waiting.map((r) => String(r.pr)),
+      ...waiting.flatMap((r) => ['--expect', `${r.pr}=${r.head}`]),
+      ...(this.deps.every ? ['--every', String(this.deps.every)] : []),
+    ];
+    const env: NodeJS.ProcessEnv = { ...process.env, GH_REPO: `voidbrain/${repo}` };
+    delete env.GH_HOST;
+    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    this.children.set(repo, child);
+    let tail = '';
+    const keep = (b: Buffer) => (tail = (tail + b.toString('utf8')).slice(-4000));
+    child.stdout?.on('data', keep);
+    child.stderr?.on('data', keep);
+    const limit = this.deps.timeoutMs ?? LANDER_TIMEOUT_MS;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGTERM');
+      // the tool ends its running watch first; one that does not end in a minute is killed
+      setTimeout(() => child.exitCode === null && child.kill('SIGKILL'), 60_000).unref();
+    }, limit);
+    timer.unref();
+    const run = new Promise<void>((resolve) => {
+      let ended = false;
+      // once per run: the repository is freed only here, after the child has exited or never started
+      const done = async (end: { code: number | null } | { failed: string }) => {
+        if (ended) return;
+        ended = true;
+        clearTimeout(timer);
+        this.children.delete(repo);
+        const lastLine = tail.trim().split('\n').at(-1)?.trim().slice(0, 300) ?? '';
+        try {
+          if (this.stopped) return;
+          if ('failed' in end) this.fail(repo, ids, `Lander for ${repo} could not start in ${cwd}: ${end.failed}`);
+          else if (timedOut)
+            this.fail(
+              repo,
+              ids,
+              `Lander for ${repo} ran over its time limit (${Math.round(limit / 60_000)} min) and was stopped`,
+              'not-ready',
+            );
+          else await this.settle(repo, ids, end.code, lastLine);
+        } finally {
+          resolve();
+          if (!this.stopped && 'code' in end && end.code !== 10) this.kick(repo);
+        }
+      };
+      // an error after the child started (a failed kill) is not its end: its exit is
+      child.once('error', (e) => {
+        if (child.pid === undefined) void done({ failed: e.message.slice(0, 300) });
+      });
+      child.once('exit', (code) => void done({ code }));
+    });
+    this.runs.set(repo, run);
+  }
+
+  /** A run that never reached GitHub's answer: its rows end with the reason, and the owner is told. */
+  private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed'): void {
+    const set = this.deps.db.prepare('UPDATE landings SET state=?, reason=?, updated=? WHERE id=?');
+    for (const id of ids) set.run(state, why.slice(0, 500), new Date().toISOString(), id);
+    this.deps.notify(`${why}. Not landed: ${ids.length} PR${ids.length === 1 ? '' : 's'}.`);
+  }
+
+  private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
+    const db = this.deps.db;
+    const now = new Date().toISOString();
+    const rows = ids.map((id) => db.prepare('SELECT * FROM landings WHERE id=?').get(id) as unknown as LandingRow);
+    const set = db.prepare('UPDATE landings SET state=?, exit_code=?, reason=?, updated=? WHERE id=?');
+    // exit 10: another lander (a session's, say) holds the repository; the rows wait and NERV tries again
+    if (code === 10) {
+      for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
+      if (!this.held.has(repo))
+        this.deps.notify(`Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`);
+      this.held.add(repo);
+      setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
+      return;
+    }
+    this.held.delete(repo);
+    // exit 9: a stale train branch; deleting it is the owner's step, so the rows fail and are never retried
+    if (code === 9) {
+      for (const r of rows) set.run('failed', code, lastLine, now, r.id);
+      this.deps.notify(
+        `Lander for ${repo} stopped before anything was pushed (exit 9: ${exitWords(9)}): ${lastLine}. ` +
+          `Delete that branch, then land ${rows.map((r) => `#${r.pr}`).join(', ')} again.`,
+      );
+      return;
+    }
+    const landed: number[] = [];
+    const back: number[] = [];
+    for (const r of rows) {
+      let outcome: { state: LandingState; reason: string };
+      let job: string | null = null;
+      try {
+        const raw = await (this.deps.readPr ?? ghPr)(repo, r.pr);
+        const pr = parsePrState(repo, r.pr, raw);
+        job = jobOfBranch(pr.headBranch);
+        outcome = landingOutcome(pr, r.head, failedChecks(pr, raw), lastLine);
+      } catch (e) {
+        outcome = {
+          state: 'not-ready',
+          reason: `GitHub could not be read after the lander (${e instanceof Error ? e.message.slice(0, 200) : 'error'})`,
+        };
+      }
+      set.run(outcome.state, code, outcome.reason, now, r.id);
+      if (outcome.state === 'merged') landed.push(r.pr);
+      else {
+        back.push(r.pr);
+        this.deps.notify(landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job));
+      }
+    }
+    this.deps.notify(runNotice(repo, code, landed, back));
+  }
+}

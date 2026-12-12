@@ -1,5 +1,5 @@
 import type { Tool } from './policy.ts';
-import { parsePrTarget, rerunFailed, updateBranch } from './github-actions.ts';
+import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
 import type { ToolDoc } from './misato.ts';
@@ -104,6 +104,8 @@ export interface ReminderBackend {
   codingPrOpener?: CodingJobPrOpener;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
+  /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
+  lander?: import('./lander.ts').Lander;
   bambuLauncher?: BambuConnectLauncher;
   /** F-121-T02: the slicer process runner (tests pass a fake slicer). */
   slicerExec?: SlicerExecFn;
@@ -219,6 +221,10 @@ export const builtinTools: Tool[] = [
   // for the owner's card, whatever the Sync Ratio.
   { name: 'github.update_branch', effect: 'write-external', card: true },
   { name: 'github.rerun_failed', effect: 'write-external', card: true },
+  // F-191-T07: Land and Add to train merge, so each is always the owner's card (Blue), head-bound to the merge by the
+  // lander's --expect; proposed by the PR buttons, not by Misato (UNLISTED_DESCRIPTORS).
+  { name: 'github.land_pr', effect: 'write-external', owner: true },
+  { name: 'github.train_add', effect: 'write-external', owner: true },
 ];
 const text = (args: Record<string, unknown>, key: string) => {
   const v = args[key];
@@ -314,6 +320,8 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'browser.click': 'browser',
   'github.update_branch': 'agency',
   'github.rerun_failed': 'agency',
+  'github.land_pr': 'agency',
+  'github.train_add': 'agency',
 };
 
 /** What Misato is told about each built-in tool. */
@@ -817,17 +825,29 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
     subject: BUILTIN_TOOL_SUBJECTS[doc.name],
   };
 });
+/**
+ * Tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and, F-191-T07, Land and
+ * Add to train, which the PR buttons propose (Misato's system message is at the placement probe's 24 KiB limit).
+ */
+const PR_TARGET_ARGS = '{"repo": repository id, "pr": number, "head": 40-hex head SHA}';
+const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  'kaji.run': {
+    about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
+    args: '{"base": enrolled base id or name, "tool": offered tool name, "args": object}',
+  },
+  'github.land_pr': {
+    about: "Lands one PR alone once every check passed, only on the given head, after the owner's card.",
+    args: PR_TARGET_ARGS,
+  },
+  'github.train_add': {
+    about: "Adds a PR to its repository's next merge train, only on the given head, after the owner's card.",
+    args: PR_TARGET_ARGS,
+  },
+};
 /** Versioned descriptors for NERV's own tools, on the same shape used for registered MCP tools (F-021). */
 export const builtinToolDescriptors: ToolDescriptor[] = builtinTools.map((tool) => {
   const doc = toolDocs.find((candidate) => candidate.name === tool.name);
-  const dynamic =
-    tool.name === 'kaji.run'
-      ? {
-          about:
-            "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
-          args: '{"base": enrolled base id or name, "tool": offered tool name, "args": object}',
-        }
-      : undefined;
+  const dynamic = UNLISTED_DESCRIPTORS[tool.name];
   if (!doc && !dynamic) throw new Error(`Tool registration has no descriptor: ${tool.name}`);
   const value = {
     name: tool.name,
@@ -1634,6 +1654,19 @@ function executeRaw(
       );
       const base = repos.find((r) => r.id === target.repo)!.defaultBranch;
       return tool === 'github.update_branch' ? updateBranch(target, base) : rerunFailed(target, base);
+    }
+    case 'github.land_pr':
+    case 'github.train_add': {
+      const repos = backend.home ? (readConfig(backend.home).codingRepos ?? []) : [];
+      const target = parsePrTarget(
+        args,
+        repos.map((r) => r.id),
+      );
+      if (!backend.lander) throw new Error("NERV's lander is not available on this base.");
+      // at execution, as update_branch: open, not a draft or fork, on the default branch, at the card head
+      readForWrite(target, repos.find((r) => r.id === target.repo)!.defaultBranch);
+      const row = backend.lander.request(target, tool === 'github.land_pr' ? 'one' : 'train');
+      return { repo: row.repo, pr: row.pr, head: row.head, state: row.state };
     }
     case 'coding.approve_pr': {
       only(args, ['jobId']);

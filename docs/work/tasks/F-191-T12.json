@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-191-T12",
+  "parent": "F-191",
+  "title": "The lander's hand-back runs: a not-landed PR proposes its coding job's follow-up card, and exit 1 retries",
+  "goal": "The lander's hand-back runs: a not-landed PR proposes its coding job's follow-up card, and exit 1 retries",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T07 (Queue A batch 50): F-191-T07's notices name the coding job whose branch (coding/<jobId>) a not-landed PR is on, or the owner; resuming that job needs the owner's coding.followup_job card (owner: true, and it needs a sortie), so here a failed check or a conflict proposes that card with a fixed prompt naming the PR, the failed check and its log link (fix or rerun, merge the base, never rebase), or Send to an agent (F-191-T08) when no job is known since the service started",
+    "Design F-191-T02 'Failure and retry': a lander exit 1 (GitHub did not answer) leaves the rows waiting and retries after 5 minutes, at most 3 times, then failed with the reason; today F-191-T07 sets them not-ready with a notice",
+    "Tests committed failing first; a join test with the real tools/merge-when-green.mjs"
+  ],
+  "dependsOn": [
+    "F-191-T07",
+    "F-191-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1559,
+      "note": "Queue A batch 50"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -8,7 +8,12 @@ import { execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
-export const GITHUB_WRITE_TOOLS: readonly string[] = ['github.update_branch', 'github.rerun_failed'];
+export const GITHUB_WRITE_TOOLS: readonly string[] = [
+  'github.update_branch',
+  'github.rerun_failed',
+  'github.land_pr',
+  'github.train_add',
+];
 
 export interface PrTarget {
   repo: string;
@@ -50,7 +55,7 @@ export function writeRefusal(state: PrState, head: string, defaultBranch: string
   return null;
 }
 
-function readForWrite(target: PrTarget, defaultBranch: string): PrState {
+export function readForWrite(target: PrTarget, defaultBranch: string): PrState {
   const out = gh(['pr', 'view', String(target.pr), '--repo', `voidbrain/${target.repo}`, '--json', PR_VIEW_FIELDS]);
   const state = parsePrState(target.repo, target.pr, JSON.parse(out));
   const why = writeRefusal(state, target.head, defaultBranch);

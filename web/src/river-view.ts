@@ -19,6 +19,7 @@ import {
   workGraphAreaStyle,
   type RiverBatch,
   type RiverQueue,
+  type RiverTrain,
 } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
@@ -32,6 +33,7 @@ import {
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
+import type { LandingTrainView } from '../../src/landing-zone.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
@@ -122,6 +124,7 @@ function storedFlag(key: string): boolean {
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
         [queues]="riverQueues()"
         [batches]="batches()"
+        [trains]="trains()"
         [nowLabel]="nowLabel()"
         [blockers]="blockers()"
         [pool]="pool().groups"
@@ -439,7 +442,40 @@ export class RiverView {
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
       });
+    void this.session
+      .request('landing-zone')
+      .then((r) => this.landing.set((r as { trains?: LandingTrainView[] }).trains ?? []))
+      .catch(() => {
+        /* not read: the Landing zone stays empty */
+      });
   }
+
+  /** F-191-T03: the merge trains from gh, for the Landing zone (open) and the past (landed in the last day). */
+  private readonly landing = signal<readonly LandingTrainView[]>([]);
+  protected readonly trains = computed((): RiverTrain[] =>
+    this.landing().map((x) => {
+      const { mark, name } = repoMark(this.repos(), x.repo);
+      // A failed check is the train's: its name follows the train's, and each PR opens that run (the meter counts PRs).
+      const run = x.failed.find((c) => c.url)?.url;
+      const train = this.t()
+        .rvTrain.replace('{project}', mark === name ? name : `${mark} ${name}`)
+        .replace('{n}', String(x.number));
+      return {
+        id: `${x.repo}#${x.number}`,
+        label: x.failed.length ? `${train} · ${x.failed.map((c) => c.name).join(', ')}` : train,
+        state: x.checks,
+        prs: x.members.map((n) => ({
+          label: `#${n}`,
+          state: x.checks,
+          href: run ?? `https://github.com/voidbrain/${x.repo}/pull/${n}`,
+          merged: x.landed,
+        })),
+        ...(x.landed && x.mergedAt
+          ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), this.language()) }
+          : {}),
+      };
+    }),
+  );
   protected readonly selected = signal<string | null>(null);
   /**
    * F-181-T25: the batch panel closes on Escape and on a click outside it (not on a batch, which switches it, nor at
@@ -798,6 +834,14 @@ export class RiverView {
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvDone, blocked: t.rvBlocked },
       done: t.rvDone,
       hoursLeft: t.rvHoursLeft,
+      landing: t.rvLanding,
+      merged: t.rvMergedOf,
+      checks: {
+        passed: t.rvCheckPassed,
+        running: t.rvCheckRunning,
+        failed: t.rvCheckFailed,
+        waiting: t.rvCheckWaiting,
+      },
     };
   });
 }
