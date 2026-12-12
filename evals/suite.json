@@ -279,6 +279,8 @@
         "test/workshop-river-pool.browser.mjs",
         "test/workshop-river-assign.browser.mjs",
         "test/workshop-river-phone-side.browser.mjs",
+        "test/workshop-river-lines.browser.mjs",
+        "test/workshop-river-budget.browser.mjs",
         "test/workshop-backlog.browser.mjs",
         "test/workshop-toolbar.browser.mjs",
         "test/workshop-table-lines.browser.mjs",

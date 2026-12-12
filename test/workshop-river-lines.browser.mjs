@@ -1,0 +1,186 @@
+// @ts-check
+// B-343-T01 (owner 2026-12-12, two River screenshots: lines over the batch cards, the pool's chips and the side
+// column's titles, in bundles at the batch rows; the owner's rule of 2026-12-11: lines run in the gaps between cards,
+// never over text, no two on one path): at 1440 px, with two queues of four batches, the pool below and the plan column
+// open, no line of NERV's river crosses a batch card, a pool chip or the side column, every line stays inside the river
+// and no two lines share a run. 🧱 Bricks routes them (bricks:B-049-T01, 0.28.0). Italian and English. In Chrome (run
+// `npm run build` first). Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { databasePath } from '../src/config.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+
+const id = (n) => `F-001-T${String(n).padStart(2, '0')}`;
+const step = (n, over = {}) => ({
+  id: `alpha:${id(n)}`,
+  repo: 'alpha',
+  stepId: id(n),
+  parent: 'F-001',
+  kind: 'step',
+  title: `Invented step ${n}`,
+  status: 'planned',
+  state: 'available',
+  areas: ['core'],
+  area: 'core',
+  agentHours: 1,
+  remainingHours: 1,
+  dependsOn: [],
+  placement: n,
+  source: { file: `docs/work/tasks/${id(n)}.json`, url: null },
+  ...over,
+});
+const waits = (n, on) => step(n, { state: 'locked', agentReady: false, dependsOn: on.map((m) => `alpha:${id(m)}`) });
+const owner = (n, on = []) =>
+  step(n, {
+    title: `Invented owner check ${n}`,
+    ownerKind: 'check',
+    ownerHours: 0.25,
+    agentHours: 0,
+    remainingHours: 0.25,
+    ...(on.length ? { state: 'locked', agentReady: false, dependsOn: on.map((m) => `alpha:${id(m)}`) } : {}),
+  });
+
+/** Axis-aligned runs of an SVG path made of M and L commands, in page coordinates. */
+const runs = (d, dx, dy) => {
+  const p = [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+  const points = [];
+  for (let i = 0; i + 1 < p.length; i += 2) points.push([p[i] + dx, p[i + 1] + dy]);
+  return points.slice(1).map((b, i) => [points[i], b]);
+};
+/** True when a run passes through a box's inside (a run along its edge or ending on it does not). */
+const over = ([[x1, y1], [x2, y2]], b, e = 0.5) =>
+  Math.max(x1, x2) > b.left + e &&
+  Math.min(x1, x2) < b.right - e &&
+  Math.max(y1, y2) > b.top + e &&
+  Math.min(y1, y2) < b.bottom - e;
+/** True when two runs lie on one path: parallel, closer than 1.5 px, overlapping by more than a pixel. */
+const shared = ([[ax1, ay1], [ax2, ay2]], [[bx1, by1], [bx2, by2]]) => {
+  const overlap = (a1, a2, b1, b2) =>
+    Math.min(Math.max(a1, a2), Math.max(b1, b2)) - Math.max(Math.min(a1, a2), Math.min(b1, b2));
+  if (ax1 === ax2 && bx1 === bx2) return Math.abs(ax1 - bx1) < 1.5 && overlap(ay1, ay2, by1, by2) > 1;
+  if (ay1 === ay2 && by1 === by2) return Math.abs(ay1 - by1) < 1.5 && overlap(ax1, ax2, bx1, bx2) > 1;
+  return false;
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `the river's lines run in the gutters, never over cards, chips or the side column (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-river-lines-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-river-lines-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [
+          // 80 hours of agent work: two queues of four batches; later batches wait on earlier ones across the queues.
+          ...Array.from({ length: 80 }, (_, i) => {
+            const n = i + 1;
+            const on = { 25: [3], 33: [12, 14], 47: [5], 52: [21], 61: [44], 68: [27], 74: [58, 60] }[n];
+            return on ? waits(n, on) : step(n);
+          }),
+          // The pool below: owner checks after batch steps, and agent steps after the checks.
+          owner(81, [9]),
+          owner(82, [36]),
+          owner(83),
+          waits(84, [81]),
+          waits(85, [82, 83]),
+          waits(86, [70]),
+        ],
+        edges: [],
+        repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+      });
+      const store = new Store(databasePath(home), undefined, { home });
+      store.forecastSettings().save({ queues: 2, hoursPerDay: 4, night: { hours: 3, model: 'local' } });
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      });
+      const token = 'l'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!${q('[data-testid="wg-view-river"] button')}`, 30000);
+          await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
+          await until(
+            `!!${q('[data-testid="wg-river"] bx-river .bx-wg-line')} && !!${q('[data-testid="rv-plan"] nerv-plan-column')}`,
+            15000,
+          );
+          // The lines are routed after the layout settles: wait until two reads a frame apart agree.
+          const read = `(() => {
+            const rv = ${q('[data-testid="wg-river"] bx-river .bx-rv')};
+            const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+            return JSON.stringify({
+              river: box(rv),
+              cards: [...rv.querySelectorAll('[data-batch-id], [data-pool-step]')].map((c) => ({ id: c.getAttribute('data-batch-id') ?? c.getAttribute('data-pool-step'), ...box(c) })),
+              side: box(${q('[data-testid="rv-plan"]')}),
+              lines: [...rv.querySelectorAll('.bx-wg-line')].map((g) => {
+                const s = g.ownerSVGElement.getBoundingClientRect();
+                return { id: g.dataset.line, d: g.querySelector('.bx-wg-edge').getAttribute('d'), dx: s.left, dy: s.top };
+              }),
+            });
+          })()`;
+          let seen = '';
+          for (let i = 0; i < 40; i++) {
+            const now = await evaluate(
+              `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(${read}))))`,
+            );
+            if (now === seen) break;
+            seen = now;
+          }
+          const { river, cards, side, lines } = JSON.parse(seen);
+          const batches = cards.filter((c) => /^q\d-b\d+$/.test(c.id));
+          assert.ok(
+            ['q1', 'q2'].every((k) => batches.filter((c) => c.id.startsWith(k + '-')).length >= 4),
+            `two queues of four batches: ${batches.map((c) => c.id)}`,
+          );
+          assert.ok(cards.length > batches.length, 'the pool has chips');
+          assert.ok(lines.length >= 8, `lines are drawn: ${lines.map((l) => l.id)}`);
+          const problems = [];
+          const all = lines.map((l) => ({ id: l.id, runs: runs(l.d, l.dx, l.dy) }));
+          for (const l of all) {
+            for (const run of l.runs) {
+              for (const [x, y] of run) {
+                if (x < river.left - 0.5 || x > river.right + 0.5 || y < river.top - 0.5 || y > river.bottom + 0.5)
+                  problems.push(`${l.id} leaves the river at ${x},${y}`);
+              }
+              if (over(run, side)) problems.push(`${l.id} crosses the side column`);
+              for (const c of cards) if (over(run, c)) problems.push(`${l.id} crosses ${c.id}`);
+            }
+          }
+          for (const [i, a] of all.entries()) {
+            for (const b of all.slice(i + 1)) {
+              if (a.runs.some((r) => b.runs.some((s) => shared(r, s))))
+                problems.push(`${a.id} and ${b.id} share a path`);
+            }
+          }
+          assert.deepEqual([...new Set(problems)], [], 'the owner rule: lines in the gutters, apart, inside the river');
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}
