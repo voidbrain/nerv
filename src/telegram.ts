@@ -10,6 +10,7 @@ import type { ChannelState } from './channel-state.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
+import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
 /**
  * Aoba, the Telegram channel (F-003), with Pen Pen's deliveries (F-023). Outbound HTTPS only (long polling): no open
@@ -228,7 +229,9 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
   const detail =
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
       ? `${c.tool}: “${c.args.oldText}” → “${c.args.text}”`
-      : `${c.tool} ${args.length > 600 ? args.slice(0, 600) + '…' : args}`;
+      : githubCardText(c.tool, c.args, 'en') !== null
+        ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
+        : `${c.tool} ${args.length > 600 ? args.slice(0, 600) + '…' : args}`;
   const text = [
     `Needs you · Pattern ${c.pattern.toUpperCase()}`,
     detail,
