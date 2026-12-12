@@ -72,7 +72,7 @@ export function updateBranch(target: PrTarget, defaultBranch: string): { repo: s
     ]);
   } catch (e) {
     const said = String((e as { stderr?: string }).stderr || (e as Error).message);
-    if (/HTTP 422/.test(said))
+    if (/expected head sha/i.test(said))
       throw new Error(`${target.repo}#${target.pr} has a new head since the card; nothing was changed.`);
     throw new Error(`gh failed: ${said.split('\n')[0]!.slice(0, 200)}`);
   }
