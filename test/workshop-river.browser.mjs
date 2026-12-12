@@ -223,7 +223,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const lines = await evaluate(
             `[...${river}.querySelectorAll('bx-river .bx-wg-line')].map((g) => [g.dataset.line, g.getAttribute('aria-label'), !!g.querySelector('.bx-wg-edge')?.getAttribute('marker-end')])`,
           );
-          assert.ok(lines.some(([l]) => l.startsWith('q1-b1->')), `step 30 waits on step 1: ${JSON.stringify(lines)}`);
+          assert.ok(
+            lines.some(([l]) => l.startsWith('q1-b1->')),
+            `step 30 waits on step 1: ${JSON.stringify(lines)}`,
+          );
           for (const [, name, arrow] of lines) {
             assert.match(name, new RegExp(`^${words.lineFrom} \\S+ ${words.lineTo} \\S+$`), name);
             assert.equal(arrow, true, `an arrowhead on ${name}`);
@@ -477,7 +480,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const frame = await evaluate(
             `(() => { const f = getComputedStyle(${plan}.querySelector('[data-testid="rv-plan-frame"]')); return [f.borderTopStyle, parseFloat(f.borderTopLeftRadius) > 0, parseFloat(f.paddingTop) > 0]; })()`,
           );
-          assert.deepEqual(frame, ['solid', true, true], 'the batch panel\'s frame');
+          assert.deepEqual(frame, ['solid', true, true], "the batch panel's frame");
           assert.match(
             await evaluate(`${plan}.querySelector('[data-testid="rv-plan-day"]').innerText`),
             words.pickDay,

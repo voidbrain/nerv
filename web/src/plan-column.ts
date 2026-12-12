@@ -249,6 +249,10 @@ export class PlanColumn {
     const at = formatDate(new Date(g.start).toISOString(), this.language());
     const length = g.kind === 'session' ? t.gpMinutes.replace('{n}', String(g.minutes)) : `${g.hours} h`;
     const state = this.stateOf(g) === 'kept' ? t.rpKept : t.rpPlannedSlot;
-    return { id: `${at.short} ${at.time}`, title: g.kind === 'session' ? t.gpSession : t.gpNight, meta: `${length} · ${state}` };
+    return {
+      id: `${at.short} ${at.time}`,
+      title: g.kind === 'session' ? t.gpSession : t.gpNight,
+      meta: `${length} · ${state}`,
+    };
   }
 }

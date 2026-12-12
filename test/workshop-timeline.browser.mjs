@@ -151,12 +151,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
           await evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
           const at = await evaluate(layout);
-          assert.deepEqual(at.inside, [], `no vertical scroll inside the Timeline at ${width} px: ${JSON.stringify(at)}`);
+          assert.deepEqual(
+            at.inside,
+            [],
+            `no vertical scroll inside the Timeline at ${width} px: ${JSON.stringify(at)}`,
+          );
           assert.equal(at.titles, 1, `the Forecast title once at ${width} px`);
           assert.equal(at.runInBar, true, `Propose the fastest order in the Gantt's bar at ${width} px`);
           assert.equal(at.below, 0, `no forecast control below the chart at ${width} px`);
         }
-        await page('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
         // Each section collapses.
         for (const id of ['tl-sec-forecast', 'tl-sec-calendar', 'tl-sec-unscheduled'])
           assert.equal(await evaluate(`document.querySelector('[data-testid="${id}"]')?.open`), true, id);

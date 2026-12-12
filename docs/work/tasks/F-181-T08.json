@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Batch river: dependency lines always on, across queues and to the steps outside the river",
   "goal": "Batch river: dependency lines between queues, and what a batch waits on outside the river",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"will see lines connecting queues and all of the rest of tasks?\"; today bx-river draws needs and waits lines (riverLinks) only for the selected batch, and only to other batches",
     "Recommended and assumed (cheap to change): thin lines between batches whose steps depend on each other, across queue columns, always on, the selected batch's lines highlighted; a step outside every batch is not drawn as a line: the batch shows a chip \"waits on N steps not in a queue\" that lists them and opens each in the task panel",
@@ -12,7 +12,8 @@
     "Owner 2026-12-09 in chat, answering the chip proposal: \"I'd show lines too, you can scroll, and zoom out, right?\". This replaces the design's \"lines for the selected batch or step only\" (docs/design/batch-river.md, \"Lines\") and the chip assumed above: lines are always on, the selected batch's highlighted, the rest drawn thin; consecutive batches in a queue join with one line (as designed)",
     "Steps a batch waits on that are in no batch get a place to end the line: an \"Outside the queues\" column at the river's side with one small card per such step (ID, title, area), which opens the task panel; scrolling and the zoom levels (F-181-T05) keep a dense river readable. The design doc is updated with the change",
     "2026-12-11 (Queue A batch 32), skipped: with Bricks 0.23.0 the lines are always on (bx-river riverAllLinks) and a line to a step in no batch ends at its pool chip, so what is left here is giving the pool's steps their dependsOn; that pool is F-181-T14, not started this batch, so the two are best built together. The outside column was replaced by the pool (🧱 Bricks:F-033-T05).",
-    "2026-12-11, owner on the River screenshot: \"lines will be fixed too in final layout? overlapping, weid start end point, no arrows\": the line drawing itself is 🧱 Bricks:B-040 (lines leave the prerequisite's bottom edge and enter the dependent's top edge with an arrowhead, in the gutters, never over a card, no shared paths); this step adopts it once released"
+    "2026-12-11, owner on the River screenshot: \"lines will be fixed too in final layout? overlapping, weid start end point, no arrows\": the line drawing itself is 🧱 Bricks:B-040 (lines leave the prerequisite's bottom edge and enter the dependent's top edge with an arrowhead, in the gutters, never over a card, no shared paths); this step adopts it once released",
+    "2026-12-12 (Queue A batch 37): with Bricks 0.25.0 (B-040) the river's lines are always on, across queues, in bx-work-graph's line style (arrowhead, edge to edge, gutters, the selection lit); NERV passes the lines' words (lineFrom, lineTo: \"Linea da … a …\"). test/workshop-river.browser.mjs, committed failing first in Italian: with no batch selected the lines exist, each with an arrowhead and named in the page's words. Lines to the pool's steps come with the pool itself, 𖣂 NERV:F-181-T14 (NERV passes no pool to bx-river yet; a pool step's dependsOn ends its line at its chip)."
   ],
   "dependsOn": [
     "bricks:F-033-T05",
