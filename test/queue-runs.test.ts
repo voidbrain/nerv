@@ -45,7 +45,7 @@ describe('F-185-T10 queue runs', () => {
       [{ runner: 'claude', model: 'default', start: 'now', extra: 1 }],
       Array.from({ length: 9 }, () => ({ runner: 'claude', model: 'default', start: 'now' })),
     ])
-      assert.throws(() => parseQueueRuns(bad), undefined, JSON.stringify(bad));
+      assert.throws(() => parseQueueRuns(bad), Error, JSON.stringify(bad));
   });
 
   it('are kept with the forecast settings', () => {
