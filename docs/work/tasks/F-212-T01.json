@@ -4,9 +4,10 @@
   "parent": "F-212",
   "title": "The Workshop and River toolbars on bx-toolbar, one row",
   "goal": "The Workshop and River toolbars on bx-toolbar, one row",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Groups stay apart (separator, gap) on one row and wrap a whole group only when out of room, through 🧱 Bricks:F-051's bx-toolbar; the River's control row is one toolbar with labels beside their controls on one baseline; browser test failing first at 1440 px (one row) and 390 px (whole groups wrap); axe; Italian and English"
+    "Groups stay apart (separator, gap) on one row and wrap a whole group only when out of room, through 🧱 Bricks:F-051's bx-toolbar; the River's control row is one toolbar with labels beside their controls on one baseline; browser test failing first at 1440 px (one row) and 390 px (whole groups wrap); axe; Italian and English",
+    "2026-12-12 (Queue A batch 44), implemented on 🧱 Bricks 0.27.0 (F-051): the Workshop toolbar is one bx-toolbar (\"Workshop tools\" / \"Strumenti del Workshop\") of bx-toolbar-groups: the page switches, View, Categories, Highlight, Lines, then the draft, counters, area chips and zoom (\"Draft, counts and zoom\"), apart on one row; the River's Queues in parallel, Find a step and All steps (with the narrow window's Plan button) are one bx-toolbar (\"River tools\"), each label beside its control; the assign menu stays outside it so its menu keeps its own keys. The River's Zoom is bx-river's own control, under Bricks' tools row, not part of NERV's toolbar. test/workshop-toolbar.browser.mjs changed first and failing (the owner changed F-210-T01's requirement): one row of whole groups at 1440 px, several rows of whole groups and nothing wider at 390 px, the River toolbar on one row with labels beside their controls, axe (en, it)"
   ],
   "dependsOn": [
     "bricks:F-051-T01"

@@ -67,7 +67,12 @@ const RIVER = `JSON.stringify((() => {
   });
   return {
     toolbar: bar.getAttribute('role') === 'toolbar',
-    rows: new Set(controls.map((c) => mid(c.getBoundingClientRect()))).size,
+    // Controls of different heights centre on one line: a row starts where a middle is 8 px below the last.
+    rows: controls
+      .map((c) => mid(c.getBoundingClientRect()))
+      .sort((a, b) => a - b)
+      .filter((m, i, all) => i === 0 || m - all[i - 1] > 8).length,
+    mids: controls.map((c) => mid(c.getBoundingClientRect())),
     beside,
   };
 })())`;
@@ -203,10 +208,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The River's controls: one toolbar on one row, labels beside their controls.
           await evaluate(`${button('wg-view-river')}.click()`);
           await until(`!!document.querySelector('[data-testid="rv-queues"]')`, 10000);
+          const river = JSON.parse(await evaluate(RIVER));
           assert.deepEqual(
-            JSON.parse(await evaluate(RIVER)),
-            { toolbar: true, rows: 1, beside: true },
-            'River toolbar',
+            { ...river, mids: [] },
+            { toolbar: true, rows: 1, beside: true, mids: [] },
+            river.mids.join(),
           );
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="rv-tools"]')),
