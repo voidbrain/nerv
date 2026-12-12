@@ -574,7 +574,7 @@ export class TimelineView {
   protected readonly unscheduledColumns = computed((): TableColumn[] => {
     const t = this.t();
     const step = { id: 'step', label: t.tlPvaStep };
-    const title = { id: 'title', label: t.tlColTitle };
+    const title = { id: 'title', label: t.tlColTitle, wrap: true };
     // F-170-T26: Proposed sorts by the ISO day (the row's sort value), not by its words.
     const proposed = { id: 'proposed', label: t.tlColProposed, sortable: true };
     return this.narrow()

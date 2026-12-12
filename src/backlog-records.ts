@@ -115,6 +115,20 @@ export function backlogCells(r: BacklogRow, w: BacklogWords): Record<string, str
   };
 }
 
+/**
+ * B-340-T01: the values the records table sorts by: its order (the rank it is shown at), priority (none last), % done
+ * (none first), hours left (a done record has none) and the end (none last).
+ */
+export function backlogSort(r: BacklogRow, rank: number): Record<string, number> {
+  return {
+    order: rank,
+    priority: priorityRank(r.priority),
+    percent: percentDone(r) ?? -1,
+    hours: r.done ? 0 : r.hoursLeft,
+    ends: r.endHigh ?? Number.MAX_SAFE_INTEGER,
+  };
+}
+
 /** F-201-T03: the record's area, naming the other areas its open steps sit in; null when it has none. */
 export function backlogArea(r: BacklogRow, w: Pick<BacklogWords, 'alsoIn'>): string | null {
   if (r.area === null) return null;

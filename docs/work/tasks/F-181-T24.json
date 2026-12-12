@@ -4,12 +4,13 @@
   "parent": "F-181",
   "title": "River: a stacked queue's step card opens the task panel",
   "goal": "River: a stacked queue's step card opens the task panel",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Follow-up of F-181-T16 (2026-12-11, Queue A batch 34): a stacked band's step card emits nothing NERV hears, because bx-river does not pass bx-batch-band's stepOpen on (🧱 Bricks:B-041-T01, bricks#270)",
     "After the Bricks release with B-041-T01: web/src/river-view.ts binds bx-river's stepOpen, maps the card's shown ID (Alpha:F-001-T03, refName) back to the step's own ID and opens the task panel, as the group panel does",
     "Browser test committed failing first in test/workshop-river.browser.mjs (en, it): a click on a stacked card opens the task panel",
-    "2026-12-12 (Queue A batch 40), skipped: 🧱 Bricks 0.26.0 does not carry B-041-T01 (bricks#280 merged after the v0.26.0 tag; bx-river's band template still drops stepOpen). Waits for the next Bricks release, which needs the owner's OK"
+    "2026-12-12 (Queue A batch 40), skipped: 🧱 Bricks 0.26.0 does not carry B-041-T01 (bricks#280 merged after the v0.26.0 tag; bx-river's band template still drops stepOpen). Waits for the next Bricks release, which needs the owner's OK",
+    "2026-12-12 (Queue A batch 44), implemented on 🧱 Bricks 0.27.0 (B-041): web/src/river-view.ts maps the shown ID of every step (refName, from the graph's nodes) back to its own, so bx-river's stepOpen from a stacked band's card opens the task panel, as pool chips and Parked rows did (their map held only pool and parked steps). Browser test committed failing first in test/workshop-river.browser.mjs (en, it): a click on a stacked card of the second queue opens the task panel with that step's ID; its first version read the title from the panel head, which shows the ID, and was corrected to the ID in the fix commit"
   ],
   "dependsOn": [
     "bricks:B-041-T01"
@@ -43,6 +44,10 @@
     {
       "pr": 1544,
       "note": "Queue A batch 40"
+    },
+    {
+      "pr": 1552,
+      "note": "Queue A batch 44"
     }
   ]
 }

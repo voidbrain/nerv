@@ -129,7 +129,8 @@ for (const [language, words] of /** @type {const} */ ([
           const texts = await evaluate(`${rows}.map((r) => r.innerText.replace(/\\s+/g, ' ').trim())`);
           assert.ok(texts[0].startsWith(words.ui), texts[0]);
           assert.match(texts[0], /1 \/ 2.*50%.*2 h/);
-          assert.match(texts[1], new RegExp(`^${words.ui}.*Alpha.*Invented core.*1 \\/ 2.*50%.*2 h`));
+          // B-340-T01 (deliberate): each area row starts with its place in the order.
+          assert.match(texts[1], new RegExp(`^1 ${words.ui}.*Alpha.*Invented core.*1 \\/ 2.*50%.*2 h`));
           assert.ok(!texts[1].includes(words.owner), texts[1]);
           // F-166-T34: an implemented step counts in the total and as finished, and is said to wait for verification.
           assert.ok(texts[2].startsWith(words.ops), texts[2]);
