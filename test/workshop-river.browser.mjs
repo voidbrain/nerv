@@ -243,7 +243,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
           // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
           // (🧱 Bricks 0.25.0, B-040): an arrowhead, and a name in the page's words.
-          await until(`${river}.querySelectorAll('bx-river .bx-wg-line').length > 0`, 5000);
+          // F-181-T29 (owner 2026-12-13): the River opens with its dependency lines off; the switch turns them on.
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+          await until(
+            `[...${river}.querySelectorAll('bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
+            5000,
+          );
           const lines = await evaluate(
             `[...${river}.querySelectorAll('bx-river .bx-wg-line')].map((g) => [g.dataset.line, g.getAttribute('aria-label'), !!g.querySelector('.bx-wg-edge')?.getAttribute('marker-end')])`,
           );

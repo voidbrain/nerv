@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { CLOUD_MODELS, type CloudModel } from './cloud-models.ts';
 import type { UsageObservation } from './model-usage.ts';
 import { CLOUD_CATEGORIES, type CloudCategories } from './cloud-privacy.ts';
 import {
@@ -64,9 +65,7 @@ export interface CloudRoute {
   /** F-154-T05: the effort level for this route's model; a role's own effort wins over it. */
   effort?: Effort;
 }
-/** F-154: the cloud models a role may pick by name (Haiku 5.5, Sonnet 5.5, Opus 5.5). */
-export const CLOUD_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
-export type CloudModel = (typeof CLOUD_MODELS)[number];
+export { CLOUD_MODELS, type CloudModel } from './cloud-models.ts';
 /** F-154-T05: the evidence-based default effort per cloud model (Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high). */
 export const DEFAULT_EFFORT: Record<CloudModel, Effort> = {
   'claude-haiku-5-5': 'medium',

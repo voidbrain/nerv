@@ -176,6 +176,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `the owner rule, ${look}: lines in the gutters, apart, inside the river`,
             );
           };
+          // F-181-T29 (owner 2026-12-13): the River opens with its dependency lines off; this rule checks them on (the
+          // choice is kept on the device, so after the reload below too).
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+          await until(
+            `[...document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
+            15000,
+          );
           await rule('step cards in the bands');
           // The bands folded to their batch cards (All steps off, kept on the device), the look where the pool sits
           // highest, on a fresh open: after a live switch bx-river keeps the old paths until 🧱 Bricks:B-052-T01.
