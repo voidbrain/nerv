@@ -199,6 +199,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${button('wg-view-river')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
+          // B-345-T01: the page follows NERV's saved language once the live feed's doctor answer arrives.
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           await evaluate(`${button('wg-view-river')}.click()`);
           await until(`!!${river}?.querySelector('bx-river bx-batch-band')`, 10000);
           // F-181-T06: the bands speak the page's language (bx-river passes the band words, 🧱 Bricks F-033-T04).
@@ -443,6 +445,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             deviceScaleFactor: 1,
             mobile: false,
           });
+          // B-345-T01: wider again, the river is drawn in columns before the next step.
+          await until(`!${river}.querySelector('bx-tabs')`, 5000);
           // F-181-T09: a searched step opens the batch that will hold it and says the work before it.
           const search = (q) =>
             evaluate(
