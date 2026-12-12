@@ -459,6 +459,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         #view
         class="wg-view"
         data-testid="wg-view"
+        data-bx-host
         [class.fill]="fill()"
         [style.max-height.px]="fill() && narrow() ? viewMax() : null"
       >
@@ -1645,6 +1646,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-stage {
       position: relative;
       transform-origin: 0 0;
+    }
+    .wg-view {
+      /* Bricks' scrollbars (data-bx-host): thin, shown on hover, in the workspace's muted colour */
+      --bx-scrollbar-thumb: var(--muted);
     }
     .wg-view.fill {
       overflow: auto;

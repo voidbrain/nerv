@@ -4,9 +4,10 @@
   "parent": "F-181",
   "title": "Adopt Bricks' thin scrollbars (F-048) on the workspace pages",
   "goal": "Adopt Bricks' thin scrollbars (F-048) on the workspace pages",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Split from F-181-T23 (owner 2026-12-11: \"thinking about hide them when not scrolling dragging.\"): once 🧱 Bricks:B-050-T01 is released, the workspace's scroll areas (the river, the plan column, the batch panel, the Workshop view) use Bricks' scrollbar style through data-bx-host: thin, themed, shown only while hovered, focused or scrolled; a browser test committed failing first (computed scrollbar-width and colour before and while hovered); Italian and English; axe"
+    "Split from F-181-T23 (owner 2026-12-11: \"thinking about hide them when not scrolling dragging.\"): once 🧱 Bricks:B-050-T01 is released, the workspace's scroll areas (the river, the plan column, the batch panel, the Workshop view) use Bricks' scrollbar style through data-bx-host: thin, themed, shown only while hovered, focused or scrolled; a browser test committed failing first (computed scrollbar-width and colour before and while hovered); Italian and English; axe",
+    "2026-12-12 (Queue A batch 46), implemented on 🧱 Bricks 0.28.0 (B-050): the Workshop view (.wg-view) carries data-bx-host with its thumb on --muted, and the river's wrapper already had it, so the Workshop view, the river, the plan column and the batch panel draw thin scrollbars, hidden until the area is hovered or focused. test/workshop-scrollbars.browser.mjs, committed failing first on 0.27.0 (scrollbar-width auto), checks the computed scrollbar-width and colour before and while hovered, Italian and English, axe. Not checked here: the owner's look while scrolling or dragging."
   ],
   "dependsOn": [
     "bricks:B-050-T01"
@@ -36,6 +37,10 @@
     {
       "pr": 1544,
       "note": "Queue A batch 40"
+    },
+    {
+      "pr": 1555,
+      "note": "Queue A batch 46"
     }
   ],
   "areas": [
