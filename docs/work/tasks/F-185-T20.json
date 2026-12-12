@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-185-T20",
+  "parent": "F-185",
+  "title": "Queue jobs: the queue's MCP server in the claude and codex job configuration (part b of docs/design/F-185-T04.md)",
+  "goal": "Queue jobs: the queue's MCP server in the claude and codex job configuration (part b of docs/design/F-185-T04.md)",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-12: F-185-T04 split in three; part b as the design says, tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1540,
+      "note": "recorded (owner split)"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

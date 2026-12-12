@@ -120,7 +120,7 @@ describe('PrStateReader (F-191-T05)', () => {
     assert.deepEqual(calls, [['pr', 'view', '12', '--repo', 'voidbrain/alpha', '--json', PR_VIEW_FIELDS]]);
     assert.equal(
       PR_VIEW_FIELDS,
-      'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup',
+      'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,baseRefName,headRefName,headRepositoryOwner',
     );
     tick(29_000);
     await reader.read('alpha', 12, where);

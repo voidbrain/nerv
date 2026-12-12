@@ -498,6 +498,7 @@ export class Runtime implements StoreApi {
       routes: () => this.routes(),
       enqueueWatchWork: (fn) => this.instrumentalityController.enqueueWatchWork(fn),
       record: (sortieId, steps, step, actionId) => this.record(sortieId, steps, step, actionId),
+      githubPr: (repo, pr, opts) => this.githubPr(repo, pr, opts),
       clarificationHistory: (sortieId) => this.clarificationHistory(sortieId),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
       externalTools: (force) => this.externalTools(force),
@@ -783,16 +784,21 @@ export class Runtime implements StoreApi {
   }
   private prStates?: PrStateReader;
   /** F-191-T05: a PR's state for its buttons, on a repository of the solution (the work graph) in codingRepos. */
-  githubPr(repo: string, pr: number): Promise<PrStateView> {
+  githubPr(repo: string, pr: number, opts: { fresh?: boolean } = {}): Promise<PrStateView> {
     this.prStates ??= new PrStateReader();
-    return this.prStates.read(repo, pr, {
-      allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
-      solution: async () => {
-        const view = await this.liveIndexGraph();
-        if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
-        throw new Error('reason' in view ? view.reason : `the live index is ${view.state}`);
+    return this.prStates.read(
+      repo,
+      pr,
+      {
+        allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+        solution: async () => {
+          const view = await this.liveIndexGraph();
+          if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
+          throw new Error('reason' in view ? view.reason : `the live index is ${view.state}`);
+        },
       },
-    });
+      opts,
+    );
   }
 
   /** F-170-T24: the median PR lead time, from the live index. */

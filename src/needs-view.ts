@@ -149,7 +149,7 @@ export function needCards(
       sortie: a.sortie,
       sortieTitle: title(a.sortieId),
       tool: a.tool,
-      args: JSON.stringify(a.args, null, 1),
+      args: githubCardText(a.tool, a.args, language) ?? JSON.stringify(a.args, null, 1),
       pattern: a.pattern,
       effect: a.effect,
       sync: a.sync
@@ -257,4 +257,25 @@ export function glanceTiles(input: GlanceInput, language: DateLanguage): GlanceT
       target: 'health',
     },
   ];
+}
+
+/** F-191-T06: the GitHub write cards' words, here because the dashboard bundle imports this file (no node imports). */
+const EFFECT = {
+  en: {
+    'github.update_branch': 'merge the base branch into the PR branch',
+    'github.rerun_failed': 'rerun the failed checks of this commit',
+    at: 'at',
+  },
+  it: {
+    'github.update_branch': 'unisce il branch base nel branch della PR',
+    'github.rerun_failed': 'rilancia i controlli falliti di questo commit',
+    at: 'su',
+  },
+} as const;
+
+/** The card's line for the owner: repo#pr, the short head and the effect in words; null for any other tool. */
+export function githubCardText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
+  if (tool !== 'github.update_branch' && tool !== 'github.rerun_failed') return null;
+  const w = EFFECT[language];
+  return `${String(args.repo)}#${String(args.pr)} ${w.at} ${String(args.head).slice(0, 8)}: ${w[tool]}`;
 }
