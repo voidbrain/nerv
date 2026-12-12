@@ -852,7 +852,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
             }
           </div>
           }
-          <!-- F-164-T48: a card's body, drawn in NERV's stage and, for the Graph, inside Bricks' card. -->
+          <!-- A card's body, drawn in NERV's stage and, for the Graph, inside Bricks' card. -->
           <ng-template #cardBody let-id let-rank="rank" let-width="width" let-bx="bx">
             @let n = turnCards().get(id)!;
             <span
@@ -959,7 +959,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
           </ng-template>
           <div #wrap class="wg-canvas-wrap" data-testid="wg-svg-wrap" (wheel)="onWheel($event)" (keydown)="onZoomKey($event)">
             @if (layoutChoice().kind === 'tree') {
-            <!-- F-164-T48 sitting 2: the Graph's situation tree (cards packed in queue order) is Bricks' queue layout. -->
+            <!-- The Graph's situation tree (cards packed in queue order) is Bricks' queue layout. -->
             <bx-work-graph
               class="wg-bx-graph"
               data-testid="wg-bx-graph"
@@ -1819,7 +1819,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
       order: 3;
       flex: 1 1 100%;
     }
-    /* Waiting and Blocked with dependency lines, and the Graph's situation tree (F-164-T48): bricks' work graph on
+    /* Waiting and Blocked with dependency lines, and the Graph's situation tree: bricks' work graph on
        the workspace tokens; a Your turn card holds the project and step ID, the title on up to two lines, then kind,
        area and why on one muted line. */
     .wg-turn-graph,
