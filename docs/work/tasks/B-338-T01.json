@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Browser test committed failing first: each batch card lists its steps as bx-step-card rows with project icon, ID and title (or folded to a count with Stack), no bare chevrons; Running shows a batch whose agent is working, or says why none is (batches tracked outside the store)",
-    "2026-12-12 (Queue A batch 40), implemented on Bricks 0.26.0: the chevrons were bx-batch-band's one icon per step (F-181-T16's design), drawn for every step given a state; web/src/river-view.ts now gives none and lists each band's open steps as bx-step-card rows (bx-river's stacked look, the default for every queue): project icon, ID with the project's name, title, hours, \"running now\" on the step an agent runs, \"yours\" / \"waits on you\" for the owner's marks; the done steps are counted on the meter line. Assumption (cheap to undo, owner to confirm): Stack becomes a fold, so the queue head toggle reads \"Steps\" / \"Passi\" (pressed while the steps show; Bricks' head toggle is pressed while its cards show) and the toolbar's \"All steps\" / \"Tutti i passi\", kept in nerv.river.folded. Running: with no batch in NERV's queue store a muted line says nothing runs there and that a batch tracked outside it does not show as Running (the night queues are file-tracked). Browser tests failing first in test/workshop-river.browser.mjs and test/workshop-river-pool.browser.mjs (en, it, axe)"
+    "2026-12-12 (Queue A batch 40), implemented on Bricks 0.26.0: the chevrons were bx-batch-band's one icon per step (F-181-T16's design), drawn for every step given a state; web/src/river-view.ts now gives none and lists each band's open steps as bx-step-card rows (bx-river's stacked look, the default for every queue): project icon, ID with the project's name, title, hours, \"running now\" on the step an agent runs, \"yours\" / \"waits on you\" for the owner's marks; the done steps are counted on the meter line. Assumption (cheap to undo, owner to confirm): Stack becomes a fold, so the queue head toggle reads \"Steps\" / \"Passi\" (pressed while the steps show; Bricks' head toggle is pressed while its cards show) and the toolbar's \"All steps\" / \"Tutti i passi\", kept in nerv.river.folded. Running: with no batch in NERV's queue store a muted line says nothing runs there and that a batch tracked outside it does not show as Running (the night queues are file-tracked). Browser tests failing first in test/workshop-river.browser.mjs and test/workshop-river-pool.browser.mjs (en, it, axe)",
+    "Owner 2026-12-12 in chat: \"steps ok\" (Stack renamed Steps / All steps)"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 1544,
       "note": "Queue A batch 40"
+    },
+    {
+      "pr": 1548,
+      "note": "batch 41"
     }
   ],
   "areas": [
