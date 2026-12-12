@@ -299,7 +299,7 @@ function storedFlag(key: string): boolean {
     .rv-found:empty {
       display: none;
     }
-    /* F-212-T01: the River's controls are one Bricks toolbar, each label beside its control on one line; the assign
+    /* The River's controls are one Bricks toolbar, each label beside its control on one line; the assign
        menu's note follows it (outside it, so its menu keeps its own keys). */
     .rv-tools {
       display: flex;

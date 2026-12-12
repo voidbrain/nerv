@@ -1545,7 +1545,7 @@ function readLines(): { dependency: boolean; flow: boolean } {
         min-height: 0;
       }
     }
-    /* One Bricks toolbar of icon buttons on the workspace tokens (F-212-T01): the page switches, the filters and actions,
+    /* One Bricks toolbar of icon buttons on the workspace tokens: the page switches, the filters and actions,
        then the counters and the zoom, each a group apart on one row; a group moves to the next row whole, never split. */
     .wg-bar {
       font-size: 12px;
