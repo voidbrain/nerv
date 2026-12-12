@@ -59,6 +59,10 @@
     {
       "pr": 1489,
       "note": "waits for F-185-T08"
+    },
+    {
+      "pr": 1539,
+      "note": "Queue A batch 38"
     }
   ],
   "areas": [
