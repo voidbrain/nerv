@@ -9,7 +9,8 @@
     "Owner 2026-12-12 in chat: \"river, future days and milestone expandable\": today only 'next week' and 'later' fold to a count (F-181-T14); every future day group (~today, tomorrow, each weekday, next week, later) and every area or feature milestone folds to its count and hours and unfolds on click or Enter/Space (aria-expanded), the choice kept on the device; folding hides the lines to hidden chips and draws one to the group head instead; through bx-river's fold if it has one, else a 🧱 Bricks step first. Browser test committed failing first, en and it, axe"
   ],
   "dependsOn": [
-    "F-181-T14"
+    "F-181-T14",
+    "bricks:F-033-T15"
   ],
   "resources": [
     "AGENTS.md"
@@ -36,6 +37,10 @@
     {
       "pr": 1553,
       "note": "recorded"
+    },
+    {
+      "pr": 1554,
+      "note": "batch 45"
     }
   ],
   "areas": [

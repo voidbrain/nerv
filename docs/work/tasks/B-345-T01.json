@@ -4,7 +4,7 @@
   "parent": "B-345",
   "title": "Find and fix the cause of the two River suite flakes",
   "goal": "Find and fix the cause of the two River suite flakes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing first: the two flakes reproduced and their cause named; then 20 runs in a row of test/workshop-river.browser.mjs alone pass in en and it"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1548,
       "note": "batch 41"
+    },
+    {
+      "pr": 1554,
+      "note": "batch 45"
     }
   ],
   "areas": [
