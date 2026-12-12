@@ -5,7 +5,8 @@
  */
 import { ghList } from './open-prs.ts';
 
-export const PR_VIEW_FIELDS = 'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup';
+export const PR_VIEW_FIELDS =
+  'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,baseRefName,headRefName,headRepositoryOwner';
 const CACHE_MS = 30_000;
 
 /** The checks together: a failed one beats a pending one; none yet is its own answer. */
@@ -24,6 +25,10 @@ export interface PrState {
   mergeState: string;
   /** The head commit the buttons are bound to. */
   head: string;
+  /** F-191-T06: the branch it merges into, its own branch and the owner of the head repository ('' when gh omits them). */
+  base: string;
+  headBranch: string;
+  headOwner: string;
   checks: PrChecks;
   /** The names of the failed checks. */
   failed: string[];
@@ -98,6 +103,9 @@ export function parsePrState(repo: string, pr: number, value: unknown): PrState 
     mergeable: mergeable === 'mergeable' || mergeable === 'conflicting' ? mergeable : 'unknown',
     mergeState,
     head: v.headRefOid,
+    base: typeof v.baseRefName === 'string' ? v.baseRefName : '',
+    headBranch: typeof v.headRefName === 'string' ? v.headRefName : '',
+    headOwner: String((v.headRepositoryOwner as { login?: unknown } | null)?.login ?? ''),
     checks,
     failed,
     status,
@@ -120,13 +128,14 @@ export class PrStateReader {
     this.now = now;
   }
 
-  async read(repo: string, pr: number, repos: PrRepos): Promise<PrStateView> {
+  /** `fresh` (F-191-T06, a card being proposed) skips the cache, so the solution and the head are read now. */
+  async read(repo: string, pr: number, repos: PrRepos, opts: { fresh?: boolean } = {}): Promise<PrStateView> {
     if (!repos.allowlist().includes(repo))
       throw new Error(`Repository "${repo}" is not in the owner's coding allowlist (config codingRepos).`);
     const key = `${repo}#${pr}`;
     const now = this.now();
     const kept = this.cache.get(key);
-    if (kept && now - kept.at < CACHE_MS) return kept.view;
+    if (kept && !opts.fresh && now - kept.at < CACHE_MS) return kept.view;
     let solution: readonly string[];
     try {
       solution = await repos.solution();
