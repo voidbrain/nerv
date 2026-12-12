@@ -45,7 +45,7 @@ interface RawProfile {
   [key: string]: unknown;
 }
 
-const DEFAULT_LEDGER_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../evals/gauntlet/ledger.json');
+export const DEFAULT_LEDGER_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../evals/gauntlet/ledger.json');
 
 function canonicalProfileHash(profile: RawProfile): string {
   const normalized = profile.runtimeManifest
