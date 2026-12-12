@@ -138,7 +138,7 @@ function storedFlag(key: string): boolean {
           [attr.role]="planOpen() ? 'dialog' : null"
           [attr.aria-modal]="planOpen() ? 'true' : null"
           [attr.aria-label]="t().rpPlan"
-          [style.max-block-size.px]="planOpen() ? null : room()"
+          [style.max-block-size.px]="planOpen() ? null : columnRoom()"
         >
           @if (planOpen()) {
             <button
@@ -168,7 +168,7 @@ function storedFlag(key: string): boolean {
         <nerv-group-panel
           class="rv-panel"
           data-testid="rv-panel"
-          [style.max-block-size.px]="room()"
+          [style.max-block-size.px]="columnRoom()"
           [group]="g"
           [repos]="repos()"
           [working]="working()"
@@ -324,10 +324,12 @@ export class RiverView {
   private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
 
   /**
-   * F-181-T11: the height of the area that scrolls the river (the Workshop view, else the window): the river's own scroll
-   * area and the open batch's panel are at most that tall, so each fills the room below the header and scrolls inside.
+   * F-181-T11: the room left in the area that scrolls the river (the Workshop view, else the window) below the river's own
+   * scroll area's top: that area is at most that tall, so it fills the room below the header and scrolls inside.
    */
   protected readonly room = signal<number | null>(null);
+  /** F-181-T23: the room below the river's top, for the column beside it (the batch panel, the plan), which starts there. */
+  protected readonly columnRoom = signal<number | null>(null);
   private readonly destroyRef = inject(DestroyRef);
   /** F-181-T13: a window wide enough for the plan column beside the river; narrower, a Plan button opens it. */
   protected readonly wide = signal(false);
@@ -342,18 +344,26 @@ export class RiverView {
     afterNextRender(() => {
       let box = this.host.nativeElement.parentElement;
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-      // F-181-T23: the room left below the river's top, so the area around it never scrolls as well.
+      // F-181-T23: the river's scroll area gets the room left below its own top, which the max height bounds: bx-river's
+      // tools (and its queue tabs on a narrower window) sit above it and its tab panel's padding below it, so the area
+      // around the river never scrolls as well; its floor only keeps a sliver usable on a very short window. The column
+      // beside it starts at the river's top and keeps its own floor, so its head and meta always show.
       const fit = () => {
         const river = this.host.nativeElement.querySelector('bx-river');
-        const top = river
-          ? river.getBoundingClientRect().top - (box?.getBoundingClientRect().top ?? 0) + (box?.scrollTop ?? 0)
-          : 0;
-        this.room.set(Math.max(160, Math.floor((box?.clientHeight ?? window.innerHeight) - top) - 16));
+        const area = river?.querySelector('.bx-rv-scroll') ?? river;
+        const height = box?.clientHeight ?? window.innerHeight;
+        const top = (e: Element | null | undefined) =>
+          e ? e.getBoundingClientRect().top - (box?.getBoundingClientRect().top ?? 0) + (box?.scrollTop ?? 0) : 0;
+        const below = river && area ? river.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom : 0;
+        this.room.set(Math.max(96, Math.floor(height - top(area) - below) - 16));
+        this.columnRoom.set(Math.max(160, Math.floor(height - top(river)) - 16));
       };
       const sizes = new ResizeObserver(fit);
       sizes.observe(box ?? document.documentElement);
-      // The lines above the river (the tools wrapping, a search answer) move its top.
-      sizes.observe(this.host.nativeElement);
+      // The host is inline, so a ResizeObserver never sees it change: watch the river's wrapper, whose height moves
+      // with the lines above the river (the tools wrapping, a search answer), and bx-river, whose own tools and queue
+      // tabs come and go with its width while the column beside it may keep the wrapper's height.
+      for (const e of this.host.nativeElement.querySelectorAll('.rv-wrap, bx-river')) sizes.observe(e);
       fit();
       const media = matchMedia('(min-width: 900px)');
       const widen = () => this.wide.set(media.matches);

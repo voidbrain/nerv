@@ -343,7 +343,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               scrolls: list.scrollHeight > list.clientHeight + 1 && list.scrollTop > 0,
               headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
               contained: getComputedStyle(list).overscrollBehaviorY === 'contain',
-              riverFits: getComputedStyle(${river}.querySelector('bx-river')).getPropertyValue('--bx-river-max-height') === p.style.maxBlockSize,
+              // F-181-T23: the panel starts at the river's top, above bx-river's tools, so its room is the river's
+              // scroll area's room and more.
+              riverFits:
+                parseFloat(p.style.maxBlockSize) >
+                parseFloat(getComputedStyle(${river}.querySelector('bx-river')).getPropertyValue('--bx-river-max-height')),
             };
           })()`);
           assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, contained: true, riverFits: true });
@@ -366,14 +370,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             }
             return out;
           })()`;
-          for (const [width, height] of [
-            [1440, 900],
-            [1024, 768],
-          ]) {
-            await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-            await until(`${scrolling}.join() === 'bx-rv-scroll'`, 5000).catch(() => {});
-            assert.deepEqual(await evaluate(scrolling), ['bx-rv-scroll'], `${width} px: one vertical scroll area`);
-          }
+          // F-181-T23 (CI run 48952561118 at 1024 × 768): the max height bounds bx-river's scroll area, under its own
+          // tools line, so the room is measured from that area's top. Both side columns open: the Workshop's side
+          // column and, beside the river, first the long batch's panel (q1-b1, open from above), then the plan column.
+          assert.equal(
+            await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').getAttribute('aria-expanded')`),
+            'true',
+          );
+          const oneScrollArea = async (column) => {
+            for (const [width, height] of [
+              [1440, 900],
+              [1024, 768],
+            ]) {
+              await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+              await until(`${scrolling}.join() === 'bx-rv-scroll'`, 5000).catch(() => {});
+              assert.deepEqual(
+                await evaluate(scrolling),
+                ['bx-rv-scroll'],
+                `${width} × ${height} px, ${column}: one vertical scroll area`,
+              );
+            }
+          };
+          await oneScrollArea('batch panel');
+          await evaluate(
+            `document.querySelector('[data-testid="rv-panel"] button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+          );
+          await until(`!!document.querySelector('[data-testid="rv-plan"] bx-calendar')`, 5000);
+          await oneScrollArea('plan column');
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await page('Emulation.setDeviceMetricsOverride', {
             width: 1440,
             height: 1000,
