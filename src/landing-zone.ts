@@ -4,7 +4,9 @@
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
 import { failedChecks } from './lander.ts';
-import { ghList } from './open-prs.ts';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
 
 export type LandingChecks = 'passed' | 'running' | 'failed' | 'waiting';
@@ -25,6 +27,8 @@ export type LandingZoneView = { state: 'ready'; trains: LandingTrainView[] } | {
 const TRAIN = /^train\/(\d+(?:-\d+)*)$/;
 const DAY_MS = 24 * 60 * 60_000;
 const CACHE_MS = 5 * 60_000;
+/** A failed read is kept too, briefly, so a down gh is not asked again at every view. */
+const FAILED_CACHE_MS = 60_000;
 const WORD = { passed: 'passed', pending: 'running', failed: 'failed', none: 'waiting' } as const;
 
 /** A repository's `gh pr list --json` answer to its trains: open ones, and merged ones of the last day. */
@@ -52,29 +56,37 @@ export function landingTrains(repo: string, list: unknown, now: number): Landing
 }
 
 /** Reads the trains of every solution repository in the coding allowlist, the whole answer kept 5 minutes. */
+/** gh off the service's event loop. */
+const ghListAsync = async (args: string[]): Promise<string> =>
+  (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 })).stdout;
+
 export class LandingZoneReader {
   private kept?: { at: number; view: LandingZoneView };
-  private readonly run: (args: string[]) => string;
+  private readonly run: (args: string[]) => string | Promise<string>;
   private readonly now: () => number;
-  constructor(run: (args: string[]) => string = ghList, now: () => number = Date.now) {
+  constructor(run: (args: string[]) => string | Promise<string> = ghListAsync, now: () => number = Date.now) {
     this.run = run;
     this.now = now;
   }
 
   async read(repos: PrRepos): Promise<LandingZoneView> {
     const now = this.now();
-    if (this.kept && now - this.kept.at < CACHE_MS) return this.kept.view;
+    if (this.kept && now - this.kept.at < (this.kept.view.state === 'ready' ? CACHE_MS : FAILED_CACHE_MS))
+      return this.kept.view;
     let solution: readonly string[];
     try {
       solution = await repos.solution();
     } catch (e) {
       const why = e instanceof Error ? e.message : 'no answer';
-      return { state: 'failed', reason: `The solution's repositories cannot be read: ${why}`.slice(0, 300) };
+      return this.keep(now, {
+        state: 'failed',
+        reason: `The solution's repositories cannot be read: ${why}`.slice(0, 300),
+      });
     }
     const trains: LandingTrainView[] = [];
     for (const repo of repos.allowlist().filter((r) => solution.includes(r))) {
       try {
-        const out = this.run([
+        const out = await this.run([
           'pr',
           'list',
           '--repo',
@@ -89,11 +101,14 @@ export class LandingZoneReader {
         trains.push(...landingTrains(repo, JSON.parse(out), now));
       } catch (e) {
         const first = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
-        return { state: 'failed', reason: `gh failed for ${repo}: ${first.slice(0, 200)}` };
+        return this.keep(now, { state: 'failed', reason: `gh failed for ${repo}: ${first.slice(0, 200)}` });
       }
     }
-    const view: LandingZoneView = { state: 'ready', trains };
-    this.kept = { at: now, view };
+    return this.keep(now, { state: 'ready', trains });
+  }
+
+  private keep(at: number, view: LandingZoneView): LandingZoneView {
+    this.kept = { at, view };
     return view;
   }
 }

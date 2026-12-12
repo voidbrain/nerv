@@ -55,7 +55,7 @@ export function writeRefusal(state: PrState, head: string, defaultBranch: string
   return null;
 }
 
-function readForWrite(target: PrTarget, defaultBranch: string): PrState {
+export function readForWrite(target: PrTarget, defaultBranch: string): PrState {
   const out = gh(['pr', 'view', String(target.pr), '--repo', `voidbrain/${target.repo}`, '--json', PR_VIEW_FIELDS]);
   const state = parsePrState(target.repo, target.pr, JSON.parse(out));
   const why = writeRefusal(state, target.head, defaultBranch);

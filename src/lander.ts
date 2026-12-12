@@ -3,10 +3,11 @@
  * repository running the installed Harness tool tools/merge-when-green.mjs with --expect (never in this process: the
  * tool's per-repository lock counts a holder whose command line lacks merge-when-green as stale); after every exit each
  * PR is read from GitHub, and every PR that did not land becomes an inbox notice naming the PR, the failed check and
- * its log link, handed back to the coding job whose branch it is, or to the owner. A run that landed nothing is said
+ * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
  */
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { gitCommandEnv } from './coding-job.ts';
@@ -93,10 +94,10 @@ export function landingOutcome(
   return { state: 'not-ready', reason: `still not landed${lastLine ? `: ${lastLine}` : ''}` };
 }
 
-/** The inbox line for a PR that did not land: who it goes back to, and why. */
+/** The inbox line for a PR that did not land: the coding job whose PR it is (or none), and why. */
 export function landingNotice(row: { repo: string; pr: number; reason: string }, job: string | null): string {
-  const to = job ? `handed back to coding job ${job}` : 'back to you: no coding job owns it';
-  return `Landing ${row.repo}#${row.pr} did not land, ${to}: ${row.reason}.`;
+  const whose = job ? `coding job ${job}` : 'no coding job owns it';
+  return `Landing ${row.repo}#${row.pr} (${whose}) did not land: ${row.reason}.`;
 }
 
 /** The run's own line: what landed, or that nothing did, and the exit in words. */
@@ -118,26 +119,34 @@ export interface LanderDeps {
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
   retryMs?: number;
+  /** How long one lander may run before it is stopped (LANDER_TIMEOUT_MS). */
+  timeoutMs?: number;
 }
+
+/** A lander waits for CI rounds and splits failing trains; past this it is stopped and its PRs said not landed. */
+export const LANDER_TIMEOUT_MS = 6 * 60 * 60_000;
 
 const INSTALLED_TOOL = fileURLToPath(new URL('../tools/merge-when-green.mjs', import.meta.url));
 
-function ghPr(repo: string, pr: number): unknown {
+/** Off the service's event loop: gh runs as an async child. */
+async function ghPr(repo: string, pr: number): Promise<unknown> {
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
-  const out = execFileSync(
+  const { stdout } = await promisify(execFile)(
     'gh',
-    ['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', `${PR_VIEW_FIELDS},title`],
-    { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env, timeout: 20_000 },
+    ['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', PR_VIEW_FIELDS],
+    { encoding: 'utf8', env, timeout: 20_000 },
   );
-  return JSON.parse(out) as unknown;
+  return JSON.parse(stdout) as unknown;
 }
 
 export class Lander {
   private readonly deps: LanderDeps;
   private readonly children = new Map<string, ChildProcess>();
   private readonly runs = new Map<string, Promise<void>>();
+  /** Repositories another lander holds (exit 10), said once per hold. */
+  private readonly held = new Set<string>();
   private stopped = false;
 
   constructor(deps: LanderDeps) {
@@ -214,26 +223,59 @@ export class Lander {
     this.children.set(repo, child);
     let tail = '';
     const keep = (b: Buffer) => (tail = (tail + b.toString('utf8')).slice(-4000));
-    child.stdout!.on('data', keep);
-    child.stderr!.on('data', keep);
+    child.stdout?.on('data', keep);
+    child.stderr?.on('data', keep);
+    const limit = this.deps.timeoutMs ?? LANDER_TIMEOUT_MS;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGTERM');
+      // the tool ends its running watch first; one that does not end in a minute is killed
+      setTimeout(() => child.exitCode === null && child.kill('SIGKILL'), 60_000).unref();
+    }, limit);
+    timer.unref();
     const run = new Promise<void>((resolve) => {
-      const done = (code: number | null) => {
+      let ended = false;
+      // once per run: the repository is freed only here, after the child has exited or never started
+      const done = async (end: { code: number | null } | { failed: string }) => {
+        if (ended) return;
+        ended = true;
+        clearTimeout(timer);
         this.children.delete(repo);
         const lastLine = tail.trim().split('\n').at(-1)?.trim().slice(0, 300) ?? '';
         try {
-          if (!this.stopped) this.settle(repo, ids, code, lastLine);
+          if (this.stopped) return;
+          if ('failed' in end) this.fail(repo, ids, `Lander for ${repo} could not start in ${cwd}: ${end.failed}`);
+          else if (timedOut)
+            this.fail(
+              repo,
+              ids,
+              `Lander for ${repo} ran over its time limit (${Math.round(limit / 60_000)} min) and was stopped`,
+              'not-ready',
+            );
+          else await this.settle(repo, ids, end.code, lastLine);
         } finally {
           resolve();
+          if (!this.stopped && 'code' in end && end.code !== 10) this.kick(repo);
         }
-        if (!this.stopped && code !== 10) this.kick(repo);
       };
-      child.once('error', () => done(null));
-      child.once('exit', (code) => done(code));
+      // an error after the child started (a failed kill) is not its end: its exit is
+      child.once('error', (e) => {
+        if (child.pid === undefined) void done({ failed: e.message.slice(0, 300) });
+      });
+      child.once('exit', (code) => void done({ code }));
     });
     this.runs.set(repo, run);
   }
 
-  private settle(repo: string, ids: number[], code: number | null, lastLine: string): void {
+  /** A run that never reached GitHub's answer: its rows end with the reason, and the owner is told. */
+  private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed'): void {
+    const set = this.deps.db.prepare('UPDATE landings SET state=?, reason=?, updated=? WHERE id=?');
+    for (const id of ids) set.run(state, why.slice(0, 500), new Date().toISOString(), id);
+    this.deps.notify(`${why}. Not landed: ${ids.length} PR${ids.length === 1 ? '' : 's'}.`);
+  }
+
+  private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
     const db = this.deps.db;
     const now = new Date().toISOString();
     const rows = ids.map((id) => db.prepare('SELECT * FROM landings WHERE id=?').get(id) as unknown as LandingRow);
@@ -241,10 +283,13 @@ export class Lander {
     // exit 10: another lander (a session's, say) holds the repository; the rows wait and NERV tries again
     if (code === 10) {
       for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
-      this.deps.notify(`Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`);
+      if (!this.held.has(repo))
+        this.deps.notify(`Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`);
+      this.held.add(repo);
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;
     }
+    this.held.delete(repo);
     // exit 9: a stale train branch; deleting it is the owner's step, so the rows fail and are never retried
     if (code === 9) {
       for (const r of rows) set.run('failed', code, lastLine, now, r.id);
@@ -260,7 +305,7 @@ export class Lander {
       let outcome: { state: LandingState; reason: string };
       let job: string | null = null;
       try {
-        const raw = (this.deps.readPr ?? ghPr)(repo, r.pr);
+        const raw = await (this.deps.readPr ?? ghPr)(repo, r.pr);
         const pr = parsePrState(repo, r.pr, raw);
         job = jobOfBranch(pr.headBranch);
         outcome = landingOutcome(pr, r.head, failedChecks(pr, raw), lastLine);

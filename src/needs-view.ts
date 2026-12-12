@@ -279,7 +279,7 @@ const EFFECT = {
 
 /** The card's line for the owner: repo#pr, the short head and the effect in words; null for any other tool. */
 export function githubCardText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
-  if (!(tool in EFFECT.en) || tool === 'at') return null;
+  if (!Object.hasOwn(EFFECT.en, tool) || tool === 'at') return null;
   const w = EFFECT[language];
   return `${String(args.repo)}#${String(args.pr)} ${w.at} ${String(args.head).slice(0, 8)}: ${w[tool as keyof typeof w]}`;
 }

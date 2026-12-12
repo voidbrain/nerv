@@ -1,5 +1,5 @@
 import type { Tool } from './policy.ts';
-import { parsePrTarget, rerunFailed, updateBranch } from './github-actions.ts';
+import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
 import type { ToolDoc } from './misato.ts';
@@ -1663,6 +1663,8 @@ function executeRaw(
         repos.map((r) => r.id),
       );
       if (!backend.lander) throw new Error("NERV's lander is not available on this base.");
+      // at execution, as update_branch: open, not a draft or fork, on the default branch, at the card head
+      readForWrite(target, repos.find((r) => r.id === target.repo)!.defaultBranch);
       const row = backend.lander.request(target, tool === 'github.land_pr' ? 'one' : 'train');
       return { repo: row.repo, pr: row.pr, head: row.head, state: row.state };
     }
