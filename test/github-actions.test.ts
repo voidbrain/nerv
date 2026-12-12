@@ -175,71 +175,87 @@ describe('the PR at approval (review change 5): a table, no write call on a refu
       if (refusal) assert.match(String(why), refusal);
       else assert.equal(why, null);
     });
-  it('the executors read the PR through gh and write nothing when it refuses', () => {
-    for (const over of [{ state: 'MERGED' }, { isDraft: true }, { isCrossRepository: true }, { headRefOid: MOVED }]) {
-      prView(over);
-      clearCalls();
-      for (const tool of TOOLS)
-        assert.throws(() => execute(backend, tool, { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }));
-      assert.deepEqual(
-        calls().map((c) => c.slice(0, 2)),
-        [
-          ['pr', 'view'],
-          ['pr', 'view'],
-        ],
-      );
-    }
-    prView();
-  });
+  it(
+    'the executors read the PR through gh and write nothing when it refuses',
+    { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
+    () => {
+      for (const over of [{ state: 'MERGED' }, { isDraft: true }, { isCrossRepository: true }, { headRefOid: MOVED }]) {
+        prView(over);
+        clearCalls();
+        for (const tool of TOOLS)
+          assert.throws(() => execute(backend, tool, { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }));
+        assert.deepEqual(
+          calls().map((c) => c.slice(0, 2)),
+          [
+            ['pr', 'view'],
+            ['pr', 'view'],
+          ],
+        );
+      }
+      prView();
+    },
+  );
 });
 
 describe('github.update_branch (review change 3)', () => {
-  it('asks GitHub to update the branch only if its head is still the card head; never a rebase', () => {
-    prView();
-    clearCalls();
-    execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
-    const all = calls();
-    assert.deepEqual(all.at(-1), [
-      'api',
-      '-X',
-      'PUT',
-      'repos/voidbrain/alpha/pulls/7/update-branch',
-      '-f',
-      `expected_head_sha=${HEAD}`,
-    ]);
-    assert.deepEqual(all[0]!.slice(0, 5), ['pr', 'view', '7', '--repo', 'voidbrain/alpha']);
-    assert.ok(!all.flat().some((a) => /rebase/.test(a)));
-    const env = readFileSync(log, 'utf8')
-      .trim()
-      .split('\n')
-      .map((l) => JSON.parse(l) as { repo: string | null; host: string | null });
-    assert.ok(
-      env.every((e) => e.repo === null && e.host === null),
-      'GH_REPO and GH_HOST are not passed to gh',
-    );
-  });
-  it("GitHub's 422 for a moved head reads as a new head", () => {
-    writeFileSync(join(bin, 'moved'), '');
-    try {
-      assert.throws(
-        () => execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
-        /new head/,
+  it(
+    'asks GitHub to update the branch only if its head is still the card head; never a rebase',
+    { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
+    () => {
+      prView();
+      clearCalls();
+      execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
+      const all = calls();
+      assert.deepEqual(all.at(-1), [
+        'api',
+        '-X',
+        'PUT',
+        'repos/voidbrain/alpha/pulls/7/update-branch',
+        '-f',
+        `expected_head_sha=${HEAD}`,
+      ]);
+      assert.deepEqual(all[0]!.slice(0, 5), ['pr', 'view', '7', '--repo', 'voidbrain/alpha']);
+      assert.ok(!all.flat().some((a) => /rebase/.test(a)));
+      const env = readFileSync(log, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l) as { repo: string | null; host: string | null });
+      assert.ok(
+        env.every((e) => e.repo === null && e.host === null),
+        'GH_REPO and GH_HOST are not passed to gh',
       );
-    } finally {
-      rmSync(join(bin, 'moved'));
-    }
-  });
-  it('another 422 (a merge conflict) is passed through, not read as a new head', () => {
-    writeFileSync(join(bin, 'conflict'), '');
-    try {
-      assert.throws(
-        () => execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
-        (e: Error) => /gh failed: .*merge conflict/.test(e.message) && !/new head/.test(e.message),
-      );
-    } finally {
-      rmSync(join(bin, 'conflict'));
-    }
-  });
+    },
+  );
+  it(
+    "GitHub's 422 for a moved head reads as a new head",
+    { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
+    () => {
+      writeFileSync(join(bin, 'moved'), '');
+      try {
+        assert.throws(
+          () => execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+          /new head/,
+        );
+      } finally {
+        rmSync(join(bin, 'moved'));
+      }
+    },
+  );
+  it(
+    'another 422 (a merge conflict) is passed through, not read as a new head',
+    { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
+    () => {
+      writeFileSync(join(bin, 'conflict'), '');
+      try {
+        assert.throws(
+          () => execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+          (e: Error) => /gh failed: .*merge conflict/.test(e.message) && !/new head/.test(e.message),
+        );
+      } finally {
+        rmSync(join(bin, 'conflict'));
+      }
+    },
+  );
 });
 
 describe('github.rerun_failed (review change 4)', () => {
@@ -271,27 +287,35 @@ describe('github.rerun_failed (review change 4)', () => {
   it('picks only the failed runs of this PR at this head', () => {
     assert.deepEqual(failedRunsFor(runs, { repo: 'alpha', pr: 7, head: HEAD }, 'feature/invented'), [1, 2, 11]);
   });
-  it('reruns only their failed jobs', () => {
-    prView();
-    writeFileSync(join(bin, 'runs.json'), JSON.stringify({ workflow_runs: runs }));
-    clearCalls();
-    execute(backend, 'github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
-    const all = calls();
-    assert.deepEqual(all[1], ['api', `repos/voidbrain/alpha/actions/runs?head_sha=${HEAD}&per_page=100`]);
-    assert.deepEqual(
-      all.slice(2),
-      [1, 2, 11].map((id) => ['api', '-X', 'POST', `repos/voidbrain/alpha/actions/runs/${id}/rerun-failed-jobs`]),
-    );
-  });
-  it('refuses when no failed run of this PR is at this head', () => {
-    writeFileSync(join(bin, 'runs.json'), JSON.stringify({ workflow_runs: [run(5, { event: 'workflow_run' })] }));
-    clearCalls();
-    assert.throws(
-      () => execute(backend, 'github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
-      /No failed run/,
-    );
-    assert.equal(calls().length, 2);
-  });
+  it(
+    'reruns only their failed jobs',
+    { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
+    () => {
+      prView();
+      writeFileSync(join(bin, 'runs.json'), JSON.stringify({ workflow_runs: runs }));
+      clearCalls();
+      execute(backend, 'github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
+      const all = calls();
+      assert.deepEqual(all[1], ['api', `repos/voidbrain/alpha/actions/runs?head_sha=${HEAD}&per_page=100`]);
+      assert.deepEqual(
+        all.slice(2),
+        [1, 2, 11].map((id) => ['api', '-X', 'POST', `repos/voidbrain/alpha/actions/runs/${id}/rerun-failed-jobs`]),
+      );
+    },
+  );
+  it(
+    'refuses when no failed run of this PR is at this head',
+    { skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false },
+    () => {
+      writeFileSync(join(bin, 'runs.json'), JSON.stringify({ workflow_runs: [run(5, { event: 'workflow_run' })] }));
+      clearCalls();
+      assert.throws(
+        () => execute(backend, 'github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+        /No failed run/,
+      );
+      assert.equal(calls().length, 2);
+    },
+  );
 });
 
 describe('the card text (review change 8)', () => {
@@ -399,6 +423,7 @@ describe('the gate (review changes 1, 2 and 7): checked when proposed, no card o
   it(
     'through runtime.act: outside the solution, the index down or a new head refuse; a good target makes a card',
     {
+      skip: process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false,
       timeout: 60_000,
     },
     async () => {
