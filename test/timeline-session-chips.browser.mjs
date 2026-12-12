@@ -14,6 +14,18 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
+// B-347: the forecast plans from the page's clock, a 19:00 session a day from the next one, and the week view shows
+// the current week; on a Saturday evening only Sunday's session was left. The page's clock starts on a fixed Monday
+// morning (in any time zone) and keeps ticking from there.
+const MONDAY_MORNING = Date.parse('2026-12-07T08:00:00Z');
+const PIN_CLOCK = `(() => {
+  const RealDate = Date;
+  const shift = ${MONDAY_MORNING} - RealDate.now();
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { if (a.length === 0) super(RealDate.now() + shift); else super(...a); }
+    static now() { return RealDate.now() + shift; }
+  };
+})();`;
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`session cards stay inside their day in the Timeline's week (${language})`, { timeout: 180000 }, async () => {
@@ -58,6 +70,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: PIN_CLOCK });
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${q('[data-testid="wg-view-timeline"] button')}`, 30000);
         await evaluate(`${q('[data-testid="wg-view-timeline"] button')}.click()`);
