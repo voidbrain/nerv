@@ -285,7 +285,7 @@ function bucketOf(now: number, t: number | null): { id: string; bucket: PoolBuck
  */
 export function riverPool(
   nodes: readonly WorkGraphNode[],
-  plan: readonly Pick<RiverPlanBatch, 'id' | 'steps'>[],
+  plan: readonly { id: string; steps: readonly { id: string }[] }[],
   items: readonly { id: string; start: number; end: number }[],
   now: number,
   parked: readonly string[],

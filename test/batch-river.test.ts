@@ -351,16 +351,7 @@ test('F-181-T14: the pool holds the open steps in no batch, grouped by their for
     node('V1', { placement: 11, status: 'implemented' }),
     node('Z1', { placement: 12, block: { kind: 'owner', id: 'alpha:O1' } as WorkGraphNode['block'] }),
   ];
-  const plan = [
-    {
-      id: 'q1-b1',
-      queue: 1,
-      round: 1,
-      zone: 'queued' as const,
-      status: 'waiting' as const,
-      steps: [{ id: 'alpha:B1' }],
-    },
-  ] as Parameters<typeof riverPool>[1];
+  const plan = [{ id: 'q1-b1', steps: [{ id: 'alpha:B1' }] }];
   const items = [
     { id: 'alpha:B1', start: at(0, 20), end: at(0, 22) },
     { id: 'alpha:P1', start: at(0, 22), end: at(1, 1) },
