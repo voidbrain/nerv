@@ -653,6 +653,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`localStorage.getItem('nerv.river.planWide')`), 'true');
           await evaluate(`${wide}.click()`);
           await until(`${width} === ${narrowW}`, 5000);
+          // F-181-T17: the Run block above leaves the sections less room: axe reads them from the top of their scroll.
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-scroll"]').scrollTop = 0`);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="rv-plan"]')),
             { violations: [], undecided: [] },

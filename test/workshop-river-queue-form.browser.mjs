@@ -91,7 +91,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await fetch(origin + '/api/live-index/forecast-settings', { headers: { authorization: 'Bearer ' + token } })
       ).json();
     const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
-    const dialog = `${q('[data-testid="wg-river"] bx-dialog')}`;
+    // F-181-T17: the form sits in the Run block, after the Assign to… dialog of the toolbar.
+    const dialog = `${q('[data-testid="wg-river"] nerv-queue-form bx-dialog')}`;
     const pick = (id, value) =>
       `(() => { const s = ${q(`[data-testid="wg-river"] [data-testid="${id}"] select`)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`;
     const type = (id, value) =>
@@ -119,7 +120,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(options('qf-runner')), ['claude', 'antigravity', 'codex', 'opencode-local']);
         assert.ok((await evaluate(options('qf-model'))).includes('claude-opus-5-5'));
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('[data-testid="wg-river"] bx-dialog')), {
+        assert.deepEqual(await evaluate(axeRun('[data-testid="wg-river"] nerv-queue-form bx-dialog')), {
           violations: [],
           undecided: [],
         });
@@ -130,12 +131,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-steps"] input')}`, 5000);
         await evaluate(type('qf-steps', '10'));
         await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
-        await until(`!${dialog}.querySelector('dialog[open]')`, 5000);
+        await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
         await until(
           `/${w.plan.source}/.test(${q('[data-testid="wg-river"] [data-testid="qf-note"]')}.textContent)`,
           5000,
         );
+        // The settings are saved after the form closes: wait for them.
         let s = await saved();
+        for (let i = 0; i < 50 && !s.runs; i++) s = await new Promise((r) => setTimeout(r, 100)).then(saved);
         assert.deepEqual(s.runs, [{ runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 } }]);
         assert.equal(s.queues, 2, 'one queue more than the default one');
         await until(`${q('[data-testid="rv-queues"]')}.value === '2'`, 5000);
@@ -170,7 +173,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(type('qf-day', dayFrom(1)));
         await evaluate(type('qf-time', '01:00'));
         await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
-        await until(`!${dialog}.querySelector('dialog[open]')`, 5000);
+        await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
         s = await saved();
         assert.equal(s.runs.length, 2);
         assert.equal(s.runs[1].runner, 'antigravity');

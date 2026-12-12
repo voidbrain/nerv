@@ -36,7 +36,7 @@ import type { WorkGraphNode } from '../../src/live-index.ts';
 import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
-import { ForecastStore, plannedText } from './forecast-store.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
@@ -44,7 +44,7 @@ import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
-import { QueueForm } from './queue-form.ts';
+import { RunBlock } from './run-block.ts';
 import { laterRuns } from '../../src/queue-runs.ts';
 
 const FOLD_KEY = 'nerv.river.folded';
@@ -83,7 +83,7 @@ function storedFlag(key: string): boolean {
  */
 @Component({
   selector: 'nerv-river',
-  imports: [AssignMenu, BxRiver, QueueForm, BxToggle, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn],
+  imports: [AssignMenu, BxRiver, BxToggle, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn, RunBlock],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
     '(document:pointercancel)': 'pressAt(null)',
@@ -92,25 +92,8 @@ function storedFlag(key: string): boolean {
   },
   template: `
     <div class="rv-wrap" data-testid="wg-river" data-bx-host>
-      <p class="rv-planned">
-        <span data-testid="rv-planned">{{ planned() }}</span>
-        @if (!running()) {
-          <span data-testid="rv-idle">{{ t().rvIdle }}</span>
-        }
-      </p>
       <div class="rv-tools">
         <bx-toolbar data-testid="rv-tools" [label]="t().rvTools">
-          <bx-toolbar-group>
-            <label class="rv-field"
-              >{{ t().tlQueues }}
-              <select data-testid="rv-queues" [value]="'' + settings().queues" (change)="setQueues($event)">
-                @for (q of queueChoices(); track q) {
-                  <option [value]="'' + q" [selected]="q === settings().queues">{{ q }}</option>
-                }
-              </select></label
-            >
-            <nerv-queue-form [today]="today" />
-          </bx-toolbar-group>
           <bx-toolbar-group>
             <form class="rv-find" role="search" [attr.aria-label]="t().rvSearch" (submit)="find($event)">
               <label class="rv-field"
@@ -172,6 +155,13 @@ function storedFlag(key: string): boolean {
               {{ t().rpClosePlan }}
             </button>
           }
+          <nerv-run-block
+            [queues]="settings().queues"
+            [work]="runWork()"
+            [running]="running()"
+            [today]="today"
+            [now]="now"
+          />
           <nerv-plan-column
             [forecast]="forecast()"
             [nodes]="nodes()"
@@ -242,10 +232,10 @@ function storedFlag(key: string): boolean {
       }
       .rv-wrap {
         block-size: 100%;
-        grid-template-rows: auto auto auto minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr);
       }
       .rv-wrap:has(> .rv-found:empty) {
-        grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
       }
       .rv-river,
       .rv-panel,
@@ -271,6 +261,11 @@ function storedFlag(key: string): boolean {
       overflow: hidden;
       min-inline-size: 0;
     }
+    /* F-181-T17: the Run block on top keeps its height; the plan column under it scrolls its sections. */
+    .rv-plan nerv-run-block {
+      flex: none;
+      margin-block-end: var(--bx-space-3);
+    }
     .rv-plan nerv-plan-column {
       flex: 1 1 auto;
       min-block-size: 0;
@@ -290,13 +285,11 @@ function storedFlag(key: string): boolean {
     .rv-river {
       min-inline-size: 0;
     }
-    .rv-planned,
     .rv-tools,
     .rv-found {
       grid-column: 1 / -1;
       margin: 0;
     }
-    .rv-planned,
     .rv-found {
       color: var(--muted);
     }
@@ -320,7 +313,6 @@ function storedFlag(key: string): boolean {
     .rv-field {
       color: var(--muted);
     }
-    .rv-field select,
     .rv-field input,
     .rv-btn {
       min-block-size: 32px;
@@ -338,14 +330,12 @@ function storedFlag(key: string): boolean {
     .rv-btn {
       cursor: pointer;
     }
-    .rv-field select:focus-visible,
     .rv-field input:focus-visible,
     .rv-btn:hover,
     .rv-btn:focus-visible {
       border-color: var(--accent);
     }
     @media (max-width: 640px) {
-      .rv-field select,
       .rv-field input {
         font-size: 16px;
       }
@@ -375,7 +365,7 @@ export class RiverView {
   protected readonly t = this.lang.t;
   private readonly store = inject(ForecastStore);
   private readonly session = inject(Session);
-  private readonly now = Date.now();
+  protected readonly now = Date.now();
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
   /** B-330: each store batch's frozen time (ms), by queue. */
@@ -540,10 +530,6 @@ export class RiverView {
         .replace(/ /g, '\u00a0'),
     ),
   );
-  /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them. */
-  protected readonly queueChoices = computed(() =>
-    Array.from({ length: Math.max(4, this.settings().queues) }, (_, i) => i + 1),
-  );
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
   protected readonly riverQueues = computed<(string | RiverQueue)[]>(() => {
     const names = this.queueNames();
@@ -557,7 +543,22 @@ export class RiverView {
       })),
     ];
   });
-  protected readonly planned = computed(() => plannedText(this.settings().queues, this.t()));
+  /** F-181-T17: what each queue runs, for the Run block: its running batch (else its first) and the step run now. */
+  protected readonly runWork = computed(() => {
+    const active = this.activeStep();
+    const out = new Map<number, string>();
+    for (const b of this.plan()) {
+      if (out.has(b.queue) && b.zone !== 'running') continue;
+      const step = active.get(b.id);
+      out.set(
+        b.queue,
+        step
+          ? `${this.label(b)}, ${this.t().rvRunStepNow.replace('{step}', refLabel(this.repos(), step))}`
+          : this.label(b),
+      );
+    }
+    return out;
+  });
   protected label(b: RiverPlanBatch): string {
     return `Q${b.queue}·${b.round}`;
   }
@@ -672,11 +673,6 @@ export class RiverView {
         .querySelector(`[data-batch-id="${CSS.escape(at.batch)}"]`)
         ?.scrollIntoView({ block: 'nearest' }),
     );
-  }
-  /** F-181-T09: the what-if queue count is the Timeline's setting: changing it here re-plans both. */
-  protected setQueues(e: Event): void {
-    const v = Number((e.target as HTMLSelectElement).value);
-    if (Number.isFinite(v) && v > 0) this.store.keep({ ...this.store.saved(), queues: v });
   }
   /** F-181-T10: the picked batch as a group for the one group panel. */
   private readonly positions = inject(PositionsDraft).positions;

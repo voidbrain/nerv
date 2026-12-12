@@ -112,3 +112,35 @@ export function addRun<S extends RunSettings>(settings: S, run: QueueRun): S & {
 export function laterRuns(settings: RunSettings, now: number): QueueRun[] {
   return (settings.runs ?? []).filter((r) => r.start !== 'now' && r.start > now);
 }
+
+/** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */
+export interface RunAgent {
+  queue: number;
+  run: QueueRun | null;
+}
+
+/** F-181-T17: a Run block row: the queues that run now, or one queue set for a later time. */
+export interface RunRow {
+  start: 'now' | number;
+  agents: RunAgent[];
+}
+
+/**
+ * F-181-T17: the Run block's rows: first the queues in parallel, which run now, the last of them the ones + Queue added
+ * to start now (addRun counts them in); then each queue set for later, numbered after them as the river draws it.
+ */
+export function runRows(settings: RunSettings, now: number): RunRow[] {
+  const queues = settings.queues ?? 1;
+  const added = (settings.runs ?? []).filter((r) => r.start === 'now').slice(-queues);
+  const first = queues - added.length;
+  return [
+    {
+      start: 'now',
+      agents: Array.from({ length: queues }, (_, i) => ({ queue: i + 1, run: i < first ? null : added[i - first]! })),
+    },
+    ...laterRuns(settings, now).map((run, i) => ({
+      start: run.start,
+      agents: [{ queue: queues + i + 1, run }],
+    })),
+  ];
+}
