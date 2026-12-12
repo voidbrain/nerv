@@ -77,8 +77,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 30000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`!!${q('[data-testid="wg-river"] [data-batch-id="q1-b1"] button')}`, 15000);
-          await evaluate(`${q('[data-testid="wg-river"] [data-batch-id="q1-b1"] button')}.click()`);
-          await until(`!!${q(AREAS.panel)}`, 5000);
           // The workspace's muted colour as the browser resolves it, the thumb the areas should show.
           const muted = await evaluate(`(() => {
           const p = document.createElement('i');
@@ -93,21 +91,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const s = getComputedStyle(${q(sel)});
           return [s.scrollbarWidth, s.scrollbarColor];
         })()`);
-          await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
-          for (const [name, sel] of Object.entries(AREAS)) {
-            const [width, colour] = await look(sel);
-            assert.equal(width, 'thin', `${name}: thin`);
-            assert.equal(colour, 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)', `${name}: hidden until hovered`);
-          }
-          for (const [name, sel] of Object.entries(AREAS)) {
-            const { x, y } = await evaluate(`(() => {
-            const r = ${q(sel)}.getBoundingClientRect();
-            return { x: Math.round(r.left + Math.min(r.width / 2, 40)), y: Math.round(r.top + Math.min(r.height / 2, 40)) };
-          })()`);
-            await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-            const [, colour] = await look(sel);
-            assert.equal(colour, `${muted} rgba(0, 0, 0, 0)`, `${name}: the muted thumb while hovered`);
-          }
+          // Each area thin and hidden with the pointer away, then the muted thumb while hovered.
+          const check = async (/** @type {[string, string][]} */ areas) => {
+            await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+            for (const [name, sel] of areas) {
+              const [width, colour] = await look(sel);
+              assert.equal(width, 'thin', `${name}: thin`);
+              assert.equal(colour, 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)', `${name}: hidden until hovered`);
+            }
+            for (const [name, sel] of areas) {
+              const { x, y } = await evaluate(`(() => {
+              const r = ${q(sel)}.getBoundingClientRect();
+              return { x: Math.round(r.left + Math.min(r.width / 2, 40)), y: Math.round(r.top + Math.min(r.height / 2, 40)) };
+            })()`);
+              await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+              const [, colour] = await look(sel);
+              assert.equal(colour, `${muted} rgba(0, 0, 0, 0)`, `${name}: the muted thumb while hovered`);
+            }
+          };
+          // The plan column shows while no batch is picked; a batch click opens its panel in its place.
+          await check(Object.entries(AREAS).filter(([name]) => name !== 'panel'));
+          await evaluate(`${q('[data-testid="wg-river"] [data-batch-id="q1-b1"] button')}.click()`);
+          await until(`!!${q(AREAS.panel)}`, 5000);
+          await check([['panel', AREAS.panel]]);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
