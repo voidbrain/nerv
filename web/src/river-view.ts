@@ -89,7 +89,7 @@ function storedFlag(key: string): boolean {
             }
           </select></label
         >
-        <form class="rv-find" role="search" (submit)="find($event)">
+        <form class="rv-find" role="search" [attr.aria-label]="t().rvSearch" (submit)="find($event)">
           <label class="rv-field"
             >{{ t().rvSearch }}
             <input data-testid="rv-search" type="search" name="q" [placeholder]="t().rvSearchHint" autocomplete="off"

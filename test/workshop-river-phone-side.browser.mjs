@@ -86,7 +86,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.ok(riverTop < 844, `the river starts on the first screen: ${riverTop}`);
         await until(`document.documentElement.scrollWidth <= 391`, 10000);
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] });
+        assert.deepEqual(await evaluate(axeRun('nerv-live-index-card', { 'bx-river': 'textContrast(nerv-river)' })), {
+          violations: [],
+          undecided: [],
+        });
         // The fold button opens them for this visit.
         await evaluate(`${toggle}.click()`);
         await until(`${toggle}.getAttribute('aria-expanded') === 'true'`, 5000);
