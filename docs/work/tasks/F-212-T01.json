@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-212-T01",
+  "parent": "F-212",
+  "title": "The Workshop and River toolbars on bx-toolbar, one row",
+  "goal": "The Workshop and River toolbars on bx-toolbar, one row",
+  "status": "planned",
+  "acceptance": [
+    "Groups stay apart (separator, gap) on one row and wrap a whole group only when out of room, through 🧱 Bricks:F-051's bx-toolbar; the River's control row is one toolbar with labels beside their controls on one baseline; browser test failing first at 1440 px (one row) and 390 px (whole groups wrap); axe; Italian and English"
+  ],
+  "dependsOn": [
+    "bricks:F-051-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

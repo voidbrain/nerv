@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-337-T01",
+  "parent": "B-337",
+  "title": "Sort the macro-area groups by their subtotal as well as the areas inside",
+  "goal": "Sort the macro-area groups by their subtotal as well as the areas inside",
+  "status": "planned",
+  "acceptance": [
+    "Test committed failing first: a value sort orders the macro-area groups by their subtotal value, areas inside each group by theirs, both following the direction; macro-area rows with no date (–) go last"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
