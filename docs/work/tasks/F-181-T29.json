@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "The River opens with dependency lines off",
   "goal": "Owner 2026-12-13: \"dep lines are very a problem. probably worth skipping them for building the river for now\", then \"keep just the subsequent lines, skip dependencies for now\". Reading (cheap to undo): the River opens with its dependency lines (a batch or pool step waiting on another) off and keeps the order lines (one batch to the next in its queue); the toolbar's dependency-lines switch works on the River so they can be turned on, and a choice made with it is kept on the device; the Graph keeps its own default. Line work (nerv:B-343-T02, bricks:B-052) waits until the River is built.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/workshop-river-default-lines.browser.mjs: on a fresh device the River draws its queue-order lines and no dependency line, the dependency switch is enabled and off; switched on, dependency lines are drawn and stay on after a reload; the Graph's own line default is unchanged; Italian and English",
     "test/workshop-river-lines.browser.mjs still runs with the dependency lines switched on"
@@ -31,7 +31,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1556,
+      "note": "Queue A batch 48"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
