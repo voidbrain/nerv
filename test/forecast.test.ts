@@ -542,4 +542,11 @@ test('B-337-T01: a value sort orders the macro-areas by their subtotal and the a
   const fixed = ['ui-bricks alpha:core beta:core', 'ops-security alpha:docs', 'agents-models gamma:x gamma:y'];
   assert.deepEqual(order('area', false), fixed, 'a text column keeps the fixed order');
   assert.deepEqual(order(null, false), fixed, 'no sort keeps the fixed order');
+  // B-340-T01: the Order column: ascending is the fixed order, descending reverses it, areas inside each macro-area too.
+  assert.deepEqual(order('order', false), fixed, 'the Order column ascending');
+  assert.deepEqual(
+    order('order', true),
+    ['agents-models gamma:y gamma:x', 'ops-security alpha:docs', 'ui-bricks beta:core alpha:core'],
+    'the Order column descending',
+  );
 });

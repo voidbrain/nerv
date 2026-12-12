@@ -4,9 +4,10 @@
   "parent": "B-340",
   "title": "An Order column and a Priority column on NERV's tables, and the way back to the Order",
   "goal": "An Order column and a Priority column on NERV's tables, and the way back to the Order",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "With 🧱 Bricks:B-047 every NERV table that has a default order shows it as a first Order column (the Workshop rank, 1, 2, 3…) and a Priority column where records have one; a header's third click returns to the Order; a browser test committed failing first on the Summary areas and records tables and the backlog table"
+    "With 🧱 Bricks:B-047 every NERV table that has a default order shows it as a first Order column (the Workshop rank, 1, 2, 3…) and a Priority column where records have one; a header's third click returns to the Order; a browser test committed failing first on the Summary areas and records tables and the backlog table",
+    "2026-12-12 (Queue A batch 44), implemented on 🧱 Bricks 0.27.0 (B-047): the Backlog's records tables (a project, All projects, Done) start with an Order column (the rank shown, 1, 2, 3…) and sort Priority, %, Hours left and Ends by value (backlogSort in src/backlog-records.ts); the Summary's areas table starts with each area's place in the fixed order, and its descending sort reverses the macro-areas and the areas inside each (sortAreaGroups, src/forecast.ts). Priority was already a Backlog column; areas have none. Browser test committed failing first in test/workshop-table-lines.browser.mjs (en, it): the Order header first and ascending, Hours left's third click back to the Order; unit tests failing first for the sort values. test/workshop-backlog.browser.mjs and test/workshop-summary-areas.browser.mjs read one column later (deliberate: the Order column comes first)"
   ],
   "dependsOn": [
     "bricks:B-047-T01"
@@ -36,6 +37,10 @@
     {
       "pr": 1542,
       "note": "recorded"
+    },
+    {
+      "pr": 1552,
+      "note": "Queue A batch 44"
     }
   ],
   "areas": [
