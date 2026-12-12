@@ -457,6 +457,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `${plan}.querySelectorAll('[data-cal-night]').length > 0 && ${plan}.querySelectorAll('[data-cal-session]').length > 0`,
             5000,
           );
+          // B-326-T01 (owner 2026-12-11: "O." in a 320 px day cell; 🧱 Bricks 0.25.0, B-039): each chip shows its time,
+          // and no word in it is cut.
+          const chips = await evaluate(
+            `[...${plan}.querySelectorAll('.bx-cal-grid.planner :is([data-cal-night], [data-cal-session])')].map((c) => [/\\d\\d:\\d\\d/.test(c.innerText), [...c.querySelectorAll(':not(.bx-sr-only)')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible').map((e) => e.textContent)])`,
+          );
+          assert.ok(chips.length > 0);
+          for (const [time, cut] of chips) {
+            assert.equal(time, true, `a chip shows its time: ${JSON.stringify(chips)}`);
+            assert.deepEqual(cut, [], 'no chip word is cut');
+          }
           await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"] [role="switch"]').click()`);
           await until(`${plan}.querySelectorAll('[data-cal-night]').length === 0`, 5000);
           assert.ok(await evaluate(`${plan}.querySelectorAll('[data-cal-session]').length > 0`), 'Me stays on');
