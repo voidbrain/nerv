@@ -41,6 +41,8 @@ const WORDS = {
     planner: 'Day cells',
     zoom: 'Zoom',
     day: 'Day',
+    zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
+    toNow: /Now$/,
     stack: 'Steps Queue 2',
     lineFrom: 'Line from',
     lineTo: 'to',
@@ -81,6 +83,8 @@ const WORDS = {
     planner: 'Celle dei giorni',
     zoom: 'Zoom',
     day: 'Giorno',
+    zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
+    toNow: /Adesso$/,
     stack: 'Passi Coda 2',
     stackAll: 'Tutti i passi',
     planned: 'Previsto',
@@ -294,6 +298,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             [words.zoom, words.day],
           );
+          // F-181-T18 (owner 2026-12-11): one time zoom list, Day to All.
+          assert.deepEqual(
+            await evaluate(
+              `[...${river}.querySelector('.bx-rv-zoom select').options].map((o) => o.textContent.trim())`,
+            ),
+            words.zooms,
+          );
+          // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
+          const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
+          await evaluate(`${area}.scrollTop = ${area}.scrollHeight`);
+          await until(`!!${river}.querySelector('.bx-rv-nowbtn')`, 5000);
+          assert.match(await evaluate(`${river}.querySelector('.bx-rv-nowbtn').textContent.trim()`), words.toNow);
+          await evaluate(`${river}.querySelector('.bx-rv-nowbtn').click()`);
+          await until(
+            `(() => { const a = ${area}.getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`,
+            5000,
+          );
+          await evaluate(`${area}.scrollTop = 0`);
 
           // B-338 (owner 2026-12-12, ten › marks and no step on every batch card): each band lists its open steps as
           // step cards (project, ID, title), never a bare row of icons; its done steps are counted on its meter line.
