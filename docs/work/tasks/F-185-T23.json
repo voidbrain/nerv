@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-185-T23",
+  "parent": "F-185",
+  "title": "Batches by affinity and by hours: steps that share files or an area go together, capped by calibrated hours",
+  "goal": "Batches by affinity and by hours: steps that share files or an area go together, capped by calibrated hours",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-12 on the flow: \"are we cutting and remerging, makes sense right?\". Seen in batches 37–40: a batch of 5–6 steps across unrelated features finished 2–4 (context ran out), estimates ran 1.5–3x (F-191-T06 1.5 h took 2 h with nine review changes; F-185-T04 2.75 h became 6.5 h), and records edits in parallel PRs conflicted. The freeze takes the Workshop order's top ready steps but groups those that share files or an area into one batch, caps a batch by calibrated agent hours (the estimate-calibration ratio), not a step count, and puts a step that needs a review gate or an owner answer first or alone; test committed failing first on the freeze"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

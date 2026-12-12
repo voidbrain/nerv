@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-185-T22",
+  "parent": "F-185",
+  "title": "Freezing a batch treats a step that waits on another repo's unreleased change as not ready",
+  "goal": "Freezing a batch treats a step that waits on another repo's unreleased change as not ready",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-12 asked whether the flow (feature, step, queue, batch, train) is right; seen the same day: Queue A batch 40 froze F-181-T24 and B-326-T01, whose Bricks dependencies (B-041-T01, B-044-T01) were merged but in no published release, so both were skipped and carried. A cross-repo dependency on a library counts as met only when a published release carries it (the repo's release tag after the step's merge, and the dependent repo can install it); until then the step is not agent-startable and the freeze skips it with that reason; test committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
