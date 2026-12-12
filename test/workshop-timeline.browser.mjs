@@ -128,11 +128,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(all, /docs/);
         // F-170-T14: every step the filters leave, without Expand all (it pages the list views, not the Timeline).
         assert.match(all, /Invented step 12/, 'the Timeline is not cut to the 10-step window');
-        // The forecast scrolls inside its own box, so the sections below stay near.
-        const box = await evaluate(
-          `(() => { const s = getComputedStyle(document.querySelector('[data-testid="tl-gantt-box"]')); return s.overflowY + ' ' + s.maxHeight; })()`,
-        );
-        assert.match(box, /^auto \d/, `the forecast box scrolls by itself: ${box}`);
+        // B-327 (owner 2026-12-11: "3 scrollbars?" and "keep the buttons at the top of the table"; this replaces the
+        // forecast's own scroll box): one vertical scroll at 1440 and 390 px, the Gantt scrolling only sideways; the
+        // Forecast title once; every control of the forecast in the Gantt's bar above the chart, none below it.
+        const layout = `(() => {
+          const tl = document.querySelector('nerv-timeline');
+          const scrollsDown = (e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1;
+          const inside = [tl, ...tl.querySelectorAll('*')].filter(scrollsDown).map((e) => e.className || e.tagName);
+          const gantt = tl.querySelector('bx-gantt');
+          const chart = gantt.querySelector('.bx-gantt-scroll, .bx-gantt-table');
+          const top = chart.getBoundingClientRect().top;
+          const run = tl.querySelector('[data-testid="ff-run"]');
+          const label = ${JSON.stringify(language === 'it' ? 'Previsione: quando arriva ogni passo' : 'Forecast: when each step lands')};
+          return {
+            inside,
+            titles: tl.innerText.split(label).length - 1,
+            runInBar: !!run && !!run.closest('.bx-gantt-head') && run.getBoundingClientRect().bottom <= top,
+            below: [...tl.querySelectorAll('button, select, input')].filter((b) => gantt.contains(b) === false && b.closest('[data-testid="tl-sec-forecast"]') && b.getBoundingClientRect().top >= top).length,
+          };
+        })()`;
+        for (const width of [1440, 390]) {
+          await page('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+          await evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+          const at = await evaluate(layout);
+          assert.deepEqual(at.inside, [], `no vertical scroll inside the Timeline at ${width} px: ${JSON.stringify(at)}`);
+          assert.equal(at.titles, 1, `the Forecast title once at ${width} px`);
+          assert.equal(at.runInBar, true, `Propose the fastest order in the Gantt's bar at ${width} px`);
+          assert.equal(at.below, 0, `no forecast control below the chart at ${width} px`);
+        }
+        await page('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
         // Each section collapses.
         for (const id of ['tl-sec-forecast', 'tl-sec-calendar', 'tl-sec-unscheduled'])
           assert.equal(await evaluate(`document.querySelector('[data-testid="${id}"]')?.open`), true, id);
