@@ -10,7 +10,8 @@
     "The automatic next batch (F-185-T14) takes the closed batch's skipped steps first, in their order, unless a step is now blocked or the owner parked it, which the batch report says in words; a step skipped twice is not carried again but flagged to the owner in the report and in Your turn (\"skipped twice: <reason>\")",
     "The river: in the past band a skipped step shows ↷ with its reason; in the new batch it carries \"from batch N\" and its earlier reason; a link from one to the other (🧱 Bricks:F-033-T14 for the band parts); Italian and English; words for screen readers; axe",
     "A join test committed failing first: a batch with a skipped step, sweep and report through the CLI, next through the running server: the step is first in the new batch and queue-batches serves its origin and reason",
-    "2026-12-11 (Queue A batch 28): built the data and the words: QueueStore.next puts the closed batch's skipped steps first, in their order, unless the work graph no longer lets an agent start them (its note: '<step> not carried: blocked or parked now'; NERV has no parked list of its own, so parked reads as not startable); a step skipped in two batches in a row stays out of the next batch and the note says '<step> skipped twice: <reason>'; GET /api/live-index/queue-batches serves each batch's carried steps (step, from batch, the earlier skip's reason). Join test committed failing first (the F-185-T14 join test's batch now holds a skipped step, a deliberate expectation change). The river's drawing (↷ and 'from batch N', waiting on 🧱 Bricks:F-033-T14) and the Your turn flag are split to 𖣂 NERV:F-185-T19"
+    "2026-12-11 (Queue A batch 28): built the data and the words: QueueStore.next puts the closed batch's skipped steps first, in their order, unless the work graph no longer lets an agent start them (its note: '<step> not carried: blocked or parked now'; NERV has no parked list of its own, so parked reads as not startable); a step skipped in two batches in a row stays out of the next batch and the note says '<step> skipped twice: <reason>'; GET /api/live-index/queue-batches serves each batch's carried steps (step, from batch, the earlier skip's reason). Join test committed failing first (the F-185-T14 join test's batch now holds a skipped step, a deliberate expectation change). The river's drawing (↷ and 'from batch N', waiting on 🧱 Bricks:F-033-T14) and the Your turn flag are split to 𖣂 NERV:F-185-T19",
+    "2026-12-12 (closing sweep #1536): kept implemented: main CI run 48812162002 on the merge commit of #1504 (5cdcde682) did not pass (native-macos cancelled, the rest skipped) and was not rerun"
   ],
   "dependsOn": [
     "F-185-T14"
@@ -46,6 +47,10 @@
     {
       "pr": 1504,
       "note": "Queue A batch 28"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep: kept"
     }
   ],
   "areas": [

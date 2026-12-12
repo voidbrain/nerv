@@ -876,3 +876,7 @@ Merge train #1531: #1529, #1524, merged together from main and tested by one CI 
 ## 2026-12-12 — merge train #1533
 
 Merge train #1533: #1527, #1532, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-12 — closing sweep #1536
+
+[#1536](https://github.com/voidbrain/nerv/pull/1536), records only, on main `1d51aa0`: 48 implemented steps whose PRs merged since 2026-12-11 close with their PRs and the green main CI run of their last PR's merge commit on each step; 17 records archived (B-297, B-304, B-309, B-315, B-317, B-318, B-320, B-322 to B-325, B-330 to B-334, F-210). Kept implemented, the reason on each step: B-293-T01, F-164-T78, F-178-T06, F-181-T13 (a look, device or owner check not done); B-219-T02, B-319-T01, F-185-T02, F-185-T13, F-185-T14, F-185-T16, F-191-T05 (their merge commits' main runs 48812162002 and 48825724034 did not pass and were not rerun). Recorded: B-336 (browser suites interfere when run together, found by #1535).

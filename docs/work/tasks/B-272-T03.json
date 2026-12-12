@@ -4,7 +4,7 @@
   "parent": "B-272",
   "title": "Move native-macos to native.yml: after merge to main, nightly and on request, not on PRs",
   "goal": "Move native-macos to native.yml: after merge to main, nightly and on request, not on PRs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "native-macos runs from .github/workflows/native.yml on push to main, a nightly schedule and workflow_dispatch, with every step (macOS-only Node tests, swift build, pairing and pinned TLS tests, app package and artifact); ci.yml has no native-macos job and full-suite no longer needs it; test/ci-pins.test.mjs fails if the job runs on a pull request; docs/verification.md says a red native run on main is a bug",
     "2026-12-11, implemented: native.yml added and the job removed from ci.yml (full-suite no longer needs it; the unused plan output native is gone). Test: test/ci-pins.test.mjs \"native-macos does not run on pull requests\", committed first and failing before the move. Changed expectations (requirement changed by the owner decision): ci-pins reads runs-on from native.yml and pins its actions; verification-policy full-suite needs plan, validate, browser-extended and windows, and only windows skips on a docs-only PR; macos-node-tests expects the macOS Node tests on every native run, no step conditional",
@@ -29,16 +29,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Implemented 2026-12-11; left: check the first native.yml run on main.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Implemented 2026-12-11; left: check the first native.yml run on main. Closed 2026-12-12 (closing sweep #1536): PRs #1513 merged; #1513 landed as 983a877f6, main CI run 48851118776 green on the first attempt; acceptance automated. First native.yml run on main after the merge: 2026-12-11 18:47 UTC, success.",
     "reviewed": "2026-12-11",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1513,
       "note": "native.yml after merge and nightly"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

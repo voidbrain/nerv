@@ -10,7 +10,8 @@
     "Owner 2026-12-08 in chat, choice A (\"a\"): queues and parked live in the Coordinator's docs/solution-positions.json beside now and areas, written by the same batched reorder PR behind the Orange card; the old docs/solution-order.json retires and NERV stops writing it (coordinator:F-040-T03 moves them; coordinator:F-040-T02 superseded)",
     "Owner 2026-12-09 in chat: \"can pause/stop/remove from a queue?\": Park (remove from the queue) and Move to queue N are also on each step in the batch river's panel; Pause, Stop and Resume of a queue or its agent are F-164-T93's",
     "2026-12-11 (Queue A batch 13): not started; the card menu and the river panel it changes (web/src/work-graph.ts, web/src/river-view.ts) were in the open NERV#1473 and #1474, and the batch ran out of agent context. Findings for whoever builds it: the Coordinator's reorder job already reads and writes queues and parked (coordinator src/positions.mjs, F-040-T03: show-positions returns them; propose-positions keeps the file's when a proposal leaves them out, and refuses a ref in two queues or both queued and parked); NERV's side drops them today: positionsOf in src/workshop-positions.ts refuses any key but now and areas, and readShowAnswers reads only now and areas, so the Positions type, the draft and the commit body gain optional queues and parked; src/queues.ts already takes a parked set for the batch picker",
-    "2026-12-11, implemented (Queue B, batch 9): Positions carry optional queues and parked (src/workshop-positions.ts), checked as the Coordinator does (a ref in one queue or parked, never both), read from show-positions, kept by a lane drag, and sent whole through the positions draft and the batched reorder PR behind the Orange card (join test: the PR branch’s docs/solution-positions.json holds them; the fake reorder job follows coordinator:F-040-T03). The card menu gains Move to queue N, Add to new queue and Park; a parked step’s menu offers only Select and Unpark. Park takes the step out of every queue, Now and its area’s places; Unpark returns it not ranked; Prioritise passes over a parked prerequisite. Split to F-185-T18: dependents showing “waits on X, parked” and Park and Move to queue N in the river’s batch panel (web/src/river-view.ts and the views were in Queue A batch 27’s files; the panel is F-181-T10’s)."
+    "2026-12-11, implemented (Queue B, batch 9): Positions carry optional queues and parked (src/workshop-positions.ts), checked as the Coordinator does (a ref in one queue or parked, never both), read from show-positions, kept by a lane drag, and sent whole through the positions draft and the batched reorder PR behind the Orange card (join test: the PR branch’s docs/solution-positions.json holds them; the fake reorder job follows coordinator:F-040-T03). The card menu gains Move to queue N, Add to new queue and Park; a parked step’s menu offers only Select and Unpark. Park takes the step out of every queue, Now and its area’s places; Unpark returns it not ranked; Prioritise passes over a parked prerequisite. Split to F-185-T18: dependents showing “waits on X, parked” and Park and Move to queue N in the river’s batch panel (web/src/river-view.ts and the views were in Queue A batch 27’s files; the panel is F-181-T10’s).",
+    "2026-12-12 (closing sweep #1536): kept implemented: main CI run 48812162002 on the merge commit of #1503 (5cdcde682) did not pass (native-macos cancelled, the rest skipped) and was not rerun"
   ],
   "dependsOn": [
     "F-164-T12",
@@ -60,6 +61,10 @@
     {
       "pr": 1503,
       "note": "batch 9"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep: kept"
     }
   ],
   "areas": [

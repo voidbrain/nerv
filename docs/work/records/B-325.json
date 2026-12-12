@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-325",
-  "kind": "bug",
-  "title": "River plan column: the group panel close button reads Back in a tooltip that looks like a button, a sideways scrollbar, and rows cut to \"0....\"",
-  "priority": "P2",
-  "opened": "2026-12-11",
-  "reviewed": "2026-12-11"
-}

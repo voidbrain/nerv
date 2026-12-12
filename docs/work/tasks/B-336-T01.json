@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-336-T01",
+  "parent": "B-336",
+  "title": "Name the shared state that makes the river, timeline and plan-column browser suites fail together, fix it, 20 combined runs",
+  "goal": "Name the shared state that makes the river, timeline and plan-column browser suites fail together, fix it, 20 combined runs",
+  "status": "planned",
+  "acceptance": [
+    "The shared state named (what the river, timeline and plan-column browser files share that leaves the page in the wrong language: a saved language, a server or browser context, a fixture), shown by a test committed failing first that runs them together",
+    "Fixed at the cause, never by a longer wait or by running the files apart; then the three files pass 20 combined runs in a row, locally and in CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/workshop-river.browser.mjs",
+    "test/plan-column-panel.browser.mjs",
+    "test/fixtures/browser.mjs",
+    "docs/work/records/B-336.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1536,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

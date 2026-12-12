@@ -4,7 +4,7 @@
   "parent": "B-297",
   "title": "Adopt the bricks release with B-023: session chips stay inside their day",
   "goal": "Session chips stay inside their day",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A browser test committed failing first: at 1440 px in the Timeline's Week view no session label draws outside its day cell (each chip's right edge inside its column, its text cut with an ellipsis, the whole label in its tooltip)",
     "package.json moves to the @voidbrain/bricks release that ships bricks:B-023-T01 and package-lock follows; every Bricks change since the pinned version checked against NERV's uses (CHANGELOG read; browser suite passes)",
@@ -28,10 +28,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1403, #1411, #1479 merged; #1479 landed as 3948c3911, main CI run 48691150368 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-09",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -46,6 +46,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

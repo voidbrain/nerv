@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Batch river: the queue details panel scrolls inside itself; the river gets its own scroll area and drag to pan",
   "goal": "Batch river: its own scroll area under the header, drag to pan, the page stays still",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-10 in chat: \"in flow river there is no queue panel scroll so whole page scrolls (i think draggable planned, check if already)\": not planned before; F-181-T08 only notes that the river can be scrolled and zoomed",
     "Owner 2026-12-10, clarifying: \"in river, queue details panel has no internal scroll so to see bottom of queue whole page scrolls\". First and most important: the details panel (aside.rv-panel, web/src/river-view.ts) stays in view beside the river, as tall as the window below the header at most, and scrolls inside itself, its head (queue name, close) fixed at its top; reaching its bottom never scrolls the page; a browser test with a long batch committed failing first. Until F-181-T10's one group panel replaces it, the same rule binds that panel",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1406, #1408, #1451, #1482 merged; #1482 landed as 3125c8b08, main CI run 48753663649 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "estimateAgentHours": 2,
     "baselineAgentHours": 2.5
   },
@@ -55,6 +55,10 @@
     {
       "pr": 1482,
       "note": "Queue A batch 17"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

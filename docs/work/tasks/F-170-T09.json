@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Timeline: provider what-if, goal markers, project scope, side column",
   "goal": "The rest of the forecast timeline after the first version (F-170-T02)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-170-T02 on 2026-12-07 so the first version could land at once (owner: \"claude should be working to deliver the calendar asap\"); the owner's words for each point are in F-170-T02's acceptance",
     "The what-if covers switching providers, a temporary plan upgrade (a higher allowance for chosen weeks) and moving work to local models at night, from the usage snapshots behind the header's usage bar; a provider with no snapshot reads 'allowance unknown'",
@@ -46,10 +46,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h",
-    "basis": "Estimated 2026-12-07: the parts of F-170-T02 left after the first version. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07: the parts of F-170-T02 left after the first version. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1279, #1445, #1439, #1477 merged; #1477 landed as 2d4b575dd, main CI run 48687713916 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-07",
-    "agentHours": 2.5,
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5
   },
@@ -72,6 +72,10 @@
     {
       "pr": 1477,
       "note": "batch 13"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

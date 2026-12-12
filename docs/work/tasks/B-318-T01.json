@@ -4,7 +4,7 @@
   "parent": "B-318",
   "title": "Find why the chat popover ignores the theme and shows blank fields, and fix it",
   "goal": "Find why the chat popover ignores the theme and shows blank fields, and fix it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A browser test committed failing first: the open popover's panel background and text follow the theme's tokens in every theme and mode (dark and light), its input has a visible label or placeholder, the empty log says how to start, in Italian and English; axe; the cause named (NERV's theme scope or a Bricks token; a Bricks fix is a 🧱 Bricks step first)",
     "Owner 2026-12-11, same screenshot: the Send button and the floating chat button are blue instead of the theme's primary (accent) colour, in every theme but Mono: the popover takes Bricks' default tokens rather than NERV's theme and accent; the test also checks both buttons use the accent token in each theme and accent",
@@ -28,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1497, #1500 merged; #1500 landed as dd8ec36e9, main CI run 48787951712 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -42,6 +42,10 @@
     {
       "pr": 1500,
       "note": "Queue B batch 8"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

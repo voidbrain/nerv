@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Summary charts: Open or All (history) toggle",
   "goal": "Summary charts: Open or All (history) toggle",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat, on the Types of jobs chart: \"an option to see history / open?\"",
     "Beside Steps/Hours and Status/Type/Area, a third toggle: Open (default: steps not yet closed) or All (closed and verified steps included, the history); it applies to every Summary chart and its table, and the chart's title says which",
@@ -32,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1388, #1389, #1444, #1481 merged; #1481 landed as a2f140608, main CI run 48701277008 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-09",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -54,6 +54,10 @@
     {
       "pr": 1481,
       "note": "Queue A batch 16"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

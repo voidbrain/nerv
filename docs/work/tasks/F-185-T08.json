@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Agents read and update their queue batch over MCP",
   "goal": "An agent without a shell reaches its batch the same way the CLI does",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-185-T01 on 2026-12-08: the CLI (`nerv queue`) is built; NERV serves no MCP server to agents yet",
     "Two tools, queue_batch (read) and queue_progress (done, skipped with why, open; PR and note), over the same QueueStore and its checks; refused input named",
@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1281, #1451, #1482, #1487, #1488, #1498, #1500 merged; #1500 landed as dd8ec36e9, main CI run 48787951712 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2,
     "ownerHours": 0
@@ -73,6 +73,10 @@
     {
       "pr": 1500,
       "note": "Queue B batch 8"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [
