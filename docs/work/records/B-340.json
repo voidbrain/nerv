@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-340",
+  "kind": "bug",
+  "title": "NERV's tables come in the Workshop order with no column for it and no way back to it",
+  "priority": "P1",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}
