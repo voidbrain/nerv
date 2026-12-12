@@ -355,6 +355,31 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             deviceScaleFactor: 1,
             mobile: false,
           });
+          // F-181-T23 (owner 2026-12-11: the river and the page each drew a vertical scrollbar, side by side): at 1440
+          // and 1024 px the river scrolls in its own area and nothing around it scrolls as well.
+          const scrolling = `(() => {
+            const out = [];
+            for (let e = ${river}.querySelector('.bx-rv-scroll'); e; e = e.parentElement) {
+              const y = getComputedStyle(e).overflowY;
+              if ((e === document.scrollingElement || /auto|scroll/.test(y)) && e.scrollHeight > e.clientHeight + 1)
+                out.push(e.classList[0] ?? e.tagName);
+            }
+            return out;
+          })()`;
+          for (const [width, height] of [
+            [1440, 900],
+            [1024, 768],
+          ]) {
+            await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+            await until(`${scrolling}.join() === 'bx-rv-scroll'`, 5000).catch(() => {});
+            assert.deepEqual(await evaluate(scrolling), ['bx-rv-scroll'], `${width} px: one vertical scroll area`);
+          }
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
           // F-181-T09: a searched step opens the batch that will hold it and says the work before it.
           const search = (q) =>
             evaluate(
