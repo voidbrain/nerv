@@ -33,6 +33,7 @@ import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
+import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 
@@ -72,7 +73,7 @@ function storedFlag(key: string): boolean {
  */
 @Component({
   selector: 'nerv-river',
-  imports: [BxRiver, BxToggle, GroupPanel, PlanColumn],
+  imports: [AssignMenu, BxRiver, BxToggle, GroupPanel, PlanColumn],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
     '(document:pointercancel)': 'pressAt(null)',
@@ -111,6 +112,7 @@ function storedFlag(key: string): boolean {
             {{ t().rpPlan }}
           </button>
         }
+        <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       </div>
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
@@ -128,6 +130,7 @@ function storedFlag(key: string): boolean {
         [(selected)]="selected"
         (stackToggle)="stackToggle($event)"
         (stepOpen)="openPoolStep($event)"
+        (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
       />
       @if (planOpen() || (wide() && !picked())) {
         <div
@@ -161,6 +164,8 @@ function storedFlag(key: string): boolean {
             [wide]="planWide()"
             (wideChange)="keepPlanWide($event)"
             (stepOpen)="stepOpen.emit($event)"
+            (assignMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
+            (assignDrop)="assign()?.drop($event)"
           />
         </div>
       } @else if (picked(); as g) {
@@ -368,6 +373,8 @@ export class RiverView {
   /** F-181-T26: the plan column widened, kept on this device. */
   protected readonly planWide = signal(storedFlag(PLAN_WIDE_KEY));
   private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
+  /** F-181-T15: Assign to… for the pool's chips and the plan column. */
+  protected readonly assign = viewChild(AssignMenu);
   protected readonly today = isoDay(this.now);
 
   constructor() {
