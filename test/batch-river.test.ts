@@ -2,7 +2,7 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { riverBlocks, riverFind, riverPlan } from '../src/batch-river.ts';
+import { riverBlocks, riverFind, riverPlan, riverPool } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -329,4 +329,82 @@ test('B-330: a store batch runs since its frozen time; skipped and done steps co
   // Once its last open step is done, the skipped one keeps no batch running.
   const finished = new Map([[1, current.get(1)!.map((s) => ({ ...s, state: s.state === 'open' ? 'done' : s.state }))]]);
   assert.equal(riverPlan(nodes, { queues: 1, current: finished, frozen })[0]!.since, null);
+});
+
+// F-181-T14 (river v2, owner 2026-12-11: the future is a flow): the work in no batch, in Workshop order, under
+// estimate labels from the forecast, owner steps among them; later groups fold to a count; milestones where the
+// forecast places an area's or a feature's last landing; parked steps leave the pool.
+test('F-181-T14: the pool holds the open steps in no batch, grouped by their forecast start, in Workshop order', () => {
+  const now = new Date(2026, 11, 12, 20, 0).getTime();
+  const at = (days: number, hour: number) => new Date(2026, 11, 12 + days, hour, 0).getTime();
+  const nodes = [
+    node('B1', { placement: 1 }),
+    node('P2', { placement: 3, area: 'river', parent: 'F-001' }),
+    node('P1', { placement: 2, area: 'river', parent: 'F-001', dependsOn: ['alpha:B1'] }),
+    node('O1', { placement: 4, lane: 'owner', ownerKind: 'decision', agentHours: null, ownerHours: 1 }),
+    node('D1', { placement: 5, dependsOn: ['alpha:P1'] }),
+    node('W1', { placement: 6 }),
+    node('L1', { placement: 7 }),
+    node('N1', { placement: 8 }),
+    node('K1', { placement: 9 }),
+    node('X1', { placement: 10, state: 'done', status: 'closed' }),
+    node('V1', { placement: 11, status: 'implemented' }),
+    node('Z1', { placement: 12, block: { kind: 'owner', id: 'alpha:O1' } as WorkGraphNode['block'] }),
+  ];
+  const plan = [{ id: 'q1-b1', steps: [{ id: 'alpha:B1' }] }];
+  const items = [
+    { id: 'alpha:B1', start: at(0, 20), end: at(0, 22) },
+    { id: 'alpha:P1', start: at(0, 22), end: at(1, 1) },
+    { id: 'alpha:P2', start: at(0, 23), end: at(1, 2) },
+    { id: 'alpha:O1', start: at(1, 19), end: at(1, 20) },
+    { id: 'alpha:D1', start: at(3, 9), end: at(3, 12) },
+    { id: 'alpha:W1', start: at(8, 9), end: at(8, 12) },
+    { id: 'alpha:L1', start: at(20, 9), end: at(20, 12) },
+  ];
+  const pool = riverPool(nodes, plan, items, now, ['alpha:K1']);
+  assert.deepEqual(
+    pool.groups.map((g) => [g.id, g.bucket, g.at, g.day, g.folded, g.steps.map((s) => s.id.split(':')[1])]),
+    [
+      ['today', 'today', at(0, 22), '2026-12-12', false, ['P1', 'P2']],
+      ['tomorrow', 'tomorrow', at(1, 19), '2026-12-13', false, ['O1']],
+      ['day-2026-12-15', 'day', at(3, 9), '2026-12-15', false, ['D1']],
+      ['next-week', 'next-week', at(8, 9), null, true, ['W1']],
+      // No forecast start: later, with the far future.
+      ['later', 'later', at(20, 9), null, true, ['L1', 'N1']],
+    ],
+  );
+  const step = (id: string) => pool.groups.flatMap((g) => g.steps).find((s) => s.id === 'alpha:' + id)!;
+  // A line to a pool step starts at the batch or the pool step it needs.
+  assert.deepEqual(step('P1').dependsOn, ['q1-b1']);
+  assert.deepEqual(step('D1').dependsOn, ['alpha:P1']);
+  assert.equal(step('O1').owner, true);
+  assert.equal(step('P1').owner, false);
+  assert.deepEqual(pool.parked, ['alpha:K1']);
+});
+
+test('F-181-T14: a milestone sits under the group where its area or feature lands last; misc areas get none', () => {
+  const now = new Date(2026, 11, 12, 20, 0).getTime();
+  const at = (days: number, hour: number) => new Date(2026, 11, 12 + days, hour, 0).getTime();
+  const nodes = [
+    node('P1', { placement: 1, area: 'river', parent: 'F-001' }),
+    node('P2', { placement: 2, area: 'river', parent: 'F-002' }),
+    node('M1', { placement: 3, parent: 'F-003' }),
+  ];
+  const items = [
+    { id: 'alpha:P1', start: at(0, 21), end: at(1, 2) },
+    { id: 'alpha:P2', start: at(3, 9), end: at(9, 12) },
+    { id: 'alpha:M1', start: at(0, 21), end: at(5, 12) },
+  ];
+  const pool = riverPool(nodes, [], items, now, []);
+  assert.deepEqual(
+    pool.milestones.map((m) => [m.id, m.kind, m.ref, m.at, m.group]),
+    [
+      // Tomorrow has no group: the next group down holds it.
+      ['feature alpha:F-001', 'feature', 'alpha:F-001', at(1, 2), 'day-2026-12-15'],
+      // After the pool's last group: that group closes it.
+      ['feature alpha:F-003', 'feature', 'alpha:F-003', at(5, 12), 'day-2026-12-15'],
+      ['area alpha:river', 'area', 'alpha:river', at(9, 12), 'day-2026-12-15'],
+      ['feature alpha:F-002', 'feature', 'alpha:F-002', at(9, 12), 'day-2026-12-15'],
+    ],
+  );
 });

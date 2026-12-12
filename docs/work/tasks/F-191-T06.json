@@ -19,7 +19,8 @@
     "Review change 6 only(args,['repo','pr','head']); pr a safe integer > 0 (string refused); head /^[0-9a-f]{40}$/; repo in codingRepos; execFile argv, explicit repos/voidbrain/<id> paths (GH_REPO/GH_HOST cannot redirect); test each bad input throws before gh spawns.",
     "Review change 7 runtime compares head with the live headRefOid at proposal; mismatch: no card.",
     "Review change 8 card text (dashboard and Telegram): repo#pr, short head, effect in words; a PR title only from gh, as a bound argument.",
-    "Review change 9 register both {effect:'write-external', card:true}; at Sync Ratio 100 a card is still created. To confirm during the build against the real API: GitHub's 422 for expected_head_sha; the pull_requests fields gh returns."
+    "Review change 9 register both {effect:'write-external', card:true}; at Sync Ratio 100 a card is still created. To confirm during the build against the real API: GitHub's 422 for expected_head_sha; the pull_requests fields gh returns.",
+    "2026-12-12 (Queue A batch 38), skipped, not started: the design review is recorded (GO WITH CHANGES), so the build is ready, but its nine required changes span the runtime's gate (src/runtime-approvals.ts), a fresh PrStateReader read, both executors with a fake gh, the PR-state table, input checks and the card text on the dashboard and Telegram, each with its test first: more than this batch's remaining context, after two UI steps. It should start first in a fresh batch; the 1.5 h estimate looks low for nine tested changes (an estimate question, not re-estimated here)."
   ],
   "dependsOn": [
     "F-191-T05"
@@ -61,6 +62,10 @@
     {
       "pr": 1534,
       "note": "recorded"
+    },
+    {
+      "pr": 1539,
+      "note": "Queue A batch 38"
     }
   ]
 }

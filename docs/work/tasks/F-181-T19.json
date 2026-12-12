@@ -4,11 +4,12 @@
   "parent": "F-181",
   "title": "Workshop on a phone: the side sections fold while the river is open",
   "goal": "Workshop on a phone: the side sections fold while the river is open",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by F-181-T12 in the 390 px screenshot (docs/design/river-v2.md): the Workshop's side sections (Now, Done, Areas, Arrange, Agent runway) come before the river, about one screen of scrolling; on a phone they fold while the river is open, and the fold button opens them",
     "No horizontal scroll at 390 px; Italian and English; axe; a browser test committed failing first",
-    "2026-12-11: kept unchanged by the second design pass F-181-T20"
+    "2026-12-11: kept unchanged by the second design pass F-181-T20",
+    "2026-12-12 (Queue A batch 38), implemented: web/src/live-index-card.ts folds the side column by itself while the river shows on a phone (640 px or less, the Workshop's phone breakpoint, followed live), as the Timeline does (F-170-T09); the toggle opens it for that visit, the saved choice untouched. test/workshop-river-phone-side.browser.mjs (committed failing first) at 390 px, Italian and English: folded on the river, the river on the first screen, no horizontal scroll, axe on the whole card, the toggle opens it. Its axe pass found two unnamed search landmarks (the Workshop search and the river's Find form): the river's form is now named \"Find a step\" / \"Trova un passo\". Not checked here: the owner's look on a real phone."
   ],
   "dependsOn": [
     "F-181-T20"
@@ -42,6 +43,10 @@
     {
       "pr": 1486,
       "note": "river v2 second pass"
+    },
+    {
+      "pr": 1539,
+      "note": "Queue A batch 38"
     }
   ]
 }
