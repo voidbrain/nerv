@@ -11,7 +11,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { BxRiver, BxToggle, workGraphAreaStyle, type RiverBatch } from '@voidbrain/bricks/components';
+import {
+  BxRiver,
+  BxToggle,
+  BxToolbar,
+  BxToolbarGroup,
+  workGraphAreaStyle,
+  type RiverBatch,
+} from '@voidbrain/bricks/components';
 import {
   riverBlocks,
   riverFind,
@@ -33,6 +40,7 @@ import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
+import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 
@@ -72,7 +80,7 @@ function storedFlag(key: string): boolean {
  */
 @Component({
   selector: 'nerv-river',
-  imports: [BxRiver, BxToggle, GroupPanel, PlanColumn],
+  imports: [AssignMenu, BxRiver, BxToggle, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
     '(document:pointercancel)': 'pressAt(null)',
@@ -88,29 +96,38 @@ function storedFlag(key: string): boolean {
         }
       </p>
       <div class="rv-tools">
-        <label class="rv-field"
-          >{{ t().tlQueues }}
-          <select data-testid="rv-queues" [value]="'' + settings().queues" (change)="setQueues($event)">
-            @for (q of [1, 2, 3, 4]; track q) {
-              <option [value]="'' + q" [selected]="q === settings().queues">{{ q }}</option>
+        <bx-toolbar data-testid="rv-tools" [label]="t().rvTools">
+          <bx-toolbar-group>
+            <label class="rv-field"
+              >{{ t().tlQueues }}
+              <select data-testid="rv-queues" [value]="'' + settings().queues" (change)="setQueues($event)">
+                @for (q of [1, 2, 3, 4]; track q) {
+                  <option [value]="'' + q" [selected]="q === settings().queues">{{ q }}</option>
+                }
+              </select></label
+            >
+          </bx-toolbar-group>
+          <bx-toolbar-group>
+            <form class="rv-find" role="search" [attr.aria-label]="t().rvSearch" (submit)="find($event)">
+              <label class="rv-field"
+                >{{ t().rvSearch }}
+                <input data-testid="rv-search" type="search" name="q" [placeholder]="t().rvSearchHint" autocomplete="off"
+              /></label>
+              <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
+            </form>
+          </bx-toolbar-group>
+          <bx-toolbar-group>
+            <bx-toggle data-testid="rv-stack-all" [checked]="shownAll()" (checkedChange)="showAll($event)">{{
+              t().rvStackAll
+            }}</bx-toggle>
+            @if (!wide()) {
+              <button type="button" class="rv-btn rv-plan-open" data-testid="rv-plan-open" (click)="planOpen.set(true)">
+                {{ t().rpPlan }}
+              </button>
             }
-          </select></label
-        >
-        <form class="rv-find" role="search" [attr.aria-label]="t().rvSearch" (submit)="find($event)">
-          <label class="rv-field"
-            >{{ t().rvSearch }}
-            <input data-testid="rv-search" type="search" name="q" [placeholder]="t().rvSearchHint" autocomplete="off"
-          /></label>
-          <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
-        </form>
-        <bx-toggle data-testid="rv-stack-all" [checked]="shownAll()" (checkedChange)="showAll($event)">{{
-          t().rvStackAll
-        }}</bx-toggle>
-        @if (!wide()) {
-          <button type="button" class="rv-btn rv-plan-open" data-testid="rv-plan-open" (click)="planOpen.set(true)">
-            {{ t().rpPlan }}
-          </button>
-        }
+          </bx-toolbar-group>
+        </bx-toolbar>
+        <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       </div>
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
@@ -128,6 +145,7 @@ function storedFlag(key: string): boolean {
         [(selected)]="selected"
         (stackToggle)="stackToggle($event)"
         (stepOpen)="openPoolStep($event)"
+        (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
       />
       @if (planOpen() || (wide() && !picked())) {
         <div
@@ -161,6 +179,8 @@ function storedFlag(key: string): boolean {
             [wide]="planWide()"
             (wideChange)="keepPlanWide($event)"
             (stepOpen)="stepOpen.emit($event)"
+            (assignMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
+            (assignDrop)="assign()?.drop($event)"
           />
         </div>
       } @else if (picked(); as g) {
@@ -279,16 +299,21 @@ function storedFlag(key: string): boolean {
     .rv-found:empty {
       display: none;
     }
-    .rv-tools,
-    .rv-find {
+    /* The River's controls are one Bricks toolbar, each label beside its control on one line; the assign
+       menu's note follows it (outside it, so its menu keeps its own keys). */
+    .rv-tools {
       display: flex;
       flex-wrap: wrap;
-      align-items: end;
-      gap: 0.5rem 1rem;
+      align-items: center;
+      gap: var(--bx-space-2) var(--bx-space-4);
+    }
+    .rv-find,
+    .rv-field {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--bx-space-2);
     }
     .rv-field {
-      display: grid;
-      gap: 0.125rem;
       color: var(--muted);
     }
     .rv-field select,
@@ -368,6 +393,8 @@ export class RiverView {
   /** F-181-T26: the plan column widened, kept on this device. */
   protected readonly planWide = signal(storedFlag(PLAN_WIDE_KEY));
   private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
+  /** F-181-T15: Assign to… for the pool's chips and the plan column. */
+  protected readonly assign = viewChild(AssignMenu);
   protected readonly today = isoDay(this.now);
 
   constructor() {
@@ -637,17 +664,11 @@ export class RiverView {
   private readonly poolPlan = computed(() =>
     riverPool(this.nodes(), this.plan(), this.forecast().items, this.now, this.positions().parked ?? []),
   );
-  private readonly poolIds = computed(
-    () =>
-      new Map(
-        [...this.poolPlan().groups.flatMap((g) => g.steps.map((s) => s.id)), ...this.poolPlan().parked].map((id) => [
-          refName(this.repos(), id),
-          id,
-        ]),
-      ),
-  );
+  /** The shown ID of every step (Alpha:F-001-T03, refName) back to its own: pool chips, Parked rows, band cards. */
+  private readonly stepIds = computed(() => new Map(this.nodes().map((n) => [refName(this.repos(), n.id), n.id])));
+  /** F-181-T24: bx-river's stepOpen, from a pool chip, a Parked row or a stacked band's step card (🧱 Bricks:B-041). */
   protected openPoolStep(id: string): void {
-    this.stepOpen.emit(this.poolIds().get(id) ?? id);
+    this.stepOpen.emit(this.stepIds().get(id) ?? id);
   }
   protected readonly pool = computed(() => {
     const t = this.t();

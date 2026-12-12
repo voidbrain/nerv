@@ -4,7 +4,7 @@
   "parent": "B-342",
   "title": "Read the ledger from the install, and say when it is missing",
   "goal": "Read the ledger from the install, and say when it is missing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Test committed failing first: run from any folder, the command reads the install's ledger (NERV_GAUNTLET_LEDGER still overrides); a missing ledger is said in one line naming the path, never read as no candidates"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1543,
       "note": "recorded"
+    },
+    {
+      "pr": 1548,
+      "note": "batch 41"
     }
   ],
   "areas": [

@@ -106,6 +106,8 @@ import {
   BxIcon,
   BxIconButton,
   BxMenu,
+  BxToolbar,
+  BxToolbarGroup,
   BxWorkGraph,
   type MenuItem,
   type MenuPoint,
@@ -252,6 +254,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
     BxIcon,
     BxIconButton,
     BxMenu,
+    BxToolbar,
+    BxToolbarGroup,
     BxWorkGraph,
     NgTemplateOutlet,
     TimelineView,
@@ -266,8 +270,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
       } @else {
-      <div class="wg-bar bx-stack bx-gap-2" data-testid="wg-bar">
-        <div class="wg-pages bx-cluster bx-gap-1" data-testid="wg-pages" role="group" [attr.aria-label]="t().wgLayout">
+      <bx-toolbar class="wg-bar" data-testid="wg-bar" [label]="t().wgToolbar">
+        <bx-toolbar-group data-testid="wg-pages" [label]="t().wgLayout">
           @for (v of viewPicks; track v.id) {
             <bx-icon-button
               #pick
@@ -280,9 +284,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
               (pressed)="pickView(v.id); pick.on.set(viewOn(v.id))"
             />
           }
-        </div>
-        <div class="wg-tools bx-cluster bx-gap-3" data-testid="wg-tools">
-        <span class="wg-group" role="group" [attr.aria-label]="t().wgViews">
+        </bx-toolbar-group>
+        <bx-toolbar-group [label]="t().wgViews">
           <bx-icon-button size="sm" data-testid="wg-collapse-all" icon="collapse-all" [label]="t().wgCollapseAll" (pressed)="collapseAll()" />
           <bx-icon-button size="sm" data-testid="wg-expand-all" icon="expand-all" [label]="t().wgExpandAll" (pressed)="setViews({ expanded: true })" />
           <bx-icon-button
@@ -303,8 +306,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
             [on]="hideVerify()"
             (pressed)="toggleHideVerify()"
           />
-        </span>
-        <span class="wg-group" role="group" [attr.aria-label]="t().wgCategories">
+        </bx-toolbar-group>
+        <bx-toolbar-group [label]="t().wgCategories">
           <bx-icon-button
             kind="switch"
             size="sm"
@@ -325,8 +328,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
               (pressed)="toggleCategory(c)"
             />
           }
-        </span>
-        <span class="wg-group" role="group" [attr.aria-label]="t().wgHighlight">
+        </bx-toolbar-group>
+        <bx-toolbar-group [label]="t().wgHighlight">
           @for (k of highlightModes; track k) {
             <bx-icon-button
               #hl
@@ -339,8 +342,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
               (pressed)="setHighlight(k); hl.on.set(true)"
             />
           }
-        </span>
-        <span class="wg-group" role="group" [attr.aria-label]="t().wgLines">
+        </bx-toolbar-group>
+        <bx-toolbar-group [label]="t().wgLines">
           <bx-icon-button
             kind="switch"
             size="sm"
@@ -361,7 +364,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
             [disabled]="!linesUsed() || layoutChoice().kind === 'list'"
             (pressed)="toggleLines('flow')"
           />
-        </span>
+        </bx-toolbar-group>
+        <bx-toolbar-group class="wg-tools" data-testid="wg-tools" [label]="t().wgToolbarState">
         @if (picking() || pickAdded().length) {
           <span class="wg-pos-bar" data-testid="wg-pick-bar">
             @if (picking()) {
@@ -447,14 +451,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
             {{ t().wgZoomFit }}
           </button>
         }
-        </div>
-      </div>
+        </bx-toolbar-group>
+      </bx-toolbar>
       }
 
       <div
         #view
         class="wg-view"
         data-testid="wg-view"
+        data-bx-host
         [class.fill]="fill()"
         [style.max-height.px]="fill() && narrow() ? viewMax() : null"
       >
@@ -1541,8 +1546,8 @@ function readLines(): { dependency: boolean; flow: boolean } {
         min-height: 0;
       }
     }
-    /* Two rows of Bricks icon buttons on the workspace tokens: the page switches first, on a row of their own; then the
-       filters and actions, the counters and the zoom at the end. A group moves to the next row whole, never split. */
+    /* One Bricks toolbar of icon buttons on the workspace tokens: the page switches, the filters and actions,
+       then the counters and the zoom, each a group apart on one row; a group moves to the next row whole, never split. */
     .wg-bar {
       font-size: 12px;
       --bx-text: var(--text);
@@ -1589,9 +1594,6 @@ function readLines(): { dependency: boolean; flow: boolean } {
       flex-wrap: wrap;
       align-items: center;
       gap: 4px;
-    }
-    .wg-tools .wg-group {
-      flex-wrap: nowrap;
     }
     .wg-bar-label,
     .wg-empty {
@@ -1644,6 +1646,10 @@ function readLines(): { dependency: boolean; flow: boolean } {
     .wg-stage {
       position: relative;
       transform-origin: 0 0;
+    }
+    .wg-view {
+      /* Bricks' scrollbars (data-bx-host): thin, shown on hover, in the workspace's muted colour */
+      --bx-scrollbar-thumb: var(--muted);
     }
     .wg-view.fill {
       overflow: auto;

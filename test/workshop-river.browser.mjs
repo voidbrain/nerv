@@ -155,6 +155,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       });
       const token = 'k'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      // B-345-T01: the page starts in English and takes NERV's saved language from the live feed's first doctor answer.
+      // A late answer (1 run in 6 locally) let the River open before it; the first answer is held back here so the race
+      // is lost every run.
+      const [serve] = server.listeners('request');
+      let lateDoctor = true;
+      server.removeAllListeners('request');
+      server.on('request', (req, res) => {
+        if (!lateDoctor || !req.url?.startsWith('/api/doctor')) return serve.call(server, req, res);
+        lateDoctor = false;
+        setTimeout(() => serve.call(server, req, res), 1500);
+      });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const button = (tid) => `document.querySelector('[data-testid="${tid}"] button')`;
@@ -171,8 +182,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
+          // B-345-T01: bx-river reads its width through a ResizeObserver, at the browser's next frame, which a loaded
+          // machine delivers late. holdResize(ms) keeps those notifications back until releaseResize() or the time is up,
+          // so a test step can lose that race every run.
+          await page('Page.addScriptToEvaluateOnNewDocument', {
+            source: `window.ResizeObserver = class extends ResizeObserver {
+              constructor(f) { super((...a) => (window.heldResize ? window.heldResize.push(() => f(...a)) : f(...a))); }
+            };
+            window.releaseResize = () => {
+              const held = window.heldResize ?? [];
+              window.heldResize = null;
+              for (const f of held) f();
+              return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+            };
+            window.holdResize = (ms) => { window.heldResize = []; setTimeout(window.releaseResize, ms); };`,
+          });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${button('wg-view-river')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
+          // B-345-T01: the page follows NERV's saved language once the live feed's doctor answer arrives.
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           await evaluate(`${button('wg-view-river')}.click()`);
           await until(`!!${river}?.querySelector('bx-river bx-batch-band')`, 10000);
           // F-181-T06: the bands speak the page's language (bx-river passes the band words, 🧱 Bricks F-033-T04).
@@ -287,6 +315,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal((await evaluate(cards('q2-b1'))).length, 0, 'every queue folded');
           await evaluate(`${all}.click()`);
           await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
+
+          // F-181-T24: a stacked band's step card opens that step's task panel (🧱 Bricks:B-041 passes its click on).
+          const stacked = `[...${river}.querySelectorAll('[data-batch-id="q2-b1"] .bx-bb-stack > bx-step-card')].at(-1)`;
+          const stackedId = await evaluate(`${stacked}.querySelector('button').innerText.match(/F-\\d+-T\\d+/)[0]`);
+          await evaluate(`${stacked}.querySelector('button').click()`);
+          await until(
+            `document.querySelector('[data-testid="wg-detail-head"]')?.innerText.includes(${JSON.stringify(stackedId)})`,
+            10000,
+          );
 
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
@@ -407,12 +444,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`document.getElementById('rv-wide').remove()`);
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          // B-345-T01: at 1024 px the river beside the panel is narrower than a phone, so bx-river draws one queue in
+          // tabs. A late frame redrew it in columns only after the panel below closed, and the band that took the focus
+          // back was replaced: the resize is held back here (released when the panel closes) so that happens every run.
+          await evaluate('window.holdResize(3000)');
           await page('Emulation.setDeviceMetricsOverride', {
             width: 1440,
             height: 1000,
             deviceScaleFactor: 1,
             mobile: false,
           });
+          // B-345-T01: wider again, the river is drawn in columns before the next step.
+          await until(`!${river}.querySelector('bx-tabs')`, 5000);
           // F-181-T09: a searched step opens the batch that will hold it and says the work before it.
           const search = (q) =>
             evaluate(
@@ -440,6 +483,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `document.querySelector('[data-testid="rv-panel"] button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
           );
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          await evaluate('window.releaseResize()');
           assert.equal(await evaluate(`document.activeElement === ${band('q1-b2')}`), true, 'focus back on the batch');
           await evaluate(`${band('q1-b2')}.click()`);
           await until(`/Q1·2/.test(${panelText})`, 5000);

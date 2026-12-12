@@ -518,6 +518,40 @@ export function macroAreaForecast(
   });
 }
 
+/** F-198-T05: the value each sortable number or day column of the Summary areas table sorts by (no end: null). */
+export const AREA_SORT_VALUES: Record<
+  string,
+  (a: Pick<AreaForecast, 'done' | 'implemented' | 'percent' | 'hoursLeft' | 'end'>) => number | null
+> = {
+  done: (a) => a.done + a.implemented,
+  percent: (a) => a.percent,
+  hours: (a) => a.hoursLeft,
+  end: (a) => a.end,
+};
+
+/**
+ * F-198-T05, B-337-T01: a value column orders the macro-areas by their subtotal and the areas inside each by theirs,
+ * both in the given direction; no end (–) goes last either way. A text column or no sort keeps the fixed order.
+ */
+export function sortAreaGroups(
+  groups: readonly MacroAreaForecast[],
+  column: string | null,
+  descending: boolean,
+): MacroAreaForecast[] {
+  // B-340-T01: the Order column: descending reverses the fixed order, the areas inside each macro-area too.
+  if (column === 'order')
+    return descending ? [...groups].reverse().map((g) => ({ ...g, areas: [...g.areas].reverse() })) : [...groups];
+  const value = column === null ? undefined : AREA_SORT_VALUES[column];
+  if (!value) return [...groups];
+  const compare = (a: Parameters<typeof value>[0], b: Parameters<typeof value>[0]) => {
+    const x = value(a),
+      y = value(b);
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    return descending ? y - x : x - y;
+  };
+  return groups.map((g) => ({ ...g, areas: [...g.areas].sort(compare) })).sort((a, b) => compare(a.total, b.total));
+}
+
 /** F-170-T17: an owner's step's session: its day, and whether the owner kept it (otherwise the forecast proposes it). */
 export interface OwnerSession {
   day: string;
