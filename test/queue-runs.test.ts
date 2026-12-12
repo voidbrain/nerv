@@ -14,6 +14,15 @@ describe('F-185-T10 queue runs', () => {
     assert.ok(runnerModels('claude').includes('claude-opus-5-5'));
   });
 
+  it('offers Antigravity its three Gemini tiers by the ids agy models prints (owner 2026-12-13, F-185-T24)', () => {
+    assert.deepEqual(runnerModels('antigravity'), [
+      'default',
+      'gemini-4-hydrogen-medium',
+      'gemini-4-neon-medium',
+      'gemini-4-carbon-medium',
+    ]);
+  });
+
   it('picks the model the runner used last, else its default; refuses a model the runner does not offer, with the list', () => {
     const runs = [
       { runner: 'claude' as const, model: 'claude-sonnet-5-5', start: 'now' as const },

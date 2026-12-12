@@ -163,11 +163,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${agents}.length === 2`, 5000);
         assert.match(await evaluate(`${agents}[1].textContent.trim()`), w.agent);
 
-        // Antigravity tomorrow at 01:00: its model offers only the default; a dashed head says when it starts.
+        // Antigravity tomorrow at 01:00: a dashed head says when it starts.
         await evaluate(`${open}.click()`);
         await until(`!!${dialog}.querySelector('dialog[open]')`, 5000);
         await evaluate(pick('qf-runner', 'antigravity'));
-        assert.deepEqual(await evaluate(options('qf-model')), [w.dflt]);
+        // Owner 2026-12-13 (F-185-T24): Antigravity offers its three Gemini tiers after its default.
+        assert.deepEqual(await evaluate(options('qf-model')), [
+          w.dflt,
+          'gemini-4-hydrogen-medium',
+          'gemini-4-neon-medium',
+          'gemini-4-carbon-medium',
+        ]);
         await evaluate(pick('qf-when', 'at'));
         await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-day"] input')}`, 5000);
         await evaluate(type('qf-day', dayFrom(1)));
