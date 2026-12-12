@@ -43,7 +43,8 @@ const WORDS = {
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
     widen: 'Widen the plan',
     stackAll: 'All steps',
-    planned: 'Planned: 2 queues (set here, not read from running agents)',
+    planned: 'Planned',
+    plannedInfo: 'Planned: 2 queues (set here, not read from running agents)',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
     plannedBand: /0\/10 done/,
     runningBand: 'Running',
@@ -78,7 +79,8 @@ const WORDS = {
     day: 'Giorno',
     stack: 'Passi Coda 2',
     stackAll: 'Tutti i passi',
-    planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
+    planned: 'Previsto',
+    plannedInfo: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
     plannedBand: /0\/10 fatti/,
     runningBand: 'In corso',
@@ -217,10 +219,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(heads.length, 2);
           assert.equal(heads[1][0].replace(/\u00a0/g, ' '), words.queue);
           assert.equal(heads[1][1].replace(/\u00a0/g, ' '), words.stack);
-          // F-170-T22: the queue count is a plan, said in words until the running queues drive it.
+          // F-170-T22: the queue count is a plan, said in words until the running queues drive it; F-181-T17: the Run
+          // block says Planned in one word, the sentence is its info button's name and tooltip.
           assert.equal(
-            await evaluate(`document.querySelector('[data-testid="rv-planned"]').textContent.trim()`),
+            await evaluate(
+              `document.querySelector('[data-testid="rv-run"] [data-testid="rv-planned"]').textContent.trim()`,
+            ),
             words.planned,
+          );
+          assert.equal(
+            await evaluate(
+              `document.querySelector('[data-testid="rv-planned-info"] button').getAttribute('aria-label')`,
+            ),
+            words.plannedInfo,
           );
           const zone = (z) =>
             `[...${river}.querySelectorAll('[data-zone="${z}"] bx-batch-band')].map((b) => b.dataset.batchId)`;
@@ -494,7 +505,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`/Q1·2/.test(${panelText})`, 5000);
           await evaluate(`${band('q1-b1')}.click()`);
           await until(`/Q1·1/.test(${panelText})`, 5000);
-          await evaluate(`document.querySelector('[data-testid="rv-planned"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="rv-tools"]').click()`);
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
           await until(`/Q1·2/.test(${panelText})`, 5000);
@@ -531,7 +542,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${band('q1-b2')}.click()`);
           await until(`/Q1·2/.test(${panelText})`, 5000);
 
-          // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting.
+          // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting. F-181-T17: it sits in the
+          // Run block on top of the plan column, which the batch panel takes the place of: close the panel first.
+          await evaluate(`document.querySelector('[data-testid="rv-tools"]').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-run"] [data-testid="rv-queues"]')`, 5000);
           const queues = (n) =>
             evaluate(
               `(() => { const s = document.querySelector('[data-testid="rv-queues"]'); s.value = '${n}'; s.dispatchEvent(new Event('change')); })()`,
@@ -543,6 +557,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(store.forecastSettings().get().queues, 3, 'saved as the Timeline setting');
           await queues(2);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
           // B-338: the bands list their steps, so the panel opened above scrolled the view: axe reads it from its top.

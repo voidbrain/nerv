@@ -15,8 +15,28 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { add: '+ Queue', heading: 'Add a queue', plan: /It is a plan/, starts: /starts/, dflt: 'default' },
-  it: { add: '+ Coda', heading: 'Aggiungi una coda', plan: /È un piano/, starts: /parte/, dflt: 'predefinito' },
+  en: {
+    add: '+ Queue',
+    heading: 'Add a queue',
+    plan: /It is a plan/,
+    starts: /starts/,
+    dflt: 'default',
+    planned: 'Planned',
+    two: 'Run 2 agents',
+    later: /^Start 1 agent at /,
+    agent: /^Queue 2 · claude · claude-opus-5-5/,
+  },
+  it: {
+    add: '+ Coda',
+    heading: 'Aggiungi una coda',
+    plan: /È un piano/,
+    starts: /parte/,
+    dflt: 'predefinito',
+    planned: 'Previsto',
+    two: 'Esegui 2 agenti',
+    later: /^Avvia 1 agente alle /,
+    agent: /^Coda 2 · claude · claude-opus-5-5/,
+  },
 };
 
 const step = (stepId, over) => ({
@@ -119,6 +139,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(s.runs, [{ runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 } }]);
         assert.equal(s.queues, 2, 'one queue more than the default one');
         await until(`${q('[data-testid="rv-queues"]')}.value === '2'`, 5000);
+        // F-181-T17: the Run block on top of the right column holds Queues in parallel, one row per run, "Planned" in
+        // one word with the sentence behind its info button; the river toolbar no longer has the select.
+        const run = '[data-testid="rv-run"]';
+        assert.ok(
+          await evaluate(`!!${q(`${run} [data-testid="rv-queues"]`)}`),
+          'Queues in parallel is in the Run block',
+        );
+        assert.ok(await evaluate(`!${q('[data-testid="rv-tools"] [data-testid="rv-queues"]')}`), 'not in the toolbar');
+        assert.ok(await evaluate(`!${q('[data-testid="wg-river"] .rv-planned')}`), 'no Planned line above the river');
+        assert.equal(await evaluate(`${q(`${run} [data-testid="rv-planned"]`)}.textContent.trim()`), w.planned);
+        assert.match(
+          await evaluate(`${q(`${run} [data-testid="rv-planned-info"] button`)}.getAttribute('aria-label')`),
+          /2/,
+        );
+        const rows = `[...document.querySelectorAll('${run} [data-testid="rv-run-row"] summary')]`;
+        assert.deepEqual(await evaluate(`${rows}.map((s) => s.textContent.trim())`), [w.two]);
+        await evaluate(`${rows}[0].click()`);
+        const agents = `[...document.querySelectorAll('${run} [data-testid="rv-run-agent"]')]`;
+        await until(`${agents}.length === 2`, 5000);
+        assert.match(await evaluate(`${agents}[1].textContent.trim()`), w.agent);
 
         // Antigravity tomorrow at 01:00: its model offers only the default; a dashed head says when it starts.
         await evaluate(`${open}.click()`);
@@ -139,6 +179,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const later = q('[data-testid="wg-river"] bx-river .bx-rv-head[data-later]');
         await until(`!!${later}`, 5000);
         assert.match(await evaluate(`${later}.textContent`), w.starts);
+        // F-181-T17: the later queue is its own row in the Run block, one line, its full text as the title.
+        await until(`${rows}.length === 2`, 5000);
+        assert.match(await evaluate(`${rows}[1].textContent.trim()`), w.later);
+        assert.deepEqual(await evaluate(axeRun(run)), { violations: [], undecided: [] });
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

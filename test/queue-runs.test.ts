@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseForecastSettings } from '../src/forecast-settings-store.ts';
-import { addRun, modelChoice, parseQueueRuns, RUNNERS, runnerModels, laterRuns } from '../src/queue-runs.ts';
+import { addRun, modelChoice, parseQueueRuns, RUNNERS, runnerModels, laterRuns, runRows } from '../src/queue-runs.ts';
 
 const AT = Date.UTC(2030, 0, 8, 0, 0);
 
@@ -65,5 +65,31 @@ describe('F-185-T10 queue runs', () => {
     // Its time passed and no agent was started (F-185-T04): it is no longer drawn as waiting.
     assert.deepEqual(laterRuns(later, AT + 1), []);
     assert.throws(() => addRun({ queues: 8 }, { runner: 'claude', model: 'default', start: 'now' }), /8 queues/);
+  });
+});
+
+describe('F-181-T17 the Run block rows', () => {
+  it('runs the queues in parallel now, the ones + Queue added last with their runner; then each later queue', () => {
+    const now = AT - 3600_000;
+    const added = { runner: 'claude' as const, model: 'claude-opus-5-5', start: 'now' as const, until: { at: AT } };
+    const later = { runner: 'antigravity' as const, model: 'default', start: AT };
+    const past = { runner: 'codex' as const, model: 'default', start: now - 1 };
+    assert.deepEqual(runRows({ queues: 3, runs: [added, later, past] }, now), [
+      {
+        start: 'now',
+        agents: [
+          { queue: 1, run: null },
+          { queue: 2, run: null },
+          { queue: 3, run: added },
+        ],
+      },
+      { start: AT, agents: [{ queue: 4, run: later }] },
+    ]);
+  });
+
+  it('gives a queue a run only while the queues in parallel count it', () => {
+    const run = { runner: 'codex' as const, model: 'default', start: 'now' as const };
+    assert.deepEqual(runRows({ queues: 1, runs: [run, run] }, AT), [{ start: 'now', agents: [{ queue: 1, run }] }]);
+    assert.deepEqual(runRows({}, AT), [{ start: 'now', agents: [{ queue: 1, run: null }] }]);
   });
 });
