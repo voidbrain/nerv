@@ -52,6 +52,8 @@ if (process.argv.includes('--browser-cdp-test') && underTestRunner()) {
 // F-092-T05: only the service drives the desktop (macOS credits Accessibility to this node); under the test runner the
 // live control refuses, so no test moves the mouse.
 store.desktop = liveDesktopControl();
+// F-191-T07: landings a stopped service left running wait again and run (only the service lands, never a CLI process).
+store.lander?.resume();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
 // quietly; worker-scoped expiry still runs.
 const schedule = () => {

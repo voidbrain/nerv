@@ -283,6 +283,7 @@
         "test/workshop-river-lines.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
         "test/workshop-river-budget.browser.mjs",
+        "test/workshop-river-landing.browser.mjs",
         "test/workshop-scrollbars.browser.mjs",
         "test/workshop-backlog.browser.mjs",
         "test/workshop-toolbar.browser.mjs",
