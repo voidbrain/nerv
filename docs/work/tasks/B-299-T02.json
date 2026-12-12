@@ -6,7 +6,8 @@
   "goal": "One Bricks token map per theme in styles.css; the twelve copies go",
   "status": "planned",
   "acceptance": [
-    "The --bx-… tokens are set once per theme, mode and accent at the document root from the workspace tokens; every component's copy is removed (no dead code); a check fails on a --bx- token assignment outside styles.css; T01's test passes in every combination; Bricks' own token list read so a new token is mapped (one-version area)"
+    "The --bx-… tokens are set once per theme, mode and accent at the document root from the workspace tokens; every component's copy is removed (no dead code); a check fails on a --bx- token assignment outside styles.css; T01's test passes in every combination; Bricks' own token list read so a new token is mapped (one-version area)",
+    "Owner screenshot 2026-12-12 (Workshop toolbar, dark theme): the bx-icon-button tooltip \"Timeline\" is light text on a light box. Bricks draws the tooltip inverted (background var(--bx-text), text var(--bx-surface)) and the toolbar does not map --bx-surface, so it falls back to Bricks' light default. The one shared token map covers every Bricks part on every Workshop view (data-bx-host on the Workshop root, not per view); the control-theme guard (test/control-theme.browser.mjs) also hovers each bx-icon-button and fails when its tooltip's text and background fall below 4.5:1, committed failing first"
   ],
   "dependsOn": [
     "B-299-T01"
