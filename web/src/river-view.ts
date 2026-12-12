@@ -561,6 +561,9 @@ export class RiverView {
       zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
       stack: t.rvStack,
       now: t.rvToNow,
+      // F-181-T08: each dependency line's name (🧱 Bricks 0.25.0, B-040).
+      lineFrom: t.rvLineFrom,
+      lineTo: t.rvLineTo,
       band: {
         steps: t.rvBandSteps,
         done: t.rvBandDone,
