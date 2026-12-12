@@ -1,0 +1,220 @@
+// F-191-T07: NERV's lander. Every lander exit reaches someone: each PR the real tools/merge-when-green.mjs leaves
+// unlanded becomes an inbox notice with its failed check and log link, handed back to the coding job whose branch it
+// is or to the owner; a run with nothing landed is said too. The join tests run the real tool with a fake gh on PATH
+// (a stub lander would hide the cases that matter). Neutral invented data.
+import { after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { exitWords, jobOfBranch, Lander, landingNotice, runNotice } from '../src/lander.ts';
+import { builtinTools, toolDocs } from '../src/executors.ts';
+import { githubCardText } from '../src/needs-view.ts';
+
+const A = 'a'.repeat(40),
+  B = 'b'.repeat(40),
+  D = 'd'.repeat(40);
+const LOG = 'https://github.com/voidbrain/alpha/actions/runs/5/job/6';
+const pr = (n: number, head: string, branch: string, extra: Record<string, unknown>) => ({
+  number: n,
+  title: `PR ${n}`,
+  state: 'OPEN',
+  isDraft: false,
+  isCrossRepository: false,
+  mergeable: 'MERGEABLE',
+  mergeStateStatus: 'CLEAN',
+  headRefOid: head,
+  headRefName: branch,
+  baseRefName: 'main',
+  headRepositoryOwner: { login: 'voidbrain' },
+  statusCheckRollup: [{ name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS' }],
+  ...extra,
+});
+const FIXTURE = {
+  '11': pr(11, A, 'coding/job-1', {
+    mergeStateStatus: 'BLOCKED',
+    statusCheckRollup: [{ name: 'lint', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: LOG }],
+  }),
+  '12': pr(12, B, 'feat/twelve', { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' }),
+  '13': pr(13, D, 'feat/thirteen', {}),
+};
+
+// The fake gh keeps the PRs in state.json; `pr merge` marks one merged; anything unknown fails loudly.
+const dir = mkdtempSync(join(tmpdir(), 'nerv-lander-'));
+const bin = join(dir, 'bin');
+const checkout = join(dir, 'alpha');
+mkdirSync(bin);
+mkdirSync(checkout);
+writeFileSync(
+  join(bin, 'gh'),
+  `#!/usr/bin/env node
+const fs = require('node:fs');
+const f = ${JSON.stringify(join(dir, 'state.json'))};
+const a = process.argv.slice(2), prs = JSON.parse(fs.readFileSync(f, 'utf8'));
+const out = (v) => process.stdout.write(JSON.stringify(v));
+if (a[0] === 'pr' && a[1] === 'view') {
+  const p = prs[a[2]], o = {};
+  for (const k of a[a.indexOf('--json') + 1].split(',')) o[k] = p[k];
+  out(o);
+} else if (a[0] === 'pr' && a[1] === 'list') out(Object.values(prs));
+else if (a[0] === 'pr' && a[1] === 'merge') { prs[a[2]].state = 'MERGED'; fs.writeFileSync(f, JSON.stringify(prs)); }
+else if (a[0] === 'repo' && a[1] === 'view') out({ nameWithOwner: 'voidbrain/alpha', defaultBranchRef: { name: 'main' } });
+else if (a[0] === 'api' && a[1] === 'graphql') out({ data: { repository: { pullRequest: { isMergeQueueEnabled: false, isInMergeQueue: false } } } });
+else if (a[0] === 'api') out({ behind_by: 0, base_commit: { sha: 'c'.repeat(40) } });
+else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
+`,
+);
+chmodSync(join(bin, 'gh'), 0o755);
+process.env.PATH = bin + delimiter + process.env.PATH;
+process.env.XDG_CACHE_HOME = join(dir, 'cache');
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+const setup = (prs: string[], tool?: string) => {
+  writeFileSync(
+    join(dir, 'state.json'),
+    JSON.stringify(Object.fromEntries(prs.map((n) => [n, FIXTURE[n as keyof typeof FIXTURE]]))),
+  );
+  const notices: string[] = [];
+  const db = new DatabaseSync(':memory:');
+  const lander = new Lander({
+    db,
+    checkout: (repo) => (repo === 'alpha' ? checkout : undefined),
+    notify: (m) => notices.push(m),
+    every: 1,
+    ...(tool ? { tool } : {}),
+  });
+  return { db, lander, notices };
+};
+const heads: Record<string, string> = { '11': A, '12': B, '13': D };
+const skip = process.platform === 'win32' ? 'the fake gh is a node script; spawn cannot run it on Windows' : false;
+
+describe('every lander exit reaches someone (join with the real merge-when-green)', () => {
+  it(
+    'one failed and one conflicting PR: each is a notice, the failed one with its check and log link, handed back',
+    { skip, timeout: 60_000 },
+    async () => {
+      const { lander, notices } = setup(['11', '12', '13']);
+      for (const n of ['11', '12', '13']) lander.request({ repo: 'alpha', pr: Number(n), head: heads[n]! }, 'train');
+      await lander.settled('alpha');
+      const rows = lander.rows();
+      assert.deepEqual(
+        rows.map((r) => [r.pr, r.state]),
+        [
+          [11, 'failed'],
+          [12, 'conflict'],
+          [13, 'merged'],
+        ],
+      );
+      assert.ok(rows.every((r) => r.exit_code === 2));
+      assert.ok(
+        notices.includes(
+          `Landing alpha#11 did not land, handed back to coding job job-1: check failed: lint (${LOG}).`,
+        ),
+        notices.join('\n'),
+      );
+      assert.ok(
+        notices.includes(
+          'Landing alpha#12 did not land, back to you: no coding job owns it: conflicts with its base.',
+        ),
+      );
+      assert.ok(
+        notices.includes(
+          'Lander for alpha landed #13; not landed: #11, #12 (exit 2: a PR conflicts with the default branch).',
+        ),
+      );
+    },
+  );
+
+  it('a lander that lands nothing says so, never silent', { skip, timeout: 60_000 }, async () => {
+    const { lander, notices } = setup(['11']);
+    lander.request({ repo: 'alpha', pr: 11, head: A }, 'one');
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'failed');
+    assert.equal(notices.at(-1), 'Lander for alpha ended with nothing landed (exit 3: a check failed).');
+  });
+
+  it('a new head since the card is named, not landed', { skip, timeout: 60_000 }, async () => {
+    const { lander, notices } = setup(['13']);
+    lander.request({ repo: 'alpha', pr: 13, head: 'e'.repeat(40) }, 'one');
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'new-head');
+    assert.match(notices[0]!, /^Landing alpha#13 did not land, back to you: no coding job owns it: a new head \(dddddddd\)/);
+  });
+});
+
+describe('the landings table and restarts', () => {
+  const stub = (code: number, line: string) => {
+    const file = join(dir, `stub-${code}.mjs`);
+    writeFileSync(file, `console.log(${JSON.stringify(line)}); process.exit(${code});`);
+    return file;
+  };
+
+  it('exit 9 is failed with a notice naming the branch, never retried on its own', async () => {
+    const { lander, notices } = setup(['13'], stub(9, 'train/12-13 is on the remote'));
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'failed');
+    assert.match(notices[0]!, /exit 9: a train branch of another run is on the remote\): train\/12-13 is on the remote/);
+    lander.resume();
+    assert.equal(lander.settled('alpha'), lander.settled('alpha'));
+    assert.equal(lander.rows()[0]!.state, 'failed');
+  });
+
+  it('exit 10 (another lander holds the repository) keeps the rows waiting and says who holds it', async () => {
+    const { lander, notices } = setup(['13'], stub(10, 'another lander (PID 42) is landing #9 for voidbrain/alpha'));
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'waiting');
+    assert.match(notices[0]!, /^Lander for alpha is waiting: another lander \(PID 42\)/);
+    lander.stop();
+  });
+
+  it('a restart puts running rows back to waiting and runs them again', async () => {
+    const { db, lander } = setup(['13'], stub(0, 'all done'));
+    db.prepare(
+      "INSERT INTO landings(repo,pr,head,mode,state,requested,updated) VALUES('alpha',13,?,'train','running','t','t')",
+    ).run(D);
+    lander.resume();
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'not-ready');
+  });
+
+  it('a PR already waiting is refused, and so is a repository outside the allowlist', () => {
+    const { lander } = setup(['13'], stub(10, 'held'));
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    assert.throws(() => lander.request({ repo: 'alpha', pr: 13, head: D }, 'one'), /already waiting/);
+    assert.throws(() => lander.request({ repo: 'beta', pr: 1, head: D }, 'one'), /coding allowlist/);
+    lander.stop();
+  });
+});
+
+describe('words', () => {
+  it('names the exits, the owning job and the run', () => {
+    assert.equal(exitWords(10), 'another lander holds this repository');
+    assert.equal(exitWords(143), 'the lander was stopped');
+    assert.equal(jobOfBranch('coding/f-191-t07-1a2b3c4d'), 'f-191-t07-1a2b3c4d');
+    assert.equal(jobOfBranch('queue-a/batch-50'), null);
+    assert.equal(
+      landingNotice({ repo: 'alpha', pr: 4, reason: 'conflicts with its base' }, null),
+      'Landing alpha#4 did not land, back to you: no coding job owns it: conflicts with its base.',
+    );
+    assert.equal(runNotice('alpha', 0, [4, 5], []), 'Lander for alpha landed #4, #5 (exit 0: every PR landed).');
+  });
+});
+
+describe('Land and Add to train are always the owner card (Blue)', () => {
+  it('registered write-external with owner: true, documented, with card words in en and it', () => {
+    for (const name of ['github.land_pr', 'github.train_add']) {
+      const tool = builtinTools.find((t) => t.name === name);
+      assert.deepEqual(tool && { effect: tool.effect, owner: tool.owner }, { effect: 'write-external', owner: true });
+      assert.ok(toolDocs.some((d) => d.name === name));
+    }
+    const args = { repo: 'alpha', pr: 7, head: A };
+    assert.equal(githubCardText('github.land_pr', args, 'en'), 'alpha#7 at aaaaaaaa: land this PR alone when green');
+    assert.equal(
+      githubCardText('github.train_add', args, 'it'),
+      'alpha#7 su aaaaaaaa: aggiungi la PR al prossimo treno di merge',
+    );
+  });
+});
