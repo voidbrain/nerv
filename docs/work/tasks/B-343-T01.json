@@ -4,9 +4,11 @@
   "parent": "B-343",
   "title": "Route the river's lines in the gutters, never over cards, text or the side column",
   "goal": "Route the river's lines in the gutters, never over cards, text or the side column",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Browser test committed failing first: no line segment crosses a card, chip or the side column's box; lines stay inside the river; two lines never share a segment (offset in the gutter); with the fix in bx-river if the routing is Bricks' (a 🧱 Bricks step first, then this)"
+    "Browser test committed failing first: no line segment crosses a card, chip or the side column's box; lines stay inside the river; two lines never share a segment (offset in the gutter); with the fix in bx-river if the routing is Bricks' (a 🧱 Bricks step first, then this)",
+    "2026-12-12 (Queue A batch 46), implemented: NERV adopts 🧱 Bricks 0.28.0, whose bx-river routes the lines on a grid of tracks in the gutters inside the river's own box (bricks:B-049-T01; NERV does not call routeLines, so its new bounds argument needs nothing here). test/workshop-river-lines.browser.mjs, committed failing first on 0.27.0 (lines left the river and two pairs shared a path), passes on 0.28.0 in Italian and English: at 1440 px with two queues of four batches, the pool's chips and the plan column open, no run of a line passes through a batch card, a pool chip or the side column, every point stays in the river and no two lines run closer than 1.5 px on a common stretch. The folded look (All steps off) is checked on a fresh open: after a live switch bx-river keeps the old paths, recorded as 🧱 Bricks:B-052 (bricks#291) with 𖣂 NERV:B-343-T02 to check the switch once it is released. Not checked here: the owner's look at the live River (text inside a card other than batches and chips, such as the queue heads, is not measured).",
+    "2026-12-13 fresh-context review of #1555: on 0.27 the fixture failed only 'leaves the river' and 'shares a path'; the crossing check (cards, pool chips, side column) is correct but was not seen failing, so the owner's lines-over-cards case is not reproduced by this fixture"
   ],
   "dependsOn": [
     "bricks:B-049-T01"
@@ -40,6 +42,10 @@
     {
       "pr": 1548,
       "note": "batch 41"
+    },
+    {
+      "pr": 1555,
+      "note": "Queue A batch 46"
     }
   ],
   "areas": [
