@@ -50,21 +50,22 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
 
 const steps = (b: { steps: readonly { id: string }[] }) => b.steps.map((s) => s.id.split(':')[1]);
 
-test("F-181-T03: the running batches are the queues' closed batches now, the queued ones their next refill", () => {
+// B-334-T01 (owner 2026-12-11, "this the real situation?"): only a batch kept in NERV's queue store runs; a queue
+// with no store batch shows its first batch as planned (queued, waiting), never Running.
+test("F-181-T03, B-334: a queue's store batch runs; a queue with none plans its first batch; the refills queue", () => {
   const nodes = Array.from({ length: 25 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
-  const plan = riverPlan(nodes, { queues: 2 });
+  const current = new Map([[1, nodes.slice(0, 10).map((n) => ({ step: n.id, state: 'open' }))]]);
+  const plan = riverPlan(nodes, { queues: 2, current });
   assert.deepEqual(
-    plan.map((b) => [b.id, b.queue, b.round, b.zone, b.steps.length]),
+    plan.map((b) => [b.id, b.queue, b.round, b.zone, b.status, b.steps.length]),
     [
-      ['q1-b1', 1, 1, 'running', 10],
-      ['q2-b1', 2, 1, 'running', 10],
-      ['q1-b2', 1, 2, 'queued', 5],
+      ['q1-b1', 1, 1, 'running', 'running', 10],
+      ['q2-b1', 2, 1, 'queued', 'waiting', 10],
+      ['q1-b2', 1, 2, 'queued', 'waiting', 5],
     ],
   );
   assert.deepEqual(steps(plan[0]!).slice(0, 2), ['S00', 'S01']);
   assert.deepEqual(steps(plan[1]!).slice(0, 1), ['S10']);
-  assert.equal(plan[0]!.status, 'running');
-  assert.equal(plan[2]!.status, 'waiting');
   // The step the queue starts next is marked.
   assert.deepEqual(
     plan[0]!.steps.filter((s) => s.next).map((s) => s.id),
@@ -73,7 +74,8 @@ test("F-181-T03: the running batches are the queues' closed batches now, the que
   assert.equal(plan[2]!.steps.filter((s) => s.next).length, 0);
 });
 
-test('F-181-T03: a later batch takes the steps whose prerequisites an earlier batch finishes, and says so', () => {
+// B-334-T01: with no store batch, the first batch is planned (queued), never Running.
+test('F-181-T03, B-334: a later batch takes the steps whose prerequisites an earlier batch finishes, and says so', () => {
   const nodes = [
     node('A', { placement: 1 }),
     node('B', { placement: 2, state: 'locked', dependsOn: ['alpha:A'] }),
@@ -85,7 +87,7 @@ test('F-181-T03: a later batch takes the steps whose prerequisites an earlier ba
   assert.deepEqual(
     plan.map((b) => [b.id, b.zone, steps(b), b.dependsOn]),
     [
-      ['q1-b1', 'running', ['A'], []],
+      ['q1-b1', 'queued', ['A'], []],
       ['q1-b2', 'queued', ['B'], ['q1-b1']],
       ['q1-b3', 'future', ['C'], ['q1-b2']],
     ],
@@ -123,15 +125,39 @@ test('F-181-T03: the blockers on the road are the distinct blocks open steps rea
   assert.deepEqual(riverBlocks(nodes), [block, { kind: 'unknown', id: 'alpha:C' }]);
 });
 
-test('B-294: the river shows a merged step as waiting for verification, never as next', () => {
-  const nodes = [node('MERGED', { placement: 1, status: 'implemented' }), node('WORK', { placement: 2 })];
-  const [batch] = riverPlan(nodes, { queues: 1 });
+// B-334-T01 changes B-294's river expectation on purpose (owner 2026-12-11): a step awaiting verification shows only on
+// the store batch that holds it, never as next; planned batches leave it out, as the freeze does since B-323.
+test('B-294, B-334: a merged step shows only on the store batch that holds it, never as next nor in a planned batch', () => {
+  const nodes = [
+    node('MERGED', { placement: 1, status: 'implemented' }),
+    node('WORK', { placement: 2 }),
+    node('LATE', { placement: 3, status: 'implemented' }),
+    node('MORE', { placement: 4 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:MERGED', state: 'open' },
+        { step: 'alpha:WORK', state: 'open' },
+      ],
+    ],
+  ]);
+  const [kept, planned, ...rest] = riverPlan(nodes, { queues: 2, current });
   assert.deepEqual(
-    batch!.steps.map((s) => [s.id, s.next, s.verify]),
+    kept!.steps.map((s) => [s.id, s.next, s.verify]),
     [
       ['alpha:MERGED', false, true],
       ['alpha:WORK', true, false],
     ],
+  );
+  assert.deepEqual(steps(planned!), ['MORE'], 'a planned batch holds only work left');
+  assert.equal(planned!.done, 0);
+  assert.deepEqual(rest, []);
+  assert.deepEqual(
+    riverPlan(nodes, { queues: 1 }).map((b) => steps(b)),
+    [['WORK', 'MORE']],
+    'with no store batch, no planned batch holds a step awaiting verification',
   );
 });
 
@@ -167,11 +193,63 @@ test("F-181-T07: a queue's batch kept in NERV's store runs as it is, its closed 
   assert.deepEqual(steps(b2!), ['E'], 'the next batch never takes a step the kept batch holds');
 });
 
-test('F-181-T07: a kept batch with no open step left is replaced by the batch frozen now', () => {
+// B-334-T01: a step awaiting verification shows on the store batch that holds it and in no planned batch, so a store
+// batch still holding one runs on; only a batch whose steps are all done (or skipped) is replaced.
+test('F-181-T07, B-334: a kept batch with only done steps left is replaced by the batch frozen now', () => {
   const nodes = [node('A', { placement: 0, state: 'done', status: 'closed' }), node('B', { placement: 1 })];
   const [b1] = riverPlan(nodes, { queues: 1, current: new Map([[1, [{ step: 'alpha:A', state: 'done' }]]]) });
   assert.deepEqual(steps(b1!), ['B']);
   assert.equal(b1!.done, 0);
+});
+
+test('B-334: a store batch holding only steps awaiting verification runs on, so no to-verify step vanishes', () => {
+  const nodes = [
+    node('A', { placement: 0, state: 'done', status: 'closed' }),
+    node('M', { placement: 1, status: 'implemented' }),
+    node('B', { placement: 2 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:A', state: 'done' },
+        { step: 'alpha:M', state: 'open' },
+      ],
+    ],
+  ]);
+  const [b1, b2] = riverPlan(nodes, { queues: 1, current });
+  assert.equal(b1!.status, 'running');
+  assert.deepEqual(
+    b1!.steps.map((s) => [s.id, s.verify, s.next]),
+    [
+      ['alpha:A', false, false],
+      ['alpha:M', true, false],
+    ],
+  );
+  assert.deepEqual(steps(b2!), ['B']);
+});
+
+// F-185-T16: a skipped step is never next in the batch that skipped it; it goes first into its queue's next batch.
+test("B-330, F-185-T16: a skipped step is never next; it goes first into its queue's next batch", () => {
+  const nodes = [
+    node('W', { placement: 0 }),
+    node('M1', { placement: 1, status: 'implemented' }),
+    node('X', { placement: 2 }),
+    node('Y', { placement: 3 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:W', state: 'skipped' },
+        { step: 'alpha:M1', state: 'open' },
+        { step: 'alpha:X', state: 'open' },
+      ],
+    ],
+  ]);
+  const [b1, b2] = riverPlan(nodes, { queues: 1, current });
+  assert.equal(b1!.steps.find((s) => s.next)?.id, 'alpha:X');
+  assert.deepEqual(steps(b2!), ['W', 'Y']);
 });
 
 test('F-181-T07: a step that waits on a step of an earlier batch is marked waiting, a startable one is not', () => {
@@ -220,4 +298,35 @@ test('F-181-T09: a searched step finds the batch that holds it and the work befo
   assert.deepEqual(riverFind(plan, 'alpha:S03'), { batch: 'q1-b1', step: 'alpha:S03', hours: 6, batches: 0 });
   assert.equal(riverFind(plan, 'S99'), null);
   assert.equal(riverFind(plan, ' '), null);
+});
+
+// B-330-T01 (owner 2026-12-11, a pasted Q1·1 card): a running batch says since when it runs, its frozen time, never a
+// forecast date; a skipped step moves on and is not work left in it.
+test('B-330: a store batch runs since its frozen time; skipped and done steps count no hours left', () => {
+  const nodes = [
+    node('A', { placement: 0, agentHours: 1 }),
+    node('B', { placement: 1, agentHours: 2.5 }),
+    node('C', { placement: 2, agentHours: 3 }),
+    node('D', { placement: 3, agentHours: 4 }),
+  ];
+  const current = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:A', state: 'done' },
+        { step: 'alpha:B', state: 'skipped' },
+        { step: 'alpha:C', state: 'open' },
+      ],
+    ],
+  ]);
+  const frozen = new Map([[1, Date.UTC(2026, 11, 11, 18, 48)]]);
+  const starts = new Map([['alpha:C', Date.UTC(2026, 11, 13, 22, 6)]]);
+  const [b1, b2] = riverPlan(nodes, { queues: 1, current, frozen, starts });
+  assert.equal(b1!.hoursLeft, 3, 'only the open step: the skipped one moves on');
+  assert.equal(b1!.done, 1);
+  assert.equal(b1!.since, Date.UTC(2026, 11, 11, 18, 48));
+  assert.equal(b2!.since, null, 'a planned batch has no since');
+  // Once its last open step is done, the skipped one keeps no batch running.
+  const finished = new Map([[1, current.get(1)!.map((s) => ({ ...s, state: s.state === 'open' ? 'done' : s.state }))]]);
+  assert.equal(riverPlan(nodes, { queues: 1, current: finished, frozen })[0]!.since, null);
 });

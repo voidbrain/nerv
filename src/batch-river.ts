@@ -40,6 +40,8 @@ export interface RiverPlanBatch {
   hoursLeft: number;
   /** The earliest forecast start of its steps (ms), or null when the forecast has none. */
   start: number | null;
+  /** B-330: a store batch runs since its frozen time (ms); null for a planned batch. */
+  since: number | null;
   /** The batches that hold a prerequisite of one of its steps. */
   dependsOn: string[];
 }
@@ -59,6 +61,7 @@ export interface KeptStep {
  * `rounds` batches per queue at most: round 1 is each queue's batch now, round 2 the next refill, later rounds the
  * future. A later round takes the agent steps whose prerequisites are done or in an earlier round's batch. F-181-T07:
  * a queue's batch kept in NERV's queue state (`current`) is its round 1 while it has an open step, done steps included.
+ * B-334: only that batch runs; every other batch is planned and leaves out steps awaiting verification.
  */
 export function riverPlan(
   nodes: readonly WorkGraphNode[],
@@ -67,11 +70,14 @@ export function riverPlan(
     rounds = 4,
     starts = new Map(),
     current = new Map(),
+    frozen: frozenAt = new Map(),
   }: {
     queues: number;
     rounds?: number;
     starts?: ReadonlyMap<string, number>;
     current?: ReadonlyMap<number, readonly KeptStep[]>;
+    /** B-330: each store batch's frozen time (ms), by queue. */
+    frozen?: ReadonlyMap<number, number>;
   },
 ): RiverPlanBatch[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -79,18 +85,29 @@ export function riverPlan(
   const holder = new Map<string, string>();
   const plan: RiverPlanBatch[] = [];
   const doneInStore = new Set<string>();
+  // B-330: a step its store batch skipped moves on: it is no work left in that batch, never its next step, and
+  // (F-185-T16) goes first into its queue's next batch.
+  const skipped = new Set<string>();
+  const carry = new Map<number, string[]>();
   const isDone = (n: WorkGraphNode) => n.state === 'done' || awaitsVerification(n) || doneInStore.has(n.id);
   const kept = new Map<number, string[]>();
   for (let queue = 1; queue <= queues; queue++) {
     const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
-    if (own.some((s) => !isDone(byId.get(s.step)!)))
+    const moved = new Set(own.filter((s) => s.state === 'skipped').map((s) => s.step));
+    // B-334: a step awaiting verification still holds its store batch: it shows on no planned batch.
+    const held = (n: WorkGraphNode) => !isDone(n) || awaitsVerification(n);
+    if (own.some((s) => held(byId.get(s.step)!) && !moved.has(s.step))) {
       kept.set(
         queue,
         own.map((s) => s.step),
       );
+      moved.forEach((id) => skipped.add(id));
+      carry.set(queue, [...moved]);
+    }
   }
   [...kept.values()].flat().forEach((id) => taken.add(id));
+  const verifying = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
   for (let round = 1; round <= rounds; round++) {
     const finished = new Set(taken);
     const ready = (n: WorkGraphNode) =>
@@ -101,14 +118,21 @@ export function riverPlan(
       n.dependsOn.every((d) => finished.has(d) || byId.get(d)?.state === 'done');
     const frozen = new Map<number, string[]>();
     for (let queue = 1; queue <= queues; queue++) {
+      // B-334: a planned batch holds only work left, as the store's freeze does since B-323; a step awaiting
+      // verification shows only on the store batch that holds it.
       const batch =
         round === 1
-          ? (kept.get(queue) ?? freezeBatch(nodes, { taken }))
-          : nodes
-              .filter((n) => !taken.has(n.id) && (agentCanStart(n) || ready(n)))
-              .sort(byOrder)
-              .slice(0, BATCH_SIZE)
-              .map((n) => n.id);
+          ? (kept.get(queue) ?? freezeBatch(nodes, { taken: new Set([...taken, ...verifying]) }))
+          : [
+              ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
+                const n = byId.get(id)!;
+                return !isDone(n) && n.block === null;
+              }),
+              ...nodes
+                .filter((n) => !taken.has(n.id) && !awaitsVerification(n) && (agentCanStart(n) || ready(n)))
+                .sort(byOrder)
+                .map((n) => n.id),
+            ].slice(0, BATCH_SIZE);
       if (!batch.length) continue;
       batch.forEach((id) => taken.add(id));
       frozen.set(queue, batch);
@@ -117,16 +141,18 @@ export function riverPlan(
     for (const [queue, batch] of frozen) {
       const id = `q${queue}-b${round}`;
       batch.forEach((s) => holder.set(s, id));
-      const next = round === 1 ? nextInQueue(queue, nodes, { batches: frozen, running: new Map() }).step : null;
+      const unskipped = new Map([...frozen].map(([q, b]) => [q, b.filter((s) => !skipped.has(s))]));
+      const next = round === 1 ? nextInQueue(queue, nodes, { batches: unskipped, running: new Map() }).step : null;
       const own = batch.map((s) => byId.get(s)!);
-      const open = own.filter((n) => !isDone(n));
+      const open = own.filter((n) => !isDone(n) && !(round === 1 && skipped.has(n.id)));
       const known = open.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);
       plan.push({
         id,
         queue,
         round,
-        zone: round === 1 ? 'running' : round === 2 ? 'queued' : 'future',
-        status: round === 1 ? 'running' : 'waiting',
+        // B-334: only a batch kept in NERV's queue store runs; a queue with none shows its first batch as planned.
+        zone: kept.has(queue) && round === 1 ? 'running' : round <= 2 ? 'queued' : 'future',
+        status: kept.has(queue) && round === 1 ? 'running' : 'waiting',
         steps: own.map((n) => ({
           id: n.id,
           title: n.title,
@@ -144,9 +170,10 @@ export function riverPlan(
               return !!p && isOwnersStep(p) && !isDone(p);
             }),
         })),
-        done: own.length - open.length,
+        done: own.filter((n) => isDone(n)).length,
         hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
         start: known.length ? Math.min(...known) : null,
+        since: kept.has(queue) && round === 1 ? (frozenAt.get(queue) ?? null) : null,
         dependsOn: [],
       });
     }

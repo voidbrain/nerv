@@ -122,7 +122,9 @@ export class GroupPanel {
         t.rvDoneOf.replace('{n}', String(g.done)).replace('{total}', String(n)),
         `${g.hoursLeft} ${t.rvHoursLeft}`,
       ];
-      if (g.start !== null) parts.push(`${t.rvFrom} ${this.when(g.start)}`);
+      // B-330: a running batch says since when it runs, never a forecast date.
+      if (g.since !== null) parts.push(`${t.rvSince} ${this.when(g.since)}`);
+      else if (g.start !== null) parts.push(`${t.rvFrom} ${this.when(g.start)}`);
       return parts;
     }
     const length = g.kind === 'session' ? t.gpMinutes.replace('{n}', String(g.minutes)) : `${g.hours} h`;

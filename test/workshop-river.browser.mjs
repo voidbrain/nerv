@@ -14,6 +14,7 @@ import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { formatDate } from '../src/dates.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
@@ -42,6 +43,9 @@ const WORDS = {
     doneFold: '1 done',
     planned: 'Planned: 2 queues (set here, not read from running agents)',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
+    plannedBand: /0\/10 done/,
+    runningBand: 'Running',
+    since: 'since',
     claimed: /claimed · \d\d:\d\d/,
     running: 'running now',
     doneStep: /Invented step 1\b[\s\S]*done/,
@@ -72,6 +76,9 @@ const WORDS = {
     doneFold: '1 fatti',
     planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
+    plannedBand: /0\/10 fatti/,
+    runningBand: 'In corso',
+    since: 'avviato',
     claimed: /preso · \d\d:\d\d/,
     running: 'in corso ora',
     doneStep: /Invented step 1\b[\s\S]*fatto/,
@@ -119,6 +126,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ),
           // One waits on step 1, so a later batch takes it.
           node(30, { state: 'locked', dependsOn: ['alpha:F-001-T01'] }),
+          // B-334-T01: merged, only its closing left, in queue 2's planned batch by the order: left out of it.
+          node(50, { status: 'implemented', remainingHours: 0, placement: 15.5 }),
           { ...node(40), title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.25, agentHours: 0 },
         ],
         edges: [{ from: 'alpha:F-001-T01', to: 'alpha:F-001-T30', kind: 'dependency' }],
@@ -183,12 +192,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           const zone = (z) =>
             `[...${river}.querySelectorAll('[data-zone="${z}"] bx-batch-band')].map((b) => b.dataset.batchId)`;
-          assert.deepEqual(await evaluate(zone('running')), ['q1-b1', 'q2-b1']);
-          assert.deepEqual(await evaluate(zone('queued')), ['q1-b2']);
+          // B-334-T01: only queue 1 has a batch in NERV's queue store, so only it runs; queue 2's first batch is
+          // planned, never Running, and holds only work left (the merged step 50 is not in it, none of it done).
+          await until(`${zone('running')}.join() === 'q1-b1'`, 5000);
+          assert.deepEqual((await evaluate(zone('queued'))).sort(), ['q1-b2', 'q2-b1']);
+          const q2 = await evaluate(`${river}.querySelector('[data-batch-id="q2-b1"]').textContent`);
+          assert.match(q2, words.plannedBand);
+          assert.doesNotMatch(q2, new RegExp(words.runningBand));
           assert.match(await evaluate(`${river}.querySelector('.bx-rv-now').textContent.trim()`), words.now);
           // F-181-T07: the kept batch counts its done step; its hours left are its open steps' estimates, said so.
           await until(`/1\\/10/.test(${river}.querySelector('[data-batch-id="q1-b1"]').textContent)`, 5000);
           assert.match(await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`), words.kept);
+          // B-330-T01: the running batch says since when it runs (its frozen time, today), never a forecast start.
+          const today = formatDate(new Date().toISOString(), language).short;
+          const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
+          assert.match(kept, new RegExp(`Q1·1 · ${words.since} ${today}`));
+          assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
           // Each batch says when it starts.
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
@@ -249,6 +268,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           // F-181-T10: the batch opens in the one group panel (🧱 Bricks bx-group-panel), its kind in words.
           assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), words.batch);
+          assert.match(
+            await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`),
+            new RegExp(`${words.since} ${today}`),
+          );
           const rows = `[...document.querySelectorAll('[data-testid="rv-panel"] bx-step-card')].map((c) => c.innerText)`;
           const active = (await evaluate(rows)).filter((r) => r.includes(words.running));
           assert.equal(active.length, 1, JSON.stringify(active));
@@ -325,6 +348,57 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('[data-testid="rv-found"]').textContent.trim()`),
             words.missing,
           );
+          // F-181-T25 (owner 2026-12-11, "close batch panel once i click out"): Escape and a click outside the batch
+          // panel close it and give the focus back to the batch that opened it; another batch's click switches it.
+          const panelText = `document.querySelector('[data-testid="rv-panel"]')?.innerText ?? ''`;
+          const band = (b) => `${river}.querySelector('[data-batch-id="${b}"] button')`;
+          await evaluate(`${band('q1-b2')}.focus()`);
+          await evaluate(
+            `document.querySelector('[data-testid="rv-panel"] button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+          );
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          assert.equal(await evaluate(`document.activeElement === ${band('q1-b2')}`), true, 'focus back on the batch');
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await evaluate(`${band('q1-b1')}.click()`);
+          await until(`/Q1·1/.test(${panelText})`, 5000);
+          await evaluate(`document.querySelector('[data-testid="rv-planned"]').click()`);
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await evaluate(`${river}.querySelector('bx-river').click()`);
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
+          // The end of a pan (a press moved more than 5 px) and a click while the task panel holds the page leave the
+          // panel open.
+          const empty = `${river}.querySelector('bx-river')`;
+          const pointer = (type, x) =>
+            evaluate(
+              `${empty}.dispatchEvent(new PointerEvent('${type}', { bubbles: true, clientX: ${x}, clientY: 10 }))`,
+            );
+          const clickAt = (x) =>
+            evaluate(`${empty}.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: ${x}, clientY: 10 }))`);
+          const stillOpen = async () => {
+            await new Promise((r) => setTimeout(r, 300));
+            return evaluate(`/Q1·2/.test(${panelText})`);
+          };
+          await pointer('pointerdown', 10);
+          await clickAt(40);
+          assert.equal(await stillOpen(), true, 'a pan of the river leaves the panel open');
+          await evaluate(`document.documentElement.classList.add('wg-sheet-open')`);
+          await evaluate(`${empty}.click()`);
+          assert.equal(await stillOpen(), true, 'the task panel holds the page: the panel stays');
+          await evaluate(`document.documentElement.classList.remove('wg-sheet-open')`);
+          // A press the browser cancels (it took the gesture) is no pan: the next click, here one from the keyboard at
+          // 0,0, closes the panel.
+          await pointer('pointerdown', 10);
+          await pointer('pointercancel', 10);
+          await clickAt(0);
+          await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
+
           // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting.
           const queues = (n) =>
             evaluate(

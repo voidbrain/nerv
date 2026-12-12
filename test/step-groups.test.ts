@@ -50,6 +50,7 @@ test('F-181-T10: a batch keeps its queue, round, start, counts and steps as the 
     done: 0,
     hoursLeft: 2,
     start: 1000,
+    since: null,
     dependsOn: [],
   };
   const g = batchGroup(batch);
